@@ -196,7 +196,7 @@ describe('readCard: periods', () => {
       href: 'row:Jan',
     });
     expect(reading.facts[0]).toEqual({
-      label: 'Weakest month: Feb (partial)',
+      label: 'Weakest month: Feb to date',
       value: 'CHF 100',
       href: 'row:Feb',
     });

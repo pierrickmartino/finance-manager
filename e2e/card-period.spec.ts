@@ -144,7 +144,7 @@ test('pinning Categories per interval reads it by year while the page reads mont
   const name = 'Categories per interval';
   const picker = cardPeriod(page, name);
   const group = heatmapRow(page, name, `Pay ${suffix}`);
-  const partialYear = new RegExp(`^Pay ${suffix}, ${YEAR} \\(partial\\): `);
+  const runningYear = new RegExp(`^Pay ${suffix}, ${YEAR} to date: `);
   const allPinned = {
     period: 'rolling-90-days',
     'net-cash-flow': 'this-year-and-last-1',
@@ -165,7 +165,7 @@ test('pinning Categories per interval reads it by year while the page reads mont
     .poll(() => searchOf(page))
     .toEqual({ period: 'rolling-90-days', 'categories-per-interval': 'this-year-and-last-4' });
   await expect(cardPeriodMark(page, name)).toHaveText(`Pinned to Since ${Number(YEAR) - 4}`);
-  await expect(group.getByRole('link', { name: partialYear })).toBeVisible();
+  await expect(group.getByRole('link', { name: runningYear })).toBeVisible();
   expect(await columns(page, name)).toHaveLength(6);
   expect((await columns(page, 'Profit per interval')).length).toBeLessThanOrEqual(5);
 
@@ -188,7 +188,7 @@ test('pinning Categories per interval reads it by year while the page reads mont
     .toBe(QUARTERS + 1);
 
   // The current year's subtotal opens its Transactions, and the way back keeps every pin.
-  await group.getByRole('link', { name: partialYear }).click();
+  await group.getByRole('link', { name: runningYear }).click();
   await expect(page).toHaveURL(
     /\/widgets\/drill\?.*originCategoriesPerInterval=this-year-and-last-4/,
   );

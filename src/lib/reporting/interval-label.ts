@@ -6,10 +6,30 @@ const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 export const isDayKey = (key: string | null): boolean => key !== null && DAY_KEY.test(key);
 
 /**
- * A row or column's label, a running Interval set apart (GLOSSARY: Interval): today is
- * "to date", a month, quarter or year still running "partial".
+ * Whether an Interval is partial, and why: a header says whether it is cut short at the
+ * Period's start (ADR-0016), a mark read from one says whether it is still running.
  */
-export function intervalLabel(header: Pick<ReportHeader, 'key' | 'label' | 'isPartial'>): string {
-  if (!header.isPartial) return header.label;
-  return `${header.label} ${isDayKey(header.key) ? '(to date)' : '(partial)'}`;
+export type PartialInterval = { isPartial: boolean } & (
+  { isRunning: boolean } | Pick<ReportHeader, 'isCutShort'>
+);
+
+/** Still running: partial, and not because the Period starts after its first day. */
+export function isRunningInterval(interval: PartialInterval): boolean {
+  if (!interval.isPartial) return false;
+  return 'isRunning' in interval ? interval.isRunning : !interval.isCutShort;
+}
+
+/**
+ * What sets a partial Interval apart after its name (GLOSSARY: Interval): " to date" for the
+ * running one, " (partial)" for one cut short at the Period's start, nothing for a complete
+ * one. The one rule for every chart label, plate and accessible name.
+ */
+export function partialSuffix(interval: PartialInterval): string {
+  if (!interval.isPartial) return '';
+  return isRunningInterval(interval) ? ' to date' : ' (partial)';
+}
+
+/** A row or column's label, a partial Interval set apart (`partialSuffix`). */
+export function intervalLabel(interval: { label: string } & PartialInterval): string {
+  return `${interval.label}${partialSuffix(interval)}`;
 }

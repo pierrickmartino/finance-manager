@@ -50,6 +50,9 @@ describe("what a trend bar's plate says", () => {
 
   it("keeps a row's label when it has no period key", () => {
     expect(trendBarPlate(bar({ key: null, label: 'None' }), money).heading).toBe('None');
+    expect(trendBarPlate(bar({ key: 'a1b2c3', label: 'Groceries' }), money).heading).toBe(
+      'Groceries',
+    );
   });
 
   it('gives the value in the Base currency, a negative one signed', () => {

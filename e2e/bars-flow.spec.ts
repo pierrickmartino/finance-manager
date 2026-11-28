@@ -61,7 +61,7 @@ async function seedBarsFlow(suffix: number): Promise<string> {
       name: 'In and out per month',
       visualisation: 'stacked_bar',
       query: {
-        // The full months, then the running one to date (partial).
+        // The full months, then the running one to date.
         dateRange: { kind: 'last', count: MONTHS_BACK, unit: 'month', includeCurrent: true },
         rows: 'month',
         columns: 'categoryGroupType',
@@ -84,8 +84,8 @@ test('a bars flow is drawn as grouped bars, every month a pair, the running one 
   await expect(card.getByRole('figure').getByText('Expense', { exact: true })).toBeVisible();
   const expenseBars = card.getByRole('link', { name: /, Expense: / });
   expect(await expenseBars.count()).toBeGreaterThan(6);
-  // The running month is partial: named so, and hatched.
-  await expect(card.getByRole('link', { name: /\(partial\), Expense: / })).toHaveCount(1);
+  // The running month is partial: named "to date", and hatched.
+  await expect(card.getByRole('link', { name: / to date, Expense: / })).toHaveCount(1);
   await expect(card.locator('[data-partial] .bg-hatch').first()).toBeAttached();
 
   // Hovering a pair shows its figures.
@@ -106,7 +106,7 @@ test('at phone width a bars flow keeps every pair without a horizontal scroll', 
   await page.goto(`/dashboards/${dashboardId}`);
   const card = widgetCard(page, 'In and out per month');
 
-  await expect(card.getByRole('link', { name: /\(partial\), Expense: / })).toBeVisible();
+  await expect(card.getByRole('link', { name: / to date, Expense: / })).toBeVisible();
   expect(await card.getByRole('link', { name: /, Income: / }).count()).toBeGreaterThan(6);
   expect(
     await page.evaluate(
