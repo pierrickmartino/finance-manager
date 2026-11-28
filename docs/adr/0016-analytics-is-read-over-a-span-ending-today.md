@@ -5,6 +5,8 @@ status: accepted (supersedes ADR-0015's Period view and Period window; its "only
 # Analytics is read over a Span ending today
 
 > **Renamed since:** the Span is now called the **Period**, its months, quarters and years its **Intervals**, the Span preset the **Period preset** and the Comparison span the **Comparison period** (GLOSSARY). Its URL is `?period=<preset>`; former `?span=` links redirect. The text below keeps the words used when it was decided.
+>
+> **Added since:** two Period presets, so there are now twelve (#257): **Last 6 months** (`rolling-6-months`), from the day after the same date six months earlier, read by month and compared with as many days just before it; and **All time** (`all-time`), which starts at the first Transaction (today when there is none), so its Intervals follow its length, and is compared with as many days just before it. Both move forward as days pass and can be a Card Period (ADR-0018).
 
 Analytics' only control is now a Span: a start date, chosen from ten Span presets (Rolling 30, 60 and 90 days, Quarter to date, Year to date, Rolling 12 months, This year and last 1 to 4) or typed in, and always today as its end. The grain follows from the Span's length (months up to 13 months, quarters up to 24, years beyond), so there is no grain to choose and no combination that reads badly. The user wanted to see stretches the fixed "last 12 months / 8 quarters / 6 years" windows didn't cover, but every figure on the page is still a "how is it going up to now" figure: ending every Span today keeps Net worth, the Account balances and the "to date" period meaningful, and keeps one control on the page.
 

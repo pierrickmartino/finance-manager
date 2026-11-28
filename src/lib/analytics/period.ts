@@ -1,4 +1,4 @@
-import { addDays, dateParts, isoDate, monthIndex, monthStart, yearsEarlier } from '@/lib/dates';
+import { addDays, dateParts, isoDate, monthIndex, monthsEarlier, monthStart } from '@/lib/dates';
 import { MONTH_NAMES } from '@/lib/format';
 import type { DateSpan } from '@/server/services/reporting/periods';
 import type { TimeAxis } from '@/server/services/reporting/query';
@@ -19,12 +19,12 @@ export type PresetComparison =
   | { kind: 'yearsEarlier'; years: number };
 
 /**
- * One Period preset: its name on `today`, the start date it gives on `today`, what it is compared
- * with.
+ * One Period preset: its name on `today`, the start date it gives on `today` (null for the first
+ * Transaction's date, wherever it falls), what it is compared with.
  */
 interface PresetRule {
   label: (today: string) => string;
-  start: (today: string) => string;
+  start: (today: string) => string | null;
   comparison: PresetComparison;
 }
 
@@ -35,6 +35,14 @@ const DAYS_BEFORE: PresetComparison = { kind: 'daysBefore' };
 const rollingDays = (days: number): PresetRule => ({
   label: () => `Last ${days} days`,
   start: (today) => addDays(today, 1 - days),
+  comparison: DAYS_BEFORE,
+});
+
+/** The `months` months up to today: the same date that many months earlier, then the day after. */
+const rollingMonths = (months: number): PresetRule => ({
+  label: () => `Last ${months} months`,
+  // A day past the shorter month's end falls back to its last (31 August → 28 February).
+  start: (today) => addDays(monthsEarlier(today, months), 1),
   comparison: DAYS_BEFORE,
 });
 
@@ -67,17 +75,19 @@ const PRESET_RULES = {
     },
     comparison: { kind: 'previousQuarterToDate' },
   },
+  'rolling-6-months': rollingMonths(6),
   'year-to-date': yearsToDate(0),
-  'rolling-12-months': {
-    label: () => 'Last 12 months',
-    // The same date a year earlier (29 February falls back to the 28th), then the day after.
-    start: (today) => addDays(yearsEarlier(today, 1), 1),
-    comparison: DAYS_BEFORE,
-  },
+  'rolling-12-months': rollingMonths(12),
   'this-year-and-last-1': yearsToDate(1),
   'this-year-and-last-2': yearsToDate(2),
   'this-year-and-last-3': yearsToDate(3),
   'this-year-and-last-4': yearsToDate(4),
+  'all-time': {
+    label: () => 'All time',
+    // The first Transaction's date, so the Period moves with it; its Intervals follow its length.
+    start: () => null,
+    comparison: DAYS_BEFORE,
+  },
 } as const satisfies Record<string, PresetRule>;
 
 export type PeriodPreset = keyof typeof PRESET_RULES;
@@ -121,13 +131,37 @@ export type Period = PresetPeriod | { kind: 'custom'; from: string };
 /** The Period a preset chooses. */
 export const presetPeriod = (preset: PeriodPreset): PresetPeriod => ({ kind: 'preset', preset });
 
-/** The start date a preset gives on `today`. */
-const presetStart = (preset: PeriodPreset, today: string): string =>
-  PRESET_RULES[preset].start(today);
+/**
+ * The start date a preset gives on `today`, given the first Transaction's date (`dataStart`, null
+ * when there is none): All time starts there, or today when there is none.
+ */
+const presetStart = (preset: PeriodPreset, today: string, dataStart: string | null): string =>
+  PRESET_RULES[preset].start(today) ?? dataStart ?? today;
 
-/** The first day a Period gives on `today`, as chosen: its preset's start, or the typed date. */
-export function periodStart(period: Period, today: string): string {
-  return period.kind === 'custom' ? period.from : presetStart(period.preset, today);
+/**
+ * The first day a Period gives on `today`, as chosen: its preset's start, or the typed date. All
+ * time's is the first Transaction's date (`dataStart`), or today when there is none.
+ */
+export function periodStart(
+  period: Period,
+  today: string,
+  dataStart: string | null = null,
+): string {
+  return period.kind === 'custom' ? period.from : presetStart(period.preset, today, dataStart);
+}
+
+/**
+ * Whether a Period read over `dates` is read from the start its preset gives on `dates.to`: never
+ * for a custom one, always for All time (which starts at the data), and for any other preset
+ * unless its start was cut to the data.
+ */
+export function isReadFromPresetStart(
+  period: Period,
+  { from, to }: DateSpan,
+): period is PresetPeriod {
+  if (period.kind !== 'preset') return false;
+  const start = PRESET_RULES[period.preset].start(to);
+  return start === null || start === from;
 }
 
 /**
@@ -143,7 +177,7 @@ function clampedStart(start: string, dataStart: string | null, today: string): s
 
 /** The first day a Period is read from on `today`: its start, cut to the data (`clampedStart`). */
 export function readStart(period: Period, today: string, dataStart: string | null): string {
-  return clampedStart(periodStart(period, today), dataStart, today);
+  return clampedStart(periodStart(period, today, dataStart), dataStart, today);
 }
 
 /**
@@ -157,7 +191,7 @@ export function presetStarts(
   return Object.fromEntries(
     PERIOD_PRESETS.map((preset) => [
       preset,
-      clampedStart(presetStart(preset, today), dataStart, today),
+      clampedStart(presetStart(preset, today, dataStart), dataStart, today),
     ]),
   ) as Record<PeriodPreset, string>;
 }
@@ -316,10 +350,11 @@ export const unpinnedPage = (period: Period): AnalyticsPage => ({ period, cardPe
 
 /**
  * A preset's name at the end of a sentence ("no expense …"): "in the last 30 days", "in the
- * quarter to date", "since 2025".
+ * quarter to date", "since 2025", "so far" for All time.
  */
 export function presetNameInSentence(name: string): string {
   const lower = name.charAt(0).toLowerCase() + name.slice(1);
+  if (lower === 'all time') return 'so far';
   return lower.startsWith('since ') ? lower : `in the ${lower}`;
 }
 
@@ -330,13 +365,13 @@ export function periodLabel(period: Period, today: string): string {
 
 /**
  * What a figure over a Period read over `dates` is captioned with: its preset's name ("Last 90
- * days"), or its start date to today ("1 Jan 2024 – today") for a custom Period, or a preset read
- * from a later start than it gives (cut to the data).
+ * days", "All time"), or its start date to today ("1 Jan 2024 – today") for a custom Period, or a
+ * preset read from a later start than it gives (cut to the data).
  */
-export function periodCaption(period: Period, { from, to }: DateSpan): string {
-  return period.kind === 'preset' && periodStart(period, to) === from
-    ? presetLabel(period.preset, to)
-    : `${dayInWords(from, true)} – today`;
+export function periodCaption(period: Period, dates: DateSpan): string {
+  return isReadFromPresetStart(period, dates)
+    ? presetLabel(period.preset, dates.to)
+    : `${dayInWords(dates.from, true)} – today`;
 }
 
 /** A day in words: "25 Aug", with its year when asked. */

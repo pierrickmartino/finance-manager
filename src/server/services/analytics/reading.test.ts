@@ -76,6 +76,51 @@ describe('readingOf', () => {
       '2026-11-22',
     );
   });
+
+  it('reads Last 6 months by month, its first month cut short', () => {
+    const { from, grain, intervals } = readingOf(presetPeriod('rolling-6-months'), '2026-11-22');
+
+    expect({ from, grain }).toEqual({ from: '2026-05-23', grain: 'month' });
+    expect(intervals.map((p) => p.key)).toEqual([
+      '2026-05',
+      '2026-06',
+      '2026-07',
+      '2026-08',
+      '2026-09',
+      '2026-10',
+      '2026-11',
+    ]);
+    expect(intervals[0]).toMatchObject({ isPartial: true });
+  });
+
+  it('reads All time from the first Transaction, by years when it is long ago', () => {
+    const reading = readingOf(presetPeriod('all-time'), '2026-11-22', '2019-07-14');
+
+    expect(reading).toMatchObject({
+      period: presetPeriod('all-time'),
+      from: '2019-07-14',
+      grain: 'year',
+    });
+    expect(reading.intervals.map((p) => p.key)).toEqual([
+      '2019',
+      '2020',
+      '2021',
+      '2022',
+      '2023',
+      '2024',
+      '2025',
+      '2026',
+    ]);
+    expect(reading.intervals[0]).toMatchObject({ isPartial: true });
+  });
+
+  it('reads All time by month when the first Transaction is recent, and today alone without one', () => {
+    expect(readingOf(presetPeriod('all-time'), '2026-11-22', '2026-09-01').grain).toBe('month');
+    expect(readingOf(presetPeriod('all-time'), '2026-11-22')).toMatchObject({
+      from: '2026-11-22',
+      intervals: [{ key: '2026-11', isToDate: true }],
+    });
+  });
 });
 
 describe('isIncomplete', () => {

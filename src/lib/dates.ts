@@ -69,9 +69,13 @@ function daysInMonth(index: number): number {
   return daysBetween(monthStart(index), monthStart(index + 1));
 }
 
-/** A date `years` years earlier, its day capped at its month's end (29 February → 28th). */
-export function yearsEarlier(iso: string, years: number): string {
-  const index = monthIndex(iso) - years * MONTHS_PER_YEAR;
+/** A date `months` months earlier, its day capped at its month's end (31 August → 28 February). */
+export function monthsEarlier(iso: string, months: number): string {
+  const index = monthIndex(iso) - months;
   const start = dateParts(monthStart(index));
   return isoDate({ ...start, day: Math.min(dateParts(iso).day, daysInMonth(index)) });
 }
+
+/** A date `years` years earlier, its day capped at its month's end (29 February → 28th). */
+export const yearsEarlier = (iso: string, years: number): string =>
+  monthsEarlier(iso, years * MONTHS_PER_YEAR);

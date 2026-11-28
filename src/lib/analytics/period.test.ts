@@ -29,13 +29,32 @@ describe('a Period preset', () => {
       'rolling-60-days': '2026-09-24',
       'rolling-90-days': '2026-08-25',
       'quarter-to-date': '2026-10-01',
+      'rolling-6-months': '2026-05-23',
       'year-to-date': '2026-01-01',
       'rolling-12-months': '2025-11-23',
       'this-year-and-last-1': '2025-01-01',
       'this-year-and-last-2': '2024-01-01',
       'this-year-and-last-3': '2023-01-01',
       'this-year-and-last-4': '2022-01-01',
+      // No Transaction yet: All time is today alone.
+      'all-time': '2026-11-22',
     });
+  });
+
+  it('starts Last 6 months the day after six months earlier, a short month capping the day', () => {
+    expect(periodStart(preset('rolling-6-months'), '2026-08-31')).toBe('2026-03-01');
+    expect(periodStart(preset('rolling-6-months'), '2026-02-28')).toBe('2025-08-29');
+    expect(periodStart(preset('rolling-6-months'), '2026-03-15')).toBe('2025-09-16');
+  });
+
+  it('starts All time at the first Transaction, however long ago', () => {
+    expect(presetStarts('2026-11-22', '2009-03-14')['all-time']).toBe('2009-03-14');
+    expect(periodStart(preset('all-time'), '2026-11-22', '2009-03-14')).toBe('2009-03-14');
+  });
+
+  it('moves Last 6 months forward as days pass, and All time with the first Transaction', () => {
+    expect(presetStarts('2026-11-23')['rolling-6-months']).toBe('2026-05-24');
+    expect(presetStarts('2026-11-23', '2024-06-01')['all-time']).toBe('2024-06-01');
   });
 
   it('starts Last 12 months the day after a year earlier, 29 February included', () => {
@@ -61,12 +80,14 @@ describe("a Period preset's name", () => {
       'rolling-60-days': 'Last 60 days',
       'rolling-90-days': 'Last 90 days',
       'quarter-to-date': 'Quarter to date',
+      'rolling-6-months': 'Last 6 months',
       'year-to-date': 'Year to date',
       'rolling-12-months': 'Last 12 months',
       'this-year-and-last-1': 'Since 2025',
       'this-year-and-last-2': 'Since 2024',
       'this-year-and-last-3': 'Since 2023',
       'this-year-and-last-4': 'Since 2022',
+      'all-time': 'All time',
     });
   });
 
@@ -74,6 +95,8 @@ describe("a Period preset's name", () => {
     expect(presetNameInSentence('Last 30 days')).toBe('in the last 30 days');
     expect(presetNameInSentence('Quarter to date')).toBe('in the quarter to date');
     expect(presetNameInSentence('Since 2025')).toBe('since 2025');
+    expect(presetNameInSentence('Last 6 months')).toBe('in the last 6 months');
+    expect(presetNameInSentence('All time')).toBe('so far');
   });
 
   it('moves its year on with the new year', () => {
@@ -93,6 +116,13 @@ describe("a Period's caption", () => {
     expect(periodCaption(custom('2026-01-01'), dates)).toBe('1 Jan 2026 – today');
     expect(periodCaption(preset('this-year-and-last-1'), dates)).toBe('1 Jan 2026 – today');
   });
+
+  it('is All time from wherever the first Transaction falls', () => {
+    expect(periodCaption(preset('all-time'), dates)).toBe('All time');
+    expect(periodCaption(preset('all-time'), { from: '2009-03-14', to: '2026-11-22' })).toBe(
+      'All time',
+    );
+  });
 });
 
 describe("a Period's grain", () => {
@@ -106,11 +136,26 @@ describe("a Period's grain", () => {
     expect(periodGrain('2024-12-01', today)).toBe('quarter');
     expect(periodGrain('2024-11-30', today)).toBe('year');
   });
+
+  it('reads Last 6 months by month, and All time by its length', () => {
+    const today = '2026-11-22';
+
+    expect(periodGrain(periodStart(preset('rolling-6-months'), today), today)).toBe('month');
+    for (const [first, grain] of [
+      ['2026-02-10', 'month'],
+      ['2025-03-01', 'quarter'],
+      ['2019-07-01', 'year'],
+    ] as const) {
+      expect(periodGrain(periodStart(preset('all-time'), today, first), today)).toBe(grain);
+    }
+  });
 });
 
 describe('the Period in the URL', () => {
   it('reads `period` as its preset, and a missing or unknown one as Last 12 months', () => {
     expect(periodFromParams({ period: 'rolling-90-days' })).toEqual(preset('rolling-90-days'));
+    expect(periodFromParams({ period: 'rolling-6-months' })).toEqual(preset('rolling-6-months'));
+    expect(periodFromParams({ period: 'all-time' })).toEqual(preset('all-time'));
     expect(periodFromParams({ period: ['year-to-date', 'rolling-30-days'] })).toEqual(
       preset('year-to-date'),
     );
@@ -186,6 +231,12 @@ describe('the Card Periods in the URL', () => {
         'profit-per-interval': 'rolling-90-days',
       }),
     ).toEqual({ 'income-vs-expense': 'year-to-date', 'profit-per-interval': 'rolling-90-days' });
+  });
+
+  it('pins a Card to Last 6 months or All time', () => {
+    expect(
+      cardPeriodsFromParams({ 'net-cash-flow': 'all-time', 'profit-and-loss': 'rolling-6-months' }),
+    ).toEqual({ 'net-cash-flow': 'all-time', 'profit-and-loss': 'rolling-6-months' });
   });
 
   it('round-trips the page Period and its pins through an Analytics link', () => {
