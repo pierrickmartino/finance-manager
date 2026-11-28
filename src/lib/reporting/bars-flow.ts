@@ -1,4 +1,5 @@
 import type { ChartSource } from './chart-data';
+import { isRunningInterval } from './interval-label';
 import { asExpense, type FlowSlots } from './line-flow';
 
 /**
@@ -47,7 +48,7 @@ export function intervalPairsOf(
     label: row.label,
     key: row.key,
     isPartial: row.isPartial,
-    isRunning: row.isPartial && !row.isCutShort,
+    isRunning: isRunningInterval(row),
     income: data.cells[r]?.[incomeSlot] ?? 0,
     expense: asExpense(data.cells[r]?.[expenseSlot]),
     incomeHref: data.hrefs.cells[r]?.[incomeSlot] ?? data.hrefs.total,

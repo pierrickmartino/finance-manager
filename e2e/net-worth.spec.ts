@@ -23,76 +23,28 @@ function boardCard(page: Page, name: string): Locator {
 // The e2e database is shared by every spec, so totals include other specs' Accounts: these
 // tests check the wording, the dates and the links, not the amounts.
 
-test('a Net worth Widget tells its change, and a point opens the Accounts as of that date', async ({
-  page,
-}) => {
-  const suffix = Date.now();
-  const dashboardId = await withServices(async (ctx) => {
-    const bank = await createBank(ctx, { name: `Net worth bank ${suffix}` });
-    await createAccount(ctx, {
-      bankId: bank.id,
-      kind: 'savings',
-      importFormat: null,
-      name: `Net worth savings ${suffix}`,
-      currency: 'CHF',
-      openingBalanceMinor: 1000_00,
-      openingDate: '2025-02-10',
-    });
-    const dashboard = await createDashboardRecord(ctx, { name: `Net worth ${suffix}` });
-    await addWidget(ctx, dashboard.id, {
-      name: 'Wealth over time',
-      source: 'account_balances',
-      visualisation: 'line',
-      query: {
-        dateRange: { kind: 'fixed', from: '2025-01-01', to: '2025-03-31' },
-        rows: 'month',
-      },
-    });
-    return dashboard.id;
-  });
-
-  await page.goto(`/dashboards/${dashboardId}`);
-  const card = boardCard(page, 'Wealth over time');
-  await expect(card).toContainText(
-    /Net worth was CHF [^,]+ at the end of Mar 2025, (up CHF [^ ]+|down CHF [^ ]+|unchanged) over Jan 2025 – Mar 2025\./,
-  );
-  await expect(card.getByRole('link', { name: /^(Jan|Feb|Mar) 2025: CHF/ })).toHaveCount(3);
-
-  await card.getByText('Change over Jan 2025 – Mar 2025').locator('..').getByRole('link').click();
-  await expect(page).toHaveURL(/\/accounts\?date=2025-03-31$/);
-
-  await page.goBack();
-  await boardCard(page, 'Wealth over time')
-    .getByRole('link', { name: /^Feb 2025: CHF/ })
-    .click();
-  await expect(page).toHaveURL(/\/accounts\?date=2025-02-28$/);
-  await expect(page.getByLabel('Balances on')).toHaveValue('2025-02-28');
-});
-
-test("a Net worth band's point and its kind's share open that kind's Accounts as of the date", async ({
-  page,
-}) => {
-  const suffix = Date.now();
-  const { dashboardId, savingsName, loanName } = await withServices(async (ctx) => {
-    const bank = await createBank(ctx, { name: `Net worth bands bank ${suffix}` });
+/** A Dashboard with one Net worth Widget over Jan – Mar 2025, on a savings and a loan Account. */
+async function seedNetWorthByKind(suffix: number, name: string) {
+  return withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Plot bank ${suffix}` });
     const base = { bankId: bank.id, importFormat: null, currency: 'CHF' } as const;
     const savings = await createAccount(ctx, {
       ...base,
       kind: 'savings',
-      name: `Bands savings ${suffix}`,
+      name: `Plot savings ${suffix}`,
       openingBalanceMinor: 5000_00,
       openingDate: '2025-01-05',
     });
     const loan = await createAccount(ctx, {
       ...base,
       kind: 'loan',
-      name: `Bands loan ${suffix}`,
+      name: `Plot debt ${suffix}`,
       openingBalanceMinor: -3000_00,
       openingDate: '2025-01-05',
     });
-    const dashboard = await createDashboardRecord(ctx, { name: `Net worth bands ${suffix}` });
+    const dashboard = await createDashboardRecord(ctx, { name: `${name} ${suffix}` });
     await addWidget(ctx, dashboard.id, {
-      name: 'Wealth by kind',
+      name,
       source: 'account_balances',
       visualisation: 'line',
       query: {
@@ -102,9 +54,138 @@ test("a Net worth band's point and its kind's share open that kind's Accounts as
     });
     return { dashboardId: dashboard.id, savingsName: savings.name, loanName: loan.name };
   });
+}
+
+/** The Net worth card's plot, and what it says of its picked month-end. */
+function netWorthPlot(card: Locator) {
+  return {
+    plot: card.getByRole('group', { name: /^Net worth, \d+ points from / }),
+    picked: card.locator('p[aria-live="polite"]'),
+    latestLabel: card.getByTestId('net-worth-latest'),
+  };
+}
+
+test('a Net worth Widget tells its change, and its plot picks a month-end that opens the Accounts as of that date', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  const { dashboardId } = await seedNetWorthByKind(suffix, 'Wealth over time');
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/dashboards/${dashboardId}`);
+  const card = boardCard(page, 'Wealth over time');
+  const { plot, picked, latestLabel } = netWorthPlot(card);
+  await expect(card).toContainText(
+    /Net worth was CHF [^,]+ at the end of Mar 2025, (up CHF [^ ]+|down CHF [^ ]+|unchanged) over Jan 2025 – Mar 2025\./,
+  );
+  await expect(plot).toHaveAccessibleName(
+    /^Net worth, 3 points from Jan 2025 to Mar 2025\. Arrow keys pick a point, Enter moves to its Accounts\./,
+  );
+  // One plot, not a link per point or per band: no figure is a link until a month is picked,
+  // and no native tooltip.
+  await expect(card.locator('figure').getByRole('link')).toHaveCount(0);
+  await expect(card.locator('figure [title]')).toHaveCount(0);
+  await expect(latestLabel).toBeVisible();
+
+  await card.getByText('Change over Jan 2025 – Mar 2025').locator('..').getByRole('link').click();
+  await expect(page).toHaveURL(/\/accounts\?date=2025-03-31$/);
+
+  // Hovering the middle of the plot picks February: its plate, announced, and the latest
+  // point's label hidden while it shows.
+  await page.goBack();
+  await plot.scrollIntoViewIfNeeded();
+  const box = (await plot.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + 4);
+  await expect(picked).toHaveText(/^Feb 2025: Net worth CHF .+; Savings CHF .+; Loan CHF -.+$/);
+  await expect(card.getByText('Feb 2025', { exact: true })).toBeVisible();
+  await expect(card.getByRole('link', { name: /^Net worth, Feb 2025: CHF/ })).toBeVisible();
+  await expect(latestLabel).toBeHidden();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height + 40);
+  await expect(latestLabel).toBeVisible();
+});
+
+test("a click on a Net worth band opens that kind's Accounts as of the picked date, and elsewhere all Accounts", async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  // Filtered to its own Accounts, so other specs' don't move the bands: savings of 5,000 until
+  // a deposit of 3,000 in March, and a loan of -3,000. The plot runs from 8,000 at its top to
+  // -3,000 at its foot, so in February savings spans 27% to 73% of its height, the loan 73% to
+  // its foot, and nothing is above 27%.
+  const dashboardId = await withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Band bank ${suffix}` });
+    const base = { bankId: bank.id, importFormat: null, currency: 'CHF' } as const;
+    const savings = await createAccount(ctx, {
+      ...base,
+      kind: 'savings',
+      name: `Band savings ${suffix}`,
+      openingBalanceMinor: 5000_00,
+      openingDate: '2025-01-05',
+    });
+    const loan = await createAccount(ctx, {
+      ...base,
+      kind: 'loan',
+      name: `Band debt ${suffix}`,
+      openingBalanceMinor: -3000_00,
+      openingDate: '2025-01-05',
+    });
+    await createManualTransaction(ctx, {
+      accountId: savings.id,
+      bookingDate: '2025-03-10',
+      amountMinor: 3000_00,
+      description: `Band deposit ${suffix}`,
+    });
+    const dashboard = await createDashboardRecord(ctx, { name: `Wealth bands ${suffix}` });
+    await addWidget(ctx, dashboard.id, {
+      name: 'Wealth by band',
+      source: 'account_balances',
+      visualisation: 'line',
+      query: {
+        dateRange: { kind: 'fixed', from: '2025-01-01', to: '2025-03-31' },
+        rows: 'month',
+        filters: { accountIds: [savings.id, loan.id] },
+      },
+    });
+    return dashboard.id;
+  });
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/dashboards/${dashboardId}`);
+  const { plot, picked } = netWorthPlot(boardCard(page, 'Wealth by band'));
+  await plot.scrollIntoViewIfNeeded();
+  const box = (await plot.boundingBox())!;
+  /** A click in February, `height` (a fraction) down the plot. */
+  const clickFebruaryAt = async (height: number) => {
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height * height);
+    await expect(picked).toHaveText(/^Feb 2025: /);
+    await page.mouse.down();
+    await page.mouse.up();
+  };
+
+  await clickFebruaryAt(0.5);
+  await expect(page).toHaveURL(/\/accounts\?date=2025-02-28&kind=savings/);
+  await expect(page.getByLabel('Balances on')).toHaveValue('2025-02-28');
+  await expect(page.getByLabel('Kind')).toHaveValue('savings');
+
+  await page.goBack();
+  await clickFebruaryAt(0.9);
+  await expect(page).toHaveURL(/\/accounts\?date=2025-02-28&kind=loan/);
+
+  await page.goBack();
+  await clickFebruaryAt(0.1);
+  await expect(page).toHaveURL(/\/accounts\?date=2025-02-28$/);
+  await expect(page.getByLabel('Balances on')).toHaveValue('2025-02-28');
+});
+
+test("the Net worth plot steps by month from the keyboard, and Enter reaches each kind's Accounts as of that date", async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  const { dashboardId, savingsName, loanName } = await seedNetWorthByKind(suffix, 'Wealth by kind');
 
   await page.goto(`/dashboards/${dashboardId}`);
   const card = boardCard(page, 'Wealth by kind');
+  const { plot, picked } = netWorthPlot(card);
   // Each kind's share at the latest point, as an amount and a percentage.
   const share = (kind: string) =>
     card
@@ -114,7 +195,33 @@ test("a Net worth band's point and its kind's share open that kind's Accounts as
   await expect(share('Savings')).toHaveText(/^CHF .+ · \d+%$/);
   await expect(share('Loan')).toHaveText(/^CHF .+ · \d+%$/);
 
-  await card.getByRole('link', { name: /^Loan, Feb 2025: CHF/ }).click();
+  // The keyboard picks the latest month-end, then steps back a month.
+  await plot.focus();
+  await plot.press('End');
+  await expect(picked).toHaveText(/^Mar 2025: Net worth CHF /);
+  // Its plate stands in for the latest point's label, even on the latest point.
+  await expect(card.getByTestId('net-worth-latest')).toBeHidden();
+  await plot.press('ArrowLeft');
+  await expect(picked).toHaveText(/^Feb 2025: Net worth CHF .+; Savings CHF .+; Loan CHF -.+$/);
+
+  // Tab moves into the plate's figures, and Shift+Tab back to the plot, still on February.
+  const netWorthLink = card.getByRole('link', { name: /^Net worth, Feb 2025: CHF/ });
+  await page.keyboard.press('Tab');
+  await expect(netWorthLink).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(plot).toBeFocused();
+  await expect(picked).toHaveText(/^Feb 2025: /);
+
+  // Enter moves into the plate's figures too, Tab through them; the loan's opens the loans then.
+  await plot.press('Enter');
+  await expect(netWorthLink).toBeFocused();
+  // (Other specs' Accounts may add kinds between them.)
+  const figures = card.getByRole('link', { name: /, Feb 2025: CHF/ });
+  await page.keyboard.press('Tab');
+  await expect(figures.nth(1)).toBeFocused();
+  const loanLink = card.getByRole('link', { name: /^Loan, Feb 2025: CHF -/ });
+  await loanLink.focus();
+  await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/accounts\?date=2025-02-28&kind=loan$/);
   await expect(page.getByLabel('Balances on')).toHaveValue('2025-02-28');
   await expect(page.getByLabel('Kind')).toHaveValue('loan');
@@ -127,6 +234,88 @@ test("a Net worth band's point and its kind's share open that kind's Accounts as
   await expect(page).toHaveURL(/\/accounts\?date=2025-03-31&kind=savings$/);
   await expect(list.getByText(savingsName)).toBeVisible();
   await expect(list.getByText(loanName)).toHaveCount(0);
+});
+
+test('the Net worth plot is a single tab stop', async ({ page }) => {
+  const suffix = Date.now();
+  const { dashboardId } = await seedNetWorthByKind(suffix, 'Wealth in one stop');
+
+  await page.goto(`/dashboards/${dashboardId}`);
+  const card = boardCard(page, 'Wealth in one stop');
+  const { plot } = netWorthPlot(card);
+  // Everything in the figure that takes focus at rest: the plot alone.
+  const stops = await card
+    .locator('figure')
+    .evaluate(
+      (figure) =>
+        figure.querySelectorAll('a[href], [tabindex]:not([tabindex="-1"]), button').length,
+    );
+  expect(stops).toBe(1);
+  await expect(plot).toHaveAttribute('tabindex', '0');
+});
+
+/** Today in Swiss time, as the Accounts page's date. */
+const swissToday = (): string =>
+  new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' });
+
+test('the Net worth plate of the running month is headed "Today" and opens the Accounts as of today', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  const dashboardId = await withServices(async (ctx) => {
+    const dashboard = await createDashboardRecord(ctx, { name: `Wealth today ${suffix}` });
+    await addWidget(ctx, dashboard.id, {
+      name: 'Wealth up to today',
+      source: 'account_balances',
+      visualisation: 'line',
+      query: {
+        dateRange: {
+          kind: 'fixed',
+          from: monthBefore(2).tenth.replace(/10$/, '01'),
+          to: swissToday(),
+        },
+        rows: 'month',
+      },
+    });
+    return dashboard.id;
+  });
+
+  await page.goto(`/dashboards/${dashboardId}`);
+  const card = boardCard(page, 'Wealth up to today');
+  const { plot, picked } = netWorthPlot(card);
+  await plot.focus();
+  await plot.press('End');
+  await expect(picked).toHaveText(/^Today: Net worth CHF /);
+  await expect(card.getByText('Today', { exact: true })).toBeVisible();
+  await plot.press('Enter');
+  const today = card.getByRole('link', { name: /^Net worth, Today: CHF/ });
+  await expect(today).toBeFocused();
+  await expect(today).toHaveAttribute('href', `/accounts?date=${swissToday()}`);
+});
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true });
+
+  test("the Net worth plot's first tap shows the plate, whose figures take taps", async ({
+    page,
+  }) => {
+    const suffix = Date.now();
+    const { dashboardId } = await seedNetWorthByKind(suffix, 'Wealth by touch');
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/dashboards/${dashboardId}`);
+    const card = boardCard(page, 'Wealth by touch');
+    const { plot, picked } = netWorthPlot(card);
+    await plot.scrollIntoViewIfNeeded();
+    const box = (await plot.boundingBox())!;
+
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height - 4);
+    await expect(picked).toHaveText(/^Feb 2025: Net worth /);
+    await expect(page).toHaveURL(new RegExp(`/dashboards/${dashboardId}$`));
+
+    await card.getByRole('link', { name: /^Savings, Feb 2025: CHF/ }).tap();
+    await expect(page).toHaveURL(/\/accounts\?date=2025-02-28&kind=savings$/);
+  });
 });
 
 test('a new balances Widget in the editor is Net worth by month over the last 24 months', async ({
@@ -344,7 +533,59 @@ test('a Capital movement is a marker on the Net worth line that opens its Transa
     name: new RegExp(`^Capital movement on 2025-02-20: ${payee}: CHF`),
   });
   await expect(marker).toHaveCount(1);
+  // Its plate is the only tooltip: no native one.
+  await expect(card.locator('figure [title]')).toHaveCount(0);
+  const plate = card.getByRole('tooltip').filter({ hasText: payee });
+  await expect(plate).toBeHidden();
 
+  // Hovering the diamond shows its plate: its date and title, inside the plot.
+  await marker.hover();
+  await expect(plate).toBeVisible();
+  await expect(plate).toContainText(/2025/);
+  await expect(plate).toContainText(`${payee}: CHF`);
+  const plotBox = (await netWorthPlot(card).plot.boundingBox())!;
+  const plateBox = (await plate.boundingBox())!;
+  expect(plateBox.x).toBeGreaterThanOrEqual(plotBox.x);
+  expect(plateBox.x + plateBox.width).toBeLessThanOrEqual(plotBox.x + plotBox.width);
+  await page.mouse.move(0, 0);
+  await expect(plate).toBeHidden();
+
+  // At rest the figure's tab stops are the plot, then the diamond; focusing it shows its plate.
+  const { plot, picked } = netWorthPlot(card);
+  const stops = await card
+    .locator('figure')
+    .evaluate((figure) =>
+      [...figure.querySelectorAll('a[href], [tabindex]:not([tabindex="-1"]), button')].map(
+        (stop) => stop.getAttribute('aria-label')?.split(' ')[0],
+      ),
+    );
+  expect(stops).toEqual(['Net', 'Capital']);
+  // A press of the mouse focuses the diamond without showing its plate once the mouse leaves.
+  const markerBox = (await marker.boundingBox())!;
+  await page.mouse.move(markerBox.x + markerBox.width / 2, markerBox.y + markerBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(0, 0);
+  await expect(marker).toBeFocused();
+  await expect(plate).toBeHidden();
+  await page.mouse.up();
+  // From the keyboard, focusing it shows its plate: the plot, its plate's figures (Net worth
+  // and the one current Account), then the diamond.
+  await plot.focus();
+  await plot.press('End');
+  await page.keyboard.press('Tab');
+  await expect(card.getByRole('link', { name: /^Net worth, Mar 2025: CHF/ })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(card.getByRole('link', { name: /^Current, Mar 2025: CHF/ })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(marker).toBeFocused();
+  await expect(plate).toBeVisible();
+
+  // While a month is picked, the diamond sits above the crosshair and plate and still opens
+  // its Transaction.
+  await plot.focus();
+  await plot.press('ArrowRight');
+  await expect(picked).toHaveText(/: Net worth CHF /);
+  await marker.click({ trial: true });
   await marker.click();
   await expect(page).toHaveURL(new RegExp(`/transactions/${transactionId}$`));
 
@@ -355,4 +596,80 @@ test('a Capital movement is a marker on the Net worth line that opens its Transa
     /\/transactions\?from=2025-01-01&to=2025-03-31&accountId=[^&]+&groupType=capital$/,
   );
   await expect(page.getByRole('link', { name: payee, exact: true })).toBeVisible();
+});
+
+test("a Capital diamond's plate sits above its neighbouring diamonds", async ({ page }) => {
+  const suffix = Date.now();
+  const payee = `Close notary ${suffix}`;
+  const dashboardId = await withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Close bank ${suffix}` });
+    const account = await createAccount(ctx, {
+      bankId: bank.id,
+      kind: 'current',
+      importFormat: null,
+      name: `Close current ${suffix}`,
+      currency: 'CHF',
+      openingBalanceMinor: 500_000_00,
+      openingDate: '2025-01-01',
+    });
+    const group = await createCategoryGroup(ctx, { name: `Close ${suffix}`, type: 'capital' });
+    const property = await createCategory(ctx, { groupId: group.id, name: 'Property' });
+    // Two movements a day apart: their diamonds touch, the later one drawn over the earlier.
+    for (const [day, amount] of [
+      ['2025-02-10', -100_00],
+      ['2025-02-11', -50_00],
+    ] as const) {
+      const movement = await createManualTransaction(ctx, {
+        accountId: account.id,
+        bookingDate: day,
+        amountMinor: amount,
+        description: `Deposit ${day} ${suffix}`,
+      });
+      await editClassification(ctx, movement.id, { categoryId: property.id, payeeName: payee });
+    }
+    const dashboard = await createDashboardRecord(ctx, { name: `Close capital ${suffix}` });
+    await addWidget(ctx, dashboard.id, {
+      name: 'Wealth and close capital',
+      source: 'account_balances',
+      visualisation: 'line',
+      query: {
+        dateRange: { kind: 'fixed', from: '2025-01-01', to: '2025-03-31' },
+        rows: 'month',
+        filters: { accountIds: [account.id] },
+      },
+    });
+    return dashboard.id;
+  });
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/dashboards/${dashboardId}`);
+  const card = boardCard(page, 'Wealth and close capital');
+  const earlier = card.getByRole('link', { name: /^Capital movement on 2025-02-10: / });
+  const later = card.getByRole('link', { name: /^Capital movement on 2025-02-11: / });
+  await expect(earlier).toBeVisible();
+
+  // On the plot's left half, the earlier diamond's plate hangs right of it, over the later one.
+  // Hovered at its left edge, clear of the later diamond drawn over the rest of it.
+  await earlier.scrollIntoViewIfNeeded();
+  await earlier.hover({ position: { x: 1, y: 8 }, force: true });
+  const plate = card.getByRole('tooltip').filter({ hasText: /-100/ });
+  await expect(plate).toBeVisible();
+  const plateBox = (await plate.boundingBox())!;
+  const laterBox = (await later.boundingBox())!;
+  const left = Math.max(plateBox.x, laterBox.x);
+  const right = Math.min(plateBox.x + plateBox.width, laterBox.x + laterBox.width);
+  expect(right).toBeGreaterThan(left);
+  // What is drawn on top where the plate and the later diamond overlap: the plate. It lets the
+  // pointer through, so it is hit-tested as if it took the pointer, for this one look only.
+  const isOnTop = await plate.evaluate(
+    (element, [x, y]) => {
+      const layers = [element, element.parentElement!];
+      layers.forEach((layer) => (layer.style.pointerEvents = 'auto'));
+      const hit = document.elementFromPoint(x!, y!);
+      layers.forEach((layer) => (layer.style.pointerEvents = ''));
+      return element.contains(hit);
+    },
+    [(left + right) / 2, plateBox.y + plateBox.height / 2],
+  );
+  expect(isOnTop).toBe(true);
 });

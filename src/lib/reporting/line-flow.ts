@@ -1,6 +1,7 @@
 import type { CardReading } from './card';
 import type { ChartSource } from './chart-data';
 import { drillUrl } from './drill-link';
+import type { Scale } from './plot-scale';
 
 /**
  * A line flow (GLOSSARY: Card; ADR-0020): a line Widget whose two columns are income and
@@ -34,6 +35,21 @@ export interface FlowPoint {
   href: string;
   incomeHref: string;
   expenseHref: string;
+}
+
+/** A line flow's two series, each an area. */
+export type FlowSeries = 'income' | 'expense';
+
+/**
+ * The series whose area is under the pointer, `height` down the plot from 0 at its top to 100
+ * at its foot. The areas overlap from zero: above the lower line only the higher series' area
+ * remains (and above both, it is the nearer), below it the lower series' line bounds the area
+ * in front.
+ */
+export function flowSeriesAt(height: number, point: FlowPoint, scale: Scale): FlowSeries {
+  const [higher, lower]: [FlowSeries, FlowSeries] =
+    point.income >= point.expense ? ['income', 'expense'] : ['expense', 'income'];
+  return height <= scale.y(point[lower]) ? higher : lower;
 }
 
 /** A line flow's mark: running when each point is the total from the first row through it. */

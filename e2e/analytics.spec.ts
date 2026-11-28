@@ -23,6 +23,7 @@ import {
   region,
   ROLLING_MONTHS,
   ROLLING_START,
+  STARTS,
   seedGrocery,
   seedOldPurchase,
   seedPurchase,
@@ -109,7 +110,7 @@ test('picking a Period preset reads every section over it, and a Drill-down retu
   await expect(incomeCaption(`Since ${Number(YEAR) - 4}`)).toBeVisible();
   await expect(
     region(page, 'Net cash flow').getByRole('link', {
-      name: new RegExp(`^${YEAR} \\(partial\\): `),
+      name: new RegExp(`^${YEAR} to date: `),
     }),
   ).toBeVisible();
 
@@ -119,7 +120,7 @@ test('picking a Period preset reads every section over it, and a Drill-down retu
 
   // The current year's income opens the Transactions behind it, with a way back to the Period.
   await heatmap(page, name)
-    .getByRole('link', { name: new RegExp(`^Income, ${YEAR} \\(partial\\): `) })
+    .getByRole('link', { name: new RegExp(`^Income, ${YEAR} to date: `) })
     .click();
   await expect(page).toHaveURL(/\/widgets\/drill\?.*origin=analytics/);
   await expect(
@@ -462,7 +463,7 @@ test('Categories per interval lists each Category beside its group subtotal, and
 
   // The group's subtotal for the current month opens the Transactions behind it.
   await group
-    .getByRole('link', { name: new RegExp(`^Pay ${suffix}, ${CURRENT_MONTH} \\(partial\\): `) })
+    .getByRole('link', { name: new RegExp(`^Pay ${suffix}, ${CURRENT_MONTH} to date: `) })
     .click();
   await expect(page).toHaveURL(/\/widgets\/drill\?.*origin=analytics/);
   await expect(
@@ -540,32 +541,32 @@ test('Spending by Category is a ring with its total in the hole, each Category l
   await expect(page).toHaveURL(/\/analytics\?period=this-year-and-last-1$/);
 });
 
-test('Net cash flow has a bar per interval, the current one partial, each opening its Drill-down', async ({
+test('Net cash flow has a bar per interval, the current one to date, each opening its Drill-down', async ({
   page,
 }) => {
   const suffix = Date.now();
   const { description } = await seedSalary(suffix);
   await seedOldPurchase(suffix);
   const flow = region(page, 'Net cash flow');
-  const partial = (label: string) =>
-    flow.getByRole('link', { name: new RegExp(`^${label} \\(partial\\): `) });
+  const running = (label: string) =>
+    flow.getByRole('link', { name: new RegExp(`^${label} to date: `) });
 
   await page.goto('/analytics?period=this-year-and-last-1');
-  await expect(partial(formatPeriod(QUARTER))).toBeVisible();
+  await expect(running(formatPeriod(QUARTER))).toBeVisible();
   // Its best and weakest quarters, or heaviest and lightest when every quarter loses money.
   await expect(flow.getByText(/^(Weakest|Lightest) quarter: /)).toBeVisible();
 
   await page.goto('/analytics?period=this-year-and-last-4');
-  await expect(partial(YEAR)).toBeVisible();
+  await expect(running(YEAR)).toBeVisible();
   // At most one bar per interval: the Period's 5 years.
-  expect(await flow.getByRole('link', { name: /^\d{4}( \(partial\))?: / }).count()).toBe(5);
+  expect(await flow.getByRole('link', { name: /^\d{4}( to date)?: / }).count()).toBe(5);
 
   // On a wide screen it sits beside Profit per interval, on the right.
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/analytics');
   // Both stream in after the page: measure them once drawn.
   const profit = region(page, 'Profit per interval');
-  await expect(partial(CURRENT_MONTH)).toBeVisible();
+  await expect(running(CURRENT_MONTH)).toBeVisible();
   await expect(heatmap(page, 'Profit per interval')).toBeVisible();
   const flowBox = (await flow.boundingBox())!;
   const profitBox = (await profit.boundingBox())!;
@@ -575,13 +576,51 @@ test('Net cash flow has a bar per interval, the current one partial, each openin
   const recentBox = (await region(page, 'Recent transactions').boundingBox())!;
   expect(recentBox.y + recentBox.height).toBeLessThan(flowBox.y);
 
-  await partial(CURRENT_MONTH).click();
+  await running(CURRENT_MONTH).click();
   await expect(page).toHaveURL(/\/widgets\/drill\?.*origin=analytics/);
   await expect(
     page.getByRole('table', { name: 'Drill-down Transactions' }).getByText(description),
   ).toBeVisible();
   await page.getByRole('link', { name: 'Back to Analytics' }).click();
   await expect(page).toHaveURL(/\/analytics\?period=rolling-12-months$/);
+});
+
+test("Net cash flow's bars show a plate naming the Interval in full, by the page's Period or the Card's own", async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  await seedOldPurchase(suffix);
+  const flow = region(page, 'Net cash flow');
+  const plate = flow.getByTestId('trend-bar-plate');
+  const quarter = `Q${QUARTER.slice(-1)} ${YEAR}`;
+  const amountOf = async (bar: Locator) =>
+    (await bar.getAttribute('aria-label'))!.split(': ').at(-1)!;
+
+  // By month over Last 90 days: the first month cut short at the Period's start is "(partial)".
+  await page.goto('/analytics?period=rolling-90-days');
+  const first = flow.getByRole('figure').getByRole('link').first();
+  await expect(first).toBeVisible();
+  await first.hover();
+  const start = STARTS['rolling-90-days'];
+  const firstMonth = new Date(`${start}T12:00:00Z`).toLocaleString('en-GB', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  await expect(plate.locator('p').first()).toHaveText(
+    start.endsWith('-01') ? firstMonth : `${firstMonth} (partial)`,
+  );
+  await expect(plate.locator('p').last()).toHaveText(await amountOf(first));
+
+  // Pinned to Since last year, the Card reads quarters: the running one "to date".
+  await page.goto('/analytics?period=rolling-90-days&net-cash-flow=this-year-and-last-1');
+  const running = flow.getByRole('link', {
+    name: new RegExp(`^${formatPeriod(QUARTER)} to date: `),
+  });
+  await running.hover();
+  await expect(plate.locator('p').first()).toHaveText(`${quarter} to date`);
+  await expect(plate.locator('p').last()).toHaveText(await amountOf(running));
 });
 
 /**
@@ -614,9 +653,10 @@ test('Income and expense per interval sits beside Spending Insights, a bar pair 
   await seedOldPurchase(suffix);
   await seedFirstDayExpense(suffix);
   const card = region(page, 'Income and expense per interval');
-  const bar = (label: string, side: 'Income' | 'Expense') =>
-    card.getByRole('link', { name: new RegExp(`^${label} \\(partial\\), ${side}: `) });
-  const running = bar(CURRENT_MONTH, 'Income');
+  // The running month "to date", one cut short at the Period's start "(partial)".
+  const bar = (label: string, side: 'Income' | 'Expense', suffix: string) =>
+    card.getByRole('link', { name: new RegExp(`^${label} ${suffix}, ${side}: `) });
+  const running = bar(CURRENT_MONTH, 'Income', 'to date');
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/analytics');
@@ -632,11 +672,12 @@ test('Income and expense per interval sits beside Spending Insights, a bar pair 
   await expect(running.locator('.bg-hatch')).toBeAttached();
   if (ROLLING_MONTHS === 13) {
     await expect(
-      bar(formatPeriod(ROLLING_START.slice(0, 7)), 'Expense').locator('.bg-hatch'),
+      bar(formatPeriod(ROLLING_START.slice(0, 7)), 'Expense', '\\(partial\\)').locator('.bg-hatch'),
     ).toBeAttached();
   }
+  await expect(card.getByRole('link', { name: / to date, Income: / })).toHaveCount(1);
   await expect(card.getByRole('link', { name: /\(partial\), Income: / })).toHaveCount(
-    ROLLING_MONTHS === 13 ? 2 : 1,
+    ROLLING_MONTHS === 13 ? 1 : 0,
   );
 
   // Just after Spending Insights, on its right in the same row.
@@ -696,7 +737,7 @@ test("Income vs. expense draws the Period day by day as running totals, and a da
   // Always by day: one point per day of Last 12 months, today to date.
   const days = (Date.parse(TODAY) - Date.parse(ROLLING_START)) / 86_400_000 + 1;
   await expect(plot).toHaveAccessibleName(
-    new RegExp(`^Income and expense, ${days} points from .+ \\(to date\\)\\.`),
+    new RegExp(`^Income and expense, ${days} points from .+ to date\\.`),
   );
   await expect(card.getByText('Profit', { exact: true })).toBeVisible();
   // Each area and each line curves smoothly through its points: no straight segments.
@@ -736,7 +777,7 @@ test("Income vs. expense draws the Period day by day as running totals, and a da
   await plot.scrollIntoViewIfNeeded();
   const box = (await plot.boundingBox())!;
   await page.mouse.move(box.x + box.width - 0.4, box.y + 10);
-  await expect(active).toHaveText(/\(to date\): Income .+, Expense .+, Profit /);
+  await expect(active).toHaveText(/ to date: Income .+, Expense .+, Profit /);
   const hovered = await figuresOf();
   const isIncomeHigher = hovered.income >= hovered.expense;
   await page.mouse.down();
@@ -752,14 +793,14 @@ test("Income vs. expense draws the Period day by day as running totals, and a da
   // The keyboard reaches today's point: what was kept so far, the card's lead.
   await plot.focus();
   await plot.press('End');
-  await expect(active).toHaveText(/\(to date\): Income .+, Expense .+, Profit /);
+  await expect(active).toHaveText(/ to date: Income .+, Expense .+, Profit /);
   expect(await keptOf()).toBe(kept);
   // Enter moves to its figures, one link per column: Expense opens what went out through it.
   const today = await figuresOf();
   await plot.press('Enter');
-  await expect(card.getByRole('link', { name: /^Income, .+ \(to date\): / })).toBeFocused();
+  await expect(card.getByRole('link', { name: /^Income, .+ to date: / })).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(card.getByRole('link', { name: /^Expense, .+ \(to date\): / })).toBeFocused();
+  await expect(card.getByRole('link', { name: /^Expense, .+ to date: / })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/widgets\/drill\?.*rowThrough=.*column=expense/);
   await expect(status).toHaveText(/Transactions?, total CHF /);

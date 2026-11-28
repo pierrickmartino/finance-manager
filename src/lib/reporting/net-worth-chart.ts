@@ -1,5 +1,7 @@
+import type { AccountKind } from '@/server/services/accounts/input';
 import type { NetWorthBand } from './net-worth-card';
 import type { PeriodValue } from './period-values';
+import type { Scale } from './plot-scale';
 
 /**
  * The Net worth card's geometry: where its bands, line and markers sit in a 100 × 100 box (in
@@ -10,12 +12,6 @@ import type { PeriodValue } from './period-values';
 export interface Span {
   low: number;
   high: number;
-}
-
-/** Maps money and point index into the box. */
-export interface Scale {
-  x: (index: number) => number;
-  y: (value: number) => number;
 }
 
 /** A spot in the box. */
@@ -49,16 +45,6 @@ export function stackBands(bands: readonly NetWorthBand[]): Span[][] {
   }, empty).spans;
 }
 
-/** The scale fitting `count` points and every value (and zero) into the box. */
-export function scaleOf(count: number, values: readonly number[]): Scale {
-  const low = Math.min(0, ...values);
-  const span = Math.max(0, ...values) - low || 1;
-  return {
-    x: (i) => (count > 1 ? (i * 100) / (count - 1) : 50),
-    y: (value) => 100 - ((value - low) / span) * 100,
-  };
-}
-
 /** A band's outline: along its top edge, then back along its bottom; a stepped band steps. */
 export function bandPath(spans: readonly Span[], isStepped: boolean, scale: Scale): string {
   const edge = (pick: (span: Span) => number) =>
@@ -71,16 +57,27 @@ export function bandPath(spans: readonly Span[], isStepped: boolean, scale: Scal
   return `M${[...top, ...bottom].join(' L')} Z`;
 }
 
-/** Which side of its point a value label hangs from, so it stays inside the plot's width. */
-export type LabelSide = 'start' | 'center' | 'end';
+/** A band's kind and its span at one point. */
+export interface KindSpan {
+  key: AccountKind;
+  span: Span;
+}
 
 /**
- * A label past the middle ends at its point, one before it starts there, and one in the
- * middle (a lone point) is centred on it.
+ * Which band is under the pointer at `height` down the box (0 at its top, 100 at its foot),
+ * among the bands' `spans` at one point: the kind whose span holds it, or none.
  */
-export function labelSide(x: number): LabelSide {
-  if (x > 50) return 'end';
-  return x < 50 ? 'start' : 'center';
+export function bandUnder(
+  height: number,
+  spans: readonly KindSpan[],
+  scale: Scale,
+): AccountKind | null {
+  // A kind with no balance at the point spans nothing, so it holds no height, not even its edge.
+  const hit = spans.find(
+    ({ span }) =>
+      span.low < span.high && scale.y(span.high) <= height && height <= scale.y(span.low),
+  );
+  return hit?.key ?? null;
 }
 
 /** Where a marker `at` points along the line sits: between the two points either side of it. */

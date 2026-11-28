@@ -393,7 +393,7 @@ describe('readCard: income vs. expense', () => {
 
     expect(reading.lead).toMatchObject({ headline: 'Most came in: 2025-03-01' });
     expect(reading.facts.map((fact) => fact.label)).toEqual([
-      'Most went out: 2025-03-03 (to date)',
+      'Most went out: 2025-03-03 to date',
       'Kept per day, on average',
     ]);
     expect(reading.mark.type).toBe('groupedBars');
