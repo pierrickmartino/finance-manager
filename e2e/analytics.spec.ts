@@ -23,6 +23,7 @@ import {
   region,
   ROLLING_MONTHS,
   ROLLING_START,
+  STARTS,
   seedGrocery,
   seedOldPurchase,
   seedPurchase,
@@ -582,6 +583,44 @@ test('Net cash flow has a bar per interval, the current one partial, each openin
   ).toBeVisible();
   await page.getByRole('link', { name: 'Back to Analytics' }).click();
   await expect(page).toHaveURL(/\/analytics\?period=rolling-12-months$/);
+});
+
+test("Net cash flow's bars show a plate naming the Interval in full, by the page's Period or the Card's own", async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  await seedOldPurchase(suffix);
+  const flow = region(page, 'Net cash flow');
+  const plate = flow.getByTestId('trend-bar-plate');
+  const quarter = `Q${QUARTER.slice(-1)} ${YEAR}`;
+  const amountOf = async (bar: Locator) =>
+    (await bar.getAttribute('aria-label'))!.split(': ').at(-1)!;
+
+  // By month over Last 90 days: the first month cut short at the Period's start is "(partial)".
+  await page.goto('/analytics?period=rolling-90-days');
+  const first = flow.getByRole('figure').getByRole('link').first();
+  await expect(first).toBeVisible();
+  await first.hover();
+  const start = STARTS['rolling-90-days'];
+  const firstMonth = new Date(`${start}T12:00:00Z`).toLocaleString('en-GB', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  await expect(plate.locator('p').first()).toHaveText(
+    start.endsWith('-01') ? firstMonth : `${firstMonth} (partial)`,
+  );
+  await expect(plate.locator('p').last()).toHaveText(await amountOf(first));
+
+  // Pinned to Since last year, the Card reads quarters: the running one "to date".
+  await page.goto('/analytics?period=rolling-90-days&net-cash-flow=this-year-and-last-1');
+  const running = flow.getByRole('link', {
+    name: new RegExp(`^${formatPeriod(QUARTER)} \\(partial\\): `),
+  });
+  await running.hover();
+  await expect(plate.locator('p').first()).toHaveText(`${quarter} to date`);
+  await expect(plate.locator('p').last()).toHaveText(await amountOf(running));
 });
 
 /**
