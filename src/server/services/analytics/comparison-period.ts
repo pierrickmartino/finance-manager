@@ -1,4 +1,4 @@
-import { presetComparison, periodStart, type Period } from '@/lib/analytics/period';
+import { isReadFromPresetStart, presetComparison, type Period } from '@/lib/analytics/period';
 import { addDays, dateParts, daysBetween, yearsEarlier } from '@/lib/dates';
 import { MONTH_NAMES } from '@/lib/format';
 import { periodOf, type DateSpan } from '../reporting/periods';
@@ -25,12 +25,11 @@ function daysBefore({ from, to }: DateSpan): DateSpan {
  * The Comparison period of a Period read over `dates` (its start, then today), by its preset's
  * comparison rule (src/lib/analytics/period.ts): a Period to date of a calendar quarter, or of
  * calendar years, is compared with the same stretch of the previous quarter, or of as many years
- * before; any other Period, or one read from a later start than its preset gives (cut to the
- * data), with as many days just before it.
+ * before; any other Period (All time included), or one read from a later start than its preset
+ * gives (cut to the data), with as many days just before it.
  */
 export function comparisonPeriod(period: Period, dates: DateSpan): DateSpan {
-  if (period.kind !== 'preset' || periodStart(period, dates.to) !== dates.from)
-    return daysBefore(dates);
+  if (!isReadFromPresetStart(period, dates)) return daysBefore(dates);
   const comparison = presetComparison(period.preset);
   switch (comparison.kind) {
     case 'previousQuarterToDate':

@@ -210,7 +210,7 @@ One day, month, quarter or year a Period is split into, the same for the whole C
 _Avoid_: Period, bucket, step
 
 **Period preset**:
-A named way of choosing a Period's start date: "Last 30 days", "Last 60 days", "Last 90 days", "Quarter to date", "Year to date", "Last 12 months", or "Since <year>" for this calendar year to date and up to four whole ones before it ("Since 2025"). A "Since" preset's name moves on each New Year with its start; its slug in the URL (`this-year-and-last-1`) never changes. A Period chosen by preset moves with it as days pass. Presets are the only way to choose a Period: a start date is no longer typed in (ADR-0021).
+A named way of choosing a Period's start date: "Last 30 days", "Last 60 days", "Last 90 days", "Quarter to date", "Last 6 months", "Year to date", "Last 12 months", "Since <year>" for this calendar year to date and up to four whole ones before it ("Since 2025"), or "All time", which starts at the first Transaction. A "Since" preset's name moves on each New Year with its start; its slug in the URL (`this-year-and-last-1`) never changes. A Period chosen by preset moves with it as days pass. Presets are the only way to choose a Period: a start date is no longer typed in (ADR-0021).
 _Avoid_: Span preset, quick range, shortcut
 
 **Card Period**:

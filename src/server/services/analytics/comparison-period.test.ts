@@ -70,6 +70,21 @@ describe('comparisonPeriod', () => {
     });
   });
 
+  it('compares Last 6 months with as many days just before it', () => {
+    // 23 May – 22 Nov 2026: 184 days, so 20 Nov 2025 – 22 May 2026.
+    expect(comparedOn(presetPeriod('rolling-6-months'), '2026-11-22')).toEqual({
+      from: '2025-11-20',
+      to: '2026-05-22',
+    });
+  });
+
+  it('compares All time from the first Transaction with as many days just before it', () => {
+    // 1–22 November: 22 days, so 10–31 October.
+    expect(
+      comparisonPeriod(presetPeriod('all-time'), { from: '2026-11-01', to: '2026-11-22' }),
+    ).toEqual({ from: '2026-10-10', to: '2026-10-31' });
+  });
+
   it('compares a custom Period with as many days just before its start', () => {
     // 1–22 November: 22 days, so 10–31 October.
     expect(comparedOn({ kind: 'custom', from: '2026-11-01' }, '2026-11-22')).toEqual({
