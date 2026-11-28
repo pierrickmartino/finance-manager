@@ -7,7 +7,7 @@ import { intervalLabel } from '@/lib/reporting/interval-label';
 import { CHART_TOOLTIP_CLASS, tooltipSideClass } from './chart-tooltip';
 import { FlowSwatches } from './flow-areas';
 import { shortLabel, useMoney } from './marks';
-import { useTapToShow } from './use-flow-pointer';
+import { useTapToShow } from './use-plot-pointer';
 
 /**
  * A bars flow's mark (docs/design-system.md, "Charts"; ADR-0022): an Income bar (`ramp-1`) and

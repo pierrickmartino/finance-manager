@@ -5,12 +5,13 @@ import { gradientFill, RampGradient, useRampGradientIds } from '@/components/ram
 import { RAMP_FILLS, type RampFill } from '@/lib/color/ramp-fills';
 import type { FlowPoint } from '@/lib/reporting/card';
 import { intervalLabel } from '@/lib/reporting/interval-label';
+import { flowSeriesAt, type FlowSeries } from '@/lib/reporting/line-flow';
 import { scaleOf, type Scale } from '@/lib/reporting/net-worth-chart';
 import { flowKnots } from '@/lib/reporting/flow-knots';
 import { pathThrough, type Spot } from '@/lib/reporting/smooth-path';
 import { CHART_TOOLTIP_CLASS, tooltipSideClass } from './chart-tooltip';
 import { useMoney } from './marks';
-import { FIGURES_ATTRIBUTE, useFlowPointer, type FlowSeries } from './use-flow-pointer';
+import { PLOT_FIGURES_ATTRIBUTE, usePlotPointer } from './use-plot-pointer';
 
 /**
  * A line flow's mark (docs/design-system.md, "Charts"; GLOSSARY: Card): two overlapping areas,
@@ -54,6 +55,11 @@ const SERIES: Record<Series, SeriesTone> = {
 };
 
 const SERIES_ORDER: readonly Series[] = ['income', 'expense'];
+
+const HREF_OF: Record<Series, (point: FlowPoint) => string> = {
+  income: (point) => point.incomeHref,
+  expense: (point) => point.expenseHref,
+};
 
 /** A run of the line drawn one way: solid between full points, dashed into a partial one. */
 interface Run {
@@ -212,7 +218,7 @@ function PointTooltip({ point, index, scale, money, isTappable }: PointTooltipPr
     >
       <p className="font-medium whitespace-nowrap text-ink">{name}</p>
       <dl
-        {...{ [FIGURES_ATTRIBUTE]: '' }}
+        {...{ [PLOT_FIGURES_ATTRIBUTE]: '' }}
         className="mt-1 grid grid-cols-[auto_auto] gap-x-3 gap-y-0.5"
       >
         {pointFigures(point, money).map((figure) => (
@@ -279,7 +285,7 @@ interface FlowAreasProps {
  * Income and expense as two overlapping areas. The plot is one focusable control: the pointer
  * or the arrow keys pick a point, which shows its figures; a click opens the Drill-down of the
  * area under the pointer, and Enter moves to the figures' links, one per column, each summing
- * to its point (`useFlowPointer`).
+ * to its point (`usePlotPointer`).
  */
 export function FlowAreas({ points, hasLegendElsewhere = false }: FlowAreasProps) {
   const money = useMoney();
@@ -287,7 +293,10 @@ export function FlowAreas({ points, hasLegendElsewhere = false }: FlowAreasProps
     points.length,
     points.flatMap((point) => [point.income, point.expense]),
   );
-  const pointer = useFlowPointer(points, scale);
+  const pointer = usePlotPointer(points.length, (index, height) => {
+    const picked = points[index]!;
+    return HREF_OF[flowSeriesAt(height, picked, scale)](picked);
+  });
   if (points.length === 0) return null;
   const { active } = pointer;
   const point = active === null ? null : (points[active] ?? null);
