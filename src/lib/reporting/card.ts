@@ -20,12 +20,12 @@ import {
   type FlowSlots,
 } from './line-flow';
 import { readNetWorth, type NetWorthLineMark } from './net-worth-card';
-import { periodValues, type PeriodValue } from './period-values';
+import { trendBarPeriods, type TrendBarPeriod } from './period-values';
 
 export type { IntervalPair } from './bars-flow';
 export type { FlowPoint } from './line-flow';
 export type { LineMarker, NetWorthBand } from './net-worth-card';
-export type { PeriodValue } from './period-values';
+export type { PeriodValue, TrendBarPeriod } from './period-values';
 
 /**
  * A Widget's card on the Dashboard Story (GLOSSARY: Card, ADR-0009): what it is before its
@@ -222,7 +222,7 @@ export type CardMark =
   | GroupedBarsMark
   /** A line flow: two overlapping areas, income and expense, whose gap is its Profit. */
   | AreasMark
-  | { type: 'bars'; periods: PeriodValue[] }
+  | { type: 'bars'; periods: TrendBarPeriod[] }
   | NetWorthLineMark;
 
 /**
@@ -726,7 +726,7 @@ function readRows(
         ? readFlow(kind, flowSource.data, flowSource.slots, money)
         : {
             ...periodSentences(kind, data, money),
-            mark: { type: 'bars', periods: periodValues(data) },
+            mark: { type: 'bars', periods: trendBarPeriods(data) },
           };
   }
 }
