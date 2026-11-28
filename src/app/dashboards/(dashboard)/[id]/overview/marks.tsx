@@ -8,7 +8,7 @@ import type { PeriodValue, TickItem, TrendBarPeriod } from '@/lib/reporting/card
 import { litTicks } from '@/lib/reporting/overview';
 import { trendBarPlate } from '@/lib/reporting/trend-bar-plate';
 import { CHART_TOOLTIP_CLASS, tooltipSideClass } from './chart-tooltip';
-import { useTapToShow } from './use-flow-pointer';
+import { useTapToShow } from './use-plot-pointer';
 
 /**
  * The marks the Dashboard's cards draw (docs/design-system.md, "Dashboard"): in the ramp,
