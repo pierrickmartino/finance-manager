@@ -457,7 +457,43 @@ test('a Capital movement is a marker on the Net worth line that opens its Transa
     name: new RegExp(`^Capital movement on 2025-02-20: ${payee}: CHF`),
   });
   await expect(marker).toHaveCount(1);
+  // Its plate is the only tooltip: no native one.
+  await expect(card.locator('figure [title]')).toHaveCount(0);
+  const plate = card.getByRole('tooltip').filter({ hasText: payee });
+  await expect(plate).toBeHidden();
 
+  // Hovering the diamond shows its plate: its date and title, inside the plot.
+  await marker.hover();
+  await expect(plate).toBeVisible();
+  await expect(plate).toContainText(/2025/);
+  await expect(plate).toContainText(`${payee}: CHF`);
+  const plotBox = (await netWorthPlot(card).plot.boundingBox())!;
+  const plateBox = (await plate.boundingBox())!;
+  expect(plateBox.x).toBeGreaterThanOrEqual(plotBox.x);
+  expect(plateBox.x + plateBox.width).toBeLessThanOrEqual(plotBox.x + plotBox.width);
+  await page.mouse.move(0, 0);
+  await expect(plate).toBeHidden();
+
+  // At rest the figure's tab stops are the plot, then the diamond; focusing it shows its plate.
+  const { plot, picked } = netWorthPlot(card);
+  const stops = await card
+    .locator('figure')
+    .evaluate((figure) =>
+      [...figure.querySelectorAll('a[href], [tabindex]:not([tabindex="-1"]), button')].map(
+        (stop) => stop.getAttribute('aria-label')?.split(' ')[0],
+      ),
+    );
+  expect(stops).toEqual(['Net', 'Capital']);
+  await marker.focus();
+  await expect(marker).toBeFocused();
+  await expect(plate).toBeVisible();
+
+  // While a month is picked, the diamond sits above the crosshair and plate and still opens
+  // its Transaction.
+  await plot.focus();
+  await plot.press('ArrowRight');
+  await expect(picked).toHaveText(/: Net worth CHF /);
+  await marker.click({ trial: true });
   await marker.click();
   await expect(page).toHaveURL(new RegExp(`/transactions/${transactionId}$`));
 

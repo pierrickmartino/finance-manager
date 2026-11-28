@@ -259,18 +259,34 @@ interface CapitalMarkerLinkProps {
   y: number;
 }
 
-/** A capital movement on the line: a diamond in the accent that opens its Transaction. */
+/**
+ * A capital movement on the line: a diamond in the accent that opens its Transaction, above the
+ * plot's crosshair and plate. Hovering or focusing it shows its own small plate, its date and
+ * title, beside it on whichever side keeps it inside the plot. Its name says the same, so the
+ * plate adds nothing a screen reader misses.
+ */
 function CapitalMarkerLink({ marker, x, y }: CapitalMarkerLinkProps) {
+  const fmt = useFormatter();
+  // Its own box (laid out as if absent), so its `peer` reaches its own plate, not later ones.
   return (
-    <Link
-      href={marker.href}
-      aria-label={`Capital movement on ${marker.date}: ${marker.title}`}
-      title={`${marker.date} · ${marker.title}`}
-      className="group absolute z-10 flex h-4 w-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center"
-      style={{ left: `${x}%`, top: `${y}%` }}
-    >
-      <span className="h-2.5 w-2.5 rotate-45 border border-paper bg-accent group-hover:scale-125" />
-    </Link>
+    <div className="contents">
+      <Link
+        href={marker.href}
+        aria-label={`Capital movement on ${marker.date}: ${marker.title}`}
+        className="peer group absolute z-20 flex h-4 w-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center"
+        style={{ left: `${x}%`, top: `${y}%` }}
+      >
+        <span className="h-2.5 w-2.5 rotate-45 border border-paper bg-accent group-hover:scale-125 group-focus-visible:scale-125" />
+      </Link>
+      <div
+        role="tooltip"
+        className={`${CHART_TOOLTIP_CLASS} ${tooltipSideClass(x)} pointer-events-none hidden -translate-y-1/2 peer-hover:block peer-focus:block`}
+        style={{ left: `${x}%`, top: `${y}%` }}
+      >
+        <p className="whitespace-nowrap text-muted">{fmt.date(marker.date)}</p>
+        <p className="font-medium whitespace-nowrap text-ink">{marker.title}</p>
+      </div>
+    </div>
   );
 }
 
