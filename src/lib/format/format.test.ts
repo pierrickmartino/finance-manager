@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createFormatter, DEFAULT_DISPLAY_SETTINGS, formatPeriod } from '.';
+import { createFormatter, DEFAULT_DISPLAY_SETTINGS, formatPeriod, isPeriodKey } from '.';
 
 describe('formatter with Swiss defaults', () => {
   const fmt = createFormatter(DEFAULT_DISPLAY_SETTINGS);
@@ -103,9 +103,25 @@ describe('period', () => {
     expect(formatPeriod(key)).toBe(expected);
   });
 
+  it.each([
+    ['2025-03', 'March 2025'],
+    ['2025-09-04', '4 September 2025'],
+    ['2025-Q2', 'Q2 2025'],
+    ['2025', '2025'],
+  ])('names the period key %s in full as %s', (key, expected) => {
+    expect(formatPeriod(key, { isInFull: true })).toBe(expected);
+  });
+
   it('refuses something that is not a period key', () => {
     expect(() => formatPeriod('2025-13')).toThrow('Expected a period key');
     expect(() => formatPeriod('March')).toThrow('Expected a period key');
+  });
+
+  it('tells a period key from any other key', () => {
+    expect(isPeriodKey('2025-03')).toBe(true);
+    expect(isPeriodKey('2025-Q1')).toBe(true);
+    expect(isPeriodKey('2025-13')).toBe(false);
+    expect(isPeriodKey('3f2a9c')).toBe(false);
   });
 });
 

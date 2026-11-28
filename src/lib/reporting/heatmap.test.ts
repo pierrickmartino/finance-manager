@@ -54,7 +54,7 @@ describe('toHeatmap', () => {
     expect(toHeatmap(spending).columns).toEqual([
       { label: 'Sep', fullLabel: 'Sep 2026', isPartial: false },
       { label: 'Oct', fullLabel: 'Oct 2026', isPartial: false },
-      { label: 'Nov', fullLabel: 'Nov 2026 (partial)', isPartial: true },
+      { label: 'Nov', fullLabel: 'Nov 2026 to date', isPartial: true },
     ]);
   });
 

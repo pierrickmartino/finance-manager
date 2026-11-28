@@ -1,4 +1,4 @@
-import { labelSide, type LabelSide } from '@/lib/reporting/net-worth-chart';
+import { labelSide, type LabelSide } from '@/lib/reporting/plot-scale';
 
 /**
  * The plate a chart's figures sit on while a point or a pair is picked (docs/design-system.md,

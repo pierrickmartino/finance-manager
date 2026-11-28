@@ -9,7 +9,7 @@ const money = (minor: number) => `CHF ${minor / 100}`;
 const LABELS = ['Jan 2025', 'Feb 2025', 'Mar 2025'];
 const DATES = ['2025-01-31', '2025-02-28', '2025-03-12'];
 
-/** A point per month, the last one running, each opening the Accounts (of `kind`) as of its date. */
+/** A point per month, the last one running, each opening its Accounts (of `kind`) as of then. */
 const pointsOf = (values: number[], kind?: AccountKind): PeriodValue[] =>
   values.map((value, i) => ({
     label: LABELS[i]!,

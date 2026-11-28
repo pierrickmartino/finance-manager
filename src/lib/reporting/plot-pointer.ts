@@ -10,7 +10,7 @@ export function nearestIndex(along: number, count: number): number {
   return Math.min(count - 1, Math.max(0, Math.round(along * (count - 1))));
 }
 
-/** Where `key` moves the picked point: a step either way, or to either end; null for any other key. */
+/** Where `key` moves the picked point: a step either way or to either end; null for other keys. */
 export function steppedIndex(key: string, index: number, count: number): number | null {
   switch (key) {
     case 'ArrowLeft':

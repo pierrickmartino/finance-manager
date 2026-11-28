@@ -180,20 +180,44 @@ export const MONTH_NAMES = [
   'Nov',
   'Dec',
 ] as const;
+/** Months' names in full, January first, as a period is named on a chart's plate. */
+const MONTH_NAMES_IN_FULL = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
+
 const PERIOD_KEY = /^(\d{4})(?:-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?|-Q([1-4]))?$/;
+
+/** Whether `key` is a reporting period key (`YYYY-MM-DD`, `YYYY-MM`, `YYYY-Qn` or `YYYY`). */
+export const isPeriodKey = (key: string): boolean => PERIOD_KEY.test(key);
 
 /**
  * A reporting period key (day `YYYY-MM-DD`, month `YYYY-MM`, quarter `YYYY-Qn` or year `YYYY`)
- * for display: "14 Mar 2025", "Mar 2025", "Q1 2025", "2025".
+ * for display: "14 Mar 2025", "Mar 2025", "Q1 2025", "2025"; its month in full ("14 March
+ * 2025", "March 2025") with `isInFull`.
  */
-export function formatPeriod(key: string): string {
+export function formatPeriod(
+  key: string,
+  { isInFull = false }: { isInFull?: boolean } = {},
+): string {
   const match = PERIOD_KEY.exec(key);
   if (!match) {
     throw new Error(`Expected a period key (YYYY-MM-DD, YYYY-MM, YYYY-Qn or YYYY), got "${key}"`);
   }
   const [, year, month, day, quarter] = match;
-  if (day) return `${Number(day)} ${MONTH_NAMES[Number(month) - 1]} ${year}`;
-  if (month) return `${MONTH_NAMES[Number(month) - 1]} ${year}`;
+  const monthName = (isInFull ? MONTH_NAMES_IN_FULL : MONTH_NAMES)[Number(month) - 1];
+  if (day) return `${Number(day)} ${monthName} ${year}`;
+  if (month) return `${monthName} ${year}`;
   if (quarter) return `Q${quarter} ${year}`;
   return year!;
 }
@@ -205,6 +229,6 @@ export function createFormatter(settings: DisplaySettings): Formatter {
     date: (value) => formatDate(value, settings.dateFormat),
     dateTime: (value, options) => formatDateTime(value, settings.dateFormat, options),
     percent: (share) => formatPercent(share, settings.numberFormat),
-    period: formatPeriod,
+    period: (key) => formatPeriod(key),
   };
 }

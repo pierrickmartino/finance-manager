@@ -6,11 +6,12 @@ import { RAMP_FILLS, type RampFill } from '@/lib/color/ramp-fills';
 import type { FlowPoint } from '@/lib/reporting/card';
 import { intervalLabel } from '@/lib/reporting/interval-label';
 import { flowSeriesAt, type FlowSeries } from '@/lib/reporting/line-flow';
-import { scaleOf, type Scale } from '@/lib/reporting/net-worth-chart';
+import { scaleOf, type Scale } from '@/lib/reporting/plot-scale';
 import { flowKnots } from '@/lib/reporting/flow-knots';
 import { pathThrough, type Spot } from '@/lib/reporting/smooth-path';
 import { CHART_TOOLTIP_CLASS, tooltipSideClass } from './chart-tooltip';
 import { useMoney } from './marks';
+import { PlotControl } from './plot-control';
 import { PLOT_FIGURES_ATTRIBUTE, usePlotPointer } from './use-plot-pointer';
 
 /**
@@ -312,13 +313,15 @@ export function FlowAreas({ points, hasLegendElsewhere = false }: FlowAreasProps
       >
         <FlowPlot points={points} scale={scale} />
         {point && <ActivePoint point={point} index={active!} scale={scale} />}
-        <div
-          role="group"
-          tabIndex={0}
-          aria-roledescription="chart"
-          aria-label={`Income and expense, ${points.length} points from ${first} to ${last}. Arrow keys pick a point, Enter moves to its Income and Expense Transactions.`}
-          className="absolute inset-0 cursor-pointer rounded-md"
-          {...pointer.controlProps}
+        <PlotControl
+          pointer={pointer}
+          label={`Income and expense, ${points.length} points from ${first} to ${last}. Arrow keys pick a point, Enter moves to its Income and Expense Transactions.`}
+          announcement={
+            point &&
+            `${intervalLabel(point)}: ${pointFigures(point, money)
+              .map((figure) => `${figure.label} ${figure.value}`)
+              .join(', ')}`
+          }
         />
         {point && (
           <PointTooltip
@@ -329,12 +332,6 @@ export function FlowAreas({ points, hasLegendElsewhere = false }: FlowAreasProps
             isTappable={pointer.isTappable}
           />
         )}
-        <p className="sr-only" aria-live="polite">
-          {point &&
-            `${intervalLabel(point)}: ${pointFigures(point, money)
-              .map((figure) => `${figure.label} ${figure.value}`)
-              .join(', ')}`}
-        </p>
       </div>
       <FlowLegend points={points} hasSwatches={!hasLegendElsewhere} />
     </figure>

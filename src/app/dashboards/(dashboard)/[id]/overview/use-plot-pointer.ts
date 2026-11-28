@@ -39,8 +39,15 @@ function heightAt(event: MouseEvent<HTMLElement>): number {
   return box.height === 0 ? 0 : ((event.clientY - box.top) / box.height) * 100;
 }
 
-/** Marks the picked point's figures, where Enter sends focus to their first link. */
+/** Marks the picked point's figures, where Enter or Tab sends focus to their first link. */
 export const PLOT_FIGURES_ATTRIBUTE = 'data-plot-figures';
+
+/**
+ * The keys that take focus from the plot to the picked point's figures: Enter, and Tab
+ * forward, whatever the figures' place in the page (Shift+Tab leaves the plot backwards).
+ */
+const movesIntoFigures = (event: KeyboardEvent<HTMLElement>): boolean =>
+  event.key === 'Enter' || (event.key === 'Tab' && !event.shiftKey);
 
 export interface PlotPointer {
   /** The picked point's index, or null. */
@@ -67,25 +74,56 @@ export interface TapToShow {
    * says the click is spent (true); a second tap on the picked point, or a mouse, opens it.
    */
   picksOnTap: (index: number) => boolean;
+  /** On a chart of links, one per item: what picks the chart's item `index`, or drops it. */
+  chartProps: Pick<HTMLAttributes<HTMLElement>, 'onPointerDownCapture' | 'onPointerLeave'>;
+  /**
+   * On item `index` of a chart of links (a bar, a pair of bars): a mouse hovering it or the
+   * keyboard focusing it picks it, and focus leaving it drops it.
+   */
+  itemProps: (
+    index: number,
+  ) => Pick<HTMLAttributes<HTMLElement>, 'onPointerEnter' | 'onFocus' | 'onBlur'>;
+  /** On each link of item `index`: a touch's first tap shows the item, its second opens it. */
+  linkClick: (index: number) => (event: MouseEvent<HTMLAnchorElement>) => void;
 }
 
 /**
- * A chart's picked point, shared by the line charts' plots and the bars flow's pairs: hovering
- * or focusing picks one, and a touch's first tap on a point shows its figures, its second opens it.
+ * A chart's picked point, shared by the line charts' plots and the charts of links (trend bars,
+ * the bars flow's pairs): hovering or focusing picks one, and a touch's first tap on a point
+ * shows its figures, its second opens it. A tap also fires mouse and focus events: those pick
+ * nothing.
  */
 export function useTapToShow(): TapToShow {
   const [active, setActive] = useState<number | null>(null);
   const [pointerType, setPointerType] = useState('mouse');
   const isTappable = pointerType !== 'mouse';
+  const onPointerDown = (event: PointerEvent<HTMLElement>) => setPointerType(event.pointerType);
+  const picksOnTap = (index: number) => {
+    if (!isTappable || index === active) return false;
+    setActive(index);
+    return true;
+  };
+  // Only a mouse hovers: a touch's pointer events would pick the item before its tap does.
+  const hover = (index: number | null) => (event: PointerEvent<HTMLElement>) => {
+    if (event.pointerType === 'mouse') setActive(index);
+  };
   return {
     active,
     setActive,
     isTappable,
-    onPointerDown: (event) => setPointerType(event.pointerType),
-    picksOnTap: (index) => {
-      if (!isTappable || index === active) return false;
-      setActive(index);
-      return true;
+    onPointerDown,
+    picksOnTap,
+    chartProps: { onPointerDownCapture: onPointerDown, onPointerLeave: hover(null) },
+    itemProps: (index) => ({
+      onPointerEnter: hover(index),
+      // Only focus from the keyboard picks an item: a tap focuses it too.
+      onFocus: (event) => {
+        if (event.target.matches(':focus-visible')) setActive(index);
+      },
+      onBlur: () => setActive(null),
+    }),
+    linkClick: (index) => (event) => {
+      if (picksOnTap(index)) event.preventDefault();
     },
   };
 }
@@ -107,12 +145,14 @@ export function usePlotPointer(count: number, hrefAt: PlotHrefAt): PlotPointer {
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Enter' && active !== null) {
-      event.preventDefault();
+    if (movesIntoFigures(event) && active !== null) {
       // The figures sit beside the control, in the same box.
-      event.currentTarget.parentElement
-        ?.querySelector<HTMLElement>(`[${PLOT_FIGURES_ATTRIBUTE}] a`)
-        ?.focus();
+      const first = event.currentTarget.parentElement?.querySelector<HTMLElement>(
+        `[${PLOT_FIGURES_ATTRIBUTE}] a`,
+      );
+      if (!first) return;
+      event.preventDefault();
+      first.focus();
       return;
     }
     const next = steppedIndex(event.key, active ?? count - 1, count);
