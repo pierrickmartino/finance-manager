@@ -27,6 +27,12 @@ const cardPeriod = (page: Page, name: string) =>
 const cardPeriodMark = (page: Page, name: string) =>
   region(page, name).getByTestId('card-period-mark');
 
+/**
+ * Spending by Category's ring sentence, naming a seeded Furniture: its share of all spending, or
+ * the largest part when a refunded Category nets positive.
+ */
+const FURNITURE_LEAD = /sits in Spend \d+ › Furniture$|^Spend \d+ › Furniture leads$/;
+
 test("pinning Spending by Category reads it over its own Period, which it keeps when the page's changes, through a Drill-down and back, until Same as page", async ({
   page,
 }) => {
@@ -37,23 +43,22 @@ test("pinning Spending by Category reads it over its own Period, which it keeps 
   const section = region(page, name);
   const picker = cardPeriod(page, name);
 
-  // Unpinned: it follows the page's Period, by month, and shows no mark.
+  // Unpinned: it follows the page's Period as a ring, and shows no mark.
   await page.goto('/analytics?period=rolling-90-days');
-  await expect(section.getByText('Furniture leads')).toBeVisible();
+  await expect(section.getByText(FURNITURE_LEAD)).toBeVisible();
+  await expect(section.getByTestId('ring')).toBeVisible();
   await expect(picker).toHaveValue('');
   await expect(cardPeriodMark(page, name)).toHaveCount(0);
-  await expect(section.getByText(/^Monthly average$/)).toBeVisible();
 
-  // Pinned by keyboard: read by quarter over Since last year, its preset marked; the rest of
-  // the page still reads Last 90 days.
+  // Pinned by keyboard: read over Since last year, its preset marked; the rest of the page
+  // still reads Last 90 days.
   await picker.focus();
   await picker.selectOption('this-year-and-last-1');
   await expect
     .poll(() => searchOf(page))
     .toEqual({ period: 'rolling-90-days', 'spending-by-category': 'this-year-and-last-1' });
   await expect(cardPeriodMark(page, name)).toHaveText(`Pinned to Since ${LAST_YEAR}`);
-  await expect(section.getByText(/^Quarterly average$/)).toBeVisible();
-  await expect(section.getByText(/^Heaviest quarter: /)).toBeVisible();
+  await expect(section.getByText(FURNITURE_LEAD)).toBeVisible();
   await expect(
     region(page, 'Key figures')
       .getByRole('region', { name: 'Income', exact: true })
@@ -67,10 +72,10 @@ test("pinning Spending by Category reads it over its own Period, which it keeps 
     .poll(() => searchOf(page))
     .toEqual({ period: 'year-to-date', 'spending-by-category': 'this-year-and-last-1' });
   await expect(picker).toHaveValue('this-year-and-last-1');
-  await expect(section.getByText(/^Quarterly average$/)).toBeVisible();
+  await expect(section.getByTestId('ring')).toBeVisible();
 
   // A Category's Drill-down, and back to the page with its Period and the pin.
-  await section.getByRole('link', { name: new RegExp(`^Furniture\\s*${group}`) }).click();
+  await section.getByRole('link', { name: new RegExp(`^${group} › Furniture`) }).click();
   await expect(page).toHaveURL(/\/widgets\/drill\?.*originSpendingByCategory=this-year-and-last-1/);
   await expect(
     page
@@ -87,7 +92,7 @@ test("pinning Spending by Category reads it over its own Period, which it keeps 
   await picker.selectOption({ value: '' });
   await expect.poll(() => searchOf(page)).toEqual({ period: 'year-to-date' });
   await expect(cardPeriodMark(page, name)).toHaveCount(0);
-  await expect(section.getByText(/^Monthly average$|^Heaviest month: /).first()).toBeVisible();
+  await expect(section.getByText(FURNITURE_LEAD)).toBeVisible();
 });
 
 test("on a phone a pinned Card's Period dropdown and mark fit its header", async ({ page }) => {
@@ -122,7 +127,7 @@ test('a hand-edited pin on a Card without a dropdown, or an invalid one, is igno
   const name = 'Spending by Category';
 
   await page.goto('/analytics?from=2024-03-01&key-figures=year-to-date&spending-by-category=week');
-  await expect(region(page, name).getByText('Furniture leads')).toBeVisible();
+  await expect(region(page, name).getByText(FURNITURE_LEAD)).toBeVisible();
   await expect(cardPeriod(page, name)).toHaveValue('');
   await expect(cardPeriodMark(page, name)).toHaveCount(0);
   await expect(region(page, 'Key figures').getByLabel(/^Period for /)).toHaveCount(0);
