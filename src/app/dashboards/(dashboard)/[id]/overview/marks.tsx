@@ -1,10 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import type { FocusEvent, MouseEvent, PointerEvent } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
 import { cssGradient, RAMP_FILLS } from '@/lib/color/ramp-fills';
-import type { PeriodValue, TickItem } from '@/lib/reporting/card';
+import type { PeriodValue, TickItem, TrendBarPeriod } from '@/lib/reporting/card';
 import { litTicks } from '@/lib/reporting/overview';
+import { trendBarPlate } from '@/lib/reporting/trend-bar-plate';
+import { CHART_TOOLTIP_CLASS, tooltipSideClass } from './chart-tooltip';
+import { useTapToShow } from './use-flow-pointer';
 
 /**
  * The marks the Dashboard's cards draw (docs/design-system.md, "Dashboard"): in the ramp,
@@ -33,28 +37,82 @@ function barTone(period: PeriodValue, isMarked: boolean): { className: string; i
   return { className: '', image: cssGradient(RAMP_FILLS.trendBar) };
 }
 
+/** The picked bar's plate: its Interval in full and its signed value, kept inside the plot. */
+function TrendBarTooltip({
+  period,
+  index,
+  count,
+  money,
+}: {
+  period: TrendBarPeriod;
+  index: number;
+  count: number;
+  money: (minor: number) => string;
+}) {
+  const center = ((index + 0.5) / count) * 100;
+  const plate = trendBarPlate(period, money);
+  return (
+    <div
+      aria-hidden
+      data-testid="trend-bar-plate"
+      className={`pointer-events-none ${CHART_TOOLTIP_CLASS} ${tooltipSideClass(center)}`}
+      style={{ left: `${center}%` }}
+    >
+      <p className="font-medium whitespace-nowrap text-ink">{plate.heading}</p>
+      <p className="mt-0.5 text-ink tabular-nums">{plate.value}</p>
+    </div>
+  );
+}
+
 /**
  * The latest periods as rounded bars, the latest one hatched and labelled: the latest full one,
- * or the running one when the range reaches today.
+ * or the running one when the range reaches today. Hovering with a mouse, focusing from the
+ * keyboard or tapping a bar shows its plate, and the latest bar's label hides meanwhile; each
+ * bar opens its Drill-down (on a touch screen, the first tap shows the plate and the second
+ * opens it: the mouse and focus events a tap also fires pick nothing).
  */
-export function MonthBars({ periods }: { periods: PeriodValue[] }) {
+export function MonthBars({ periods }: { periods: TrendBarPeriod[] }) {
   const money = useMoney();
   const shown = periods.slice(-BAR_PERIODS);
   const marked = shown.length - 1;
   const max = Math.max(1, ...shown.map((period) => Math.abs(period.value)));
+  const { active, setActive, onPointerDown, picksOnTap } = useTapToShow();
+
+  // On a touch screen the first tap on a bar shows its plate; the next one opens it.
+  const clickOf = (index: number) => (event: MouseEvent<HTMLAnchorElement>) => {
+    if (picksOnTap(index)) event.preventDefault();
+  };
+  // Only a mouse hovers: a touch's pointer events would pick the bar before its tap does.
+  const hoverOf = (index: number | null) => (event: PointerEvent<HTMLElement>) => {
+    if (event.pointerType === 'mouse') setActive(index);
+  };
+  // Only focus from the keyboard picks a bar: a tap focuses it too.
+  const focusOf = (index: number) => (event: FocusEvent<HTMLElement>) => {
+    if (event.target.matches(':focus-visible')) setActive(index);
+  };
+
   return (
-    <div className="flex h-52 items-end gap-1.5 pt-8 @xs:gap-3">
+    <figure
+      className="relative flex h-52 items-end gap-1.5 pt-8 @xs:gap-3"
+      onPointerDownCapture={onPointerDown}
+      onPointerLeave={hoverOf(null)}
+    >
       {shown.map((period, i) => {
         const tone = barTone(period, i === marked);
         return (
           <Link
-            key={period.label}
+            key={period.key ?? period.label}
             href={period.href}
+            onClick={clickOf(i)}
+            onPointerEnter={hoverOf(i)}
+            onFocus={focusOf(i)}
+            onBlur={() => setActive(null)}
             aria-label={`${period.label}${period.isPartial ? ' (partial)' : ''}: ${money(period.value)}`}
-            className="group flex h-full flex-1 flex-col items-center justify-end gap-2"
+            className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
           >
             <span className="relative flex w-full flex-1 items-end">
-              {i === marked && (
+              {/* The latest bar's label, at rest only: a picked bar's plate takes its place. */}
+              {i === marked && active === null && (
                 <span className="absolute -top-1 left-1/2 z-10 -translate-x-1/2 -translate-y-full rounded-lg bg-ink px-2 py-1 text-xs whitespace-nowrap text-paper">
                   {money(period.value)}
                 </span>
@@ -71,7 +129,10 @@ export function MonthBars({ periods }: { periods: PeriodValue[] }) {
           </Link>
         );
       })}
-    </div>
+      {active !== null && shown[active] && (
+        <TrendBarTooltip period={shown[active]} index={active} count={shown.length} money={money} />
+      )}
+    </figure>
   );
 }
 

@@ -203,8 +203,22 @@ describe('readCard: periods', () => {
     expect(reading.mark).toEqual({
       type: 'bars',
       periods: [
-        { label: 'Jan', value: 400_00, href: 'row:Jan', isPartial: false },
-        { label: 'Feb', value: 100_00, href: 'row:Feb', isPartial: true },
+        {
+          label: 'Jan',
+          key: 'Jan',
+          value: 400_00,
+          href: 'row:Jan',
+          isPartial: false,
+          isRunning: false,
+        },
+        {
+          label: 'Feb',
+          key: 'Feb',
+          value: 100_00,
+          href: 'row:Feb',
+          isPartial: true,
+          isRunning: true,
+        },
       ],
     });
   });
