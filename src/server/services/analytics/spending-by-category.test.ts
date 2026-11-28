@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   fixToday,
-  labels,
-  linkedValues,
   loadSection,
   openDrill,
   originOf,
@@ -11,13 +9,18 @@ import {
   seedEarlyStart,
   type ClassifiedRow,
 } from '@test/support/analytics';
-import { MONTHLY, QUARTERLY, YEARLY } from '@test/support/periods';
+import { MONTHLY } from '@test/support/periods';
 import { presetPeriod } from '@/lib/analytics/period';
 import { setupTestDatabase } from '@test/support/db';
 import { createCategory, createCategoryGroup } from '../categories';
 import { readCard } from '@/lib/reporting/card';
+import { ringSlices } from '@/lib/reporting/ring';
+import type { AnalyticsCard } from './figures';
 
-/** Analytics' Spending by Category, the Dashboard's ranking card (spec #170, ticket #174). */
+/**
+ * Analytics' Spending by Category, the Dashboard's ring card (spec #170, ticket #174; drawn as
+ * a ring by spec #293, ticket #294).
+ */
 
 const t = setupTestDatabase();
 
@@ -53,10 +56,18 @@ const SPENDING: Record<string, [string, number][]> = {
     ['2025-01-28', -12_000],
     ['2025-03-08', -8_000],
   ],
+  // Refunded beyond what it cost: +200.00 net, against the total. Seeded only when named.
+  Returns: [
+    ['2025-02-03', -10_000],
+    ['2025-02-10', 30_000],
+  ],
 };
 
+/** The ten Categories that only spend (net of refunds). */
+const SPENT = Object.keys(SPENDING).filter((name) => name !== 'Returns');
+
 /** Today is 20 March 2025. Seeds the Categories under one expense group, plus a salary. */
-async function dataset(names = Object.keys(SPENDING)): Promise<void> {
+async function dataset(names = SPENT): Promise<void> {
   const food = await createCategoryGroup(t.ctx, { name: 'Living', type: 'expense' });
   const pay = await createCategoryGroup(t.ctx, { name: 'Pay', type: 'income' });
   const salary = await createCategory(t.ctx, { groupId: pay.id, name: 'Salary' });
@@ -81,10 +92,31 @@ async function dataset(names = Object.keys(SPENDING)): Promise<void> {
 
 const money = String;
 
-const empty = Array<null>(10).fill(null);
+/** The ring's parts, as the Dashboard's ring draws them: label, signed amount, share. */
+const parts = (card: AnalyticsCard) =>
+  ringSlices(card.data!).map(({ label, value, share }) => ({ label, value, share }));
+
+/**
+ * Opens the Drill-down behind the total and every ring part, each back to Analytics with the
+ * given Card Periods and listing exactly its value. Returns those values, total first.
+ */
+async function opensEachLink(
+  card: AnalyticsCard,
+  cardPeriods: Record<string, string>,
+): Promise<(number | null)[]> {
+  const links = [
+    { value: card.data!.total, href: card.data!.hrefs.total },
+    ...ringSlices(card.data!).map((slice) => ({ value: slice.value, href: slice.href })),
+  ];
+  for (const { value, href } of links) {
+    expect(originOf(href!)).toEqual({ kind: 'analytics', page: { period: MONTHLY, cardPeriods } });
+    expect((await openDrill(t.ctx, href)).value).toBe(value);
+  }
+  return links.map((link) => link.value);
+}
 
 describe('Spending by Category', () => {
-  it('is a ranking card of the 6 largest Expense Categories over the Period, with their share of all spending', async () => {
+  it('is a ring of the Expense Categories over the whole Period, the 7 largest named and the rest in Other', async () => {
     fixToday('2025-03-20');
     await dataset();
 
@@ -93,126 +125,114 @@ describe('Spending by Category', () => {
 
     expect(card.name).toBe('Spending by Category');
     expect(card.isEmpty).toBe(false);
-    expect(reading.kind).toBe('ranking');
-    // All spending: -5'650.00. As on the Dashboard, a chart names its 7 largest series and
-    // folds the rest into Other, which ranks too: Books (-300.00 net of its refund), Gifts and
-    // Hobbies.
-    expect(reading.mark).toMatchObject({
-      type: 'ticks',
-      items: [
-        { title: 'Rent', detail: 'Living · -100000', share: 100_000 / 565_000 },
-        { title: 'Groceries', detail: 'Living · -90000', share: 90_000 / 565_000 },
-        { title: 'Travel', detail: 'Living · -80000', share: 80_000 / 565_000 },
-        { title: 'Other', detail: '-75000', share: 75_000 / 565_000 },
-        { title: 'Health', detail: 'Living · -70000', share: 70_000 / 565_000 },
-        { title: 'Insurance', detail: 'Living · -60000', share: 60_000 / 565_000 },
-      ],
+    expect(reading.kind).toBe('ring');
+    // One part per Category over the whole Period: a single Total column, no Intervals.
+    expect(card.data!.columns.map((column) => column.key)).toEqual([null]);
+    // All spending: -5'650.00. Books (-300.00 net of its refund), Gifts and Hobbies fold into
+    // Other, drawn last.
+    expect(parts(card)).toEqual([
+      { label: 'Living › Rent', value: -100_000, share: 100_000 / 565_000 },
+      { label: 'Living › Groceries', value: -90_000, share: 90_000 / 565_000 },
+      { label: 'Living › Travel', value: -80_000, share: 80_000 / 565_000 },
+      { label: 'Living › Health', value: -70_000, share: 70_000 / 565_000 },
+      { label: 'Living › Insurance', value: -60_000, share: 60_000 / 565_000 },
+      { label: 'Living › Dining', value: -50_000, share: 50_000 / 565_000 },
+      { label: 'Living › Phone', value: -40_000, share: 40_000 / 565_000 },
+      { label: 'Other', value: -75_000, share: 75_000 / 565_000 },
+    ]);
+    expect(card.data!.total).toBe(-565_000);
+    // The ring's share sentence; no heaviest or lightest month, no monthly average.
+    expect(reading.lead).toMatchObject({
+      headline: '18% sits in Living › Rent',
+      detail: '-100000 of -565000',
     });
-    expect(reading.lead).toMatchObject({ headline: 'Rent leads', detail: '-100000' });
+    expect(reading.facts).toEqual([]);
   });
 
-  it('names the heaviest and lightest intervals and the average of the complete ones', async () => {
+  it('opens a Drill-down behind the total and every part, Other included, back to Analytics', async () => {
     fixToday('2025-03-20');
     await dataset();
 
     const card = await loadSection(t.ctx, MONTHLY, 'spendingByCategory');
 
-    // January -2'270.00, February -2'400.00, March to date -980.00; the months before, nothing.
-    // The average leaves out March 2025 to date and March 2024, cut short at the Period's start:
-    // -4'670.00 over 11 months, rounded half away from zero.
-    expect(readCard(card, money).facts.map(({ label, value }) => [label, value])).toEqual([
-      ['Heaviest month: Feb 2025', '-240000'],
-      ['Lightest month: Mar 2025 (partial)', '-98000'],
-      ['Monthly average', '-42455'],
+    // The total, the seven named Categories and Other (Books, Gifts and Hobbies: -750.00).
+    expect(await opensEachLink(card, {})).toEqual([
+      -565_000, -100_000, -90_000, -80_000, -70_000, -60_000, -50_000, -40_000, -75_000,
     ]);
-    expect(card.data!.rows).toHaveLength(13);
-    expect(card.data!.rows[0]).toMatchObject({ key: '2024-03', isPartial: true });
-    expect(card.data!.rows.at(-1)).toMatchObject({ key: '2025-03', isPartial: true });
   });
 
-  it('opens a Drill-down behind every Category, interval and fact, back to Analytics', async () => {
+  it('nets a refund within its Category; a Category refunded beyond its spending goes against the total', async () => {
     fixToday('2025-03-20');
-    await dataset();
+    await dataset(['Rent', 'Books', 'Returns']);
 
     const card = await loadSection(t.ctx, MONTHLY, 'spendingByCategory');
-    const reading = readCard(card, money);
+    const slices = ringSlices(card.data!);
 
-    for (const { value, href } of linkedValues(card.data!)) {
-      expect(originOf(href)).toEqual({
-        kind: 'analytics',
-        page: { period: MONTHLY, cardPeriods: {} },
-      });
-      expect((await openDrill(t.ctx, href)).value).toBe(value);
+    // Rent -1'000.00, Books -300.00 net of its refund, Returns +200.00 net: -1'100.00 in all,
+    // the shares by magnitude, out of 1'500.00.
+    expect(card.data!.total).toBe(-110_000);
+    expect(
+      slices.map(({ label, value, share, isCounter }) => ({ label, value, share, isCounter })),
+    ).toEqual([
+      { label: 'Living › Rent', value: -100_000, share: 100_000 / 150_000, isCounter: false },
+      { label: 'Living › Books', value: -30_000, share: 30_000 / 150_000, isCounter: false },
+      { label: 'Living › Returns', value: 20_000, share: 20_000 / 150_000, isCounter: true },
+    ]);
+    for (const slice of slices) {
+      expect((await openDrill(t.ctx, slice.href)).value).toBe(slice.value);
     }
-    const items = reading.mark.type === 'ticks' ? reading.mark.items : [];
-    const ranked = await Promise.all(items.map((item) => openDrill(t.ctx, item.href)));
-    expect(ranked.map((page) => page.value)).toEqual([
-      -100_000, -90_000, -80_000, -75_000, -70_000, -60_000,
-    ]);
-    const facts = await Promise.all(reading.facts.map((fact) => openDrill(t.ctx, fact.href)));
-    expect(facts.map((page) => page.value)).toEqual([-240_000, -98_000, -42_455]);
   });
 
-  it('reads the Period by quarter, the current quarter to date', async () => {
+  it.each([
+    { names: ['Rent'], expected: [{ label: 'Living › Rent', value: -100_000, share: 1 }] },
+    {
+      names: ['Rent', 'Groceries'],
+      expected: [
+        { label: 'Living › Rent', value: -100_000, share: 100_000 / 190_000 },
+        { label: 'Living › Groceries', value: -90_000, share: 90_000 / 190_000 },
+      ],
+    },
+  ])('is still a ring with only $names', async ({ names, expected }) => {
     fixToday('2025-03-20');
-    await dataset(['Rent', 'Groceries', 'Books']);
-
-    const card = await loadSection(t.ctx, QUARTERLY, 'spendingByCategory');
-    const data = card.data!;
-
-    expect(readCard(card, money).kind).toBe('ranking');
-    expect(data.rows.map((row) => row.key)).toEqual([
-      ...['2024-Q1', '2024-Q2', '2024-Q3', '2024-Q4', '2025-Q1'],
-    ]);
-    expect(data.rows.at(-1)?.isPartial).toBe(true);
-    expect(labels(data.columns)).toEqual(['Living › Rent', 'Living › Groceries', 'Living › Books']);
-    expect(data.cells.map((row) => row[0])).toEqual([...Array<null>(4).fill(null), -100_000]);
-  });
-
-  it('is drawn as bars per interval, as on the Dashboard, with fewer than 3 Expense Categories', async () => {
-    fixToday('2025-03-20');
-    await dataset(['Rent', 'Groceries']);
+    await dataset(names);
 
     const card = await loadSection(t.ctx, MONTHLY, 'spendingByCategory');
 
-    expect(readCard(card, money).kind).toBe('bars');
-    expect(card.data!.cells.map((row) => row[0])).toEqual([...empty, -50_000, null, -50_000]);
+    expect(readCard(card, money).kind).toBe('ring');
+    expect(parts(card)).toEqual(expected);
   });
 
-  it('is empty when no expense falls in the Period', async () => {
+  it('is empty when nothing was spent in the Period, the salary notwithstanding', async () => {
     fixToday('2025-03-20');
+    await dataset([]);
 
-    const card = await loadSection(t.ctx, YEARLY, 'spendingByCategory');
+    const card = await loadSection(t.ctx, MONTHLY, 'spendingByCategory');
 
     expect(card.isEmpty).toBe(true);
-    expect(card.data!.columns).toEqual([]);
-    expect(card.data!.rows).toHaveLength(5);
+    expect(card.data!.total).toBeNull();
+    expect(ringSlices(card.data!)).toEqual([]);
   });
 
-  it('pinned, ranks the Categories over its own Period, each Drill-down over it and back to the page', async () => {
+  it('pinned, reads its parts, total and Drill-downs over its own Period and returns to the page', async () => {
     fixToday('2025-03-20');
-    await dataset(['Rent', 'Groceries', 'Books']);
-    const pins = { 'spending-by-category': 'year-to-date' } as const;
+    await dataset(['Rent', 'Dining', 'Phone']);
+    const pins = { 'spending-by-category': 'rolling-30-days' } as const;
 
     const card = await loadSection(t.ctx, MONTHLY, 'spendingByCategory', pins);
 
     expect(card.isPinned).toBe(true);
     expect(card.reading).toMatchObject({
-      period: presetPeriod('year-to-date'),
-      from: '2025-01-01',
+      period: presetPeriod('rolling-30-days'),
       to: '2025-03-20',
-      grain: 'month',
     });
-    expect(card.data!.rows.map((row) => row.key)).toEqual(['2025-01', '2025-02', '2025-03']);
-    // Year to date: Rent -1'000.00, Groceries -900.00, Books -300.00 net of its refund.
-    expect(card.data!.total).toBe(-220_000);
-    for (const { value, href } of linkedValues(card.data!)) {
-      expect(originOf(href)).toEqual({
-        kind: 'analytics',
-        page: { period: MONTHLY, cardPeriods: pins },
-      });
-      expect((await openDrill(t.ctx, href)).value).toBe(value);
-    }
+    // The last 30 days only: Rent's March half, Phone, Dining's February 22nd.
+    expect(parts(card)).toEqual([
+      { label: 'Living › Rent', value: -50_000, share: 50_000 / 110_000 },
+      { label: 'Living › Phone', value: -40_000, share: 40_000 / 110_000 },
+      { label: 'Living › Dining', value: -20_000, share: 20_000 / 110_000 },
+    ]);
+    expect(card.data!.total).toBe(-110_000);
+    await opensEachLink(card, pins);
   });
 
   it('unpinned, reads the page Period and says so', async () => {

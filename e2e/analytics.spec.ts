@@ -501,7 +501,7 @@ test('Recent transactions and Account balances stay the same whatever the Period
   await expect(page).toHaveURL(/\/accounts\/[0-9a-f-]{36}/);
 });
 
-test('Spending by Category ranks the largest Categories and a Category opens its Drill-down', async ({
+test('Spending by Category is a ring with its total in the hole, each Category listed with its share, a row opening its Drill-down', async ({
   page,
 }) => {
   const suffix = Date.now();
@@ -510,11 +510,26 @@ test('Spending by Category ranks the largest Categories and a Category opens its
 
   await page.goto('/analytics?period=this-year-and-last-1');
   const section = region(page, 'Spending by Category');
-  await expect(section.getByText('Furniture leads')).toBeVisible();
-  await expect(section.getByText(/^Heaviest quarter: /)).toBeVisible();
-  await expect(section.getByText(/^Quarterly average$/)).toBeVisible();
+  const ring = section.getByTestId('ring');
+  await expect(ring).toBeVisible();
+  // The total in the hole, opening all spending in the Period.
+  await expect(ring.getByRole('link', { name: /^Total/ })).toHaveAttribute(
+    'href',
+    /^\/widgets\/drill\?.*origin=analytics/,
+  );
+  // No more ranking facts over the Period's intervals.
+  await expect(section.getByText(/^(Heaviest|Lightest) quarter: |^Quarterly average$/)).toHaveCount(
+    0,
+  );
 
-  await section.getByRole('link', { name: new RegExp(`^Furniture\\s*${group}`) }).click();
+  // Every part listed with its share, this test's Furniture among them.
+  const rows = section.getByTestId('ring-list').getByRole('listitem');
+  expect(await rows.count()).toBeGreaterThan(0);
+  for (const row of await rows.all()) await expect(row).toHaveText(/(<1|\d+)%$/);
+  const furniture = section.getByRole('link', { name: new RegExp(`^${group} › Furniture`) });
+  await expect(furniture).toHaveText(/(<1|\d+)%$/);
+
+  await furniture.click();
   await expect(page).toHaveURL(/\/widgets\/drill\?.*origin=analytics/);
   await expect(
     page

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fixToday, openDrill, seedAccount, seedClassified } from '@test/support/analytics';
+import { fixToday, labels, openDrill, seedAccount, seedClassified } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { DEFAULT_PERIOD, presetPeriod, type Period } from '@/lib/analytics/period';
 import { createAccount } from '@/server/services/accounts';
@@ -162,12 +162,13 @@ describe('the reading', () => {
       isPartial: false,
     });
     expect(intervals.slice(1, -1).every((p) => !p.isPartial && !p.isToDate)).toBe(true);
-    // Every per-interval card covers the Period at its grain, both ends set apart.
+    // Every per-interval card covers the Period at its grain, both ends set apart. Spending by
+    // Category is not one: its ring reads the whole Period as one part per Category.
     const columns = sections.profitPerInterval.data!.columns;
     const rows = sections.netCashFlow.data!.rows;
     expect(keys(columns)).toEqual(keys(intervals));
     expect(keys(rows)).toEqual(keys(intervals));
-    for (const headers of [columns, rows, sections.spendingByCategory.data!.rows]) {
+    for (const headers of [columns, rows]) {
       expect(flags(headers)).toEqual([true, ...Array<boolean>(11).fill(false), true]);
     }
   });
@@ -245,11 +246,7 @@ describe('a Card Period', () => {
     expect(spending.reading).toMatchObject({
       period: presetPeriod('this-year-and-last-1'),
       from: '2024-01-01',
-      grain: 'quarter',
     });
-    expect(keys(spending.data!.rows)).toEqual([
-      ...['2024-Q1', '2024-Q2', '2024-Q3', '2024-Q4', '2025-Q1'],
-    ]);
     // The others, and the Key figures, read the page's Period.
     const pageIntervals = ['2025-01', '2025-02', '2025-03'];
     expect(keys(sections.netCashFlow.data!.rows)).toEqual(pageIntervals);
@@ -279,10 +276,9 @@ describe('a Card Period', () => {
 
     expect(reading).toMatchObject({ period: custom('2025-02-01'), from: '2025-02-01' });
     const spending = sections.spendingByCategory;
-    expect(spending.reading).toMatchObject({ from: '2024-09-10', grain: 'month' });
-    expect(keys(spending.data!.rows)).toEqual([
-      ...['2024-09', '2024-10', '2024-11', '2024-12', '2025-01', '2025-02', '2025-03'],
-    ]);
+    expect(spending.reading).toMatchObject({ from: '2024-09-10' });
+    // Both bookings, from the first Transaction on: one part, over the whole clamped Period.
+    expect(labels(spending.data!.rows)).toEqual(['Living › Rent']);
     expect(spending.data!.total).toBe(-10_000);
     expect(keys(sections.netCashFlow.data!.rows)).toEqual(['2025-02', '2025-03']);
   });
