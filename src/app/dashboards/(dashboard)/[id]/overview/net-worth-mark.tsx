@@ -5,26 +5,33 @@ import { useFormatter } from '@/components/formatter-provider';
 import { gradientFill, RampGradient, useRampGradientIds } from '@/components/ramp-gradient';
 import { cssGradient, PLOT_LABEL, RAMP_FILLS, type RampFill } from '@/lib/color/ramp-fills';
 import type { LineMarker, NetWorthBand, PeriodValue } from '@/lib/reporting/card';
-import { alongLine, bandPath, bandUnder, stackBands, type Span } from '@/lib/reporting/net-worth-chart';
+import {
+  alongLine,
+  bandPath,
+  bandUnder,
+  stackBands,
+  type Span,
+} from '@/lib/reporting/net-worth-chart';
 import { labelSide, scaleOf, type LabelSide, type Scale } from '@/lib/reporting/plot-scale';
 import { netWorthPlate, type NetWorthPlate } from '@/lib/reporting/net-worth-plate';
 import type { AccountKind } from '@/server/services/accounts/input';
 import { CHART_TOOLTIP_CLASS, tooltipSideClass } from './chart-tooltip';
+import { PlotControl } from './plot-control';
 import { PLOT_FIGURES_ATTRIBUTE, usePlotPointer } from './use-plot-pointer';
 
 /**
  * The Net worth card's mark (docs/design-system.md, "Charts"): a band per account kind,
  * current, savings and 3a stacked above zero and loans below, under the near-white Net worth
  * line and the area under it. The bands above zero and the area are ramp gradients (fills
- * only); the line, its points and its label stay flat. Capital movements sit on the line as diamonds in the cyan accent, the point of the
- * chart. Amounts in minor units, shown in CHF.
+ * only); the line, its points and its label stay flat. Capital movements sit on the line as
+ * diamonds in the cyan accent, the point of the chart. Amounts in minor units, shown in CHF.
  */
 
 type Money = (minor: number) => string;
 
 /**
- * A band's fill, its dot at the picked point and its legend swatch: a ramp gradient filling both band and
- * swatch, or, for debt, flat classes.
+ * A band's fill, its dot at the picked point and its legend swatch: a ramp gradient filling
+ * both band and swatch, or, for debt, flat classes.
  */
 type BandTone = { dot: string } & ({ gradient: RampFill } | { fill: string; swatch: string });
 
@@ -145,7 +152,7 @@ interface LatestLabelProps {
   money: Money;
 }
 
-/** The latest point's value, always on while no other month is picked (its lead says it too). */
+/** The latest point's value, at rest only: a picked month's plate takes its place. */
 function LatestLabel({ point, x, y, money }: LatestLabelProps) {
   return (
     <span
@@ -171,7 +178,7 @@ interface ActivePointProps {
   scale: Scale;
 }
 
-/** The picked point's marks: a crosshair, its dot on the line and on each band, ringed in `surface`. */
+/** The picked point's marks: a crosshair, and its dots on the line and bands, ringed in surface. */
 function ActivePoint({ points, bands, stacks, index, scale }: ActivePointProps) {
   const x = scale.x(index);
   const point = points[index]!;
@@ -253,9 +260,10 @@ interface CapitalMarkerLinkProps {
 
 /**
  * A capital movement on the line: a diamond in the accent that opens its Transaction, above the
- * plot's crosshair and plate. Hovering or focusing it shows its own small plate, its date and
- * title, beside it on whichever side keeps it inside the plot. Its name says the same, so the
- * plate adds nothing a screen reader misses.
+ * plot's crosshair and plate. Hovering it, or focusing it from the keyboard (not a click's
+ * focus), shows its own small plate, its date and title, beside it on whichever side keeps it
+ * inside the plot and above every diamond, its neighbours included. Its name says the same, so
+ * the plate adds nothing a screen reader misses.
  */
 function CapitalMarkerLink({ marker, x, y }: CapitalMarkerLinkProps) {
   const fmt = useFormatter();
@@ -270,13 +278,16 @@ function CapitalMarkerLink({ marker, x, y }: CapitalMarkerLinkProps) {
       >
         <span className="h-2.5 w-2.5 rotate-45 border border-paper bg-accent group-hover:scale-125 group-focus-visible:scale-125" />
       </Link>
-      <div
-        role="tooltip"
-        className={`${CHART_TOOLTIP_CLASS} ${tooltipSideClass(x)} pointer-events-none hidden -translate-y-1/2 peer-hover:block peer-focus:block`}
-        style={{ left: `${x}%`, top: `${y}%` }}
-      >
-        <p className="whitespace-nowrap text-muted">{fmt.date(marker.date)}</p>
-        <p className="font-medium whitespace-nowrap text-ink">{marker.title}</p>
+      {/* A layer over the diamonds (z-20), so no neighbour covers the plate. */}
+      <div className="pointer-events-none absolute inset-0 z-30 hidden peer-hover:block peer-focus-visible:block">
+        <div
+          role="tooltip"
+          className={`${CHART_TOOLTIP_CLASS} ${tooltipSideClass(x)} -translate-y-1/2`}
+          style={{ left: `${x}%`, top: `${y}%` }}
+        >
+          <p className="whitespace-nowrap text-muted">{fmt.date(marker.date)}</p>
+          <p className="font-medium whitespace-nowrap text-ink">{marker.title}</p>
+        </div>
       </div>
     </div>
   );
@@ -325,9 +336,9 @@ interface NetWorthLineProps {
  * Net worth over time: the bands by account kind and the Net worth line over them, read as one
  * focusable plot (`usePlotPointer`). The pointer or the arrow keys pick a month-end, which
  * shows its plate: Net worth and each kind's balance, each opening its Accounts as of that
- * date; a click opens the Accounts then of the band's kind under it (all of them elsewhere), and
- * Enter moves to the plate's links. A diamond per
- * capital movement, above the plot, opens its Transaction.
+ * date. A click opens the Accounts then of the band's kind under it (all of them elsewhere),
+ * and Enter or Tab moves to the plate's links. A diamond per capital movement, above the plot,
+ * opens its Transaction.
  */
 export function NetWorthLine({ points, bands, markers = [] }: NetWorthLineProps) {
   const fmt = useFormatter();
@@ -359,7 +370,7 @@ export function NetWorthLine({ points, bands, markers = [] }: NetWorthLineProps)
         {active !== null && (
           <ActivePoint points={points} bands={bands} stacks={stacks} index={active} scale={scale} />
         )}
-        {points.length > 0 && (active === null || active === latest) && (
+        {points.length > 0 && active === null && (
           <LatestLabel
             point={points[latest]!}
             x={scale.x(latest)}
@@ -368,19 +379,13 @@ export function NetWorthLine({ points, bands, markers = [] }: NetWorthLineProps)
           />
         )}
         {points.length > 0 && (
-          <div
-            role="group"
-            tabIndex={0}
-            aria-roledescription="chart"
-            aria-label={`Net worth, ${points.length} points from ${points[0]!.label} to ${points[latest]!.label}. Arrow keys pick a point, Enter moves to its Accounts.`}
-            className="absolute inset-0 cursor-pointer rounded-md"
-            {...pointer.controlProps}
+          <PlotControl
+            pointer={pointer}
+            label={`Net worth, ${points.length} points from ${points[0]!.label} to ${points[latest]!.label}. Arrow keys pick a point, Enter moves to its Accounts.`}
+            announcement={plate?.sentence ?? null}
           />
         )}
         {plate && <PointPlate plate={plate} x={scale.x(active!)} isTappable={pointer.isTappable} />}
-        <p className="sr-only" aria-live="polite">
-          {plate?.sentence}
-        </p>
         {markers.map((marker, i) => (
           <CapitalMarkerLink
             key={`${marker.href}-${i}`}

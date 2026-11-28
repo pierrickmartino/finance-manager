@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import type { FocusEvent, MouseEvent, PointerEvent } from 'react';
+import type { MouseEvent } from 'react';
 import type { IntervalPair } from '@/lib/reporting/card';
 import { intervalLabel } from '@/lib/reporting/interval-label';
 import { CHART_TOOLTIP_CLASS, tooltipSideClass } from './chart-tooltip';
@@ -89,18 +89,16 @@ function Bar({ pair, side, scale, money, onClick }: BarProps) {
   );
 }
 
-/** The active pair's figures, on a plate above it, kept inside the plot. */
-function PairTooltip({
-  pair,
-  index,
-  count,
-  money,
-}: {
+interface PairTooltipProps {
   pair: IntervalPair;
+  /** The picked pair's place among the `count` pairs. */
   index: number;
   count: number;
   money: (minor: number) => string;
-}) {
+}
+
+/** The active pair's figures, on a plate above it, kept inside the plot. */
+function PairTooltip({ pair, index, count, money }: PairTooltipProps) {
   const center = ((index + 0.5) / count) * 100;
   return (
     <div
@@ -147,28 +145,11 @@ function IntervalLabels({ intervals }: { intervals: readonly IntervalPair[] }) {
 export function GroupedBars({ intervals }: { intervals: IntervalPair[] }) {
   const money = useMoney();
   const scale = barScaleOf(intervals);
-  const { active, setActive, onPointerDown, picksOnTap } = useTapToShow();
-
-  // On a touch screen the first tap on a pair shows its figures; the next one opens the bar.
-  const clickOf = (index: number) => (event: MouseEvent<HTMLAnchorElement>) => {
-    if (picksOnTap(index)) event.preventDefault();
-  };
-  // Only a mouse hovers: a touch's pointer events would pick the pair before its tap does.
-  const hoverOf = (index: number | null) => (event: PointerEvent<HTMLElement>) => {
-    if (event.pointerType === 'mouse') setActive(index);
-  };
-  // Only focus from the keyboard picks a pair: a tap focuses its bar too.
-  const focusOf = (index: number) => (event: FocusEvent<HTMLElement>) => {
-    if (event.target.matches(':focus-visible')) setActive(index);
-  };
+  const { active, chartProps, itemProps, linkClick } = useTapToShow();
 
   return (
     <figure>
-      <div
-        className="relative h-52 pt-14"
-        onPointerDownCapture={onPointerDown}
-        onPointerLeave={hoverOf(null)}
-      >
+      <div className="relative h-52 pt-14" {...chartProps}>
         <div className="relative flex h-full gap-1 @xs:gap-2">
           <span
             aria-hidden
@@ -181,9 +162,7 @@ export function GroupedBars({ intervals }: { intervals: IntervalPair[] }) {
               role="group"
               aria-label={intervalLabel(pair)}
               className="relative flex h-full min-w-0 flex-1 gap-0.5"
-              onPointerEnter={hoverOf(i)}
-              onFocus={focusOf(i)}
-              onBlur={() => setActive(null)}
+              {...itemProps(i)}
             >
               {SIDES.map((side) => (
                 <Bar
@@ -192,7 +171,7 @@ export function GroupedBars({ intervals }: { intervals: IntervalPair[] }) {
                   side={side}
                   scale={scale}
                   money={money}
-                  onClick={clickOf(i)}
+                  onClick={linkClick(i)}
                 />
               ))}
             </div>

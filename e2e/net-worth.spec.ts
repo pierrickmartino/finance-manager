@@ -199,12 +199,22 @@ test("the Net worth plot steps by month from the keyboard, and Enter reaches eac
   await plot.focus();
   await plot.press('End');
   await expect(picked).toHaveText(/^Mar 2025: Net worth CHF /);
+  // Its plate stands in for the latest point's label, even on the latest point.
+  await expect(card.getByTestId('net-worth-latest')).toBeHidden();
   await plot.press('ArrowLeft');
   await expect(picked).toHaveText(/^Feb 2025: Net worth CHF .+; Savings CHF .+; Loan CHF -.+$/);
 
-  // Enter moves into the plate's figures, Tab through them; the loan's opens the loans then.
+  // Tab moves into the plate's figures, and Shift+Tab back to the plot, still on February.
+  const netWorthLink = card.getByRole('link', { name: /^Net worth, Feb 2025: CHF/ });
+  await page.keyboard.press('Tab');
+  await expect(netWorthLink).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(plot).toBeFocused();
+  await expect(picked).toHaveText(/^Feb 2025: /);
+
+  // Enter moves into the plate's figures too, Tab through them; the loan's opens the loans then.
   await plot.press('Enter');
-  await expect(card.getByRole('link', { name: /^Net worth, Feb 2025: CHF/ })).toBeFocused();
+  await expect(netWorthLink).toBeFocused();
   // (Other specs' Accounts may add kinds between them.)
   const figures = card.getByRole('link', { name: /, Feb 2025: CHF/ });
   await page.keyboard.press('Tab');
@@ -550,7 +560,23 @@ test('a Capital movement is a marker on the Net worth line that opens its Transa
       ),
     );
   expect(stops).toEqual(['Net', 'Capital']);
-  await marker.focus();
+  // A press of the mouse focuses the diamond without showing its plate once the mouse leaves.
+  const markerBox = (await marker.boundingBox())!;
+  await page.mouse.move(markerBox.x + markerBox.width / 2, markerBox.y + markerBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(0, 0);
+  await expect(marker).toBeFocused();
+  await expect(plate).toBeHidden();
+  await page.mouse.up();
+  // From the keyboard, focusing it shows its plate: the plot, its plate's figures (Net worth
+  // and the one current Account), then the diamond.
+  await plot.focus();
+  await plot.press('End');
+  await page.keyboard.press('Tab');
+  await expect(card.getByRole('link', { name: /^Net worth, Mar 2025: CHF/ })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(card.getByRole('link', { name: /^Current, Mar 2025: CHF/ })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(marker).toBeFocused();
   await expect(plate).toBeVisible();
 
@@ -570,4 +596,80 @@ test('a Capital movement is a marker on the Net worth line that opens its Transa
     /\/transactions\?from=2025-01-01&to=2025-03-31&accountId=[^&]+&groupType=capital$/,
   );
   await expect(page.getByRole('link', { name: payee, exact: true })).toBeVisible();
+});
+
+test("a Capital diamond's plate sits above its neighbouring diamonds", async ({ page }) => {
+  const suffix = Date.now();
+  const payee = `Close notary ${suffix}`;
+  const dashboardId = await withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Close bank ${suffix}` });
+    const account = await createAccount(ctx, {
+      bankId: bank.id,
+      kind: 'current',
+      importFormat: null,
+      name: `Close current ${suffix}`,
+      currency: 'CHF',
+      openingBalanceMinor: 500_000_00,
+      openingDate: '2025-01-01',
+    });
+    const group = await createCategoryGroup(ctx, { name: `Close ${suffix}`, type: 'capital' });
+    const property = await createCategory(ctx, { groupId: group.id, name: 'Property' });
+    // Two movements a day apart: their diamonds touch, the later one drawn over the earlier.
+    for (const [day, amount] of [
+      ['2025-02-10', -100_00],
+      ['2025-02-11', -50_00],
+    ] as const) {
+      const movement = await createManualTransaction(ctx, {
+        accountId: account.id,
+        bookingDate: day,
+        amountMinor: amount,
+        description: `Deposit ${day} ${suffix}`,
+      });
+      await editClassification(ctx, movement.id, { categoryId: property.id, payeeName: payee });
+    }
+    const dashboard = await createDashboardRecord(ctx, { name: `Close capital ${suffix}` });
+    await addWidget(ctx, dashboard.id, {
+      name: 'Wealth and close capital',
+      source: 'account_balances',
+      visualisation: 'line',
+      query: {
+        dateRange: { kind: 'fixed', from: '2025-01-01', to: '2025-03-31' },
+        rows: 'month',
+        filters: { accountIds: [account.id] },
+      },
+    });
+    return dashboard.id;
+  });
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/dashboards/${dashboardId}`);
+  const card = boardCard(page, 'Wealth and close capital');
+  const earlier = card.getByRole('link', { name: /^Capital movement on 2025-02-10: / });
+  const later = card.getByRole('link', { name: /^Capital movement on 2025-02-11: / });
+  await expect(earlier).toBeVisible();
+
+  // On the plot's left half, the earlier diamond's plate hangs right of it, over the later one.
+  // Hovered at its left edge, clear of the later diamond drawn over the rest of it.
+  await earlier.scrollIntoViewIfNeeded();
+  await earlier.hover({ position: { x: 1, y: 8 }, force: true });
+  const plate = card.getByRole('tooltip').filter({ hasText: /-100/ });
+  await expect(plate).toBeVisible();
+  const plateBox = (await plate.boundingBox())!;
+  const laterBox = (await later.boundingBox())!;
+  const left = Math.max(plateBox.x, laterBox.x);
+  const right = Math.min(plateBox.x + plateBox.width, laterBox.x + laterBox.width);
+  expect(right).toBeGreaterThan(left);
+  // What is drawn on top where the plate and the later diamond overlap: the plate. It lets the
+  // pointer through, so it is hit-tested as if it took the pointer, for this one look only.
+  const isOnTop = await plate.evaluate(
+    (element, [x, y]) => {
+      const layers = [element, element.parentElement!];
+      layers.forEach((layer) => (layer.style.pointerEvents = 'auto'));
+      const hit = document.elementFromPoint(x!, y!);
+      layers.forEach((layer) => (layer.style.pointerEvents = ''));
+      return element.contains(hit);
+    },
+    [(left + right) / 2, plateBox.y + plateBox.height / 2],
+  );
+  expect(isOnTop).toBe(true);
 });

@@ -75,7 +75,7 @@ async function seedTrend(suffix: number): Promise<string> {
 /** The bar of the month `back` months before today's. */
 const barOf = (card: Locator, back: number): Locator =>
   card.getByRole('link', {
-    name: new RegExp(`^${formatPeriod(monthBefore(back).key)}( \\(partial\\))?: `),
+    name: new RegExp(`^${formatPeriod(monthBefore(back).key)}( to date)?: `),
   });
 
 const plateOf = (card: Locator): Locator => card.getByTestId('trend-bar-plate');
@@ -120,7 +120,7 @@ test("hovering a trend bar shows its Interval in full and its signed value; the 
   // No native tooltip beside the plate; each bar keeps its accessible name.
   await expect(card.getByRole('figure').locator('[title]')).toHaveCount(0);
   await expect(barOf(card, 0)).toHaveAccessibleName(
-    new RegExp(`^${formatPeriod(monthBefore(0).key)} \\(partial\\): CHF\\s?-10$`),
+    new RegExp(`^${formatPeriod(monthBefore(0).key)} to date: CHF\\s?-10$`),
   );
 });
 

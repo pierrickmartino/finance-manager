@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import type { FocusEvent, MouseEvent, PointerEvent } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
 import { cssGradient, RAMP_FILLS } from '@/lib/color/ramp-fills';
 import type { PeriodValue, TickItem, TrendBarPeriod } from '@/lib/reporting/card';
+import { intervalLabel } from '@/lib/reporting/interval-label';
 import { litTicks } from '@/lib/reporting/overview';
 import { trendBarPlate } from '@/lib/reporting/trend-bar-plate';
 import { CHART_TOOLTIP_CLASS, tooltipSideClass } from './chart-tooltip';
@@ -37,18 +37,16 @@ function barTone(period: PeriodValue, isMarked: boolean): { className: string; i
   return { className: '', image: cssGradient(RAMP_FILLS.trendBar) };
 }
 
-/** The picked bar's plate: its Interval in full and its signed value, kept inside the plot. */
-function TrendBarTooltip({
-  period,
-  index,
-  count,
-  money,
-}: {
+interface TrendBarTooltipProps {
   period: TrendBarPeriod;
+  /** The picked bar's place among the `count` bars shown. */
   index: number;
   count: number;
   money: (minor: number) => string;
-}) {
+}
+
+/** The picked bar's plate: its Interval in full and its signed value, kept inside the plot. */
+function TrendBarTooltip({ period, index, count, money }: TrendBarTooltipProps) {
   const center = ((index + 0.5) / count) * 100;
   const plate = trendBarPlate(period, money);
   return (
@@ -76,38 +74,19 @@ export function MonthBars({ periods }: { periods: TrendBarPeriod[] }) {
   const shown = periods.slice(-BAR_PERIODS);
   const marked = shown.length - 1;
   const max = Math.max(1, ...shown.map((period) => Math.abs(period.value)));
-  const { active, setActive, onPointerDown, picksOnTap } = useTapToShow();
-
-  // On a touch screen the first tap on a bar shows its plate; the next one opens it.
-  const clickOf = (index: number) => (event: MouseEvent<HTMLAnchorElement>) => {
-    if (picksOnTap(index)) event.preventDefault();
-  };
-  // Only a mouse hovers: a touch's pointer events would pick the bar before its tap does.
-  const hoverOf = (index: number | null) => (event: PointerEvent<HTMLElement>) => {
-    if (event.pointerType === 'mouse') setActive(index);
-  };
-  // Only focus from the keyboard picks a bar: a tap focuses it too.
-  const focusOf = (index: number) => (event: FocusEvent<HTMLElement>) => {
-    if (event.target.matches(':focus-visible')) setActive(index);
-  };
+  const { active, chartProps, itemProps, linkClick } = useTapToShow();
 
   return (
-    <figure
-      className="relative flex h-52 items-end gap-1.5 pt-8 @xs:gap-3"
-      onPointerDownCapture={onPointerDown}
-      onPointerLeave={hoverOf(null)}
-    >
+    <figure className="relative flex h-52 items-end gap-1.5 pt-8 @xs:gap-3" {...chartProps}>
       {shown.map((period, i) => {
         const tone = barTone(period, i === marked);
         return (
           <Link
             key={period.key ?? period.label}
             href={period.href}
-            onClick={clickOf(i)}
-            onPointerEnter={hoverOf(i)}
-            onFocus={focusOf(i)}
-            onBlur={() => setActive(null)}
-            aria-label={`${period.label}${period.isPartial ? ' (partial)' : ''}: ${money(period.value)}`}
+            onClick={linkClick(i)}
+            {...itemProps(i)}
+            aria-label={`${intervalLabel(period)}: ${money(period.value)}`}
             className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
           >
             <span className="relative flex w-full flex-1 items-end">
