@@ -102,11 +102,77 @@ test('a Net worth Widget tells its change, and its plot picks a month-end that o
   await expect(latestLabel).toBeHidden();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height + 40);
   await expect(latestLabel).toBeVisible();
+});
 
-  // A click opens all Accounts as of the picked month-end.
-  await page.mouse.move(box.x + box.width / 2, box.y + 4);
-  await page.mouse.down();
-  await page.mouse.up();
+test("a click on a Net worth band opens that kind's Accounts as of the picked date, and elsewhere all Accounts", async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  // Filtered to its own Accounts, so other specs' don't move the bands: savings of 5,000 until
+  // a deposit of 3,000 in March, and a loan of -3,000. The plot runs from 8,000 at its top to
+  // -3,000 at its foot, so in February savings spans 27% to 73% of its height, the loan 73% to
+  // its foot, and nothing is above 27%.
+  const dashboardId = await withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Band bank ${suffix}` });
+    const base = { bankId: bank.id, importFormat: null, currency: 'CHF' } as const;
+    const savings = await createAccount(ctx, {
+      ...base,
+      kind: 'savings',
+      name: `Band savings ${suffix}`,
+      openingBalanceMinor: 5000_00,
+      openingDate: '2025-01-05',
+    });
+    const loan = await createAccount(ctx, {
+      ...base,
+      kind: 'loan',
+      name: `Band debt ${suffix}`,
+      openingBalanceMinor: -3000_00,
+      openingDate: '2025-01-05',
+    });
+    await createManualTransaction(ctx, {
+      accountId: savings.id,
+      bookingDate: '2025-03-10',
+      amountMinor: 3000_00,
+      description: `Band deposit ${suffix}`,
+    });
+    const dashboard = await createDashboardRecord(ctx, { name: `Wealth bands ${suffix}` });
+    await addWidget(ctx, dashboard.id, {
+      name: 'Wealth by band',
+      source: 'account_balances',
+      visualisation: 'line',
+      query: {
+        dateRange: { kind: 'fixed', from: '2025-01-01', to: '2025-03-31' },
+        rows: 'month',
+        filters: { accountIds: [savings.id, loan.id] },
+      },
+    });
+    return dashboard.id;
+  });
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/dashboards/${dashboardId}`);
+  const { plot, picked } = netWorthPlot(boardCard(page, 'Wealth by band'));
+  await plot.scrollIntoViewIfNeeded();
+  const box = (await plot.boundingBox())!;
+  /** A click in February, `height` (a fraction) down the plot. */
+  const clickFebruaryAt = async (height: number) => {
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height * height);
+    await expect(picked).toHaveText(/^Feb 2025: /);
+    await page.mouse.down();
+    await page.mouse.up();
+  };
+
+  await clickFebruaryAt(0.5);
+  await expect(page).toHaveURL(/\/accounts\?date=2025-02-28&kind=savings/);
+  await expect(page.getByLabel('Balances on')).toHaveValue('2025-02-28');
+  await expect(page.getByLabel('Kind')).toHaveValue('savings');
+
+  await page.goBack();
+  await clickFebruaryAt(0.9);
+  await expect(page).toHaveURL(/\/accounts\?date=2025-02-28&kind=loan/);
+
+  await page.goBack();
+  await clickFebruaryAt(0.1);
   await expect(page).toHaveURL(/\/accounts\?date=2025-02-28$/);
   await expect(page.getByLabel('Balances on')).toHaveValue('2025-02-28');
 });

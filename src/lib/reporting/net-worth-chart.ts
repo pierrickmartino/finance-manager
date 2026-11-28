@@ -1,3 +1,4 @@
+import type { AccountKind } from '@/server/services/accounts/input';
 import type { NetWorthBand } from './net-worth-card';
 import type { PeriodValue } from './period-values';
 
@@ -69,6 +70,29 @@ export function bandPath(spans: readonly Span[], isStepped: boolean, scale: Scal
   const top = edge((span) => span.high);
   const bottom = edge((span) => span.low).reverse();
   return `M${[...top, ...bottom].join(' L')} Z`;
+}
+
+/** A band's kind and its span at one point. */
+export interface KindSpan {
+  key: AccountKind;
+  span: Span;
+}
+
+/**
+ * Which band is under the pointer at `height` down the box (0 at its top, 100 at its foot),
+ * among the bands' `spans` at one point: the kind whose span holds it, or none.
+ */
+export function bandUnder(
+  height: number,
+  spans: readonly KindSpan[],
+  scale: Scale,
+): AccountKind | null {
+  // A kind with no balance at the point spans nothing, so it holds no height, not even its edge.
+  const hit = spans.find(
+    ({ span }) =>
+      span.low < span.high && scale.y(span.high) <= height && height <= scale.y(span.low),
+  );
+  return hit?.key ?? null;
 }
 
 /** Which side of its point a value label hangs from, so it stays inside the plot's width. */

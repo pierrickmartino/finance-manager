@@ -8,6 +8,7 @@ import type { LineMarker, NetWorthBand, PeriodValue } from '@/lib/reporting/card
 import {
   alongLine,
   bandPath,
+  bandUnder,
   labelSide,
   scaleOf,
   type LabelSide,
@@ -333,7 +334,8 @@ interface NetWorthLineProps {
  * Net worth over time: the bands by account kind and the Net worth line over them, read as one
  * focusable plot (`usePlotPointer`). The pointer or the arrow keys pick a month-end, which
  * shows its plate: Net worth and each kind's balance, each opening its Accounts as of that
- * date; a click opens all Accounts then, and Enter moves to the plate's links. A diamond per
+ * date; a click opens the Accounts then of the band's kind under it (all of them elsewhere), and
+ * Enter moves to the plate's links. A diamond per
  * capital movement, above the plot, opens its Transaction.
  */
 export function NetWorthLine({ points, bands, markers = [] }: NetWorthLineProps) {
@@ -344,8 +346,13 @@ export function NetWorthLine({ points, bands, markers = [] }: NetWorthLineProps)
     ...points.map((point) => point.value),
     ...stacks.flat().flatMap((span) => [span.low, span.high]),
   ]);
-  // All Accounts as of the picked date, wherever on the plot the click lands.
-  const pointer = usePlotPointer(points.length, (index) => points[index]!.href);
+  // The Accounts as of the picked date: the band's kind under the click, or all of them.
+  const pointer = usePlotPointer(points.length, (index, height) => {
+    const spans = bands.map((band, b) => ({ key: band.key, span: stacks[b]![index]! }));
+    const kind = bandUnder(height, spans, scale);
+    const band = bands.find((candidate) => candidate.key === kind);
+    return (band?.points[index] ?? points[index]!).href;
+  });
   const { active } = pointer;
   const plate = active === null ? null : netWorthPlate(points, bands, active, money);
   const latest = points.length - 1;
