@@ -1,7 +1,7 @@
 import type { CardReading } from './card';
 import type { ChartSource } from './chart-data';
 import { drillUrl } from './drill-link';
-import type { Scale } from './net-worth-chart';
+import type { Scale } from './plot-scale';
 
 /**
  * A line flow (GLOSSARY: Card; ADR-0020): a line Widget whose two columns are income and

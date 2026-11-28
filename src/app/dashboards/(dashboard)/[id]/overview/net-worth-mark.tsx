@@ -5,17 +5,8 @@ import { useFormatter } from '@/components/formatter-provider';
 import { gradientFill, RampGradient, useRampGradientIds } from '@/components/ramp-gradient';
 import { cssGradient, PLOT_LABEL, RAMP_FILLS, type RampFill } from '@/lib/color/ramp-fills';
 import type { LineMarker, NetWorthBand, PeriodValue } from '@/lib/reporting/card';
-import {
-  alongLine,
-  bandPath,
-  bandUnder,
-  labelSide,
-  scaleOf,
-  type LabelSide,
-  stackBands,
-  type Scale,
-  type Span,
-} from '@/lib/reporting/net-worth-chart';
+import { alongLine, bandPath, bandUnder, stackBands, type Span } from '@/lib/reporting/net-worth-chart';
+import { labelSide, scaleOf, type LabelSide, type Scale } from '@/lib/reporting/plot-scale';
 import { netWorthPlate, type NetWorthPlate } from '@/lib/reporting/net-worth-plate';
 import type { AccountKind } from '@/server/services/accounts/input';
 import { CHART_TOOLTIP_CLASS, tooltipSideClass } from './chart-tooltip';

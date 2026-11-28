@@ -6,7 +6,7 @@ import { RAMP_FILLS, type RampFill } from '@/lib/color/ramp-fills';
 import type { FlowPoint } from '@/lib/reporting/card';
 import { intervalLabel } from '@/lib/reporting/interval-label';
 import { flowSeriesAt, type FlowSeries } from '@/lib/reporting/line-flow';
-import { scaleOf, type Scale } from '@/lib/reporting/net-worth-chart';
+import { scaleOf, type Scale } from '@/lib/reporting/plot-scale';
 import { flowKnots } from '@/lib/reporting/flow-knots';
 import { pathThrough, type Spot } from '@/lib/reporting/smooth-path';
 import { CHART_TOOLTIP_CLASS, tooltipSideClass } from './chart-tooltip';

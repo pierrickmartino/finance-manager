@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { flowSeriesAt, type FlowPoint } from './line-flow';
-import { scaleOf } from './net-worth-chart';
+import { scaleOf } from './plot-scale';
 
 function point(income: number, expense: number): FlowPoint {
   return {
