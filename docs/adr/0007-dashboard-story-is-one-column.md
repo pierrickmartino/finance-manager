@@ -1,5 +1,5 @@
 ---
-status: accepted (its "one column" view superseded by ADR-0009; "Widgets have no size, a Dashboard is an ordered list" and "react-grid-layout is no longer a dependency" superseded by ADR-0010)
+status: superseded by ADR-0023
 ---
 
 # A Dashboard is one column of chapters, edited in place
