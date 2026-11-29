@@ -220,8 +220,16 @@ describe('the Card Periods in the URL', () => {
       'income-and-expense-per-interval',
       'net-cash-flow',
       'profit-per-interval',
-      'categories-per-interval',
     ]);
+  });
+
+  it('no longer pins Categories per interval, which has its own page and Period', () => {
+    expect(
+      cardPeriodsFromParams({
+        'categories-per-interval': 'year-to-date',
+        'net-cash-flow': 'rolling-90-days',
+      }),
+    ).toEqual({ 'net-cash-flow': 'rolling-90-days' });
   });
 
   it('pins Income vs. expense under income-vs-expense, apart from Profit per interval', () => {

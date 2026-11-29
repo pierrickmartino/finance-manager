@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixToday, labels, openDrill, seedAccount, seedClassified } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
-import { DEFAULT_PERIOD, presetPeriod, type Period } from '@/lib/analytics/period';
+import {
+  cardPeriodsFromParams,
+  DEFAULT_PERIOD,
+  presetPeriod,
+  type Period,
+} from '@/lib/analytics/period';
 import { createAccount } from '@/server/services/accounts';
 import { createBank } from '@/server/services/banks';
 import { createCategory, createCategoryGroup } from '@/server/services/categories';
@@ -250,13 +255,27 @@ describe('a Card Period', () => {
     // The others, and the Key figures, read the page's Period.
     const pageIntervals = ['2025-01', '2025-02', '2025-03'];
     expect(keys(sections.netCashFlow.data!.rows)).toEqual(pageIntervals);
-    for (const card of [sections.profitPerInterval, sections.categoriesPerInterval]) {
-      expect(keys(card.data!.columns)).toEqual(pageIntervals);
-    }
+    expect(keys(sections.profitPerInterval.data!.columns)).toEqual(pageIntervals);
     expect(sections.netCashFlow.data!.total).toBe(-6_000);
     expect(sections.keyFigures.figures.find((figure) => figure.id === 'expense')).toMatchObject({
       caption: 'Year to date',
     });
+  });
+
+  it('ignores a former Categories per interval pin: that table has its own page now', async () => {
+    fixToday('2025-03-20');
+
+    const { sections } = await settled(
+      await loadAnalytics(
+        t.ctx,
+        presetPeriod('year-to-date'),
+        cardPeriodsFromParams({
+          'categories-per-interval': 'this-year-and-last-1',
+        }),
+      ),
+    );
+
+    expect(sections).not.toHaveProperty('categoriesPerInterval');
   });
 
   it('clamps a pin to the first Transaction like any Period, beside a custom page Period', async () => {

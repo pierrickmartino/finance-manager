@@ -1,5 +1,5 @@
-import { analyticsDrillUrl } from '@/lib/analytics/links';
-import { analyticsDrillOrigin } from '@/lib/reporting/drill-origin';
+import { averaged, drillUrl } from '@/lib/reporting/drill-link';
+import { analyticsDrillOrigin, type DrillOrigin } from '@/lib/reporting/drill-origin';
 import type { CardData } from '@/lib/reporting/card';
 import type { ChartSource } from '@/lib/reporting/chart-data';
 import { drillLinks, toChartSource } from '@/lib/reporting/pivot-source';
@@ -192,13 +192,15 @@ function intervalHeaders(reading: AnalyticsReading): ReportHeader[] {
 /**
  * Rows Analytics works out itself (a net, a subtotal) as a card's data, intervals across. Each
  * column total and the total are the report's own: every row's Transactions in that interval.
+ * Every Drill-down leads back to `origin`: Analytics with its Period and pins by default.
  */
 export function intervalRowsSource(
   reading: AnalyticsReading,
   rows: readonly IntervalRow[],
   report: ReportTable,
+  origin: DrillOrigin = analyticsDrillOrigin(reading.page),
 ): ChartSource {
-  const href = ({ query, cell }: DrillRef) => analyticsDrillUrl(reading.page, query, cell);
+  const href = ({ query, cell }: DrillRef) => drillUrl({ query, origin }, cell);
   const { intervals } = reading;
   const totals = new Map(report.columns.map((column, c) => [column.key, report.columnTotals[c]]));
   return {
@@ -220,4 +222,24 @@ export function intervalRowsSource(
     // Its rows are no single axis of one query: nothing a card works out itself can drill.
     drill: null,
   };
+}
+
+/**
+ * Each row's Average Drill-down (GLOSSARY: Interval, averages use complete ones only): the row's
+ * Transactions in the reading's complete intervals, as an average per interval of their sum, so
+ * it works out the same number the heatmap shows. Null for every row when no interval is complete.
+ */
+export function intervalRowAverageHrefs(
+  reading: AnalyticsReading,
+  rows: readonly IntervalRow[],
+  origin: DrillOrigin,
+): (string | null)[] {
+  const incomplete = reading.intervals.filter(isIncomplete).map((interval) => interval.key);
+  if (incomplete.length === reading.intervals.length) return rows.map(() => null);
+  return rows.map(({ total: { drill } }) =>
+    drillUrl(averaged({ query: drill.query, origin }, reading.grain), {
+      ...drill.cell,
+      ...(incomplete.length === 0 ? {} : { column: { except: incomplete } }),
+    }),
+  );
 }

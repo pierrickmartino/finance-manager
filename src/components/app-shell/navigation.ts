@@ -15,7 +15,10 @@ export interface NavGroup {
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Overview',
-    links: [{ href: '/analytics', label: 'Analytics', icon: 'analytics' }],
+    links: [
+      { href: '/analytics', label: 'Analytics', icon: 'analytics' },
+      { href: '/analytics/categories', label: 'Categories per interval', icon: 'heatmap' },
+    ],
   },
   {
     label: 'Money',
@@ -45,15 +48,27 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-/** True when `pathname` is the link's page or a page nested under it. */
+const ALL_LINKS = NAV_GROUPS.flatMap((group) => group.links);
+const ALL_HREFS = ALL_LINKS.map((link) => link.href);
+
+/** True when `pathname` is `href`'s page or a page nested under it. */
+const isUnder = (pathname: string, href: string): boolean =>
+  pathname === href || pathname.startsWith(`${href}/`);
+
+/**
+ * True when `pathname` is the link's page or a page nested under it, unless another link is
+ * nested under this one and matches too: Categories per interval, not Analytics, is active on
+ * `/analytics/categories`.
+ */
 export function isActive(pathname: string, href: string): boolean {
-  return pathname === href || pathname.startsWith(`${href}/`);
+  if (!isUnder(pathname, href)) return false;
+  return !ALL_HREFS.some(
+    (other) => other !== href && isUnder(other, href) && isUnder(pathname, other),
+  );
 }
 
 /** The top bar's pills: the pages used most. Every other page sits in the More menu. */
 const PRIMARY_HREFS = ['/analytics', '/transactions', '/accounts', '/categories'];
-
-const ALL_LINKS = NAV_GROUPS.flatMap((group) => group.links);
 
 export const PRIMARY_LINKS: NavLink[] = PRIMARY_HREFS.flatMap((href) =>
   ALL_LINKS.filter((link) => link.href === href),

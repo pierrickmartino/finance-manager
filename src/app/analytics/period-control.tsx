@@ -22,6 +22,8 @@ interface PeriodControlProps {
   today: string;
   /** The Cards' pins, sent again as they are: changing the page's Period keeps every one. */
   cardPeriods: CardPeriods;
+  /** The page it reads over its Period: Analytics by default, or Categories per interval. */
+  action?: string;
 }
 
 /**
@@ -29,9 +31,15 @@ interface PeriodControlProps {
  * the Period presets, beside the Period in words. Picking a preset reads Analytics over it at once,
  * as a Card's Period does. The Cards' pins ride along in hidden fields, so a pinned Card keeps its
  * own Period (GLOSSARY: Card Period). It sticks to the top of the screen as the page scrolls, so
- * the Period can change from anywhere.
+ * the Period can change from anywhere. Categories per interval's page uses it too, with no pins.
  */
-export function PeriodControl({ preset, phrase, today, cardPeriods }: PeriodControlProps) {
+export function PeriodControl({
+  preset,
+  phrase,
+  today,
+  cardPeriods,
+  action = '/analytics',
+}: PeriodControlProps) {
   const id = useId();
   const labels = presetLabels(today);
   const onChange = (event: ChangeEvent<HTMLSelectElement>) =>
@@ -39,7 +47,7 @@ export function PeriodControl({ preset, phrase, today, cardPeriods }: PeriodCont
 
   return (
     <Form
-      action="/analytics"
+      action={action}
       scroll={false}
       aria-label="Period"
       data-testid="period-control"

@@ -141,6 +141,30 @@
   }
 }
 
+/*
+ * A heatmap's running period: a dashed `ramp-1` edge drawn as the cell's own background, not an
+ * outline or a positioned decoration, which Chrome paints over a sticky first column scrolled
+ * across the cell (Categories per interval's page); a background passes under it.
+ */
+@utility bg-dashed-edge {
+  background-image:
+    repeating-linear-gradient(90deg, var(--color-ramp-1) 0 6px, transparent 6px 10px),
+    repeating-linear-gradient(90deg, var(--color-ramp-1) 0 6px, transparent 6px 10px),
+    repeating-linear-gradient(180deg, var(--color-ramp-1) 0 6px, transparent 6px 10px),
+    repeating-linear-gradient(180deg, var(--color-ramp-1) 0 6px, transparent 6px 10px);
+  background-size:
+    100% 2px,
+    100% 2px,
+    2px 100%,
+    2px 100%;
+  background-position:
+    0 0,
+    0 100%,
+    0 0,
+    100% 0;
+  background-repeat: no-repeat;
+}
+
 /* The period a Card points out (the latest full month): hatched in the ramp. */
 @utility bg-hatch {
   background: repeating-linear-gradient(

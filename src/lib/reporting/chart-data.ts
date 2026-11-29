@@ -33,8 +33,14 @@ export interface ChartSource {
   drill: DrillTarget | null;
   /** Net worth over time only: its capital movements. */
   capital?: ChartCapital;
-  /** Analytics' Categories per period only: its rows as a tree of groups and their Categories. */
+  /** Categories per interval only: its rows as a tree of groups and their Categories. */
   rowTree?: RowTree;
+  /**
+   * Categories per interval's page only: each row's Average Drill-down, its complete columns
+   * as an average per Interval; null where it has no complete column. Present, a tree heatmap
+   * draws an Average column beside Total, worked out from the cells.
+   */
+  rowAverageHrefs?: (string | null)[];
 }
 
 /**

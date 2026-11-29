@@ -16,7 +16,6 @@ import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import {
   ACCOUNT_BALANCES,
-  CATEGORIES_PER_INTERVAL,
   INCOME_AND_EXPENSE_PER_INTERVAL,
   INCOME_VS_EXPENSE,
   INCOME_VS_EXPENSE_SPEC,
@@ -57,7 +56,9 @@ const ROW_CLASS = 'grid min-w-0 grid-cols-1 gap-5 lg:*:row-span-1';
  * parameter each beside the Period (`income-vs-expense=<slug>`,
  * `spending-by-category=<slug>`, `profit-and-loss=<slug>`,
  * `income-and-expense-per-interval=<slug>`, `net-cash-flow=<slug>`,
- * `profit-per-interval=<slug>`, `categories-per-interval=<slug>`); a bare visit has none, and a former link carries none. The
+ * `profit-per-interval=<slug>`); a bare visit has none, and a former link carries none. A former
+ * `categories-per-interval=<slug>` pin is dropped: that table is a page of its own now
+ * (./categories, GLOSSARY: Categories per interval). The
  * shell and the Period control render at once; each section streams in behind its own placeholder and error boundary
  * (./section), and is drawn by Analytics' Cards (GLOSSARY: Card).
  *
@@ -179,14 +180,6 @@ export default async function AnalyticsPage({
             <SpendingInsightsSection flow={sections.spendingInsights} />
           </StreamedSection>
         </div>
-        {/* Categories per interval, full width. */}
-        <StreamedSection name={CATEGORIES_PER_INTERVAL} retryHref={retryHref} isCard>
-          <CardSection
-            card={sections.categoriesPerInterval}
-            section="categories-per-interval"
-            empty="no classified Transactions"
-          />
-        </StreamedSection>
       </div>
     </section>
   );

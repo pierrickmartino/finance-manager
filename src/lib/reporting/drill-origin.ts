@@ -1,25 +1,31 @@
 import {
   analyticsHref,
   cardPeriodsFromParams,
+  categoriesPerIntervalHref,
   PINNABLE_SECTIONS,
   periodFromParams,
   periodToParams,
   type AnalyticsPage,
+  type PresetPeriod,
 } from '@/lib/analytics/period';
 import type { UrlParams } from './report-params';
 
 /**
  * Where a Drill-down was opened from, so it can link back there: the Recurring payments page
- * (a Recurring payment's charges), or Analytics over a Period with its Cards' pins. It travels
- * in the URL as a type (`origin=recurringPayment`) or a Period and its pins, their parameters
- * prefixed `origin` (`origin=analytics&originPeriod=year-to-date`;
- * `originSpendingByCategory=rolling-90-days` for a pin), never as a path, so a forged or former
- * value (a Dashboard's, a Widget's) can only ever fall back to Analytics over the default Period.
+ * (a Recurring payment's charges), Analytics over a Period with its Cards' pins, or Categories
+ * per interval over its Period. It travels in the URL as a type (`origin=recurringPayment`) or a
+ * Period and its pins, their parameters prefixed `origin`
+ * (`origin=analytics&originPeriod=year-to-date`; `originSpendingByCategory=rolling-90-days` for a
+ * pin; `origin=categoriesPerInterval&originPeriod=year-to-date`), never as a path, so a forged
+ * or former value (a Dashboard's, a Widget's) can only ever fall back to Analytics over the
+ * default Period.
  */
 export type DrillOrigin =
   | { kind: 'recurringPayment' }
   /** Analytics: its page's Period and its Card Periods (GLOSSARY). */
-  | { kind: 'analytics'; page: AnalyticsPage };
+  | { kind: 'analytics'; page: AnalyticsPage }
+  /** Categories per interval (GLOSSARY): its page's Period. */
+  | { kind: 'categoriesPerInterval'; period: PresetPeriod };
 
 /** A Recurring payment's charges, opened from the Recurring payments page. */
 export const RECURRING_PAYMENT: DrillOrigin = { kind: 'recurringPayment' };
@@ -47,7 +53,15 @@ export function analyticsDrillOrigin(page: AnalyticsPage): DrillOrigin {
   return { kind: 'analytics', page };
 }
 
-/** The `origin` parameter of an origin, and for Analytics its Period and pins. */
+/** Categories per interval as an origin: its page's Period. */
+export function categoriesPerIntervalDrillOrigin(period: PresetPeriod): DrillOrigin {
+  return { kind: 'categoriesPerInterval', period };
+}
+
+/**
+ * The `origin` parameter of an origin, and for Analytics its Period and pins, for Categories per
+ * interval its Period.
+ */
 export function originToParams(origin: DrillOrigin): URLSearchParams {
   const params = new URLSearchParams({ origin: origin.kind });
   if (origin.kind === 'analytics') {
@@ -55,12 +69,20 @@ export function originToParams(origin: DrillOrigin): URLSearchParams {
       params.set(originName(name), value);
     }
   }
+  if (origin.kind === 'categoriesPerInterval') {
+    params.set(originName('period'), origin.period.preset);
+  }
   return params;
 }
 
 /** Reads an origin back; any other type is Analytics over the default Period. */
 export function originFromParams(params: UrlParams): DrillOrigin {
   if (first(params.origin) === 'recurringPayment') return RECURRING_PAYMENT;
+  if (first(params.origin) === 'categoriesPerInterval') {
+    return categoriesPerIntervalDrillOrigin(
+      periodFromParams({ period: params[originName('period')] }),
+    );
+  }
   const analytics = first(params.origin) === 'analytics' ? analyticsParams(params) : {};
   return analyticsDrillOrigin({
     period: periodFromParams(analytics),
@@ -80,5 +102,10 @@ export function backLink(origin: DrillOrigin): BackLink {
       return { href: '/recurring-payments', label: 'Back to Recurring payments' };
     case 'analytics':
       return { href: analyticsHref(origin.page), label: 'Back to Analytics' };
+    case 'categoriesPerInterval':
+      return {
+        href: categoriesPerIntervalHref(origin.period),
+        label: 'Back to Categories per interval',
+      };
   }
 }

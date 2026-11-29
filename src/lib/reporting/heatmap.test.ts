@@ -130,7 +130,7 @@ describe('compactValue', () => {
 });
 
 /**
- * Categories per period's tree: Income (Salary, Side gigs) then Expense (Housing: Rent; Food:
+ * Categories per interval's tree: Income (Salary, Side gigs) then Expense (Housing: Rent; Food:
  * Groceries), each group's subtotal row before its Categories, whatever their sizes.
  */
 const grouped = source(
@@ -234,4 +234,83 @@ describe('toTreeHeatmap', () => {
     expect(map.hasTotal).toBe(true);
     expect(map.isSigned).toBe(true);
   });
+
+  it('draws no Average column unless the source links one', () => {
+    const map = toTreeHeatmap(grouped, tree);
+
+    expect(map.hasAverage).toBe(false);
+    expect(map.sections[0]!.average).toBeNull();
+  });
+
+  it('averages each row over its complete columns only, a gap counting as zero', () => {
+    const map = toTreeHeatmap(averaged(grouped), tree);
+    const [income, expense] = map.sections;
+
+    expect(map.hasAverage).toBe(true);
+    // Sep and Oct are complete; Nov is to date and left out.
+    expect(income!.groups[0]!.subtotal).toMatchObject({
+      average: 8400_00,
+      averageHref: 'average:Income',
+    });
+    expect(income!.groups[0]!.children.map((child) => child.average)).toEqual([8000_00, 400_00]);
+    // Food: -600.00 in Sep, nothing in Oct: -300.00 a month.
+    expect(expense!.groups[1]!.children[0]).toMatchObject({
+      average: -300_00,
+      averageHref: 'average:Food › Groceries',
+    });
+    expect(map.sections.map((section) => section.average)).toEqual([8400_00, -2300_00]);
+  });
+
+  it('rounds an average half away from zero, as the engine does', () => {
+    const odd = averaged(
+      source(
+        ['Food', 'Food › Groceries'],
+        [header('Sep 2026'), header('Oct 2026')],
+        [
+          [-1, -2],
+          [-1, -2],
+        ],
+      ),
+    );
+    const map = toTreeHeatmap(odd, {
+      sections: [
+        { label: 'Expense', groups: [{ row: 0, children: [{ row: 1, label: 'Groceries' }] }] },
+      ],
+    });
+
+    expect(map.sections[0]!.groups[0]!.subtotal.average).toBe(-2);
+  });
+
+  it('has no average where no column is complete, or nothing falls in the complete ones', () => {
+    const partial = averaged(
+      source(['Food', 'Food › Groceries'], [header('Nov 2026', true)], [[-300_00], [-300_00]]),
+    );
+    const none = toTreeHeatmap(partial, {
+      sections: [
+        { label: 'Expense', groups: [{ row: 0, children: [{ row: 1, label: 'Groceries' }] }] },
+      ],
+    });
+    const late = toTreeHeatmap(
+      averaged(
+        source(['Food', 'Food › Groceries'], months, [
+          [null, null, -5_00],
+          [null, null, -5_00],
+        ]),
+      ),
+      {
+        sections: [
+          { label: 'Expense', groups: [{ row: 0, children: [{ row: 1, label: 'Groceries' }] }] },
+        ],
+      },
+    );
+
+    expect(none.sections[0]!.groups[0]!.subtotal.average).toBeNull();
+    expect(none.sections[0]!.average).toBeNull();
+    expect(late.sections[0]!.groups[0]!.children[0]!.average).toBeNull();
+  });
 });
+
+/** A source that links an Average per row, as Categories per interval's page does. */
+function averaged(data: ChartSource): ChartSource {
+  return { ...data, rowAverageHrefs: data.rows.map((row) => `average:${row.label}`) };
+}

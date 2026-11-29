@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   columns,
-  heatmapRow,
   LAST_YEAR,
   periodControl,
   QUARTERS,
@@ -9,7 +8,6 @@ import {
   seedOldPurchase,
   seedPurchase,
   seedSalary,
-  YEAR,
 } from './support/analytics';
 
 /**
@@ -135,74 +133,62 @@ test('a hand-edited pin on a Card without a dropdown, or an invalid one, is igno
   await expect(region(page, 'Key figures').getByLabel(/^Period for /)).toHaveCount(0);
 });
 
-test('pinning Categories per interval reads it by year while the page reads months, and Net cash flow and Profit per interval pin beside it', async ({
+test('pinning Net cash flow and Profit per interval reads them by quarter while the page reads months, each keeping the other pin through a Drill-down and back', async ({
   page,
 }) => {
   const suffix = Date.now();
-  const { description } = await seedSalary(suffix);
+  await seedSalary(suffix);
   await seedOldPurchase(suffix);
-  const name = 'Categories per interval';
-  const picker = cardPeriod(page, name);
-  const group = heatmapRow(page, name, `Pay ${suffix}`);
-  const runningYear = new RegExp(`^Pay ${suffix}, ${YEAR} to date: `);
-  const allPinned = {
+  const name = 'Profit per interval';
+  const bothPinned = {
     period: 'rolling-90-days',
     'net-cash-flow': 'this-year-and-last-1',
     'profit-per-interval': 'this-year-and-last-1',
-    'categories-per-interval': 'this-year-and-last-4',
   };
 
-  // Unpinned: by month, as the page's Last 90 days, and no mark.
+  // Unpinned: by month, as the page's Last 90 days.
   await page.goto('/analytics?period=rolling-90-days');
-  await expect(group).toBeVisible();
-  await expect(picker).toHaveValue('');
-  await expect(cardPeriodMark(page, name)).toHaveCount(0);
   expect((await columns(page, name)).length).toBeLessThanOrEqual(5);
 
-  // Pinned to Since four years ago: five years, this one to date; the page still reads months.
-  await picker.selectOption('this-year-and-last-4');
-  await expect
-    .poll(() => searchOf(page))
-    .toEqual({ period: 'rolling-90-days', 'categories-per-interval': 'this-year-and-last-4' });
-  await expect(cardPeriodMark(page, name)).toHaveText(`Pinned to Since ${Number(YEAR) - 4}`);
-  await expect(group.getByRole('link', { name: runningYear })).toBeVisible();
-  expect(await columns(page, name)).toHaveLength(6);
-  expect((await columns(page, 'Profit per interval')).length).toBeLessThanOrEqual(5);
-
-  // Net cash flow and Profit per interval pin too, by quarter, each keeping the other pins.
   await cardPeriod(page, 'Net cash flow').selectOption('this-year-and-last-1');
   await expect
     .poll(() => searchOf(page))
-    .toEqual({
-      period: 'rolling-90-days',
-      'net-cash-flow': 'this-year-and-last-1',
-      'categories-per-interval': 'this-year-and-last-4',
-    });
+    .toEqual({ period: 'rolling-90-days', 'net-cash-flow': 'this-year-and-last-1' });
   await expect(cardPeriodMark(page, 'Net cash flow')).toHaveText(`Pinned to Since ${LAST_YEAR}`);
   await expect(region(page, 'Net cash flow').getByText(/^Quarterly average$/)).toBeVisible();
-  await cardPeriod(page, 'Profit per interval').selectOption('this-year-and-last-1');
-  await expect.poll(() => searchOf(page)).toEqual(allPinned);
-  await expect(cardPeriodMark(page, 'Profit per interval')).toBeVisible();
-  await expect
-    .poll(async () => (await columns(page, 'Profit per interval')).length)
-    .toBe(QUARTERS + 1);
+  await cardPeriod(page, name).selectOption('this-year-and-last-1');
+  await expect.poll(() => searchOf(page)).toEqual(bothPinned);
+  await expect(cardPeriodMark(page, name)).toBeVisible();
+  await expect.poll(async () => (await columns(page, name)).length).toBe(QUARTERS + 1);
 
-  // The current year's subtotal opens its Transactions, and the way back keeps every pin.
-  await group.getByRole('link', { name: runningYear }).click();
-  await expect(page).toHaveURL(/\/drill\?.*originCategoriesPerInterval=this-year-and-last-4/);
-  await expect(
-    page.getByRole('table', { name: 'Drill-down Transactions' }).getByText(description),
-  ).toBeVisible();
+  // A figure opens its Transactions, and the way back keeps both pins.
+  await region(page, name).getByRole('link').first().click();
+  await expect(page).toHaveURL(/\/drill\?.*originProfitPerInterval=this-year-and-last-1/);
   await page.getByRole('link', { name: 'Back to Analytics' }).click();
-  await expect.poll(() => searchOf(page)).toEqual(allPinned);
+  await expect.poll(() => searchOf(page)).toEqual(bothPinned);
   await expect(cardPeriodMark(page, name)).toBeVisible();
 
-  // Same as page: back to months, its mark gone, the other pins kept.
-  await picker.selectOption({ value: '' });
-  const { 'categories-per-interval': _unpinned, ...others } = allPinned;
+  // Same as page: back to months, its mark gone, the other pin kept.
+  await cardPeriod(page, name).selectOption({ value: '' });
+  const { 'profit-per-interval': _unpinned, ...others } = bothPinned;
   await expect.poll(() => searchOf(page)).toEqual(others);
   await expect(cardPeriodMark(page, name)).toHaveCount(0);
   await expect.poll(async () => (await columns(page, name)).length).toBeLessThanOrEqual(5);
+});
+
+test('a former Categories per interval pin is ignored: Analytics reads as usual, keeping the other pins', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+
+  await page.goto(
+    '/analytics?period=rolling-90-days&categories-per-interval=this-year-and-last-4&net-cash-flow=this-year-and-last-1',
+  );
+
+  await expect(cardPeriodMark(page, 'Net cash flow')).toHaveText(`Pinned to Since ${LAST_YEAR}`);
+  await expect(page.getByRole('region', { name: 'Categories per interval' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Categories per interval' })).toHaveCount(0);
 });
 
 test("pinning Profit and loss compares it with its own Comparison period, the Key figures' changes unmoved, through a Drill-down and back, until Same as page", async ({
