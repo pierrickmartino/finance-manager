@@ -8,6 +8,7 @@ import { addDays, swissToday } from '../src/server/services/fx/dates';
 import { editClassification } from '../src/server/services/transactions';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
 import { leadFontSize } from './support/card-layout';
+import { expectDirections, seedDirections } from './support/recent-transactions';
 import { withServices } from './support/services';
 import {
   columns,
@@ -500,6 +501,18 @@ test('Recent transactions and Account balances stay the same whatever the Period
   await page.goto('/analytics');
   await balance.click();
   await expect(page).toHaveURL(/\/accounts\/[0-9a-f-]{36}/);
+});
+
+test('Recent transactions says which way each row moved money, a Transfer on both its sides, and View all opens the Transactions', async ({
+  page,
+}) => {
+  const rows = await seedDirections(Date.now());
+
+  await page.goto('/analytics');
+  await expectDirections(page, rows);
+
+  await region(page, 'Recent transactions').getByRole('link', { name: 'View all' }).click();
+  await expect(page).toHaveURL(/\/transactions$/);
 });
 
 test('Spending by Category is a ring with its total in the hole, each Category listed with its share, a row opening its Drill-down', async ({

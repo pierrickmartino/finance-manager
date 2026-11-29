@@ -1,3 +1,4 @@
+import { direction } from '@/lib/reporting/recent-activity';
 import type { RecentTransactions } from '@/server/services/analytics';
 import { daysBetween } from '@/server/services/fx/dates';
 import {
@@ -27,6 +28,7 @@ export async function RecentTransactionsSection({ recent, today }: RecentTransac
     daysAgo: daysBetween(transaction.bookingDate, today),
     amountMinor: transaction.amountMinor,
     currency: transaction.currency,
+    direction: direction(transaction),
   }));
   return <RecentActivityCard recent={activity} />;
 }

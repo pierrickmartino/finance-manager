@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { timeAxisOf } from '@/lib/reporting/card';
 import type { ChartSource } from '@/lib/reporting/chart-data';
 import type { DrillOrigin } from '@/lib/reporting/drill-origin';
+import { direction } from '@/lib/reporting/recent-activity';
 import { queryToParams } from '@/lib/reporting/widget-params';
 import type { ServiceContext } from '@/server/services/context';
 import { getDashboard, type DashboardWithWidgets } from '@/server/services/dashboards';
@@ -158,5 +159,6 @@ export async function loadRecentActivity(
     daysAgo: daysBetween(transaction.bookingDate, today),
     amountMinor: transaction.amountMinor,
     currency: transaction.currency,
+    direction: direction(transaction),
   }));
 }

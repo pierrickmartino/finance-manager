@@ -17,6 +17,7 @@ import {
   stepWithKey,
   widgetCard,
 } from './support/dashboards';
+import { expectDirections, seedDirections } from './support/recent-transactions';
 import { withServices } from './support/services';
 import { viewTransitionMotionDuring } from './support/view-transitions';
 
@@ -53,6 +54,15 @@ test('the starter Dashboard shows an overview row, then a card per Widget', asyn
   ]) {
     await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
   }
+});
+
+test("the Story's Recent transactions says which way each row moved money, a Transfer on both its sides", async ({
+  page,
+}) => {
+  const rows = await seedDirections(Date.now());
+
+  await openHomeDashboard(page);
+  await expectDirections(page, rows);
 });
 
 test('a Dashboard opens as its Story; Edit mode lists the same Widgets in order, and Done returns', async ({

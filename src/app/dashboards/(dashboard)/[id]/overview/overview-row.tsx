@@ -25,7 +25,7 @@ import {
   spendingInsight,
   type FlowSummary,
 } from '@/lib/reporting/overview';
-import { RECENT_TRANSACTIONS, relativeDay } from '@/lib/reporting/recent-activity';
+import { RECENT_TRANSACTIONS, relativeDay, type Direction } from '@/lib/reporting/recent-activity';
 import { FigureLink } from '../figure-link';
 import { ChangeChips, NetWorthSparkline, type ChangeChip } from './headline-trend';
 
@@ -39,6 +39,8 @@ export interface RecentActivity {
   daysAgo: number;
   amountMinor: number;
   currency: string;
+  /** Which way its money moved, from its Transfer marker and sign (`direction`). */
+  direction: Direction;
 }
 
 type Money = (minor: number) => string;
@@ -361,37 +363,61 @@ export function RecentActivityCard({ recent }: { recent: RecentActivity[] }) {
   );
 }
 
+/**
+ * How a row of Recent transactions shows its direction: a glyph (hidden from assistive tech), the
+ * word a screen reader says instead, and the colour of the glyph and the signed amount. A Transfer
+ * side is neither income nor expense, so it stays in plain ink.
+ */
+const DIRECTION_LOOK: Record<Direction, { glyph: string; label: string; color: string }> = {
+  received: { glyph: '↓', label: 'Received', color: 'text-positive' },
+  paid: { glyph: '↑', label: 'Paid', color: 'text-negative' },
+  transfer: { glyph: '⇄', label: 'Transfer', color: 'text-ink' },
+};
+
 /** The body of Recent transactions: a row per Transaction, or a line saying there are none yet. */
 function RecentActivityList({ recent }: { recent: RecentActivity[] }) {
-  const fmt = useFormatter();
   if (recent.length === 0) return <p className="mt-3 text-sm text-muted">No Transactions yet.</p>;
   return (
     <ol aria-label="Recent Transactions, newest first" className="mt-3 flex flex-col gap-1">
       {recent.map((transaction) => (
         <li key={transaction.id}>
-          <Link
-            href={`/transactions/${transaction.id}`}
-            className="-mx-2 block rounded-lg px-2 py-1.5 hover:bg-sunken"
-          >
-            <span className="flex items-baseline gap-3">
-              <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                {transaction.name}
-              </span>
-              <span
-                className={`text-sm whitespace-nowrap tabular-nums ${transaction.amountMinor > 0 ? 'text-positive' : 'text-negative'}`}
-              >
-                {`${transaction.amountMinor > 0 ? '+' : ''}${fmt.amount(transaction.amountMinor, { currency: transaction.currency })}`}
-              </span>
-            </span>
-            <span className="mt-1 flex min-w-0 items-center gap-2 text-xs text-muted">
-              <span className={`${BADGE_CLASS.neutral} truncate`}>{transaction.category}</span>
-              <span className="whitespace-nowrap">
-                {relativeDay(transaction.daysAgo) ?? fmt.date(transaction.bookingDate)}
-              </span>
-            </span>
-          </Link>
+          <RecentActivityRow transaction={transaction} />
         </li>
       ))}
     </ol>
+  );
+}
+
+/**
+ * One row of Recent transactions, opening its Transaction: its direction (a glyph, said as a word),
+ * name and signed amount, then its Category badge and how long ago it was booked.
+ */
+function RecentActivityRow({ transaction }: { transaction: RecentActivity }) {
+  const fmt = useFormatter();
+  const look = DIRECTION_LOOK[transaction.direction];
+  const sign = transaction.amountMinor > 0 ? '+' : '';
+  return (
+    <Link
+      href={`/transactions/${transaction.id}`}
+      className="-mx-2 block rounded-lg px-2 py-1.5 hover:bg-sunken"
+    >
+      <span className="flex items-baseline gap-3">
+        <span aria-hidden="true" className={`w-4 shrink-0 text-center text-sm ${look.color}`}>
+          {look.glyph}
+        </span>
+        <span className="sr-only">{`${look.label} `}</span>
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">{transaction.name}</span>
+        <span className={`text-sm whitespace-nowrap tabular-nums ${look.color}`}>
+          {`${sign}${fmt.amount(transaction.amountMinor, { currency: transaction.currency })}`}
+        </span>
+      </span>
+      {/* Indented past the glyph (w-4 + gap-3), so the badge lines up under the name. */}
+      <span className="mt-1 flex min-w-0 items-center gap-2 pl-7 text-xs text-muted">
+        <span className={`${BADGE_CLASS.neutral} truncate`}>{transaction.category}</span>
+        <span className="whitespace-nowrap">
+          {relativeDay(transaction.daysAgo) ?? fmt.date(transaction.bookingDate)}
+        </span>
+      </span>
+    </Link>
   );
 }

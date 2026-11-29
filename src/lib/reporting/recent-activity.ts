@@ -6,6 +6,26 @@
 /** The card's name, on Analytics and the Dashboard Story alike. */
 export const RECENT_TRANSACTIONS = 'Recent transactions';
 
+/** Which way a row's money moved: in, out, or between the user's own Accounts. */
+export type Direction = 'received' | 'paid' | 'transfer';
+
+/** What a row's direction is read from: its Transfer marker and its signed amount. */
+export interface DirectionSource {
+  /** Set when the Transaction is a whole Transfer side. */
+  transferId: string | null;
+  amountMinor: number;
+}
+
+/**
+ * A row's direction, derived and never stored: a whole Transfer side is a Transfer; anything else
+ * (a Split with a Transfer line and an Unclassified Transaction included) follows its sign, and
+ * zero reads as paid since no money came in.
+ */
+export function direction({ transferId, amountMinor }: DirectionSource): Direction {
+  if (transferId !== null) return 'transfer';
+  return amountMinor > 0 ? 'received' : 'paid';
+}
+
 /** From this many days back, a booking date reads better as the date itself. */
 const RELATIVE_DAY_LIMIT = 7;
 
