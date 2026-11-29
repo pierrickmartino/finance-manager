@@ -1,20 +1,33 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { Suspense } from 'react';
 import { getCurrentSession, getPublicServiceContext } from '@/server/app-context';
 import { getAuthStatus } from '@/server/services/auth';
-import { LoginForm } from './login-form';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
+import { PrototypeSwitcher } from '@/components/prototype-switcher';
+// PROTOTYPE: three login redesigns on this route, picked by `?variant=` (A, B, C).
+import { LOGIN_VARIANTS, VariantA, VariantB, VariantC } from './login-variants.prototype';
 
 export const metadata: Metadata = { title: 'Sign in · Finance Manager' };
 
-export default async function LoginPage() {
+interface LoginPageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default async function LoginPage({ searchParams }: LoginPageProps) {
   if (!(await getAuthStatus(await getPublicServiceContext())).isSetUp) redirect('/setup');
   if (await getCurrentSession()) redirect('/');
 
+  const raw = (await searchParams).variant;
+  const variant = typeof raw === 'string' && ['A', 'B', 'C'].includes(raw) ? raw : 'A';
+
   return (
-    <section className="mx-auto flex max-w-sm flex-col gap-6">
-      <h1 className={PAGE_TITLE_CLASS}>Sign in</h1>
-      <LoginForm />
-    </section>
+    <>
+      {variant === 'A' && <VariantA />}
+      {variant === 'B' && <VariantB />}
+      {variant === 'C' && <VariantC />}
+      <Suspense>
+        <PrototypeSwitcher variants={LOGIN_VARIANTS} current={variant} />
+      </Suspense>
+    </>
   );
 }
