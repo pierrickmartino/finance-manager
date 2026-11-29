@@ -1,17 +1,13 @@
 import { Suspense } from 'react';
 import { rowsHeight } from '@/lib/reporting/board';
 import { cardFrame } from '@/lib/reporting/card';
-import { RECENT_TRANSACTIONS } from '@/lib/reporting/recent-activity';
+import { RECENT_TRANSACTIONS } from '@/lib/reporting/recent-transactions';
 import type { ChartSource } from '@/lib/reporting/chart-data';
 import type { Widget } from '@/server/services/reporting';
 import { CardErrorBoundary } from './overview/card-error-boundary';
 import { TilePlaceholder, WidgetCardPlaceholder } from './overview/card-placeholder';
-import {
-  InsightCard,
-  NetWorthCard,
-  RecentActivityCard,
-  type RecentActivity,
-} from './overview/overview-row';
+import { InsightCard, NetWorthCard, RecentTransactionsCard } from './overview/overview-row';
+import type { RecentTransactionRow } from './overview/recent-transaction-row';
 import { BOARD_CARD_CLASS, BoardCell, BoardGrid, type BoardCard } from './overview/widget-board';
 import { WidgetCard } from './overview/widget-card';
 
@@ -89,8 +85,8 @@ async function StreamedNetWorthAndInsight({
   );
 }
 
-async function StreamedRecent({ recent }: { recent: Promise<RecentActivity[]> }) {
-  return <RecentActivityCard recent={await recent} />;
+async function StreamedRecent({ recent }: { recent: Promise<RecentTransactionRow[]> }) {
+  return <RecentTransactionsCard recent={await recent} />;
 }
 
 /**
@@ -105,7 +101,7 @@ export function StreamedOverview({
 }: {
   cards: Promise<BoardCard>[];
   trend: Promise<ChartSource | null>;
-  recent: Promise<RecentActivity[]>;
+  recent: Promise<RecentTransactionRow[]>;
 }) {
   return (
     <>

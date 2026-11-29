@@ -21,7 +21,7 @@ export interface DirectionSource {
  * (a Split with a Transfer line and an Unclassified Transaction included) follows its sign, and
  * zero reads as paid since no money came in.
  */
-export function direction({ transferId, amountMinor }: DirectionSource): Direction {
+export function directionOf({ transferId, amountMinor }: DirectionSource): Direction {
   if (transferId !== null) return 'transfer';
   return amountMinor > 0 ? 'received' : 'paid';
 }

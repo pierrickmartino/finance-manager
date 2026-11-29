@@ -1,33 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { direction, relativeDay } from './recent-activity';
+import { directionOf, relativeDay } from './recent-transactions';
 
-describe('direction', () => {
+describe('directionOf', () => {
   it('reads a whole Transfer side as a Transfer, whichever way its money went', () => {
-    expect(direction({ transferId: 'tr-1', amountMinor: -5000 })).toBe('transfer');
-    expect(direction({ transferId: 'tr-1', amountMinor: 5000 })).toBe('transfer');
+    expect(directionOf({ transferId: 'tr-1', amountMinor: -5000 })).toBe('transfer');
+    expect(directionOf({ transferId: 'tr-1', amountMinor: 5000 })).toBe('transfer');
   });
 
   it('reads money in as received', () => {
-    expect(direction({ transferId: null, amountMinor: 250000 })).toBe('received');
+    expect(directionOf({ transferId: null, amountMinor: 250000 })).toBe('received');
   });
 
   it('reads money out as paid', () => {
-    expect(direction({ transferId: null, amountMinor: -4250 })).toBe('paid');
+    expect(directionOf({ transferId: null, amountMinor: -4250 })).toBe('paid');
   });
 
   it('reads a Split with a Transfer line by its overall sign', () => {
     // The Transfer is on a Split line, so the Transaction itself carries no Transfer id.
-    expect(direction({ transferId: null, amountMinor: -12000 })).toBe('paid');
-    expect(direction({ transferId: null, amountMinor: 12000 })).toBe('received');
+    expect(directionOf({ transferId: null, amountMinor: -12000 })).toBe('paid');
+    expect(directionOf({ transferId: null, amountMinor: 12000 })).toBe('received');
   });
 
   it('reads an Unclassified Transaction by its sign', () => {
-    expect(direction({ transferId: null, amountMinor: 999 })).toBe('received');
-    expect(direction({ transferId: null, amountMinor: -999 })).toBe('paid');
+    expect(directionOf({ transferId: null, amountMinor: 999 })).toBe('received');
+    expect(directionOf({ transferId: null, amountMinor: -999 })).toBe('paid');
   });
 
   it('reads a zero amount as paid: no money came in', () => {
-    expect(direction({ transferId: null, amountMinor: 0 })).toBe('paid');
+    expect(directionOf({ transferId: null, amountMinor: 0 })).toBe('paid');
   });
 });
 

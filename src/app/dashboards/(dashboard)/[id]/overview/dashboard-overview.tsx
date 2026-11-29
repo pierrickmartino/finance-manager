@@ -1,5 +1,6 @@
 import { ViewTransition, type ReactElement, type ReactNode } from 'react';
-import { InsightCard, NetWorthCard, RecentActivityCard, type RecentActivity } from './overview-row';
+import { InsightCard, NetWorthCard, RecentTransactionsCard } from './overview-row';
+import type { RecentTransactionRow } from './recent-transaction-row';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
 import type { WidgetCardData } from '@/lib/reporting/card';
 import type { ChartSource } from '@/lib/reporting/chart-data';
@@ -134,13 +135,13 @@ export function OverviewCards({
   cards: WidgetCardData[];
   /** The headline's Net worth trend, when it is net worth today. */
   trend: ChartSource | null;
-  recent: RecentActivity[];
+  recent: RecentTransactionRow[];
 }) {
   return (
     <>
       <NetWorthCard cards={cards} trend={trend} />
       <InsightCard cards={cards} />
-      <RecentActivityCard recent={recent} />
+      <RecentTransactionsCard recent={recent} />
     </>
   );
 }

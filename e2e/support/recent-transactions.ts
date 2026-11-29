@@ -10,6 +10,11 @@ import { withServices } from './services';
  * What the Recent transactions checks share (analytics.spec.ts, dashboards.spec.ts): a received
  * Transaction, a paid one and a confirmed Transfer pair, all booked today so they are the latest
  * six's newest, and a check of each row's direction as a screen reader hears it.
+ *
+ * They stay the newest because the list sorts by booking date then entry order (an identity, so
+ * later bookings sort first), no spec books a Transaction after today, and Playwright runs one
+ * test at a time on a database of its own (playwright.config.ts): nothing books between the seed
+ * and the check.
  */
 
 /** The seeded Transactions' descriptions, each with the direction its row should read. */

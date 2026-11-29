@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
 import { rowsHeight } from '@/lib/reporting/board';
 import { cardFrame } from '@/lib/reporting/card';
+import { RECENT_TRANSACTIONS } from '@/lib/reporting/recent-transactions';
 import {
   analyticsHref,
   cardPeriodsFromParams,
@@ -30,7 +31,7 @@ import {
 import { CardSection } from './card-section';
 import { KeyFiguresPlaceholder, KeyFiguresSection } from './key-figures';
 import { ProfitAndLossSection } from './profit-and-loss';
-import { RECENT_TRANSACTIONS, RecentTransactionsSection } from './recent-transactions';
+import { RecentTransactionsSection } from './recent-transactions';
 import { StreamedSection } from './section';
 import { PeriodControl } from './period-control';
 import { SpendingInsightsSection } from './spending-insights';

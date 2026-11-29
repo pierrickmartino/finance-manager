@@ -25,23 +25,14 @@ import {
   spendingInsight,
   type FlowSummary,
 } from '@/lib/reporting/overview';
-import { RECENT_TRANSACTIONS, relativeDay, type Direction } from '@/lib/reporting/recent-activity';
+import {
+  RECENT_TRANSACTIONS,
+  relativeDay,
+  type Direction,
+} from '@/lib/reporting/recent-transactions';
 import { FigureLink } from '../figure-link';
+import type { RecentTransactionRow } from './recent-transaction-row';
 import { ChangeChips, NetWorthSparkline, type ChangeChip } from './headline-trend';
-
-/** A Transaction as Recent transactions lists it. */
-export interface RecentActivity {
-  id: string;
-  name: string;
-  category: string;
-  bookingDate: string;
-  /** Calendar days since the booking date, from the Swiss date: 0 is today. */
-  daysAgo: number;
-  amountMinor: number;
-  currency: string;
-  /** Which way its money moved, from its Transfer marker and sign (`direction`). */
-  direction: Direction;
-}
 
 type Money = (minor: number) => string;
 
@@ -342,12 +333,17 @@ export function InsightCard({
   );
 }
 
+interface RecentTransactionsCardProps {
+  /** The rows, newest first. */
+  recent: RecentTransactionRow[];
+}
+
 /**
  * Recent transactions: the latest Transactions, newest first, each a row with its name, Category,
  * how long ago it was booked and its signed amount, opening its page. The same card on Analytics
  * and the Dashboard Story.
  */
-export function RecentActivityCard({ recent }: { recent: RecentActivity[] }) {
+export function RecentTransactionsCard({ recent }: RecentTransactionsCardProps) {
   return (
     <section aria-labelledby="overview-recent" className={`${TILE_CLASS} lg:row-span-2`}>
       <div className="flex items-center justify-between">
@@ -358,7 +354,7 @@ export function RecentActivityCard({ recent }: { recent: RecentActivity[] }) {
           View all
         </Link>
       </div>
-      <RecentActivityList recent={recent} />
+      <RecentTransactionsList recent={recent} />
     </section>
   );
 }
@@ -374,25 +370,33 @@ const DIRECTION_LOOK: Record<Direction, { glyph: string; label: string; color: s
   transfer: { glyph: '⇄', label: 'Transfer', color: 'text-ink' },
 };
 
+interface RecentTransactionsListProps {
+  recent: RecentTransactionRow[];
+}
+
 /** The body of Recent transactions: a row per Transaction, or a line saying there are none yet. */
-function RecentActivityList({ recent }: { recent: RecentActivity[] }) {
+function RecentTransactionsList({ recent }: RecentTransactionsListProps) {
   if (recent.length === 0) return <p className="mt-3 text-sm text-muted">No Transactions yet.</p>;
   return (
     <ol aria-label="Recent Transactions, newest first" className="mt-3 flex flex-col gap-1">
       {recent.map((transaction) => (
         <li key={transaction.id}>
-          <RecentActivityRow transaction={transaction} />
+          <RecentTransactionLink transaction={transaction} />
         </li>
       ))}
     </ol>
   );
 }
 
+interface RecentTransactionLinkProps {
+  transaction: RecentTransactionRow;
+}
+
 /**
  * One row of Recent transactions, opening its Transaction: its direction (a glyph, said as a word),
  * name and signed amount, then its Category badge and how long ago it was booked.
  */
-function RecentActivityRow({ transaction }: { transaction: RecentActivity }) {
+function RecentTransactionLink({ transaction }: RecentTransactionLinkProps) {
   const fmt = useFormatter();
   const look = DIRECTION_LOOK[transaction.direction];
   const sign = transaction.amountMinor > 0 ? '+' : '';
