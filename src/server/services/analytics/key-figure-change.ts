@@ -27,10 +27,19 @@ export type ChangeDirection = 'up' | 'down' | 'flat';
  */
 export type GoodDirection = 'up' | 'down' | 'neither';
 
+/**
+ * What a change's % is a share of: the earlier value when it is above zero (`positive`), or its
+ * size whatever its sign (`size`), for Profit, so that a loss shrinking reads as a % up.
+ */
+export type PercentBase = 'positive' | 'size';
+
 export interface KeyFigureChange {
   /** The figure less its earlier value, in CHF minor units. */
   amount: number;
-  /** The change as a share of the earlier value (0.25 for +25%); null unless it is above zero. */
+  /**
+   * The change as a share of the earlier value (0.25 for +25%); null unless it is above zero, or
+   * for a figure measured against the earlier value's size (`PercentBase`), unless it is not zero.
+   */
   percent: number | null;
   direction: ChangeDirection;
   /**
@@ -69,6 +78,13 @@ const FLOW_GOOD_DIRECTIONS: Record<FlowFigureId, GoodDirection> = {
   profit: 'up',
 };
 
+/** What each flow figure's % is a share of: Profit is often a loss before. */
+const FLOW_PERCENT_BASES: Record<FlowFigureId, PercentBase> = {
+  income: 'positive',
+  expense: 'positive',
+  profit: 'size',
+};
+
 /** What a Key figure's change is read from, over a reading. */
 export interface Comparison {
   reading: AnalyticsReading;
@@ -88,20 +104,32 @@ export interface Comparison {
 const directionOf = (amount: number): ChangeDirection =>
   amount > 0 ? 'up' : amount < 0 ? 'down' : 'flat';
 
+function percentOf(amount: number, earlier: number, base: PercentBase): number | null {
+  if (base === 'size') return earlier === 0 ? null : amount / Math.abs(earlier);
+  return earlier > 0 ? amount / earlier : null;
+}
+
 function changeOf(
   [value, earlier]: readonly [value: number, earlier: number],
   {
     period,
     today,
     goodDirection,
+    percentBase = 'positive',
     href,
-  }: { period: DateSpan; today: string; goodDirection: GoodDirection; href: string },
+  }: {
+    period: DateSpan;
+    today: string;
+    goodDirection: GoodDirection;
+    percentBase?: PercentBase;
+    href: string;
+  },
 ): KeyFigureChange {
   const amount = value - earlier;
   const direction = directionOf(amount);
   return {
     amount,
-    percent: earlier > 0 ? amount / earlier : null,
+    percent: percentOf(amount, earlier, percentBase),
     direction,
     isGood:
       direction === 'flat' || goodDirection === 'neither' ? null : direction === goodDirection,
@@ -167,10 +195,10 @@ const reachesBack = ({ dataStart }: Pick<Comparison, 'dataStart'>, date: string)
 export function periodChange(
   { reading, period, dataStart }: ComparisonWindow,
   values: readonly [value: number, earlier: number],
-  { goodDirection, href }: { goodDirection: GoodDirection; href: string },
+  options: { goodDirection: GoodDirection; percentBase?: PercentBase; href: string },
 ): KeyFigureChange | null {
   if (!reachesBack({ dataStart }, period.from)) return null;
-  return changeOf(values, { period, today: reading.to, goodDirection, href });
+  return changeOf(values, { ...options, period, today: reading.to });
 }
 
 /** A flow figure's change against the Comparison period; null when the data doesn't reach back. */
@@ -184,6 +212,7 @@ export function flowChange(
   const { reading, report } = comparison;
   return periodChange(comparison, [value, earlier], {
     goodDirection: FLOW_GOOD_DIRECTIONS[id],
+    percentBase: FLOW_PERCENT_BASES[id],
     href: analyticsDrillUrl(reading.page, report.query, FLOW_CELLS[id]),
   });
 }

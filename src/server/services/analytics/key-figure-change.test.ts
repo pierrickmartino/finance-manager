@@ -213,7 +213,7 @@ describe('Key figures change', () => {
     ]);
   });
 
-  it('gives no % when the earlier value is zero or negative, and counts Expense going down as good', async () => {
+  it("gives no % when Income's or Expense's earlier value is zero or negative, Profit's against an earlier loss's size, and counts Expense going down as good", async () => {
     fixToday('2025-05-20');
     const { salary, groceries } = await categories();
     const ubs = await seedAccount(t.ctx, 'UBS');
@@ -226,12 +226,41 @@ describe('Key figures change', () => {
 
     const { income, expense, profit } = await figuresAt(SINCE_MAY);
 
-    // April 11-30: no income, CHF 400 out, a Profit of −CHF 400.
+    // April 11-30: no income, CHF 400 out, a Profit of −CHF 400; CHF 800 better is +200%.
     expect([income.change, expense.change, profit.change]).toMatchObject([
       { amount: 50_000, percent: null, direction: 'up', isGood: true },
       { amount: -30_000, percent: -0.75, direction: 'down', isGood: true },
-      { amount: 80_000, percent: null, direction: 'up', isGood: true },
+      { amount: 80_000, percent: 2, direction: 'up', isGood: true },
     ]);
+  });
+
+  it("gives Profit's % against an earlier loss going down too, and none against an earlier zero", async () => {
+    fixToday('2025-05-20');
+    const { groceries } = await categories();
+    const ubs = await seedAccount(t.ctx, 'UBS');
+    await seedClassified(t.ctx, ubs, [
+      SINCE_MARCH,
+      { bookingDate: '2025-04-16', amountMinor: -20_000, classify: groceries },
+      { bookingDate: '2025-05-11', amountMinor: -30_000, classify: groceries },
+    ]);
+    const deeper = (await figuresAt(SINCE_MAY)).profit;
+
+    // −CHF 200, then −CHF 300: CHF 100 worse is −50%.
+    expect(deeper.change).toMatchObject({ amount: -10_000, percent: -0.5, isGood: false });
+  });
+
+  it('gives no Profit % when the earlier Profit is zero', async () => {
+    fixToday('2025-05-20');
+    const { salary } = await categories();
+    const ubs = await seedAccount(t.ctx, 'UBS');
+    await seedClassified(t.ctx, ubs, [
+      SINCE_MARCH,
+      { bookingDate: '2025-05-10', amountMinor: 50_000, classify: salary },
+    ]);
+
+    const { profit } = await figuresAt(SINCE_MAY);
+
+    expect(profit.change).toMatchObject({ amount: 50_000, percent: null });
   });
 
   it('reads no direction, good or bad, when the figure has not moved', async () => {
