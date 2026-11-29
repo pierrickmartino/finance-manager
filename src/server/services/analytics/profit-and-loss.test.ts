@@ -347,7 +347,7 @@ describe('Profit and loss change', () => {
     expect(rowOf(rows, 'income').change?.label).toBe('vs 12 Nov 2024 – 14 Feb');
   });
 
-  it('gives no % against a zero or negative earlier value, and Capital and Unclassified going up stay neutral', async () => {
+  it("gives no % against a zero or negative earlier value, Profit's against an earlier loss's size, and Capital and Unclassified going up stay neutral", async () => {
     fixToday('2025-05-20');
     await quarters();
 
@@ -356,8 +356,8 @@ describe('Profit and loss change', () => {
     expect(changes(rows)).toEqual([
       ['income', 90_000, 9, true],
       ['expense', 10_000, 1 / 3, false],
-      // A loss before: Profit is up, with no %.
-      ['profit', 80_000, null, true],
+      // A loss of 200.00 before: Profit is up 800.00, 400% of that loss.
+      ['profit', 80_000, 4, true],
       ['capital', 130_000, null, null],
       ['unclassified', 3_000, null, null],
       ['netCashFlow', 213_000, null, true],
@@ -477,7 +477,7 @@ describe('Profit and loss pinned to its own Card Period', () => {
     expect(changes(rows)).toEqual([
       ['income', 90_000, 9, true],
       ['expense', 10_000, 1 / 3, false],
-      ['profit', 80_000, null, true],
+      ['profit', 80_000, 4, true],
       ['capital', 130_000, null, null],
       ['unclassified', 3_000, null, null],
       ['netCashFlow', 213_000, null, true],
