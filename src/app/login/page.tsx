@@ -1,33 +1,22 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { Suspense } from 'react';
 import { getCurrentSession, getPublicServiceContext } from '@/server/app-context';
 import { getAuthStatus } from '@/server/services/auth';
-import { PrototypeSwitcher } from '@/components/prototype-switcher';
-// PROTOTYPE: three login redesigns on this route, picked by `?variant=` (A, B, C).
-import { LOGIN_VARIANTS, VariantA, VariantB, VariantC } from './login-variants.prototype';
+import { LoginForm } from './login-form';
 
 export const metadata: Metadata = { title: 'Sign in · Finance Manager' };
 
-interface LoginPageProps {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}
-
-export default async function LoginPage({ searchParams }: LoginPageProps) {
+export default async function LoginPage() {
   if (!(await getAuthStatus(await getPublicServiceContext())).isSetUp) redirect('/setup');
   if (await getCurrentSession()) redirect('/');
 
-  const raw = (await searchParams).variant;
-  const variant = typeof raw === 'string' && ['A', 'B', 'C'].includes(raw) ? raw : 'A';
-
   return (
-    <>
-      {variant === 'A' && <VariantA />}
-      {variant === 'B' && <VariantB />}
-      {variant === 'C' && <VariantC />}
-      <Suspense>
-        <PrototypeSwitcher variants={LOGIN_VARIANTS} current={variant} />
-      </Suspense>
-    </>
+    <section className="mx-auto flex min-h-[80vh] max-w-sm flex-col justify-center gap-6">
+      <p className="flex items-center gap-1.5 font-display text-base">
+        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent" />
+        Finance Manager
+      </p>
+      <LoginForm />
+    </section>
   );
 }

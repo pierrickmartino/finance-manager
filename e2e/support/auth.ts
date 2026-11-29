@@ -61,13 +61,31 @@ async function unusedTotpCode(): Promise<string> {
   return code;
 }
 
-/** Signs in through the login page, with a TOTP code unless another code is given. */
-export async function signIn(page: Page, code?: string): Promise<void> {
-  const { password } = loadOwnerCredentials();
+/** The login page's first step: the password, then Continue. */
+export async function enterPassword(page: Page, password: string): Promise<void> {
   await page.goto('/login');
   await page.getByLabel('Password').fill(password);
-  await page.getByLabel('Authenticator or recovery code').fill(code ?? (await unusedTotpCode()));
+  await page.getByRole('button', { name: 'Continue' }).click();
+}
+
+/**
+ * The login page's second step: a 6-digit code goes into the digit boxes (filling the first
+ * fills them all, as a paste does), anything else in the recovery code field. Then Sign in.
+ */
+export async function enterCode(page: Page, code: string): Promise<void> {
+  if (/^\d{6}$/.test(code)) {
+    await page.getByLabel('Digit 1 of 6').fill(code);
+  } else {
+    await page.getByRole('button', { name: 'Use a recovery code' }).click();
+    await page.getByLabel('Recovery code').fill(code);
+  }
   await page.getByRole('button', { name: 'Sign in' }).click();
+}
+
+/** Signs in through the login page, with a TOTP code unless another code is given. */
+export async function signIn(page: Page, code?: string): Promise<void> {
+  await enterPassword(page, loadOwnerCredentials().password);
+  await enterCode(page, code ?? (await unusedTotpCode()));
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 }
 
