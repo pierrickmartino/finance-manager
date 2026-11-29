@@ -7,7 +7,7 @@ import { createBank } from '../banks';
 import { createCategory, createCategoryGroup } from '../categories';
 import { editClassification, splitTransaction } from '../transactions';
 import { linkTransfer, transactionSide } from '../transfers';
-import { createWidget, runWidget, type WidgetQueryInput } from '.';
+import { runReport, type WidgetQueryInput } from '.';
 
 const t = setupTestDatabase();
 
@@ -53,12 +53,7 @@ async function setUp() {
 }
 
 async function runNetWorth(query: WidgetQueryInput) {
-  const widget = await createWidget(t.ctx, {
-    name: 'Net worth',
-    source: 'account_balances',
-    query,
-  });
-  return runWidget(t.ctx, widget.id);
+  return runReport(t.ctx, 'account_balances', query);
 }
 
 describe('Capital markers on Net worth over time', () => {

@@ -6,7 +6,7 @@ import { gradientFill, RampGradient, useRampGradientIds } from './ramp-gradient'
  * and the Key figures: a flat `ramp-1` line over the ramp's gradient (cyan at the line, violet at
  * its foot: `RAMP_FILLS.sparkline`, fills only) in a 100 × 100 box that
  * stretches to its container, and the latest point's dot, hollow while its period runs. Paths
- * come from `sparkline` (src/lib/reporting/net-worth-headline.ts). Neither part is read by
+ * come from `sparkline` (src/lib/reporting/sparkline.ts). Neither part is read by
  * assistive technology: whoever draws them says the values as text.
  */
 

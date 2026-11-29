@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
-import { rowsHeight } from '@/lib/reporting/board';
+import { rowsHeight } from '@/lib/reporting/card-size';
 import { cardFrame } from '@/lib/reporting/card';
 import { RECENT_TRANSACTIONS } from '@/lib/reporting/recent-transactions';
 import {
@@ -35,7 +35,7 @@ import { RecentTransactionsSection } from './recent-transactions';
 import { StreamedSection } from './section';
 import { PeriodControl } from './period-control';
 import { SpendingInsightsSection } from './spending-insights';
-import { WidgetCardPlaceholder } from '../dashboards/(dashboard)/[id]/overview/card-placeholder';
+import { WidgetCardPlaceholder } from './card/card-placeholder';
 
 export const metadata: Metadata = { title: 'Analytics · Finance Manager' };
 

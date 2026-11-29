@@ -1,6 +1,6 @@
 import { analyticsHref, presetNameInSentence, type PinnableSection } from '@/lib/analytics/period';
 import type { AnalyticsCard, Pinnable, SectionReading } from '@/server/services/analytics';
-import { WidgetCard } from '../dashboards/(dashboard)/[id]/overview/widget-card';
+import { WidgetCard } from './card/widget-card';
 import { CardPeriod } from './card-period';
 import { SectionCard, SectionEmpty } from './section';
 

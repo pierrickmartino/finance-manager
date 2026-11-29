@@ -7,7 +7,7 @@ import type { ReportTable } from '../reporting';
 import type { ReportHeader } from '../reporting/headers';
 import type { AxisSelector, CellRef } from '../reporting/cell-ref';
 import type { WidgetQuery } from '../reporting/query';
-import type { Visualisation, WidgetSource } from '../reporting/widgets';
+import type { ReportSource, Visualisation } from '../reporting/sources';
 import { isIncomplete, type AnalyticsInterval, type AnalyticsReading } from './reading';
 
 /**
@@ -60,7 +60,7 @@ export interface SharedSections {
 export interface AnalyticsCardSpec {
   id: string;
   name: string;
-  source?: WidgetSource;
+  source?: ReportSource;
   visualisation: Visualisation;
   /** The data's row axis, as a Widget query's (a time axis makes balances Net worth). */
   rows: WidgetQuery['rows'];

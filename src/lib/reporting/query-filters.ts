@@ -134,8 +134,3 @@ export function balanceFilterLists(
     },
   ];
 }
-
-/** How many filters narrow the query (have at least one value selected). */
-export function activeFilterCount(lists: readonly FilterList[]): number {
-  return lists.filter((list) => list.selected.length > 0).length;
-}

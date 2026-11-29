@@ -24,7 +24,7 @@ test('the top bar marks the current page among its pills', async ({ page }) => {
   await page.goto('/transactions');
 
   const nav = page.getByRole('navigation', { name: 'Main' });
-  for (const name of ['Analytics', 'Dashboards', 'Transactions', 'Accounts', 'Categories']) {
+  for (const name of ['Analytics', 'Transactions', 'Accounts', 'Categories']) {
     await expect(nav.getByRole('link', { name })).toBeVisible();
   }
   await expect(nav.getByRole('link', { name: 'Transactions' })).toHaveAttribute(

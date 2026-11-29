@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeFilterCount, queryFilterLists, type FilterChoices } from './query-filters';
+import { queryFilterLists, type FilterChoices } from './query-filters';
 
 const CHOICES: FilterChoices = {
   accounts: [
@@ -65,17 +65,5 @@ describe('queryFilterLists', () => {
     expect(lists.find((list) => list.name === 'account')?.selected).toEqual(['a2']);
     expect(lists.find((list) => list.name === 'type')?.selected).toEqual(['expense']);
     expect(lists.find((list) => list.name === 'tag')?.selected).toEqual([]);
-  });
-});
-
-describe('activeFilterCount', () => {
-  it('counts the filters with at least one value selected', () => {
-    const lists = queryFilterLists({ accountIds: ['a1', 'a3'], tagIds: ['t1'] }, CHOICES);
-
-    expect(activeFilterCount(lists)).toBe(2);
-  });
-
-  it('is zero when nothing is filtered (everything is included)', () => {
-    expect(activeFilterCount(queryFilterLists({}, CHOICES))).toBe(0);
   });
 });

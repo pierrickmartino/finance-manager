@@ -28,22 +28,12 @@ export {
   type NetWorthTrendSpan,
 } from './balances';
 export {
-  createWidget,
-  deleteWidget,
-  getWidget,
-  listWidgets,
-  runSavedWidget,
-  runWidget,
-  updateWidget,
-  WIDGET_SOURCES,
-  type WidgetLayout,
-  type WidgetSource,
-  VISUALISATION_LABELS,
+  REPORT_SOURCES,
+  runReport,
   VISUALISATIONS,
+  type ReportSource,
   type Visualisation,
-  type Widget,
-  type WidgetInput,
-} from './widgets';
+} from './sources';
 export {
   AXIS_LABELS,
   isTimeAxis,

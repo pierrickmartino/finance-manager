@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
 import { seedTransactions } from '@test/support/transactions';
-import { toPivotData } from '@/app/widgets/pivot-data';
 import { toDonutSlices, toSeriesChart, type ChartSource } from '@/lib/reporting/chart-data';
 import { changeWorking } from '@/lib/reporting/drill-summary';
 import { readCard, type CardWidget } from '@/lib/reporting/card';
 import { spendingInsight } from '@/lib/reporting/overview';
+import { RECURRING_PAYMENT } from '@/lib/reporting/drill-origin';
+import { drillLinks, toChartSource } from '@/lib/reporting/pivot-source';
 import { cellFromParams, queryFromParams } from '@/lib/reporting/widget-params';
 import { createAccount, type Account } from '../accounts';
 import { createBank } from '../banks';
@@ -84,7 +85,7 @@ async function widget(
     source: 'query',
     visualisation,
     query: { rows: null },
-    data: toPivotData(report),
+    data: toChartSource(report, drillLinks(report, RECURRING_PAYMENT)),
   };
 }
 

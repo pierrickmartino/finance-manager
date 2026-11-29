@@ -219,16 +219,15 @@ test('links one Split line of a Transaction with a Transaction on another Accoun
   await expect(row).toContainText('Split (2)');
   await expect(row).toContainText('Partly Transfer');
 
-  // A report of both Accounts leaves the Transfer out: only the -500 line is counted
+  // A Drill-down of both Accounts leaves the Transfer out: only the -500 line is counted
   await page.goto(
-    `/widgets/new?range=fixed&from=2025-10-01&to=2025-10-31&rows=month&columns=category` +
-      `&account=${bcgeId}&account=${ubsId}`,
+    `/drill?range=fixed&from=2025-10-01&to=2025-10-31&rows=month&columns=category` +
+      `&account=${bcgeId}&account=${ubsId}&origin=analytics`,
   );
-  await page.getByRole('tab', { name: 'Data' }).click();
-  const pivot = page.getByRole('table', { name: 'Pivot' });
-  const cells = pivot.getByRole('link');
-  await expect(cells).toHaveCount(1);
-  await expect(cells).toHaveAccessibleName(`Oct 2025, ${group} › ${savings}: CHF -500.00`);
+  await expect(page.getByRole('status')).toHaveText('1 Transaction, total CHF -500.00');
+  await expect(
+    page.getByRole('table', { name: 'Drill-down Transactions' }).getByText('1 of 2 lines'),
+  ).toBeVisible();
 });
 
 interface LineInput {

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
 import { createAccount } from '../accounts';
 import { createBank } from '../banks';
-import { createWidget, runWidget, type WidgetQueryInput } from '.';
+import { runReport, type WidgetQueryInput } from '.';
 
 const t = setupTestDatabase();
 
@@ -52,12 +52,7 @@ const ON_ONE_DATE = {
 } as const satisfies WidgetQueryInput;
 
 async function runBalances(query: WidgetQueryInput) {
-  const widget = await createWidget(t.ctx, {
-    name: 'Balances',
-    source: 'account_balances',
-    query,
-  });
-  return runWidget(t.ctx, widget.id);
+  return runReport(t.ctx, 'account_balances', query);
 }
 
 describe('Account filters on a balances Widget', () => {

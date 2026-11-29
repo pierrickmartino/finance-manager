@@ -1,6 +1,6 @@
 import type { RecentTransactions } from '@/server/services/analytics';
-import { RecentTransactionsCard } from '../dashboards/(dashboard)/[id]/overview/overview-row';
-import { recentTransactionRow } from '../dashboards/(dashboard)/[id]/overview/recent-transaction-row';
+import { RecentTransactionsCard } from './card/overview-row';
+import { recentTransactionRow } from './card/recent-transaction-row';
 
 interface RecentTransactionsSectionProps {
   recent: Promise<RecentTransactions>;

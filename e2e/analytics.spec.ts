@@ -123,7 +123,7 @@ test('picking a Period preset reads every section over it, and a Drill-down retu
   await heatmap(page, name)
     .getByRole('link', { name: new RegExp(`^Income, ${YEAR} to date: `) })
     .click();
-  await expect(page).toHaveURL(/\/widgets\/drill\?.*origin=analytics/);
+  await expect(page).toHaveURL(/\/drill\?.*origin=analytics/);
   await expect(
     page.getByRole('table', { name: 'Drill-down Transactions' }).getByText(description),
   ).toBeVisible();
@@ -205,7 +205,7 @@ test('Spending Insights judges the last complete month whatever the Period and o
   const latest = page.getByRole('link', { name: 'See the Transactions' });
   await expect(page.getByRole('heading', { name: /^Spending is / })).toBeVisible();
   await latest.click();
-  await expect(page).toHaveURL(/\/widgets\/drill\?.*origin=analytics/);
+  await expect(page).toHaveURL(/\/drill\?.*origin=analytics/);
   await expect(
     page.getByRole('table', { name: 'Drill-down Transactions' }).getByText(description, {
       exact: true,
@@ -315,7 +315,7 @@ test('Key figures open Analytics with four tiles: one row on a wide screen, 2×2
   await page.setViewportSize({ width: 1280, height: 900 });
   for (const index of [1, 3]) {
     await amountOf(index).click();
-    await expect(page).toHaveURL(/\/widgets\/drill\?.*origin=analytics/);
+    await expect(page).toHaveURL(/\/drill\?.*origin=analytics/);
     await expect(
       page.getByRole('table', { name: 'Drill-down Transactions' }).getByText(description),
     ).toBeVisible();
@@ -323,7 +323,7 @@ test('Key figures open Analytics with four tiles: one row on a wide screen, 2×2
     await expect(page).toHaveURL(/\/analytics\?period=rolling-12-months$/);
   }
   await amountOf(2).click();
-  await expect(page).toHaveURL(/\/widgets\/drill\?.*origin=analytics/);
+  await expect(page).toHaveURL(/\/drill\?.*origin=analytics/);
   // Expense lists what went out today, and not the salary that came in.
   const drilled = page.getByRole('table', { name: 'Drill-down Transactions' });
   await expect(drilled.getByText(grocery)).toBeVisible();
@@ -389,7 +389,7 @@ test("a Key figure's change line opens both stretches of days, and Net worth's t
 
   // Profit's change opens both stretches of both: today's salary and the earlier groceries.
   await changeOf('Profit').click();
-  await expect(page).toHaveURL(/\/widgets\/drill\?.*origin=analytics/);
+  await expect(page).toHaveURL(/\/drill\?.*origin=analytics/);
   const table = page.getByRole('table', { name: 'Drill-down Transactions' });
   await expect(table.getByText(description)).toBeVisible();
   await expect(table.getByText(earlier)).toBeVisible();
@@ -466,7 +466,7 @@ test('Categories per interval lists each Category beside its group subtotal, and
   await group
     .getByRole('link', { name: new RegExp(`^Pay ${suffix}, ${CURRENT_MONTH} to date: `) })
     .click();
-  await expect(page).toHaveURL(/\/widgets\/drill\?.*origin=analytics/);
+  await expect(page).toHaveURL(/\/drill\?.*origin=analytics/);
   await expect(
     page.getByRole('table', { name: 'Drill-down Transactions' }).getByText(description),
   ).toBeVisible();
@@ -529,7 +529,7 @@ test('Spending by Category is a ring with its total in the hole, each Category l
   // The total in the hole, opening all spending in the Period.
   await expect(ring.getByRole('link', { name: /^Total/ })).toHaveAttribute(
     'href',
-    /^\/widgets\/drill\?.*origin=analytics/,
+    /^\/drill\?.*origin=analytics/,
   );
   // No more ranking facts over the Period's intervals.
   await expect(section.getByText(/^(Heaviest|Lightest) quarter: |^Quarterly average$/)).toHaveCount(
@@ -544,7 +544,7 @@ test('Spending by Category is a ring with its total in the hole, each Category l
   await expect(furniture).toHaveText(/(<1|\d+)%$/);
 
   await furniture.click();
-  await expect(page).toHaveURL(/\/widgets\/drill\?.*origin=analytics/);
+  await expect(page).toHaveURL(/\/drill\?.*origin=analytics/);
   await expect(
     page
       .getByRole('table', { name: 'Drill-down Transactions' })
@@ -589,7 +589,7 @@ test('Net cash flow has a bar per interval, the current one to date, each openin
   expect(flowBox.x + flowBox.width).toBeLessThan(recentBox.x);
 
   await running(CURRENT_MONTH).click();
-  await expect(page).toHaveURL(/\/widgets\/drill\?.*origin=analytics/);
+  await expect(page).toHaveURL(/\/drill\?.*origin=analytics/);
   await expect(
     page.getByRole('table', { name: 'Drill-down Transactions' }).getByText(description),
   ).toBeVisible();
@@ -701,7 +701,7 @@ test('Income and expense per interval sits beside Spending by Category, a bar pa
   expect(spendingBox.x + spendingBox.width).toBeLessThan(cardBox.x);
 
   await running.click();
-  await expect(page).toHaveURL(/\/widgets\/drill\?.*origin=analytics/);
+  await expect(page).toHaveURL(/\/drill\?.*origin=analytics/);
   await expect(
     page.getByRole('table', { name: 'Drill-down Transactions' }).getByText(description),
   ).toBeVisible();
@@ -795,7 +795,7 @@ test("Income vs. expense draws the Period day by day as running totals, and a da
   await page.mouse.down();
   await page.mouse.up();
   await expect(page).toHaveURL(
-    new RegExp(`/widgets/drill\\?.*rowThrough=.*column=${isIncomeHigher ? 'income' : 'expense'}`),
+    new RegExp(`/drill\\?.*rowThrough=.*column=${isIncomeHigher ? 'income' : 'expense'}`),
   );
   await expect(status).toHaveText(/Transactions?, total CHF /);
   expect(await drillTotal()).toBe(isIncomeHigher ? hovered.income : -hovered.expense);
@@ -814,7 +814,7 @@ test("Income vs. expense draws the Period day by day as running totals, and a da
   await page.keyboard.press('Tab');
   await expect(card.getByRole('link', { name: /^Expense, .+ to date: / })).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/widgets\/drill\?.*rowThrough=.*column=expense/);
+  await expect(page).toHaveURL(/\/drill\?.*rowThrough=.*column=expense/);
   await expect(status).toHaveText(/Transactions?, total CHF /);
   // Expense is negative in the Drill-down: the point is what went out.
   expect(await drillTotal()).toBe(-today.expense);

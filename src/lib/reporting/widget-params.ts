@@ -5,7 +5,6 @@ import {
   type CellRef,
 } from '@/server/services/reporting/cell-ref';
 import {
-  isTimeAxis,
   type ReportFilters,
   type WidgetQuery,
   type WidgetQueryInput,
@@ -113,33 +112,6 @@ export function queryFromParams(params: UrlParams): WidgetQueryInput {
     measure: (first(params.measure) || 'sum') as WidgetQuery['measure'],
     averagePer: (first(params.per) || 'month') as WidgetQuery['averagePer'],
     includeCapital: first(params.capital) === '1',
-  };
-}
-
-/** What a new balances Widget starts from: Net worth month by month, last 24 months. */
-export const DEFAULT_NET_WORTH_QUERY: WidgetQuery = {
-  ...DEFAULT_WIDGET_QUERY,
-  dateRange: { kind: 'last', count: 24, unit: 'month', includeCurrent: false },
-  rows: 'month',
-  columns: null,
-};
-
-/**
- * Reads a balances Widget's query from URL parameters: its time axis (`rows`), date range and
- * Account, Bank and account kind filters. Any other `rows` is no axis, stored by Account as
- * today; there are no columns, no classification filters and no Capital switch. With no
- * `range`, Net worth over the last 24 months.
- */
-export function balancesQueryFromParams(params: UrlParams): WidgetQueryInput {
-  if (!first(params.range)) return DEFAULT_NET_WORTH_QUERY;
-  const query = queryFromParams(params);
-  return {
-    ...query,
-    filters: readFilters(params, BALANCE_FILTER_PARAMS),
-    rows: isTimeAxis(query.rows) ? query.rows : 'account',
-    columns: null,
-    measure: 'sum',
-    includeCapital: false,
   };
 }
 

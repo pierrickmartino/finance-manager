@@ -13,7 +13,6 @@ import {
   textContrastFailures,
   tokenColour,
 } from './support/contrast';
-import { openHomeDashboard } from './support/dashboards';
 import {
   applyNoBackdropFilterFallback,
   emulateReducedTransparency,
@@ -107,7 +106,7 @@ async function seedFlow(): Promise<void> {
   });
 }
 
-/** The Dashboard's tiles: its overview row (Net worth, the insight, Recent transactions). */
+/** Analytics' overview tiles: Net worth, the insight, Recent transactions. */
 const OVERVIEW_TILES = ['overview-headline', 'overview-insight', 'overview-recent'].map(
   (id) => `section[aria-labelledby="${id}"]`,
 );
@@ -119,16 +118,6 @@ async function openAnalytics(page: Page): Promise<void> {
   await expect(page.locator(OVERVIEW_TILES[1]!)).toBeVisible();
   await expect(page.locator(`${OVERVIEW_TILES[2]!} li a`).first()).toBeVisible();
 }
-
-/** The home Dashboard with its overview row and its Widgets' cards drawn. */
-async function openDashboard(page: Page): Promise<void> {
-  await openHomeDashboard(page);
-  for (const tile of OVERVIEW_TILES) await expect(page.locator(tile)).toBeVisible();
-  await expect(widgetCards(page).first()).toBeVisible();
-}
-
-/** Every Widget's card on a Dashboard: a region labelled by its `card-…` heading. */
-const widgetCards = (page: Page) => page.locator('section[aria-labelledby^="card-"]');
 
 /** The Transactions list of a seeded Account, with a row ticked so the Bulk edit dock is open. */
 async function openListWithDock(page: Page): Promise<Locator> {
@@ -158,7 +147,7 @@ function keyFigureTile(page: Page): Locator {
 interface DesignPage {
   name: string;
   open: (page: Page) => Promise<unknown>;
-  /** A page of the Dashboard's and Analytics' tiles. */
+  /** A page of tiles, as Analytics is. */
   tiles?: {
     /** Tiles that must be among them, and are checked opaque under the fallback. */
     expected: (page: Page) => Locator[];
@@ -184,15 +173,6 @@ const PAGES: DesignPage[] = [
       // Four Key figures, the insight and Recent transactions, then a section per Card.
       atLeast: async () => 6,
     },
-  },
-  {
-    name: 'a Dashboard',
-    open: openDashboard,
-    tiles: {
-      expected: (page) => [...OVERVIEW_TILES.map((tile) => page.locator(tile)), widgetCards(page)],
-      atLeast: async (page) => OVERVIEW_TILES.length + (await widgetCards(page).count()),
-    },
-    textOverGradient: 'Your net worth today',
   },
   {
     name: 'the Transactions list with the Bulk edit dock open',

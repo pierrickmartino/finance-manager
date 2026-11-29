@@ -1,46 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { CardWidget, MonthFlow } from './card';
-import type { ChartSource } from './chart-data';
-import {
-  barLabel,
-  flowSummary,
-  headlineAmount,
-  type HeadlineTrend,
-  litTicks,
-  periodCount,
-  spendingBars,
-  spendingInsight,
-} from './overview';
-
-/** A one-column source whose total opens `total`. */
-function totalled(rows: string[], values: number[]): ChartSource {
-  const total = values.reduce((a, v) => a + v, 0);
-  return {
-    measure: 'sum',
-    rows: rows.map((label) => ({ key: label, label, isPartial: false })),
-    columns: [{ key: 'v', label: 'Value', isPartial: false }],
-    cells: values.map((value) => [value]),
-    rowTotals: values,
-    columnTotals: [total],
-    total,
-    hrefs: {
-      cells: rows.map((r) => [`cell:${r}`]),
-      rowTotals: rows.map((r) => `row:${r}`),
-      columnTotals: ['column:v'],
-      total: 'total',
-    },
-    drill: null,
-  };
-}
-
-const widget = (overrides: Partial<CardWidget> & Pick<CardWidget, 'data'>): CardWidget => ({
-  id: 'w1',
-  name: 'Widget',
-  source: 'query',
-  visualisation: 'stacked_bar',
-  query: { rows: null },
-  ...overrides,
-});
+import type { MonthFlow } from './card';
+import { barLabel, litTicks, periodCount, spendingBars, spendingInsight } from './overview';
 
 const month = (label: string, income: number, expense: number, isPartial = false): MonthFlow => ({
   label,
@@ -48,93 +8,6 @@ const month = (label: string, income: number, expense: number, isPartial = false
   income,
   expense,
   net: income - expense,
-});
-
-describe('headlineAmount', () => {
-  const spending = widget({ name: 'Spending', data: totalled(['Jan', 'Feb'], [-500_00, -300_00]) });
-  const balances = widget({
-    name: 'Account balances in CHF',
-    source: 'account_balances',
-    visualisation: 'table',
-    data: totalled(['UBS · Savings', 'UBS · Current'], [6000_00, 4000_00]),
-  });
-
-  it('leads with net worth from the Account balances', () => {
-    expect(headlineAmount([spending, balances])).toEqual({
-      label: 'Your net worth today',
-      value: 10000_00,
-      href: 'total',
-      trend: null,
-    });
-  });
-
-  const overTime = widget({
-    name: 'Net worth',
-    source: 'account_balances',
-    visualisation: 'line',
-    query: { rows: 'month' },
-    data: totalled(['2025-01', '2025-02'], [9000_00, 9500_00]),
-  });
-
-  it('never reads Net worth over time as net worth today', () => {
-    expect(headlineAmount([overTime, balances])).toMatchObject({
-      label: 'Your net worth today',
-      value: 10000_00,
-    });
-  });
-
-  it('never leads with Net worth over time, nor takes its name', () => {
-    expect(headlineAmount([overTime, spending])).toEqual({
-      label: 'Spending',
-      value: -800_00,
-      href: 'total',
-      trend: null,
-    });
-    expect(headlineAmount([overTime])).toBeNull();
-  });
-
-  const trend: HeadlineTrend = {
-    points: [
-      { label: 'Jan 2025', value: 9000_00, href: 'accounts:2025-01', isPartial: false },
-      { label: 'Feb 2025', value: 10250_00, href: 'accounts:2025-02', isPartial: true },
-    ],
-    changes: [
-      { label: '1M', months: 1, since: 'Jan 2025', change: 1250_00, href: 'accounts:2025-01' },
-    ],
-  };
-
-  it('carries the Net worth trend under net worth today, valued at its latest point', () => {
-    expect(headlineAmount([spending, balances], trend)).toEqual({
-      label: 'Your net worth today',
-      value: 10250_00,
-      href: 'total',
-      trend,
-    });
-  });
-
-  it('leaves the trend out when the headline is not net worth', () => {
-    expect(headlineAmount([spending], trend)?.trend).toBeNull();
-  });
-
-  it('keeps the balances total when the trend has no point', () => {
-    expect(headlineAmount([balances], { points: [], changes: [] })).toMatchObject({
-      value: 10000_00,
-      trend: null,
-    });
-  });
-
-  it('falls back to the first Widget with a total', () => {
-    expect(headlineAmount([widget({ data: null }), spending])).toEqual({
-      label: 'Spending',
-      value: -800_00,
-      href: 'total',
-      trend: null,
-    });
-  });
-
-  it('is null when no Widget has a total', () => {
-    expect(headlineAmount([widget({ data: null })])).toBeNull();
-  });
 });
 
 describe('spendingInsight', () => {
@@ -185,47 +58,6 @@ describe('spendingInsight', () => {
 
   it('is null with fewer than two full months to compare', () => {
     expect(spendingInsight([month('Jan', 1000_00, 500_00), month('Feb', 0, 0, true)])).toBeNull();
-  });
-});
-
-describe('flowSummary', () => {
-  it('totals what came in, went out and the Profit over every month shown', () => {
-    const summary = flowSummary([
-      month('Jan', 1000_00, 600_00),
-      month('Feb', 1000_00, 1200_00),
-      month('Mar', 500_00, 100_00, true),
-    ]);
-
-    expect(summary).toMatchObject({ income: 2500_00, expense: 1900_00, profit: 600_00 });
-    expect(summary.profitMargin).toBeCloseTo(0.24);
-  });
-
-  it('averages, and picks the best and leanest month, over full months only', () => {
-    const summary = flowSummary([
-      month('Jan', 1000_00, 600_00),
-      month('Feb', 1000_00, 1200_00),
-      month('Mar', 900_00, 0, true),
-    ]);
-
-    expect(summary.profitPerPeriod).toBe(100_00);
-    expect(summary.best?.label).toBe('Jan');
-    expect(summary.leanest?.label).toBe('Feb');
-  });
-
-  it('has no profit margin without income', () => {
-    expect(flowSummary([month('Jan', 0, 100_00), month('Feb', 0, 50_00)]).profitMargin).toBeNull();
-  });
-
-  it('has no best or leanest month with fewer than two full months', () => {
-    const summary = flowSummary([month('Jan', 1000_00, 600_00), month('Feb', 0, 10_00, true)]);
-
-    expect(summary.profitPerPeriod).toBe(400_00);
-    expect(summary.best).toBeNull();
-    expect(summary.leanest).toBeNull();
-  });
-
-  it('has no monthly average without a full month', () => {
-    expect(flowSummary([month('Jan', 100_00, 10_00, true)]).profitPerPeriod).toBeNull();
   });
 });
 

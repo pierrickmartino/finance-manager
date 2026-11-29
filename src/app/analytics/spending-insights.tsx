@@ -1,7 +1,7 @@
 import { readCard } from '@/lib/reporting/card';
 import { spendingInsight } from '@/lib/reporting/overview';
 import { SPENDING_INSIGHTS, type AnalyticsCard } from '@/server/services/analytics';
-import { InsightCard } from '../dashboards/(dashboard)/[id]/overview/overview-row';
+import { InsightCard } from './card/overview-row';
 import { SectionCard, SectionEmpty } from './section';
 
 /**

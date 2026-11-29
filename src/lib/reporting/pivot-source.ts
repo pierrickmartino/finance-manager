@@ -1,7 +1,7 @@
 import type { CellRef, ReportHeader, ReportTable } from '@/server/services/reporting';
 import type { ChartSource } from './chart-data';
 import { drillUrl, type DrillTarget } from './drill-link';
-import { EDITOR, type DrillOrigin } from './drill-origin';
+import type { DrillOrigin } from './drill-origin';
 
 /**
  * A report as the charts and cards read it (`ChartSource`): the engine's table with a link for
@@ -19,7 +19,7 @@ export interface PivotLinks {
 }
 
 /** Every value's Drill-down, opened from `origin`. */
-export function drillLinks(report: ReportTable, origin: DrillOrigin = EDITOR): PivotLinks {
+export function drillLinks(report: ReportTable, origin: DrillOrigin): PivotLinks {
   const drill = { query: report.query, origin };
   return { hrefOf: (cell) => drillUrl(drill, cell), drill };
 }

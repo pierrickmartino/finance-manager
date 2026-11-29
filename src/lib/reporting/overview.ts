@@ -1,51 +1,10 @@
 import type { TimeAxis } from '@/server/services/reporting/query';
-import { timeAxisOf, type CardWidget, type MonthFlow } from './card';
-import type { HeadlineTrend } from './net-worth-headline';
-
-export type { HeadlineTrend };
+import type { MonthFlow } from './card';
 
 /**
- * The Dashboard Story's overview row (GLOSSARY: Dashboard Story, ADR-0009): its headline amount
- * and the latest month's insight, worked out from the Widgets' cards. Amounts in minor units.
+ * The latest month's insight on Analytics (GLOSSARY: Analytics), worked out from a Card's
+ * figures. Amounts in minor units.
  */
-
-/** The overview row's opening number, where it drills down to, and Net worth under it. */
-export interface HeadlineAmount {
-  label: string;
-  value: number;
-  href: string;
-  /** The last 24 months of Net worth: only under net worth today. */
-  trend: HeadlineTrend | null;
-}
-
-/** Whether a Widget is Net worth over time: a balances Widget with a time axis. */
-const isNetWorthOverTime = (widget: CardWidget): boolean =>
-  widget.source === 'account_balances' && timeAxisOf(widget.query) !== null;
-
-/**
- * The opening number: net worth today from the Account balances when the Dashboard has them,
- * with the Net worth trend under it, valued at the trend's latest point (every Account, today)
- * when it has one. Else the first other Widget's total. Net worth over time never leads, nor
- * names it: its total is its latest period's.
- */
-export function headlineAmount(
-  widgets: CardWidget[],
-  trend: HeadlineTrend | null = null,
-): HeadlineAmount | null {
-  const totalled = widgets.filter(
-    (widget) => !isNetWorthOverTime(widget) && widget.data?.total != null,
-  );
-  const balances = totalled.find((widget) => widget.source === 'account_balances');
-  const lead = balances ?? totalled[0];
-  if (!lead?.data || lead.data.total == null) return null;
-  const latest = balances ? trend?.points.at(-1) : undefined;
-  return {
-    label: balances ? 'Your net worth today' : lead.name,
-    value: latest?.value ?? lead.data.total,
-    href: lead.data.hrefs.total,
-    trend: latest ? trend : null,
-  };
-}
 
 const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
 
@@ -131,40 +90,6 @@ export function spendingBars(
     })),
     average,
     averageShare: shareOf(average),
-  };
-}
-
-/** What the net worth card breaks down from an income-vs-expense Widget's months. */
-export interface FlowSummary {
-  /** Over every month shown, the running one included. */
-  income: number;
-  expense: number;
-  /** Income minus expense (GLOSSARY: Profit). */
-  profit: number;
-  /** Profit as a share of income; null without income. */
-  profitMargin: number | null;
-  /** The average Profit over the full periods (months, quarters or years); null without one. */
-  profitPerPeriod: number | null;
-  /** The full months with the most and the least Profit; null with fewer than two to compare. */
-  best: MonthFlow | null;
-  leanest: MonthFlow | null;
-}
-
-export function flowSummary(months: MonthFlow[]): FlowSummary {
-  const income = sum(months.map((month) => month.income));
-  const expense = sum(months.map((month) => month.expense));
-  const profit = income - expense;
-  const full = months.filter((month) => !month.isPartial);
-  const byNet = [...full].sort((a, b) => b.net - a.net);
-  const hasPair = full.length >= 2;
-  return {
-    income,
-    expense,
-    profit,
-    profitMargin: income === 0 ? null : profit / income,
-    profitPerPeriod: full.length === 0 ? null : sum(full.map((month) => month.net)) / full.length,
-    best: hasPair ? byNet[0]! : null,
-    leanest: hasPair ? byNet.at(-1)! : null,
   };
 }
 

@@ -1,4 +1,4 @@
-import { sparkline } from '@/lib/reporting/net-worth-headline';
+import { sparkline } from '@/lib/reporting/sparkline';
 import { pathThrough, type PathOptions } from '@/lib/reporting/smooth-path';
 
 /**

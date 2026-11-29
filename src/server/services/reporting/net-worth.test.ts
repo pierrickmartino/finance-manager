@@ -6,7 +6,7 @@ import { archiveAccount, createAccount } from '../accounts';
 import { listAccountBalances } from '../accounts/balances';
 import { recordBalanceSnapshot } from '../balance-snapshots';
 import { createBank } from '../banks';
-import { createWidget, runNetWorthTrend, runWidget, type WidgetQueryInput } from '.';
+import { runNetWorthTrend, runReport, type WidgetQueryInput } from '.';
 
 const t = setupTestDatabase();
 
@@ -67,12 +67,7 @@ async function setUpAccounts() {
 }
 
 async function runNetWorth(query: WidgetQueryInput) {
-  const widget = await createWidget(t.ctx, {
-    name: 'Net worth',
-    source: 'account_balances',
-    query,
-  });
-  return runWidget(t.ctx, widget.id);
+  return runReport(t.ctx, 'account_balances', query);
 }
 
 const points = (report: Awaited<ReturnType<typeof runNetWorth>>) =>

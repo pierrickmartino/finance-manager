@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CellRef, ReportAxis, ReportHeader } from '@/server/services/reporting';
-import { toDonutSlices, toSeriesChart, toSingleNumber, type ChartSource } from './chart-data';
+import { toDonutSlices, toSeriesChart, type ChartSource } from './chart-data';
 import { cellFromParams, DEFAULT_WIDGET_QUERY } from './widget-params';
 
 const header = (key: string | null, label: string): ReportHeader => ({
@@ -45,7 +45,10 @@ function drillable(
 ): ChartSource {
   return {
     ...data,
-    drill: { query: { ...DEFAULT_WIDGET_QUERY, rows, columns }, origin: { kind: 'editor' } },
+    drill: {
+      query: { ...DEFAULT_WIDGET_QUERY, rows, columns },
+      origin: { kind: 'recurringPayment' },
+    },
   };
 }
 
@@ -240,13 +243,5 @@ describe('toDonutSlices', () => {
       column: { except: ['k1', 'k2', 'k3', 'k5', 'k6', 'k7', 'k8'] },
       page: 1,
     });
-  });
-});
-
-describe('toSingleNumber', () => {
-  it('shows the grand total and drills down to every Transaction behind it', () => {
-    const data = source([TOTAL], [TOTAL], [[-28_000]], [-28_000], [-28_000], -28_000);
-
-    expect(toSingleNumber(data)).toEqual({ value: -28_000, href: 'total' });
   });
 });

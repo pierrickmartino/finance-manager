@@ -1,68 +1,55 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PERIOD, presetPeriod, unpinnedPage } from '@/lib/analytics/period';
 import { DEFAULT_WIDGET_QUERY, queryToParams } from './widget-params';
-import { backLink, originFromParams, originToParams, type DrillOrigin } from './drill-origin';
+import {
+  backLink,
+  originFromParams,
+  originToParams,
+  RECURRING_PAYMENT,
+  type DrillOrigin,
+} from './drill-origin';
 
-const DASHBOARD = '0b6f4c1e-3a52-4d8e-9a7e-1f2d3c4b5a60';
-const WIDGET = '1c7a5d2f-4b63-4e9f-8b8f-2a3e4d5c6b71';
+const OLD_ID = '0b6f4c1e-3a52-4d8e-9a7e-1f2d3c4b5a60';
+
+/** Analytics over its default Period, unpinned: where an unknown origin leads back to. */
+const DEFAULT_ANALYTICS: DrillOrigin = { kind: 'analytics', page: unpinnedPage(DEFAULT_PERIOD) };
 
 describe('Drill-down origin', () => {
-  it('round-trips a Dashboard, a Widget, the editor and Recurring payments through URL parameters', () => {
-    const origins: DrillOrigin[] = [
-      { kind: 'dashboard', id: DASHBOARD },
-      { kind: 'widget', id: WIDGET },
-      { kind: 'editor' },
-      { kind: 'recurringPayment' },
-    ];
+  it('round-trips Recurring payments through URL parameters', () => {
+    const params = Object.fromEntries(originToParams(RECURRING_PAYMENT));
 
-    for (const origin of origins) {
-      const params = Object.fromEntries(originToParams(origin));
-      expect(originFromParams(params)).toEqual(origin);
-    }
-    expect(Object.fromEntries(originToParams({ kind: 'dashboard', id: DASHBOARD }))).toEqual({
-      origin: 'dashboard',
-      originId: DASHBOARD,
-    });
+    expect(params).toEqual({ origin: 'recurringPayment' });
+    expect(originFromParams(params)).toEqual(RECURRING_PAYMENT);
   });
 
-  it('never shares a parameter with the Widget query, so a fixed range keeps its dates', () => {
+  it('never shares a parameter with the report query, so a fixed range keeps its dates', () => {
     const query = {
       ...DEFAULT_WIDGET_QUERY,
       dateRange: { kind: 'fixed', from: '2025-01-01', to: '2025-03-31' },
     } as const;
     const params = queryToParams(query);
-    const origin = originToParams({ kind: 'widget', id: WIDGET });
+    const origin = originToParams({
+      kind: 'analytics',
+      page: {
+        period: presetPeriod('year-to-date'),
+        cardPeriods: { 'spending-by-category': 'year-to-date' },
+      },
+    });
 
     for (const name of origin.keys()) expect(params.has(name)).toBe(false);
   });
 
-  it('falls back to the editor on an unknown type, a malformed id or a path', () => {
+  it('falls back to Analytics over the default Period on no, an unknown or a former origin', () => {
     for (const params of [
       {},
-      { origin: 'admin', originId: DASHBOARD },
-      { origin: 'dashboard', originId: 'not-a-uuid' },
-      { origin: 'dashboard' },
-      { origin: 'widget', originId: `${WIDGET}/../../settings` },
-      { origin: 'https://example.com', originId: DASHBOARD },
+      { origin: 'admin', originId: OLD_ID },
+      { origin: 'dashboard', originId: OLD_ID },
+      { origin: 'widget', originId: OLD_ID },
+      { origin: 'editor' },
+      { origin: 'https://example.com', originId: OLD_ID },
     ]) {
-      expect(originFromParams(params)).toEqual({ kind: 'editor' });
+      expect(originFromParams(params)).toEqual(DEFAULT_ANALYTICS);
     }
-  });
-
-  it('links back to the Dashboard, the Widget, or the editor with its query', () => {
-    expect(backLink({ kind: 'dashboard', id: DASHBOARD }, DEFAULT_WIDGET_QUERY)).toEqual({
-      href: `/dashboards/${DASHBOARD}`,
-      label: 'Back to the Dashboard',
-    });
-    expect(backLink({ kind: 'widget', id: WIDGET }, DEFAULT_WIDGET_QUERY)).toEqual({
-      href: `/widgets/${WIDGET}`,
-      label: 'Back to the Widget',
-    });
-    const editor = backLink({ kind: 'editor' }, DEFAULT_WIDGET_QUERY);
-    expect(editor.label).toBe('Back to the editor');
-    expect(editor.href).toBe(
-      '/widgets/new?range=last&count=12&unit=month&rows=month&columns=category&measure=sum&per=month',
-    );
   });
 
   it('links back to the Recurring payments page', () => {

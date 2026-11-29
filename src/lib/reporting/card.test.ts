@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TimeAxis } from '@/server/services/reporting/query';
-import type { ReportAxis, Visualisation, WidgetSource } from '@/server/services/reporting';
-import { cardFrame, latestFullIndex, readCard, STORY_SHOWN_AS, type CardWidget } from './card';
+import type { ReportAxis, Visualisation, ReportSource } from '@/server/services/reporting';
+import { cardFrame, latestFullIndex, readCard, type CardWidget } from './card';
 import {
   balances,
   drillable,
@@ -15,7 +15,7 @@ import {
 
 /** Just what a card's frame is read from: its Widget and, once known, its series. */
 const framed = (
-  source: WidgetSource,
+  source: ReportSource,
   visualisation: Visualisation,
   seriesCount = 1,
   timeAxis: TimeAxis | null = null,
@@ -78,7 +78,7 @@ describe('cardFrame', () => {
   });
 
   it('hints at the mark the card will draw before its query has run', () => {
-    const before = (source: WidgetSource, visualisation: Visualisation) =>
+    const before = (source: ReportSource, visualisation: Visualisation) =>
       cardFrame({ source, visualisation, query: { rows: null }, data: null }).placeholder;
 
     expect(before('query', 'number')).toBe('number');
@@ -663,34 +663,6 @@ describe('readCard: Net worth over time', () => {
       facts: [],
       mark: { type: 'emptyChart', sentence: "No Account matches this Widget's filters." },
     });
-  });
-});
-
-describe('STORY_SHOWN_AS', () => {
-  const kindWords: Record<string, string> = {
-    share: 'share',
-    grid: 'heatmap',
-    trend: 'trend',
-    bars: 'bars',
-    ranking: 'ranking',
-    number: 'number',
-    ring: 'ring',
-  };
-
-  it('names the card each visualisation becomes', () => {
-    for (const visualisation of ['table', 'line', 'stacked_bar', 'donut', 'number'] as const) {
-      const { kind } = cardFrame(framed('query', visualisation, 2));
-      expect(STORY_SHOWN_AS[visualisation].full).toContain(kindWords[kind]);
-    }
-  });
-
-  it('mentions the ranking a stacked bar becomes with many series', () => {
-    expect(cardFrame(framed('query', 'stacked_bar', 3)).kind).toBe('ranking');
-    expect(STORY_SHOWN_AS.stacked_bar.full).toContain('ranking');
-  });
-
-  it('mentions the two areas a line of income and expense becomes', () => {
-    expect(STORY_SHOWN_AS.line.full).toContain('two areas');
   });
 });
 

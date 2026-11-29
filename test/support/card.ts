@@ -43,7 +43,10 @@ export function source(
 export function drillable(data: ChartSource, rows: ReportAxis, columns: ReportAxis): ChartSource {
   return {
     ...data,
-    drill: { query: { ...DEFAULT_WIDGET_QUERY, rows, columns }, origin: { kind: 'editor' } },
+    drill: {
+      query: { ...DEFAULT_WIDGET_QUERY, rows, columns },
+      origin: { kind: 'recurringPayment' },
+    },
   };
 }
 

@@ -1,5 +1,5 @@
 import { isTimeAxis, type ReportAxis, type TimeAxis } from '@/server/services/reporting/query';
-import type { ReportHeader, Visualisation, WidgetSource } from '@/server/services/reporting';
+import type { ReportHeader, Visualisation, ReportSource } from '@/server/services/reporting';
 import { divideRounded } from './average';
 import {
   groupedBarsMark,
@@ -7,7 +7,7 @@ import {
   type GroupedBarsMark,
   type IntervalPair,
 } from './bars-flow';
-import type { Size } from './board';
+import type { Size } from './card-size';
 import { periodSumDrill, toDonutSlices, toSeriesChart, type ChartSource } from './chart-data';
 import type { CellRef } from '@/server/services/reporting/cell-ref';
 import { averaged, drillUrl } from './drill-link';
@@ -37,7 +37,7 @@ export type { PeriodValue, TrendBarPeriod } from './period-values';
 export interface CardWidget {
   id: string;
   name: string;
-  source: WidgetSource;
+  source: ReportSource;
   visualisation: Visualisation;
   query: CardQuery;
   data: ChartSource | null;
@@ -155,24 +155,6 @@ export function cardFrame(widget: CardSource): CardFrame {
     placeholder: hintsAtFlow(kind, widget.query) ? 'areas' : placeholder,
   };
 }
-
-/**
- * What each visualisation becomes on the Dashboard Story, for the Widget editor's picker: the
- * Story draws cards, not the five visualisations one for one.
- */
-export const STORY_SHOWN_AS: Record<Visualisation, { short: string; full: string }> = {
-  table: { short: 'as a heatmap', full: 'In the Story: a heatmap of its rows and columns' },
-  line: {
-    short: 'as a trend',
-    full: 'In the Story: a trend line, or two areas when its columns are income and expense',
-  },
-  stacked_bar: {
-    short: 'as bars',
-    full: `In the Story: bars per period, or a ranking from ${RANKING_FROM_SERIES} series`,
-  },
-  donut: { short: 'as a ring', full: 'In the Story: a ring of its slices, the total inside' },
-  number: { short: 'as a number', full: 'In the Story: one large number' },
-};
 
 /** One period's money in and out, both as positive amounts. */
 export interface MonthFlow {

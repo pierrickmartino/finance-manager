@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { BackTo, DrillTable } from '@/app/widgets/drill/drill-table';
+import { BackTo, DrillTable } from '@/app/drill/drill-table';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
 import { backLink, RECURRING_PAYMENT } from '@/lib/reporting/drill-origin';
 import { plural } from '@/lib/reporting/drill-summary';

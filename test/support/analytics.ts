@@ -103,7 +103,7 @@ export async function openDrill(
   ctx: ServiceContext,
   href: string | null | undefined,
 ): Promise<CellTransactionPage> {
-  expect(href).toMatch(/^\/widgets\/drill\?/);
+  expect(href).toMatch(/^\/drill\?/);
   const params = paramsOf(href!);
   return listCellTransactions(ctx, queryFromParams(params), cellFromParams(params));
 }

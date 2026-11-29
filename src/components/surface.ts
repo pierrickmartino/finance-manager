@@ -31,12 +31,12 @@ export const GLASS_CLASS = 'border border-ink/12 glass-surface';
 /** GLASS_CLASS's thin luminous border alone, for glass of another fill (the insight tile). */
 const GLASS_BORDER_CLASS = 'border border-ink/12';
 /**
- * The soft cyan inner glow of the Dashboard's and Analytics' tiles (with their small shadow),
+ * The soft cyan inner glow of Analytics' tiles (with their small shadow),
  * so the cards read for insight stand out from working lists. Tiles only: TILE_CLASS has it.
  */
 export const TILE_GLOW_CLASS = 'tile-glow';
 
-/** A separate object on the page: a list, a detail panel, a Widget. Use by role, not for every block. */
+/** A separate object on the page: a list, a detail panel. Use by role, not for every block. */
 export const CARD_CLASS = `rounded-xl ${GLASS_CLASS} shadow-sm`;
 /**
  * A notice that asks for attention (stale FX rates, a Balance snapshot mismatch): warning text
@@ -65,23 +65,16 @@ export const DOCK_BUTTON_CLASS =
   'flex items-center gap-2 rounded-md px-3 py-1.5 font-medium hover:bg-ink/10 aria-expanded:bg-ink/15 disabled:opacity-50';
 /** A popover over the page: a menu or picker opened from a toolbar or the dock. */
 export const POPOVER_CLASS = `rounded-xl ${GLASS_CLASS} p-2 text-ink shadow-xl`;
-/**
- * One tile of a row of exclusive choices (the Widget editor's source and visualisation): a
- * bordered surface, the chosen one ringed in ink. A link tile is chosen by
- * `aria-current="page"`, a `<label>` tile by its checked radio, which shows its focus ring.
- */
-export const CHOICE_TILE_CLASS =
-  'rounded-md border border-rule-strong bg-surface hover:border-faint aria-[current=page]:border-ink aria-[current=page]:ring-2 aria-[current=page]:ring-ink has-checked:border-ink has-checked:ring-2 has-checked:ring-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-ink';
-/** A card of the Dashboard's grid: a little rounder and roomier than CARD_CLASS. */
+/** A tile of Analytics (its sections and Key figures): a little rounder and roomier than CARD_CLASS. */
 export const TILE_CLASS = `rounded-3xl ${GLASS_CLASS} ${TILE_GLOW_CLASS} p-5`;
 /**
- * A Widget's Card (loaded, loading or failed): TILE_CLASS that is also an inline-size container,
- * so what's inside lays out from the Card's own width (`@md:` etc.), not the window's. Only for
- * Widget Cards: containment changes how an element sizes itself, so TILE_CLASS stays plain.
+ * A Card (loaded, loading or failed): TILE_CLASS that is also an inline-size container, so
+ * what's inside lays out from the Card's own width (`@md:` etc.), not the window's. Only for
+ * Cards: containment changes how an element sizes itself, so TILE_CLASS stays plain.
  */
 export const WIDGET_CARD_CLASS = `${TILE_CLASS} @container`;
 /**
- * The insight tile (the Dashboard's and Analytics' spending insight): TILE_CLASS in the ramp's
+ * The insight tile (Analytics' spending insight): TILE_CLASS in the ramp's
  * deep violet (`insight`) instead of `surface`, glass with the glow, under white `on-ramp` text.
  */
 export const INSIGHT_TILE_CLASS = `rounded-3xl ${GLASS_BORDER_CLASS} glass-insight ${TILE_GLOW_CLASS} p-6 text-on-ramp`;
@@ -129,21 +122,12 @@ export const TITLE_ROW_CLASS = 'flex flex-wrap items-center justify-between gap-
 /** The page's main action, one per view where possible: a near-white ink fill under navy text. */
 export const PRIMARY_BUTTON_CLASS =
   'rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-paper hover:bg-ink-hover disabled:opacity-50';
-/**
- * The main action of the Dashboard Story's own views (Done in Edit mode, Save in the Widget
- * editor): a cyan fill under navy text.
- */
-export const ACCENT_BUTTON_CLASS =
-  'rounded-md bg-accent-ink px-3 py-1.5 text-sm font-medium text-paper hover:bg-accent disabled:opacity-50';
 /** Any other action; also links styled as buttons. */
 export const SECONDARY_BUTTON_CLASS =
   'rounded-md border border-rule-strong bg-surface px-3 py-1.5 text-sm font-medium text-ink hover:bg-sunken disabled:opacity-40';
 /** The compact secondary button of dense lists and rows. */
 export const SMALL_BUTTON_CLASS =
   'rounded-md border border-rule-strong bg-surface px-2 py-1 text-xs font-medium text-ink hover:bg-sunken disabled:opacity-40';
-/** A pill-shaped action on the Dashboard's tiles (Edit Dashboard, See the Transactions). */
-export const PILL_BUTTON_CLASS =
-  'rounded-lg border border-rule bg-surface px-4 py-1.5 text-sm font-medium text-ink shadow-sm hover:bg-sunken';
 /** A quiet action that sits inside a row or toolbar. */
 export const GHOST_BUTTON_CLASS =
   'rounded-md px-2 py-1 text-sm font-medium text-ink-soft hover:bg-sunken hover:text-ink disabled:opacity-30';

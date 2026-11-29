@@ -202,7 +202,7 @@ describe('readCard: income vs. expense', () => {
       ...source(['2025-01'], ['income'], [[600_00]]),
       drill: {
         query: { ...DEFAULT_WIDGET_QUERY, ...query, filters: { categoryGroupTypes: ['income'] } },
-        origin: { kind: 'editor' },
+        origin: { kind: 'recurringPayment' },
       },
     };
     const withCapital = source(['2025-01'], ['expense', 'capital'], [[-600_00, -100_00]]);
@@ -595,7 +595,7 @@ describe('readCard: its flow', () => {
       ...partial,
       drill: {
         query: { ...DEFAULT_WIDGET_QUERY, rows: 'month', columns: 'categoryGroupType' },
-        origin: { kind: 'dashboard', id: '0b6f4c1e-3a52-4d8e-9a7e-1f2d3c4b5a60' },
+        origin: { kind: 'recurringPayment' },
       },
     };
 
@@ -603,7 +603,7 @@ describe('readCard: its flow', () => {
 
     expect(drillOf(changeHref)).toMatchObject({
       cell: { row: { except: ['2025-03'] }, column: 'expense', withPeriodSubtotals: true, page: 1 },
-      origin: 'dashboard',
+      origin: 'recurringPayment',
     });
     // Without Drill-downs there is nothing to open.
     expect(read(incomeVsExpense).flow?.changeHref).toBeNull();

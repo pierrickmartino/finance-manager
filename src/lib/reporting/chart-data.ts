@@ -250,8 +250,3 @@ export function toDonutSlices(data: ChartSource): DonutSlice[] {
   }
   return slices;
 }
-
-/** Single number: the grand total, linking to every Transaction behind it. */
-export function toSingleNumber(data: ChartSource): { value: number | null; href: string } {
-  return { value: data.total, href: data.hrefs.total };
-}

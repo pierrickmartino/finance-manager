@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CHART_PALETTE } from '@/app/dashboards/chart-palette';
+import { CHART_PALETTE } from '@/components/chart-palette';
 import { HEAT_HUE, HEAT_LEVELS, HEAT_PARTIAL_OUTLINE } from '@/lib/reporting/heatmap';
 import {
   AA_NON_TEXT,

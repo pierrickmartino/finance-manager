@@ -25,7 +25,7 @@ export function drillUrl(target: DrillTarget, cell: CellRef): string {
   // Appended: "every key but these" repeats its parameter, once per key.
   for (const [name, value] of cellToParams(cell)) params.append(name, value);
   for (const [name, value] of originToParams(target.origin)) params.set(name, value);
-  return `/widgets/drill?${params}`;
+  return `/drill?${params}`;
 }
 
 /** The same Drill-downs, as an average per `period` of each cell's sum. */
