@@ -1,7 +1,7 @@
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import type { BadgeTone } from '@/components/surface';
 import { NUMBER_FORMATS, type Formatter } from '@/lib/format';
-import type { UrlParams } from '@/lib/reporting/widget-params';
+import type { UrlParams } from '@/lib/reporting/report-params';
 import {
   chargeKey,
   parseChargeKey,

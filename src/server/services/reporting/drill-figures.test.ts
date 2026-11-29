@@ -3,25 +3,25 @@ import { setupTestDatabase } from '@test/support/db';
 import { seedTransactions } from '@test/support/transactions';
 import { toDonutSlices, toSeriesChart, type ChartSource } from '@/lib/reporting/chart-data';
 import { changeWorking } from '@/lib/reporting/drill-summary';
-import { readCard, type CardWidget } from '@/lib/reporting/card';
+import { readCard, type CardSpec } from '@/lib/reporting/card';
 import { spendingInsight } from '@/lib/reporting/overview';
 import { RECURRING_PAYMENT } from '@/lib/reporting/drill-origin';
 import { drillLinks, toChartSource } from '@/lib/reporting/pivot-source';
-import { cellFromParams, queryFromParams } from '@/lib/reporting/widget-params';
+import { cellFromParams, queryFromParams } from '@/lib/reporting/report-params';
 import { createAccount, type Account } from '../accounts';
 import { createBank } from '../banks';
 import { createCategory, createCategoryGroup, type Category } from '../categories';
 import { editClassification } from '../transactions';
 import {
   listCellTransactions,
-  runWidgetQuery,
+  runReportQuery,
   type CellTransactionPage,
   type Visualisation,
-  type WidgetQueryInput,
+  type ReportQueryInput,
 } from '.';
 
 /**
- * The figures a chart or the Story works out itself ("Other", averages, what was kept, the
+ * The figures a chart or a Card works out itself ("Other", averages, what was kept, the
  * insight's change) against their Drill-downs (GLOSSARY: Drill-down): each figure must be
  * what its Drill-down works out from the Transactions it lists.
  */
@@ -73,15 +73,15 @@ async function dataset(): Promise<{ account: Account; expense: Category }> {
   return { account, expense: expenses[0]! };
 }
 
-/** A Widget's data, linked as on a Dashboard. */
-async function widget(
-  query: WidgetQueryInput,
+/** A Card's data, each value linked to its Drill-down. */
+async function spec(
+  query: ReportQueryInput,
   visualisation: Visualisation,
-): Promise<CardWidget & { data: ChartSource }> {
-  const report = await runWidgetQuery(t.ctx, query);
+): Promise<CardSpec & { data: ChartSource }> {
+  const report = await runReportQuery(t.ctx, query);
   return {
     id: 'w',
-    name: 'Widget',
+    name: 'Card',
     source: 'query',
     visualisation,
     query: { rows: null },
@@ -110,10 +110,10 @@ async function open(href: string | null | undefined): Promise<CellTransactionPag
   return page;
 }
 
-/** Amounts as bare minor units, by magnitude: the Story says "went out" without a sign. */
+/** Amounts as bare minor units, by magnitude: a Card says "went out" without a sign. */
 const money = (minor: number) => String(Math.abs(minor));
 
-const spendingQuery: WidgetQueryInput = {
+const spendingQuery: ReportQueryInput = {
   dateRange: Q1_2025,
   rows: 'month',
   columns: 'category',
@@ -124,7 +124,7 @@ const flowQuery = { dateRange: Q1_2025, rows: 'month', columns: 'categoryGroupTy
 describe('"Other" drills down to what it folds', () => {
   it('adds up, point by point and over the range, on a line or stacked bar', async () => {
     await dataset();
-    const { data } = await widget(spendingQuery, 'stacked_bar');
+    const { data } = await spec(spendingQuery, 'stacked_bar');
     const chart = toSeriesChart(data);
     const other = chart.series.at(-1)!;
     expect(other.label).toBe('Other');
@@ -136,7 +136,7 @@ describe('"Other" drills down to what it folds', () => {
 
   it("adds up on a ranking card's parts, each the amount its Drill-down works out", async () => {
     await dataset();
-    const { mark } = readCard(await widget(spendingQuery, 'stacked_bar'), money);
+    const { mark } = readCard(await spec(spendingQuery, 'stacked_bar'), money);
     if (mark.type !== 'ticks') throw new Error(`expected ticks, got ${mark.type}`);
 
     expect(mark.items.length).toBeGreaterThan(0);
@@ -147,7 +147,7 @@ describe('"Other" drills down to what it folds', () => {
 
   it('adds up on a donut', async () => {
     await dataset();
-    const { data } = await widget(
+    const { data } = await spec(
       { dateRange: Q1_2025, rows: 'category', filters: { categoryGroupTypes: ['expense'] } },
       'donut',
     );
@@ -158,10 +158,10 @@ describe('"Other" drills down to what it folds', () => {
   });
 });
 
-describe('each Story fact is what its Drill-down works out', () => {
+describe('each Card fact is what its Drill-down works out', () => {
   it('for spending: the leader, the heaviest and lightest months, and the monthly average', async () => {
     await dataset();
-    const spending = await widget(spendingQuery, 'stacked_bar');
+    const spending = await spec(spendingQuery, 'stacked_bar');
     const story = readCard(spending, money);
 
     expect(story.facts.map((fact) => fact.label)).toEqual([
@@ -179,7 +179,7 @@ describe('each Story fact is what its Drill-down works out', () => {
 
   it('for income vs. expense: Profit, most in, most out and kept per month', async () => {
     await dataset();
-    const flow = await widget(flowQuery, 'stacked_bar');
+    const flow = await spec(flowQuery, 'stacked_bar');
     const story = readCard(flow, money);
 
     expect(story.facts[0]!.label).toBe('Most came in: Mar 2025');
@@ -198,7 +198,7 @@ describe('each Story fact is what its Drill-down works out', () => {
 describe("the overview's figures are what their Drill-downs work out", () => {
   it('kept over the months is the grand total of income and expense', async () => {
     await dataset();
-    const found = readCard(await widget(flowQuery, 'stacked_bar'), money).flow!;
+    const found = readCard(await spec(flowQuery, 'stacked_bar'), money).flow!;
     const kept = found.months.reduce((total, month) => total + month.net, 0);
 
     expect((await open(found.href)).value).toBe(kept);
@@ -206,7 +206,7 @@ describe("the overview's figures are what their Drill-downs work out", () => {
 
   it('the insight opens the latest month only, and its change from the months subtotalled', async () => {
     await dataset();
-    const found = readCard(await widget(flowQuery, 'stacked_bar'), money).flow!;
+    const found = readCard(await spec(flowQuery, 'stacked_bar'), money).flow!;
     const latest = found.months.at(-1)!;
 
     const month = await open(found.latestHref);
@@ -227,7 +227,7 @@ describe("the overview's figures are what their Drill-downs work out", () => {
   });
 });
 
-describe('a Widget by day', () => {
+describe('a Card by day', () => {
   const januaryByDay = {
     dateRange: { kind: 'fixed', from: '2025-01-01', to: '2025-01-31' },
     rows: 'day',
@@ -236,7 +236,7 @@ describe('a Widget by day', () => {
 
   it("draws a table cell per day, each opening exactly that day's Transactions", async () => {
     await dataset();
-    const { data } = await widget(januaryByDay, 'table');
+    const { data } = await spec(januaryByDay, 'table');
 
     expect(data.rows).toHaveLength(31);
     for (const [r, row] of data.rows.entries()) {
@@ -252,7 +252,7 @@ describe('a Widget by day', () => {
 
   it('draws a line point per day, quiet days empty, each the sum of its Drill-down', async () => {
     await dataset();
-    const chart = toSeriesChart((await widget(januaryByDay, 'line')).data);
+    const chart = toSeriesChart((await spec(januaryByDay, 'line')).data);
 
     expect(chart.points.slice(0, 2).map((point) => point.label)).toEqual([
       '1 Jan 2025',
@@ -282,7 +282,7 @@ describe('a Widget by day', () => {
 
   it("draws a line flow's areas as running totals, each point what its days through it add up to", async () => {
     await withRefund();
-    const { mark } = readCard(await widget(januaryByDay, 'line'), money);
+    const { mark } = readCard(await spec(januaryByDay, 'line'), money);
     if (mark.type !== 'areas') throw new Error(`expected areas, got ${mark.type}`);
 
     expect(mark.isRunning).toBe(true);
@@ -305,7 +305,7 @@ describe('a Widget by day', () => {
 
   it('tells a line flow by day as kept so far, came in and went out, each what its Drill-down sums to', async () => {
     await withRefund();
-    const { lead, facts } = readCard(await widget(januaryByDay, 'line'), money);
+    const { lead, facts } = readCard(await spec(januaryByDay, 'line'), money);
 
     expect(lead).toMatchObject({ headline: 'Profit', detail: String(500_000 - 445_009) });
     expect(facts.map((fact) => [fact.label, fact.value])).toEqual([

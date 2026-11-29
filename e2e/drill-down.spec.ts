@@ -2,10 +2,10 @@ import { expect, test } from '@playwright/test';
 import { DEFAULT_PERIOD, unpinnedPage } from '../src/lib/analytics/period';
 import { drillUrl } from '../src/lib/reporting/drill-link';
 import { analyticsDrillOrigin } from '../src/lib/reporting/drill-origin';
-import { DEFAULT_WIDGET_QUERY } from '../src/lib/reporting/widget-params';
+import { DEFAULT_REPORT_QUERY } from '../src/lib/reporting/report-params';
 import { createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
-import type { WidgetQuery } from '../src/server/services/reporting';
+import type { ReportQuery } from '../src/server/services/reporting';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
 import { withServices } from './support/services';
 
@@ -46,8 +46,8 @@ async function seedSpending(suffix: number, spends: readonly (readonly [number, 
 }
 
 /** -120.00 and -2'400.00 over the last six months, by Account. */
-const sixMonths = (accountId: string): WidgetQuery => ({
-  ...DEFAULT_WIDGET_QUERY,
+const sixMonths = (accountId: string): ReportQuery => ({
+  ...DEFAULT_REPORT_QUERY,
   dateRange: { kind: 'last', count: 6, unit: 'month', includeCurrent: false },
   rows: 'account',
   columns: null,
@@ -81,7 +81,7 @@ test('an average Drill-down works it out as the sum over its months', async ({ p
     [40, -120_00],
     [70, -2400_00],
   ]);
-  const query: WidgetQuery = { ...sixMonths(accountId), measure: 'average', averagePer: 'month' };
+  const query: ReportQuery = { ...sixMonths(accountId), measure: 'average', averagePer: 'month' };
 
   await page.goto(drillUrl({ query, origin: FROM_ANALYTICS }, { row: accountId }));
   await expect(page.getByRole('status')).toHaveText(

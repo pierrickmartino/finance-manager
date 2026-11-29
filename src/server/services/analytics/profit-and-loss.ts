@@ -1,9 +1,9 @@
 import { analyticsDrillUrl } from '@/lib/analytics/links';
 import { searchValues, transactionsHref } from '@/lib/transactions/links';
 import type { ServiceContext } from '../context';
-import { runWidgetQuery, type ReportTable } from '../reporting';
+import { runReportQuery, type ReportTable } from '../reporting';
 import type { AxisSelector, CellRef } from '../reporting/cell-ref';
-import { widgetQueryInput } from '../reporting/query';
+import { reportQueryInput } from '../reporting/query';
 import { byGroupType, cellCount, hasTransactions, typeTotal } from './by-group-type';
 import { flowFigures } from './flow-figures';
 import {
@@ -169,13 +169,13 @@ export async function profitAndLoss(
   comparisonLoad: Promise<Comparison>,
 ): Promise<AnalyticsProfitAndLoss> {
   const [report, comparison] = await Promise.all([
-    runWidgetQuery(ctx, byGroupType(reading.range)),
+    runReportQuery(ctx, byGroupType(reading.range)),
     comparisonLoad,
   ]);
   const counts = await Promise.all(ROWS.map((row) => cellCount(ctx, report, periodCell(row))));
   const totals = totalsOf(report);
   const earlierTotals = totalsOf(comparison.earlier);
-  const both = widgetQueryInput.parse(bothStretchesQuery(comparison, EVERY_FLOW));
+  const both = reportQueryInput.parse(bothStretchesQuery(comparison, EVERY_FLOW));
   const unclassifiedList = transactionsHref(
     searchValues({ from: reading.from, to: reading.to, unclassified: 'true' }),
   );

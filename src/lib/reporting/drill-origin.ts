@@ -6,7 +6,7 @@ import {
   periodToParams,
   type AnalyticsPage,
 } from '@/lib/analytics/period';
-import type { UrlParams } from './widget-params';
+import type { UrlParams } from './report-params';
 
 /**
  * Where a Drill-down was opened from, so it can link back there: the Recurring payments page

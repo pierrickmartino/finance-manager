@@ -9,8 +9,7 @@ interface RecentTransactionsSectionProps {
 }
 
 /**
- * Analytics' Recent transactions, once they arrive, drawn as the same card as the Dashboard
- * Story's: a row per Transaction, newest first, each opening its Transaction.
+ * Analytics' Recent transactions, once they arrive, drawn as its card: a row per Transaction, newest first, each opening its Transaction.
  */
 export async function RecentTransactionsSection({ recent, today }: RecentTransactionsSectionProps) {
   const rows = (await recent).map((transaction) => recentTransactionRow(transaction, today));

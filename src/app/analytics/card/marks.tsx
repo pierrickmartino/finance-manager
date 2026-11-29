@@ -11,7 +11,7 @@ import { CHART_TOOLTIP_CLASS, tooltipSideClass } from './chart-tooltip';
 import { useTapToShow } from './use-plot-pointer';
 
 /**
- * The marks the Dashboard's cards draw (docs/design-system.md, "Dashboard"): in the ramp,
+ * The marks Analytics' Cards draw (docs/design-system.md, "Charts"): in the ramp,
  * with the latest full period hatched. Amounts in minor units, shown in CHF.
  */
 

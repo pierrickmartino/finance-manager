@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PERIOD, presetPeriod, unpinnedPage } from '@/lib/analytics/period';
-import { DEFAULT_WIDGET_QUERY, queryToParams } from './widget-params';
+import { DEFAULT_REPORT_QUERY, queryToParams } from './report-params';
 import {
   backLink,
   originFromParams,
@@ -24,7 +24,7 @@ describe('Drill-down origin', () => {
 
   it('never shares a parameter with the report query, so a fixed range keeps its dates', () => {
     const query = {
-      ...DEFAULT_WIDGET_QUERY,
+      ...DEFAULT_REPORT_QUERY,
       dateRange: { kind: 'fixed', from: '2025-01-01', to: '2025-03-31' },
     } as const;
     const params = queryToParams(query);

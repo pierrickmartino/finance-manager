@@ -3,7 +3,7 @@ import { setupTestDatabase } from '@test/support/db';
 import { seedTransactions } from '@test/support/transactions';
 import { createAccount, type Account } from '../accounts';
 import { createBank } from '../banks';
-import { listCellTransactions, runWidgetQuery, type WidgetQueryInput } from '.';
+import { listCellTransactions, runReportQuery, type ReportQueryInput } from '.';
 
 /**
  * A 6-year, 20k-Transaction month × Category report returns in under 1 s (ticket #20).
@@ -130,7 +130,7 @@ async function seedSixYears(): Promise<void> {
   await t.ctx.db.query('ANALYZE');
 }
 
-const SIX_YEARS_MONTH_BY_CATEGORY: WidgetQueryInput = {
+const SIX_YEARS_MONTH_BY_CATEGORY: ReportQueryInput = {
   dateRange: { kind: 'fixed', from: '2020-01-01', to: '2025-12-31' },
   rows: 'month',
   columns: 'category',
@@ -148,7 +148,7 @@ describe('reporting over 6 years and 20k Transactions', () => {
   it('runs month × Category, and drills into a cell, in under 1 s', async () => {
     await seedSixYears();
 
-    const report = await timed(() => runWidgetQuery(t.ctx, SIX_YEARS_MONTH_BY_CATEGORY));
+    const report = await timed(() => runReportQuery(t.ctx, SIX_YEARS_MONTH_BY_CATEGORY));
     const drill = await timed(() =>
       listCellTransactions(t.ctx, SIX_YEARS_MONTH_BY_CATEGORY, {
         row: '2023-06',
@@ -170,7 +170,7 @@ describe('reporting over 6 years and 20k Transactions', () => {
     const payeeIds = (
       await t.ctx.db.query<{ id: string }>(`SELECT id FROM payee ORDER BY name LIMIT 10`)
     ).rows.map((row) => row.id);
-    const query: WidgetQueryInput = {
+    const query: ReportQueryInput = {
       dateRange: SIX_YEARS_MONTH_BY_CATEGORY.dateRange,
       rows: 'payee',
       columns: 'year',
@@ -178,7 +178,7 @@ describe('reporting over 6 years and 20k Transactions', () => {
       filters: { payeeIds },
     };
 
-    const report = await timed(() => runWidgetQuery(t.ctx, query));
+    const report = await timed(() => runReportQuery(t.ctx, query));
     const drill = await timed(() =>
       listCellTransactions(t.ctx, query, { row: payeeIds[0]!, column: '2023' }),
     );

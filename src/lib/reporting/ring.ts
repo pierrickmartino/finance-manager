@@ -2,7 +2,7 @@ import { OTHER_LABEL, type ChartSource } from './chart-data';
 import { shareParts } from './card';
 
 /**
- * The ring a Donut Widget's card draws (ADR-0009): its parts as slices, largest first and
+ * The ring a Donut Card draws (ADR-0009): its parts as slices, largest first and
  * clockwise from the top, each a step of the ramp, `ramp-1` first (sky blue through violet);
  * "Other" comes last in a neutral grey. Sized by magnitude, labelled with the signed value.
  */

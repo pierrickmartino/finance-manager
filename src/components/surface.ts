@@ -72,7 +72,7 @@ export const TILE_CLASS = `rounded-3xl ${GLASS_CLASS} ${TILE_GLOW_CLASS} p-5`;
  * what's inside lays out from the Card's own width (`@md:` etc.), not the window's. Only for
  * Cards: containment changes how an element sizes itself, so TILE_CLASS stays plain.
  */
-export const WIDGET_CARD_CLASS = `${TILE_CLASS} @container`;
+export const CARD_TILE_CLASS = `${TILE_CLASS} @container`;
 /**
  * The insight tile (Analytics' spending insight): TILE_CLASS in the ramp's
  * deep violet (`insight`) instead of `surface`, glass with the glow, under white `on-ramp` text.

@@ -6,12 +6,12 @@ import {
 } from '@/server/services/reporting/cell-ref';
 import {
   type ReportFilters,
-  type WidgetQuery,
-  type WidgetQueryInput,
+  type ReportQuery,
+  type ReportQueryInput,
 } from '@/server/services/reporting/query';
 
 /**
- * A Widget query as URL parameters, so the Widget editor is a plain GET form and every report
+ * A report query as URL parameters, so every report
  * cell can link to its drill-down. Values are passed through as typed; the reporting service
  * validates them.
  *
@@ -23,8 +23,8 @@ import {
 
 export type UrlParams = Record<string, string | string[] | undefined>;
 
-/** What the Widget editor starts from: spending by Category, month by month, last 12 months. */
-export const DEFAULT_WIDGET_QUERY: WidgetQuery = {
+/** The default report query: spending by Category, month by month, last 12 months. */
+export const DEFAULT_REPORT_QUERY: ReportQuery = {
   filters: {},
   dateRange: { kind: 'last', count: 12, unit: 'month', includeCurrent: false },
   rows: 'month',
@@ -65,7 +65,7 @@ function all(value: string | string[] | undefined): string[] {
   return values.map((item) => item.trim()).filter(Boolean);
 }
 
-function readRange(params: UrlParams): WidgetQueryInput['dateRange'] {
+function readRange(params: UrlParams): ReportQueryInput['dateRange'] {
   const includeCurrent = first(params.current) === '1';
   switch (first(params.range)) {
     case 'fixed': {
@@ -101,22 +101,22 @@ function readFilters(
   return filters as ReportFilters;
 }
 
-/** Reads a Widget query from URL parameters; with no `range`, the default query. */
-export function queryFromParams(params: UrlParams): WidgetQueryInput {
-  if (!first(params.range)) return DEFAULT_WIDGET_QUERY;
+/** Reads a report query from URL parameters; with no `range`, the default query. */
+export function queryFromParams(params: UrlParams): ReportQueryInput {
+  if (!first(params.range)) return DEFAULT_REPORT_QUERY;
   return {
     filters: readFilters(params, FILTER_PARAMS),
     dateRange: readRange(params),
-    rows: (first(params.rows) || null) as WidgetQuery['rows'],
-    columns: (first(params.columns) || null) as WidgetQuery['columns'],
-    measure: (first(params.measure) || 'sum') as WidgetQuery['measure'],
-    averagePer: (first(params.per) || 'month') as WidgetQuery['averagePer'],
+    rows: (first(params.rows) || null) as ReportQuery['rows'],
+    columns: (first(params.columns) || null) as ReportQuery['columns'],
+    measure: (first(params.measure) || 'sum') as ReportQuery['measure'],
+    averagePer: (first(params.per) || 'month') as ReportQuery['averagePer'],
     includeCapital: first(params.capital) === '1',
   };
 }
 
-/** Writes a Widget query as URL parameters (the inverse of `queryFromParams`). */
-export function queryToParams(query: WidgetQueryInput): URLSearchParams {
+/** Writes a report query as URL parameters (the inverse of `queryFromParams`). */
+export function queryToParams(query: ReportQueryInput): URLSearchParams {
   const params = new URLSearchParams();
   const range = query.dateRange;
   params.set('range', range.kind);

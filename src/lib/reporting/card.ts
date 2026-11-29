@@ -28,13 +28,13 @@ export type { LineMarker, NetWorthBand } from './net-worth-card';
 export type { PeriodValue, TrendBarPeriod } from './period-values';
 
 /**
- * A Widget's card on the Dashboard Story (GLOSSARY: Card, ADR-0009): what it is before its
+ * A Card on Analytics (GLOSSARY: Card, ADR-0009): what it is before its
  * query has run (`cardFrame`), and what it says and draws once it has (`readCard`). The
  * components only draw a reading. Amounts are minor units, as everywhere in the reporting engine.
  */
 
 /** What a card is read from. */
-export interface CardWidget {
+export interface CardSpec {
   id: string;
   name: string;
   source: ReportSource;
@@ -44,7 +44,7 @@ export interface CardWidget {
 }
 
 /**
- * Of a Widget's query, what its card reads: the row axis, and the column axis. A time axis
+ * Of a Card's query, what its card reads: the row axis, and the column axis. A time axis
  * of rows makes the Account balances Net worth over time; columns by Category group type are
  * how a flow's income and expense columns come, which its placeholder hints at.
  */
@@ -53,8 +53,8 @@ export interface CardQuery {
   columns?: ReportAxis | null;
 }
 
-/** A Widget as its card draws it: its data, and how its query went. */
-export interface WidgetCardData extends CardWidget {
+/** A Card as its card draws it: its data, and how its query went. */
+export interface CardData extends CardSpec {
   error: string | null;
   /** Transactions (or Accounts) left out for want of an FX rate. */
   unconvertedCount: number;
@@ -64,11 +64,11 @@ export interface WidgetCardData extends CardWidget {
  * What a card's frame is read from. Of its data only the series (columns) count, so the server
  * and a placeholder can tell a card's kind without the whole chart.
  */
-export type CardSource = Pick<CardWidget, 'source' | 'visualisation' | 'query'> & {
+export type CardSource = Pick<CardSpec, 'source' | 'visualisation' | 'query'> & {
   data: Pick<ChartSource, 'columns'> | null;
 };
 
-/** How a card shows its Widget. */
+/** How a card shows its Card. */
 export type CardKind =
   'trend' | 'bars' | 'ranking' | 'share' | 'grid' | 'ring' | 'number' | 'netWorthTrend';
 
@@ -78,7 +78,7 @@ export type CardKind =
  */
 export type PlaceholderShape = 'number' | 'ticks' | 'ring' | 'grid' | 'bars' | 'areas';
 
-/** The size a new Widget's card starts at, and the smallest it can be read at. */
+/** The size a new Card starts at, and the smallest it can be read at. */
 export interface CardSizes {
   initial: Size;
   min: Size;
@@ -121,20 +121,20 @@ const KINDS: Record<CardKind, { sizes: CardSizes; placeholder: PlaceholderShape 
   netWorthTrend: { sizes: SIZES.netWorth, placeholder: 'bars' },
 };
 
-/** A Widget query's row axis when it is a time axis: what makes balances Net worth over time. */
+/** A report query's row axis when it is a time axis: what makes balances Net worth over time. */
 export function timeAxisOf(query: CardQuery): TimeAxis | null {
   return isTimeAxis(query.rows) ? query.rows : null;
 }
 
-function kindOf(widget: CardSource): CardKind {
+function kindOf(spec: CardSource): CardKind {
   // Net worth over time is its own card, whatever the visualisation.
-  if (widget.source === 'account_balances' && timeAxisOf(widget.query)) return 'netWorthTrend';
-  if (widget.visualisation === 'number') return 'number';
-  if (widget.source === 'account_balances') return 'share';
-  if (widget.visualisation === 'table') return 'grid';
-  if (widget.visualisation === 'donut') return 'ring';
-  if (widget.visualisation === 'line') return 'trend';
-  return (widget.data?.columns.length ?? 0) >= RANKING_FROM_SERIES ? 'ranking' : 'bars';
+  if (spec.source === 'account_balances' && timeAxisOf(spec.query)) return 'netWorthTrend';
+  if (spec.visualisation === 'number') return 'number';
+  if (spec.source === 'account_balances') return 'share';
+  if (spec.visualisation === 'table') return 'grid';
+  if (spec.visualisation === 'donut') return 'ring';
+  if (spec.visualisation === 'line') return 'trend';
+  return (spec.data?.columns.length ?? 0) >= RANKING_FROM_SERIES ? 'ranking' : 'bars';
 }
 
 /**
@@ -145,14 +145,14 @@ function kindOf(widget: CardSource): CardKind {
 const hintsAtFlow = (kind: CardKind, query: CardQuery): boolean =>
   kind === 'trend' && query.columns === 'categoryGroupType';
 
-/** A card's kind, sizes and placeholder, from its Widget alone (and the series, once known). */
-export function cardFrame(widget: CardSource): CardFrame {
-  const kind = kindOf(widget);
+/** A card's kind, sizes and placeholder, from its Card alone (and the series, once known). */
+export function cardFrame(spec: CardSource): CardFrame {
+  const kind = kindOf(spec);
   const { sizes, placeholder } = KINDS[kind];
   return {
     kind,
     sizes: { initial: { ...sizes.initial }, min: { ...sizes.min } },
-    placeholder: hintsAtFlow(kind, widget.query) ? 'areas' : placeholder,
+    placeholder: hintsAtFlow(kind, spec.query) ? 'areas' : placeholder,
   };
 }
 
@@ -176,7 +176,7 @@ export interface TickItem {
   href: string | null;
 }
 
-/** The income and expense of a Widget that holds both, and where its figures drill down. */
+/** The income and expense of a Card that holds both, and where its figures drill down. */
 export interface CardFlow {
   months: MonthFlow[];
   /** The period each of its rows spans (`month`, `quarter` or `year`), read from the row keys. */
@@ -194,7 +194,7 @@ export type CardMark =
   | { type: 'none' }
   /** No rows: the sentence saying why, as plain text. */
   | { type: 'empty'; sentence: string }
-  /** A balances Widget with no Account: an empty chart, the sentence saying why. */
+  /** A balances Card with no Account: an empty chart, the sentence saying why. */
   | { type: 'emptyChart'; sentence: string }
   | { type: 'number'; total: number | null; href: string }
   | { type: 'ticks'; items: TickItem[] }
@@ -247,7 +247,7 @@ function splitPath(label: string): [group: string, name: string] {
 
 /**
  * The income and expense columns, when the source has one positive and one negative column
- * (an income-vs-expense Widget): the one with the larger total is the income, so a refund
+ * (an income-vs-expense Card): the one with the larger total is the income, so a refund
  * month in the expense column doesn't turn it into income.
  */
 function slotsBySign(data: ChartSource): FlowSlots | null {
@@ -283,7 +283,7 @@ function absentSideHref(data: ChartSource, cell: CellRef): string {
  * A source by Category group type whose columns are income, expense or both, as Income then
  * Expense whatever their sign: a side with no Transaction in the range is an empty column
  * whose links open its own (empty) Drill-downs. Null when it holds any other column, or its
- * filters leave a side out (an income-only Widget is no flow).
+ * filters leave a side out (an income-only Card is no flow).
  */
 function byGroupType(data: ChartSource): FlowSource | null {
   const sides: readonly (string | null)[] = FLOW_SIDES.map((side) => side.key);
@@ -321,12 +321,12 @@ function byGroupType(data: ChartSource): FlowSource | null {
 }
 
 /**
- * A Widget's flow, when its data holds one: by Category group type, each column read by what
+ * A Card's flow, when its data holds one: by Category group type, each column read by what
  * it is (ADR-0022), so a Period with no income, or a side netting the wrong way, still reads
  * as Income and Expense; by any other axis, two columns told apart by their sign.
  */
-function flowSourceOf(widget: CardWidget, data: ChartSource): FlowSource | null {
-  if (widget.query.columns === 'categoryGroupType' && data.columns.length > 0) {
+function flowSourceOf(spec: CardSpec, data: ChartSource): FlowSource | null {
+  if (spec.query.columns === 'categoryGroupType' && data.columns.length > 0) {
     return byGroupType(data);
   }
   const slots = slotsBySign(data);
@@ -450,7 +450,7 @@ function shareSentences(data: ChartSource, money: Money): CardSentences {
   };
 }
 
-/** The words for the period each row stands for, so a yearly Widget doesn't speak of months. */
+/** The words for the period each row stands for, so a yearly Card doesn't speak of months. */
 interface PeriodWords {
   noun: TimeAxis;
   adjective: string;
@@ -725,25 +725,25 @@ function readRows(
 }
 
 /**
- * What a card with no rows draws. A balances Widget always has a row (or a point) for each
+ * What a card with no rows draws. A balances Card always has a row (or a point) for each
  * Account it counts, so with none its filters leave no Account: an empty chart says so. A
  * query's range simply holds nothing yet.
  */
-function emptyMark(widget: CardWidget): CardMark {
-  return widget.source === 'account_balances'
-    ? { type: 'emptyChart', sentence: "No Account matches this Widget's filters." }
+function emptyMark(spec: CardSpec): CardMark {
+  return spec.source === 'account_balances'
+    ? { type: 'emptyChart', sentence: "No Account matches this Card's filters." }
     : { type: 'empty', sentence: 'No data in this date range yet.' };
 }
 
-/** What a Widget's card says about it in plain language, and the mark it draws. */
-export function readCard(widget: CardWidget, money: Money): CardReading {
-  const { kind } = cardFrame(widget);
-  const { data } = widget;
+/** What a Card says about it in plain language, and the mark it draws. */
+export function readCard(spec: CardSpec, money: Money): CardReading {
+  const { kind } = cardFrame(spec);
+  const { data } = spec;
   if (!data) return { kind, lead: null, facts: [], mark: { type: 'none' }, flow: null };
-  const flowSource = flowSourceOf(widget, data);
+  const flowSource = flowSourceOf(spec, data);
   const flow = flowSource ? flowOf(flowSource.data, flowSource.slots) : null;
   if (data.rows.length === 0) {
-    return { kind, lead: null, facts: [], mark: emptyMark(widget), flow };
+    return { kind, lead: null, facts: [], mark: emptyMark(spec), flow };
   }
-  return { kind, ...readRows(kind, data, flowSource, money, timeAxisOf(widget.query)), flow };
+  return { kind, ...readRows(kind, data, flowSource, money, timeAxisOf(spec.query)), flow };
 }

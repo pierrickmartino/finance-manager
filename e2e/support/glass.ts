@@ -47,7 +47,7 @@ export interface GlassRegion {
 
 /**
  * Every named region (`<section>`) of the page's content that is glass and not inside another
- * glass container: on the Dashboard and Analytics, each tile and any card beside them.
+ * glass container: on Analytics, each tile and any card beside them.
  */
 export function glassRegions(page: Page): Promise<GlassRegion[]> {
   return page.locator('main').evaluate((main) => {

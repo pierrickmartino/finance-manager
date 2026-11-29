@@ -4,7 +4,7 @@ import { BackTo, DrillTable } from '@/app/drill/drill-table';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
 import { backLink, RECURRING_PAYMENT } from '@/lib/reporting/drill-origin';
 import { plural } from '@/lib/reporting/drill-summary';
-import type { UrlParams } from '@/lib/reporting/widget-params';
+import type { UrlParams } from '@/lib/reporting/report-params';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { NotFoundError } from '@/server/services/errors';

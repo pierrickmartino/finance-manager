@@ -1,10 +1,10 @@
 import type { ServiceContext } from '../context';
-import { runWidgetQuery } from '../reporting';
+import { runReportQuery } from '../reporting';
 import { analyticsCard, reportSource, statusOf, type AnalyticsCard } from './figures';
 import type { AnalyticsReading } from './reading';
 
 /**
- * Analytics' Spending by Category, drawn as the Dashboard's card for a Donut Widget: a ring of
+ * Analytics' Spending by Category, drawn as a Donut Card: a ring of
  * the Expense Categories over the whole Period (no Intervals), the total in its hole, the seven
  * largest named and the rest folded into "Other". Signed CHF amounts, as booked: spending is
  * negative and a refund nets within its Category, so one whose refunds outweigh its spending is
@@ -18,7 +18,7 @@ export async function spendingByCategory(
   ctx: ServiceContext,
   reading: AnalyticsReading,
 ): Promise<AnalyticsCard> {
-  const report = await runWidgetQuery(ctx, {
+  const report = await runReportQuery(ctx, {
     filters: { categoryGroupTypes: ['expense'] },
     dateRange: reading.range,
     rows: 'category',

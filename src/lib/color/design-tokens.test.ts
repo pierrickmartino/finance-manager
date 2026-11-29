@@ -105,7 +105,7 @@ describe('buttons', () => {
     expectPair('paper', 'accent-ink');
   });
 
-  it('text on an ink fill (selected list items, the current Dashboard tab)', () => {
+  it('text on an ink fill (selected list items)', () => {
     expectPair('on-ink', 'ink');
   });
 });

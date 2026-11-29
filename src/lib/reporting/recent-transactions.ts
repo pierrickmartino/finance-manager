@@ -1,9 +1,9 @@
 /*
- * Recent transactions, on Analytics and the Dashboard Story: the latest Transactions, newest
+ * Recent transactions, on Analytics: the latest Transactions, newest
  * first, each with how long ago it was booked.
  */
 
-/** The card's name, on Analytics and the Dashboard Story alike. */
+/** The card's name, on Analytics. */
 export const RECENT_TRANSACTIONS = 'Recent transactions';
 
 /** Which way a row's money moved: in, out, or between the user's own Accounts. */

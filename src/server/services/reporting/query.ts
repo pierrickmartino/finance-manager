@@ -3,8 +3,8 @@ import { ACCOUNT_KINDS } from '../accounts/input';
 import { CATEGORY_GROUP_TYPES } from '../categories/model';
 
 /**
- * The Widget query definition (spec 99–103): filters, a date range, up to two axes and a
- * measure. It is stored as JSON on a Widget and compiled into one SQL query by the engine.
+ * The report query definition (spec 99–103): filters, a date range, up to two axes and a
+ * measure. It is stored as JSON on a Card and compiled into one SQL query by the engine.
  */
 
 export const TIME_AXES = ['day', 'month', 'quarter', 'year'] as const;
@@ -131,7 +131,7 @@ const filtersInput = z
   .partial();
 export type ReportFilters = z.output<typeof filtersInput>;
 
-export const widgetQueryInput = z
+export const reportQueryInput = z
   .object({
     filters: filtersInput.default({}),
     dateRange: dateRangeInput,
@@ -152,7 +152,7 @@ export const widgetQueryInput = z
     'Rows and columns must use different axes',
   );
 
-/** A Widget query as callers write it (defaults may be left out). */
-export type WidgetQueryInput = z.input<typeof widgetQueryInput>;
-/** A Widget query with every default filled in. */
-export type WidgetQuery = z.output<typeof widgetQueryInput>;
+/** A report query as callers write it (defaults may be left out). */
+export type ReportQueryInput = z.input<typeof reportQueryInput>;
+/** A report query with every default filled in. */
+export type ReportQuery = z.output<typeof reportQueryInput>;

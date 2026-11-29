@@ -6,7 +6,7 @@ import { archiveAccount, createAccount } from '../accounts';
 import { listAccountBalances } from '../accounts/balances';
 import { recordBalanceSnapshot } from '../balance-snapshots';
 import { createBank } from '../banks';
-import { runNetWorthTrend, runReport, type WidgetQueryInput } from '.';
+import { runNetWorthTrend, runReport, type ReportQueryInput } from '.';
 
 const t = setupTestDatabase();
 
@@ -66,14 +66,14 @@ async function setUpAccounts() {
   return { francs, euros, loan };
 }
 
-async function runNetWorth(query: WidgetQueryInput) {
+async function runNetWorth(query: ReportQueryInput) {
   return runReport(t.ctx, 'account_balances', query);
 }
 
 const points = (report: Awaited<ReturnType<typeof runNetWorth>>) =>
   report.rows.map((row, r) => [row.key, report.rowTotals[r]]);
 
-describe('Net worth over time (a balances Widget with a time axis)', () => {
+describe('Net worth over time (a balances Card with a time axis)', () => {
   it('gives each month the Net worth in CHF at its last day', async () => {
     await setUpAccounts();
 
@@ -316,12 +316,12 @@ describe("the overview headline's Net worth trend", () => {
     expect(trend.rows).toHaveLength(25);
     expect(trend.rows[0]).toMatchObject({ key: '2023-03', isPartial: false });
     expect(trend.rows.at(-1)).toMatchObject({ key: '2025-03', isPartial: true });
-    // Before any Account opened, nothing; at the end of February, every Account, as the Widget.
+    // Before any Account opened, nothing; at the end of February, every Account, as the Card.
     expect(trend.rowTotals[0]).toBe(0);
     expect(trend.rowTotals.at(-2)).toBe(120_000 + 95_000 - 250_000);
   });
 
-  it('ends on net worth today: every Account, as the balances Widget totals them', async () => {
+  it('ends on net worth today: every Account, as the balances Card totals them', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2025-03-20T09:00:00Z') });
     await setUpAccounts();
     const today = await runNetWorth({
@@ -337,7 +337,7 @@ describe("the overview headline's Net worth trend", () => {
   });
 });
 
-describe('a balances Widget with no time axis', () => {
+describe('a balances Card with no time axis', () => {
   it('returns the Account balances today, exactly as before', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2025-03-20T09:00:00Z') });
     const { francs, euros, loan } = await setUpAccounts();

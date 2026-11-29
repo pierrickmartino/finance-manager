@@ -13,7 +13,7 @@ import {
 } from './card-layout';
 
 /**
- * A Donut Widget's mark on its card (docs/design-system.md, "Charts"): a ring of its parts in
+ * A Donut Card's mark on its card (docs/design-system.md, "Charts"): a ring of its parts in
  * the ramp (sky blue through violet), the total in the hole, and below or beside it (by the
  * Card's width) a list of every part with its amount and share. Pointing at a slice or a row,
  * or focusing a row, shows that part in the hole.
@@ -135,7 +135,7 @@ export function DonutRing({ data, money, isLarge = false }: DonutRingProps) {
               <span className="text-xs text-muted">{percent(shown.share)}</span>
             </span>
           ) : (
-            // The total opens the Widget's grand total: every Transaction in the ring.
+            // The total opens the Card's grand total: every Transaction in the ring.
             <Link
               href={data.hrefs.total}
               className="pointer-events-auto flex flex-col items-center rounded-md px-2 hover:underline"

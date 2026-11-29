@@ -3,7 +3,7 @@ import type { ChartSource, RowTree } from './chart-data';
 import { intervalLabel } from './interval-label';
 
 /**
- * A table Widget on its Dashboard card: the engine's rows × columns grid as a heatmap, each
+ * A table Card: the engine's rows × columns grid as a heatmap, each
  * cell shaded by its size against the largest cell (ADR-0009, now in the ramp). Rows run largest total
  * first; every cell keeps its drill-down link. The component only draws what this returns.
  */

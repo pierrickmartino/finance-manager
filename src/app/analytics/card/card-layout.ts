@@ -1,5 +1,5 @@
 /*
- * How a Widget's Card lays out from its own width (docs/design-system.md, "Breakpoints"), shared
+ * How a Card lays out from its own width (docs/design-system.md, "Breakpoints"), shared
  * by the loaded Card and its placeholder so one edit changes both. Plain values, not a client
  * module, so the server-rendered placeholder can read them too.
  */

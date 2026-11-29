@@ -1,9 +1,9 @@
 /**
- * Reporting (spec 99–107): the one query engine every Widget uses. A Widget query definition
- * (`WidgetQueryInput`) runs into a rows × columns table of CHF values (`runWidgetQuery`), and
+ * Reporting (spec 99–107): the one query engine every Card uses. A report query definition
+ * (`ReportQueryInput`) runs into a rows × columns table of CHF values (`runReportQuery`), and
  * any cell drills down to its Transactions (`listCellTransactions`).
  */
-export { runWidgetQuery, type ReportTable } from './engine';
+export { runReportQuery, type ReportTable } from './engine';
 export {
   ends,
   isExcept,
@@ -46,6 +46,6 @@ export {
   type ReportAxis,
   type ReportFilters,
   type TimeAxis,
-  type WidgetQuery,
-  type WidgetQueryInput,
+  type ReportQuery,
+  type ReportQueryInput,
 } from './query';

@@ -17,7 +17,7 @@ import { setupTestDatabase } from '@test/support/db';
 import { createCategory, createCategoryGroup, type Category } from '../categories';
 import { linkTransfer, transactionSide } from '../transfers';
 
-/** Analytics' Net cash flow, the Dashboard's trend card (spec #170, ticket #173). */
+/** Analytics' Net cash flow, a trend Card (spec #170, ticket #173). */
 
 const t = setupTestDatabase();
 

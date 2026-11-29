@@ -9,7 +9,7 @@ import type { TransactionListItem } from '@/server/services/transactions';
 const CELL = 'px-3 py-2 text-left align-top';
 const AMOUNT_CELL = `${CELL} text-right whitespace-nowrap tabular-nums`;
 
-/** A last column that only some Drill-downs show, such as the Widget's "Counted (CHF)". */
+/** A last column that only some Drill-downs show, such as the Card's "Counted (CHF)". */
 export interface DrillTableColumn<T> {
   heading: string;
   cell: (transaction: T) => ReactNode;

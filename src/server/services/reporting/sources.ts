@@ -1,8 +1,8 @@
 import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
 import { runAccountBalances } from './balances';
-import { runWidgetQuery, type ReportTable } from './engine';
-import { widgetQueryInput, type WidgetQueryInput } from './query';
+import { runReportQuery, type ReportTable } from './engine';
+import { reportQueryInput, type ReportQueryInput } from './query';
 
 /** The ways a Card's figures can be drawn. The table is the plain rows × columns. */
 export const VISUALISATIONS = ['table', 'line', 'stacked_bar', 'donut', 'number'] as const;
@@ -20,9 +20,9 @@ export type ReportSource = (typeof REPORT_SOURCES)[number];
 export async function runReport(
   ctx: ServiceContext,
   source: ReportSource,
-  query: WidgetQueryInput,
+  query: ReportQueryInput,
 ): Promise<ReportTable> {
   return source === 'account_balances'
-    ? runAccountBalances(ctx, parseInput(widgetQueryInput, query))
-    : runWidgetQuery(ctx, query);
+    ? runAccountBalances(ctx, parseInput(reportQueryInput, query))
+    : runReportQuery(ctx, query);
 }

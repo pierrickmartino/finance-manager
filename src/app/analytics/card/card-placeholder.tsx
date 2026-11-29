@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { PLACEHOLDER_CLASS, WIDGET_CARD_CLASS } from '@/components/surface';
+import { PLACEHOLDER_CLASS, CARD_TILE_CLASS } from '@/components/surface';
 import type { PlaceholderShape } from '@/lib/reporting/card';
 import { CARD_LEAD_SIZE_CLASS, RING, RING_LAYOUT_CLASS, RING_LIST_CLASS } from './card-layout';
 
@@ -92,8 +92,8 @@ function TickRows({ count, className, testId }: TickRowsProps) {
   );
 }
 
-interface WidgetCardPlaceholderProps {
-  /** The Widget's name: known before its query runs, so the card is already recognisable. */
+interface CardPlaceholderProps {
+  /** The Card's name: known before its query runs, so the card is already recognisable. */
   name: string;
   shape: PlaceholderShape;
   /** Its height where cards read as one column; on the board it fills its cell. */
@@ -101,15 +101,15 @@ interface WidgetCardPlaceholderProps {
 }
 
 /**
- * A Widget's card while its query runs on the Dashboard Story: its real name over a quiet mark
+ * A Card while its query runs on Analytics: its real name over a quiet mark
  * shaped like its chart, as tall as the card will be, so the board doesn't jump when it arrives.
  */
-export function WidgetCardPlaceholder({ name, shape, height }: WidgetCardPlaceholderProps) {
+export function CardPlaceholder({ name, shape, height }: CardPlaceholderProps) {
   return (
     <section
       aria-label={name}
       aria-busy="true"
-      className={`${WIDGET_CARD_CLASS} flex h-(--placeholder-height) flex-col gap-4 overflow-hidden lg:h-full`}
+      className={`${CARD_TILE_CLASS} flex h-(--placeholder-height) flex-col gap-4 overflow-hidden lg:h-full`}
       style={{ '--placeholder-height': `${height}px` } as CSSProperties}
     >
       <div>

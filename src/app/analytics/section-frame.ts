@@ -1,10 +1,10 @@
-import { TILE_CLASS, WIDGET_CARD_CLASS } from '@/components/surface';
+import { TILE_CLASS, CARD_TILE_CLASS } from '@/components/surface';
 
 /** Every section's card: a tile that never widens the page (wide content scrolls inside). */
 export const SECTION_CLASS = `${TILE_CLASS} flex min-w-0 flex-col gap-4`;
 
-/** A Card section's frame (drawn as a Widget's Card): SECTION_CLASS on a Card container. */
-const CARD_SECTION_CLASS = `${WIDGET_CARD_CLASS} flex min-w-0 flex-col gap-4`;
+/** A Card section's frame (drawn as a Card): SECTION_CLASS on a Card container. */
+const CARD_SECTION_CLASS = `${CARD_TILE_CLASS} flex min-w-0 flex-col gap-4`;
 
 /**
  * The frame of a section's placeholder and error boundary: a Card section waits and fails in a

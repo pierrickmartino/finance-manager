@@ -7,7 +7,7 @@ import {
 /*
  * The navigation motion foundation (ADR-0012), checked against the app's own stylesheet, and
  * the helpers that observe it. These run a view transition directly, so what they check holds
- * whatever a page names; the Dashboard and Transactions specs use the same helpers on real
+ * whatever a page names; the Transactions specs use the same helpers on real
  * navigations.
  */
 

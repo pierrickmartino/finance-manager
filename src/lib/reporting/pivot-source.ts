@@ -5,7 +5,7 @@ import type { DrillOrigin } from './drill-origin';
 
 /**
  * A report as the charts and cards read it (`ChartSource`): the engine's table with a link for
- * every value. Shared by the Widget pages, the Dashboard and Analytics.
+ * every value. Shared by Analytics and its Drill-downs.
  */
 
 /**

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { WidgetQuery } from '@/server/services/reporting/query';
+import type { ReportQuery } from '@/server/services/reporting/query';
 import { unconvertedUrl } from './drill-link';
-import { DEFAULT_WIDGET_QUERY } from './widget-params';
+import { DEFAULT_REPORT_QUERY } from './report-params';
 
 const SPAN = { from: '2025-01-01', to: '2025-03-31' };
-const query = (more: Partial<WidgetQuery>): WidgetQuery => ({ ...DEFAULT_WIDGET_QUERY, ...more });
+const query = (more: Partial<ReportQuery>): ReportQuery => ({ ...DEFAULT_REPORT_QUERY, ...more });
 const paramsOf = (url: string) => Object.fromEntries(new URL(url, 'http://x').searchParams);
 
 describe('unconvertedUrl', () => {
@@ -15,7 +15,7 @@ describe('unconvertedUrl', () => {
     expect(paramsOf(url)).toEqual({ fxRate: 'missing', from: '2025-01-01', to: '2025-03-31' });
   });
 
-  it('narrows by each filter the Widget sets to exactly one value', () => {
+  it('narrows by each filter the Card sets to exactly one value', () => {
     const filtered = query({
       filters: {
         accountIds: ['a1'],

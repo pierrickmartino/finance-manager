@@ -1,7 +1,7 @@
 /**
  * Chart colours for categorical series: several Categories or Accounts on one bars, line, area
- * or Donut Widget, their legends, and a Transaction's Split lines (`lineColor`). Not the ramp:
- * that cyan → violet scale draws the Dashboard's cards, and these hues are a separate order.
+ * or Donut Card, their legends, and a Transaction's Split lines (`lineColor`). Not the ramp:
+ * that cyan → violet scale draws Analytics' Cards, and these hues are a separate order.
  *
  * The eight hues lead with the neon ones (cyan, blue, teal, violet) and fill in with warm ones
  * (the retired amber, a magenta, a pink, a coral) so neighbouring series never collide: each

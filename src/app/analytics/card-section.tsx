@@ -1,6 +1,6 @@
 import { analyticsHref, presetNameInSentence, type PinnableSection } from '@/lib/analytics/period';
 import type { AnalyticsCard, Pinnable, SectionReading } from '@/server/services/analytics';
-import { WidgetCard } from './card/widget-card';
+import { ChartCard } from './card/chart-card';
 import { CardPeriod } from './card-period';
 import { SectionCard, SectionEmpty } from './section';
 
@@ -25,7 +25,7 @@ type CardSectionProps = CardSectionBase &
   );
 
 /**
- * A section of Analytics drawn as a Widget's card on the Dashboard Story (GLOSSARY: Card), once
+ * A section of Analytics drawn as a Card on Analytics (GLOSSARY: Card), once
  * its figures arrive: the same headline, chart and facts, each opening its Drill-down back to
  * Analytics. With nothing in the Period, a quiet line says so instead. A pinnable one (GLOSSARY:
  * Card Period) has its Period dropdown beside its title, its preset marked there when pinned, and
@@ -61,7 +61,7 @@ export async function CardSection({ card, section, empty, className = '' }: Card
     );
   }
   return (
-    <WidgetCard
+    <ChartCard
       card={loaded}
       className={`min-w-0 ${className}`}
       titleAside={titleAside}

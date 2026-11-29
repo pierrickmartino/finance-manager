@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CellRef, ReportAxis, ReportHeader } from '@/server/services/reporting';
 import { toDonutSlices, toSeriesChart, type ChartSource } from './chart-data';
-import { cellFromParams, DEFAULT_WIDGET_QUERY } from './widget-params';
+import { cellFromParams, DEFAULT_REPORT_QUERY } from './report-params';
 
 const header = (key: string | null, label: string): ReportHeader => ({
   key,
@@ -37,7 +37,7 @@ function source(
   };
 }
 
-/** The same source, its Drill-downs those of a query with these axes, opened from the editor. */
+/** The same source, its Drill-downs those of a query with these axes. */
 function drillable(
   data: ChartSource,
   rows: ReportAxis | null,
@@ -46,7 +46,7 @@ function drillable(
   return {
     ...data,
     drill: {
-      query: { ...DEFAULT_WIDGET_QUERY, rows, columns },
+      query: { ...DEFAULT_REPORT_QUERY, rows, columns },
       origin: { kind: 'recurringPayment' },
     },
   };

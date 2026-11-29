@@ -23,7 +23,7 @@ const CHOICES: FilterChoices = {
 };
 
 describe('queryFilterLists', () => {
-  it('lists the seven filters, in the order the editor shows them, with their URL names', () => {
+  it('lists the seven filters, in the order a Drill-down names them, with their URL names', () => {
     // Act
     const lists = queryFilterLists({}, CHOICES);
 

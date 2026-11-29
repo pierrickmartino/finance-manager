@@ -12,7 +12,7 @@ export interface Unconverted {
   counted?: 'Transaction' | 'Account';
 }
 
-/** The note a section shows when its figures leave something out, as a Dashboard Widget does. */
+/** The note a section shows when its figures leave something out, as a Card does. */
 export function UnconvertedNote({ count, counted = 'Transaction' }: Unconverted) {
   return <p className="text-sm text-warning">{plural(count, counted)} left out: no FX rate yet.</p>;
 }
@@ -81,8 +81,8 @@ interface StreamedSectionProps {
   /** Stands in while the figures load; by default the section's title over a quiet block. */
   placeholder?: ReactNode;
   /**
-   * The section is drawn as a Widget's Card (a `CardSection`): its placeholder and error
-   * boundary are Card frames too (`WIDGET_CARD_CLASS`), not plain tiles.
+   * The section is drawn as a Card (a `CardSection`): its placeholder and error
+   * boundary are Card frames too (`CARD_TILE_CLASS`), not plain tiles.
    */
   isCard?: boolean;
   /** An async component awaiting the section's figures, rendering a `SectionCard`. */

@@ -11,9 +11,9 @@ import { linkTransfer, splitLineSide, transactionSide, unlinkTransfer } from '..
 import {
   listCellTransactions,
   MEASURES,
-  runWidgetQuery,
+  runReportQuery,
   type CellRef,
-  type WidgetQueryInput,
+  type ReportQueryInput,
 } from '.';
 
 const t = setupTestDatabase();
@@ -116,11 +116,11 @@ const Q1_2025 = { kind: 'fixed', from: '2025-01-01', to: '2025-03-31' } as const
 const keys = (headers: { key: string | null }[]) => headers.map((header) => header.key);
 const labels = (headers: { label: string }[]) => headers.map((header) => header.label);
 
-describe('run a Widget query', () => {
+describe('run a report query', () => {
   it('builds a month × Category table in CHF with row, column and grand totals', async () => {
     const { salary, groceries, restaurants } = await dataset();
 
-    const report = await runWidgetQuery(t.ctx, {
+    const report = await runReportQuery(t.ctx, {
       dateRange: Q1_2025,
       rows: 'month',
       columns: 'category',
@@ -152,7 +152,7 @@ describe('run a Widget query', () => {
   it('leaves out, and counts, Transactions whose Currency has no rate yet', async () => {
     await dataset();
 
-    const report = await runWidgetQuery(t.ctx, { dateRange: Q1_2025 });
+    const report = await runReportQuery(t.ctx, { dateRange: Q1_2025 });
 
     // The EUR Transaction of 2025-01-05 predates the first EUR rate: it is never counted as 0.
     expect(report.unconvertedCount).toBe(1);
@@ -164,7 +164,7 @@ describe('income, expense, Capital and Transfers', () => {
   it('splits income and expense by Category group type, without Capital or Transfers', async () => {
     await dataset();
 
-    const report = await runWidgetQuery(t.ctx, {
+    const report = await runReportQuery(t.ctx, {
       dateRange: Q1_2025,
       rows: 'month',
       columns: 'categoryGroupType',
@@ -182,7 +182,7 @@ describe('income, expense, Capital and Transfers', () => {
   it('includes Capital in net cash flow, but never Transfers', async () => {
     await dataset();
 
-    const report = await runWidgetQuery(t.ctx, {
+    const report = await runReportQuery(t.ctx, {
       dateRange: Q1_2025,
       rows: 'month',
       includeCapital: true,
@@ -197,7 +197,7 @@ describe('income, expense, Capital and Transfers', () => {
   it('reports Capital alone when filtered on the Capital type', async () => {
     const { property } = await dataset();
 
-    const report = await runWidgetQuery(t.ctx, {
+    const report = await runReportQuery(t.ctx, {
       dateRange: Q1_2025,
       columns: 'category',
       filters: { categoryGroupTypes: ['capital'] },
@@ -212,11 +212,11 @@ describe('axes', () => {
   it('groups by quarter and year, listing every period of the range', async () => {
     await dataset();
 
-    const quarters = await runWidgetQuery(t.ctx, {
+    const quarters = await runReportQuery(t.ctx, {
       dateRange: { kind: 'fixed', from: '2024-11-15', to: '2025-04-30' },
       rows: 'quarter',
     });
-    const years = await runWidgetQuery(t.ctx, {
+    const years = await runReportQuery(t.ctx, {
       dateRange: { kind: 'fixed', from: '2024-11-15', to: '2025-04-30' },
       rows: 'year',
     });
@@ -232,7 +232,7 @@ describe('axes', () => {
   it('groups by day, listing every day of the range with its ISO date', async () => {
     await dataset();
 
-    const report = await runWidgetQuery(t.ctx, {
+    const report = await runReportQuery(t.ctx, {
       dateRange: { kind: 'fixed', from: '2025-01-09', to: '2025-01-12' },
       rows: 'day',
       columns: 'categoryGroupType',
@@ -253,7 +253,7 @@ describe('axes', () => {
   it('groups a range of several years by day, uncapped', async () => {
     await dataset();
 
-    const report = await runWidgetQuery(t.ctx, {
+    const report = await runReportQuery(t.ctx, {
       dateRange: { kind: 'fixed', from: '2021-01-01', to: '2025-12-31' },
       rows: 'day',
     });
@@ -268,8 +268,8 @@ describe('axes', () => {
   it('groups by Category group, Account and Currency', async () => {
     const { ubs, ca, income, food } = await dataset();
 
-    const groups = await runWidgetQuery(t.ctx, { dateRange: Q1_2025, rows: 'categoryGroup' });
-    const accounts = await runWidgetQuery(t.ctx, {
+    const groups = await runReportQuery(t.ctx, { dateRange: Q1_2025, rows: 'categoryGroup' });
+    const accounts = await runReportQuery(t.ctx, {
       dateRange: Q1_2025,
       rows: 'account',
       columns: 'currency',
@@ -289,7 +289,7 @@ describe('axes', () => {
   it('groups by Payee, with Transactions without a Payee last', async () => {
     await dataset();
 
-    const report = await runWidgetQuery(t.ctx, { dateRange: Q1_2025, rows: 'payee' });
+    const report = await runReportQuery(t.ctx, { dateRange: Q1_2025, rows: 'payee' });
 
     expect(labels(report.rows)).toEqual(['Coop', 'Employer', 'Migros', 'No Payee']);
     expect(report.cells).toEqual([[-8000], [600000], [-10000], [-17051]]);
@@ -298,7 +298,7 @@ describe('axes', () => {
   it('counts a Transaction under each of its Tags, but once in the totals', async () => {
     await dataset();
 
-    const report = await runWidgetQuery(t.ctx, {
+    const report = await runReportQuery(t.ctx, {
       dateRange: Q1_2025,
       rows: 'tag',
       columns: 'month',
@@ -318,7 +318,7 @@ describe('axes', () => {
 
   it('refuses the same axis on rows and columns', async () => {
     await expect(
-      runWidgetQuery(t.ctx, { dateRange: Q1_2025, rows: 'month', columns: 'month' }),
+      runReportQuery(t.ctx, { dateRange: Q1_2025, rows: 'month', columns: 'month' }),
     ).rejects.toThrow('Rows and columns must use different axes');
   });
 });
@@ -327,7 +327,7 @@ describe('measures', () => {
   it('counts Transactions', async () => {
     const { groceries } = await dataset();
 
-    const report = await runWidgetQuery(t.ctx, {
+    const report = await runReportQuery(t.ctx, {
       dateRange: Q1_2025,
       rows: 'month',
       columns: 'category',
@@ -342,13 +342,13 @@ describe('measures', () => {
   it('averages per month over the range, and per month within each period', async () => {
     const { food } = await dataset();
 
-    const byGroup = await runWidgetQuery(t.ctx, {
+    const byGroup = await runReportQuery(t.ctx, {
       dateRange: Q1_2025,
       rows: 'categoryGroup',
       measure: 'average',
       averagePer: 'month',
     });
-    const byQuarter = await runWidgetQuery(t.ctx, {
+    const byQuarter = await runReportQuery(t.ctx, {
       dateRange: { kind: 'fixed', from: '2025-01-01', to: '2025-04-30' },
       rows: 'quarter',
       measure: 'average',
@@ -378,7 +378,7 @@ describe('date ranges', () => {
     await seed(ubs, [{ bookingDate: '2025-04-02', amountMinor: -999 }]);
     onApril10();
 
-    const report = await runWidgetQuery(t.ctx, {
+    const report = await runReportQuery(t.ctx, {
       dateRange: { kind: 'last', count: 2, unit: 'month' },
       rows: 'month',
     });
@@ -397,7 +397,7 @@ describe('date ranges', () => {
     ]);
     onApril10();
 
-    const report = await runWidgetQuery(t.ctx, {
+    const report = await runReportQuery(t.ctx, {
       dateRange: { kind: 'last', count: 1, unit: 'quarter', includeCurrent: true },
       rows: 'month',
     });
@@ -418,11 +418,11 @@ describe('date ranges', () => {
     await seed(ubs, [{ bookingDate: '2025-04-10', amountMinor: -999 }]);
     onApril10();
 
-    const fixed = await runWidgetQuery(t.ctx, {
+    const fixed = await runReportQuery(t.ctx, {
       dateRange: { kind: 'fixed', from: '2025-04-08', to: '2025-04-10' },
       rows: 'day',
     });
-    const live = await runWidgetQuery(t.ctx, {
+    const live = await runReportQuery(t.ctx, {
       dateRange: { kind: 'last', count: 1, unit: 'month', includeCurrent: true },
       rows: 'day',
     });
@@ -440,11 +440,11 @@ describe('date ranges', () => {
   it('covers the last N complete days, or up to today when asked', async () => {
     onApril10();
 
-    const complete = await runWidgetQuery(t.ctx, {
+    const complete = await runReportQuery(t.ctx, {
       dateRange: { kind: 'last', count: 7, unit: 'day' },
       rows: 'day',
     });
-    const toDate = await runWidgetQuery(t.ctx, {
+    const toDate = await runReportQuery(t.ctx, {
       dateRange: { kind: 'last', count: 7, unit: 'day', includeCurrent: true },
       rows: 'day',
     });
@@ -459,7 +459,7 @@ describe('date ranges', () => {
   it('covers the last N days past 120, uncapped', async () => {
     onApril10();
 
-    const report = await runWidgetQuery(t.ctx, {
+    const report = await runReportQuery(t.ctx, {
       dateRange: { kind: 'last', count: 400, unit: 'day' },
       rows: 'day',
     });
@@ -471,17 +471,17 @@ describe('date ranges', () => {
 
   it('still caps the last N months, quarters and years at 120', async () => {
     await expect(
-      runWidgetQuery(t.ctx, { dateRange: { kind: 'last', count: 121, unit: 'month' } }),
+      runReportQuery(t.ctx, { dateRange: { kind: 'last', count: 121, unit: 'month' } }),
     ).rejects.toThrow('Show at most 120 periods');
   });
 
   it('covers complete years and year to date', async () => {
     onApril10();
 
-    const years = await runWidgetQuery(t.ctx, {
+    const years = await runReportQuery(t.ctx, {
       dateRange: { kind: 'last', count: 2, unit: 'year' },
     });
-    const ytd = await runWidgetQuery(t.ctx, { dateRange: { kind: 'yearToDate' } });
+    const ytd = await runReportQuery(t.ctx, { dateRange: { kind: 'yearToDate' } });
 
     expect(years.range).toEqual({ from: '2023-01-01', to: '2024-12-31' });
     expect(ytd.range).toEqual({ from: '2025-01-01', to: '2025-03-31' });
@@ -491,7 +491,7 @@ describe('date ranges', () => {
     await dataset();
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2025-01-20T10:00:00Z') });
 
-    const report = await runWidgetQuery(t.ctx, {
+    const report = await runReportQuery(t.ctx, {
       dateRange: { kind: 'yearToDate' },
       rows: 'month',
     });
@@ -502,7 +502,7 @@ describe('date ranges', () => {
 
   it('refuses a fixed range that ends before it starts', async () => {
     await expect(
-      runWidgetQuery(t.ctx, {
+      runReportQuery(t.ctx, {
         dateRange: { kind: 'fixed', from: '2025-02-01', to: '2025-01-01' },
       }),
     ).rejects.toThrow('From must not be after To');
@@ -515,10 +515,10 @@ describe('date ranges', () => {
  * the Drill-down lists exactly the Transactions behind the number (their CHF values add up to
  * its sum, their count is its count) and its headline value equals the number clicked.
  */
-async function expectDrillDownConsistent(query: WidgetQueryInput): Promise<void> {
+async function expectDrillDownConsistent(query: ReportQueryInput): Promise<void> {
   for (const measure of MEASURES) {
     const measured = { ...query, measure };
-    const report = await runWidgetQuery(t.ctx, measured);
+    const report = await runReportQuery(t.ctx, measured);
     const listed = async (cell: CellRef) => {
       const page = await listCellTransactions(t.ctx, measured, { ...cell, pageSize: 200 });
       const sum = page.transactions.reduce((total, item) => total + item.chfMinor, 0);
@@ -689,7 +689,7 @@ describe('drill down into a cell', () => {
   it('lists every key of an axis but the ones named, as "Other" folds them', async () => {
     const { salary, groceries } = await dataset();
     const query = { dateRange: Q1_2025, rows: 'month', columns: 'category' } as const;
-    const report = await runWidgetQuery(t.ctx, query);
+    const report = await runReportQuery(t.ctx, query);
     const others = (values: (number | null)[], left: (string | null)[]) =>
       values
         .filter((_, c) => !left.includes(report.columns[c]!.key))
@@ -715,7 +715,7 @@ describe('drill down into a cell', () => {
   it('narrows the dates of "every month but these" to the months it keeps', async () => {
     await dataset();
     const query = { dateRange: Q1_2025, rows: 'month', measure: 'average' } as const;
-    const report = await runWidgetQuery(t.ctx, { ...query, measure: 'sum' });
+    const report = await runReportQuery(t.ctx, { ...query, measure: 'sum' });
 
     const page = await listCellTransactions(t.ctx, query, { row: { except: ['2025-03'] } });
 
@@ -752,8 +752,8 @@ describe('filters', () => {
     const idOf = async (table: 'payee' | 'tag', name: string) =>
       (await t.ctx.db.query<{ id: string }>(`SELECT id FROM ${table} WHERE name = $1`, [name]))
         .rows[0]!.id;
-    const total = async (filters: WidgetQueryInput['filters']) =>
-      (await runWidgetQuery(t.ctx, { dateRange: Q1_2025, filters })).total;
+    const total = async (filters: ReportQueryInput['filters']) =>
+      (await runReportQuery(t.ctx, { dateRange: Q1_2025, filters })).total;
 
     expect(await total({ accountIds: [ca.id] })).toBe(-14051);
     expect(await total({ payeeIds: [await idOf('payee', 'Migros')] })).toBe(-10000);
@@ -796,7 +796,7 @@ describe('split Transactions', () => {
   it("distributes a split Transaction's amount across its lines' Categories", async () => {
     const { salary, groceries, restaurants } = await splitDataset();
 
-    const report = await runWidgetQuery(t.ctx, {
+    const report = await runReportQuery(t.ctx, {
       dateRange: Q1_2025,
       rows: 'month',
       columns: 'category',
@@ -834,12 +834,12 @@ describe('split Transactions', () => {
   it('counts each line under its own Category group type, leaving Capital lines out', async () => {
     await splitDataset();
 
-    const byType = await runWidgetQuery(t.ctx, {
+    const byType = await runReportQuery(t.ctx, {
       dateRange: Q1_2025,
       rows: 'month',
       columns: 'categoryGroupType',
     });
-    const withCapital = await runWidgetQuery(t.ctx, {
+    const withCapital = await runReportQuery(t.ctx, {
       dateRange: Q1_2025,
       rows: 'month',
       columns: 'categoryGroupType',
@@ -863,14 +863,14 @@ describe('split Transactions', () => {
       (await t.ctx.db.query<{ id: string }>('SELECT id FROM tag WHERE name = $1', [name])).rows[0]!
         .id;
 
-    const report = await runWidgetQuery(t.ctx, {
+    const report = await runReportQuery(t.ctx, {
       dateRange: Q1_2025,
       rows: 'tag',
       columns: 'month',
     });
     const taggedTotal = async (name: string) =>
       (
-        await runWidgetQuery(t.ctx, {
+        await runReportQuery(t.ctx, {
           dateRange: Q1_2025,
           filters: { tagIds: [await tagId(name)] },
         })
@@ -927,13 +927,13 @@ describe('split Transactions', () => {
 
   it('drills down from a day cell to its split lines by their own Category', async () => {
     const { shopping, groceries } = await splitDataset();
-    const query: WidgetQueryInput = {
+    const query: ReportQueryInput = {
       dateRange: { kind: 'fixed', from: '2025-03-04', to: '2025-03-06' },
       rows: 'day',
       columns: 'category',
     };
 
-    const report = await runWidgetQuery(t.ctx, query);
+    const report = await runReportQuery(t.ctx, query);
     const page = await listCellTransactions(t.ctx, query, {
       row: '2025-03-05',
       column: groceries.id,
@@ -947,7 +947,7 @@ describe('split Transactions', () => {
   it('counts a split Transaction once in each cell and total its lines fall in', async () => {
     await splitDataset();
 
-    const report = await runWidgetQuery(t.ctx, {
+    const report = await runReportQuery(t.ctx, {
       dateRange: Q1_2025,
       rows: 'month',
       columns: 'category',
@@ -990,7 +990,7 @@ describe('Split lines with their own Payee', () => {
   it("puts each line under its own Payee, else its Transaction's", async () => {
     await linePayeeDataset();
 
-    const report = await runWidgetQuery(t.ctx, { dateRange: Q1_2025, rows: 'payee' });
+    const report = await runReportQuery(t.ctx, { dateRange: Q1_2025, rows: 'payee' });
 
     expect(labels(report.rows)).toEqual(['Coop', 'Employer', 'Manor', 'Migros', 'No Payee']);
     expect(report.rowTotals).toEqual([-23000, 602000, -12000, -10000, -17051]);
@@ -1000,7 +1000,7 @@ describe('Split lines with their own Payee', () => {
   it("keeps exactly the lines whose Payee matches, without the Split's other lines", async () => {
     const { coop, manor, employer } = await linePayeeDataset();
     const total = async (payeeIds: string[]) =>
-      (await runWidgetQuery(t.ctx, { dateRange: Q1_2025, filters: { payeeIds } })).total;
+      (await runReportQuery(t.ctx, { dateRange: Q1_2025, filters: { payeeIds } })).total;
 
     expect(await total([coop])).toBe(-23000);
     expect(await total([manor])).toBe(-12000);
@@ -1027,7 +1027,7 @@ describe('Split lines with their own Payee', () => {
   it('counts a split Transaction once under each Payee its lines report', async () => {
     await linePayeeDataset();
 
-    const report = await runWidgetQuery(t.ctx, {
+    const report = await runReportQuery(t.ctx, {
       dateRange: Q1_2025,
       rows: 'payee',
       measure: 'count',
@@ -1068,7 +1068,7 @@ describe('Split lines that are Transfer sides', () => {
     const { rent, link } = await aggregatedDebit();
     await link();
 
-    const report = await runWidgetQuery(t.ctx, {
+    const report = await runReportQuery(t.ctx, {
       dateRange: Q1_2025,
       rows: 'month',
       columns: 'category',

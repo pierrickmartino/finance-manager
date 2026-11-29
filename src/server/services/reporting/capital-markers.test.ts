@@ -7,14 +7,14 @@ import { createBank } from '../banks';
 import { createCategory, createCategoryGroup } from '../categories';
 import { editClassification, splitTransaction } from '../transactions';
 import { linkTransfer, transactionSide } from '../transfers';
-import { runReport, type WidgetQueryInput } from '.';
+import { runReport, type ReportQueryInput } from '.';
 
 const t = setupTestDatabase();
 
 const OVER_TIME = {
   dateRange: { kind: 'fixed', from: '2025-01-01', to: '2025-03-31' },
   rows: 'month',
-} as const satisfies WidgetQueryInput;
+} as const satisfies ReportQueryInput;
 
 /**
  * A CHF current Account at BCGE and a EUR savings Account at UBS, both open since 2024, with a
@@ -52,7 +52,7 @@ async function setUp() {
   return { bcge, ubs, francs, euros, property, groceries };
 }
 
-async function runNetWorth(query: WidgetQueryInput) {
+async function runNetWorth(query: ReportQueryInput) {
   return runReport(t.ctx, 'account_balances', query);
 }
 
@@ -126,7 +126,7 @@ describe('Capital markers on Net worth over time', () => {
     expect(report.markers).toEqual([]);
   });
 
-  it("follows the Widget's Account, Bank and Account kind filters", async () => {
+  it("follows the Card's Account, Bank and Account kind filters", async () => {
     const { francs, euros, bcge, ubs, property } = await setUp();
     const [inFrancs] = await seedTransactions(t.ctx.db, francs, [
       { bookingDate: '2025-01-10', amountMinor: -300_000 },
@@ -136,7 +136,7 @@ describe('Capital markers on Net worth over time', () => {
     ]);
     await editClassification(t.ctx, inFrancs!, { categoryId: property.id });
     await editClassification(t.ctx, inEuros!, { categoryId: property.id });
-    const markedIn = async (filters: WidgetQueryInput['filters']) =>
+    const markedIn = async (filters: ReportQueryInput['filters']) =>
       (await runNetWorth({ ...OVER_TIME, filters })).markers!.map((m) => m.transactionId);
 
     expect(await markedIn({})).toEqual([inFrancs, inEuros]);

@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   cellFromParams,
   cellToParams,
-  DEFAULT_WIDGET_QUERY,
+  DEFAULT_REPORT_QUERY,
   queryFromParams,
   queryToParams,
-} from './widget-params';
+} from './report-params';
 
 const ACCOUNT = '0b6f4c1e-3a52-4d8e-9a7e-1f2d3c4b5a60';
 const TAG = '1c7a5d2f-4b63-4e9f-8b8f-2a3e4d5c6b71';
 
-describe('Widget query URL parameters', () => {
+describe('report query URL parameters', () => {
   it('round-trips a full query through URL parameters', () => {
     const query = {
       filters: { accountIds: [ACCOUNT], tagIds: [TAG], categoryGroupTypes: ['expense' as const] },
@@ -61,7 +61,7 @@ describe('Widget query URL parameters', () => {
   });
 
   it('uses the default query when no range is given', () => {
-    expect(queryFromParams({})).toEqual(DEFAULT_WIDGET_QUERY);
+    expect(queryFromParams({})).toEqual(DEFAULT_REPORT_QUERY);
     expect(queryFromParams({ range: 'yearToDate' }).dateRange).toEqual({
       kind: 'yearToDate',
       includeCurrent: false,

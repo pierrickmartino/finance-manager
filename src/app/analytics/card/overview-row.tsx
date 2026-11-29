@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useFormatter } from '@/components/formatter-provider';
 import { BADGE_CLASS, INSIGHT_TILE_CLASS, TILE_CLASS } from '@/components/surface';
-import { readCard, type CardFlow, type MonthFlow, type WidgetCardData } from '@/lib/reporting/card';
+import { readCard, type CardFlow, type MonthFlow, type CardData } from '@/lib/reporting/card';
 import { plural } from '@/lib/reporting/drill-summary';
 import type { TimeAxis } from '@/server/services/reporting/query';
 import { barLabel, spendingBars, spendingInsight } from '@/lib/reporting/overview';
@@ -17,8 +17,8 @@ import type { RecentTransactionRow } from './recent-transaction-row';
 
 type Money = (minor: number) => string;
 
-/** The income and expense of the first card whose Widget holds both (the cards' own reading). */
-function overviewFlow(cards: WidgetCardData[], money: Money): CardFlow | null {
+/** The income and expense of the first card whose Card holds both (the cards' own reading). */
+function overviewFlow(cards: CardData[], money: Money): CardFlow | null {
   for (const card of cards) {
     const { flow } = readCard(card, money);
     if (flow) return flow;
@@ -26,7 +26,7 @@ function overviewFlow(cards: WidgetCardData[], money: Money): CardFlow | null {
   return null;
 }
 
-/** What a card's figures leave out for want of an FX rate, when anything: as a Widget's card says. */
+/** What a card's figures leave out for want of an FX rate, when anything: as a Card says. */
 function Unconverted({ count, of, className }: { count: number; of: string; className: string }) {
   if (count <= 0) return null;
   return <p className={`text-sm ${className}`}>{plural(count, of)} left out: no FX rate yet.</p>;
@@ -34,7 +34,7 @@ function Unconverted({ count, of, className }: { count: number; of: string; clas
 
 interface SpendingChartProps {
   months: MonthFlow[];
-  /** The period of the Widget's rows, which the caption names. */
+  /** The period of the Card's rows, which the caption names. */
   period: TimeAxis;
   money: Money;
 }
@@ -103,7 +103,7 @@ export function InsightCard({
   cards,
   unconvertedCount = 0,
 }: {
-  cards: WidgetCardData[];
+  cards: CardData[];
   /** Transactions left out of its figures for want of an FX rate. */
   unconvertedCount?: number;
 }) {
@@ -152,8 +152,7 @@ interface RecentTransactionsCardProps {
 
 /**
  * Recent transactions: the latest Transactions, newest first, each a row with its name, Category,
- * how long ago it was booked and its signed amount, opening its page. The same card on Analytics
- * and the Dashboard Story.
+ * how long ago it was booked and its signed amount, opening its page.
  */
 export function RecentTransactionsCard({ recent }: RecentTransactionsCardProps) {
   return (

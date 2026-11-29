@@ -18,7 +18,7 @@ import { listCapitalMarkers, type CapitalMarker } from './capital-markers';
 import type { ReportTable } from './engine';
 import { axisHeaders, type ReportHeader } from './headers';
 import { periodSpan, resolveRange, type ResolvedRange } from './periods';
-import { isTimeAxis, type ReportFilters, type TimeAxis, type WidgetQuery } from './query';
+import { isTimeAxis, type ReportFilters, type TimeAxis, type ReportQuery } from './query';
 
 /** The single column of the Account balances table. */
 export const BALANCE_COLUMN: ReportHeader = {
@@ -28,7 +28,7 @@ export const BALANCE_COLUMN: ReportHeader = {
 };
 
 /**
- * Whether an Account counts under a balances Widget's filters: its Account, Bank and account
+ * Whether an Account counts under a balances Card's filters: its Account, Bank and account
  * kind filters, each letting everything through when empty. Classification filters (Category,
  * Payee, Tag, group type, Currency) mean nothing for a balance and are ignored.
  */
@@ -49,14 +49,14 @@ function isShown(balance: AccountBalance): boolean {
 
 /**
  * The Account balances in CHF: with no time axis, on a date (default today), one row per
- * Account (key = Account id) and one column, shaped like a Widget query's result so every
+ * Account (key = Account id) and one column, shaped like a report query's result so every
  * visualisation can show it. With a month, quarter or year axis, Net worth over time
  * (`runNetWorth`). Accounts with no FX rate yet are left out of the totals and counted in
  * `unconvertedCount`.
  */
 export async function runAccountBalances(
   ctx: ServiceContext,
-  query: WidgetQuery,
+  query: ReportQuery,
   options: { date?: string } = {},
 ): Promise<ReportTable> {
   if (isTimeAxis(query.rows)) return runNetWorth(ctx, query, query.rows);
@@ -172,7 +172,7 @@ function kindCells(
 
 /** What a Net worth table is built from. */
 interface NetWorthParts {
-  query: WidgetQuery;
+  query: ReportQuery;
   axis: TimeAxis;
   resolved: ResolvedRange;
   rows: ReportHeader[];
@@ -224,7 +224,7 @@ function netWorthTable({
  */
 async function runNetWorth(
   ctx: ServiceContext,
-  query: WidgetQuery,
+  query: ReportQuery,
   axis: TimeAxis,
 ): Promise<ReportTable> {
   const today = swissToday();
@@ -262,7 +262,7 @@ export interface NetWorthPoint extends ReportHeader {
 }
 
 /**
- * Net worth at each of `points` (oldest first) on every Account, valued as a Net worth Widget's
+ * Net worth at each of `points` (oldest first) on every Account, valued as a Net worth Card's
  * points are (ADR-0014), by `axis`: the trend of a fixed stretch whose points the caller dates,
  * as Analytics' Period does (ADR-0016). With no Account, no points at all.
  */
@@ -273,7 +273,7 @@ export async function runNetWorthPoints(
 ): Promise<ReportTable> {
   const first = points[0]?.date ?? swissToday();
   const last = points.at(-1)?.date ?? first;
-  const query: WidgetQuery = {
+  const query: ReportQuery = {
     ...netWorthTrendQuery({ unit: axis, count: 0 }),
     dateRange: { kind: 'fixed', from: first, to: last },
   };
@@ -295,7 +295,7 @@ export interface NetWorthTrendSpan {
  * A Net worth trend's query: every Account, no filters, by `unit`: the running period at
  * today, so its latest point is net worth today, and the `count` complete periods before it.
  */
-function netWorthTrendQuery({ unit, count }: NetWorthTrendSpan): WidgetQuery {
+function netWorthTrendQuery({ unit, count }: NetWorthTrendSpan): ReportQuery {
   return {
     dateRange: { kind: 'last', count, unit, includeCurrent: true },
     rows: unit,
@@ -314,12 +314,12 @@ function netWorthTrendQuery({ unit, count }: NetWorthTrendSpan): WidgetQuery {
 const HEADLINE_SPAN: NetWorthTrendSpan = { unit: 'month', count: 24 };
 
 /** The query of the overview headline's Net worth trend. */
-export const NET_WORTH_TREND_QUERY: WidgetQuery = netWorthTrendQuery(HEADLINE_SPAN);
+export const NET_WORTH_TREND_QUERY: ReportQuery = netWorthTrendQuery(HEADLINE_SPAN);
 
 /**
- * A Net worth trend: Net worth over time on every Account, valued as a Net worth Widget's
- * points are (ADR-0014), whatever any Widget's filters. By default the overview headline's
- * (GLOSSARY: Dashboard Story); Analytics reads one per grain of its Span.
+ * A Net worth trend: Net worth over time on every Account, valued as a Net worth Card's
+ * points are (ADR-0014), whatever any Card's filters. By default the overview headline's
+ * (GLOSSARY: Analytics); Analytics reads one per grain of its Span.
  */
 export function runNetWorthTrend(
   ctx: ServiceContext,

@@ -9,7 +9,7 @@ import {
   drillHeadline,
   plural,
 } from '@/lib/reporting/drill-summary';
-import { cellFromParams, queryFromParams, type UrlParams } from '@/lib/reporting/widget-params';
+import { cellFromParams, queryFromParams, type UrlParams } from '@/lib/reporting/report-params';
 import { getServiceContext } from '@/server/app-context';
 import type { Formatter } from '@/lib/format';
 import { getFormatter } from '@/server/formatter';
@@ -28,7 +28,7 @@ import {
   type CellTransactionPage,
   type ReportHeader,
   type ReportTable,
-  type WidgetQueryInput,
+  type ReportQueryInput,
 } from '@/server/services/reporting';
 import { loadFilterLists, loadReport, type FilterLists } from './load';
 import { BackTo, DrillTable, type DrillTableColumn } from './drill-table';
@@ -39,7 +39,7 @@ export const metadata: Metadata = { title: 'Drill-down · Finance Manager' };
 type Chf = (minor: number) => string;
 
 async function loadCell(
-  query: WidgetQueryInput,
+  query: ReportQueryInput,
   cell: CellRef,
 ): Promise<{ page: CellTransactionPage | null; error: string | null }> {
   try {

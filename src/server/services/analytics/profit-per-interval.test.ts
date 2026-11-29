@@ -95,7 +95,7 @@ describe('Profit per interval', () => {
       ...['Oct 2024', 'Nov 2024', 'Dec 2024', 'Jan 2025', 'Feb 2025', 'Mar 2025'],
     ]);
     // March 2024 is cut short at the Period's start and the current month is still running: both
-    // drawn as the Dashboard draws a partial interval.
+    // drawn as Analytics draws a partial interval.
     expect(data.columns.map((column) => column.isPartial)).toEqual([
       true,
       ...Array<boolean>(11).fill(false),
@@ -203,7 +203,7 @@ describe('Profit per interval', () => {
     expect(data.rows.map((row) => row.key)).toContain('unclassified');
   });
 
-  it('leads with its largest row, as a Dashboard heatmap does', async () => {
+  it('leads with its largest row, as a heatmap Card does', async () => {
     fixToday('2025-03-20');
     await dataset();
 

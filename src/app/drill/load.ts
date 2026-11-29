@@ -5,9 +5,9 @@ import { listCategoryGroups, type CategoryGroup } from '@/server/services/catego
 import { ServiceError } from '@/server/services/errors';
 import { listPayees, type Payee } from '@/server/services/payees';
 import {
-  runWidgetQuery,
+  runReportQuery,
   type ReportTable,
-  type WidgetQueryInput,
+  type ReportQueryInput,
 } from '@/server/services/reporting';
 import { listTags, type Tag } from '@/server/services/tags';
 
@@ -21,10 +21,10 @@ export interface FilterLists {
 
 /** Runs the query behind a Drill-down, turning an invalid query into a message for the page. */
 export async function loadReport(
-  query: WidgetQueryInput,
+  query: ReportQueryInput,
 ): Promise<{ report: ReportTable | null; error: string | null }> {
   try {
-    return { report: await runWidgetQuery(await getServiceContext(), query), error: null };
+    return { report: await runReportQuery(await getServiceContext(), query), error: null };
   } catch (error: unknown) {
     if (error instanceof ServiceError) return { report: null, error: error.message };
     throw error;

@@ -34,7 +34,7 @@ import {
 } from './support/analytics';
 
 /**
- * Analytics (spec #170, #204): the Period control, and each section drawn as the Dashboard's own
+ * Analytics (spec #170, #204): the Period control, and each section drawn as its own
  * card: Spending Insights, Recent transactions, Income vs. expense, Account balances in CHF, Spending by Category, Income and expense per
  * interval, Net cash flow, and the Profit per interval and Categories per
  * interval heatmaps.

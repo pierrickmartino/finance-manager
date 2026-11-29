@@ -18,7 +18,7 @@ export interface RecentTransactionRow {
 }
 
 /**
- * A Transaction as a row of Recent transactions, on Analytics and the Dashboard Story alike. How
+ * A Transaction as a row of Recent transactions, on Analytics. How
  * long ago it was booked counts from `today` (the Swiss date, worked out on the server), so the
  * page reads the same on the server and in the browser.
  */

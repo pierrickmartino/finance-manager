@@ -4,9 +4,9 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { FieldError } from '@/components/form';
 import { useFormatter } from '@/components/formatter-provider';
-import { WIDGET_CARD_CLASS } from '@/components/surface';
+import { CARD_TILE_CLASS } from '@/components/surface';
 import { TitleRow } from '@/components/title-row';
-import { isFlowPeakFact, readCard, type CardMark, type WidgetCardData } from '@/lib/reporting/card';
+import { isFlowPeakFact, readCard, type CardMark, type CardData } from '@/lib/reporting/card';
 import { FigureLink } from './figure-link';
 import { CARD_LEAD_SIZE_CLASS } from './card-layout';
 import { FlowAreas, FlowSwatches } from './flow-areas';
@@ -67,11 +67,9 @@ function CardBody({
   }
 }
 
-interface WidgetCardProps {
-  card: WidgetCardData;
+interface ChartCardProps {
+  card: CardData;
   className?: string;
-  /** Edit mode's actions on this Widget, at the top of its card. */
-  toolbar?: ReactNode;
   /** Drawn beside the card's title: an Analytics Card's Period mark and dropdown. */
   titleAside?: ReactNode;
   /**
@@ -92,18 +90,17 @@ interface WidgetCardProps {
 }
 
 /**
- * One Widget as a card of the Dashboard's grid: its name, a sentence saying what its chart
- * shows, the chart, and the facts behind it (GLOSSARY: Dashboard Story).
+ * One Card of Analytics: its name, a sentence saying what its chart shows, the chart, and the
+ * facts behind it (GLOSSARY: Card).
  */
-export function WidgetCard({
+export function ChartCard({
   card,
   className = '',
-  toolbar,
   titleAside,
   isCompact = false,
   isRingLarge = false,
   hasValueAxis = false,
-}: WidgetCardProps) {
+}: ChartCardProps) {
   const fmt = useFormatter();
   const money: Money = (minor) => fmt.amount(minor, { currency: 'CHF', isWhole: true });
   const reading = readCard(card, money);
@@ -116,9 +113,8 @@ export function WidgetCard({
   return (
     <section
       aria-labelledby={`card-${card.id}`}
-      className={`${WIDGET_CARD_CLASS} flex flex-col gap-4 ${className}`}
+      className={`${CARD_TILE_CLASS} flex flex-col gap-4 ${className}`}
     >
-      {toolbar}
       <div>
         <TitleRow aside={titleAside}>
           <h2 id={`card-${card.id}`} className="font-medium">

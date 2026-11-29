@@ -18,7 +18,7 @@ import {
 } from '@/lib/reporting/heatmap';
 
 /**
- * A table Widget's card (docs/design-system.md, "Charts"): rows × columns as cells shaded in six
+ * A table Card (docs/design-system.md, "Charts"): rows × columns as cells shaded in six
  * steps of `HEAT_HUE`, each a link to its Transactions. Rows that form a tree (Analytics'
  * Categories per period) are drawn as one: a heading per type, each group a band of plain
  * subtotals, its Categories indented beneath it and shaded within their type.

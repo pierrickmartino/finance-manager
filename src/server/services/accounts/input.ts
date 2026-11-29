@@ -8,7 +8,7 @@ export function isAccountKind(value: unknown): value is AccountKind {
 }
 
 /**
- * The account kind filter of the Accounts page and the balances Widget: whether an Account of
+ * The account kind filter of the Accounts page and the balances Card: whether an Account of
  * `kind` passes it. No kinds (null or empty) lets every kind through.
  */
 export function matchesKinds(
