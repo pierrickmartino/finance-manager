@@ -561,20 +561,19 @@ test('Net cash flow has a bar per interval, the current one to date, each openin
   // At most one bar per interval: the Period's 5 years.
   expect(await flow.getByRole('link', { name: /^\d{4}( to date)?: / }).count()).toBe(5);
 
-  // On a wide screen it sits beside Profit per interval, on the right.
+  // On a wide screen it sits between Account balances and Recent transactions.
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/analytics');
-  // Both stream in after the page: measure them once drawn.
-  const profit = region(page, 'Profit per interval');
+  // All three stream in after the page: measure them once drawn.
   await expect(running(CURRENT_MONTH)).toBeVisible();
-  await expect(heatmap(page, 'Profit per interval')).toBeVisible();
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   const flowBox = (await flow.boundingBox())!;
-  const profitBox = (await profit.boundingBox())!;
-  expect(flowBox.y).toBe(profitBox.y);
-  expect(profitBox.x + profitBox.width).toBeLessThan(flowBox.x);
-  // Under the row of Account balances, Spending by Category and Recent transactions.
+  const balancesBox = (await region(page, 'Account balances in CHF').boundingBox())!;
   const recentBox = (await region(page, 'Recent transactions').boundingBox())!;
-  expect(recentBox.y + recentBox.height).toBeLessThan(flowBox.y);
+  expect(flowBox.y).toBe(balancesBox.y);
+  expect(flowBox.y).toBe(recentBox.y);
+  expect(balancesBox.x + balancesBox.width).toBeLessThan(flowBox.x);
+  expect(flowBox.x + flowBox.width).toBeLessThan(recentBox.x);
 
   await running(CURRENT_MONTH).click();
   await expect(page).toHaveURL(/\/widgets\/drill\?.*origin=analytics/);
@@ -644,7 +643,7 @@ async function seedFirstDayExpense(suffix: number): Promise<void> {
   });
 }
 
-test('Income and expense per interval sits beside Spending Insights, a bar pair per interval, the partial ones hatched, each bar opening its Drill-down', async ({
+test('Income and expense per interval sits beside Spending by Category, a bar pair per interval, the partial ones hatched, each bar opening its Drill-down', async ({
   page,
 }) => {
   const suffix = Date.now();
@@ -680,13 +679,13 @@ test('Income and expense per interval sits beside Spending Insights, a bar pair 
     ROLLING_MONTHS === 13 ? 1 : 0,
   );
 
-  // Just after Spending Insights, on its right in the same row.
-  const insights = section(page, 'Spending Insights');
-  await expect(insights).not.toHaveAttribute('aria-busy', 'true');
+  // Just after Spending by Category, on its right in the same row.
+  const spending = region(page, 'Spending by Category');
+  await expect(spending.getByTestId('card-lead')).toBeVisible();
   const cardBox = (await card.boundingBox())!;
-  const insightsBox = (await insights.boundingBox())!;
-  expect(cardBox.y).toBe(insightsBox.y);
-  expect(insightsBox.x + insightsBox.width).toBeLessThan(cardBox.x);
+  const spendingBox = (await spending.boundingBox())!;
+  expect(cardBox.y).toBe(spendingBox.y);
+  expect(spendingBox.x + spendingBox.width).toBeLessThan(cardBox.x);
 
   await running.click();
   await expect(page).toHaveURL(/\/widgets\/drill\?.*origin=analytics/);
@@ -830,9 +829,9 @@ function section(page: Page, name: string): Locator {
 /** Analytics' rows of cards under Key figures, top to bottom, each left to right. */
 const ANALYTICS_ROWS = [
   ['Income vs. expense', 'Profit and loss'],
-  ['Spending Insights', 'Income and expense per interval'],
-  ['Account balances in CHF', 'Spending by Category', 'Recent transactions'],
-  ['Profit per interval', 'Net cash flow'],
+  ['Spending by Category', 'Income and expense per interval'],
+  ['Account balances in CHF', 'Net cash flow', 'Recent transactions'],
+  ['Profit per interval', 'Spending Insights'],
   ['Categories per interval'],
 ];
 
@@ -958,7 +957,7 @@ test('on a wide screen the third-width sections draw their lead a size down, fro
   // Measured once every section has streamed in: a placeholder draws a lead of its own.
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   // About 355px inside at 1280, under the Card's lead threshold (28rem): the smaller size.
-  for (const name of ['Account balances in CHF', 'Spending by Category']) {
+  for (const name of ['Account balances in CHF', 'Net cash flow']) {
     await expect(region(page, name).getByTestId('card-lead')).toBeVisible();
     expect(await leadFontSize(region(page, name))).toBe('20px');
   }
