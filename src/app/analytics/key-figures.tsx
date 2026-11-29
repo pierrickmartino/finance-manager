@@ -60,7 +60,9 @@ function FigureTile({ figure, fmt }: FigureTileProps) {
           >
             {fmt.amount(figure.value, { currency: BASE_CURRENCY, isWhole: true })}
           </Link>
-          {figure.change && <ChangeLine change={figure.change} fmt={fmt} isPercentOnly />}
+          {figure.change && (
+            <ChangeLine change={figure.change} fmt={fmt} isPercentOnly isLabelHidden />
+          )}
         </>
       )}
       {!figure.isEmpty && <FigureSparklineMark points={figure.sparkline} />}
