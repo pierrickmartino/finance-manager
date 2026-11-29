@@ -4,13 +4,23 @@ import Link from 'next/link';
 import { useId, useState } from 'react';
 import type { ChartSource } from '@/lib/reporting/chart-data';
 import { ringArcPath, ringSlices, type RingSlice } from '@/lib/reporting/ring';
-import { RING, RING_LAYOUT_CLASS, RING_LIST_CLASS } from './card-layout';
+import {
+  RING,
+  RING_LARGE_CLASS,
+  RING_LAYOUT_CLASS,
+  RING_LIST_CLASS,
+  RING_SIZE_CLASS,
+} from './card-layout';
 
 /**
  * A Donut Widget's mark on its card (docs/design-system.md, "Charts"): a ring of its parts in
  * the ramp (sky blue through violet), the total in the hole, and below or beside it (by the
  * Card's width) a list of every part with its amount and share. Pointing at a slice or a row,
  * or focusing a row, shows that part in the hole.
+ *
+ * A large ring (Analytics' Spending by Category) takes half the Card's width beside its list,
+ * and its list names each part by its own name alone ("Car", not "Transport › Car") and its
+ * share, without the amount; the full name stays the row's accessible name and tooltip.
  */
 
 /** Radians left between neighbouring slices. */
@@ -41,6 +51,11 @@ function percent(share: number): string {
 
 type Money = (minor: number) => string;
 
+/** A part's own name: the last step of "Group › Category". */
+function ownName(label: string): string {
+  return label.split(' › ').at(-1) ?? label;
+}
+
 interface SliceMarkProps {
   slice: RingSlice;
   isDimmed: boolean;
@@ -68,7 +83,14 @@ function SliceMark({ slice, isDimmed, onPoint }: SliceMarkProps) {
   );
 }
 
-export function DonutRing({ data, money }: { data: ChartSource; money: Money }) {
+interface DonutRingProps {
+  data: ChartSource;
+  money: Money;
+  /** Half the Card's width, its list by own names and shares alone. */
+  isLarge?: boolean;
+}
+
+export function DonutRing({ data, money, isLarge = false }: DonutRingProps) {
   const [active, setActive] = useState<number | null>(null);
   const holeId = useId();
   const slices = ringSlices(data);
@@ -80,8 +102,7 @@ export function DonutRing({ data, money }: { data: ChartSource; money: Money }) 
     <figure className={RING_LAYOUT_CLASS}>
       <div
         data-testid="ring"
-        className="relative mx-auto shrink-0"
-        style={{ width: RING.size, height: RING.size }}
+        className={`relative mx-auto shrink-0 ${isLarge ? RING_LARGE_CLASS : RING_SIZE_CLASS}`}
       >
         <svg viewBox={`0 0 ${RING.size} ${RING.size}`} className="h-full w-full" aria-hidden>
           {/* The hole: a whole-ring circle would otherwise fill it. */}
@@ -103,8 +124,12 @@ export function DonutRing({ data, money }: { data: ChartSource; money: Money }) 
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
           {shown ? (
             <span className="flex flex-col items-center" aria-hidden>
-              <span className="max-w-24 truncate text-xs text-muted">{shown.label}</span>
-              <span className="font-display text-lg tracking-tight tabular-nums">
+              <span className="max-w-24 truncate text-xs text-muted">
+                {isLarge ? ownName(shown.label) : shown.label}
+              </span>
+              <span
+                className={`font-display tracking-tight tabular-nums ${isLarge ? 'text-2xl' : 'text-lg'}`}
+              >
                 {money(shown.value)}
               </span>
               <span className="text-xs text-muted">{percent(shown.share)}</span>
@@ -116,7 +141,9 @@ export function DonutRing({ data, money }: { data: ChartSource; money: Money }) 
               className="pointer-events-auto flex flex-col items-center rounded-md px-2 hover:underline"
             >
               <span className="text-xs text-muted">Total</span>
-              <span className="font-display text-lg tracking-tight tabular-nums">
+              <span
+                className={`font-display tracking-tight tabular-nums ${isLarge ? 'text-2xl' : 'text-lg'}`}
+              >
                 {money(data.total ?? 0)}
               </span>
             </Link>
@@ -130,7 +157,13 @@ export function DonutRing({ data, money }: { data: ChartSource; money: Money }) 
             onMouseEnter={() => point(i)(true)}
             onMouseLeave={() => point(i)(false)}
           >
-            <LegendRow slice={slice} money={money} isActive={active === i} onFocus={point(i)} />
+            <LegendRow
+              slice={slice}
+              money={money}
+              isActive={active === i}
+              isPlain={isLarge}
+              onFocus={point(i)}
+            />
           </li>
         ))}
       </ul>
@@ -142,21 +175,29 @@ interface LegendRowProps {
   slice: RingSlice;
   money: Money;
   isActive: boolean;
+  /** Its own name and share alone, the full name as its accessible name and tooltip. */
+  isPlain: boolean;
   onFocus: (isFocused: boolean) => void;
 }
 
-/** A part's swatch, name, signed amount and share; a link to its Transactions when it has one. */
-function LegendRow({ slice, money, isActive, onFocus }: LegendRowProps) {
+/**
+ * A part's swatch, name, signed amount and share (or, plain, its own name and share); a link to
+ * its Transactions when it has one.
+ */
+function LegendRow({ slice, money, isActive, isPlain, onFocus }: LegendRowProps) {
+  const fullName = isPlain ? `${slice.label}, ${percent(slice.share)}` : undefined;
   const row = (
     <span
-      className={`grid grid-cols-[auto_1fr_auto_auto] items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${isActive ? 'bg-sunken' : ''}`}
+      title={isPlain ? slice.label : undefined}
+      aria-label={slice.href ? undefined : fullName}
+      className={`grid ${isPlain ? 'grid-cols-[auto_1fr_auto]' : 'grid-cols-[auto_1fr_auto_auto]'} items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${isActive ? 'bg-sunken' : ''}`}
     >
       {/* An SVG dot, so it takes the slice's own fill class (some are translucent ramp steps). */}
       <svg viewBox="0 0 10 10" className="h-2.5 w-2.5" aria-hidden>
         <circle cx={5} cy={5} r={5} className={fill(slice)} />
       </svg>
-      <span className="truncate">{slice.label}</span>
-      <span className="text-muted tabular-nums">{money(slice.value)}</span>
+      <span className="truncate">{isPlain ? ownName(slice.label) : slice.label}</span>
+      {!isPlain && <span className="text-muted tabular-nums">{money(slice.value)}</span>}
       <span className="w-9 text-right tabular-nums">{percent(slice.share)}</span>
     </span>
   );
@@ -165,6 +206,7 @@ function LegendRow({ slice, money, isActive, onFocus }: LegendRowProps) {
     <Link
       href={slice.href}
       className="block"
+      aria-label={fullName}
       onFocus={() => onFocus(true)}
       onBlur={() => onFocus(false)}
     >

@@ -67,6 +67,8 @@ export async function CardSection({ card, section, empty, className = '' }: Card
       titleAside={titleAside}
       // Income vs. expense reads from its chart alone: no facts, its legend under the Period.
       isCompact={section === 'income-vs-expense'}
+      // Spending by Category's ring: half the Card, its Categories by name and share alone.
+      isRingLarge={section === 'spending-by-category'}
     />
   );
 }
