@@ -43,7 +43,7 @@ const INCOME_VS_EXPENSE_FRAME = cardFrame(INCOME_VS_EXPENSE_WIDGET);
 
 /**
  * A row of sections: side by side on wide screens, one after the other below. Each takes one
- * grid row: the Dashboard's insight and recent activity cards span two there, which would leave
+ * grid row: the Dashboard's insight and Recent transactions cards span two there, which would leave
  * an empty row here.
  */
 const ROW_CLASS = 'grid min-w-0 grid-cols-1 gap-5 lg:*:row-span-1';

@@ -25,11 +25,11 @@ import {
   spendingInsight,
   type FlowSummary,
 } from '@/lib/reporting/overview';
-import { relativeDay, spotlight } from '@/lib/reporting/recent-activity';
+import { RECENT_TRANSACTIONS, relativeDay } from '@/lib/reporting/recent-activity';
 import { FigureLink } from '../figure-link';
 import { ChangeChips, NetWorthSparkline, type ChangeChip } from './headline-trend';
 
-/** A recent Transaction, as the Dashboard's activity card lists it. */
+/** A Transaction as Recent transactions lists it. */
 export interface RecentActivity {
   id: string;
   name: string;
@@ -170,7 +170,7 @@ interface NetWorthCardProps {
 /**
  * The opening number (net worth, else the first Widget's total), beside net worth a sparkline of
  * its last 24 months and under it its change over 1M, 1Y and 2Y, and, from an income-vs-expense
- * Widget, what came in, went out and the Profit over its periods. With that breakdown it stands as tall as Recent activity (both span the overview
+ * Widget, what came in, went out and the Profit over its periods. With that breakdown it stands as tall as Recent transactions (both span the overview
  * row's two rows from `lg` up).
  */
 export function NetWorthCard({
@@ -291,7 +291,7 @@ function SpendingChart({ months, period, money }: SpendingChartProps) {
 
 /**
  * How the latest full month compares, on a deep step of the ramp: one sentence, then each full month's
- * spending against the average. As tall as Recent activity (both span the overview row's two
+ * spending against the average. As tall as Recent transactions (both span the overview row's two
  * rows from `lg` up).
  */
 export function InsightCard({
@@ -341,23 +341,16 @@ export function InsightCard({
 }
 
 /**
- * The latest Transactions, newest first: the largest of them in the spotlight, on a deep step
- * of the ramp, then the rest on a timeline with their Category and how long ago they were booked.
- * Each opens its page.
+ * Recent transactions: the latest Transactions, newest first, each a row with its name, Category,
+ * how long ago it was booked and its signed amount, opening its page. The same card on Analytics
+ * and the Dashboard Story.
  */
-export function RecentActivityCard({
-  recent,
-  title = 'Recent activity',
-}: {
-  recent: RecentActivity[];
-  /** The card's name: Analytics calls it Recent transactions. */
-  title?: string;
-}) {
+export function RecentActivityCard({ recent }: { recent: RecentActivity[] }) {
   return (
     <section aria-labelledby="overview-recent" className={`${TILE_CLASS} lg:row-span-2`}>
       <div className="flex items-center justify-between">
         <h2 id="overview-recent" className="font-medium">
-          {title}
+          {RECENT_TRANSACTIONS}
         </h2>
         <Link href="/transactions" className="text-sm text-muted hover:text-ink">
           View all
@@ -368,64 +361,37 @@ export function RecentActivityCard({
   );
 }
 
-/**
- * The body of Recent activity: the spotlight and the timeline, or a line saying there are no
- * Transactions yet.
- */
+/** The body of Recent transactions: a row per Transaction, or a line saying there are none yet. */
 function RecentActivityList({ recent }: { recent: RecentActivity[] }) {
   const fmt = useFormatter();
-  const lit = spotlight(recent);
-  const signed = (transaction: RecentActivity) =>
-    `${transaction.amountMinor > 0 ? '+' : ''}${fmt.amount(transaction.amountMinor, { currency: transaction.currency })}`;
-  const when = (transaction: RecentActivity) =>
-    relativeDay(transaction.daysAgo) ?? fmt.date(transaction.bookingDate);
-  return !lit ? (
-    <p className="mt-3 text-sm text-muted">No Transactions yet.</p>
-  ) : (
-    <>
-      <Link
-        href={`/transactions/${lit.spotlit.id}`}
-        className="mt-3 block rounded-2xl bg-spotlight p-4 text-on-ramp hover:bg-spotlight-strong"
-      >
-        <span className="block text-xs text-on-ramp/75">Largest lately · {when(lit.spotlit)}</span>
-        <span className="mt-1 block font-display text-3xl tracking-tight tabular-nums">
-          {signed(lit.spotlit)}
-        </span>
-        <span className="mt-1 block truncate text-sm text-on-ramp/85">
-          {lit.spotlit.name} · {lit.spotlit.category}
-        </span>
-      </Link>
-      {lit.rest.length > 0 && (
-        <ol aria-label="Other recent Transactions" className="mt-4 ml-1.5 border-l border-rule">
-          {lit.rest.map((transaction) => (
-            <li key={transaction.id} className="relative pb-3 pl-4 last:pb-0">
+  if (recent.length === 0) return <p className="mt-3 text-sm text-muted">No Transactions yet.</p>;
+  return (
+    <ol aria-label="Recent Transactions, newest first" className="mt-3 flex flex-col gap-1">
+      {recent.map((transaction) => (
+        <li key={transaction.id}>
+          <Link
+            href={`/transactions/${transaction.id}`}
+            className="-mx-2 block rounded-lg px-2 py-1.5 hover:bg-sunken"
+          >
+            <span className="flex items-baseline gap-3">
+              <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                {transaction.name}
+              </span>
               <span
-                aria-hidden
-                className="absolute top-2 -left-[5px] h-2.5 w-2.5 rounded-full border-2 border-surface bg-ramp-3"
-              />
-              <Link
-                href={`/transactions/${transaction.id}`}
-                className="-mx-2 block rounded-lg px-2 py-1 hover:bg-sunken"
+                className={`text-sm whitespace-nowrap tabular-nums ${transaction.amountMinor > 0 ? 'text-positive' : 'text-negative'}`}
               >
-                <span className="flex items-baseline gap-3">
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                    {transaction.name}
-                  </span>
-                  <span
-                    className={`text-sm whitespace-nowrap tabular-nums ${transaction.amountMinor > 0 ? 'text-positive' : 'text-negative'}`}
-                  >
-                    {signed(transaction)}
-                  </span>
-                </span>
-                <span className="mt-1 flex min-w-0 items-center gap-2 text-xs text-muted">
-                  <span className={`${BADGE_CLASS.neutral} truncate`}>{transaction.category}</span>
-                  <span className="whitespace-nowrap">{when(transaction)}</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ol>
-      )}
-    </>
+                {`${transaction.amountMinor > 0 ? '+' : ''}${fmt.amount(transaction.amountMinor, { currency: transaction.currency })}`}
+              </span>
+            </span>
+            <span className="mt-1 flex min-w-0 items-center gap-2 text-xs text-muted">
+              <span className={`${BADGE_CLASS.neutral} truncate`}>{transaction.category}</span>
+              <span className="whitespace-nowrap">
+                {relativeDay(transaction.daysAgo) ?? fmt.date(transaction.bookingDate)}
+              </span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ol>
   );
 }

@@ -137,11 +137,11 @@ export async function findDashboard(
   }
 }
 
-/** How many Transactions the Dashboard's recent activity lists. */
+/** How many Transactions Recent transactions lists on the Dashboard. */
 const RECENT_ACTIVITY_COUNT = 6;
 
 /**
- * The latest Transactions, newest first, as the Dashboard's recent activity card lists them.
+ * The latest Transactions, newest first, as the Dashboard's Recent transactions card lists them.
  * How long ago each was booked is counted here, from the Swiss date, so the page reads the same
  * on the server and in the browser.
  */

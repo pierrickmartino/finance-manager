@@ -6,7 +6,7 @@ import {
 } from '../dashboards/(dashboard)/[id]/overview/overview-row';
 import { categoryText, transactionName } from '../transactions/transaction-display';
 
-export const RECENT_TRANSACTIONS = 'Recent transactions';
+export { RECENT_TRANSACTIONS } from '@/lib/reporting/recent-activity';
 
 interface RecentTransactionsSectionProps {
   recent: Promise<RecentTransactions>;
@@ -15,8 +15,8 @@ interface RecentTransactionsSectionProps {
 }
 
 /**
- * Analytics' Recent transactions, once they arrive, drawn as the Dashboard's recent activity
- * card: the largest in the spotlight, the rest on a timeline, each opening its Transaction.
+ * Analytics' Recent transactions, once they arrive, drawn as the same card as the Dashboard
+ * Story's: a row per Transaction, newest first, each opening its Transaction.
  */
 export async function RecentTransactionsSection({ recent, today }: RecentTransactionsSectionProps) {
   const activity: RecentActivity[] = (await recent).map((transaction) => ({
@@ -28,5 +28,5 @@ export async function RecentTransactionsSection({ recent, today }: RecentTransac
     amountMinor: transaction.amountMinor,
     currency: transaction.currency,
   }));
-  return <RecentActivityCard recent={activity} title={RECENT_TRANSACTIONS} />;
+  return <RecentActivityCard recent={activity} />;
 }

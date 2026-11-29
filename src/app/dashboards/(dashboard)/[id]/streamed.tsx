@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { rowsHeight } from '@/lib/reporting/board';
 import { cardFrame } from '@/lib/reporting/card';
+import { RECENT_TRANSACTIONS } from '@/lib/reporting/recent-activity';
 import type { ChartSource } from '@/lib/reporting/chart-data';
 import type { Widget } from '@/server/services/reporting';
 import { CardErrorBoundary } from './overview/card-error-boundary';
@@ -94,7 +95,7 @@ async function StreamedRecent({ recent }: { recent: Promise<RecentActivity[]> })
 
 /**
  * The overview row's cards. The net worth and insight cards are worked out from every card
- * (and the headline's Net worth trend), so they wait for all of them; recent activity has a
+ * (and the headline's Net worth trend), so they wait for all of them; Recent transactions has a
  * query of its own and arrives on its own.
  */
 export function StreamedOverview({
@@ -118,7 +119,9 @@ export function StreamedOverview({
       >
         <StreamedNetWorthAndInsight cards={cards} trend={trend} />
       </Suspense>
-      <Suspense fallback={<TilePlaceholder label="Recent activity" className="lg:row-span-2" />}>
+      <Suspense
+        fallback={<TilePlaceholder label={RECENT_TRANSACTIONS} className="lg:row-span-2" />}
+      >
         <StreamedRecent recent={recent} />
       </Suspense>
     </>
