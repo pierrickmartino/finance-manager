@@ -17,6 +17,7 @@ import {
   stepWithKey,
   widgetCard,
 } from './support/dashboards';
+import { expectDirections, seedDirections } from './support/recent-transactions';
 import { withServices } from './support/services';
 import { viewTransitionMotionDuring } from './support/view-transitions';
 
@@ -44,7 +45,7 @@ async function createDashboard(page: Page, name: string): Promise<void> {
 test('the starter Dashboard shows an overview row, then a card per Widget', async ({ page }) => {
   await openHomeDashboard(page);
 
-  await expect(page.getByRole('heading', { name: 'Recent activity', level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Recent transactions', level: 2 })).toBeVisible();
   for (const name of [
     'Income vs. expense',
     'Net cash flow',
@@ -53,6 +54,15 @@ test('the starter Dashboard shows an overview row, then a card per Widget', asyn
   ]) {
     await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
   }
+});
+
+test("the Story's Recent transactions says which way each row moved money, a Transfer on both its sides", async ({
+  page,
+}) => {
+  const rows = await seedDirections(Date.now());
+
+  await openHomeDashboard(page);
+  await expectDirections(page, rows);
 });
 
 test('a Dashboard opens as its Story; Edit mode lists the same Widgets in order, and Done returns', async ({
@@ -68,7 +78,7 @@ test('a Dashboard opens as its Story; Edit mode lists the same Widgets in order,
   await expect(page.getByText('Editing', { exact: true })).toBeVisible();
   await expect(cardTitles(page)).toHaveText(storyOrder);
   // The same overview row above the board, then each card with its toolbar.
-  await expect(page.getByRole('heading', { name: 'Recent activity', level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Recent transactions', level: 2 })).toBeVisible();
   const toolbar = page.getByRole('toolbar', { name: 'Net cash flow actions' });
   await expect(toolbar.getByRole('button', { name: 'Move Net cash flow' })).toBeVisible();
   await expect(toolbar.getByRole('link', { name: 'Edit Net cash flow' })).toBeVisible();
@@ -603,7 +613,7 @@ test('the Story streams its parts in: once loaded, every Widget has its card and
 }) => {
   await openHomeDashboard(page);
 
-  await expect(page.getByRole('heading', { name: 'Recent activity', level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Recent transactions', level: 2 })).toBeVisible();
   for (const name of ['Income vs. expense', 'Net cash flow', 'Spending by Category']) {
     await expect(widgetCard(page, name)).toBeVisible();
   }
@@ -664,7 +674,7 @@ test('at phone width the overview row stays on the page: a long Transaction name
       openingBalanceMinor: 1000_00,
       openingDate: addDays(swissToday(), -40),
     });
-    // The largest lately, so it is the one in the spotlight.
+    // Booked today, so it is among Recent transactions.
     await createManualTransaction(ctx, {
       accountId: account.id,
       bookingDate: swissToday(),
@@ -676,7 +686,11 @@ test('at phone width the overview row stays on the page: a long Transaction name
   await page.setViewportSize({ width: 390, height: 900 });
   await openHomeDashboard(page);
 
-  await expect(page.getByRole('link', { name: /^Largest lately/ })).toContainText(name);
+  await expect(
+    page
+      .getByRole('region', { name: 'Recent transactions' })
+      .getByRole('link', { name: new RegExp(name) }),
+  ).toBeVisible();
   await expect(
     page.getByRole('group', { name: 'Net worth over the last 24 months' }),
   ).toBeVisible();

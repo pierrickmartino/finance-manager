@@ -14,15 +14,17 @@ import {
   type ReportTable,
   type Widget,
 } from '@/server/services/reporting';
-import { daysBetween, swissToday } from '@/server/services/fx/dates';
+import { swissToday } from '@/server/services/fx/dates';
 import type { TimeAxis } from '@/server/services/reporting/query';
 import { isAccountKind } from '@/server/services/accounts/input';
 import { accountsHref } from '../accounts/view';
-import { listTransactions } from '@/server/services/transactions';
-import { categoryText, transactionName } from '../transactions/transaction-display';
+import { recentTransactions } from '@/server/services/analytics/recent-transactions';
 import { BALANCE_LINKS, drillLinks, type PivotLinks } from '@/lib/reporting/pivot-source';
 import { toPivotData } from '../widgets/pivot-data';
-import type { RecentActivity } from './(dashboard)/[id]/overview/overview-row';
+import {
+  recentTransactionRow,
+  type RecentTransactionRow,
+} from './(dashboard)/[id]/overview/recent-transaction-row';
 import type { BoardCard } from './(dashboard)/[id]/overview/widget-board';
 
 export interface WidgetView {
@@ -137,26 +139,15 @@ export async function findDashboard(
   }
 }
 
-/** How many Transactions the Dashboard's recent activity lists. */
-const RECENT_ACTIVITY_COUNT = 6;
-
 /**
- * The latest Transactions, newest first, as the Dashboard's recent activity card lists them.
- * How long ago each was booked is counted here, from the Swiss date, so the page reads the same
- * on the server and in the browser.
+ * The latest Transactions, newest first, as the Dashboard's Recent transactions card lists them
+ * (the same ones as Analytics'). How long ago each was booked is counted here, from the Swiss
+ * date, so the page reads the same on the server and in the browser.
  */
-export async function loadRecentActivity(
+export async function loadRecentTransactions(
   ctx: ServiceContext,
   today: string = swissToday(),
-): Promise<RecentActivity[]> {
-  const page = await listTransactions(ctx, { pageSize: RECENT_ACTIVITY_COUNT });
-  return page.transactions.map((transaction) => ({
-    id: transaction.id,
-    name: transactionName(transaction),
-    category: categoryText(transaction),
-    bookingDate: transaction.bookingDate,
-    daysAgo: daysBetween(transaction.bookingDate, today),
-    amountMinor: transaction.amountMinor,
-    currency: transaction.currency,
-  }));
+): Promise<RecentTransactionRow[]> {
+  const transactions = await recentTransactions(ctx);
+  return transactions.map((transaction) => recentTransactionRow(transaction, today));
 }

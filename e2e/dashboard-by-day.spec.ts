@@ -168,7 +168,7 @@ test('on a phone a line flow Widget by Day draws its areas across its card', asy
   await expect(plot).toBeVisible();
   await expect(flow.locator('figcaption')).toContainText('Income');
   // The plot spans the card, which holds it without scrolling sideways. (The card's width is
-  // the page's: on a phone, other tests' long descriptions in Recent activity may widen it.)
+  // the page's: on a phone, other tests' long descriptions in Recent transactions may widen it.)
   const box = (await plot.boundingBox())!;
   const cardBox = (await flow.boundingBox())!;
   expect(box.width).toBeGreaterThan(cardBox.width * 0.75);

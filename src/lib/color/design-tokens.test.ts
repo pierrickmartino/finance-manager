@@ -136,14 +136,6 @@ describe('the heatmap', () => {
   });
 });
 
-/** A `@utility` whose background is a flat mix of two tokens (see MIX). */
-function mixedUtility(name: string): string {
-  const match = new RegExp(`@utility ${name} \\{\\s*background-color: ([^;]+);`).exec(css);
-  const mix = match?.[1] ? MIX.exec(match[1]) : null;
-  if (!mix) throw new Error(`No flat color-mix @utility ${name} in globals.css`);
-  return mixed(mix);
-}
-
 /** A hex colour at `alpha` opacity, as `rgba()`. */
 function withAlpha(hex: string, alpha: number): string {
   const { r, g, b } = parseColor(hex);
@@ -160,8 +152,6 @@ const GLASS_OPACITY = (() => {
 describe('white text on the deep steps of the ramp', () => {
   const cases = [
     ['the insight tile', () => token('insight'), 0.6], // its faintest words: its bars' labels
-    ['the spotlight', () => mixedUtility('bg-spotlight'), 0.75], // Recent activity's caption
-    ['the spotlight on hover', () => mixedUtility('bg-spotlight-strong'), 0.75],
   ] as const;
   for (const [name, background, alpha] of cases) {
     it(`on-ramp/${alpha * 100} on ${name}`, () => {

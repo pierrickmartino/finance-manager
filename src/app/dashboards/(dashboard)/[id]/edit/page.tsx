@@ -9,7 +9,7 @@ import {
   editWidgetHref,
   findDashboard,
   loadNetWorthTrend,
-  loadRecentActivity,
+  loadRecentTransactions,
   loadWidgetCard,
 } from '../../../load';
 import { DashboardTabs } from '../../../tabs';
@@ -36,7 +36,7 @@ export default async function EditDashboardPage({ params }: { params: Promise<{ 
       })),
     ),
     loadNetWorthTrend(ctx, dashboard.widgets),
-    loadRecentActivity(ctx),
+    loadRecentTransactions(ctx),
     listWidgets(ctx),
   ]);
   const choices = {

@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
 import { rowsHeight } from '@/lib/reporting/board';
 import { cardFrame } from '@/lib/reporting/card';
+import { RECENT_TRANSACTIONS } from '@/lib/reporting/recent-transactions';
 import {
   analyticsHref,
   cardPeriodsFromParams,
@@ -30,7 +31,7 @@ import {
 import { CardSection } from './card-section';
 import { KeyFiguresPlaceholder, KeyFiguresSection } from './key-figures';
 import { ProfitAndLossSection } from './profit-and-loss';
-import { RECENT_TRANSACTIONS, RecentTransactionsSection } from './recent-transactions';
+import { RecentTransactionsSection } from './recent-transactions';
 import { StreamedSection } from './section';
 import { PeriodControl } from './period-control';
 import { SpendingInsightsSection } from './spending-insights';
@@ -43,7 +44,7 @@ const INCOME_VS_EXPENSE_FRAME = cardFrame(INCOME_VS_EXPENSE_WIDGET);
 
 /**
  * A row of sections: side by side on wide screens, one after the other below. Each takes one
- * grid row: the Dashboard's insight and recent activity cards span two there, which would leave
+ * grid row: the Dashboard's insight and Recent transactions cards span two there, which would leave
  * an empty row here.
  */
 const ROW_CLASS = 'grid min-w-0 grid-cols-1 gap-5 lg:*:row-span-1';

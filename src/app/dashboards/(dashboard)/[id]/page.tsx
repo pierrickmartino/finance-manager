@@ -3,7 +3,12 @@ import Link from 'next/link';
 import { PILL_BUTTON_CLASS } from '@/components/surface';
 import { getServiceContext } from '@/server/app-context';
 import { listDashboards } from '@/server/services/dashboards';
-import { findDashboard, loadNetWorthTrend, loadRecentActivity, loadWidgetCard } from '../../load';
+import {
+  findDashboard,
+  loadNetWorthTrend,
+  loadRecentTransactions,
+  loadWidgetCard,
+} from '../../load';
 import { DashboardTabs } from '../../tabs';
 import { DashboardChrome, DashboardOverview } from './overview/dashboard-overview';
 import { StreamedBoard, StreamedOverview } from './streamed';
@@ -28,7 +33,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ id: 
     card: loadWidgetCard(ctx, widget),
   }));
   const trend = loadNetWorthTrend(ctx, dashboard.widgets);
-  const recent = loadRecentActivity(ctx);
+  const recent = loadRecentTransactions(ctx);
   const dashboards = await listDashboards(ctx);
 
   const editHref = `/dashboards/${dashboard.id}/edit`;

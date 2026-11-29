@@ -69,7 +69,7 @@ function inMonthBefore(back: number): string {
 
 /**
  * Four months of classified income and spending, so Analytics draws every Card with words on
- * its marks: the heatmap's shades, the insight card and Recent transactions' spotlight.
+ * its marks: the heatmap's shades and the insight card.
  */
 async function seedFlow(): Promise<void> {
   const suffix = Date.now();
@@ -107,7 +107,7 @@ async function seedFlow(): Promise<void> {
   });
 }
 
-/** The Dashboard's tiles: its overview row (Net worth, the insight, Recent activity). */
+/** The Dashboard's tiles: its overview row (Net worth, the insight, Recent transactions). */
 const OVERVIEW_TILES = ['overview-headline', 'overview-insight', 'overview-recent'].map(
   (id) => `section[aria-labelledby="${id}"]`,
 );
@@ -117,7 +117,7 @@ async function openAnalytics(page: Page): Promise<void> {
   await page.goto('/analytics');
   await expect(page.getByRole('table', { name: 'Heatmap' }).first()).toBeVisible();
   await expect(page.locator(OVERVIEW_TILES[1]!)).toBeVisible();
-  await expect(page.locator(`${OVERVIEW_TILES[2]!} > a`)).toBeVisible();
+  await expect(page.locator(`${OVERVIEW_TILES[2]!} li a`).first()).toBeVisible();
 }
 
 /** The home Dashboard with its overview row and its Widgets' cards drawn. */

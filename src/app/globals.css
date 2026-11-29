@@ -141,16 +141,6 @@
   }
 }
 
-/* Recent activity's spotlight, and its hover: deep, flat steps of the ramp's blue, under white
-   text (on-ramp/75 ≥ 5.4:1). */
-@utility bg-spotlight {
-  background-color: color-mix(in srgb, var(--color-ramp-3) 35%, var(--color-surface));
-}
-
-@utility bg-spotlight-strong {
-  background-color: color-mix(in srgb, var(--color-ramp-3) 45%, var(--color-surface));
-}
-
 /* The period a Dashboard card points out (the latest full month): hatched in the ramp. */
 @utility bg-hatch {
   background: repeating-linear-gradient(
