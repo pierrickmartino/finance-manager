@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isFlowPeakFact } from './card';
 import type { ChartSource } from './chart-data';
 import { DEFAULT_WIDGET_QUERY } from './widget-params';
 import {
@@ -26,6 +27,14 @@ describe('readCard: income vs. expense', () => {
       { label: 'Most came in: Mar', value: 'CHF 1500', href: 'cell:Mar/Income' },
       { label: 'Most went out: Feb', value: 'CHF 900', href: 'cell:Feb/Expense' },
       { label: 'Kept per month, on average', value: 'CHF 433.33', href: null },
+    ]);
+  });
+
+  it('marks its biggest months in and out as peak facts, the average not', () => {
+    const { facts } = read(incomeVsExpense);
+
+    expect(facts.filter((fact) => !isFlowPeakFact(fact)).map((fact) => fact.label)).toEqual([
+      'Kept per month, on average',
     ]);
   });
 

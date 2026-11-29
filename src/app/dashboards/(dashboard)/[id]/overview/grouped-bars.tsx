@@ -3,7 +3,9 @@
 import Link from 'next/link';
 import type { MouseEvent } from 'react';
 import type { IntervalPair } from '@/lib/reporting/card';
+import { compactValue } from '@/lib/reporting/heatmap';
 import { intervalLabel } from '@/lib/reporting/interval-label';
+import { valueAxisOf, type ValueAxis } from '@/lib/reporting/value-axis';
 import { CHART_TOOLTIP_CLASS, tooltipSideClass } from './chart-tooltip';
 import { FlowSwatches } from './flow-areas';
 import { shortLabel, useMoney } from './marks';
@@ -16,7 +18,9 @@ import { useTapToShow } from './use-plot-pointer';
  * nets the wrong way drops below zero in translucent `negative`, never clamped. Hovering with
  * a mouse, focusing from the keyboard or tapping a pair shows its figures; each bar opens its
  * Drill-down (on a touch screen, the first tap shows the figures and the second opens it: the
- * mouse and focus events a tap also fires pick nothing). Amounts in minor units.
+ * mouse and focus events a tap also fires pick nothing). With a value axis (Analytics' Income and
+ * expense per interval), the scale runs between round ticks labelled on the left, each a faint
+ * gridline across the plot. Amounts in minor units.
  */
 
 type Side = 'income' | 'expense';
@@ -41,12 +45,60 @@ interface BarScale {
   height: (value: number) => number;
 }
 
-function barScaleOf(intervals: readonly IntervalPair[]): BarScale {
-  const values = intervals.flatMap((pair) => [pair.income, pair.expense]);
-  const max = Math.max(0, ...values);
-  const min = Math.min(0, ...values);
+const valuesOf = (intervals: readonly IntervalPair[]): number[] =>
+  intervals.flatMap((pair) => [pair.income, pair.expense]);
+
+/** The scale from `min` to `max`, zero between them or at an end. */
+function barScaleOf(min: number, max: number): BarScale {
   const range = Math.max(1, max - min);
   return { zeroTop: (max / range) * 100, height: (value) => (Math.abs(value) / range) * 100 };
+}
+
+/** The scale fitting every value and zero, edge to edge. */
+function fittedScaleOf(intervals: readonly IntervalPair[]): BarScale {
+  const values = valuesOf(intervals);
+  return barScaleOf(Math.min(0, ...values), Math.max(0, ...values));
+}
+
+/** Where a tick sits down the plot, in %. */
+const tickTop = (axis: ValueAxis, tick: number): number =>
+  ((axis.max - tick) / Math.max(1, axis.max - axis.min)) * 100;
+
+/** The axis column's width, and the Interval labels' indent past it and its gap (`gap-2`). */
+const AXIS_WIDTH_CLASS = 'w-10';
+const AXIS_INDENT_CLASS = 'pl-12';
+
+/** The value axis' labels, whole francs in thousands from 1000, beside the plot's height. */
+function ValueAxisLabels({ axis }: { axis: ValueAxis }) {
+  return (
+    <div aria-hidden className={`h-52 shrink-0 pt-14 ${AXIS_WIDTH_CLASS}`}>
+      <div className="relative h-full">
+        {axis.ticks.map((tick) => (
+          <span
+            key={tick}
+            className="absolute right-0 -translate-y-1/2 text-xs text-muted tabular-nums"
+            style={{ top: `${tickTop(axis, tick)}%` }}
+          >
+            {compactValue(tick, 'sum', true)}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** A faint gridline per tick but zero, which keeps its stronger line. */
+function Gridlines({ axis }: { axis: ValueAxis }) {
+  return axis.ticks
+    .filter((tick) => tick !== 0)
+    .map((tick) => (
+      <span
+        key={tick}
+        aria-hidden
+        className="absolute inset-x-0 border-t border-rule"
+        style={{ top: `${tickTop(axis, tick)}%` }}
+      />
+    ));
 }
 
 interface BarProps {
@@ -120,11 +172,18 @@ function PairTooltip({ pair, index, count, money }: PairTooltipProps) {
 }
 
 /** The Interval labels under the plot, thinning out on a narrow card. */
-function IntervalLabels({ intervals }: { intervals: readonly IntervalPair[] }) {
+function IntervalLabels({
+  intervals,
+  hasValueAxis,
+}: {
+  intervals: readonly IntervalPair[];
+  hasValueAxis: boolean;
+}) {
   const narrow = labelStep(intervals.length, LABELS_NARROW);
   const wide = labelStep(intervals.length, LABELS_WIDE);
+  const indent = hasValueAxis ? AXIS_INDENT_CLASS : '';
   return (
-    <div className="mt-2 flex gap-1 text-xs text-muted @xs:gap-2" aria-hidden>
+    <div className={`mt-2 flex gap-1 text-xs text-muted @xs:gap-2 ${indent}`} aria-hidden>
       {intervals.map((pair, i) => {
         const visibility =
           i % wide !== 0 ? 'invisible' : i % narrow !== 0 ? 'invisible @md:visible' : '';
@@ -141,52 +200,63 @@ function IntervalLabels({ intervals }: { intervals: readonly IntervalPair[] }) {
   );
 }
 
+interface GroupedBarsProps {
+  intervals: IntervalPair[];
+  /** Labelled round ticks on the left, with a gridline each. */
+  hasValueAxis?: boolean;
+}
+
 /** Income and expense per Interval as grouped bars, with a muted legend naming each side. */
-export function GroupedBars({ intervals }: { intervals: IntervalPair[] }) {
+export function GroupedBars({ intervals, hasValueAxis = false }: GroupedBarsProps) {
   const money = useMoney();
-  const scale = barScaleOf(intervals);
+  const axis = hasValueAxis ? valueAxisOf(valuesOf(intervals)) : null;
+  const scale = axis ? barScaleOf(axis.min, axis.max) : fittedScaleOf(intervals);
   const { active, chartProps, itemProps, linkClick } = useTapToShow();
 
   return (
     <figure>
-      <div className="relative h-52 pt-14" {...chartProps}>
-        <div className="relative flex h-full gap-1 @xs:gap-2">
-          <span
-            aria-hidden
-            className="absolute inset-x-0 border-t border-rule-strong"
-            style={{ top: `${scale.zeroTop}%` }}
-          />
-          {intervals.map((pair, i) => (
-            <div
-              key={pair.key ?? pair.label}
-              role="group"
-              aria-label={intervalLabel(pair)}
-              className="relative flex h-full min-w-0 flex-1 gap-0.5"
-              {...itemProps(i)}
-            >
-              {SIDES.map((side) => (
-                <Bar
-                  key={side}
-                  pair={pair}
-                  side={side}
-                  scale={scale}
-                  money={money}
-                  onClick={linkClick(i)}
-                />
-              ))}
-            </div>
-          ))}
+      <div className="flex gap-2">
+        {axis && <ValueAxisLabels axis={axis} />}
+        <div className="relative h-52 min-w-0 flex-1 pt-14" {...chartProps}>
+          <div className="relative flex h-full gap-1 @xs:gap-2">
+            {axis && <Gridlines axis={axis} />}
+            <span
+              aria-hidden
+              className="absolute inset-x-0 border-t border-rule-strong"
+              style={{ top: `${scale.zeroTop}%` }}
+            />
+            {intervals.map((pair, i) => (
+              <div
+                key={pair.key ?? pair.label}
+                role="group"
+                aria-label={intervalLabel(pair)}
+                className="relative flex h-full min-w-0 flex-1 gap-0.5"
+                {...itemProps(i)}
+              >
+                {SIDES.map((side) => (
+                  <Bar
+                    key={side}
+                    pair={pair}
+                    side={side}
+                    scale={scale}
+                    money={money}
+                    onClick={linkClick(i)}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+          {active !== null && intervals[active] && (
+            <PairTooltip
+              pair={intervals[active]}
+              index={active}
+              count={intervals.length}
+              money={money}
+            />
+          )}
         </div>
-        {active !== null && intervals[active] && (
-          <PairTooltip
-            pair={intervals[active]}
-            index={active}
-            count={intervals.length}
-            money={money}
-          />
-        )}
       </div>
-      <IntervalLabels intervals={intervals} />
+      <IntervalLabels intervals={intervals} hasValueAxis={axis !== null} />
       <figcaption className="mt-3">
         <FlowSwatches />
       </figcaption>

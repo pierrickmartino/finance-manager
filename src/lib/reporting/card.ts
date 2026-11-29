@@ -531,6 +531,17 @@ interface FlowSentences {
   facts: CardFact[];
 }
 
+const MOST_IN = 'Most came in';
+const MOST_OUT = 'Most went out';
+
+/**
+ * Whether a fact is a flow's biggest period in or out, which a card that shows every Interval's
+ * figures on its own axis (Analytics' Income and expense per interval) leaves out.
+ */
+export function isFlowPeakFact(fact: CardFact): boolean {
+  return fact.label.startsWith(`${MOST_IN}:`) || fact.label.startsWith(`${MOST_OUT}:`);
+}
+
 /** Income vs. expense: the biggest period in, the biggest period out, and what stayed. */
 function flowSentences(
   data: ChartSource,
@@ -549,13 +560,13 @@ function flowSentences(
   const kept = periodAverage(data, noun);
   return {
     lead: {
-      headline: `Most came in: ${month(inMost)}`,
+      headline: `${MOST_IN}: ${month(inMost)}`,
       detail: money(income[inMost]!),
       href: cellHref(inMost, incomeSlot),
     },
     facts: [
       {
-        label: `Most went out: ${month(outMost)}`,
+        label: `${MOST_OUT}: ${month(outMost)}`,
         value: money(expense[outMost]!),
         href: cellHref(outMost, expenseSlot),
       },
