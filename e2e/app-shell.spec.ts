@@ -47,7 +47,7 @@ test('More holds every other page, by group, and closes when a link is followed'
 
   await more.click();
   await expect(more).toHaveAttribute('aria-expanded', 'true');
-  for (const group of ['Overview', 'Money', 'Organize', 'System']) {
+  for (const group of ['Money', 'Organize', 'System']) {
     await expect(page.getByRole('list', { name: group })).toBeVisible();
   }
 

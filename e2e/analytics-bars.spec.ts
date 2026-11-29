@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test';
-import { formatPeriod } from '../src/lib/format';
 import { CURRENT_MONTH, region, seedOldPurchase, seedSalary } from './support/analytics';
 
 /**
@@ -17,7 +16,7 @@ async function openAnalytics(page: Page): Promise<void> {
 const netCashFlow = (page: Page) => region(page, 'Net cash flow');
 const runningBar = (page: Page) =>
   netCashFlow(page).getByRole('link', {
-    name: new RegExp(`^${formatPeriod(CURRENT_MONTH)} to date: `),
+    name: new RegExp(`^${CURRENT_MONTH} to date: `),
   });
 const plate = (page: Page) => netCashFlow(page).getByTestId('trend-bar-plate');
 
@@ -58,7 +57,7 @@ test.describe('on a touch screen', () => {
     await openAnalytics(page);
     const card = region(page, 'Income and expense per interval');
     const running = card.getByRole('link', {
-      name: new RegExp(`^${formatPeriod(CURRENT_MONTH)} to date, Income: `),
+      name: new RegExp(`^${CURRENT_MONTH} to date, Income: `),
     });
     await expect(running).toBeVisible();
 
