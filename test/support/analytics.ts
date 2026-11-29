@@ -1,7 +1,7 @@
 import { expect, vi } from 'vitest';
 import { originFromParams } from '@/lib/reporting/drill-origin';
 import type { ChartSource } from '@/lib/reporting/chart-data';
-import { cellFromParams, queryFromParams } from '@/lib/reporting/widget-params';
+import { cellFromParams, queryFromParams } from '@/lib/reporting/report-params';
 import { createAccount, type Account } from '@/server/services/accounts';
 import { createBank } from '@/server/services/banks';
 import { NO_PINS, type CardPeriods, type Period } from '@/lib/analytics/period';
@@ -103,7 +103,7 @@ export async function openDrill(
   ctx: ServiceContext,
   href: string | null | undefined,
 ): Promise<CellTransactionPage> {
-  expect(href).toMatch(/^\/widgets\/drill\?/);
+  expect(href).toMatch(/^\/drill\?/);
   const params = paramsOf(href!);
   return listCellTransactions(ctx, queryFromParams(params), cellFromParams(params));
 }

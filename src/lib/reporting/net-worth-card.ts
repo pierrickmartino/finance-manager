@@ -7,7 +7,7 @@ import type { ChartCapital, ChartMarker, ChartSource } from './chart-data';
 import { periodValues, type PeriodValue } from './period-values';
 
 /**
- * The Net worth card (GLOSSARY: Card, Net worth): what a balances Widget with a time axis
+ * The Net worth card (GLOSSARY: Card, Net worth): what a balances Card with a time axis
  * says and draws. Amounts are minor units.
  */
 

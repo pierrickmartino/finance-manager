@@ -10,13 +10,16 @@ const nextConfig: NextConfig = {
     // (MAX_IMPORT_FILE_BYTES); this leaves room for the multipart overhead.
     serverActions: { bodySizeLimit: '6mb' },
   },
-  // The Reports pages became Widgets (GLOSSARY: Widget); old links and bookmarks keep working.
-  // Next carries the query string over on a redirect.
+  // Dashboards and Widgets are gone (ADR-0023): their old links and bookmarks open Analytics,
+  // except a Drill-down, which moved to /drill. Next carries the query string over on a redirect.
   async redirects() {
     return [
-      { source: '/reports', destination: '/widgets', permanent: true },
-      { source: '/reports/builder', destination: '/widgets/new', permanent: true },
-      { source: '/reports/:path*', destination: '/widgets/:path*', permanent: true },
+      { source: '/widgets/drill', destination: '/drill', permanent: true },
+      { source: '/reports/drill', destination: '/drill', permanent: true },
+      ...['/dashboards', '/widgets', '/reports'].flatMap((page) => [
+        { source: page, destination: '/analytics', permanent: false },
+        { source: `${page}/:path*`, destination: '/analytics', permanent: false },
+      ]),
     ];
   },
 };

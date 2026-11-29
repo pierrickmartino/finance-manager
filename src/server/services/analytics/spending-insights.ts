@@ -1,12 +1,12 @@
 import { monthIndex, monthStart } from '@/lib/dates';
 import type { ServiceContext } from '../context';
-import { runWidgetQuery, type ReportTable } from '../reporting';
+import { runReportQuery, type ReportTable } from '../reporting';
 import { analyticsCard, reportSource, statusOf, type AnalyticsCard } from './figures';
 import { readingOf, type AnalyticsReading } from './reading';
 
 /**
- * Analytics' income and expense per interval: what the Dashboard's overview cards read from an
- * income-vs-expense Widget. Over the Period (`spendingInsights`), the Key figures and the Net
+ * Analytics' income and expense per interval: what the insight Card reads from an
+ * income-vs-expense Card. Over the Period (`spendingInsights`), the Key figures and the Net
  * worth card break down what came in, went out and was kept. The insight card (Spending
  * Insights, `lastCompleteMonthInsights`) does not follow the Period (ADR-0016): it sets the last
  * complete month's spending against the months before it.
@@ -51,7 +51,7 @@ export async function spendingInsights(
   ctx: ServiceContext,
   reading: AnalyticsReading,
 ): Promise<AnalyticsCard> {
-  const report = await runWidgetQuery(ctx, {
+  const report = await runReportQuery(ctx, {
     filters: { categoryGroupTypes: ['income', 'expense'] },
     dateRange: reading.range,
     rows: reading.grain,

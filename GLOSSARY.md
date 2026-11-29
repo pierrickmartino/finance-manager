@@ -178,32 +178,17 @@ The group of History entries produced by one user action, such as a bulk edit, a
 
 ### Reporting
 
-**Widget**:
-A saved query (filters, date range, axes, measure) together with the way it is visualised.
-_Avoid_: Card, tile, report, saved Widget
-
-**Standalone Widget**:
-A Widget that sits on no Dashboard. Adding it to a Dashboard places a copy there; the Standalone Widget stays as it is.
-_Avoid_: Report, saved report
-
 **Drill-down**:
 The list of Transactions behind one reported number, filtered exactly as that number was, from which the number can be worked out: their sum, their count, or their sum over the periods averaged. A number derived from several others opens the Transactions behind all of them. Balances are checked on their Account, not by a Drill-down.
 _Avoid_: Breakdown, detail view, cell Transactions
 
-**Dashboard**:
-A named set of Widgets laid out on a board of 12 columns and fixed-height rows, each Widget with its own place and size (ADR-0010). It is read as its Dashboard Story and arranged in place in Edit mode. Each Widget sits on at most one Dashboard.
-
-**Dashboard Story**:
-A Dashboard read as a grid of cards: an overview row (the headline amount, with a line of the last 24 months of Net worth beside it and its change over the last month, year and two years when it is Net worth today; the latest month's insight; Recent transactions), then the board, with one card per Widget drawn at the Widget's place and size, each saying in words what its chart shows. On narrow screens the cards read as one column, top to bottom then left to right.
-_Avoid_: Report, overview page, presentation
-
 **Card**:
-How one Widget is drawn on the Dashboard Story, or one section of Analytics: a sentence saying what its chart shows, its mark (a figure, ticks, a ring, a heatmap, bars per month, quarter or year, or Net worth bands by Account kind) and the facts behind it, each linking to its Drill-down, or for balances to their Accounts. A card's kind follows from its Widget's source, visualisation and data; a section of Analytics is drawn as the card of the Widget that would show the same figures, so the two pages read alike. A bars or line Widget whose two columns are its income and its expense is read as a flow: a bars flow is drawn as grouped bars, an Income and an Expense bar side by side per Interval, a line flow as two overlapping areas, income and expense, whose gap is its Profit. A line flow by day is drawn as running totals from its first day, so its last gap is the Profit of the whole stretch.
+One section of Analytics: a sentence saying what its chart shows, its mark (a figure, ticks, a ring, a heatmap, bars per month, quarter or year, or Net worth bands by Account kind) and the facts behind it, each linking to its Drill-down, or for balances to their Accounts. A Card that shows income and expense per Interval is read as a flow: as bars, an Income and an Expense bar side by side per Interval; as a line, two overlapping areas, income and expense, whose gap is its Profit. A line flow by day is drawn as running totals from its first day, so its last gap is the Profit of the whole stretch.
 _Avoid_: Chapter, tile
 
 **Analytics**:
-The landing page: a single fixed page of reports, read over one Period at a time, which some Cards may replace with their own Card Period: the Key figures (Net worth today; Income, Expense and Profit over the Period) and the Profit and loss, which stand on their own; then Net worth, the spending insight, Recent transactions, Account balances today, spending by Category over the whole Period as a ring of its parts, Category, Income and expense, Net cash flow and Profit figures per Interval of the Period, and Income vs. expense day by day, each drawn as a Card. It has no Edit mode. Each figure opens its Drill-down, and each balance opens its Account.
-_Avoid_: Analysis page, reports page, dashboard
+The landing page: a single fixed page of reports, read over one Period at a time, which some Cards may replace with their own Card Period: the Key figures (Net worth today; Income, Expense and Profit over the Period) and the Profit and loss, which stand on their own; then Net worth, the spending insight, Recent transactions, Account balances today, spending by Category over the whole Period as a ring of its parts, Category, Income and expense, Net cash flow and Profit figures per Interval of the Period, and Income vs. expense day by day, each drawn as a Card. Each figure opens its Drill-down, and each balance opens its Account.
+_Avoid_: Analysis page, reports page, dashboard, widget
 
 **Period**:
 The stretch of days Analytics, or one of its Cards, is read over: from a start date, never before the first Transaction, to today. It is split into months, quarters or years by its length, except on the Income vs. expense Card, which is always split into days; its first Interval starts at the start date and its last is shown "to date", both set apart from complete ones. The spending insight always speaks of the last complete month, whatever the Period.
@@ -236,7 +221,3 @@ _Avoid_: P&L, income statement, statement, summary
 **Comparison period**:
 The stretch a Period's figures are compared with. For a Period to date of a calendar quarter, year, or years, it is the same stretch of the previous one, a short month compared up to its last day; for any other Period, the stretch of the same number of days just before it.
 _Avoid_: Comparison span, baseline, previous period, last period
-
-**Edit mode**:
-The Dashboard Story's own board, edited in place: a Widget's card is dragged to a free place, resized in whole cells down to its smallest readable size, and pushes the cards in its way down. Gaps are kept, and every change is saved at once, without History. On narrow screens the board is one column in reading order, with no dragging or resizing: a card moves up or down instead, swapping places with its neighbour. From the keyboard, a focused card moves one cell with the arrow keys and resizes one cell with Shift+arrows.
-_Avoid_: Layout editor, design mode

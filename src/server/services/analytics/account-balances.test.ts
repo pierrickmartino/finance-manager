@@ -5,7 +5,7 @@ import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
 import { readCard } from '@/lib/reporting/card';
 
-/** Analytics' Account balances in CHF, the Dashboard's share card (spec #170). */
+/** Analytics' Account balances in CHF, a share Card (spec #170). */
 
 const t = setupTestDatabase();
 

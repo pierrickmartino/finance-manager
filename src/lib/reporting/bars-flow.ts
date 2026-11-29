@@ -3,7 +3,7 @@ import { isRunningInterval } from './interval-label';
 import { asExpense, type FlowSlots } from './line-flow';
 
 /**
- * A bars flow (GLOSSARY: Card; ADR-0022): a bars Widget whose two columns are its income and
+ * A bars flow (GLOSSARY: Card; ADR-0022): a bars Card whose two columns are its income and
  * its expense, drawn as grouped bars, an Income bar and an Expense bar per Interval on one
  * shared scale. Amounts are minor units.
  */
@@ -30,7 +30,7 @@ export interface IntervalPair {
   expenseHref: string;
 }
 
-/** A bars flow's mark: a bar pair for every Interval the Widget holds. */
+/** A bars flow's mark: a bar pair for every Interval the Card holds. */
 export interface GroupedBarsMark {
   type: 'groupedBars';
   intervals: IntervalPair[];

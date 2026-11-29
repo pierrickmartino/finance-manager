@@ -4,7 +4,7 @@ import { drillUrl } from './drill-link';
 import type { Scale } from './plot-scale';
 
 /**
- * A line flow (GLOSSARY: Card; ADR-0020): a line Widget whose two columns are income and
+ * A line flow (GLOSSARY: Card; ADR-0020): a line Card whose two columns are income and
  * expense, drawn as two overlapping areas. By day each point is a running total from the first
  * row, so the last gap is the Profit of the whole stretch; by any other Interval it is each
  * row's own amounts. Amounts are minor units.

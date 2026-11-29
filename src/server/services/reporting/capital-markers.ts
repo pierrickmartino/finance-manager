@@ -1,7 +1,7 @@
 import type { ServiceContext } from '../context';
 import { currenciesInUse } from './engine';
 import type { DateSpan } from './periods';
-import type { WidgetQuery } from './query';
+import type { ReportQuery } from './query';
 import { baseCte, SqlParams } from './sql';
 
 /**
@@ -39,7 +39,7 @@ export async function listCapitalMarkers(
   range: DateSpan,
 ): Promise<CapitalMarker[]> {
   if (accountIds.length === 0 || range.from > range.to) return [];
-  const query: WidgetQuery = {
+  const query: ReportQuery = {
     dateRange: { kind: 'fixed', from: range.from, to: range.to },
     rows: null,
     columns: null,

@@ -2,7 +2,7 @@ import { accountsHref } from '@/lib/accounts/links';
 import { analyticsDrillUrl } from '@/lib/analytics/links';
 import { periodCaption } from '@/lib/analytics/period';
 import type { ServiceContext } from '../context';
-import { runWidgetQuery, type ReportTable } from '../reporting';
+import { runReportQuery, type ReportTable } from '../reporting';
 import type { CellRef } from '../reporting/cell-ref';
 import type { DateSpan } from '../reporting/periods';
 import { typeTotal } from './by-group-type';
@@ -81,7 +81,7 @@ function runFlow(
   period: DateSpan,
   types: readonly FlowType[] = ['income', 'expense'],
 ): Promise<ReportTable> {
-  return runWidgetQuery(ctx, {
+  return runReportQuery(ctx, {
     filters: { categoryGroupTypes: [...types] },
     dateRange: { kind: 'fixed', from: period.from, to: period.to },
     rows: 'categoryGroupType',

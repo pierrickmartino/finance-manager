@@ -1,9 +1,9 @@
 import type { ReportAxis, ReportHeader } from '@/server/services/reporting';
-import { readCard, type CardWidget, type MonthFlow } from '@/lib/reporting/card';
+import { readCard, type CardSpec, type MonthFlow } from '@/lib/reporting/card';
 import type { ChartSource } from '@/lib/reporting/chart-data';
-import { cellFromParams, DEFAULT_WIDGET_QUERY } from '@/lib/reporting/widget-params';
+import { cellFromParams, DEFAULT_REPORT_QUERY } from '@/lib/reporting/report-params';
 
-/** Fixtures for the `readCard` tests: sources, Widgets and plain money. */
+/** Fixtures for the `readCard` tests: sources, Cards and plain money. */
 
 export const header = (label: string, isPartial = false): ReportHeader => ({
   key: label,
@@ -43,7 +43,10 @@ export function source(
 export function drillable(data: ChartSource, rows: ReportAxis, columns: ReportAxis): ChartSource {
   return {
     ...data,
-    drill: { query: { ...DEFAULT_WIDGET_QUERY, rows, columns }, origin: { kind: 'editor' } },
+    drill: {
+      query: { ...DEFAULT_REPORT_QUERY, rows, columns },
+      origin: { kind: 'recurringPayment' },
+    },
   };
 }
 
@@ -62,10 +65,10 @@ export function drillOf(href: string | null | undefined) {
   };
 }
 
-export function widget(overrides: Partial<CardWidget> & Pick<CardWidget, 'data'>): CardWidget {
+export function spec(overrides: Partial<CardSpec> & Pick<CardSpec, 'data'>): CardSpec {
   return {
     id: 'w1',
-    name: 'Widget',
+    name: 'Card',
     source: 'query',
     visualisation: 'line',
     query: { rows: null },
@@ -76,7 +79,7 @@ export function widget(overrides: Partial<CardWidget> & Pick<CardWidget, 'data'>
 /** Plain money text so assertions read in francs (values are minor units). */
 export const money = (minor: number) => `CHF ${minor / 100}`;
 
-export const read = (card: CardWidget) => readCard(card, money);
+export const read = (card: CardSpec) => readCard(card, money);
 
 export const month = (
   label: string,
@@ -91,7 +94,7 @@ export const month = (
   net: income - expense,
 });
 
-export const incomeVsExpense = widget({
+export const incomeVsExpense = spec({
   id: 'flow',
   name: 'Income vs. expense',
   visualisation: 'stacked_bar',
@@ -106,7 +109,7 @@ export const incomeVsExpense = widget({
   ),
 });
 
-export const balances = widget({
+export const balances = spec({
   id: 'balances',
   name: 'Account balances in CHF',
   source: 'account_balances',
@@ -118,7 +121,7 @@ export const balances = widget({
   ),
 });
 
-export const spending = widget({
+export const spending = spec({
   id: 'spending',
   name: 'Spending by Category',
   visualisation: 'stacked_bar',

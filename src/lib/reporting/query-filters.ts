@@ -7,8 +7,8 @@ import {
 import type { ReportFilters } from '@/server/services/reporting/query';
 
 /**
- * The Widget editor's filters as plain option lists: one per filter, with its URL parameter
- * name (see `widget-params.ts`) and the values the query already selects. Nothing selected
+ * A report query's filters as plain option lists: one per filter, with its URL parameter
+ * name (see `report-params.ts`) and the values the query already selects. Nothing selected
  * means the filter lets everything through.
  */
 
@@ -102,13 +102,13 @@ export function queryFilterLists(
   ];
 }
 
-/** What a balances Widget's filters offer: its Accounts, with their Bank. */
+/** What a balances Card's filters offer: its Accounts, with their Bank. */
 export type BalanceFilterChoices = ReadonlyArray<
   FilterChoices['accounts'][number] & { bankId: string }
 >;
 
 /**
- * A balances Widget's filters: only those that choose which Accounts count (Account, Bank,
+ * A balances Card's filters: only those that choose which Accounts count (Account, Bank,
  * account kind). The Banks are those holding an Account, by name.
  */
 export function balanceFilterLists(
@@ -133,9 +133,4 @@ export function balanceFilterLists(
       selected: filters.accountKinds ?? [],
     },
   ];
-}
-
-/** How many filters narrow the query (have at least one value selected). */
-export function activeFilterCount(lists: readonly FilterList[]): number {
-  return lists.filter((list) => list.selected.length > 0).length;
 }

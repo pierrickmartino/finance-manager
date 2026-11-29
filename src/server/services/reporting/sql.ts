@@ -3,7 +3,7 @@ import { includesCapital } from '@/lib/reporting/capital';
 import { BASE_CURRENCY } from '../fx/constants';
 import { REPORTED_PAYEE_ID } from '../transactions/line-payee';
 import type { DateSpan } from './periods';
-import type { ReportAxis, TimeAxis, WidgetQuery } from './query';
+import type { ReportAxis, TimeAxis, ReportQuery } from './query';
 
 /**
  * SQL building blocks of the reporting engine. Every report and drill-down reads the same
@@ -40,7 +40,7 @@ function rowTags(transactionId: string, lineId: string): string {
            UNION SELECT tag_id FROM split_line_tag WHERE split_line_id = ${lineId})`;
 }
 
-function filterConditions(query: WidgetQuery, params: SqlParams): string[] {
+function filterConditions(query: ReportQuery, params: SqlParams): string[] {
   const { filters } = query;
   const conditions: string[] = [];
   const anyOf = (values: readonly string[] | undefined, sql: (param: string) => string) => {
@@ -76,7 +76,7 @@ function minorUnitFactors(currencies: readonly string[]): Record<string, string>
 }
 
 /** The days a fixed range leaves out inside it, if any. */
-function exceptCondition(query: WidgetQuery, params: SqlParams): string[] {
+function exceptCondition(query: ReportQuery, params: SqlParams): string[] {
   const range = query.dateRange;
   if (range.kind !== 'fixed' || !range.except) return [];
   const { from, to } = range.except;
@@ -92,7 +92,7 @@ function exceptCondition(query: WidgetQuery, params: SqlParams): string[] {
  * for their minor-unit factors.
  */
 export function baseCte(
-  query: WidgetQuery,
+  query: ReportQuery,
   range: DateSpan,
   currencies: readonly string[],
   params: SqlParams,

@@ -4,10 +4,10 @@ import type {
   ReportAxis,
   ReportFilters,
   TimeAxis,
-  WidgetQuery,
+  ReportQuery,
 } from '@/server/services/reporting/query';
 import { originToParams, type DrillOrigin } from './drill-origin';
-import { cellToParams, queryToParams } from './widget-params';
+import { cellToParams, queryToParams } from './report-params';
 
 /**
  * Where a report's Drill-downs lead (GLOSSARY: Drill-down): its query, and where they were
@@ -15,7 +15,7 @@ import { cellToParams, queryToParams } from './widget-params';
  * works out itself (an "Other", an average).
  */
 export interface DrillTarget {
-  query: WidgetQuery;
+  query: ReportQuery;
   origin: DrillOrigin;
 }
 
@@ -25,7 +25,7 @@ export function drillUrl(target: DrillTarget, cell: CellRef): string {
   // Appended: "every key but these" repeats its parameter, once per key.
   for (const [name, value] of cellToParams(cell)) params.append(name, value);
   for (const [name, value] of originToParams(target.origin)) params.set(name, value);
-  return `/widgets/drill?${params}`;
+  return `/drill?${params}`;
 }
 
 /** The same Drill-downs, as an average per `period` of each cell's sum. */
@@ -35,7 +35,7 @@ export function averaged(target: DrillTarget, period: TimeAxis): DrillTarget {
 
 /**
  * The Transactions List's filters a report's can narrow to: the list takes one value each, so a
- * Widget filter narrows it only when it selects exactly one, and so does a cell on that axis.
+ * Card filter narrows it only when it selects exactly one, and so does a cell on that axis.
  */
 const LIST_FILTERS = [
   ['accountId', 'accountIds', 'account'],
@@ -46,7 +46,7 @@ const LIST_FILTERS = [
 ] as const satisfies ReadonlyArray<readonly [string, keyof ReportFilters, ReportAxis]>;
 
 /** The one key a cell selects on `axis`, if any (not "none", nor "every key but some"). */
-function cellKeyOn(query: WidgetQuery, cell: CellRef, axis: ReportAxis): string | undefined {
+function cellKeyOn(query: ReportQuery, cell: CellRef, axis: ReportAxis): string | undefined {
   const selectors: [ReportAxis | null, AxisSelector | undefined][] = [
     [query.rows, cell.row],
     [query.columns, cell.column],
@@ -58,9 +58,9 @@ function cellKeyOn(query: WidgetQuery, cell: CellRef, axis: ReportAxis): string 
 /**
  * The Transactions List filtered to the ones a cell leaves out for want of an FX rate, as close
  * as the list can express: the cell's dates, and each Account, Category, Payee, Tag or Category
- * Group type the cell or the Widget's filters narrow to a single one of.
+ * Group type the cell or the Card's filters narrow to a single one of.
  */
-export function unconvertedUrl(query: WidgetQuery, cell: CellRef, span: DateSpan | null): string {
+export function unconvertedUrl(query: ReportQuery, cell: CellRef, span: DateSpan | null): string {
   const dates: [string, string][] = span
     ? [
         ['from', span.from],

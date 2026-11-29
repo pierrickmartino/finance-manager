@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { WidgetQuery } from '@/server/services/reporting/query';
+import type { ReportQuery } from '@/server/services/reporting/query';
 import { changeWorking, drillFilterLine, drillHeadline, type DrillNumber } from './drill-summary';
 import type { FilterChoices } from './query-filters';
-import { DEFAULT_WIDGET_QUERY } from './widget-params';
+import { DEFAULT_REPORT_QUERY } from './report-params';
 
 /** CHF in whole francs with a thousands comma, like the examples in the spec. */
 const chf = (minor: number) => `CHF ${(minor / 100).toLocaleString('en-US')}`;
@@ -97,7 +97,7 @@ const CHOICES: FilterChoices = {
   tags: [{ id: 't1', name: 'Holiday' }],
 };
 
-const query = (more: Partial<WidgetQuery>): WidgetQuery => ({ ...DEFAULT_WIDGET_QUERY, ...more });
+const query = (more: Partial<ReportQuery>): ReportQuery => ({ ...DEFAULT_REPORT_QUERY, ...more });
 
 /** An ISO date as dd.mm.yyyy. */
 const isoAsSwiss = (iso: string) => iso.split('-').reverse().join('.');

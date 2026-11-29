@@ -15,12 +15,12 @@ import {
 } from './periods';
 import {
   isTimeAxis,
-  widgetQueryInput,
+  reportQueryInput,
   type Measure,
   type ReportAxis,
   type TimeAxis,
-  type WidgetQuery,
-  type WidgetQueryInput,
+  type ReportQuery,
+  type ReportQueryInput,
 } from './query';
 import {
   axisCondition,
@@ -125,7 +125,7 @@ const ID_AXES: ReadonlySet<ReportAxis> = new Set([
 
 type CellAxes = Pick<CellRef, 'row' | 'column'>;
 
-const axesOf = (query: WidgetQuery, cell: CellAxes) =>
+const axesOf = (query: ReportQuery, cell: CellAxes) =>
   [
     [query.rows, cell.row],
     [query.columns, cell.column],
@@ -135,7 +135,7 @@ const axesOf = (query: WidgetQuery, cell: CellAxes) =>
  * The conditions (over `report_base b`) selecting the cell's rows, or null when a key is an
  * unknown id, which can't match anything (checking here keeps the uuid casts safe).
  */
-function cellConditions(query: WidgetQuery, cell: CellAxes, params: SqlParams): string[] | null {
+function cellConditions(query: ReportQuery, cell: CellAxes, params: SqlParams): string[] | null {
   const conditions: string[] = [];
   for (const [axis, key] of axesOf(query, cell)) {
     if (axis === null || key === undefined) continue;
@@ -164,7 +164,7 @@ function keptPeriods(axis: TimeAxis, selector: AxisSelector | undefined, span: D
  * The dates the cell covers: the range, narrowed by its time periods. Every period but some
  * covers from the first period it keeps to the last.
  */
-function drillSpan(query: WidgetQuery, range: DateSpan, cell: CellAxes): DateSpan | null {
+function drillSpan(query: ReportQuery, range: DateSpan, cell: CellAxes): DateSpan | null {
   let span: DateSpan | null = range.from > range.to ? null : range;
   for (const [axis, selector] of axesOf(query, cell)) {
     if (!span || !isTimeAxis(axis) || selector === undefined || selector === null) continue;
@@ -194,7 +194,7 @@ type ParsedCell = z.infer<typeof cellInput>;
 
 /** What a cell is read for: its query, its range and dates, and the page asked for. */
 interface CellRead {
-  query: WidgetQuery;
+  query: ReportQuery;
   range: DateSpan;
   span: DateSpan | null;
   cell: ParsedCell;
@@ -203,16 +203,16 @@ interface CellRead {
 }
 
 /**
- * Lists the Transactions behind one cell of a Widget query, newest first. They are read from
+ * Lists the Transactions behind one cell of a report query, newest first. They are read from
  * the same SQL as the report, so the cell's sum equals the sum of their CHF values, and come
  * with what its measure is worked out from: the sum, the count and the periods.
  */
 export async function listCellTransactions(
   ctx: ServiceContext,
-  queryInput: WidgetQueryInput,
+  queryInput: ReportQueryInput,
   cellRef: CellRef,
 ): Promise<CellTransactionPage> {
-  const query = parseInput(widgetQueryInput, queryInput);
+  const query = parseInput(reportQueryInput, queryInput);
   const cell = parseInput(cellInput, cellRef);
   const { range } = resolveRange(query.dateRange, swissToday());
   const span = drillSpan(query, range, cell);

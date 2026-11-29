@@ -1,6 +1,6 @@
 import type { RecentTransactions } from '@/server/services/analytics';
-import { RecentTransactionsCard } from '../dashboards/(dashboard)/[id]/overview/overview-row';
-import { recentTransactionRow } from '../dashboards/(dashboard)/[id]/overview/recent-transaction-row';
+import { RecentTransactionsCard } from './card/overview-row';
+import { recentTransactionRow } from './card/recent-transaction-row';
 
 interface RecentTransactionsSectionProps {
   recent: Promise<RecentTransactions>;
@@ -9,8 +9,7 @@ interface RecentTransactionsSectionProps {
 }
 
 /**
- * Analytics' Recent transactions, once they arrive, drawn as the same card as the Dashboard
- * Story's: a row per Transaction, newest first, each opening its Transaction.
+ * Analytics' Recent transactions, once they arrive, drawn as its card: a row per Transaction, newest first, each opening its Transaction.
  */
 export async function RecentTransactionsSection({ recent, today }: RecentTransactionsSectionProps) {
   const rows = (await recent).map((transaction) => recentTransactionRow(transaction, today));

@@ -72,7 +72,7 @@ const DATASET: Booking[] = [
 
 const money = String;
 
-/** The insight the Dashboard's insight card tells from a section's flow, and the flow itself. */
+/** The insight a insight Card tells from a section's flow, and the flow itself. */
 async function insightAt(view: Period) {
   const card = await loadSection(t.ctx, view, 'spendingInsights');
   const { flow } = readCard(card, money);

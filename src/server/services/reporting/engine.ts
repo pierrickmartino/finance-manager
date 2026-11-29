@@ -7,18 +7,18 @@ import { ALL_HEADER, axisHeaders, type ReportHeader } from './headers';
 import { intersect, periodCount, periodSpan, resolveRange, type DateSpan } from './periods';
 import {
   isTimeAxis,
-  widgetQueryInput,
+  reportQueryInput,
   type Measure,
   type ReportAxis,
-  type WidgetQuery,
-  type WidgetQueryInput,
+  type ReportQuery,
+  type ReportQueryInput,
 } from './query';
 import { axisKey, baseCte, SqlParams, TAG_JOIN } from './sql';
 
-/** The result of a Widget query: a rows × columns table of CHF values with totals. */
+/** The result of a report query: a rows × columns table of CHF values with totals. */
 export interface ReportTable {
   /** The query with its defaults filled in. */
-  query: WidgetQuery;
+  query: ReportQuery;
   /** The dates covered (inclusive). Empty (from after to) when a live range has none yet. */
   range: DateSpan;
   /** The current, incomplete period when the range includes it; its headers are flagged. */
@@ -64,7 +64,7 @@ export async function currenciesInUse(ctx: ServiceContext): Promise<string[]> {
  * One aggregate SELECT over `report_base`, grouped by the given axes. `count` counts distinct
  * Transactions, not reportable rows: a split Transaction counts once in a group however many of
  * its Split lines fall in. This is deliberate: a cell's drill-down lists the parent
- * Transactions, so the count a Widget shows must equal the number of rows its drill-down lists.
+ * Transactions, so the count a Card shows must equal the number of rows its drill-down lists.
  */
 function groupedSelect(grouping: Grouping, rows: ReportAxis | null, columns: ReportAxis | null) {
   const rowKey = rows ? axisKey(rows) : 'NULL';
@@ -81,16 +81,16 @@ function groupedSelect(grouping: Grouping, rows: ReportAxis | null, columns: Rep
 const cellKey = (row: string | null, column: string | null) => JSON.stringify([row, column]);
 
 /**
- * Runs a Widget query: compiles it into one SQL statement that converts every amount to CHF at
+ * Runs a report query: compiles it into one SQL statement that converts every amount to CHF at
  * its booking date, and returns the table with row, column and grand totals. A split
  * Transaction counts by its Split lines (ADR-0004). A Transaction or line with two Tags counts
  * under both Tags, but once in every total that isn't split by Tag.
  */
-export async function runWidgetQuery(
+export async function runReportQuery(
   ctx: ServiceContext,
-  input: WidgetQueryInput,
+  input: ReportQueryInput,
 ): Promise<ReportTable> {
-  const query = parseInput(widgetQueryInput, input);
+  const query = parseInput(reportQueryInput, input);
   const today = swissToday();
   const { range, partialPeriod } = resolveRange(query.dateRange, today);
   const params = new SqlParams();
@@ -149,7 +149,7 @@ export async function runWidgetQuery(
 
 /** The dates one cell covers: the range, narrowed by the cell's time periods. */
 export function cellSpan(
-  query: WidgetQuery,
+  query: ReportQuery,
   range: DateSpan,
   row: ReportHeader,
   column: ReportHeader,
@@ -167,7 +167,7 @@ export function cellSpan(
 }
 
 function measureValue(
-  query: WidgetQuery,
+  query: ReportQuery,
   range: DateSpan,
   aggregate: AggregateRow,
   row: ReportHeader,
@@ -183,7 +183,7 @@ function measureValue(
 
 /** The number of `averagePer` periods one cell's `average` divides by (0 when it has none). */
 function cellPeriodCount(
-  query: WidgetQuery,
+  query: ReportQuery,
   range: DateSpan,
   row: ReportHeader,
   column: ReportHeader,

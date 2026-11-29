@@ -16,12 +16,16 @@ describe('isActive', () => {
 });
 
 describe('NAV_GROUPS', () => {
-  test('lists Analytics first, then Dashboards, under Overview', () => {
+  test('lists Analytics alone under Overview', () => {
     expect(NAV_GROUPS[0]?.label).toBe('Overview');
-    expect(NAV_GROUPS[0]?.links.map((link) => link.label).slice(0, 2)).toEqual([
-      'Analytics',
-      'Dashboards',
-    ]);
+    expect(NAV_GROUPS[0]?.links.map((link) => link.label)).toEqual(['Analytics']);
+  });
+
+  test('has no Dashboards or Widgets (ADR-0023)', () => {
+    const hrefs = NAV_GROUPS.flatMap((group) => group.links.map((link) => link.href));
+
+    expect(hrefs).not.toContain('/dashboards');
+    expect(hrefs).not.toContain('/widgets');
   });
 
   test('lists every destination exactly once', () => {
@@ -31,8 +35,6 @@ describe('NAV_GROUPS', () => {
     expect(hrefs).toEqual(
       expect.arrayContaining([
         '/analytics',
-        '/dashboards',
-        '/widgets',
         '/transactions',
         '/recurring-payments',
         '/unclassified',
@@ -46,15 +48,14 @@ describe('NAV_GROUPS', () => {
         '/settings',
       ]),
     );
-    expect(hrefs).toHaveLength(14);
+    expect(hrefs).toHaveLength(12);
   });
 });
 
 describe('PRIMARY_LINKS', () => {
-  test('are the five pills of the top bar, Analytics first', () => {
+  test('are the four pills of the top bar, Analytics first', () => {
     expect(PRIMARY_LINKS.map((link) => link.href)).toEqual([
       '/analytics',
-      '/dashboards',
       '/transactions',
       '/accounts',
       '/categories',
@@ -66,9 +67,8 @@ describe('overflowGroups', () => {
   test('keeps every other destination, in its group, for the More menu', () => {
     const groups = overflowGroups();
 
-    expect(groups.map((group) => group.label)).toEqual(['Overview', 'Money', 'Organize', 'System']);
+    expect(groups.map((group) => group.label)).toEqual(['Money', 'Organize', 'System']);
     expect(groups.flatMap((group) => group.links.map((link) => link.href))).toEqual([
-      '/widgets',
       '/recurring-payments',
       '/unclassified',
       '/payees',

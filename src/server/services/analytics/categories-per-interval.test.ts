@@ -147,7 +147,7 @@ describe('Categories per interval', () => {
     });
   });
 
-  it('leads with its largest row, as a Dashboard heatmap does', async () => {
+  it('leads with its largest row, as a heatmap Card does', async () => {
     fixToday('2025-03-20');
     await dataset();
 

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
-import { rowsHeight } from '@/lib/reporting/board';
+import { rowsHeight } from '@/lib/reporting/card-size';
 import { cardFrame } from '@/lib/reporting/card';
 import { RECENT_TRANSACTIONS } from '@/lib/reporting/recent-transactions';
 import {
@@ -19,7 +19,7 @@ import {
   CATEGORIES_PER_INTERVAL,
   INCOME_AND_EXPENSE_PER_INTERVAL,
   INCOME_VS_EXPENSE,
-  INCOME_VS_EXPENSE_WIDGET,
+  INCOME_VS_EXPENSE_SPEC,
   KEY_FIGURES,
   loadAnalytics,
   NET_CASH_FLOW,
@@ -35,16 +35,16 @@ import { RecentTransactionsSection } from './recent-transactions';
 import { StreamedSection } from './section';
 import { PeriodControl } from './period-control';
 import { SpendingInsightsSection } from './spending-insights';
-import { WidgetCardPlaceholder } from '../dashboards/(dashboard)/[id]/overview/card-placeholder';
+import { CardPlaceholder } from './card/card-placeholder';
 
 export const metadata: Metadata = { title: 'Analytics · Finance Manager' };
 
 /** Income vs. expense before its figures arrive: its two areas, as tall as a new chart Card. */
-const INCOME_VS_EXPENSE_FRAME = cardFrame(INCOME_VS_EXPENSE_WIDGET);
+const INCOME_VS_EXPENSE_FRAME = cardFrame(INCOME_VS_EXPENSE_SPEC);
 
 /**
  * A row of sections: side by side on wide screens, one after the other below. Each takes one
- * grid row: the Dashboard's insight and Recent transactions cards span two there, which would leave
+ * grid row: the insight and Recent transactions cards span two there, which would leave
  * an empty row here.
  */
 const ROW_CLASS = 'grid min-w-0 grid-cols-1 gap-5 lg:*:row-span-1';
@@ -59,10 +59,10 @@ const ROW_CLASS = 'grid min-w-0 grid-cols-1 gap-5 lg:*:row-span-1';
  * `income-and-expense-per-interval=<slug>`, `net-cash-flow=<slug>`,
  * `profit-per-interval=<slug>`, `categories-per-interval=<slug>`); a bare visit has none, and a former link carries none. The
  * shell and the Period control render at once; each section streams in behind its own placeholder and error boundary
- * (./section), and is drawn by the Dashboard's own cards (GLOSSARY: Card).
+ * (./section), and is drawn by Analytics' Cards (GLOSSARY: Card).
  *
  * Adding a section: its service module (src/server/services/analytics), and a `StreamedSection`
- * below drawing it (a `CardSection` for one drawn as a Widget's card).
+ * below drawing it (a `CardSection` for one drawn as a Card).
  */
 export default async function AnalyticsPage({
   searchParams,
@@ -116,7 +116,7 @@ export default async function AnalyticsPage({
             retryHref={retryHref}
             isCard
             placeholder={
-              <WidgetCardPlaceholder
+              <CardPlaceholder
                 name={INCOME_VS_EXPENSE}
                 shape={INCOME_VS_EXPENSE_FRAME.placeholder}
                 height={rowsHeight(INCOME_VS_EXPENSE_FRAME.sizes.initial.h)}

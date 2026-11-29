@@ -2,10 +2,10 @@ import { accountsHref } from '@/lib/accounts/links';
 import { analyticsDrillUrl } from '@/lib/analytics/links';
 import type { ServiceContext } from '../context';
 import { addDays } from '../fx/dates';
-import { runWidgetQuery, type ReportTable } from '../reporting';
+import { runReportQuery, type ReportTable } from '../reporting';
 import type { CellRef } from '../reporting/cell-ref';
 import { periodKey, periodOf, type DateSpan } from '../reporting/periods';
-import type { WidgetQueryInput } from '../reporting/query';
+import type { ReportQueryInput } from '../reporting/query';
 import { byGroupType, typeTotal } from './by-group-type';
 import { comparisonLabel, comparisonPeriod } from './comparison-period';
 import { flowFigures, type FlowFigureId } from './flow-figures';
@@ -142,7 +142,7 @@ function changeOf(
 export type ComparisonWindow = Pick<Comparison, 'reading' | 'period' | 'dataStart'>;
 
 /** Which flows a both-stretches query reads: a Category group type filter, Capital or not. */
-export type BothStretchesFlows = Pick<WidgetQueryInput, 'filters' | 'includeCapital'>;
+export type BothStretchesFlows = Pick<ReportQueryInput, 'filters' | 'includeCapital'>;
 
 /**
  * Some flows over both stretches of days, by interval of the grain, a column per Category group
@@ -152,7 +152,7 @@ export type BothStretchesFlows = Pick<WidgetQueryInput, 'filters' | 'includeCapi
 export function bothStretchesQuery(
   { reading, period }: ComparisonWindow,
   flows: BothStretchesFlows,
-): WidgetQueryInput {
+): ReportQueryInput {
   const gap = { from: addDays(period.to, 1), to: addDays(reading.from, -1) };
   return {
     ...flows,
@@ -179,8 +179,8 @@ export async function loadComparison(
   const period = comparisonPeriod(reading.period, { from: reading.from, to: reading.to });
   const window = { reading, period, dataStart };
   const [report, earlier] = await Promise.all([
-    runWidgetQuery(ctx, bothStretchesQuery(window, INCOME_AND_EXPENSE)),
-    runWidgetQuery(ctx, byGroupType({ kind: 'fixed', from: period.from, to: period.to })),
+    runReportQuery(ctx, bothStretchesQuery(window, INCOME_AND_EXPENSE)),
+    runReportQuery(ctx, byGroupType({ kind: 'fixed', from: period.from, to: period.to })),
   ]);
   return { ...window, report, earlier };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isFlowPeakFact } from './card';
 import type { ChartSource } from './chart-data';
-import { DEFAULT_WIDGET_QUERY } from './widget-params';
+import { DEFAULT_REPORT_QUERY } from './report-params';
 import {
   balances,
   drillable,
@@ -11,7 +11,7 @@ import {
   read,
   source,
   spending,
-  widget,
+  spec,
 } from '@test/support/card';
 
 describe('readCard: income vs. expense', () => {
@@ -49,7 +49,7 @@ describe('readCard: income vs. expense', () => {
       ],
     );
 
-    expect(read(widget({ visualisation: 'stacked_bar', data: flow })).mark).toEqual({
+    expect(read(spec({ visualisation: 'stacked_bar', data: flow })).mark).toEqual({
       type: 'groupedBars',
       intervals: [
         {
@@ -101,7 +101,7 @@ describe('readCard: income vs. expense', () => {
       })),
     };
 
-    const { mark } = read(widget({ visualisation: 'stacked_bar', data: cutShort }));
+    const { mark } = read(spec({ visualisation: 'stacked_bar', data: cutShort }));
 
     if (mark.type !== 'groupedBars') throw new Error(`expected grouped bars, got ${mark.type}`);
     expect(mark.intervals.map(({ key, isPartial }) => ({ key, isPartial }))).toEqual([
@@ -127,7 +127,7 @@ describe('readCard: income vs. expense', () => {
       ],
     );
 
-    const { mark } = read(widget({ visualisation: 'stacked_bar', data: refunds }));
+    const { mark } = read(spec({ visualisation: 'stacked_bar', data: refunds }));
 
     if (mark.type !== 'groupedBars') throw new Error(`expected grouped bars, got ${mark.type}`);
     expect(mark.intervals.map(({ income, expense }) => ({ income, expense }))).toEqual([
@@ -144,7 +144,7 @@ describe('readCard: income vs. expense', () => {
     );
 
     const { mark, flow } = read(
-      widget({
+      spec({
         visualisation: 'stacked_bar',
         query: { rows: 'month', columns: 'categoryGroupType' },
         data,
@@ -180,7 +180,7 @@ describe('readCard: income vs. expense', () => {
     );
 
     const { mark } = read(
-      widget({
+      spec({
         visualisation: 'stacked_bar',
         query: { rows: 'month', columns: 'categoryGroupType' },
         data,
@@ -196,19 +196,19 @@ describe('readCard: income vs. expense', () => {
     });
   });
 
-  it('by Category group type, is no flow when the Widget keeps only one side, or another type', () => {
+  it('by Category group type, is no flow when the Card keeps only one side, or another type', () => {
     const query = { rows: 'month', columns: 'categoryGroupType' } as const;
     const incomeOnly: ChartSource = {
       ...source(['2025-01'], ['income'], [[600_00]]),
       drill: {
-        query: { ...DEFAULT_WIDGET_QUERY, ...query, filters: { categoryGroupTypes: ['income'] } },
-        origin: { kind: 'editor' },
+        query: { ...DEFAULT_REPORT_QUERY, ...query, filters: { categoryGroupTypes: ['income'] } },
+        origin: { kind: 'recurringPayment' },
       },
     };
     const withCapital = source(['2025-01'], ['expense', 'capital'], [[-600_00, -100_00]]);
 
     for (const data of [incomeOnly, withCapital]) {
-      const reading = read(widget({ visualisation: 'stacked_bar', query, data }));
+      const reading = read(spec({ visualisation: 'stacked_bar', query, data }));
       expect(reading.mark.type).toBe('bars');
       expect(reading.flow).toBeNull();
     }
@@ -217,7 +217,7 @@ describe('readCard: income vs. expense', () => {
   it('reads the income from the column with the larger total, even after a refund month', () => {
     // The expense column comes first and one refund turns a month of it positive.
     const refunded = read(
-      widget({
+      spec({
         visualisation: 'stacked_bar',
         data: source(
           ['Jan', 'Feb', 'Mar'],
@@ -249,7 +249,7 @@ describe('readCard: income vs. expense', () => {
   });
 
   it('tells a line of income vs. expense as a flow, by the figures bars give under its sentence', () => {
-    const line = read(widget({ visualisation: 'line', data: incomeVsExpense.data }));
+    const line = read(spec({ visualisation: 'line', data: incomeVsExpense.data }));
     const bars = read(incomeVsExpense);
 
     expect(line.kind).toBe('trend');
@@ -277,7 +277,7 @@ describe('readCard: income vs. expense', () => {
       { lastIsPartial: true },
     );
 
-    expect(read(widget({ visualisation: 'line', data: flow })).mark).toEqual({
+    expect(read(spec({ visualisation: 'line', data: flow })).mark).toEqual({
       type: 'areas',
       isRunning: false,
       points: [
@@ -334,7 +334,7 @@ describe('readCard: income vs. expense', () => {
       'categoryGroupType',
     );
 
-    const { mark } = read(widget({ visualisation: 'line', data: days }));
+    const { mark } = read(spec({ visualisation: 'line', data: days }));
 
     if (mark.type !== 'areas') throw new Error(`expected areas, got ${mark.type}`);
     expect(mark.isRunning).toBe(true);
@@ -377,7 +377,7 @@ describe('readCard: income vs. expense', () => {
       { lastIsPartial: true },
     );
 
-    const reading = read(widget({ visualisation: 'line', data: days }));
+    const reading = read(spec({ visualisation: 'line', data: days }));
 
     expect(reading.lead).toEqual({ headline: 'Profit', detail: 'CHF 4900', href: 'total' });
     expect(reading.facts).toEqual([
@@ -398,7 +398,7 @@ describe('readCard: income vs. expense', () => {
       { lastIsPartial: true },
     );
 
-    const reading = read(widget({ visualisation: 'stacked_bar', data: days }));
+    const reading = read(spec({ visualisation: 'stacked_bar', data: days }));
 
     expect(reading.lead).toMatchObject({ headline: 'Most came in: 2025-03-01' });
     expect(reading.facts.map((fact) => fact.label)).toEqual([
@@ -410,7 +410,7 @@ describe('readCard: income vs. expense', () => {
 
   it('says there is no data yet for a bars flow with no Interval, as any card does', () => {
     const reading = read(
-      widget({ visualisation: 'stacked_bar', data: source([], ['Income', 'Expense'], []) }),
+      spec({ visualisation: 'stacked_bar', data: source([], ['Income', 'Expense'], []) }),
     );
 
     expect(reading).toMatchObject({
@@ -430,7 +430,7 @@ describe('readCard: income vs. expense', () => {
       ],
     );
 
-    expect(read(widget({ visualisation: 'stacked_bar', data: gaps })).flow?.months).toEqual([
+    expect(read(spec({ visualisation: 'stacked_bar', data: gaps })).flow?.months).toEqual([
       month('Jan', 1000_00, 0),
       month('Feb', 0, 200_00),
     ]);
@@ -450,7 +450,7 @@ describe('readCard: income vs. expense', () => {
       'categoryGroupType',
     );
 
-    const kept = read(widget({ visualisation: 'stacked_bar', data: flow })).facts.at(-1)!;
+    const kept = read(spec({ visualisation: 'stacked_bar', data: flow })).facts.at(-1)!;
 
     expect(kept.value).toBe('CHF 250');
     expect(drillOf(kept.href)).toMatchObject({
@@ -461,7 +461,7 @@ describe('readCard: income vs. expense', () => {
   });
 
   it('tells yearly income vs. expense as kept per year', () => {
-    const yearly = widget({
+    const yearly = spec({
       visualisation: 'stacked_bar',
       data: source(
         ['2024', '2025'],
@@ -486,7 +486,7 @@ describe('readCard: income vs. expense', () => {
 });
 
 describe('readCard: a bars flow sentence', () => {
-  const bars = (data: ChartSource) => read(widget({ visualisation: 'stacked_bar', data }));
+  const bars = (data: ChartSource) => read(spec({ visualisation: 'stacked_bar', data }));
 
   it('counts the complete months income beat expense, then the running one so far', () => {
     const reading = bars(
@@ -579,12 +579,12 @@ describe('readCard: its flow', () => {
   it('is null unless the data holds one income and one expense column', () => {
     expect(read(spending).flow).toBeNull();
     expect(read(balances).flow).toBeNull();
-    expect(read(widget({ data: source(['Jan'], ['Net'], [[400_00]]) })).flow).toBeNull();
-    expect(read(widget({ data: null })).flow).toBeNull();
+    expect(read(spec({ data: source(['Jan'], ['Net'], [[400_00]]) })).flow).toBeNull();
+    expect(read(spec({ data: null })).flow).toBeNull();
   });
 
   it('links what was kept to the grand total, and the latest full month to that month only', () => {
-    expect(read(widget({ visualisation: 'stacked_bar', data: partial })).flow).toMatchObject({
+    expect(read(spec({ visualisation: 'stacked_bar', data: partial })).flow).toMatchObject({
       href: 'total',
       latestHref: 'row:2025-02',
     });
@@ -594,16 +594,16 @@ describe('readCard: its flow', () => {
     const data: ChartSource = {
       ...partial,
       drill: {
-        query: { ...DEFAULT_WIDGET_QUERY, rows: 'month', columns: 'categoryGroupType' },
-        origin: { kind: 'dashboard', id: '0b6f4c1e-3a52-4d8e-9a7e-1f2d3c4b5a60' },
+        query: { ...DEFAULT_REPORT_QUERY, rows: 'month', columns: 'categoryGroupType' },
+        origin: { kind: 'recurringPayment' },
       },
     };
 
-    const { changeHref } = read(widget({ visualisation: 'stacked_bar', data })).flow!;
+    const { changeHref } = read(spec({ visualisation: 'stacked_bar', data })).flow!;
 
     expect(drillOf(changeHref)).toMatchObject({
       cell: { row: { except: ['2025-03'] }, column: 'expense', withPeriodSubtotals: true, page: 1 },
-      origin: 'dashboard',
+      origin: 'recurringPayment',
     });
     // Without Drill-downs there is nothing to open.
     expect(read(incomeVsExpense).flow?.changeHref).toBeNull();

@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 /*
- * Finance Manager design system: the Dashboard Story's style, app-wide (docs/design-system.md).
+ * Finance Manager design system: Analytics' style, app-wide (docs/design-system.md).
  * Dark only, by choice (ADR-0017): a deep navy page, light ink and one cyan accent; Inter for
  * everything, Inter Tight for display; small radii. No light theme, whatever the system setting.
  *
@@ -31,7 +31,7 @@
 
   /* The ramp: five flat steps from sky blue through blue to violet, ramp-1 first. Atmosphere
      only, never meaning (cyan as the accent alone marks a state), so every step stays clearly
-     apart from the accent (ΔE ≥ 15): the marks of the Dashboard's and Analytics' cards, the
+     apart from the accent (ΔE ≥ 15): the marks of Analytics' cards, the
      heatmap, the Net worth bands, the sparklines and the page and tile glows. */
   --color-ramp-1: #44b2ff;
   --color-ramp-2: #3b9cff;
@@ -39,7 +39,7 @@
   --color-ramp-4: #7a68ff;
   --color-ramp-5: #a06bff;
   --color-on-ramp: #ffffff; /* the bar's text and translucent fills; text on the dark ramp shades */
-  --color-on-ink: var(--color-paper); /* text on an ink fill: selected list items, Dashboard tabs */
+  --color-on-ink: var(--color-paper); /* text on an ink fill: selected list items */
   /* The insight tile: a deep, flat step of the ramp's violet, so white text and its translucent
      marks pass AA on it (on-ramp/60 ≥ 4.5:1), as glass (glass-insight) and opaque. */
   --color-insight: color-mix(in srgb, var(--color-ramp-4) 40%, var(--color-surface));
@@ -141,7 +141,7 @@
   }
 }
 
-/* The period a Dashboard card points out (the latest full month): hatched in the ramp. */
+/* The period a Card points out (the latest full month): hatched in the ramp. */
 @utility bg-hatch {
   background: repeating-linear-gradient(
     135deg,
@@ -161,7 +161,7 @@
   backdrop-filter: var(--glass-blur);
 }
 
-/* The Dashboard's and Analytics' tiles only: a soft inner glow in the ramp's first step under a
+/* Analytics' tiles only: a soft inner glow in the ramp's first step under a
    small shadow. Atmosphere, so the ramp, never the accent (which marks a state). */
 @utility tile-glow {
   box-shadow:
@@ -193,32 +193,4 @@ body::before {
 ::selection {
   background: var(--color-accent-tint);
   color: var(--color-ink);
-}
-
-/* A Dashboard's shared chrome (header, tabs, overview row) between its Story and Edit mode
-   (ADR-0012): the new look replaces the old at once, so only the board crossfades. */
-::view-transition-group(.dashboard-chrome),
-::view-transition-new(.dashboard-chrome) {
-  animation: none;
-}
-
-::view-transition-old(.dashboard-chrome) {
-  display: none;
-}
-
-/* Edit mode's grid (react-grid-layout, ADR-0010): where a dragged or resized card will land,
-   and the resize corner, in the accent instead of the library's own colours. */
-.dashboard-board .react-grid-item.react-grid-placeholder {
-  background: var(--color-accent-tint);
-  border: 2px dashed var(--color-accent-ink);
-  border-radius: var(--radius-3xl);
-  opacity: 1;
-}
-
-.dashboard-board .react-grid-item > .react-resizable-handle {
-  opacity: 1;
-}
-
-.dashboard-board .react-grid-item > .react-resizable-handle::after {
-  border-color: var(--color-ink-soft);
 }

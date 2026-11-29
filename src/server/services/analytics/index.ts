@@ -31,8 +31,8 @@ import { cardReading, readingOf, type AnalyticsReading } from './reading';
  * page can stream every section in behind its own placeholder. Every section reads the reading,
  * never the Period.
  *
- * Each section is drawn by the Dashboard's own cards (GLOSSARY: Card), so each hands them what
- * they read from a Widget (`AnalyticsCard`), its figures linked to their Drill-downs back to
+ * Each section is drawn by Analytics' Cards (GLOSSARY: Card), so each hands them what
+ * they read from a Card (`AnalyticsCard`), its figures linked to their Drill-downs back to
  * Analytics. Each is its own module here (`./<section>.ts`) built on the reporting engine, with
  * its own test file (`./<section>.test.ts`). Adding a section is that module, a field in
  * `AnalyticsSections` and a line in `loadAnalytics`.
@@ -226,7 +226,7 @@ export type { RecentTransactions } from './recent-transactions';
 export { ACCOUNT_BALANCES } from './account-balances';
 export { CATEGORIES_PER_INTERVAL } from './categories-per-interval';
 export { INCOME_AND_EXPENSE_PER_INTERVAL } from './income-and-expense-per-interval';
-export { INCOME_VS_EXPENSE, INCOME_VS_EXPENSE_WIDGET } from './income-vs-expense';
+export { INCOME_VS_EXPENSE, INCOME_VS_EXPENSE_SPEC } from './income-vs-expense';
 export { KEY_FIGURES } from './key-figures';
 export { NET_CASH_FLOW } from './net-cash-flow';
 export { PROFIT_AND_LOSS } from './profit-and-loss';

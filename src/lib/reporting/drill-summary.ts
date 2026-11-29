@@ -1,5 +1,5 @@
 import type { CellTransactionPage } from '@/server/services/reporting/drill';
-import type { WidgetQuery } from '@/server/services/reporting/query';
+import type { ReportQuery } from '@/server/services/reporting/query';
 import { divideRounded } from './average';
 import { includesCapital } from './capital';
 import { changeOverAverage } from './overview';
@@ -75,7 +75,7 @@ export function changeWorking(
 }
 
 /** The days a fixed range leaves out inside it, in words (", except 21.04 to 30.04"); else none. */
-function exceptWords(query: WidgetQuery, formatDate: (iso: string) => string): string {
+function exceptWords(query: ReportQuery, formatDate: (iso: string) => string): string {
   const range = query.dateRange;
   if (range.kind !== 'fixed' || !range.except) return '';
   return `, except ${formatDate(range.except.from)} to ${formatDate(range.except.to)}`;
@@ -87,7 +87,7 @@ function exceptWords(query: WidgetQuery, formatDate: (iso: string) => string): s
  * for, and Transfers). Dates are said by `formatDate`.
  */
 export function drillFilterLine(
-  query: WidgetQuery,
+  query: ReportQuery,
   choices: FilterChoices,
   period: string,
   formatDate: (iso: string) => string = (iso) => iso,

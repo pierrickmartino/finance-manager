@@ -128,7 +128,7 @@ export const heatmapRow = (page: Page, name: string, row: string) =>
 
 /**
  * Purchases booked today in three Categories, so the section is a ranking (as a stacked bar
- * Widget's card is from three series on), the first large enough to lead it in a shared DB.
+ * Card is from three series on), the first large enough to lead it in a shared DB.
  */
 export async function seedPurchase(
   suffix: number,

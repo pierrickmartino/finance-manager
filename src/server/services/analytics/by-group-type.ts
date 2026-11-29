@@ -1,7 +1,7 @@
 import type { ServiceContext } from '../context';
 import { listCellTransactions, type ReportTable } from '../reporting';
 import type { CellRef } from '../reporting/cell-ref';
-import type { WidgetQueryInput } from '../reporting/query';
+import type { ReportQueryInput } from '../reporting/query';
 
 /**
  * Reading the Net cash flow section's flows by Category group type: every non-Transfer flow,
@@ -15,9 +15,9 @@ export type GroupTypeKey = 'income' | 'expense' | 'capital' | null;
 
 /** The query by Category group type over some dates, with a column per interval or none. */
 export const byGroupType = (
-  dateRange: WidgetQueryInput['dateRange'],
-  columns: WidgetQueryInput['columns'] = null,
-): WidgetQueryInput => ({
+  dateRange: ReportQueryInput['dateRange'],
+  columns: ReportQueryInput['columns'] = null,
+): ReportQueryInput => ({
   dateRange,
   rows: 'categoryGroupType',
   columns,

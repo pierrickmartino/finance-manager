@@ -1,4 +1,4 @@
-import { CHART_PALETTE } from '@/app/dashboards/chart-palette';
+import { CHART_PALETTE } from '@/components/chart-palette';
 import type { SplitAllocation } from './split-lines';
 
 const STATUS_CLASS: Record<SplitAllocation['status'], string> = {

@@ -1,24 +1,24 @@
 import { analyticsDrillUrl } from '@/lib/analytics/links';
 import { analyticsDrillOrigin } from '@/lib/reporting/drill-origin';
-import type { WidgetCardData } from '@/lib/reporting/card';
+import type { CardData } from '@/lib/reporting/card';
 import type { ChartSource } from '@/lib/reporting/chart-data';
 import { drillLinks, toChartSource } from '@/lib/reporting/pivot-source';
 import type { ReportTable } from '../reporting';
 import type { ReportHeader } from '../reporting/headers';
 import type { AxisSelector, CellRef } from '../reporting/cell-ref';
-import type { WidgetQuery } from '../reporting/query';
-import type { Visualisation, WidgetSource } from '../reporting/widgets';
+import type { ReportQuery } from '../reporting/query';
+import type { ReportSource, Visualisation } from '../reporting/sources';
 import { isIncomplete, type AnalyticsInterval, type AnalyticsReading } from './reading';
 
 /**
- * The building blocks of Analytics' sections. Each section is drawn by the Dashboard's own
- * cards (GLOSSARY: Card), so it hands them what they read from a Widget: its data as a chart
+ * The building blocks of Analytics' sections. Each section is drawn by Analytics' own
+ * cards (GLOSSARY: Card), so it hands them what they read from a Card: its data as a chart
  * source, every value linked to its Drill-down back to Analytics, read the same way.
  */
 
 /** A figure's Drill-down (GLOSSARY): the query and cell `listCellTransactions` reads. */
 export interface DrillRef {
-  query: WidgetQuery;
+  query: ReportQuery;
   cell: CellRef;
 }
 
@@ -41,8 +41,8 @@ export function statusOf(report: ReportTable): SectionStatus {
   return { isEmpty: report.total === null, unconvertedCount: report.unconvertedCount };
 }
 
-/** A section drawn as a Dashboard card: what the card reads, and whether it has anything. */
-export interface AnalyticsCard extends WidgetCardData {
+/** A section drawn as a Card: what the card reads, and whether it has anything. */
+export interface AnalyticsCard extends CardData {
   isEmpty: boolean;
 }
 
@@ -60,20 +60,20 @@ export interface SharedSections {
 export interface AnalyticsCardSpec {
   id: string;
   name: string;
-  source?: WidgetSource;
+  source?: ReportSource;
   visualisation: Visualisation;
-  /** The data's row axis, as a Widget query's (a time axis makes balances Net worth). */
-  rows: WidgetQuery['rows'];
+  /** The data's row axis, as a report query's (a time axis makes balances Net worth). */
+  rows: ReportQuery['rows'];
   /**
-   * The data's column axis, as a Widget query's: by Category group type, a line's placeholder
+   * The data's column axis, as a report query's: by Category group type, a line's placeholder
    * hints at a flow's two areas. None by default.
    */
-  columns?: WidgetQuery['columns'];
+  columns?: ReportQuery['columns'];
   data: ChartSource;
   status: SectionStatus;
 }
 
-/** A section's card, as a Widget's on the Dashboard Story. */
+/** A section's card, as a Card's on Analytics. */
 export function analyticsCard(spec: AnalyticsCardSpec): AnalyticsCard {
   return {
     id: `analytics-${spec.id}`,
@@ -154,7 +154,7 @@ export interface IntervalRowSpec {
   key: string;
   label: string;
   /** The query behind the row; its columns are the reading's intervals. */
-  query: WidgetQuery;
+  query: ReportQuery;
   /** The row's selector on the query's rows; absent for the whole of them. */
   selector?: AxisSelector;
   /** The row's value in one interval of the Period. */

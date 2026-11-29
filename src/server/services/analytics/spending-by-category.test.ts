@@ -18,7 +18,7 @@ import { ringSlices } from '@/lib/reporting/ring';
 import type { AnalyticsCard } from './figures';
 
 /**
- * Analytics' Spending by Category, the Dashboard's ring card (spec #170, ticket #174; drawn as
+ * Analytics' Spending by Category, a ring Card (spec #170, ticket #174; drawn as
  * a ring by spec #293, ticket #294).
  */
 
@@ -92,7 +92,7 @@ async function dataset(names = SPENT): Promise<void> {
 
 const money = String;
 
-/** The ring's parts, as the Dashboard's ring draws them: label, signed amount, share. */
+/** The ring's parts, as the ring draws them: label, signed amount, share. */
 const parts = (card: AnalyticsCard) =>
   ringSlices(card.data!).map(({ label, value, share }) => ({ label, value, share }));
 

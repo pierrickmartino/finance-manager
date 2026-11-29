@@ -2,11 +2,11 @@ import type { ServiceContext } from '../context';
 import { listTransactions, type TransactionListItem } from '../transactions';
 
 /**
- * Analytics' Recent transactions: the latest Transactions, newest first, as the Dashboard's
+ * Analytics' Recent transactions: the latest Transactions, newest first, as the Recent transactions
  * Recent transactions lists them. They don't depend on the Period.
  */
 
-/** How many Transactions Recent transactions lists (the Dashboard's count). */
+/** How many Transactions Recent transactions lists (the card's count). */
 export const RECENT_TRANSACTION_COUNT = 6;
 
 export type RecentTransactions = TransactionListItem[];

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TimeAxis } from '@/server/services/reporting/query';
-import type { ReportAxis, Visualisation, WidgetSource } from '@/server/services/reporting';
-import { cardFrame, latestFullIndex, readCard, STORY_SHOWN_AS, type CardWidget } from './card';
+import type { ReportAxis, Visualisation, ReportSource } from '@/server/services/reporting';
+import { cardFrame, latestFullIndex, readCard, type CardSpec } from './card';
 import {
   balances,
   drillable,
@@ -10,12 +10,12 @@ import {
   read,
   source,
   spending,
-  widget,
+  spec,
 } from '@test/support/card';
 
-/** Just what a card's frame is read from: its Widget and, once known, its series. */
+/** Just what a card's frame is read from: its Card and, once known, its series. */
 const framed = (
-  source: WidgetSource,
+  source: ReportSource,
   visualisation: Visualisation,
   seriesCount = 1,
   timeAxis: TimeAxis | null = null,
@@ -28,7 +28,7 @@ const framed = (
 
 describe('cardFrame', () => {
   it.each([
-    ['a number Widget', framed('query', 'number', 3), 'number'],
+    ['a number Card', framed('query', 'number', 3), 'number'],
     ['Account balances', framed('account_balances', 'table'), 'share'],
     ['Account balances by month', framed('account_balances', 'table', 1, 'month'), 'netWorthTrend'],
     ['Account balances by year', framed('account_balances', 'number', 1, 'year'), 'netWorthTrend'],
@@ -78,7 +78,7 @@ describe('cardFrame', () => {
   });
 
   it('hints at the mark the card will draw before its query has run', () => {
-    const before = (source: WidgetSource, visualisation: Visualisation) =>
+    const before = (source: ReportSource, visualisation: Visualisation) =>
       cardFrame({ source, visualisation, query: { rows: null }, data: null }).placeholder;
 
     expect(before('query', 'number')).toBe('number');
@@ -126,7 +126,7 @@ describe('readCard: periods', () => {
       'category',
     );
 
-    const average = read(widget({ data: monthly })).facts.at(-1)!;
+    const average = read(spec({ data: monthly })).facts.at(-1)!;
 
     expect(average.value).toBe('CHF -700.33');
     expect(drillOf(average.href)).toMatchObject({
@@ -145,7 +145,7 @@ describe('readCard: periods', () => {
       'category',
     );
 
-    const average = read(widget({ data: toDate })).facts.at(-1)!;
+    const average = read(spec({ data: toDate })).facts.at(-1)!;
 
     expect(average.value).toBe('CHF -700');
     expect(drillOf(average.href)).toMatchObject({
@@ -155,27 +155,27 @@ describe('readCard: periods', () => {
     });
   });
 
-  it('reads no average, "—" without a link, for a Widget with only a running period', () => {
+  it('reads no average, "—" without a link, for a Card with only a running period', () => {
     const running = drillable(
       source(['2025-03'], ['Rent'], [[-100_00]], { lastIsPartial: true }),
       'month',
       'category',
     );
 
-    const average = read(widget({ data: running })).facts.at(-1)!;
+    const average = read(spec({ data: running })).facts.at(-1)!;
 
     expect(average).toMatchObject({ label: 'Monthly average', value: '—', href: null });
   });
 
   it('rounds the average half away from zero, as the Drill-down does', () => {
     // -5 over 2 months is -2.5: the engine's average is -3.
-    const odd = widget({ data: source(['2025-01', '2025-02'], ['Net'], [[-2], [-3]]) });
+    const odd = spec({ data: source(['2025-01', '2025-02'], ['Net'], [[-2], [-3]]) });
 
     expect(readCard(odd, String).facts.at(-1)?.value).toBe('-3');
   });
 
   it('rounds the monthly average to whole minor units, as the formatter requires', () => {
-    const odd = widget({ data: source(['Jan', 'Feb', 'Mar'], ['Net'], [[100], [100], [101]]) });
+    const odd = spec({ data: source(['Jan', 'Feb', 'Mar'], ['Net'], [[100], [100], [101]]) });
 
     expect(readCard(odd, String).facts.at(-1)).toMatchObject({
       label: 'Monthly average',
@@ -184,7 +184,7 @@ describe('readCard: periods', () => {
   });
 
   it('calls the months of a net flow its best and weakest, drawn as bars', () => {
-    const netFlow = widget({
+    const netFlow = spec({
       data: source(['Jan', 'Feb'], ['Net'], [[400_00], [100_00]], { lastIsPartial: true }),
     });
 
@@ -224,7 +224,7 @@ describe('readCard: periods', () => {
   });
 
   it('leaves months without any spending out of the lightest month', () => {
-    const quiet = widget({
+    const quiet = spec({
       visualisation: 'stacked_bar',
       data: source(['Jan', 'Feb', 'Mar'], ['Rent'], [[0], [-500_00], [-300_00]]),
     });
@@ -232,8 +232,8 @@ describe('readCard: periods', () => {
     expect(read(quiet).facts[0]).toMatchObject({ label: 'Lightest month: Mar', value: 'CHF -300' });
   });
 
-  it('speaks of years when the Widget rows are years', () => {
-    const yearly = widget({
+  it('speaks of years when the Card rows are years', () => {
+    const yearly = spec({
       visualisation: 'stacked_bar',
       data: source(['2023', '2024', '2025'], ['Rent'], [[-500_00], [-900_00], [-700_00]]),
     });
@@ -247,8 +247,8 @@ describe('readCard: periods', () => {
     ]);
   });
 
-  it('speaks of quarters when the Widget rows are quarters', () => {
-    const quarterly = widget({
+  it('speaks of quarters when the Card rows are quarters', () => {
+    const quarterly = spec({
       data: source(['2025-Q1', '2025-Q2'], ['Net'], [[400_00], [100_00]]),
     });
 
@@ -288,7 +288,7 @@ describe('readCard: parts', () => {
       'category',
     );
 
-    const { mark } = read(widget({ visualisation: 'stacked_bar', data }));
+    const { mark } = read(spec({ visualisation: 'stacked_bar', data }));
     if (mark.type !== 'ticks') throw new Error(`expected ticks, got ${mark.type}`);
 
     expect(mark.items).toHaveLength(6);
@@ -325,7 +325,7 @@ describe('readCard: parts', () => {
       ],
     );
 
-    expect(read(widget({ visualisation: 'table', data })).lead).toEqual({
+    expect(read(spec({ visualisation: 'table', data })).lead).toEqual({
       headline: 'Income leads',
       detail: 'CHF 900',
       href: 'row:Income',
@@ -335,14 +335,14 @@ describe('readCard: parts', () => {
   it('draws a donut as a ring and a table as a heatmap, both from the data', () => {
     const data = spending.data!;
 
-    expect(read(widget({ visualisation: 'donut', data })).mark).toEqual({ type: 'ring', data });
-    expect(read(widget({ visualisation: 'table', data })).mark).toEqual({ type: 'grid', data });
+    expect(read(spec({ visualisation: 'donut', data })).mark).toEqual({ type: 'ring', data });
+    expect(read(spec({ visualisation: 'table', data })).mark).toEqual({ type: 'grid', data });
   });
 });
 
 describe('readCard: a number, no data and no rows', () => {
-  it('draws a number Widget as its total, with nothing else to say', () => {
-    const reading = read(widget({ visualisation: 'number', data: spending.data }));
+  it('draws a number Card as its total, with nothing else to say', () => {
+    const reading = read(spec({ visualisation: 'number', data: spending.data }));
 
     expect(reading).toMatchObject({
       lead: null,
@@ -352,7 +352,7 @@ describe('readCard: a number, no data and no rows', () => {
   });
 
   it('says and draws nothing when its query gave no data', () => {
-    expect(read(widget({ data: null }))).toEqual({
+    expect(read(spec({ data: null }))).toEqual({
       kind: 'trend',
       lead: null,
       facts: [],
@@ -362,7 +362,7 @@ describe('readCard: a number, no data and no rows', () => {
   });
 
   it('says there is no data yet when the date range has no rows, without an empty chart', () => {
-    const reading = read(widget({ data: source([], ['Net'], []) }));
+    const reading = read(spec({ data: source([], ['Net'], []) }));
 
     expect(reading).toMatchObject({
       lead: null,
@@ -371,14 +371,14 @@ describe('readCard: a number, no data and no rows', () => {
     });
   });
 
-  it('says no Account matches when a balances Widget has no Account to show', () => {
+  it('says no Account matches when a balances Card has no Account to show', () => {
     const reading = read({ ...balances, data: source([], ['Balance'], []) });
 
     expect(reading).toMatchObject({
       kind: 'share',
       lead: null,
       facts: [],
-      mark: { type: 'emptyChart', sentence: "No Account matches this Widget's filters." },
+      mark: { type: 'emptyChart', sentence: "No Account matches this Card's filters." },
     });
   });
 });
@@ -396,7 +396,7 @@ const KIND_LABELS = { current: 'Current', savings: 'Savings', '3a': '3a', loan: 
 function netWorth(
   points: [key: string, label: string, values: number | KindValues][],
   { lastIsPartial = false } = {},
-): CardWidget {
+): CardSpec {
   const perKind = points.map(([, , values]) =>
     typeof values === 'number' ? { savings: values } : values,
   );
@@ -406,7 +406,7 @@ function netWorth(
   const cells = perKind.map((values) => kinds.map((kind) => values[kind] ?? 0));
   const rowTotals = cells.map((row) => row.reduce((a, v) => a + v, 0));
   const latest = rowTotals.at(-1) ?? null;
-  return widget({
+  return spec({
     id: 'net-worth',
     name: 'Net worth',
     source: 'account_balances',
@@ -591,7 +591,7 @@ describe('readCard: Net worth over time', () => {
       label,
       href: `/transactions/tx-${date}`,
     });
-    const withMarkers = (markers: ReturnType<typeof marker>[]): CardWidget => ({
+    const withMarkers = (markers: ReturnType<typeof marker>[]): CardSpec => ({
       ...rising,
       data: { ...rising.data!, capital: { markers, href: '/transactions?groupType=capital' } },
     });
@@ -661,36 +661,8 @@ describe('readCard: Net worth over time', () => {
       kind: 'netWorthTrend',
       lead: null,
       facts: [],
-      mark: { type: 'emptyChart', sentence: "No Account matches this Widget's filters." },
+      mark: { type: 'emptyChart', sentence: "No Account matches this Card's filters." },
     });
-  });
-});
-
-describe('STORY_SHOWN_AS', () => {
-  const kindWords: Record<string, string> = {
-    share: 'share',
-    grid: 'heatmap',
-    trend: 'trend',
-    bars: 'bars',
-    ranking: 'ranking',
-    number: 'number',
-    ring: 'ring',
-  };
-
-  it('names the card each visualisation becomes', () => {
-    for (const visualisation of ['table', 'line', 'stacked_bar', 'donut', 'number'] as const) {
-      const { kind } = cardFrame(framed('query', visualisation, 2));
-      expect(STORY_SHOWN_AS[visualisation].full).toContain(kindWords[kind]);
-    }
-  });
-
-  it('mentions the ranking a stacked bar becomes with many series', () => {
-    expect(cardFrame(framed('query', 'stacked_bar', 3)).kind).toBe('ranking');
-    expect(STORY_SHOWN_AS.stacked_bar.full).toContain('ranking');
-  });
-
-  it('mentions the two areas a line of income and expense becomes', () => {
-    expect(STORY_SHOWN_AS.line.full).toContain('two areas');
   });
 });
 

@@ -29,7 +29,7 @@ function periodValueOf(data: ChartSource, row: Row, r: number): PeriodValue {
   };
 }
 
-/** Each row's total (a period, for a trend, bars or Net worth Widget), with its link. */
+/** Each row's total (a period, for a trend, bars or Net worth Card), with its link. */
 export function periodValues(data: ChartSource): PeriodValue[] {
   return data.rows.map((row, r) => periodValueOf(data, row, r));
 }

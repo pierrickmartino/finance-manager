@@ -1,5 +1,5 @@
 import type { ServiceContext } from '../context';
-import { runWidgetQuery } from '../reporting';
+import { runReportQuery } from '../reporting';
 import type { AxisSelector } from '../reporting/cell-ref';
 import {
   byGroupType,
@@ -20,7 +20,7 @@ import {
 import type { AnalyticsReading } from './reading';
 
 /**
- * Analytics' Profit per interval, drawn as the Dashboard's heatmap card: Income, Expense and
+ * Analytics' Profit per interval, drawn as a heatmap Card: Income, Expense and
  * Capital per interval of the Period, then Profit (Income − Expense), Unclassified (only when the
  * Period has any) and Net cash flow (Profit + Capital + Unclassified), each with its Total.
  * Signed CHF amounts, as booked: expense is negative and a refund nets within it. Figures go
@@ -61,7 +61,7 @@ export async function profitPerInterval(
   ctx: ServiceContext,
   reading: AnalyticsReading,
 ): Promise<AnalyticsCard> {
-  const report = await runWidgetQuery(ctx, byGroupType(reading.range, reading.grain));
+  const report = await runReportQuery(ctx, byGroupType(reading.range, reading.grain));
   // Unclassified shows when the Period has any Unclassified Transactions, even netting to zero.
   const hasUnclassified = hasTransactions(await cellCount(ctx, report, UNCLASSIFIED_CELL));
   const cell = cellOf(report);

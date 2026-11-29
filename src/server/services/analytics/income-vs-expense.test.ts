@@ -19,7 +19,7 @@ import { linkTransfer, splitLineSide, transactionSide } from '../transfers';
 
 /**
  * Analytics' Income vs. expense Card (spec #270, ADR-0020): the Income and Expense Category
- * groups as running totals day by day over the Period, drawn as a line Widget's two areas.
+ * groups as running totals day by day over the Period, drawn as a line Card's two areas.
  */
 
 const t = setupTestDatabase();

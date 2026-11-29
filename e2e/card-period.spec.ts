@@ -78,7 +78,7 @@ test("pinning Spending by Category reads it over its own Period, which it keeps 
 
   // A Category's Drill-down, and back to the page with its Period and the pin.
   await section.getByRole('link', { name: new RegExp(`^${group} › Furniture`) }).click();
-  await expect(page).toHaveURL(/\/widgets\/drill\?.*originSpendingByCategory=this-year-and-last-1/);
+  await expect(page).toHaveURL(/\/drill\?.*originSpendingByCategory=this-year-and-last-1/);
   await expect(
     page
       .getByRole('table', { name: 'Drill-down Transactions' })
@@ -189,9 +189,7 @@ test('pinning Categories per interval reads it by year while the page reads mont
 
   // The current year's subtotal opens its Transactions, and the way back keeps every pin.
   await group.getByRole('link', { name: runningYear }).click();
-  await expect(page).toHaveURL(
-    /\/widgets\/drill\?.*originCategoriesPerInterval=this-year-and-last-4/,
-  );
+  await expect(page).toHaveURL(/\/drill\?.*originCategoriesPerInterval=this-year-and-last-4/);
   await expect(
     page.getByRole('table', { name: 'Drill-down Transactions' }).getByText(description),
   ).toBeVisible();
@@ -270,7 +268,7 @@ test("pinning Profit and loss compares it with its own Comparison period, the Ke
   await statementRow('Income')
     .getByRole('link', { name: /^Income: / })
     .click();
-  await expect(page).toHaveURL(/\/widgets\/drill\?.*originProfitAndLoss=year-to-date/);
+  await expect(page).toHaveURL(/\/drill\?.*originProfitAndLoss=year-to-date/);
   await expect(
     page
       .getByRole('table', { name: 'Drill-down Transactions' })

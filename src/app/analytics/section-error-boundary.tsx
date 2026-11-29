@@ -9,7 +9,7 @@ interface SectionErrorBoundaryProps {
   name: string;
   /** Analytics over the same Period, to load again. */
   retryHref: string;
-  /** The section is drawn as a Widget's Card: it fails in a Card frame (`WIDGET_CARD_CLASS`). */
+  /** The section is drawn as a Card: it fails in a Card frame (`CARD_TILE_CLASS`). */
   isCard: boolean;
   children: ReactNode;
 }

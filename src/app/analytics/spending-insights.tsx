@@ -1,11 +1,11 @@
 import { readCard } from '@/lib/reporting/card';
 import { spendingInsight } from '@/lib/reporting/overview';
 import { SPENDING_INSIGHTS, type AnalyticsCard } from '@/server/services/analytics';
-import { InsightCard } from '../dashboards/(dashboard)/[id]/overview/overview-row';
+import { InsightCard } from './card/overview-row';
 import { SectionCard, SectionEmpty } from './section';
 
 /**
- * Analytics' Spending Insights, once its figures arrive, drawn as the Dashboard's insight card:
+ * Analytics' Spending Insights, once its figures arrive, drawn as a insight Card:
  * the last complete month's spending against the months before it, whatever the Period
  * (ADR-0016), each complete month's bar, and its Transactions. Without two complete months to
  * compare, a quiet line says why instead.

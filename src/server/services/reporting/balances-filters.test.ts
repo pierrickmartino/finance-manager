@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
 import { createAccount } from '../accounts';
 import { createBank } from '../banks';
-import { createWidget, runWidget, type WidgetQueryInput } from '.';
+import { runReport, type ReportQueryInput } from '.';
 
 const t = setupTestDatabase();
 
@@ -43,24 +43,19 @@ async function setUpAccounts() {
 const OVER_TIME = {
   dateRange: { kind: 'fixed', from: '2025-01-01', to: '2025-02-28' },
   rows: 'month',
-} as const satisfies WidgetQueryInput;
+} as const satisfies ReportQueryInput;
 
 const ON_ONE_DATE = {
   dateRange: { kind: 'last', count: 12, unit: 'month' },
   rows: 'account',
   columns: null,
-} as const satisfies WidgetQueryInput;
+} as const satisfies ReportQueryInput;
 
-async function runBalances(query: WidgetQueryInput) {
-  const widget = await createWidget(t.ctx, {
-    name: 'Balances',
-    source: 'account_balances',
-    query,
-  });
-  return runWidget(t.ctx, widget.id);
+async function runBalances(query: ReportQueryInput) {
+  return runReport(t.ctx, 'account_balances', query);
 }
 
-describe('Account filters on a balances Widget', () => {
+describe('Account filters on a balances Card', () => {
   it('counts only the chosen Accounts at every point over time', async () => {
     const { current, pillar } = await setUpAccounts();
 

@@ -6,8 +6,8 @@ import {
   type CategoryGroup,
 } from '../categories';
 import type { ServiceContext } from '../context';
-import { runWidgetQuery, type ReportTable } from '../reporting';
-import type { WidgetQuery } from '../reporting/query';
+import { runReportQuery, type ReportTable } from '../reporting';
+import type { ReportQuery } from '../reporting/query';
 import {
   analyticsCard,
   cellOf,
@@ -21,7 +21,7 @@ import {
 import type { AnalyticsReading } from './reading';
 
 /**
- * Analytics' Categories per interval, drawn as the Dashboard's heatmap card: each Category group
+ * Analytics' Categories per interval, drawn as a heatmap Card: each Category group
  * of the three types (Income groups first, then Expense, then Capital) as a subtotal row, then
  * its Categories ("Group › Category"), per interval of the Period and in Total. The rows carry
  * their tree (a section per type, each group over its Categories), so the card draws them
@@ -61,7 +61,7 @@ function groupRows(
     }),
   }));
   // No selector picks several Categories: the subtotal drills the query narrowed to the group.
-  const groupQuery: WidgetQuery = {
+  const groupQuery: ReportQuery = {
     ...report.query,
     filters: { ...report.query.filters, categoryGroupIds: [group.id] },
   };
@@ -99,7 +99,7 @@ export async function categoriesPerInterval(
   reading: AnalyticsReading,
 ): Promise<AnalyticsCard> {
   const [report, groups] = await Promise.all([
-    runWidgetQuery(ctx, {
+    runReportQuery(ctx, {
       filters: { categoryGroupTypes: [...CATEGORY_GROUP_TYPES] },
       dateRange: reading.range,
       rows: 'category',
