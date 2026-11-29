@@ -187,11 +187,15 @@ One section of Analytics: a sentence saying what its chart shows, its mark (a fi
 _Avoid_: Chapter, tile
 
 **Analytics**:
-The landing page: a single fixed page of reports, read over one Period at a time, which some Cards may replace with their own Card Period: the Key figures (Net worth today; Income, Expense and Profit over the Period) and the Profit and loss, which stand on their own; then Net worth, the spending insight, Recent transactions, Account balances today, spending by Category over the whole Period as a ring of its parts, Category, Income and expense, Net cash flow and Profit figures per Interval of the Period, and Income vs. expense day by day, each drawn as a Card. Each figure opens its Drill-down, and each balance opens its Account.
+The landing page: a single fixed page of reports, read over one Period at a time, which some Cards may replace with their own Card Period: the Key figures (Net worth today; Income, Expense and Profit over the Period) and the Profit and loss, which stand on their own; then Net worth, the spending insight, Recent transactions, Account balances today, spending by Category over the whole Period as a ring of its parts, Income and expense, Net cash flow and Profit figures per Interval of the Period, and Income vs. expense day by day, each drawn as a Card. Each figure opens its Drill-down, and each balance opens its Account.
 _Avoid_: Analysis page, reports page, dashboard, widget
 
+**Categories per interval**:
+A page of its own, beside Analytics, read over one Period chosen by preset: every Category group with something booked in the Period, its Categories under it, each per Interval, with its Total and its average over the complete Intervals. Each figure opens its Drill-down.
+_Avoid_: Category breakdown, category report
+
 **Period**:
-The stretch of days Analytics, or one of its Cards, is read over: from a start date, never before the first Transaction, to today. It is split into months, quarters or years by its length, except on the Income vs. expense Card, which is always split into days; its first Interval starts at the start date and its last is shown "to date", both set apart from complete ones. The spending insight always speaks of the last complete month, whatever the Period.
+The stretch of days Analytics, Categories per interval, or one of Analytics' Cards, is read over: from a start date, never before the first Transaction, to today. It is split into months, quarters or years by its length, except on the Income vs. expense Card, which is always split into days; its first Interval starts at the start date and its last is shown "to date", both set apart from complete ones. The spending insight always speaks of the last complete month, whatever the Period.
 _Avoid_: Span, date range, period window, period view, lookback
 
 **Interval**:
