@@ -6,7 +6,7 @@ import { FieldError } from '@/components/form';
 import { useFormatter } from '@/components/formatter-provider';
 import { WIDGET_CARD_CLASS } from '@/components/surface';
 import { TitleRow } from '@/components/title-row';
-import { readCard, type CardMark, type WidgetCardData } from '@/lib/reporting/card';
+import { isFlowPeakFact, readCard, type CardMark, type WidgetCardData } from '@/lib/reporting/card';
 import { FigureLink } from '../figure-link';
 import { CARD_LEAD_SIZE_CLASS } from './card-layout';
 import { FlowAreas, FlowSwatches } from './flow-areas';
@@ -27,11 +27,13 @@ function CardBody({
   money,
   hasLegendInHeader,
   isRingLarge,
+  hasValueAxis,
 }: {
   mark: CardMark;
   money: Money;
   hasLegendInHeader: boolean;
   isRingLarge: boolean;
+  hasValueAxis: boolean;
 }) {
   switch (mark.type) {
     case 'none':
@@ -55,7 +57,7 @@ function CardBody({
     case 'grid':
       return <HeatmapGrid data={mark.data} />;
     case 'groupedBars':
-      return <GroupedBars intervals={mark.intervals} />;
+      return <GroupedBars intervals={mark.intervals} hasValueAxis={hasValueAxis} />;
     case 'areas':
       return <FlowAreas points={mark.points} hasLegendElsewhere={hasLegendInHeader} />;
     case 'bars':
@@ -82,6 +84,11 @@ interface WidgetCardProps {
    * and shares alone.
    */
   isRingLarge?: boolean;
+  /**
+   * Analytics' Income and expense per interval: its grouped bars on a value axis, so every
+   * Interval's figures read from the chart, and so without the biggest Intervals in and out.
+   */
+  hasValueAxis?: boolean;
 }
 
 /**
@@ -95,12 +102,17 @@ export function WidgetCard({
   titleAside,
   isCompact = false,
   isRingLarge = false,
+  hasValueAxis = false,
 }: WidgetCardProps) {
   const fmt = useFormatter();
   const money: Money = (minor) => fmt.amount(minor, { currency: 'CHF', isWhole: true });
   const reading = readCard(card, money);
   const hasLegendInHeader = isCompact && reading.mark.type === 'areas';
-  const facts = isCompact ? [] : reading.facts;
+  const facts = isCompact
+    ? []
+    : hasValueAxis
+      ? reading.facts.filter((fact) => !isFlowPeakFact(fact))
+      : reading.facts;
   return (
     <section
       aria-labelledby={`card-${card.id}`}
@@ -143,6 +155,7 @@ export function WidgetCard({
         money={money}
         hasLegendInHeader={hasLegendInHeader}
         isRingLarge={isRingLarge}
+        hasValueAxis={hasValueAxis}
       />
       {facts.length > 0 && (
         <dl className="grid grid-cols-1 gap-3 border-t border-rule pt-3 @2xs:grid-cols-2 @2xl:grid-cols-3">
