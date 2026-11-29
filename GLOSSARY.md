@@ -43,6 +43,10 @@ _Avoid_: Transaction page, detail view
 The Transactions matching the current filters, newest first, paged.
 _Avoid_: Filtered list, transactions page
 
+**Recent transactions**:
+The latest six Transactions, newest first, whatever the Period, each with its direction (received, paid, or a Transfer side), its Category, how long ago it was booked and its signed amount, money in set apart from money out and a Transfer side neither. It ends in the Transactions list.
+_Avoid_: Financial activity, recent activity, activity feed
+
 **Transaction preview**:
 The read-only summary of the selected Transaction beside the Transactions list, on wide screens only. Its "Open & classify" opens the Transaction detail.
 _Avoid_: Preview pane, side panel
@@ -190,7 +194,7 @@ _Avoid_: Breakdown, detail view, cell Transactions
 A named set of Widgets laid out on a board of 12 columns and fixed-height rows, each Widget with its own place and size (ADR-0010). It is read as its Dashboard Story and arranged in place in Edit mode. Each Widget sits on at most one Dashboard.
 
 **Dashboard Story**:
-A Dashboard read as a grid of cards: an overview row (the headline amount, with a line of the last 24 months of Net worth beside it and its change over the last month, year and two years when it is Net worth today; the latest month's insight; the most recent Transactions), then the board, with one card per Widget drawn at the Widget's place and size, each saying in words what its chart shows. On narrow screens the cards read as one column, top to bottom then left to right.
+A Dashboard read as a grid of cards: an overview row (the headline amount, with a line of the last 24 months of Net worth beside it and its change over the last month, year and two years when it is Net worth today; the latest month's insight; Recent transactions), then the board, with one card per Widget drawn at the Widget's place and size, each saying in words what its chart shows. On narrow screens the cards read as one column, top to bottom then left to right.
 _Avoid_: Report, overview page, presentation
 
 **Card**:
@@ -198,7 +202,7 @@ How one Widget is drawn on the Dashboard Story, or one section of Analytics: a s
 _Avoid_: Chapter, tile
 
 **Analytics**:
-The landing page: a single fixed page of reports, read over one Period at a time, which some Cards may replace with their own Card Period: the Key figures (Net worth today; Income, Expense and Profit over the Period) and the Profit and loss, which stand on their own; then Net worth, the spending insight, the most recent Transactions, Account balances today, spending by Category over the whole Period as a ring of its parts, Category, Income and expense, Net cash flow and Profit figures per Interval of the Period, and Income vs. expense day by day, each drawn as a Card. It has no Edit mode. Each figure opens its Drill-down, and each balance opens its Account.
+The landing page: a single fixed page of reports, read over one Period at a time, which some Cards may replace with their own Card Period: the Key figures (Net worth today; Income, Expense and Profit over the Period) and the Profit and loss, which stand on their own; then Net worth, the spending insight, Recent transactions, Account balances today, spending by Category over the whole Period as a ring of its parts, Category, Income and expense, Net cash flow and Profit figures per Interval of the Period, and Income vs. expense day by day, each drawn as a Card. It has no Edit mode. Each figure opens its Drill-down, and each balance opens its Account.
 _Avoid_: Analysis page, reports page, dashboard
 
 **Period**:
@@ -214,7 +218,7 @@ A named way of choosing a Period's start date: "Last 30 days", "Last 60 days", "
 _Avoid_: Span preset, quick range, shortcut
 
 **Card Period**:
-The Period preset one Card of Analytics is pinned to, in place of the page's Period, until set back to the page's. The Card is then read wholly over it: its Intervals, its Drill-downs and its Comparison period. The Key figures, the spending insight, the most recent Transactions and the Account balances have none.
+The Period preset one Card of Analytics is pinned to, in place of the page's Period, until set back to the page's. The Card is then read wholly over it: its Intervals, its Drill-downs and its Comparison period. The Key figures, the spending insight, Recent transactions and the Account balances have none.
 _Avoid_: Card Span, override, local period
 
 **Profit**:
