@@ -13,6 +13,7 @@ import {
   type Comparison,
   type GoodDirection,
   type KeyFigureChange,
+  type PercentBase,
 } from './key-figure-change';
 import type { AnalyticsReading } from './reading';
 
@@ -25,7 +26,7 @@ import type { AnalyticsReading } from './reading';
  * Transfers, whole or Split-line sides, are left out and Split lines count by their own Category.
  *
  * Each row's change against the Comparison period follows the Key figures' rule, read from the
- * same loads; Capital's and Unclassified's changes are neither good nor bad.
+ * same loads, Profit's % too; Capital's and Unclassified's changes are neither good nor bad.
  */
 
 export const PROFIT_AND_LOSS = 'Profit and loss';
@@ -81,6 +82,8 @@ interface RowDefinition {
   selector?: AxisSelector;
   /** Which direction of its change is good: more spending never is. */
   goodDirection: GoodDirection;
+  /** What its change's % is a share of; the earlier value when above zero unless it says. */
+  percentBase?: PercentBase;
   valueOf: (totals: GroupTotals) => number;
   /**
    * The Unclassified row: it opens the Transactions list filtered to Unclassified rather than a
@@ -109,6 +112,8 @@ const ROWS: readonly RowDefinition[] = [
     label: 'Profit',
     selector: { except: ['capital', null] },
     goodDirection: 'up',
+    // Like the Profit Key figure: often a loss before.
+    percentBase: 'size',
     valueOf: (t) => t.profit,
   },
   // A property sale or a classification backlog is neither good nor bad.
@@ -175,10 +180,11 @@ export async function profitAndLoss(
     searchValues({ from: reading.from, to: reading.to, unclassified: 'true' }),
   );
   const rowOf = (definition: RowDefinition, index: number): ProfitAndLossRow => {
-    const { id, label, goodDirection, valueOf, isUnclassified } = definition;
+    const { id, label, goodDirection, percentBase, valueOf, isUnclassified } = definition;
     const [value, earlier] = [valueOf(totals), valueOf(earlierTotals)];
     const change = periodChange(comparison, [value, earlier], {
       goodDirection,
+      percentBase,
       href: analyticsDrillUrl(reading.page, both, bothCell(definition)),
     });
     return {
