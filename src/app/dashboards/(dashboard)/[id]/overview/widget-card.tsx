@@ -26,10 +26,12 @@ function CardBody({
   mark,
   money,
   hasLegendInHeader,
+  isRingLarge,
 }: {
   mark: CardMark;
   money: Money;
   hasLegendInHeader: boolean;
+  isRingLarge: boolean;
 }) {
   switch (mark.type) {
     case 'none':
@@ -49,7 +51,7 @@ function CardBody({
     case 'ticks':
       return <TickList items={mark.items} />;
     case 'ring':
-      return <DonutRing data={mark.data} money={money} />;
+      return <DonutRing data={mark.data} money={money} isLarge={isRingLarge} />;
     case 'grid':
       return <HeatmapGrid data={mark.data} />;
     case 'groupedBars':
@@ -75,6 +77,11 @@ interface WidgetCardProps {
    * flow's swatches at the top right, under the title's aside.
    */
   isCompact?: boolean;
+  /**
+   * A large ring (Analytics' Spending by Category): half the Card's width, its list by own names
+   * and shares alone.
+   */
+  isRingLarge?: boolean;
 }
 
 /**
@@ -87,6 +94,7 @@ export function WidgetCard({
   toolbar,
   titleAside,
   isCompact = false,
+  isRingLarge = false,
 }: WidgetCardProps) {
   const fmt = useFormatter();
   const money: Money = (minor) => fmt.amount(minor, { currency: 'CHF', isWhole: true });
@@ -130,7 +138,12 @@ export function WidgetCard({
       {card.unconvertedCount > 0 && (
         <p className="text-sm text-warning">{card.unconvertedCount} left out: no FX rate yet.</p>
       )}
-      <CardBody mark={reading.mark} money={money} hasLegendInHeader={hasLegendInHeader} />
+      <CardBody
+        mark={reading.mark}
+        money={money}
+        hasLegendInHeader={hasLegendInHeader}
+        isRingLarge={isRingLarge}
+      />
       {facts.length > 0 && (
         <dl className="grid grid-cols-1 gap-3 border-t border-rule pt-3 @2xs:grid-cols-2 @2xl:grid-cols-3">
           {facts.map((fact) => (
