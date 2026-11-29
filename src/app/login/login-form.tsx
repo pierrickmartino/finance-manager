@@ -1,29 +1,133 @@
 'use client';
 
-import { useActionState } from 'react';
-import { FieldError, SubmitButton, TextField } from '@/components/form';
+import { useActionState, useState } from 'react';
+import { FieldError, TextField } from '@/components/form';
+import {
+  GHOST_BUTTON_CLASS,
+  LINK_BUTTON_CLASS,
+  PAGE_TITLE_CLASS,
+  PRIMARY_BUTTON_CLASS,
+} from '@/components/surface';
+import { isCodeComplete } from '@/lib/code-entry';
 import { loginAction } from './actions';
+import { CodeBoxes } from './code-boxes';
 
+type Step = 'password' | 'code';
+
+const WIDE_BUTTON_CLASS = `${PRIMARY_BUTTON_CLASS} py-2.5`;
+
+/**
+ * Sign in, in two steps: the password, then the authenticator code (one box per digit) or a
+ * recovery code. Both go to the server together on the second step, so a wrong password and a
+ * wrong code are refused alike.
+ */
 export function LoginForm() {
   const [state, formAction, isPending] = useActionState(loginAction, null);
+  const [step, setStep] = useState<Step>('password');
+  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [isRecovery, setIsRecovery] = useState(false);
+
+  const stepNumber = step === 'password' ? 1 : 2;
 
   return (
-    <form action={formAction} className="flex flex-col gap-4">
-      <TextField
-        label="Password"
-        name="password"
-        type="password"
-        autoComplete="current-password"
-        required
-      />
-      <TextField
-        label="Authenticator or recovery code"
-        name="code"
-        autoComplete="one-time-code"
-        required
-      />
-      <SubmitButton isPending={isPending}>Sign in</SubmitButton>
-      {state && !state.ok && <FieldError message={state.error} />}
-    </form>
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-3">
+        <p className="text-right text-xs text-muted">Step {stepNumber} of 2</p>
+        <div className="flex gap-1.5" aria-hidden="true">
+          <span className="h-1 flex-1 rounded-full bg-accent" />
+          <span
+            className={`h-1 flex-1 rounded-full ${stepNumber === 2 ? 'bg-accent' : 'bg-rule'}`}
+          />
+        </div>
+      </div>
+
+      {step === 'password' ? (
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setStep('code');
+          }}
+        >
+          <h1 className={PAGE_TITLE_CLASS}>Enter your password</h1>
+          <TextField
+            label="Password"
+            type="password"
+            autoComplete="current-password"
+            autoFocus
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            className="py-2.5 text-base"
+          />
+          <button type="submit" className={WIDE_BUTTON_CLASS}>
+            Continue
+          </button>
+        </form>
+      ) : (
+        <form action={formAction} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className={PAGE_TITLE_CLASS}>
+              {isRecovery ? 'Use a recovery code' : 'Check your authenticator'}
+            </h1>
+            <p className="text-sm text-muted">
+              {isRecovery
+                ? 'Each recovery code works once.'
+                : 'Type the 6-digit code from your authenticator app.'}
+            </p>
+          </div>
+          <input type="hidden" name="password" value={password} />
+          {isRecovery ? (
+            <TextField
+              label="Recovery code"
+              name="code"
+              placeholder="abcde-fghjk"
+              autoComplete="off"
+              autoFocus
+              required
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              className="py-2.5 font-mono text-base"
+            />
+          ) : (
+            <>
+              <input type="hidden" name="code" value={code} />
+              <CodeBoxes value={code} onChange={setCode} />
+            </>
+          )}
+          <button
+            type="submit"
+            disabled={isPending || (isRecovery ? code.trim() === '' : !isCodeComplete(code))}
+            className={WIDE_BUTTON_CLASS}
+          >
+            {isPending ? 'Signing in…' : 'Sign in'}
+          </button>
+          {state && !state.ok && <FieldError message={state.error} />}
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <button
+              type="button"
+              className={GHOST_BUTTON_CLASS}
+              onClick={() => {
+                setStep('password');
+                setCode('');
+              }}
+            >
+              ← Back
+            </button>
+            <button
+              type="button"
+              className={LINK_BUTTON_CLASS}
+              onClick={() => {
+                setIsRecovery(!isRecovery);
+                setCode('');
+              }}
+            >
+              {isRecovery ? 'Use your authenticator instead' : 'Use a recovery code'}
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
   );
 }

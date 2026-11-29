@@ -1,7 +1,8 @@
 import { useId, type ComponentProps, type ReactNode } from 'react';
 import { PRIMARY_BUTTON_CLASS } from './surface';
 
-const INPUT_CLASS =
+/** A text input's look: solid `surface` in a control border. */
+export const INPUT_CLASS =
   'rounded-md border border-rule-strong bg-surface px-3 py-1.5 text-sm placeholder:text-faint';
 
 /** A `<label>` that wraps its control: the label's words, then the field below them. */
