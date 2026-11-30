@@ -1,9 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { BankLogo } from '@/components/bank-logo';
 import { useFormatter } from '@/components/formatter-provider';
-import { BADGE_CLASS } from '@/components/surface';
 import { cssGradient, RAMP_FILLS } from '@/lib/color/ramp-fills';
 import type { PeriodValue, TickItem, TrendBarPeriod } from '@/lib/reporting/card';
 import { intervalLabel } from '@/lib/reporting/interval-label';
@@ -136,19 +134,7 @@ export function EmptyChart({ sentence }: EmptyChartProps) {
 
 const TICKS = 12;
 
-/** How many Accounts a Bank holds, as a plain-fact badge beside its name. */
-function AccountCountBadge({ count }: { count: number }) {
-  return (
-    <span className={`${BADGE_CLASS.neutral} shrink-0 whitespace-nowrap tabular-nums`}>
-      {count} Account{count === 1 ? '' : 's'}
-    </span>
-  );
-}
-
-/**
- * Parts of a whole, largest first: each a row with a bar of ticks and its share. A Bank's row
- * (Account balances by Bank) leads with its logo and carries its Account count beside its name.
- */
+/** Parts of a whole, largest first: each a row with a bar of ticks and its share. */
 export function TickList({ items }: { items: TickItem[] }) {
   return (
     <ul className="flex flex-col gap-2">
@@ -156,15 +142,9 @@ export function TickList({ items }: { items: TickItem[] }) {
         const lit = litTicks(item.share, TICKS);
         const row = (
           <span className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-2xl px-4 py-3 hover:bg-sunken @2xs:grid-cols-[1fr_auto_auto]">
-            <span className="flex min-w-0 items-center gap-3">
-              {item.bank && <BankLogo name={item.title} logoUrl={item.bank.logoUrl} />}
-              <span className="min-w-0">
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="truncate font-medium">{item.title}</span>
-                  {item.bank && <AccountCountBadge count={item.bank.accountCount} />}
-                </span>
-                <span className="block truncate text-xs text-muted">{item.detail}</span>
-              </span>
+            <span className="min-w-0">
+              <span className="block truncate font-medium">{item.title}</span>
+              <span className="block truncate text-xs text-muted">{item.detail}</span>
             </span>
             <span className="hidden gap-0.5 @2xs:flex" aria-hidden>
               {Array.from({ length: TICKS }, (_, i) => (

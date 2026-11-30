@@ -936,8 +936,8 @@ test('on a wide screen the third-width sections draw their lead a size down, fro
   // Measured once every section has streamed in: a placeholder draws a lead of its own.
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   // About 355px inside at 1280, under the Card's lead threshold (28rem): the smaller size.
-  for (const name of ['Account balances in CHF', 'Net cash flow']) {
-    await expect(region(page, name).getByTestId('card-lead')).toBeVisible();
-    expect(await leadFontSize(region(page, name))).toBe('20px');
-  }
+  await expect(region(page, 'Net cash flow').getByTestId('card-lead')).toBeVisible();
+  expect(await leadFontSize(region(page, 'Net cash flow'))).toBe('20px');
+  // Account balances has no lead: its Banks' amounts and total row say it all.
+  await expect(region(page, 'Account balances in CHF').getByTestId('card-lead')).toHaveCount(0);
 });

@@ -51,29 +51,34 @@ describe('Account balances in CHF', () => {
     expect(card.data!.rowTotals).toEqual([18_800, 100_000]);
     expect(card.data!.total).toBe(118_800);
     expect(card.unconvertedCount).toBe(0);
-    expect(reading.lead).toEqual({
-      headline: '84% sits in Bank UBS',
-      detail: '100000 of 118800',
-      href: `/banks?bank=${ubs}`,
-    });
-    expect(reading.mark).toMatchObject({
-      type: 'ticks',
+    // No headline: the strip's amounts and total row say it all.
+    expect(reading.lead).toBeNull();
+    expect(reading.facts).toEqual([]);
+    expect(reading.mark).toEqual({
+      type: 'bankStrip',
       items: [
         {
-          title: 'Bank UBS',
-          detail: '100000',
+          key: ubs,
+          name: 'Bank UBS',
+          value: 100_000,
           share: 100_000 / 118_800,
           href: `/banks?bank=${ubs}`,
-          bank: { logoUrl: null, accountCount: 1 },
+          logoUrl: null,
+          accountCount: 1,
         },
         {
-          title: 'Bank CA',
-          detail: '18800',
+          key: ca,
+          name: 'Bank CA',
+          value: 18_800,
           share: 18_800 / 118_800,
           href: `/banks?bank=${ca}`,
-          bank: { logoUrl: null, accountCount: 1 },
+          logoUrl: null,
+          accountCount: 1,
         },
       ],
+      total: 118_800,
+      totalHref: '/banks',
+      accountCount: 2,
     });
   });
 
@@ -108,17 +113,18 @@ describe('Account balances in CHF', () => {
     expect(card.data!.rowTotals).toEqual([5_000]);
     // The archived Account holds nothing, so it isn't counted.
     expect(reading.mark).toMatchObject({
-      type: 'ticks',
+      type: 'bankStrip',
       items: [
         {
-          title: 'Bank Savings',
+          name: 'Bank Savings',
+          value: 5_000,
           share: 1,
-          bank: {
-            logoUrl: 'https://www.google.com/s2/favicons?domain=ubs.com&sz=64',
-            accountCount: 2,
-          },
+          logoUrl: 'https://www.google.com/s2/favicons?domain=ubs.com&sz=64',
+          accountCount: 2,
         },
       ],
+      total: 5_000,
+      accountCount: 2,
     });
   });
 
@@ -147,6 +153,14 @@ describe('Account balances in CHF', () => {
     expect(card.data!.rowTotals).toEqual([null, 5_000]);
     expect(card.data!.total).toBe(5_000);
     expect(card.unconvertedCount).toBe(1);
+    // Every Bank stays listed, the one without a rate as "—", last.
+    expect(readCard(card, money).mark).toMatchObject({
+      type: 'bankStrip',
+      items: [
+        { name: 'Bank UBS', value: 5_000, share: 1 },
+        { name: 'Bank CA', value: null, share: 0 },
+      ],
+    });
   });
 
   it('is empty with no Accounts yet', async () => {

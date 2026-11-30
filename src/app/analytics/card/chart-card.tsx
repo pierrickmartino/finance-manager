@@ -7,6 +7,7 @@ import { useFormatter } from '@/components/formatter-provider';
 import { CARD_TILE_CLASS } from '@/components/surface';
 import { TitleRow } from '@/components/title-row';
 import { isFlowPeakFact, readCard, type CardMark, type CardData } from '@/lib/reporting/card';
+import { BankStrip } from './bank-strip';
 import { FigureLink } from './figure-link';
 import { CARD_LEAD_SIZE_CLASS } from './card-layout';
 import { FlowAreas, FlowSwatches } from './flow-areas';
@@ -52,6 +53,8 @@ function CardBody({
       );
     case 'ticks':
       return <TickList items={mark.items} />;
+    case 'bankStrip':
+      return <BankStrip mark={mark} money={money} />;
     case 'ring':
       return <DonutRing data={mark.data} money={money} isLarge={isRingLarge} />;
     case 'grid':

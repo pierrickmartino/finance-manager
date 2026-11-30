@@ -27,7 +27,6 @@ import {
   SPENDING_BY_CATEGORY,
   SPENDING_INSIGHTS,
 } from '@/server/services/analytics';
-import { AccountBalancesPrototypeSection } from './account-balances-prototype-section';
 import { CardSection } from './card-section';
 import { KeyFiguresPlaceholder, KeyFiguresSection } from './key-figures';
 import { ProfitAndLossSection } from './profit-and-loss';
@@ -88,11 +87,6 @@ export default async function AnalyticsPage({
   // The Period is read from no earlier than the first Transaction; the phrase gives those dates.
   const { period } = reading;
   const retryHref = analyticsHref(reading.page);
-  // PROTOTYPE, throwaway: the Account balances redesign's variant, never in production.
-  const prototypeVariant =
-    process.env.NODE_ENV !== 'production' && typeof params.variant === 'string'
-      ? params.variant
-      : null;
 
   return (
     <section className="flex flex-col gap-5">
@@ -160,15 +154,7 @@ export default async function AnalyticsPage({
         {/* Account balances, the net per interval and the latest Transactions. */}
         <div className={`${ROW_CLASS} lg:grid-cols-3`}>
           <StreamedSection name={ACCOUNT_BALANCES} retryHref={retryHref} isCard>
-            {/* PROTOTYPE, throwaway: `?variant=A|B|C` swaps in a redesign of this card. */}
-            {prototypeVariant ? (
-              <AccountBalancesPrototypeSection
-                card={sections.accountBalances}
-                variant={prototypeVariant}
-              />
-            ) : (
-              <CardSection card={sections.accountBalances} empty="no Accounts" />
-            )}
+            <CardSection card={sections.accountBalances} empty="no Accounts" />
           </StreamedSection>
           <StreamedSection name={NET_CASH_FLOW} retryHref={retryHref} isCard>
             <CardSection

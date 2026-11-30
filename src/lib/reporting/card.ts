@@ -180,8 +180,28 @@ export interface TickItem {
   detail: string;
   share: number;
   href: string | null;
-  /** Account balances by Bank only: the Bank's logo and Account count, drawn beside its name. */
-  bank?: RowBank;
+}
+
+/** A Bank as Account balances by Bank lists it: its balance, share, logo and Account count. */
+export interface BankStripItem extends RowBank {
+  key: string;
+  name: string;
+  /** CHF minor units; null when none of its Accounts has an FX rate. */
+  value: number | null;
+  /** Its part of every Bank's balance, by magnitude. */
+  share: number;
+  href: string;
+}
+
+/** Account balances by Bank: every Bank in one stacked bar, then each with its balance, and the total. */
+export interface BankStripMark {
+  type: 'bankStrip';
+  /** Largest first, by magnitude. */
+  items: BankStripItem[];
+  total: number | null;
+  totalHref: string;
+  /** The Accounts counted under every Bank. */
+  accountCount: number;
 }
 
 /** The income and expense of a Card that holds both, and where its figures drill down. */
@@ -206,6 +226,8 @@ export type CardMark =
   | { type: 'emptyChart'; sentence: string }
   | { type: 'number'; total: number | null; href: string }
   | { type: 'ticks'; items: TickItem[] }
+  /** Account balances by Bank: a stacked bar, each Bank's balance, and a total row. */
+  | BankStripMark
   | { type: 'ring'; data: ChartSource }
   | { type: 'grid'; data: ChartSource }
   /** A bars flow: an Income bar and an Expense bar per Interval, on one shared scale. */
@@ -424,24 +446,38 @@ function rankingItems(data: ChartSource, money: Money): TickItem[] {
   }));
 }
 
-/** The Bank a part stands for, by its row's link (each Bank's is its own); none for "Other". */
-function rowBankOf(data: ChartSource, href: string | null): RowBank | undefined {
-  if (!data.rowBanks || href === null) return undefined;
-  return data.rowBanks[data.hrefs.rowTotals.indexOf(href)];
+function shareItems(data: ChartSource, money: Money): TickItem[] {
+  return shareParts(data).map((part) => ({
+    key: part.label,
+    title: part.label,
+    detail: money(part.value),
+    share: part.share,
+    href: part.href,
+  }));
 }
 
-function shareItems(data: ChartSource, money: Money): TickItem[] {
-  return shareParts(data).map((part) => {
-    const bank = rowBankOf(data, part.href);
-    return {
-      key: part.label,
-      title: part.label,
-      detail: money(part.value),
-      share: part.share,
-      href: part.href,
-      ...(bank && { bank }),
-    };
-  });
+/** Account balances by Bank as a strip: every Bank, largest first, nothing folded away. */
+function bankStripMark(data: ChartSource, rowBanks: readonly RowBank[]): BankStripMark {
+  const magnitude = (r: number) => Math.abs(data.rowTotals[r] ?? 0);
+  const whole = data.rows.reduce((sum, _, r) => sum + magnitude(r), 0);
+  const items = data.rows
+    .map((row, r) => ({
+      key: row.key ?? row.label,
+      name: row.label,
+      value: data.rowTotals[r] ?? null,
+      share: whole === 0 ? 0 : magnitude(r) / whole,
+      href: data.hrefs.rowTotals[r]!,
+      logoUrl: rowBanks[r]?.logoUrl ?? null,
+      accountCount: rowBanks[r]?.accountCount ?? 0,
+    }))
+    .sort((a, b) => b.share - a.share);
+  return {
+    type: 'bankStrip',
+    items,
+    total: data.total,
+    totalHref: data.hrefs.total,
+    accountCount: items.reduce((sum, item) => sum + item.accountCount, 0),
+  };
 }
 
 type CardSentences = Pick<CardReading, 'lead' | 'facts'>;
@@ -715,6 +751,8 @@ function readRows(
     case 'number':
       return { ...silent, mark: { type: 'number', total: data.total, href: data.hrefs.total } };
     case 'share':
+      // By Bank, the strip says it all: its amounts and total row, with no headline.
+      if (data.rowBanks) return { ...silent, mark: bankStripMark(data, data.rowBanks) };
       return {
         ...shareSentences(data, money),
         mark: { type: 'ticks', items: shareItems(data, money) },
