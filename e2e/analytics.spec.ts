@@ -446,14 +446,16 @@ test('each Key figure carries a sparkline, hidden from assistive technology, tha
   expect(tree).not.toMatch(/img|graphics|svg/i);
 });
 
-test('Recent transactions and Account balances stay the same whatever the Period and open their pages', async ({
+test('Recent transactions and Account balances by Bank stay the same whatever the Period and open their pages', async ({
   page,
 }) => {
-  const { description, account } = await seedSalary(Date.now());
+  const { description, bank } = await seedSalary(Date.now());
   const recent = region(page, 'Recent transactions');
   const balances = region(page, 'Account balances in CHF');
-  // The opening 1'000.00 and today's salary of 4'321.00.
-  const balance = balances.getByRole('link', { name: new RegExp(`^${account}.*5\\D?321`) });
+  // Its Bank's one Account: the opening 1'000.00 and today's salary of 4'321.00.
+  const balance = balances.getByRole('link', {
+    name: new RegExp(`^${bank} 1 Account.*5\\D?321`),
+  });
 
   for (const period of ['rolling-30-days', 'this-year-and-last-1', 'this-year-and-last-4']) {
     await page.goto(`/analytics?period=${period}`);
@@ -466,7 +468,7 @@ test('Recent transactions and Account balances stay the same whatever the Period
 
   await page.goto('/analytics');
   await balance.click();
-  await expect(page).toHaveURL(/\/accounts\/[0-9a-f-]{36}/);
+  await expect(page).toHaveURL(/\/banks\?bank=[0-9a-f-]{36}$/);
 });
 
 test('Recent transactions says which way each row moved money, a Transfer on both its sides, and View all opens the Transactions', async ({
@@ -934,8 +936,8 @@ test('on a wide screen the third-width sections draw their lead a size down, fro
   // Measured once every section has streamed in: a placeholder draws a lead of its own.
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   // About 355px inside at 1280, under the Card's lead threshold (28rem): the smaller size.
-  for (const name of ['Account balances in CHF', 'Net cash flow']) {
-    await expect(region(page, name).getByTestId('card-lead')).toBeVisible();
-    expect(await leadFontSize(region(page, name))).toBe('20px');
-  }
+  await expect(region(page, 'Net cash flow').getByTestId('card-lead')).toBeVisible();
+  expect(await leadFontSize(region(page, 'Net cash flow'))).toBe('20px');
+  // Account balances has no lead: its Banks' amounts and total row say it all.
+  await expect(region(page, 'Account balances in CHF').getByTestId('card-lead')).toHaveCount(0);
 });

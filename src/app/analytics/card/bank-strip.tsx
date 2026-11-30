@@ -1,0 +1,101 @@
+'use client';
+
+import Link from 'next/link';
+import { BankLogo } from '@/components/bank-logo';
+import type { BankStripItem, BankStripMark } from '@/lib/reporting/card';
+
+/**
+ * Analytics' Account balances by Bank (docs/design-system.md, "Bank logo"): every Bank in one
+ * stacked bar, then a key of the Banks, largest first (a colour tick matching its segment, its
+ * logo, its name, a dot per Account and its balance), and the total row at the foot.
+ */
+
+type Money = (minor: number) => string;
+
+/** The ramp steps the Banks take, largest first; the smaller ones share the last. */
+const RAMP_STEPS = ['bg-ramp-1', 'bg-ramp-2', 'bg-ramp-3', 'bg-ramp-4', 'bg-ramp-5'] as const;
+
+/** Dots shown before the rest of a Bank's Accounts read as "+n". */
+const MAX_DOTS = 5;
+
+const accounts = (count: number): string => `${count} Account${count === 1 ? '' : 's'}`;
+
+const isNegative = (item: BankStripItem): boolean => (item.value ?? 0) < 0;
+
+/** A Bank's colour: its ramp step by rank, or translucent `negative` below zero. */
+function toneOf(item: BankStripItem, rank: number): string {
+  return isNegative(item) ? 'bg-negative/60' : RAMP_STEPS[Math.min(rank, RAMP_STEPS.length - 1)]!;
+}
+
+const amountText = (value: number | null, money: Money): string =>
+  value === null ? '—' : money(value);
+
+/** One dot per Account, up to five, then "+n"; said as "3 Accounts" to assistive technology. */
+function AccountDots({ count }: { count: number }) {
+  const shown = Math.min(count, MAX_DOTS);
+  return (
+    <span className="flex shrink-0 items-center gap-0.5">
+      {Array.from({ length: shown }, (_, i) => (
+        <span key={i} aria-hidden className="size-1.5 rounded-full bg-ink-soft" />
+      ))}
+      {count > shown && (
+        <span aria-hidden className="ml-0.5 text-[10px] text-muted tabular-nums">
+          +{count - shown}
+        </span>
+      )}
+      <span className="sr-only">{accounts(count)}</span>
+    </span>
+  );
+}
+
+export function BankStrip({ mark, money }: { mark: BankStripMark; money: Money }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div
+        aria-hidden
+        data-testid="bank-strip-bar"
+        className="flex h-3 gap-0.5 overflow-hidden rounded-full"
+      >
+        {mark.items.map((item, rank) => (
+          <span
+            key={item.key}
+            className={toneOf(item, rank)}
+            style={{ width: `${item.share * 100}%` }}
+          />
+        ))}
+      </div>
+      <ul className="grid grid-cols-1 gap-x-4 @md:grid-cols-2">
+        {mark.items.map((item, rank) => (
+          <li key={item.key}>
+            <Link
+              href={item.href}
+              className="flex items-center gap-2 rounded-md py-1 text-sm hover:bg-sunken"
+            >
+              <span aria-hidden className={`h-6 w-1 shrink-0 rounded-full ${toneOf(item, rank)}`} />
+              <BankLogo name={item.name} logoUrl={item.logoUrl} />
+              <span className="min-w-0 flex-1 truncate">{item.name}</span>
+              <AccountDots count={item.accountCount} />
+              <span
+                className={`shrink-0 text-right whitespace-nowrap tabular-nums ${isNegative(item) ? 'text-negative' : ''}`}
+              >
+                {amountText(item.value, money)}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <Link
+        href={mark.totalHref}
+        className="flex items-baseline justify-between gap-3 border-t border-rule-strong pt-2 font-semibold hover:underline"
+      >
+        <span>
+          Total{' '}
+          <span className="text-xs font-normal text-muted">· {accounts(mark.accountCount)}</span>
+        </span>
+        <span className={`tabular-nums ${(mark.total ?? 0) < 0 ? 'text-negative' : ''}`}>
+          {amountText(mark.total, money)}
+        </span>
+      </Link>
+    </div>
+  );
+}

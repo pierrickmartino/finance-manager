@@ -17,6 +17,8 @@ import { withServices } from './services';
 export interface Seeded {
   description: string;
   account: string;
+  /** Its Bank's name, as the Account balances card lists it. */
+  bank: string;
 }
 
 /**
@@ -46,7 +48,11 @@ export async function seedSalary(suffix: number): Promise<Seeded> {
     });
     await editClassification(ctx, transaction.id, { categoryId: salary.id });
   });
-  return { description, account: `Analytics bank ${suffix} · Analytics account ${suffix}` };
+  return {
+    description,
+    account: `Analytics bank ${suffix} · Analytics account ${suffix}`,
+    bank: `Analytics bank ${suffix}`,
+  };
 }
 
 /** A grocery purchase booked today, in the current interval of every Period; its description. */
