@@ -32,6 +32,16 @@ export function balanceHref(cell: CellRef): string {
 /** Account balances aren't Transactions: no Drill-down, only their Accounts. */
 export const BALANCE_LINKS: PivotLinks = { hrefOf: balanceHref, drill: null };
 
+/** A Bank's balance links to it on the Banks page, the total to the Banks page. */
+export function bankBalanceHref(cell: CellRef): string {
+  return typeof cell.row === 'string'
+    ? `/banks?${new URLSearchParams({ bank: cell.row }).toString()}`
+    : '/banks';
+}
+
+/** Account balances by Bank: no Drill-down, only their Banks. */
+export const BANK_BALANCE_LINKS: PivotLinks = { hrefOf: bankBalanceHref, drill: null };
+
 /**
  * The cell key for a header, or undefined (the whole axis) for the single all-values header of
  * an axis the query doesn't have. Net worth over time keys its columns by account kind though

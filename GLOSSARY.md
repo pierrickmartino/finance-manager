@@ -7,7 +7,7 @@ A self-hosted, single-user app for tracking household income and expenses across
 ### Money and accounts
 
 **Bank**:
-The institution holding one or more Accounts (BCGE, UBS, Cler, Crédit Agricole).
+The institution holding one or more Accounts (BCGE, UBS, Cler, Crédit Agricole). It may have a website, kept as its bare host name (`ubs.com`): its logo is that site's favicon, loaded by the browser from Google's public favicon service, and its monogram stands in when it has none.
 _Avoid_: Provider, institution
 
 **Account**:

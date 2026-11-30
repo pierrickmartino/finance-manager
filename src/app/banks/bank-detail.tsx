@@ -1,9 +1,12 @@
 import Link from 'next/link';
+import { BankLogo } from '@/components/bank-logo';
+import { bankLogoUrl } from '@/lib/banks/website';
 import { CARD_CLASS, HEADLINE_AMOUNT_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import type { AccountBalance } from '@/server/services/accounts/balances';
 import { ACCOUNT_KIND_LABELS } from '@/server/services/accounts/input';
 import { accountsHref, NEW_ACCOUNT } from '../accounts/view';
+import { BankWebsiteForm } from './bank-website-form';
 import type { BankSummary } from './view';
 
 interface BankDetailProps {
@@ -17,7 +20,10 @@ export function BankDetail({ summary, fmt }: BankDetailProps) {
   return (
     <article aria-label={bank.name} className={`${CARD_CLASS} flex flex-col gap-5 p-5`}>
       <header className="flex flex-wrap items-start justify-between gap-4">
-        <h2 className={SECTION_TITLE_CLASS}>{bank.name}</h2>
+        <div className="flex min-w-0 items-center gap-3">
+          <BankLogo name={bank.name} logoUrl={bankLogoUrl(bank.website)} />
+          <h2 className={SECTION_TITLE_CLASS}>{bank.name}</h2>
+        </div>
         <div className="text-right">
           <p className={HEADLINE_AMOUNT_CLASS}>{fmt.amount(chfMinor, { currency: 'CHF' })}</p>
           {missingRates > 0 && (
@@ -38,6 +44,8 @@ export function BankDetail({ summary, fmt }: BankDetailProps) {
           ))}
         </dl>
       )}
+
+      <BankWebsiteForm key={bank.website ?? ''} bankId={bank.id} website={bank.website} />
 
       {accounts.length === 0 ? (
         <p className="text-sm text-muted">No Accounts at this Bank yet.</p>

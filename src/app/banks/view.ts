@@ -16,7 +16,7 @@ export interface BankBalanceRow {
 }
 
 export interface BankSummary<T extends BankBalanceRow = BankBalanceRow> {
-  bank: { id: string; name: string };
+  bank: { id: string; name: string; website: string | null };
   /** Every Account at the Bank, archived ones included, in the order they are listed. */
   accounts: T[];
   activeCount: number;
@@ -46,7 +46,7 @@ function totalsByCurrency(rows: readonly BankBalanceRow[]): BankSummary['byCurre
 
 /** Every Bank, in the order given, with its Accounts and their totals. */
 export function summarizeBanks<T extends BankBalanceRow>(
-  banks: readonly { id: string; name: string }[],
+  banks: readonly { id: string; name: string; website?: string | null }[],
   rows: readonly T[],
 ): BankSummary<T>[] {
   return banks.map((bank) => {
@@ -54,7 +54,7 @@ export function summarizeBanks<T extends BankBalanceRow>(
     const active = accounts.filter((row) => !row.account.archivedAt);
     const { amountMinor, missingRates } = totalChfMinor(accounts);
     return {
-      bank: { id: bank.id, name: bank.name },
+      bank: { id: bank.id, name: bank.name, website: bank.website ?? null },
       accounts,
       activeCount: active.length,
       chfMinor: amountMinor,

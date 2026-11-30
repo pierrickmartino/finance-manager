@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
-import { createBank, listBanks } from '.';
+import { listHistory } from '../history';
+import { createBank, listBanks, updateBankWebsite } from '.';
 
 const t = setupTestDatabase();
 
@@ -8,7 +9,7 @@ describe('Banks', () => {
   it('creates a Bank that is then listed', async () => {
     const created = await createBank(t.ctx, { name: 'BCGE' });
 
-    expect(created).toEqual({ id: expect.any(String), name: 'BCGE' });
+    expect(created).toEqual({ id: expect.any(String), name: 'BCGE', website: null });
     expect(await listBanks(t.ctx)).toEqual([created]);
   });
 
@@ -40,5 +41,53 @@ describe('Banks', () => {
     const names = (await listBanks(t.ctx)).map((bank) => bank.name);
 
     expect(names).toEqual(['BCGE', 'Cler', 'Crédit Agricole', 'UBS']);
+  });
+});
+
+describe("A Bank's website", () => {
+  it('is none by default', async () => {
+    expect(await createBank(t.ctx, { name: 'BCGE' })).toMatchObject({ website: null });
+  });
+
+  it('is kept as its bare host name', async () => {
+    const bank = await createBank(t.ctx, { name: 'UBS', website: ' https://www.UBS.com/ch/en ' });
+
+    expect(bank.website).toBe('ubs.com');
+    expect(await listBanks(t.ctx)).toEqual([bank]);
+  });
+
+  it('rejects what is not a web address, creating nothing', async () => {
+    await expect(createBank(t.ctx, { name: 'UBS', website: 'not a site' })).rejects.toMatchObject({
+      code: 'validation',
+      message: 'Website must be a web address, like ubs.com',
+    });
+    expect(await listBanks(t.ctx)).toEqual([]);
+  });
+
+  it('can be set, changed and cleared, each change in History', async () => {
+    const bank = await createBank(t.ctx, { name: 'Cler' });
+    const before = await listHistory(t.ctx);
+
+    expect(await updateBankWebsite(t.ctx, bank.id, { website: 'cler.ch' })).toEqual({
+      ...bank,
+      website: 'cler.ch',
+    });
+    await updateBankWebsite(t.ctx, bank.id, { website: '' });
+
+    expect((await listBanks(t.ctx))[0]!.website).toBeNull();
+    const entries = (await listHistory(t.ctx)).slice(0, -before.length);
+    expect(entries.map((entry) => [entry.field, entry.before, entry.after])).toEqual([
+      ['website', 'cler.ch', null],
+      ['website', null, 'cler.ch'],
+    ]);
+  });
+
+  it('cannot be set on a Bank that does not exist', async () => {
+    await expect(updateBankWebsite(t.ctx, 'nope', { website: 'ubs.com' })).rejects.toMatchObject({
+      code: 'not_found',
+    });
+    await expect(
+      updateBankWebsite(t.ctx, '00000000-0000-4000-8000-000000000000', { website: 'ubs.com' }),
+    ).rejects.toMatchObject({ code: 'not_found' });
   });
 });

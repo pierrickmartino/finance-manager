@@ -11,6 +11,14 @@ import { intervalLabel } from './interval-label';
  * link per value) into what a chart draws, and the chart components only draw it.
  */
 
+/** A Bank as a row of Account balances by Bank draws it: its logo and how many Accounts it holds. */
+export interface RowBank {
+  /** Its website's favicon; null with no website, and its monogram stands in. */
+  logoUrl: string | null;
+  /** The Accounts counted under it. */
+  accountCount: number;
+}
+
 /** The engine's table plus where each value drills down to (same shape as the values). */
 export interface ChartSource {
   measure: Measure;
@@ -33,6 +41,8 @@ export interface ChartSource {
   drill: DrillTarget | null;
   /** Net worth over time only: its capital movements. */
   capital?: ChartCapital;
+  /** Analytics' Account balances by Bank only: each row's Bank, in the rows' order. */
+  rowBanks?: RowBank[];
   /** Categories per interval only: its rows as a tree of groups and their Categories. */
   rowTree?: RowTree;
   /**

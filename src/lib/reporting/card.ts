@@ -8,7 +8,13 @@ import {
   type IntervalPair,
 } from './bars-flow';
 import type { Size } from './card-size';
-import { periodSumDrill, toDonutSlices, toSeriesChart, type ChartSource } from './chart-data';
+import {
+  periodSumDrill,
+  toDonutSlices,
+  toSeriesChart,
+  type ChartSource,
+  type RowBank,
+} from './chart-data';
 import type { CellRef } from '@/server/services/reporting/cell-ref';
 import { averaged, drillUrl } from './drill-link';
 import { intervalLabel, isDayKey } from './interval-label';
@@ -174,6 +180,8 @@ export interface TickItem {
   detail: string;
   share: number;
   href: string | null;
+  /** Account balances by Bank only: the Bank's logo and Account count, drawn beside its name. */
+  bank?: RowBank;
 }
 
 /** The income and expense of a Card that holds both, and where its figures drill down. */
@@ -416,14 +424,24 @@ function rankingItems(data: ChartSource, money: Money): TickItem[] {
   }));
 }
 
+/** The Bank a part stands for, by its row's link (each Bank's is its own); none for "Other". */
+function rowBankOf(data: ChartSource, href: string | null): RowBank | undefined {
+  if (!data.rowBanks || href === null) return undefined;
+  return data.rowBanks[data.hrefs.rowTotals.indexOf(href)];
+}
+
 function shareItems(data: ChartSource, money: Money): TickItem[] {
-  return shareParts(data).map((part) => ({
-    key: part.label,
-    title: part.label,
-    detail: money(part.value),
-    share: part.share,
-    href: part.href,
-  }));
+  return shareParts(data).map((part) => {
+    const bank = rowBankOf(data, part.href);
+    return {
+      key: part.label,
+      title: part.label,
+      detail: money(part.value),
+      share: part.share,
+      href: part.href,
+      ...(bank && { bank }),
+    };
+  });
 }
 
 type CardSentences = Pick<CardReading, 'lead' | 'facts'>;

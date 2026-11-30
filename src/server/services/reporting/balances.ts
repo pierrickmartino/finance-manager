@@ -43,7 +43,7 @@ function isIncluded(account: Account, filters: ReportFilters): boolean {
 }
 
 /** An archived Account shows only while it still holds money. */
-function isShown(balance: AccountBalance): boolean {
+export function isShown(balance: AccountBalance): boolean {
   return balance.account.archivedAt === null || balance.balanceMinor !== 0;
 }
 

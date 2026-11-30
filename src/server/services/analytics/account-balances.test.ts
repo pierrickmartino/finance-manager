@@ -4,8 +4,10 @@ import { MONTHLY, QUARTERLY, YEARLY } from '@test/support/periods';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
 import { readCard } from '@/lib/reporting/card';
+import { archiveAccount, createAccount } from '@/server/services/accounts';
+import { updateBankWebsite } from '@/server/services/banks';
 
-/** Analytics' Account balances in CHF, a share Card (spec #170). */
+/** Analytics' Account balances in CHF, a share Card grouped by Bank (spec #170). */
 
 const t = setupTestDatabase();
 
@@ -30,13 +32,13 @@ async function dataset(): Promise<{ ubs: string; ca: string }> {
     { bookingDate: '2025-03-21', amountMinor: -50_000 },
   ]);
   await seedClassified(t.ctx, ca, [{ bookingDate: '2025-01-10', amountMinor: 20_000 }]);
-  return { ubs: ubs.id, ca: ca.id };
+  return { ubs: ubs.bankId, ca: ca.bankId };
 }
 
 const money = String;
 
 describe('Account balances in CHF', () => {
-  it("is a share card of each Account's balance today, converted to CHF at today's rate", async () => {
+  it("is a share card of each Bank's balance today, converted to CHF at today's rate", async () => {
     fixToday('2025-03-20');
     const { ubs, ca } = await dataset();
 
@@ -50,24 +52,71 @@ describe('Account balances in CHF', () => {
     expect(card.data!.total).toBe(118_800);
     expect(card.unconvertedCount).toBe(0);
     expect(reading.lead).toEqual({
-      headline: '84% sits in Bank UBS · UBS',
+      headline: '84% sits in Bank UBS',
       detail: '100000 of 118800',
-      href: `/accounts/${ubs}`,
+      href: `/banks?bank=${ubs}`,
     });
     expect(reading.mark).toMatchObject({
       type: 'ticks',
       items: [
         {
-          title: 'Bank UBS · UBS',
+          title: 'Bank UBS',
           detail: '100000',
           share: 100_000 / 118_800,
-          href: `/accounts/${ubs}`,
+          href: `/banks?bank=${ubs}`,
+          bank: { logoUrl: null, accountCount: 1 },
         },
         {
-          title: 'Bank CA · CA',
+          title: 'Bank CA',
           detail: '18800',
           share: 18_800 / 118_800,
-          href: `/accounts/${ca}`,
+          href: `/banks?bank=${ca}`,
+          bank: { logoUrl: null, accountCount: 1 },
+        },
+      ],
+    });
+  });
+
+  it("adds up a Bank's Accounts, counts them, and shows its website's logo", async () => {
+    fixToday('2025-03-20');
+    const savings = await seedAccount(t.ctx, 'Savings');
+    const current = await createAccount(t.ctx, {
+      bankId: savings.bankId,
+      name: 'Current',
+      currency: 'CHF',
+      kind: 'current',
+      openingBalanceMinor: 0,
+    });
+    const archived = await createAccount(t.ctx, {
+      bankId: savings.bankId,
+      name: 'Old',
+      currency: 'CHF',
+      kind: 'current',
+      openingBalanceMinor: 0,
+    });
+    await archiveAccount(t.ctx, archived.id);
+    await updateBankWebsite(t.ctx, savings.bankId, { website: 'ubs.com' });
+    await seedClassified(t.ctx, savings, [{ bookingDate: '2025-03-01', amountMinor: 3_000 }]);
+    await seedClassified(t.ctx, current, [{ bookingDate: '2025-03-01', amountMinor: 2_000 }]);
+
+    const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
+    const reading = readCard(card, money);
+
+    expect(card.data!.rows).toEqual([
+      { key: savings.bankId, label: 'Bank Savings', isPartial: false },
+    ]);
+    expect(card.data!.rowTotals).toEqual([5_000]);
+    // The archived Account holds nothing, so it isn't counted.
+    expect(reading.mark).toMatchObject({
+      type: 'ticks',
+      items: [
+        {
+          title: 'Bank Savings',
+          share: 1,
+          bank: {
+            logoUrl: 'https://www.google.com/s2/favicons?domain=ubs.com&sz=64',
+            accountCount: 2,
+          },
         },
       ],
     });
