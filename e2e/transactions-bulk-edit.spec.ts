@@ -256,6 +256,8 @@ test('selects every Transaction the filter matches, across pages, and bulk edits
   await expect(header).not.toBeChecked();
   await pages.getByRole('link', { name: 'Next' }).click();
   await expect(rows).toHaveCount(2);
+  // The pages are numbered, the current one marked
+  await expect(pages.getByRole('link', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page');
   for (const n of [1, 2]) {
     await expect(rows.filter({ hasText: item(n) })).toContainText(groceriesName);
   }

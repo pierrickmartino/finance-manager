@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { addPayee } from './support/payees';
-import { openTransaction } from './support/transactions';
+import { openMoreFilters, openTransaction } from './support/transactions';
 import { openAccountPage, openNewAccountForm } from './support/accounts';
 
 const UBS_OCTOBER = path.join(
@@ -38,8 +38,8 @@ test('manages Payees as master / detail, with each Payee’s latest Transactions
   await expect(page.getByRole('heading', { name: accountName })).toBeVisible();
 
   await page.goto('/transactions');
-  const search = page.getByRole('form', { name: 'Search Transactions' });
-  await search.getByLabel('Account').selectOption({ label: accountName });
+  const search = await openMoreFilters(page);
+  await search.getByLabel('Account', { exact: true }).selectOption({ label: accountName });
   await search.getByLabel('Search').fill('telecom');
   await search.getByRole('button', { name: 'Search' }).click();
   await openTransaction(

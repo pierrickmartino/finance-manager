@@ -10,6 +10,7 @@ import {
   importUbsAccount,
   listAccount,
   NARROW,
+  openMoreFilters,
   openTransaction,
   slowTransactionDetails,
   WIDE,
@@ -89,7 +90,7 @@ test('a Transaction classified out of an Unclassified list stays open and Next c
   const accountName = await importUbsAccount(page, 'Unclassified stepping');
   await page.setViewportSize(NARROW);
   await listAccount(page, accountName);
-  const search = page.getByRole('form', { name: 'Search Transactions' });
+  const search = await openMoreFilters(page);
   await search.getByLabel('Unclassified only').check();
   await search.getByRole('button', { name: 'Search' }).click();
   const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');

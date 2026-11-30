@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { openAccountPage, openNewAccountForm } from './support/accounts';
 import { addCategory, addCategoryGroup } from './support/categories';
 import { addPayee } from './support/payees';
-import { openTransaction } from './support/transactions';
+import { openMoreFilters, openTransaction } from './support/transactions';
 
 const BCGE_OCTOBER = path.join(
   import.meta.dirname,
@@ -57,8 +57,8 @@ test('splits a bundled CAMT entry from its pre-filled bundled payments', async (
   // The bundled entry: one Transaction of three payments that add up to its amount
   const findBundled = async () => {
     await page.goto('/transactions');
-    const search = page.getByRole('form', { name: 'Search Transactions' });
-    await search.getByLabel('Account').selectOption({ label: accountName });
+    const search = await openMoreFilters(page);
+    await search.getByLabel('Account', { exact: true }).selectOption({ label: accountName });
     await search.getByLabel('Search').fill('Ordre groupé');
     await search.getByRole('button', { name: 'Search' }).click();
     const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');

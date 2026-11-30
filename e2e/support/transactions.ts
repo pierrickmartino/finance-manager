@@ -61,11 +61,22 @@ export async function importUbsAccount(page: Page, label: string): Promise<strin
   return accountName;
 }
 
+/**
+ * The Transactions search form with its "More filters" panel open, so every filter can be
+ * set. Searching reloads the page, which closes the panel again.
+ */
+export async function openMoreFilters(page: Page): Promise<Locator> {
+  const search = page.getByRole('form', { name: 'Search Transactions' });
+  await search.getByText(/^More filters/).click();
+  await expect(search.getByLabel('Account', { exact: true })).toBeVisible();
+  return search;
+}
+
 /** Lists the Account's 14 Transactions, newest first, and returns their rows. */
 export async function listAccount(page: Page, accountName: string): Promise<Locator> {
   await page.goto('/transactions');
-  const search = page.getByRole('form', { name: 'Search Transactions' });
-  await search.getByLabel('Account').selectOption({ label: accountName });
+  const search = await openMoreFilters(page);
+  await search.getByLabel('Account', { exact: true }).selectOption({ label: accountName });
   await search.getByRole('button', { name: 'Search' }).click();
   const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');
   await expect(rows).toHaveCount(14);

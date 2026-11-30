@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { addCategory, addCategoryGroup } from './support/categories';
-import { openTransaction } from './support/transactions';
+import { openMoreFilters, openTransaction } from './support/transactions';
 import { openAccountPage, openNewAccountForm } from './support/accounts';
 
 const UBS_OCTOBER = path.join(
@@ -51,8 +51,8 @@ test('categorises a Transaction from its detail view, locking and unlocking the 
   await expect(page.getByRole('heading', { name: accountName })).toBeVisible();
 
   await page.goto('/transactions');
-  const search = page.getByRole('form', { name: 'Search Transactions' });
-  await search.getByLabel('Account').selectOption({ label: accountName });
+  const search = await openMoreFilters(page);
+  await search.getByLabel('Account', { exact: true }).selectOption({ label: accountName });
   await search.getByLabel('Search').fill('telecom');
   await search.getByRole('button', { name: 'Search' }).click();
   const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');
@@ -84,6 +84,7 @@ test('categorises a Transaction from its detail view, locking and unlocking the 
 
   // The list shows it, and filters on it
   await page.goto('/transactions');
+  await openMoreFilters(page);
   await search.getByLabel('Category').selectOption({ label: categoryName });
   await search.getByRole('button', { name: 'Search' }).click();
   await expect(rows).toHaveCount(1);
