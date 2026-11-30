@@ -13,9 +13,6 @@ import {
   type TransactionPage,
   type TransactionQuery,
 } from '@/server/services/transactions';
-import { FilterRail } from './filter-rail';
-import { NAVIGATION_VARIANTS, NavigationPrototype } from './navigation-prototype';
-import { PrototypeSwitcher } from '@/components/prototype-switcher';
 import {
   bulkFilterOf,
   pickSelected,
@@ -26,7 +23,9 @@ import {
 } from './search';
 import { TransactionList } from './transaction-list';
 import { TransactionPreview } from './transaction-preview';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
+import { TransactionToolbar } from './transaction-toolbar';
+import { pageNumbers } from './toolbar';
+import { GHOST_BUTTON_CLASS, PAGE_TITLE_CLASS } from '@/components/surface';
 
 export const metadata: Metadata = { title: 'Transactions · Finance Manager' };
 
@@ -47,13 +46,12 @@ async function loadPage(
 }
 
 /**
- * Master / detail: the filters in a rail, the matching Transactions, and (from `xl` up) a
+ * Master / detail: the search toolbar over the matching Transactions and (from `xl` up) a
  * preview of the selected one, so reviewing many Transactions never leaves the page.
  */
 export default async function TransactionsPage({ searchParams }: TransactionsPageProps) {
   const fmt = await getFormatter();
-  const params = await searchParams;
-  const search = readTransactionSearch(params, fmt.settings.numberFormat);
+  const search = readTransactionSearch(await searchParams, fmt.settings.numberFormat);
   const ctx = await getServiceContext();
   const [{ page, error: queryError }, accounts, groups, payees, tags] = await Promise.all([
     loadPage(search.query),
@@ -65,61 +63,15 @@ export default async function TransactionsPage({ searchParams }: TransactionsPag
   const error = search.error ?? queryError;
   const selected = page && pickSelected(page.transactions, search.selected);
 
-  // PROTOTYPE, throwaway: `?variant=A|B|C` swaps the navigation chrome; never in production.
-  const prototypeVariant =
-    process.env.NODE_ENV !== 'production' && typeof params.variant === 'string'
-      ? params.variant
-      : null;
-  if (prototypeVariant) {
-    const lists = { accounts, groups, payees, tags };
-    return (
-      <section className="flex flex-col gap-6">
-        <h1 className={PAGE_TITLE_CLASS}>Transactions</h1>
-        {error && <FieldError message={error} />}
-        <NavigationPrototype
-          variant={prototypeVariant}
-          values={search.values}
-          lists={lists}
-          page={page}
-          renderList={(pagination) =>
-            page &&
-            search.query &&
-            page.transactions.length > 0 && (
-              <TransactionList
-                key={transactionsHref(search.values, page.page)}
-                transactions={page.transactions}
-                values={search.values}
-                page={page.page}
-                total={page.total}
-                filter={bulkFilterOf(search.query)}
-                selectedId={selected?.id ?? null}
-                lists={{ groups, payeeNames: payees.map((payee) => payee.name), tags }}
-              >
-                {pagination}
-              </TransactionList>
-            )
-          }
-          preview={
-            selected && (
-              <TransactionPreview
-                fmt={fmt}
-                transaction={selected}
-                detailHref={transactionDetailHref(selected.id, search.values)}
-              />
-            )
-          }
-        />
-        <PrototypeSwitcher variants={NAVIGATION_VARIANTS} current={prototypeVariant} />
-      </section>
-    );
-  }
-
   return (
     <section className="flex flex-col gap-6">
       <h1 className={PAGE_TITLE_CLASS}>Transactions</h1>
-      <div className="grid gap-4 lg:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)_20rem]">
-        <FilterRail values={search.values} lists={{ accounts, groups, payees, tags }} />
-
+      <TransactionToolbar
+        values={search.values}
+        lists={{ accounts, groups, payees, tags }}
+        fmt={fmt}
+      />
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-3">
           {error && <FieldError message={error} />}
           {page &&
@@ -165,27 +117,52 @@ interface PaginationProps {
   page: TransactionPage;
 }
 
+/** Numbered pages, with Previous and Next as arrows either side, under the list. */
 function Pagination({ values, page }: PaginationProps) {
   if (page.pageCount <= 1) return null;
+  const href = (number: number) => transactionsHref(values, number);
   return (
-    <nav aria-label="Pages" className="flex items-center gap-4 text-sm">
-      {page.page > 1 ? (
-        <Link href={transactionsHref(values, page.page - 1)} className="underline">
-          Previous
-        </Link>
-      ) : (
-        <span className="text-faint">Previous</span>
+    <nav aria-label="Pages" className="flex flex-wrap items-center justify-center gap-1 text-sm">
+      <PageStep href={page.page > 1 ? href(page.page - 1) : null} label="Previous" symbol="‹" />
+      {pageNumbers(page.page, page.pageCount).map((number, index) =>
+        number === 'gap' ? (
+          <span key={`gap-${index}`} aria-hidden="true" className="px-1 text-faint">
+            …
+          </span>
+        ) : (
+          <Link
+            key={number}
+            href={href(number)}
+            aria-label={`Page ${number}`}
+            aria-current={number === page.page ? 'page' : undefined}
+            className={`min-w-8 rounded-md px-2 py-1 text-center tabular-nums ${
+              number === page.page
+                ? 'bg-accent-tint font-medium text-accent-ink'
+                : 'text-ink-soft hover:bg-sunken hover:text-ink'
+            }`}
+          >
+            {number}
+          </Link>
+        ),
       )}
-      <span>
-        Page {page.page} of {page.pageCount}
-      </span>
-      {page.page < page.pageCount ? (
-        <Link href={transactionsHref(values, page.page + 1)} className="underline">
-          Next
-        </Link>
-      ) : (
-        <span className="text-faint">Next</span>
-      )}
+      <PageStep
+        href={page.page < page.pageCount ? href(page.page + 1) : null}
+        label="Next"
+        symbol="›"
+      />
     </nav>
+  );
+}
+
+/** Previous or Next: a link while there is a page that way, faint at an end. */
+function PageStep({ href, label, symbol }: { href: string | null; label: string; symbol: string }) {
+  return href ? (
+    <Link href={href} aria-label={label} className={GHOST_BUTTON_CLASS}>
+      {symbol}
+    </Link>
+  ) : (
+    <span aria-hidden="true" className={`${GHOST_BUTTON_CLASS} text-faint`}>
+      {symbol}
+    </span>
   );
 }

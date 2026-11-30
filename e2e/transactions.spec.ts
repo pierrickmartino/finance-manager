@@ -6,6 +6,7 @@ import {
   listAccount,
   listShown,
   NARROW,
+  openMoreFilters,
   openTransaction,
   WIDE,
 } from './support/transactions';
@@ -21,8 +22,8 @@ test('searches imported Transactions and opens one with its bank fields and Hist
   // The Account's Transactions, newest first
   await page.getByRole('navigation').getByRole('link', { name: 'Transactions' }).click();
   await expect(page.getByRole('heading', { name: 'Transactions', exact: true })).toBeVisible();
-  const search = page.getByRole('form', { name: 'Search Transactions' });
-  await search.getByLabel('Account').selectOption({ label: accountName });
+  const search = await openMoreFilters(page);
+  await search.getByLabel('Account', { exact: true }).selectOption({ label: accountName });
   await search.getByRole('button', { name: 'Search' }).click();
   await expect(page.getByText('14 Transactions')).toBeVisible();
   const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');
@@ -38,12 +39,14 @@ test('searches imported Transactions and opens one with its bank fields and Hist
   const preview = page.getByRole('complementary', { name: 'Transaction preview' });
   await expect(preview).toContainText('-64.90');
 
+  await openMoreFilters(page);
   await search.getByLabel('Search').fill('');
   await search.getByLabel('Amount to').fill("-1'000.00");
   await search.getByRole('button', { name: 'Search' }).click();
   await expect(rows).toHaveCount(2);
   await expect(page.getByText('2 Transactions')).toBeVisible();
 
+  await openMoreFilters(page);
   await search.getByLabel('Amount to').fill('lots');
   await search.getByRole('button', { name: 'Search' }).click();
   await expect(
@@ -51,6 +54,7 @@ test('searches imported Transactions and opens one with its bank fields and Hist
   ).toBeVisible();
 
   // Detail: bank fields read-only, the source Import, and the Transaction's History
+  await openMoreFilters(page);
   await search.getByLabel('Amount to').fill('');
   await search.getByLabel('Search').fill('telecom');
   await search.getByRole('button', { name: 'Search' }).click();
@@ -201,3 +205,36 @@ function duplicateNameWarnings(page: Page): string[] {
   });
   return warnings;
 }
+
+test('narrows the list with a date preset and widens it again by a filter chip', async ({
+  page,
+}) => {
+  const accountName = await importUbsAccount(page, 'Toolbar');
+  const rows = await listAccount(page, accountName);
+  const search = page.getByRole('form', { name: 'Search Transactions' });
+
+  // The active filter shows as a chip; "More filters" counts it
+  await expect(search.getByRole('link', { name: `Remove filter ${accountName}` })).toBeVisible();
+  await expect(search.getByText('More filters · 1')).toBeVisible();
+
+  // A preset sets both dates and keeps the Account: the file is from October 2025, so a
+  // span that ends today but starts this year holds none of it
+  const dates = search.getByRole('group', { name: 'Dates' });
+  await dates.getByRole('link', { name: 'This year' }).click();
+  await expect(dates.getByRole('link', { name: 'This year' })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+  await expect(page).toHaveURL(/from=\d{4}-01-01&to=\d{4}-12-31/);
+  await expect(search.getByText('More filters · 2')).toBeVisible();
+
+  // All time drops the dates; the Account's chip still narrows to its 14
+  await dates.getByRole('link', { name: 'All time' }).click();
+  await expect(rows).toHaveCount(14);
+  await expect(page).not.toHaveURL(/from=/);
+
+  // Removing the Account's chip leaves no filter, so no chips row
+  await search.getByRole('link', { name: `Remove filter ${accountName}` }).click();
+  await expect(page).not.toHaveURL(/accountId=/);
+  await expect(search.getByText('Filtered by')).toBeHidden();
+});

@@ -112,6 +112,20 @@ export const CARD_PERIOD_PICKER_CLASS = {
   following: `${CARD_PERIOD_PICKER_BASE} bg-sunken text-ink-soft hover:text-ink`,
 } as const;
 /**
+ * A quick choice among several in a row of pills (the Transactions toolbar's date presets), by
+ * state: `on` in the accent, as the chosen one, `off` quiet until hovered. Links, not buttons.
+ */
+const PILL_BASE = 'rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap';
+export const CHOICE_PILL_CLASS = {
+  on: `${PILL_BASE} bg-accent-tint text-accent-ink`,
+  off: `${PILL_BASE} bg-sunken text-ink-soft hover:text-ink`,
+} as const;
+/**
+ * An active filter as a chip that removes it (the Transactions toolbar): its label and a ×, in
+ * the accent since it marks a choice, turning quiet on hover as the hint it goes on a click.
+ */
+export const FILTER_CHIP_CLASS = `${PILL_BASE} inline-flex items-center gap-1.5 bg-accent-tint text-accent-ink hover:bg-sunken hover:text-ink`;
+/**
  * A title with something beside it (an Analytics Card's Period mark and dropdown): the title on
  * the left, the aside on the right, wrapping onto two lines when narrow. `TitleRow` draws it.
  */

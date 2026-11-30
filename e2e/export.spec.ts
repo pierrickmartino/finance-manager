@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
+import { openMoreFilters } from './support/transactions';
 import { SIGNED_OUT } from './support/auth';
 import { openAccountPage, openNewAccountForm } from './support/accounts';
 
@@ -32,8 +33,8 @@ test('exports the filtered Transaction list as CSV for Excel', async ({ page }) 
   await expect(page.getByRole('heading', { name: accountName })).toBeVisible();
 
   await page.goto('/transactions');
-  const search = page.getByRole('form', { name: 'Search Transactions' });
-  await search.getByLabel('Account').selectOption({ label: accountName });
+  const search = await openMoreFilters(page);
+  await search.getByLabel('Account', { exact: true }).selectOption({ label: accountName });
   await search.getByLabel('Search').fill('telecom');
   await search.getByRole('button', { name: 'Search' }).click();
   await expect(page.getByText('1 Transaction', { exact: true })).toBeVisible();

@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { accountDetail, openAccountPage, openNewAccountForm } from './support/accounts';
 import { addExpenseCategory } from './support/categories';
 import { addTag } from './support/tags';
-import { openTransaction } from './support/transactions';
+import { openMoreFilters, openTransaction } from './support/transactions';
 
 const UBS_OCTOBER = path.join(
   import.meta.dirname,
@@ -43,8 +43,8 @@ test('manages Tags as master / detail, with each Tag’s totals and latest Trans
 
   // Tag an imported Transaction (a new Tag is created as it is typed)
   await page.goto('/transactions');
-  const search = page.getByRole('form', { name: 'Search Transactions' });
-  await search.getByLabel('Account').selectOption({ label: accountName });
+  const search = await openMoreFilters(page);
+  await search.getByLabel('Account', { exact: true }).selectOption({ label: accountName });
   await search.getByLabel('Search').fill('telecom');
   await search.getByRole('button', { name: 'Search' }).click();
   await openTransaction(
