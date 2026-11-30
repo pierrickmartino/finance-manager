@@ -1,0 +1,176 @@
+import { expect, test, type Page } from '@playwright/test';
+import { listAccounts } from '../src/server/services/accounts';
+import { createCategory, createCategoryGroup } from '../src/server/services/categories';
+import { swissToday } from '../src/server/services/fx/dates';
+import { editClassification } from '../src/server/services/transactions';
+import { createManualTransaction } from '../src/server/services/transactions/manual';
+import {
+  columns,
+  CURRENT_MONTH,
+  heatmap,
+  heatmapRow,
+  periodControl,
+  region,
+  seedOldPurchase,
+  seedSalary,
+  YEAR,
+} from './support/analytics';
+import { withServices } from './support/services';
+
+/**
+ * Categories per interval (GLOSSARY), once a Card of Analytics and now a page of its own: its
+ * one Period control, its tree of Category groups with Total and Average beside the Intervals,
+ * every figure opening its Drill-down and leading back here, and its head row and first column
+ * held in view as the table scrolls.
+ */
+
+const NAME = 'Categories per interval';
+
+/** The page's search parameters, as it reads them. */
+const searchOf = (page: Page) => Object.fromEntries(new URL(page.url()).searchParams);
+
+/**
+ * Rent in a complete year and today, on seedSalary's Account: a Category with something to
+ * average over Since four years ago's complete years. 1'200.00 in mid-2023, 800.00 today.
+ */
+async function seedRent(suffix: number): Promise<string> {
+  const groupName = `Home ${suffix}`;
+  await withServices(async (ctx) => {
+    const account = (await listAccounts(ctx)).find(
+      (item) => item.name === `Analytics account ${suffix}`,
+    );
+    const group = await createCategoryGroup(ctx, { name: groupName, type: 'expense' });
+    const flat = await createCategory(ctx, { groupId: group.id, name: 'Flat' });
+    for (const [bookingDate, amountMinor] of [
+      [`${Number(YEAR) - 2}-06-15`, -1_200_00],
+      [swissToday(), -800_00],
+    ] as const) {
+      const transaction = await createManualTransaction(ctx, {
+        accountId: account!.id,
+        bookingDate,
+        amountMinor,
+        description: `Rent ${suffix} ${bookingDate}`,
+      });
+      await editClassification(ctx, transaction.id, { categoryId: flat.id });
+    }
+  });
+  return groupName;
+}
+
+test('opens from the Overview menu over Last 12 months, each group over its Categories with Total and Average', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  await seedOldPurchase(suffix);
+
+  await page.goto('/analytics');
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await nav.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('list', { name: 'Overview' }).getByRole('link', { name: NAME }).click();
+
+  await expect(page).toHaveURL(/\/analytics\/categories$/);
+  await expect(page.getByRole('heading', { level: 1, name: NAME })).toBeVisible();
+  await expect(periodControl(page).getByLabel('Period')).toHaveValue('rolling-12-months');
+  await expect(heatmapRow(page, NAME, `Pay ${suffix}`)).toBeVisible();
+  await expect(heatmapRow(page, NAME, `Pay ${suffix} › Salary`)).toBeVisible();
+  expect((await columns(page, NAME)).slice(-2)).toEqual(['Total', 'Average']);
+  // Analytics no longer draws it, and its own link is the current page, not Analytics.
+  await nav.getByRole('button', { name: 'More' }).click();
+  await expect(
+    page.getByRole('list', { name: 'Overview' }).getByRole('link', { name: NAME }),
+  ).toHaveAttribute('aria-current', 'page');
+  await page.keyboard.press('Escape');
+  await expect(nav.getByRole('link', { name: 'Analytics' })).not.toHaveAttribute('aria-current');
+  await page.goto('/analytics');
+  await expect(page.getByRole('region', { name: 'Profit per interval' })).toBeVisible();
+  await expect(region(page, NAME)).toHaveCount(0);
+});
+
+test('a subtotal opens its Drill-down, which leads back to the page over its Period', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  const { description } = await seedSalary(suffix);
+
+  await page.goto('/analytics/categories?period=rolling-90-days');
+  await heatmapRow(page, NAME, `Pay ${suffix}`)
+    .getByRole('link', { name: new RegExp(`^Pay ${suffix}, ${CURRENT_MONTH} to date: `) })
+    .click();
+
+  await expect(page).toHaveURL(/\/drill\?.*origin=categoriesPerInterval/);
+  await expect(page).toHaveURL(/originPeriod=rolling-90-days/);
+  await expect(
+    page.getByRole('table', { name: 'Drill-down Transactions' }).getByText(description),
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'Back to Categories per interval' }).click();
+  await expect(page).toHaveURL(/\/analytics\/categories\?period=rolling-90-days$/);
+  await expect(periodControl(page).getByLabel('Period')).toHaveValue('rolling-90-days');
+});
+
+test('picking a Period reads it by year, averaging each row over the complete years only', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  await seedOldPurchase(suffix);
+  const home = await seedRent(suffix);
+
+  await page.goto('/analytics/categories');
+  await periodControl(page).getByLabel('Period').selectOption('this-year-and-last-4');
+  await expect.poll(() => searchOf(page)).toEqual({ period: 'this-year-and-last-4' });
+
+  // Five years, this one to date, then Total and Average.
+  await expect.poll(async () => (await columns(page, NAME)).length).toBe(7);
+  const flat = heatmapRow(page, NAME, `${home} › Flat`);
+  // 1'200.00 over the four complete years: 300.00 a year; today's 800.00 is left out.
+  const average = flat.getByRole('link', { name: /average per complete Interval: / });
+  await expect(average).toHaveAccessibleName(/300\.00/);
+  // The salary falls only in the running year: nothing to average.
+  await expect(heatmapRow(page, NAME, `Pay ${suffix} › Salary`).getByText('—')).toBeVisible();
+
+  await average.click();
+  await expect(page).toHaveURL(/\/drill\?.*measure=average/);
+  await expect(page.getByRole('table', { name: 'Drill-down Transactions' })).toContainText(
+    `Rent ${suffix} ${Number(YEAR) - 2}-06-15`,
+  );
+  await expect(page.getByRole('table', { name: 'Drill-down Transactions' })).not.toContainText(
+    `Rent ${suffix} ${swissToday()}`,
+  );
+});
+
+test('on a phone, the head row and the Category names stay in view as the table scrolls, and the page never scrolls sideways', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  await seedOldPurchase(suffix);
+  await page.setViewportSize({ width: 390, height: 700 });
+
+  await page.goto('/analytics/categories');
+  const table = heatmap(page, NAME);
+  await expect(table).toBeVisible();
+  const scroller = region(page, NAME).locator('figure');
+  const name = heatmapRow(page, NAME, `Pay ${suffix} › Salary`).getByRole('rowheader');
+  const head = table.getByRole('columnheader', { name: 'Total' });
+
+  const pageOverflows = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(pageOverflows).toBe(false);
+  expect(await scroller.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(
+    true,
+  );
+
+  // Sideways: the name keeps its place while the Intervals move under it.
+  const nameX = (await name.boundingBox())!.x;
+  await scroller.evaluate((element) => element.scrollTo({ left: element.scrollWidth }));
+  await expect.poll(async () => (await name.boundingBox())!.x).toBe(nameX);
+
+  // Down: the head row stays at the top of the table.
+  const top = (await scroller.boundingBox())!.y;
+  await scroller.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
+  await expect
+    .poll(async () => Math.round((await head.boundingBox())!.y - top))
+    .toBeLessThanOrEqual(1);
+});

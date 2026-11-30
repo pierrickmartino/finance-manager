@@ -4,7 +4,9 @@ import {
   type CardPeriods,
   type PinnableSection,
   type Period,
+  type PresetPeriod,
 } from '@/lib/analytics/period';
+import { categoriesPerIntervalDrillOrigin } from '@/lib/reporting/drill-origin';
 import type { ServiceContext } from '../context';
 import { swissToday } from '../fx/dates';
 import { accountBalances } from './account-balances';
@@ -67,7 +69,6 @@ export interface AnalyticsSections {
   spendingByCategory: Promise<Pinnable<AnalyticsCard>>;
   profitAndLoss: Promise<Pinnable<AnalyticsProfitAndLoss>>;
   profitPerInterval: Promise<Pinnable<AnalyticsCard>>;
-  categoriesPerInterval: Promise<Pinnable<AnalyticsCard>>;
 }
 
 export interface AnalyticsView {
@@ -118,7 +119,6 @@ type PinnableSections = Pick<
   | 'spendingByCategory'
   | 'profitAndLoss'
   | 'profitPerInterval'
-  | 'categoriesPerInterval'
 >;
 
 /** What the pinnable sections share with the Key figures while they follow the page. */
@@ -157,9 +157,6 @@ function loadPinnableSections(
     ),
     profitPerInterval: pinnable(readingFor('profit-per-interval'), ({ reading }) =>
       profitPerInterval(ctx, reading),
-    ),
-    categoriesPerInterval: pinnable(readingFor('categories-per-interval'), ({ reading }) =>
-      categoriesPerInterval(ctx, reading),
     ),
   };
 }
@@ -210,6 +207,34 @@ export async function loadAnalytics(
       accountBalances: balances,
       ...loadPinnableSections(ctx, readingFor, { comparison }, dataStart),
     },
+  };
+}
+
+/** Categories per interval's page: the reading over its Period, and its table's promise. */
+export interface CategoriesPerIntervalView {
+  /** Today's Swiss date, the one the table reads at. */
+  today: string;
+  /** The page's Period resolved on today, cut to the data. */
+  reading: AnalyticsReading;
+  card: Promise<AnalyticsCard>;
+}
+
+/**
+ * Starts Categories per interval (GLOSSARY) over its page's Period, cut to the data as Analytics'
+ * is (`readingOf`). The table's promise is not awaited here: the page awaits it where it shows
+ * it. Every Drill-down leads back to the page with its Period.
+ */
+export async function loadCategoriesPerInterval(
+  ctx: ServiceContext,
+  period: PresetPeriod,
+): Promise<CategoriesPerIntervalView> {
+  const today = swissToday();
+  const dataStart = await loadDataStart(ctx);
+  const reading = readingOf(period, today, dataStart.firstTransaction);
+  return {
+    today,
+    reading,
+    card: categoriesPerInterval(ctx, reading, categoriesPerIntervalDrillOrigin(period)),
   };
 }
 

@@ -3,7 +3,6 @@ import {
   fixToday,
   labels,
   linkedValues,
-  loadSection,
   openDrill,
   originOf,
   seedAccount,
@@ -11,15 +10,19 @@ import {
   seedEarlyStart,
 } from '@test/support/analytics';
 import { MONTHLY, QUARTERLY, YEARLY } from '@test/support/periods';
-import { presetPeriod } from '@/lib/analytics/period';
+import { presetPeriod, type PresetPeriod } from '@/lib/analytics/period';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
 import { createCategory, createCategoryGroup, type Category } from '../categories';
 import { splitTransaction } from '../transactions';
 import { linkTransfer, transactionSide } from '../transfers';
 import { readCard } from '@/lib/reporting/card';
+import { loadCategoriesPerInterval } from '.';
 
-/** Analytics' Categories per interval table (spec #170, ticket #172). */
+/**
+ * Categories per interval (spec #170, ticket #172), once a Card of Analytics and now a page of its
+ * own (GLOSSARY): read over that page's Period, each Drill-down leading back there.
+ */
 
 const t = setupTestDatabase();
 
@@ -79,12 +82,19 @@ async function dataset(): Promise<void> {
 
 const money = String;
 
+/** The page's table over a Period, once its figures arrive. */
+async function load(period: PresetPeriod) {
+  return await (
+    await loadCategoriesPerInterval(t.ctx, period)
+  ).card;
+}
+
 describe('Categories per interval', () => {
   it('is a heatmap card of each group subtotal then its Categories with an amount, Income then Expense then Capital', async () => {
     fixToday('2025-03-20');
     await dataset();
 
-    const card = await loadSection(t.ctx, MONTHLY, 'categoriesPerInterval');
+    const card = await load(MONTHLY);
     const data = card.data!;
 
     expect(card.name).toBe('Categories per interval');
@@ -124,7 +134,7 @@ describe('Categories per interval', () => {
     fixToday('2025-03-20');
     await dataset();
 
-    const data = (await loadSection(t.ctx, MONTHLY, 'categoriesPerInterval')).data!;
+    const data = (await load(MONTHLY)).data!;
 
     // Row indexes into data.rows; a Category keeps its whole label there and its own name here.
     expect(data.rowTree).toEqual({
@@ -151,7 +161,7 @@ describe('Categories per interval', () => {
     fixToday('2025-03-20');
     await dataset();
 
-    const card = await loadSection(t.ctx, MONTHLY, 'categoriesPerInterval');
+    const card = await load(MONTHLY);
     // Income and Expense net to a total Income isn't a share of: the card names the largest row.
     // Income is 900'000 of the rows' 1'907'800 in all, by magnitude: 47%.
     expect(readCard(card, money).lead).toMatchObject({
@@ -164,8 +174,8 @@ describe('Categories per interval', () => {
     fixToday('2025-03-20');
     await dataset();
 
-    const quarters = (await loadSection(t.ctx, QUARTERLY, 'categoriesPerInterval')).data!;
-    const years = (await loadSection(t.ctx, YEARLY, 'categoriesPerInterval')).data!;
+    const quarters = (await load(QUARTERLY)).data!;
+    const years = (await load(YEARLY)).data!;
 
     const groceries = 3;
     // February 2024 is in both Periods (not in Last 12 months); the current interval is to date.
@@ -181,7 +191,7 @@ describe('Categories per interval', () => {
       fixToday('2025-03-20');
       await dataset();
 
-      const data = (await loadSection(t.ctx, view, 'categoriesPerInterval')).data!;
+      const data = (await load(view)).data!;
 
       const values = linkedValues(data);
       // 3 subtotals and 4 Categories, each with a cell per interval then Total; then the column
@@ -189,57 +199,17 @@ describe('Categories per interval', () => {
       const intervals = data.columns.length;
       expect(values).toHaveLength(7 * (intervals + 1) + intervals + 1);
       for (const { value, href } of values) {
-        expect(originOf(href)).toEqual({
-          kind: 'analytics',
-          page: { period: view, cardPeriods: {} },
-        });
+        expect(originOf(href)).toEqual({ kind: 'categoriesPerInterval', period: view });
         expect((await openDrill(t.ctx, href)).value).toBe(value);
       }
     },
   );
 
-  it('pinned, reads its own Period by year while the page reads Last 90 days by month', async () => {
-    fixToday('2025-03-20');
-    await dataset();
-    const page = presetPeriod('rolling-90-days');
-    const pins = { 'categories-per-interval': 'this-year-and-last-4' } as const;
-
-    const card = await loadSection(t.ctx, page, 'categoriesPerInterval', pins);
-    const data = card.data!;
-
-    expect(card.isPinned).toBe(true);
-    expect(card.reading).toMatchObject({
-      period: presetPeriod('this-year-and-last-4'),
-      from: '2021-01-01',
-      grain: 'year',
-    });
-    expect(data.columns.map((column) => [column.label, column.isPartial])).toEqual([
-      ['2021', false],
-      ['2022', false],
-      ['2023', false],
-      ['2024', false],
-      ['2025', true],
-    ]);
-    const groceries = labels(data.rows).indexOf('Food › Groceries');
-    // February 2024's groceries are outside the page's 90 days, inside the pin.
-    expect(data.cells[groceries]).toEqual([null, null, null, -999, -39_400]);
-    expect(data.rowTotals[groceries]).toBe(-40_399);
-    for (const { value, href } of linkedValues(data)) {
-      expect(originOf(href)).toEqual({
-        kind: 'analytics',
-        page: { period: page, cardPeriods: pins },
-      });
-      expect((await openDrill(t.ctx, href)).value).toBe(value);
-    }
-  });
-
-  it('pinned, sets apart its own partial first and to-date last Intervals', async () => {
+  it('sets apart a partial first and a to-date last Interval', async () => {
     fixToday('2025-03-20');
     await dataset();
 
-    const card = await loadSection(t.ctx, YEARLY, 'categoriesPerInterval', {
-      'categories-per-interval': 'rolling-60-days',
-    });
+    const card = await load(presetPeriod('rolling-60-days'));
 
     expect(card.data!.columns.map((column) => [column.label, column.isPartial])).toEqual([
       ['Jan 2025', true],
@@ -248,30 +218,65 @@ describe('Categories per interval', () => {
     ]);
   });
 
-  it('unpinned, follows the page Period and says so', async () => {
+  it('reads the page over its own Period, today ending it', async () => {
     fixToday('2025-03-20');
     await dataset();
 
-    const card = await loadSection(t.ctx, QUARTERLY, 'categoriesPerInterval', {
-      'profit-per-interval': 'rolling-60-days',
-    });
+    const { reading, today } = await loadCategoriesPerInterval(
+      t.ctx,
+      presetPeriod('this-year-and-last-4'),
+    );
 
-    expect(card.isPinned).toBe(false);
-    expect(card.reading).toMatchObject({ period: QUARTERLY, grain: 'quarter' });
-    expect(card.data!.columns).toHaveLength(5);
+    expect(today).toBe('2025-03-20');
+    expect(reading).toMatchObject({
+      period: presetPeriod('this-year-and-last-4'),
+      from: '2021-01-01',
+      to: '2025-03-20',
+      grain: 'year',
+    });
   });
 
-  it('pinned, names its own Period in words for its sentence; unpinned, names none', async () => {
+  it.each([MONTHLY, QUARTERLY, YEARLY])(
+    'links an Average per row whose Drill-down works it out over the complete Intervals ($preset)',
+    async (view) => {
+      fixToday('2025-03-20');
+      await dataset();
+
+      const data = (await load(view)).data!;
+      const hrefs = data.rowAverageHrefs!;
+      const complete = data.columns.flatMap((column, c) => (column.isPartial ? [] : [c]));
+
+      expect(hrefs).toHaveLength(data.rows.length);
+      for (const [r, href] of hrefs.entries()) {
+        const drill = await openDrill(t.ctx, href);
+        const sum = complete.reduce((total, c) => total + (data.cells[r]![c] ?? 0), 0);
+        expect(originOf(href!)).toEqual({ kind: 'categoriesPerInterval', period: view });
+        expect(drill.measure).toBe('average');
+        expect(drill.periodCount).toBe(complete.length);
+        expect(drill.sumChfMinor ?? 0).toBe(sum);
+      }
+    },
+  );
+
+  it('averages Groceries over the eleven complete months of Last 12 months', async () => {
     fixToday('2025-03-20');
     await dataset();
 
-    const pinned = await loadSection(t.ctx, QUARTERLY, 'categoriesPerInterval', {
-      'categories-per-interval': 'this-year-and-last-4',
-    });
-    const unpinned = await loadSection(t.ctx, QUARTERLY, 'categoriesPerInterval');
+    const data = (await load(MONTHLY)).data!;
+    const groceries = labels(data.rows).indexOf('Food › Groceries');
 
-    expect(pinned.periodName).toBe('Since 2021');
-    expect(unpinned.periodName).toBeNull();
+    // -194.00 in January and -200.00 in February over Apr 2024 – Feb 2025: -35.82, rounded.
+    expect((await openDrill(t.ctx, data.rowAverageHrefs![groceries])).value).toBe(-3_582);
+  });
+
+  it('links no Average where the Period has no complete Interval', async () => {
+    fixToday('2025-03-20');
+    await dataset();
+
+    const data = (await load(presetPeriod('rolling-30-days'))).data!;
+
+    expect(data.columns.every((column) => column.isPartial)).toBe(true);
+    expect(data.rowAverageHrefs!.every((href) => href === null)).toBe(true);
   });
 
   it('is empty when no Transaction falls in the Period', async () => {
@@ -279,7 +284,7 @@ describe('Categories per interval', () => {
     await dataset();
     vi.setSystemTime(new Date('2035-03-20T09:00:00Z'));
 
-    const card = await loadSection(t.ctx, YEARLY, 'categoriesPerInterval');
+    const card = await load(YEARLY);
 
     expect(card.isEmpty).toBe(true);
     expect(card.data!.rows).toEqual([]);

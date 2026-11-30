@@ -13,12 +13,21 @@ describe('isActive', () => {
   test('does not match a path that only shares a prefix', () => {
     expect(isActive('/tagsets', '/tags')).toBe(false);
   });
+
+  test('leaves a page to its own link when it nests under another link', () => {
+    expect(isActive('/analytics/categories', '/analytics/categories')).toBe(true);
+    expect(isActive('/analytics/categories', '/analytics')).toBe(false);
+    expect(isActive('/analytics', '/analytics')).toBe(true);
+  });
 });
 
 describe('NAV_GROUPS', () => {
-  test('lists Analytics alone under Overview', () => {
+  test('lists Analytics then Categories per interval under Overview', () => {
     expect(NAV_GROUPS[0]?.label).toBe('Overview');
-    expect(NAV_GROUPS[0]?.links.map((link) => link.label)).toEqual(['Analytics']);
+    expect(NAV_GROUPS[0]?.links.map((link) => [link.label, link.href])).toEqual([
+      ['Analytics', '/analytics'],
+      ['Categories per interval', '/analytics/categories'],
+    ]);
   });
 
   test('has no Dashboards or Widgets (ADR-0023)', () => {
@@ -35,6 +44,7 @@ describe('NAV_GROUPS', () => {
     expect(hrefs).toEqual(
       expect.arrayContaining([
         '/analytics',
+        '/analytics/categories',
         '/transactions',
         '/recurring-payments',
         '/unclassified',
@@ -48,7 +58,7 @@ describe('NAV_GROUPS', () => {
         '/settings',
       ]),
     );
-    expect(hrefs).toHaveLength(12);
+    expect(hrefs).toHaveLength(13);
   });
 });
 
@@ -67,8 +77,9 @@ describe('overflowGroups', () => {
   test('keeps every other destination, in its group, for the More menu', () => {
     const groups = overflowGroups();
 
-    expect(groups.map((group) => group.label)).toEqual(['Money', 'Organize', 'System']);
+    expect(groups.map((group) => group.label)).toEqual(['Overview', 'Money', 'Organize', 'System']);
     expect(groups.flatMap((group) => group.links.map((link) => link.href))).toEqual([
+      '/analytics/categories',
       '/recurring-payments',
       '/unclassified',
       '/payees',

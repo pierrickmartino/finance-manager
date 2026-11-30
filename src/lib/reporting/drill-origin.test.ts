@@ -147,4 +147,31 @@ describe('Drill-down origin', () => {
       },
     });
   });
+
+  it('round-trips Categories per interval with its Period, and links back to it', () => {
+    const origin: DrillOrigin = {
+      kind: 'categoriesPerInterval',
+      period: presetPeriod('this-year-and-last-2'),
+    };
+    const params = Object.fromEntries(originToParams(origin));
+
+    expect(params).toEqual({
+      origin: 'categoriesPerInterval',
+      originPeriod: 'this-year-and-last-2',
+    });
+    expect(originFromParams(params)).toEqual(origin);
+    expect(backLink(origin)).toEqual({
+      href: '/analytics/categories?period=this-year-and-last-2',
+      label: 'Back to Categories per interval',
+    });
+  });
+
+  it('reads Categories per interval with a missing or unknown Period as the default one', () => {
+    for (const originPeriod of [undefined, 'week', '']) {
+      expect(originFromParams({ origin: 'categoriesPerInterval', originPeriod })).toEqual({
+        kind: 'categoriesPerInterval',
+        period: DEFAULT_PERIOD,
+      });
+    }
+  });
 });

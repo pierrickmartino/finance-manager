@@ -1,4 +1,5 @@
 import type { Measure, ReportHeader } from '@/server/services/reporting';
+import { divideRounded } from './average';
 import type { ChartSource, RowTree } from './chart-data';
 import { intervalLabel } from './interval-label';
 
@@ -121,14 +122,21 @@ export function toHeatmap(data: ChartSource): Heatmap {
   };
 }
 
+/** A row of a tree heatmap, with its Average when the source links one. */
+export interface AveragedHeatmapRow extends HeatmapRow {
+  /** Its complete columns' sum over their number; null with none, or nothing in them. */
+  average: number | null;
+  averageHref: string | null;
+}
+
 /** A child row of a tree heatmap: its own name to show, its whole label to be named by. */
-export interface TreeHeatmapRow extends HeatmapRow {
+export interface TreeHeatmapRow extends AveragedHeatmapRow {
   name: string;
 }
 
 export interface TreeHeatmapGroup {
   /** The group's subtotal: drawn plain, so it never drowns its children. */
-  subtotal: HeatmapRow;
+  subtotal: AveragedHeatmapRow;
   children: TreeHeatmapRow[];
 }
 
@@ -136,6 +144,8 @@ export interface TreeHeatmapSection {
   label: string;
   /** The sum of its group subtotals; null when none has a value. */
   total: number | null;
+  /** Its groups' complete columns averaged, as a row's; null without an Average column. */
+  average: number | null;
   groups: TreeHeatmapGroup[];
 }
 
@@ -143,11 +153,42 @@ export interface TreeHeatmap {
   columns: HeatmapColumn[];
   sections: TreeHeatmapSection[];
   hasTotal: boolean;
+  /** An Average column is drawn beside Total: only when the source links one. */
+  hasAverage: boolean;
   isSigned: boolean;
 }
 
+/** The indexes of the columns that are complete: neither cut short nor still running. */
+const completeColumns = (data: ChartSource): number[] =>
+  data.columns.flatMap((column, c) => (column.isPartial ? [] : [c]));
+
 /**
- * A heatmap whose rows form a tree (Categories per period): the tree's order, not the largest
+ * Some rows' cells in the complete columns, summed and averaged over those columns, rounded as
+ * the engine rounds so the Drill-down reproduces it (GLOSSARY: Interval, averages use complete
+ * ones only). A gap counts as zero; null with no complete column, or nothing in them.
+ */
+function averageOf(data: ChartSource, rows: readonly number[], complete: readonly number[]) {
+  const values = rows.flatMap((r) => complete.map((c) => data.cells[r]?.[c] ?? null));
+  const present = values.filter((value): value is number => value !== null);
+  if (complete.length === 0 || present.length === 0) return null;
+  return divideRounded(
+    present.reduce((sum, value) => sum + value, 0),
+    complete.length,
+  );
+}
+
+/** Row `r` as a tree heatmap row: shaded against `largest`, with its Average when linked. */
+function averagedRow(data: ChartSource, r: number, largest: number): AveragedHeatmapRow {
+  const hrefs = data.rowAverageHrefs;
+  return {
+    ...heatRow(data, r, largest),
+    average: hrefs ? averageOf(data, [r], completeColumns(data)) : null,
+    averageHref: hrefs?.[r] ?? null,
+  };
+}
+
+/**
+ * A heatmap whose rows form a tree (Categories per interval): the tree's order, not the largest
  * first, each child shaded against the largest child cell of its own section, so Expense is not
  * washed out by Income and no subtotal outweighs the Categories it adds up.
  */
@@ -158,13 +199,15 @@ export function toTreeHeatmap(data: ChartSource, tree: RowTree): TreeHeatmap {
     const totals = section.groups
       .map((group) => data.rowTotals[group.row] ?? null)
       .filter((total): total is number => total !== null);
+    const subtotals = section.groups.map((group) => group.row);
     return {
       label: section.label,
       total: totals.length === 0 ? null : totals.reduce((sum, total) => sum + total, 0),
+      average: data.rowAverageHrefs ? averageOf(data, subtotals, completeColumns(data)) : null,
       groups: section.groups.map((group) => ({
-        subtotal: heatRow(data, group.row, largest),
+        subtotal: averagedRow(data, group.row, largest),
         children: group.children.map((child) => ({
-          ...heatRow(data, child.row, largest),
+          ...averagedRow(data, child.row, largest),
           name: child.label,
         })),
       })),
@@ -174,6 +217,7 @@ export function toTreeHeatmap(data: ChartSource, tree: RowTree): TreeHeatmap {
     columns: data.columns.map(column),
     sections,
     hasTotal: data.columns.length > 1,
+    hasAverage: data.rowAverageHrefs !== undefined,
     isSigned: isSignedSource(data),
   };
 }

@@ -1,4 +1,5 @@
 import type { RowTree } from '@/lib/reporting/chart-data';
+import type { DrillOrigin } from '@/lib/reporting/drill-origin';
 import {
   CATEGORY_GROUP_TYPE_LABELS,
   CATEGORY_GROUP_TYPES,
@@ -12,6 +13,7 @@ import {
   analyticsCard,
   cellOf,
   intervalRow,
+  intervalRowAverageHrefs,
   intervalRowsSource,
   statusOf,
   sumOf,
@@ -21,7 +23,7 @@ import {
 import type { AnalyticsReading } from './reading';
 
 /**
- * Analytics' Categories per interval, drawn as a heatmap Card: each Category group
+ * Categories per interval (GLOSSARY), a page of its own drawn as a heatmap: each Category group
  * of the three types (Income groups first, then Expense, then Capital) as a subtotal row, then
  * its Categories ("Group › Category"), per interval of the Period and in Total. The rows carry
  * their tree (a section per type, each group over its Categories), so the card draws them
@@ -29,6 +31,8 @@ import type { AnalyticsReading } from './reading';
  * nothing booked in the Period are hidden, and so is a group left with none. Signed CHF
  * amounts, as booked: a refund nets within its Category, Split lines count by their own
  * Category and Transfers are left out (the reporting engine's base rows).
+ * Beside each row's Total, its Average over the complete intervals; every Drill-down leads back
+ * to `origin`, the page and its Period.
  */
 
 export const CATEGORIES_PER_INTERVAL = 'Categories per interval';
@@ -97,6 +101,7 @@ const typeRank = (group: CategoryGroup) => CATEGORY_GROUP_TYPES.indexOf(group.ty
 export async function categoriesPerInterval(
   ctx: ServiceContext,
   reading: AnalyticsReading,
+  origin: DrillOrigin,
 ): Promise<AnalyticsCard> {
   const [report, groups] = await Promise.all([
     runReportQuery(ctx, {
@@ -117,7 +122,11 @@ export async function categoriesPerInterval(
     name: CATEGORIES_PER_INTERVAL,
     visualisation: 'table',
     rows: 'category',
-    data: { ...intervalRowsSource(reading, rows, report), rowTree: tree },
+    data: {
+      ...intervalRowsSource(reading, rows, report, origin),
+      rowTree: tree,
+      rowAverageHrefs: intervalRowAverageHrefs(reading, rows, origin),
+    },
     status: statusOf(report),
   });
 }

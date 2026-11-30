@@ -1,5 +1,5 @@
 ---
-status: accepted (partly supersedes ADR-0016: the page's Period is no longer its only control)
+status: accepted (partly supersedes ADR-0016: the page's Period is no longer its only control; amended: Categories per interval left Analytics for a page of its own, read over that page's Period, so it has no Card Period and a former `categories-per-interval` pin is ignored)
 ---
 
 # Some Analytics Cards can be pinned to their own Period

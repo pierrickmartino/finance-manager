@@ -267,6 +267,8 @@ export function legacyPeriod({ period, span, from }: LegacyPeriodParams): Period
  * The sections of Analytics that can be pinned to their own Card Period (GLOSSARY: Card Period,
  * ADR-0018), in the page's order, each by the search parameter its pin travels in. The Key
  * figures, the spending insight, the most recent Transactions and the Account balances have none.
+ * Categories per interval moved to a page of its own, read over that page's Period, so a former
+ * `categories-per-interval` pin is dropped like any unknown parameter.
  */
 export const PINNABLE_SECTIONS = [
   'income-vs-expense',
@@ -275,7 +277,6 @@ export const PINNABLE_SECTIONS = [
   'income-and-expense-per-interval',
   'net-cash-flow',
   'profit-per-interval',
-  'categories-per-interval',
 ] as const;
 
 export type PinnableSection = (typeof PINNABLE_SECTIONS)[number];
@@ -343,6 +344,14 @@ export function periodToParams({ period, cardPeriods }: AnalyticsPage): URLSearc
 /** Analytics read over a Period, with its Cards' pins. */
 export function analyticsHref(page: AnalyticsPage): string {
   return `/analytics?${periodToParams(page)}`;
+}
+
+/** Categories per interval's page (GLOSSARY): Analytics' sibling, under its path. */
+export const CATEGORIES_PER_INTERVAL_PATH = '/analytics/categories';
+
+/** Categories per interval read over a Period preset: its page's only parameter. */
+export function categoriesPerIntervalHref(period: PresetPeriod): string {
+  return `${CATEGORIES_PER_INTERVAL_PATH}?${new URLSearchParams({ period: period.preset })}`;
 }
 
 /** Analytics over a Period, no Card pinned: what a bare visit or a former link reads. */

@@ -14,7 +14,6 @@ import {
   columns,
   CURRENT_MONTH,
   heatmap,
-  heatmapRow,
   LAST_YEAR,
   MONTH,
   monthsAgo,
@@ -36,9 +35,9 @@ import {
 /**
  * Analytics (spec #170, #204): the Period control, and each section drawn as its own
  * card: Spending Insights, Recent transactions, Income vs. expense, Account balances in CHF, Spending by Category, Income and expense per
- * interval, Net cash flow, and the Profit per interval and Categories per
- * interval heatmaps.
- * Each Card's own Period is card-period.spec.ts.
+ * interval, Net cash flow, and the Profit per interval heatmap.
+ * Each Card's own Period is card-period.spec.ts; Categories per interval, a page of its own now,
+ * is categories-per-interval.spec.ts.
  */
 
 test('/ lands on Analytics over Last 12 months, its dates in words', async ({ page }) => {
@@ -237,12 +236,10 @@ test('on a phone the Period control stays at the top and the heatmap scrolls ins
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
   );
   expect(pageOverflows).toBe(false);
-  for (const name of ['Profit per interval', 'Categories per interval']) {
-    const scroller = region(page, name).locator('figure');
-    expect(await scroller.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(
-      true,
-    );
-  }
+  const scroller = region(page, 'Profit per interval').locator('figure');
+  expect(await scroller.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(
+    true,
+  );
 });
 
 test("draws no Net worth card: Net worth is the Key figures' tile alone", async ({ page }) => {
@@ -447,37 +444,6 @@ test('each Key figure carries a sparkline, hidden from assistive technology, tha
   // Nothing in the sparklines is in the page's accessibility tree.
   const tree = await keyFigures.ariaSnapshot();
   expect(tree).not.toMatch(/img|graphics|svg/i);
-});
-
-test('Categories per interval lists each Category beside its group subtotal, and both open their Drill-down', async ({
-  page,
-}) => {
-  const suffix = Date.now();
-  const { description } = await seedSalary(suffix);
-  const name = 'Categories per interval';
-
-  await page.goto('/analytics');
-  const group = heatmapRow(page, name, `Pay ${suffix}`);
-  const category = heatmapRow(page, name, `Pay ${suffix} › Salary`);
-  await expect(group).toBeVisible();
-  await expect(category).toBeVisible();
-
-  // The group's subtotal for the current month opens the Transactions behind it.
-  await group
-    .getByRole('link', { name: new RegExp(`^Pay ${suffix}, ${CURRENT_MONTH} to date: `) })
-    .click();
-  await expect(page).toHaveURL(/\/drill\?.*origin=analytics/);
-  await expect(
-    page.getByRole('table', { name: 'Drill-down Transactions' }).getByText(description),
-  ).toBeVisible();
-  await page.getByRole('link', { name: 'Back to Analytics' }).click();
-  await expect(page).toHaveURL(/\/analytics\?period=rolling-12-months$/);
-
-  // So does the Category's Total, the row's last figure.
-  await category.getByRole('link').last().click();
-  await expect(
-    page.getByRole('table', { name: 'Drill-down Transactions' }).getByText(description),
-  ).toBeVisible();
 });
 
 test('Recent transactions and Account balances stay the same whatever the Period and open their pages', async ({
@@ -845,7 +811,6 @@ const ANALYTICS_ROWS = [
   ['Spending by Category', 'Income and expense per interval'],
   ['Account balances in CHF', 'Net cash flow', 'Recent transactions'],
   ['Profit per interval', 'Spending Insights'],
-  ['Categories per interval'],
 ];
 
 test('on a wide screen the cards share rows of halves and thirds; one column on a phone', async ({
@@ -940,7 +905,6 @@ test('every section with figures left out for want of an FX rate says so', async
     'Account balances in CHF',
     'Spending by Category',
     'Profit per interval',
-    'Categories per interval',
   ]) {
     await expect(region(page, name).getByText(/left out: no FX rate yet\./)).toBeVisible();
   }
@@ -955,7 +919,7 @@ test('every section with figures left out for want of an FX rate says so', async
   }
   // Spending Insights too, whether it draws its insight or says why it can't yet.
   // And the three Key figures and three Profit and loss rows it weighs on.
-  await expect(notes).toHaveCount(8 + 3 + 3);
+  await expect(notes).toHaveCount(7 + 3 + 3);
 });
 
 test('on a wide screen the third-width sections draw their lead a size down, from their own width', async ({
