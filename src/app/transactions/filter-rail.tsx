@@ -23,10 +23,12 @@ export interface FilterLists {
 interface FilterRailProps {
   values: SearchValues;
   lists: FilterLists;
+  /** PROTOTYPE, throwaway: the `?variant=` the navigation prototype keeps on submit. */
+  prototypeVariant?: string;
 }
 
 /** The search form as a column beside the list: a GET form, so every search is a URL. */
-export function FilterRail({ values, lists }: FilterRailProps) {
+export function FilterRail({ values, lists, prototypeVariant }: FilterRailProps) {
   return (
     // Keyed on the values so the fields follow client-side navigation between searches.
     <form
@@ -36,6 +38,7 @@ export function FilterRail({ values, lists }: FilterRailProps) {
       aria-label="Search Transactions"
       className={`${CARD_CLASS} flex h-fit flex-col gap-3 p-3 lg:sticky lg:top-4`}
     >
+      {prototypeVariant && <input type="hidden" name="variant" value={prototypeVariant} />}
       <TextField
         label="Search"
         name="text"
@@ -117,7 +120,10 @@ export function FilterRail({ values, lists }: FilterRailProps) {
         Search
       </button>
       <div className="flex justify-between text-xs">
-        <Link href="/transactions" className="underline">
+        <Link
+          href={prototypeVariant ? `/transactions?variant=${prototypeVariant}` : '/transactions'}
+          className="underline"
+        >
           Clear
         </Link>
         {/* A plain link: the route streams a file download, there is nothing to prefetch. */}

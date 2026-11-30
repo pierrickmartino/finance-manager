@@ -14,6 +14,8 @@ import {
   type TransactionQuery,
 } from '@/server/services/transactions';
 import { FilterRail } from './filter-rail';
+import { NAVIGATION_VARIANTS, NavigationPrototype } from './navigation-prototype';
+import { PrototypeSwitcher } from '@/components/prototype-switcher';
 import {
   bulkFilterOf,
   pickSelected,
@@ -50,7 +52,8 @@ async function loadPage(
  */
 export default async function TransactionsPage({ searchParams }: TransactionsPageProps) {
   const fmt = await getFormatter();
-  const search = readTransactionSearch(await searchParams, fmt.settings.numberFormat);
+  const params = await searchParams;
+  const search = readTransactionSearch(params, fmt.settings.numberFormat);
   const ctx = await getServiceContext();
   const [{ page, error: queryError }, accounts, groups, payees, tags] = await Promise.all([
     loadPage(search.query),
@@ -61,6 +64,55 @@ export default async function TransactionsPage({ searchParams }: TransactionsPag
   ]);
   const error = search.error ?? queryError;
   const selected = page && pickSelected(page.transactions, search.selected);
+
+  // PROTOTYPE, throwaway: `?variant=A|B|C` swaps the navigation chrome; never in production.
+  const prototypeVariant =
+    process.env.NODE_ENV !== 'production' && typeof params.variant === 'string'
+      ? params.variant
+      : null;
+  if (prototypeVariant) {
+    const lists = { accounts, groups, payees, tags };
+    return (
+      <section className="flex flex-col gap-6">
+        <h1 className={PAGE_TITLE_CLASS}>Transactions</h1>
+        {error && <FieldError message={error} />}
+        <NavigationPrototype
+          variant={prototypeVariant}
+          values={search.values}
+          lists={lists}
+          page={page}
+          renderList={(pagination) =>
+            page &&
+            search.query &&
+            page.transactions.length > 0 && (
+              <TransactionList
+                key={transactionsHref(search.values, page.page)}
+                transactions={page.transactions}
+                values={search.values}
+                page={page.page}
+                total={page.total}
+                filter={bulkFilterOf(search.query)}
+                selectedId={selected?.id ?? null}
+                lists={{ groups, payeeNames: payees.map((payee) => payee.name), tags }}
+              >
+                {pagination}
+              </TransactionList>
+            )
+          }
+          preview={
+            selected && (
+              <TransactionPreview
+                fmt={fmt}
+                transaction={selected}
+                detailHref={transactionDetailHref(selected.id, search.values)}
+              />
+            )
+          }
+        />
+        <PrototypeSwitcher variants={NAVIGATION_VARIANTS} current={prototypeVariant} />
+      </section>
+    );
+  }
 
   return (
     <section className="flex flex-col gap-6">
