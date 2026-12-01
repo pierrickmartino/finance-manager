@@ -64,7 +64,7 @@ export function BankStrip({ mark, money }: { mark: BankStripMark; money: Money }
           />
         ))}
       </div>
-      <ul className="grid grid-cols-1 gap-x-4 @md:grid-cols-2">
+      <ul className="flex flex-col">
         {mark.items.map((item, rank) => (
           <li key={item.key}>
             <Link
