@@ -13,16 +13,10 @@ import {
   type TransactionPage,
   type TransactionQuery,
 } from '@/server/services/transactions';
-import {
-  bulkFilterOf,
-  pickSelected,
-  readTransactionSearch,
-  transactionDetailHref,
-  transactionsHref,
-  type SearchValues,
-} from './search';
+import { bulkFilterOf, readTransactionSearch, transactionsHref, type SearchValues } from './search';
+import { loadTransactionView } from './[id]/transaction-view';
+import { TransactionDrawerPanel } from './transaction-drawer-panel';
 import { TransactionList } from './transaction-list';
-import { TransactionPreview } from './transaction-preview';
 import { TransactionToolbar } from './transaction-toolbar';
 import { pageNumbers } from './toolbar';
 import { GHOST_BUTTON_CLASS, PAGE_TITLE_CLASS } from '@/components/surface';
@@ -46,22 +40,24 @@ async function loadPage(
 }
 
 /**
- * Master / detail: the search toolbar over the matching Transactions and (from `xl` up) a
- * preview of the selected one, so reviewing many Transactions never leaves the page.
+ * The search toolbar over the matching Transactions. A row opens its Transaction in the
+ * Transaction drawer over the list (`?selected=`, ADR-0024), so reviewing and classifying many
+ * Transactions never leaves the page. The drawer loads the Transaction by its id, so one that a
+ * save takes out of the list, or that is on another page, stays open.
  */
 export default async function TransactionsPage({ searchParams }: TransactionsPageProps) {
   const fmt = await getFormatter();
   const search = readTransactionSearch(await searchParams, fmt.settings.numberFormat);
   const ctx = await getServiceContext();
-  const [{ page, error: queryError }, accounts, groups, payees, tags] = await Promise.all([
+  const [{ page, error: queryError }, accounts, groups, payees, tags, opened] = await Promise.all([
     loadPage(search.query),
     listAccounts(ctx),
     listCategoryGroups(ctx),
     listPayees(ctx),
     listTags(ctx),
+    search.selected ? loadTransactionView(ctx, search.selected, search) : null,
   ]);
   const error = search.error ?? queryError;
-  const selected = page && pickSelected(page.transactions, search.selected);
 
   return (
     <section className="flex flex-col gap-6">
@@ -71,43 +67,41 @@ export default async function TransactionsPage({ searchParams }: TransactionsPag
         lists={{ accounts, groups, payees, tags }}
         fmt={fmt}
       />
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="flex min-w-0 flex-col gap-3">
-          {error && <FieldError message={error} />}
-          {page &&
-            search.query &&
-            (page.transactions.length === 0 ? (
-              <p className="text-sm text-muted">No Transactions match.</p>
-            ) : (
-              <>
-                <p className="text-sm text-ink-soft">
-                  {page.total} Transaction{page.total === 1 ? '' : 's'}
-                </p>
-                <TransactionList
-                  // A new page or filter mounts a new list, so the selection clears.
-                  key={transactionsHref(search.values, page.page)}
-                  transactions={page.transactions}
-                  values={search.values}
-                  page={page.page}
-                  total={page.total}
-                  filter={bulkFilterOf(search.query)}
-                  selectedId={selected?.id ?? null}
-                  lists={{ groups, payeeNames: payees.map((payee) => payee.name), tags }}
-                >
-                  <Pagination values={search.values} page={page} />
-                </TransactionList>
-              </>
-            ))}
-        </div>
-
-        {selected && (
-          <TransactionPreview
-            fmt={fmt}
-            transaction={selected}
-            detailHref={transactionDetailHref(selected.id, search.values)}
-          />
-        )}
+      <div className="flex min-w-0 flex-col gap-3">
+        {error && <FieldError message={error} />}
+        {page &&
+          search.query &&
+          (page.transactions.length === 0 ? (
+            <p className="text-sm text-muted">No Transactions match.</p>
+          ) : (
+            <>
+              <p className="text-sm text-ink-soft">
+                {page.total} Transaction{page.total === 1 ? '' : 's'}
+              </p>
+              <TransactionList
+                // A new page or filter mounts a new list, so the selection clears.
+                key={transactionsHref(search.values, page.page)}
+                transactions={page.transactions}
+                values={search.values}
+                page={page.page}
+                total={page.total}
+                filter={bulkFilterOf(search.query)}
+                openId={opened?.transaction.id ?? null}
+                lists={{ groups, payeeNames: payees.map((payee) => payee.name), tags }}
+              >
+                <Pagination values={search.values} page={page} />
+              </TransactionList>
+            </>
+          ))}
       </div>
+      {opened && (
+        <TransactionDrawerPanel
+          view={opened}
+          fmt={fmt}
+          values={search.values}
+          page={page?.page ?? search.page}
+        />
+      )}
     </section>
   );
 }

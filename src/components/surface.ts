@@ -63,6 +63,13 @@ export const DOCK_CLASS =
  */
 export const DOCK_BUTTON_CLASS =
   'flex items-center gap-2 rounded-md px-3 py-1.5 font-medium hover:bg-ink/10 aria-expanded:bg-ink/15 disabled:opacity-50';
+/**
+ * A side drawer over the page (the Transaction drawer, ADR-0024): a modal `<dialog>` the full
+ * height of the screen at its right, the whole width on a phone. Opaque paper edged in cyan,
+ * the page dimmed behind it; it slides in as it opens (`drawer-enter`, in `globals.css`).
+ */
+export const DRAWER_CLASS =
+  'drawer-enter fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-[46rem] border-l border-accent/50 bg-paper p-0 text-ink shadow-2xl backdrop:bg-paper/60';
 /** A popover over the page: a menu or picker opened from a toolbar or the dock. */
 export const POPOVER_CLASS = `rounded-xl ${GLASS_CLASS} p-2 text-ink shadow-xl`;
 /** A tile of Analytics (its sections and Key figures): a little rounder and roomier than CARD_CLASS. */

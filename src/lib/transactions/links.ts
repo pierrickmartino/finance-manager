@@ -42,7 +42,7 @@ export function filterParams(
   return new URLSearchParams([...leading, ...Object.entries(values).filter(([, value]) => value)]);
 }
 
-/** The list URL for these search values on a given page, optionally previewing a Transaction. */
+/** The list URL for these search values on a given page, optionally with a Transaction open in the Transaction drawer. */
 export function transactionsHref(values: SearchValues, page = 1, selected = ''): string {
   const query = filterParams(values);
   if (page > 1) query.set('page', String(page));

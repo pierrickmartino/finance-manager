@@ -211,7 +211,7 @@ export async function unlinkTransferAction(
 /**
  * Deletes a Transaction (the detail page is gone) and goes back to the Transactions list it was
  * opened from (`listFilters`, ADR-0013): at the page holding its neighbour, the next one, else
- * the previous, with it selected. With no list, the bare list.
+ * the previous, open in the Transaction drawer. With no list, the bare list.
  */
 export async function deleteTransactionFromDetailAction(
   id: string,

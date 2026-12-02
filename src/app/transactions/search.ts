@@ -20,7 +20,7 @@ export {
 export interface TransactionSearch {
   values: SearchValues;
   page: number;
-  /** The Transaction shown in the preview pane (`?selected=`); blank for the page's first. */
+  /** The Transaction open in the Transaction drawer (`?selected=`, ADR-0024); blank for none. */
   selected: string;
   /** The service query, or null when a field can't be read (see `error`). */
   query: TransactionQuery | null;
@@ -95,8 +95,8 @@ function neighbourToSelect(place: TransactionPlace): { id: string; page: number 
 /**
  * "← Transactions" from the Transaction detail of `id` (ADR-0013): the list it was opened from
  * (`values`, null for a bare detail), at the page holding the Transaction (`place`, from
- * `locateTransaction`), with it selected. A Transaction that no longer matches the list isn't
- * in it: its neighbour is selected instead, as after deleting it. With a list but no known
+ * `locateTransaction`), with it open in the Transaction drawer (ADR-0024). A Transaction that
+ * no longer matches the list isn't in it: its neighbour opens instead, as after deleting it. With a list but no known
  * place (its filters don't read), or nothing left in it, the list's first page.
  */
 export function transactionsBackHref(
@@ -114,8 +114,22 @@ export function transactionsBackHref(
 }
 
 /**
+ * The Transactions list with the open Transaction's previous or next neighbour open in the
+ * Transaction drawer instead (ADR-0024), on the list page holding it; null past either end.
+ */
+export function transactionStepHref(
+  values: SearchValues,
+  place: TransactionPlace,
+  direction: 'previous' | 'next',
+): string | null {
+  const [id, page] =
+    direction === 'next' ? [place.nextId, place.nextPage] : [place.previousId, place.previousPage];
+  return id && page ? transactionsHref(values, page, id) : null;
+}
+
+/**
  * Where deleting a Transaction from its detail returns to: the list it was opened from
- * (`values`, null for a bare detail), with the deleted Transaction's neighbour selected on the
+ * (`values`, null for a bare detail), with the deleted Transaction's neighbour open in the drawer, on the
  * page it is on once the Transaction is gone. `place` is where it sat before the delete.
  */
 export function transactionsAfterDeleteHref(
@@ -163,14 +177,6 @@ export function readDetailList(
   if (params[DETAIL_LIST_MARKER] === undefined) return null;
   const { page: _page, selected: _selected, ...filters } = params;
   return readTransactionSearch(filters, numberFormat);
-}
-
-/**
- * The row the preview pane shows: the selected one when it is on this page, else the first.
- * Only rows already on the page qualify, so an id in the URL never loads anything by itself.
- */
-export function pickSelected<T extends { id: string }>(rows: T[], selected: string): T | null {
-  return rows.find((row) => row.id === selected) ?? rows[0] ?? null;
 }
 
 /** The CSV export URL for these search values: the same filters, every page. */

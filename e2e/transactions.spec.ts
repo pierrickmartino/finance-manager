@@ -5,9 +5,10 @@ import {
   importUbsAccount,
   listAccount,
   listShown,
-  NARROW,
   openMoreFilters,
   openTransaction,
+  PHONE,
+  transactionDrawer,
   WIDE,
 } from './support/transactions';
 import { viewTransitionMotionDuring } from './support/view-transitions';
@@ -35,9 +36,8 @@ test('searches imported Transactions and opens one with its bank fields and Hist
   await search.getByRole('button', { name: 'Search' }).click();
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('-64.90');
-  // The first row is previewed beside the list until another is picked
-  const preview = page.getByRole('complementary', { name: 'Transaction preview' });
-  await expect(preview).toContainText('-64.90');
+  // Nothing opens until a row is picked
+  await expect(transactionDrawer(page)).toHaveCount(0);
 
   await openMoreFilters(page);
   await search.getByLabel('Search').fill('');
@@ -58,135 +58,186 @@ test('searches imported Transactions and opens one with its bank fields and Hist
   await search.getByLabel('Amount to').fill('');
   await search.getByLabel('Search').fill('telecom');
   await search.getByRole('button', { name: 'Search' }).click();
-  await openTransaction(page, rows.first());
-  const fields = page.getByRole('definition');
-  await expect(page.getByRole('heading', { name: 'From the bank' })).toBeVisible();
-  // Two columns: what to do with it on the left, what is known about it on the right
-  const edits = page.getByRole('complementary', { name: 'Classify and link' });
-  await expect(edits.getByRole('heading', { name: 'Classification' })).toBeVisible();
-  await expect(edits.getByRole('heading', { name: 'Transfer' })).toBeVisible();
+  const drawer = await openTransaction(page, rows.first());
+  const fields = drawer.getByRole('definition');
+  await expect(drawer.getByRole('heading', { name: 'From the bank' })).toBeVisible();
+  await expect(drawer.getByRole('heading', { name: 'Transfer' })).toBeVisible();
   await expect(fields.filter({ hasText: 'CH2009000000087654321' })).toBeVisible();
   await expect(fields.filter({ hasText: '9930288TI0000107' })).toBeVisible();
   await expect(fields.filter({ hasText: 'Import of ubs-chf-2025-10.csv' })).toBeVisible();
-  await expect(page.locator('dl[aria-label="Bank fields"]').getByRole('textbox')).toHaveCount(0);
-  // The History is open at the foot of the page, no click needed
-  const history = page.getByRole('list', { name: 'Transaction History' }).locator(':scope > li');
+  await expect(drawer.locator('dl[aria-label="Bank fields"]').getByRole('textbox')).toHaveCount(0);
+  // The History is folded at the foot of the drawer, and unfolds on a click
+  const historyList = drawer.getByRole('list', { name: 'Transaction History' });
+  await expect(historyList).toBeHidden();
+  await drawer.getByText(/^History \(\d+\)$/).click();
+  const history = historyList.locator(':scope > li');
   await expect(history.filter({ hasText: 'amountMinor' })).toContainText('import');
   await expect(history.filter({ hasText: 'bankReference' })).toContainText('9930288TI0000107');
 
-  // Too narrow for the preview: a row opens its Transaction straight away
-  const detailUrl = page.url();
-  await page.goBack();
-  await page.setViewportSize(NARROW);
-  await expect(preview).toBeHidden();
-  await rows.first().getByRole('link').click();
-  await expect(page).toHaveURL(detailUrl);
+  // Its own page has two columns: what to do with it on the left, what is known on the right
+  await drawer.getByRole('link', { name: 'Full page ↗' }).click();
+  await detailShown(page);
+  const edits = page.getByRole('complementary', { name: 'Classify and link' });
+  await expect(edits.getByRole('heading', { name: 'Classification' })).toBeVisible();
+  await expect(edits.getByRole('heading', { name: 'Transfer' })).toBeVisible();
 });
 
-test.describe('opening a Transaction morphs it into its Transaction detail', () => {
-  test('below xl, the tapped row expands into the detail and shrinks back', async ({ page }) => {
-    const accountName = await importUbsAccount(page, 'Morph narrow');
-    await page.setViewportSize(NARROW);
-    const rows = await listAccount(page, accountName);
-
-    const opening = await viewTransitionMotionDuring(page, async () => {
-      await rows.nth(1).getByRole('link').click();
-      await detailShown(page);
-    });
-    expect(opening.length).toBeGreaterThan(0);
-
-    const back = await viewTransitionMotionDuring(page, async () => {
-      await backToList(page);
-      await listShown(rows);
-    });
-    expect(back.length).toBeGreaterThan(0);
-  });
-
-  test('at xl, "Open & classify" expands the preview into the detail and back; picking a row is instant', async ({
+test.describe('the Transaction drawer', () => {
+  test('opens a row over the list, steps through it, and closes back to the row', async ({
     page,
   }) => {
-    const accountName = await importUbsAccount(page, 'Morph wide');
+    const accountName = await importUbsAccount(page, 'Drawer');
     await page.setViewportSize(WIDE);
     const rows = await listAccount(page, accountName);
-    const preview = page.getByRole('complementary', { name: 'Transaction preview' });
+    const second = await rows.nth(1).getByRole('link').innerText();
+    const third = await rows.nth(2).getByRole('link').innerText();
 
-    const picking = await viewTransitionMotionDuring(page, async () => {
-      await rows.nth(1).getByRole('link').click();
-      await expect(rows.nth(1).getByRole('link')).toHaveAttribute('aria-current', 'true');
-    });
-    expect(picking).toEqual([]);
+    // The list stays where it is, behind the drawer; the URL says which Transaction is open
+    const drawer = await openTransaction(page, rows.nth(1));
+    await expect(page).toHaveURL(/\/transactions\?.*selected=/);
+    await expect(drawer.getByRole('heading', { level: 1 })).toHaveText(second);
+    await expect(rows).toHaveCount(14);
+    const stepper = drawer.getByRole('navigation', { name: 'Transactions list' });
+    await expect(stepper.getByText('2 of 14', { exact: true })).toBeVisible();
 
+    // j and k step through the list without closing it; a reload keeps it open
+    await page.keyboard.press('j');
+    await expect(stepper.getByText('3 of 14', { exact: true })).toBeVisible();
+    await expect(drawer.getByRole('heading', { level: 1 })).toHaveText(third);
+    await expect(rows.nth(2).getByRole('link')).toHaveAttribute('aria-current', 'true');
+    await page.reload();
+    await expect(stepper.getByText('3 of 14', { exact: true })).toBeVisible();
+    await page.keyboard.press('k');
+    await expect(stepper.getByText('2 of 14', { exact: true })).toBeVisible();
+
+    // Esc closes it, back to the row that opened it
+    await page.keyboard.press('Escape');
+    await expect(transactionDrawer(page)).toHaveCount(0);
+    await expect(page).not.toHaveURL(/selected=/);
+    await expect(rows.nth(1).getByRole('link')).toBeFocused();
+
+    // So does a click on the dimmed list beside it, and its Close button
+    await openTransaction(page, rows.nth(3));
+    await page.mouse.click(10, 400);
+    await expect(transactionDrawer(page)).toHaveCount(0);
+    await openTransaction(page, rows.nth(3));
+    await transactionDrawer(page).getByRole('link', { name: /Close/ }).click();
+    await expect(transactionDrawer(page)).toHaveCount(0);
+  });
+
+  test('saves in place, and asks before discarding unsaved edits', async ({ page }) => {
+    const accountName = await importUbsAccount(page, 'Drawer edits');
+    await page.setViewportSize(WIDE);
+    const rows = await listAccount(page, accountName);
+    const drawer = await openTransaction(page, rows.first());
+    const notes = drawer.getByRole('form', { name: 'Classification' }).getByLabel('Notes');
+
+    // An unsaved edit: Esc and j ask first; staying keeps the edit and the drawer
+    await notes.fill('Not yet saved');
+    for (const key of ['Escape', 'j']) {
+      const asked = new Promise<string>((resolve) =>
+        page.once('dialog', (dialog) => {
+          const message = dialog.message();
+          void dialog.dismiss().then(() => resolve(message));
+        }),
+      );
+      await notes.blur();
+      await page.keyboard.press(key);
+      expect(await asked).toBe('Discard unsaved changes?');
+      await expect(notes).toHaveValue('Not yet saved');
+    }
+
+    // Saved, it stays open on the same Transaction, and the list behind follows
+    const tag = `Drawer ${Date.now()}`;
+    await drawer.getByRole('form', { name: 'Classification' }).getByLabel('Tags').fill(tag);
+    await drawer.getByRole('button', { name: 'Save classification' }).click();
+    await expect(drawer.getByRole('list', { name: 'Locked fields' })).toContainText('Notes');
+    await expect(page).toHaveURL(/selected=/);
+    await expect(rows.first()).toContainText(`#${tag}`);
+    await page.keyboard.press('Escape');
+    await expect(transactionDrawer(page)).toHaveCount(0);
+  });
+
+  test('takes the whole width of a phone', async ({ page }) => {
+    const accountName = await importUbsAccount(page, 'Drawer phone');
+    await page.setViewportSize(PHONE);
+    const rows = await listAccount(page, accountName);
+    const drawer = await openTransaction(page, rows.first());
+
+    const box = await drawer.boundingBox();
+    expect(box?.width).toBeCloseTo(PHONE.width, 0);
+    await expect(drawer.getByRole('form', { name: 'Classification' })).toBeInViewport();
+  });
+});
+
+test.describe('the Transaction drawer morphs into its Transaction detail', () => {
+  test('opening the drawer is instant; "Full page" expands its header into the detail and back', async ({
+    page,
+  }) => {
+    const accountName = await importUbsAccount(page, 'Morph');
+    await page.setViewportSize(WIDE);
+    const rows = await listAccount(page, accountName);
+
+    let drawer = transactionDrawer(page);
     const opening = await viewTransitionMotionDuring(page, async () => {
-      await preview.getByRole('link', { name: 'Open & classify' }).click();
+      drawer = await openTransaction(page, rows.nth(1));
+    });
+    expect(opening).toEqual([]);
+
+    const expanding = await viewTransitionMotionDuring(page, async () => {
+      await drawer.getByRole('link', { name: 'Full page ↗' }).click();
       await detailShown(page);
     });
-    expect(opening.length).toBeGreaterThan(0);
+    expect(expanding.length).toBeGreaterThan(0);
 
+    // Back to the list, with the drawer open on it again
     const back = await viewTransitionMotionDuring(page, async () => {
       await backToList(page);
       await listShown(rows);
-      await expect(preview).toBeVisible();
+      await expect(drawer.getByRole('heading', { name: 'Classification' })).toBeVisible();
     });
     expect(back.length).toBeGreaterThan(0);
+
+    const stepping = await viewTransitionMotionDuring(page, async () => {
+      await page.keyboard.press('j');
+      await expect(rows.nth(2).getByRole('link')).toHaveAttribute('aria-current', 'true');
+    });
+    expect(stepping).toEqual([]);
   });
 
-  test('under reduced motion, opening and going back swap instantly at both widths', async ({
-    page,
-  }) => {
+  test('under reduced motion, "Full page" and going back swap instantly', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const accountName = await importUbsAccount(page, 'Morph reduced');
-    const preview = page.getByRole('complementary', { name: 'Transaction preview' });
-
     await page.setViewportSize(WIDE);
     const rows = await listAccount(page, accountName);
-    const wide = await viewTransitionMotionDuring(page, async () => {
-      await preview.getByRole('link', { name: 'Open & classify' }).click();
-      await detailShown(page);
-      await backToList(page);
-      await listShown(rows);
-    });
-    expect(wide).toEqual([]);
+    const drawer = await openTransaction(page, rows.first());
 
-    await page.setViewportSize(NARROW);
-    await expect(preview).toBeHidden();
-    const narrow = await viewTransitionMotionDuring(page, async () => {
-      await rows.first().getByRole('link').click();
+    const motion = await viewTransitionMotionDuring(page, async () => {
+      await drawer.getByRole('link', { name: 'Full page ↗' }).click();
       await detailShown(page);
       await backToList(page);
       await listShown(rows);
     });
-    expect(narrow).toEqual([]);
+    expect(motion).toEqual([]);
   });
 
-  test('a Transaction is never named twice at once: at either width, or across xl', async ({
-    page,
-  }) => {
+  test('a Transaction is never named twice at once', async ({ page }) => {
     test.skip(
       process.env.E2E_SERVER !== 'dev',
       'React reports two mounted <ViewTransition>s sharing a name only in development builds: run with `pnpm test:e2e:dev`',
     );
     const warnings = duplicateNameWarnings(page);
     const accountName = await importUbsAccount(page, 'Morph names');
-    const preview = page.getByRole('complementary', { name: 'Transaction preview' });
-
-    await page.setViewportSize(NARROW);
-    const rows = await listAccount(page, accountName);
-    await rows.nth(1).getByRole('link').click();
-    await detailShown(page);
-    await backToList(page);
-    await listShown(rows);
-
-    // Across xl the name moves from the row to the preview's header.
     await page.setViewportSize(WIDE);
-    await expect(preview).toBeVisible();
-    await rows.nth(2).getByRole('link').click();
+    const rows = await listAccount(page, accountName);
+
+    const drawer = await openTransaction(page, rows.nth(1));
+    await page.keyboard.press('j');
     await expect(rows.nth(2).getByRole('link')).toHaveAttribute('aria-current', 'true');
-    await preview.getByRole('link', { name: 'Open & classify' }).click();
+    await drawer.getByRole('link', { name: 'Full page ↗' }).click();
     await detailShown(page);
     await backToList(page);
     await listShown(rows);
-    await page.setViewportSize(NARROW);
-    await expect(preview).toBeHidden();
 
     expect(warnings).toEqual([]);
   });

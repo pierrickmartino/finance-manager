@@ -1,13 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import {
   bulkFilterOf,
-  pickSelected,
   readDetailList,
   readTransactionSearch,
   SEARCH_FIELDS,
   transactionDetailHref,
   transactionsAfterDeleteHref,
   transactionsBackHref,
+  transactionStepHref,
   transactionsHref,
   type SearchValues,
 } from './search';
@@ -15,13 +15,13 @@ import {
 const BLANK = Object.fromEntries(SEARCH_FIELDS.map((field) => [field, ''])) as SearchValues;
 
 describe('readTransactionSearch', () => {
-  test('reads the previewed Transaction id from `selected`', () => {
+  test('reads the Transaction open in the drawer from `selected`', () => {
     const search = readTransactionSearch({ selected: ' abc ' }, 'apostrophe');
 
     expect(search.selected).toBe('abc');
   });
 
-  test('reads no previewed Transaction when `selected` is absent or repeated', () => {
+  test('reads no open Transaction when `selected` is absent or repeated', () => {
     expect(readTransactionSearch({}, 'apostrophe').selected).toBe('');
     expect(readTransactionSearch({ selected: ['a', 'b'] }, 'apostrophe').selected).toBe('');
   });
@@ -35,32 +35,15 @@ describe('readTransactionSearch', () => {
 });
 
 describe('transactionsHref', () => {
-  test('keeps the filters and page and adds the previewed Transaction', () => {
+  test('keeps the filters and page and adds the Transaction open in the drawer', () => {
     const href = transactionsHref({ ...BLANK, text: 'coop' }, 3, 'abc');
 
     expect(href).toBe('/transactions?text=coop&page=3&selected=abc');
   });
 
-  test('leaves `selected` out when nothing is previewed', () => {
+  test('leaves `selected` out when no Transaction is open', () => {
     expect(transactionsHref(BLANK)).toBe('/transactions');
     expect(transactionsHref(BLANK, 2)).toBe('/transactions?page=2');
-  });
-});
-
-describe('pickSelected', () => {
-  const rows = [{ id: 'a' }, { id: 'b' }];
-
-  test('returns the row with the selected id', () => {
-    expect(pickSelected(rows, 'b')).toEqual({ id: 'b' });
-  });
-
-  test('falls back to the first row when the id is blank or not on this page', () => {
-    expect(pickSelected(rows, '')).toEqual({ id: 'a' });
-    expect(pickSelected(rows, 'gone')).toEqual({ id: 'a' });
-  });
-
-  test('returns null for an empty page', () => {
-    expect(pickSelected([], 'a')).toBeNull();
   });
 });
 
@@ -152,10 +135,35 @@ const PLACE = {
   nextId: 'older',
   page: 2,
   pageSize: 50,
+  previousPage: 2,
+  nextPage: 2,
 };
 
+describe('transactionStepHref', () => {
+  test('opens the next Transaction in the drawer, on the list page holding it, filters kept', () => {
+    const values = { ...BLANK, accountId: 'acc' };
+
+    expect(transactionStepHref(values, PLACE, 'next')).toBe(
+      '/transactions?accountId=acc&page=2&selected=older',
+    );
+  });
+
+  test('turns the list page when the neighbour sits on another one', () => {
+    const place = { ...PLACE, position: 51, previousPage: 1 };
+
+    expect(transactionStepHref(BLANK, place, 'previous')).toBe('/transactions?selected=newer');
+  });
+
+  test('has no step past either end of the list', () => {
+    const place = { ...PLACE, previousId: null, previousPage: null, nextId: null, nextPage: null };
+
+    expect(transactionStepHref(BLANK, place, 'previous')).toBeNull();
+    expect(transactionStepHref(BLANK, place, 'next')).toBeNull();
+  });
+});
+
 describe('transactionsBackHref', () => {
-  test('returns to the list page holding the Transaction, with it selected and the filters kept', () => {
+  test('returns to the list page holding the Transaction, with it open and the filters kept', () => {
     const values = { ...BLANK, accountId: 'acc', unclassified: 'true' };
 
     expect(transactionsBackHref(values, PLACE, 'abc')).toBe(

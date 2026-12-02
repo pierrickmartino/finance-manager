@@ -8,8 +8,8 @@ interface BackToTransactionsProps {
 
 /**
  * "← Transactions": back to the list the Transaction detail carries in its URL, at the page
- * holding the open Transaction, with it selected. It is a navigation, so the detail's header
- * morphs back into that row or the preview (ADR-0012). Browser back lands on the list the
+ * holding the open Transaction, with it open in the Transaction drawer. It is a navigation, so
+ * the detail's header morphs back into the drawer's header (ADR-0012). Browser back lands on the list the
  * user came from, without the morph: React runs history traversals synchronously.
  * Asks before discarding unsaved edits on the Transaction detail.
  */

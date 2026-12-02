@@ -9,20 +9,37 @@ const UBS_OCTOBER = path.join(
   '../../test/fixtures/import/ubs/ubs-chf-2025-10.csv',
 );
 
-/** Tailwind's `xl` and up: the Transaction preview shows beside the list. */
+/** A wide screen (Tailwind's `xl`): the Transaction drawer leaves the list in view beside it. */
 export const WIDE = { width: breakpointPx('xl'), height: 800 };
-/** Below `xl` (at `lg`): no preview, a row opens its Transaction detail. */
+/** A narrower screen (Tailwind's `lg`). */
 export const NARROW = { width: breakpointPx('lg'), height: 768 };
+/** A phone: the Transaction drawer takes the whole width. */
+export const PHONE = { width: 390, height: 844 };
+
+/** The Transaction drawer over the Transactions list (ADR-0024). */
+export function transactionDrawer(page: Page): Locator {
+  return page.locator('dialog[open]');
+}
 
 /**
- * Opens a Transaction from a row of the list: the row previews it beside the list, and the
- * preview's button opens its page.
+ * Opens a Transaction from a row of the list in the Transaction drawer, and waits for its
+ * content. Returns the drawer.
  */
-export async function openTransaction(page: Page, row: Locator): Promise<void> {
-  await row.getByRole('link').click();
-  const preview = page.getByRole('complementary', { name: 'Transaction preview' });
-  await expect(row.getByRole('link')).toHaveAttribute('aria-current', 'true');
-  await preview.getByRole('link', { name: 'Open & classify' }).click();
+export async function openTransaction(page: Page, row: Locator): Promise<Locator> {
+  await row.getByRole('link').first().click();
+  const drawer = transactionDrawer(page);
+  await expect(drawer.getByRole('heading', { name: 'Classification' })).toBeVisible();
+  await expect(row.getByRole('link').first()).toHaveAttribute('aria-current', 'true');
+  return drawer;
+}
+
+/** Opens a Transaction from a row of the list on its own page, through the drawer's "Full page". */
+export async function openFullPage(page: Page, row: Locator): Promise<void> {
+  const drawer = await openTransaction(page, row);
+  await drawer.getByRole('link', { name: 'Full page ↗' }).click();
+  // A Manual transaction's page has no bank fields: wait for its Classification instead
+  await expect(page).toHaveURL(/\/transactions\/[^/?]+(\?|$)/);
+  await expect(page.getByRole('heading', { name: 'Classification' })).toBeVisible();
 }
 
 /**
