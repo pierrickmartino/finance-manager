@@ -66,8 +66,11 @@ test('searches imported Transactions and opens one with its bank fields and Hist
   await expect(fields.filter({ hasText: '9930288TI0000107' })).toBeVisible();
   await expect(fields.filter({ hasText: 'Import of ubs-chf-2025-10.csv' })).toBeVisible();
   await expect(drawer.locator('dl[aria-label="Bank fields"]').getByRole('textbox')).toHaveCount(0);
-  // The History is open at the foot of the drawer, no click needed
-  const history = drawer.getByRole('list', { name: 'Transaction History' }).locator(':scope > li');
+  // The History is folded at the foot of the drawer, and unfolds on a click
+  const historyList = drawer.getByRole('list', { name: 'Transaction History' });
+  await expect(historyList).toBeHidden();
+  await drawer.getByText(/^History \(\d+\)$/).click();
+  const history = historyList.locator(':scope > li');
   await expect(history.filter({ hasText: 'amountMinor' })).toContainText('import');
   await expect(history.filter({ hasText: 'bankReference' })).toContainText('9930288TI0000107');
 

@@ -80,11 +80,18 @@ export function TransferPanel({ view, fmt, counterpartHref }: TransferPanelProps
   );
 }
 
-/** The Transaction's History, open, and a link to it in the History page. */
-export function HistoryPanel({ view, fmt }: { view: TransactionView; fmt: Formatter }) {
+interface HistoryPanelProps {
+  view: TransactionView;
+  fmt: Formatter;
+  /** Shown open on the Transaction detail's page; folded in the drawer, where it comes last. */
+  isOpen: boolean;
+}
+
+/** The Transaction's History, and a link to it in the History page. */
+export function HistoryPanel({ view, fmt, isOpen }: HistoryPanelProps) {
   const { history, transaction } = view;
   return (
-    <details open className={`${CARD_CLASS} flex flex-col gap-3 px-5 py-4`}>
+    <details open={isOpen} className={`${CARD_CLASS} flex flex-col gap-3 px-5 py-4`}>
       <summary className="cursor-pointer text-sm font-semibold text-muted">
         History ({history.length})
       </summary>

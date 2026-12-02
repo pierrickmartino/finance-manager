@@ -104,7 +104,7 @@ export function TransactionDrawerPanel({
             />
             <TransferPanel view={view} fmt={fmt} counterpartHref={counterpartHref} />
             <BankDetails transaction={transaction} fmt={fmt} className={DETAIL_PANEL_CLASS} />
-            <HistoryPanel view={view} fmt={fmt} />
+            <HistoryPanel view={view} fmt={fmt} isOpen={false} />
           </div>
         </div>
       </TransactionDrawer>

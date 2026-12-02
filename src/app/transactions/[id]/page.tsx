@@ -93,7 +93,7 @@ export default async function TransactionPage({ params, searchParams }: Transact
         </aside>
         <div className="flex min-w-0 flex-col gap-5">
           <BankDetails transaction={transaction} fmt={fmt} className={DETAIL_PANEL_CLASS} />
-          <HistoryPanel view={view} fmt={fmt} />
+          <HistoryPanel view={view} fmt={fmt} isOpen />
         </div>
       </div>
     </section>
