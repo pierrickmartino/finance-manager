@@ -11,7 +11,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react';
-import { nearestIndex, steppedIndex } from '@/lib/reporting/plot-pointer';
+import { alongPlot, nearestIndex, steppedIndex } from '@/lib/reporting/plot-pointer';
 
 /**
  * How a line chart's plot is read by pointer and keyboard (docs/design-system.md, "Charts").
@@ -27,10 +27,10 @@ import { nearestIndex, steppedIndex } from '@/lib/reporting/plot-pointer';
  */
 export type PlotHrefAt = (index: number, height: number) => string;
 
-/** How far across the plot the pointer is, from 0 at its left edge to 1 at its right. */
+/** How far across the plot the pointer is, from 0 at its left edge to 1 at its right (`alongPlot`). */
 function alongAt(event: MouseEvent<HTMLElement>): number {
   const box = event.currentTarget.getBoundingClientRect();
-  return box.width === 0 ? 0 : (event.clientX - box.left) / box.width;
+  return alongPlot(event.clientX - box.left, box.width);
 }
 
 /** How far down the plot the pointer is, from 0 at its top to 100 at its foot. */

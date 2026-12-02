@@ -57,7 +57,7 @@ async function seedRent(suffix: number): Promise<string> {
   return groupName;
 }
 
-test('opens from the Overview menu over Last 12 months, each group over its Categories with Total and Average', async ({
+test('opens from the sidebar Overview group over Last 12 months, each group over its Categories with Total and Average', async ({
   page,
 }) => {
   const suffix = Date.now();
@@ -66,8 +66,7 @@ test('opens from the Overview menu over Last 12 months, each group over its Cate
 
   await page.goto('/analytics');
   const nav = page.getByRole('navigation', { name: 'Main' });
-  await nav.getByRole('button', { name: 'More' }).click();
-  await page.getByRole('list', { name: 'Overview' }).getByRole('link', { name: NAME }).click();
+  await nav.getByRole('list', { name: 'Overview' }).getByRole('link', { name: NAME }).click();
 
   await expect(page).toHaveURL(/\/analytics\/categories$/);
   await expect(page.getByRole('heading', { level: 1, name: NAME })).toBeVisible();
@@ -76,11 +75,9 @@ test('opens from the Overview menu over Last 12 months, each group over its Cate
   await expect(heatmapRow(page, NAME, `Pay ${suffix} › Salary`)).toBeVisible();
   expect((await columns(page, NAME)).slice(-2)).toEqual(['Total', 'Average']);
   // Analytics no longer draws it, and its own link is the current page, not Analytics.
-  await nav.getByRole('button', { name: 'More' }).click();
   await expect(
-    page.getByRole('list', { name: 'Overview' }).getByRole('link', { name: NAME }),
+    nav.getByRole('list', { name: 'Overview' }).getByRole('link', { name: NAME }),
   ).toHaveAttribute('aria-current', 'page');
-  await page.keyboard.press('Escape');
   await expect(nav.getByRole('link', { name: 'Analytics' })).not.toHaveAttribute('aria-current');
   await page.goto('/analytics');
   await expect(page.getByRole('region', { name: 'Profit per interval' })).toBeVisible();

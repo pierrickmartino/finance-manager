@@ -749,8 +749,8 @@ test("Income vs. expense draws the Period day by day as running totals, and a da
 
   // Hovering a day shows its running figures; clicking near the top of the plot, above the
   // lower line, opens the higher area's column through that day, which sums to its point. The
-  // days are about a pixel apart: the right edge (below its rounded corner) is today, and the
-  // click stays where the hover was.
+  // days are less than a pixel apart: the last whole pixel (below the rounded corner) is today,
+  // and the click stays where the hover was.
   await plot.scrollIntoViewIfNeeded();
   const box = (await plot.boundingBox())!;
   await page.mouse.move(box.x + box.width - 0.4, box.y + 10);

@@ -19,6 +19,9 @@ const PATHS = {
   close: 'M6 6l12 12M18 6L6 18',
   bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
   pin: 'M12 16v6M8 3h8l-1.5 6L18 12v4H6v-4l3.5-3z',
+  import: 'M12 3v12M7 10l5 5 5-5M4 21h16',
+  collapse: 'M15 6l-6 6 6 6',
+  expand: 'M9 6l6 6-6 6',
 } as const;
 
 export type IconName = keyof typeof PATHS;

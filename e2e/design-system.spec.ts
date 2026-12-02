@@ -348,19 +348,19 @@ test('the focus outline passes AA on the page, on a card and on the Bulk edit do
   expect(outlines.size).toBe(1);
 });
 
-test("the top bar marks the current page's pill in the accent, as the drawer marks its link", async ({
+test("the sidebar marks the current page's link in the accent, as the drawer does", async ({
   page,
 }) => {
   await page.goto('/settings');
-  const pill = page
+  const link = page
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Analytics' });
   await page.goto('/analytics');
-  await expect(pill).toHaveAttribute('aria-current', 'page');
+  await expect(link).toHaveAttribute('aria-current', 'page');
 
   const accent = await tokenColour(page, 'accent-ink');
-  expect(await textColour(pill)).toBe(accent);
-  expect((await fillOf(pill, { isOwn: true })).alpha, 'a solid tint behind it').toBe(1);
+  expect(await textColour(link)).toBe(accent);
+  expect((await fillOf(link, { isOwn: true })).alpha, 'a solid tint behind it').toBe(1);
 
   await page.setViewportSize(NARROW);
   await page.getByRole('button', { name: 'Open menu' }).click();
@@ -368,7 +368,7 @@ test("the top bar marks the current page's pill in the accent, as the drawer mar
   expect(await textColour(current)).toBe(accent);
 });
 
-/** A phone's viewport, where the bar's pills give way to the drawer. */
+/** A phone's viewport, where the sidebar gives way to the drawer. */
 const NARROW = { width: 390, height: 844 };
 
 /** Opens the drawer on a phone and reads its fill. */

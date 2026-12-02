@@ -20,12 +20,20 @@ import {
 } from './support/attention';
 import { withServices } from './support/services';
 
-test('the top bar marks the current page among its pills', async ({ page }) => {
+test('the sidebar lists every page in its group and marks the current one', async ({ page }) => {
   await page.goto('/transactions');
 
   const nav = page.getByRole('navigation', { name: 'Main' });
-  for (const name of ['Analytics', 'Transactions', 'Accounts', 'Categories']) {
-    await expect(nav.getByRole('link', { name })).toBeVisible();
+  const groups = {
+    Overview: ['Analytics', 'Categories per interval'],
+    Money: ['Transactions', 'Recurring payments', 'Unclassified', 'Accounts'],
+    Organize: ['Categories', 'Payees', 'Tags', 'Rules', 'Banks'],
+  };
+  for (const [group, links] of Object.entries(groups)) {
+    const list = nav.getByRole('list', { name: group });
+    for (const name of links) {
+      await expect(list.getByRole('link', { name, exact: true })).toBeVisible();
+    }
   }
   await expect(nav.getByRole('link', { name: 'Transactions' })).toHaveAttribute(
     'aria-current',
@@ -39,33 +47,43 @@ test('the top bar marks the current page among its pills', async ({ page }) => {
   await expect(nav.getByRole('link', { name: 'Transactions' })).not.toHaveAttribute('aria-current');
 });
 
-test('More holds every other page, by group, and closes when a link is followed', async ({
+test("History and Settings sit beside the bell at the sidebar's foot", async ({ page }) => {
+  await page.goto('/transactions');
+  const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
+  await expect(sidebar.getByRole('button', { name: 'Notifications' })).toBeVisible();
+
+  await sidebar.getByRole('link', { name: 'History' }).click();
+  await expect(page).toHaveURL(/\/history$/);
+  await expect(sidebar.getByRole('link', { name: 'History' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+
+  await sidebar.getByRole('link', { name: 'Settings' }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+});
+
+test('the sidebar collapses to icons, each page still named, and expands again', async ({
   page,
 }) => {
   await page.goto('/transactions');
-  const more = page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' });
+  const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
+  const wide = (await sidebar.boundingBox())!.width;
 
-  await more.click();
-  await expect(more).toHaveAttribute('aria-expanded', 'true');
-  for (const group of ['Overview', 'Money', 'Organize', 'System']) {
-    await expect(page.getByRole('list', { name: group })).toBeVisible();
-  }
+  await sidebar.getByRole('button', { name: 'Collapse sidebar' }).click();
+  expect((await sidebar.boundingBox())!.width).toBeLessThan(wide / 2);
+  await expect(sidebar.getByText('Payees')).toHaveCount(0);
 
-  await page.getByRole('list', { name: 'Organize' }).getByRole('link', { name: 'Payees' }).click();
-
+  await sidebar.getByRole('link', { name: 'Payees' }).click();
   await expect(page).toHaveURL(/\/payees$/);
-  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await sidebar.getByRole('link', { name: 'Review unclassified' }).click();
+  await expect(page).toHaveURL(/\/unclassified$/);
 
-  await more.click();
-  await expect(
-    page.getByRole('list', { name: 'Organize' }).getByRole('link', { name: 'Payees' }),
-  ).toHaveAttribute('aria-current', 'page');
-  await page.keyboard.press('Escape');
-  await expect(more).toHaveAttribute('aria-expanded', 'false');
-  await expect(more).toBeFocused();
+  await sidebar.getByRole('button', { name: 'Expand sidebar' }).click();
+  await expect(sidebar.getByText('Payees')).toBeVisible();
 });
 
-test("the top bar's actions lead to the Accounts to import into and the unclassified inbox", async ({
+test("the sidebar's actions lead to the Accounts to import into and the unclassified inbox", async ({
   page,
 }) => {
   await page.goto('/categories');
@@ -77,9 +95,21 @@ test("the top bar's actions lead to the Accounts to import into and the unclassi
   await expect(page).toHaveURL(/\/accounts$/);
 });
 
-/** The bell in the top bar, and the popover it opens. */
+test("the bell's popover opens from the sidebar's foot within the window", async ({ page }) => {
+  await page.goto('/categories');
+  await bell(page).click();
+
+  const box = (await bellPopover(page).boundingBox())!;
+  const viewport = page.viewportSize()!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+});
+
+/** The bell (at the sidebar's foot, or in the bar on a phone), and the popover it opens. */
 function bell(page: Page) {
-  return page.getByRole('banner').getByRole('button', { name: 'Notifications' });
+  return page.getByRole('button', { name: 'Notifications' });
 }
 function bellPopover(page: Page) {
   return page.getByRole('dialog', { name: /Needs attention/ });
@@ -366,11 +396,12 @@ test.describe('signed out', () => {
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('the bell sits in the top bar and its popover stays within the gutters', async ({
-    page,
-  }) => {
+  test('the bell sits in the bar and its popover stays within the gutters', async ({ page }) => {
     await page.goto('/transactions');
-    await expect(bell(page)).toBeVisible();
+    await expect(
+      page.getByRole('banner').getByRole('button', { name: 'Notifications' }),
+    ).toBeVisible();
+    await expect(page.getByRole('complementary', { name: 'Sidebar' })).toBeHidden();
 
     await bell(page).click();
     const box = (await bellPopover(page).boundingBox())!;
@@ -380,12 +411,13 @@ test.describe('on a phone', () => {
 
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('every page is in a drawer opened from the top bar', async ({ page }) => {
+  test('every page is in a drawer opened from the bar', async ({ page }) => {
     await page.goto('/transactions');
     await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
 
     await page.getByRole('button', { name: 'Open menu' }).click();
     const drawer = page.getByRole('dialog', { name: 'Menu' });
+    await expect(drawer.getByRole('link', { name: 'Settings' })).toBeVisible();
     await drawer.getByRole('link', { name: 'Payees' }).click();
 
     await expect(page).toHaveURL(/\/payees$/);

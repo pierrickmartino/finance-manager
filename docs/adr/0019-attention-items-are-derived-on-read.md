@@ -4,7 +4,7 @@ status: accepted
 
 # Attention items are derived on read; only what the bell last showed is stored
 
-The notifications bell in the top bar lists Attention items: Stale FX rates, Completeness check problems, Unclassified Transactions, and Missed Recurring payments or Price increases. These are worked out from current data each time the app shell renders, using the same checks their own pages use. They are never stored as notification events. An item goes away by itself once its condition is fixed, so the bell cannot disagree with the pages, and the app needs no background job or write hook to raise or clear notifications (ADR-0002, ADR-0011). The only state stored is what the bell listed when it was last opened. An item is unread when it was not shown in its current form at that time, or when its subject has since got worse. Opening the bell marks everything read.
+The notifications bell in the app shell lists Attention items: Stale FX rates, Completeness check problems, Unclassified Transactions, and Missed Recurring payments or Price increases. These are worked out from current data each time the app shell renders, using the same checks their own pages use. They are never stored as notification events. An item goes away by itself once its condition is fixed, so the bell cannot disagree with the pages, and the app needs no background job or write hook to raise or clear notifications (ADR-0002, ADR-0011). The only state stored is what the bell listed when it was last opened. An item is unread when it was not shown in its current form at that time, or when its subject has since got worse. Opening the bell marks everything read.
 
 ## Considered Options
 
