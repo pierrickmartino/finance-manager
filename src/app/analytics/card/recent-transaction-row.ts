@@ -1,12 +1,15 @@
 import { daysBetween } from '@/lib/dates';
 import { directionOf, type Direction } from '@/lib/reporting/recent-transactions';
-import type { TransactionListItem } from '@/server/services/transactions';
+import { logoUrl } from '@/lib/website';
+import type { RecentTransaction } from '@/server/services/analytics';
 import { categoryText, transactionName } from '@/app/transactions/transaction-display';
 
 /** A Transaction as Recent transactions lists it. */
 export interface RecentTransactionRow {
   id: string;
   name: string;
+  /** Its Payee's logo, from the Payee's website; null with none (its monogram shows). */
+  logoUrl: string | null;
   category: string;
   bookingDate: string;
   /** Calendar days since the booking date, from the Swiss date: 0 is today. */
@@ -23,12 +26,13 @@ export interface RecentTransactionRow {
  * page reads the same on the server and in the browser.
  */
 export function recentTransactionRow(
-  transaction: TransactionListItem,
+  transaction: RecentTransaction,
   today: string,
 ): RecentTransactionRow {
   return {
     id: transaction.id,
     name: transactionName(transaction),
+    logoUrl: logoUrl(transaction.payeeWebsite),
     category: categoryText(transaction),
     bookingDate: transaction.bookingDate,
     daysAgo: daysBetween(transaction.bookingDate, today),

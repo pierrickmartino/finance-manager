@@ -2,18 +2,12 @@
 
 import Link from 'next/link';
 import { useFormatter } from '@/components/formatter-provider';
-import { BADGE_CLASS, INSIGHT_TILE_CLASS, TILE_CLASS } from '@/components/surface';
+import { INSIGHT_TILE_CLASS } from '@/components/surface';
 import { readCard, type CardFlow, type MonthFlow, type CardData } from '@/lib/reporting/card';
 import { plural } from '@/lib/reporting/drill-summary';
 import type { TimeAxis } from '@/server/services/reporting/query';
 import { barLabel, spendingBars, spendingInsight } from '@/lib/reporting/overview';
-import {
-  RECENT_TRANSACTIONS,
-  relativeDay,
-  type Direction,
-} from '@/lib/reporting/recent-transactions';
 import { FigureLink } from './figure-link';
-import type { RecentTransactionRow } from './recent-transaction-row';
 
 type Money = (minor: number) => string;
 
@@ -142,97 +136,5 @@ export function InsightCard({
         </Link>
       )}
     </section>
-  );
-}
-
-interface RecentTransactionsCardProps {
-  /** The rows, newest first. */
-  recent: RecentTransactionRow[];
-}
-
-/**
- * Recent transactions: the latest Transactions, newest first, each a row with its name, Category,
- * how long ago it was booked and its signed amount, opening its page.
- */
-export function RecentTransactionsCard({ recent }: RecentTransactionsCardProps) {
-  return (
-    <section aria-labelledby="overview-recent" className={`${TILE_CLASS} lg:row-span-2`}>
-      <div className="flex items-center justify-between">
-        <h2 id="overview-recent" className="font-medium">
-          {RECENT_TRANSACTIONS}
-        </h2>
-        <Link href="/transactions" className="text-sm text-muted hover:text-ink">
-          View all
-        </Link>
-      </div>
-      <RecentTransactionsList recent={recent} />
-    </section>
-  );
-}
-
-/**
- * How a row of Recent transactions shows its direction: a glyph (hidden from assistive tech), the
- * word a screen reader says instead, and the colour of the glyph and the signed amount. A Transfer
- * side is neither income nor expense, so it stays in plain ink.
- */
-const DIRECTION_LOOK: Record<Direction, { glyph: string; label: string; color: string }> = {
-  received: { glyph: '↓', label: 'Received', color: 'text-positive' },
-  paid: { glyph: '↑', label: 'Paid', color: 'text-negative' },
-  transfer: { glyph: '⇄', label: 'Transfer', color: 'text-ink' },
-};
-
-interface RecentTransactionsListProps {
-  recent: RecentTransactionRow[];
-}
-
-/** The body of Recent transactions: a row per Transaction, or a line saying there are none yet. */
-function RecentTransactionsList({ recent }: RecentTransactionsListProps) {
-  if (recent.length === 0) return <p className="mt-3 text-sm text-muted">No Transactions yet.</p>;
-  return (
-    <ol aria-label="Recent Transactions, newest first" className="mt-3 flex flex-col gap-1">
-      {recent.map((transaction) => (
-        <li key={transaction.id}>
-          <RecentTransactionLink transaction={transaction} />
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-interface RecentTransactionLinkProps {
-  transaction: RecentTransactionRow;
-}
-
-/**
- * One row of Recent transactions, opening its Transaction: its direction (a glyph, said as a word),
- * name and signed amount, then its Category badge and how long ago it was booked.
- */
-function RecentTransactionLink({ transaction }: RecentTransactionLinkProps) {
-  const fmt = useFormatter();
-  const look = DIRECTION_LOOK[transaction.direction];
-  const sign = transaction.amountMinor > 0 ? '+' : '';
-  return (
-    <Link
-      href={`/transactions/${transaction.id}`}
-      className="-mx-2 block rounded-lg px-2 py-1.5 hover:bg-sunken"
-    >
-      <span className="flex items-baseline gap-3">
-        <span aria-hidden="true" className={`w-4 shrink-0 text-center text-sm ${look.color}`}>
-          {look.glyph}
-        </span>
-        <span className="sr-only">{`${look.label} `}</span>
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{transaction.name}</span>
-        <span className={`text-sm whitespace-nowrap tabular-nums ${look.color}`}>
-          {`${sign}${fmt.amount(transaction.amountMinor, { currency: transaction.currency })}`}
-        </span>
-      </span>
-      {/* Indented past the glyph (w-4 + gap-3), so the badge lines up under the name. */}
-      <span className="mt-1 flex min-w-0 items-center gap-2 pl-7 text-xs text-muted">
-        <span className={`${BADGE_CLASS.neutral} truncate`}>{transaction.category}</span>
-        <span className="whitespace-nowrap">
-          {relativeDay(transaction.daysAgo) ?? fmt.date(transaction.bookingDate)}
-        </span>
-      </span>
-    </Link>
   );
 }

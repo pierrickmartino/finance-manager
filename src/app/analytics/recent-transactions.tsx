@@ -1,5 +1,5 @@
 import type { RecentTransactions } from '@/server/services/analytics';
-import { RecentTransactionsCard } from './card/overview-row';
+import { RecentTransactionsCard } from './card/recent-transactions-card';
 import { recentTransactionRow } from './card/recent-transaction-row';
 
 interface RecentTransactionsSectionProps {
