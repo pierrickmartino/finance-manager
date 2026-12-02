@@ -90,6 +90,12 @@ interface ChartCardProps {
    * Interval's figures read from the chart, and so without the biggest Intervals in and out.
    */
   hasValueAxis?: boolean;
+  /**
+   * Whether the sentence over the lead figure shows. Analytics' Income vs. expense, Spending by
+   * Category, Income and expense per interval and Profit per interval leave it out: their title
+   * and chart say what they show.
+   */
+  hasHeadline?: boolean;
 }
 
 /**
@@ -103,6 +109,7 @@ export function ChartCard({
   isCompact = false,
   isRingLarge = false,
   hasValueAxis = false,
+  hasHeadline = true,
 }: ChartCardProps) {
   const fmt = useFormatter();
   const money: Money = (minor) => fmt.amount(minor, { currency: 'CHF', isWhole: true });
@@ -127,13 +134,13 @@ export function ChartCard({
         {/* A compact flow's legend: on the headline's line, at the right under the title's aside. */}
         {hasLegendInHeader && (
           <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <p className="text-sm text-muted">{reading.lead?.headline}</p>
+            {hasHeadline && <p className="text-sm text-muted">{reading.lead?.headline}</p>}
             <FlowSwatches className="ml-auto justify-end" />
           </div>
         )}
         {reading.lead && (
           <>
-            {!hasLegendInHeader && (
+            {hasHeadline && !hasLegendInHeader && (
               <p className="mt-1 text-sm text-muted">{reading.lead.headline}</p>
             )}
             <p

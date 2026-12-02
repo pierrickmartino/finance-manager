@@ -25,11 +25,8 @@ const cardPeriod = (page: Page, name: string) =>
 const cardPeriodMark = (page: Page, name: string) =>
   region(page, name).getByTestId('card-period-mark');
 
-/**
- * Spending by Category's ring sentence, naming a seeded Furniture: its share of all spending, or
- * the largest part when a refunded Category nets positive.
- */
-const FURNITURE_SENTENCE = /sits in Spend \d+ › Furniture$|^Spend \d+ › Furniture leads$/;
+/** Spending by Category's ring part for this run's seeded Furniture, by its full name. */
+const furniturePart = (group: string) => new RegExp(`^${group} › Furniture`);
 
 test("pinning Spending by Category reads it over its own Period, which it keeps when the page's changes, through a Drill-down and back, until Same as page", async ({
   page,
@@ -43,7 +40,7 @@ test("pinning Spending by Category reads it over its own Period, which it keeps 
 
   // Unpinned: it follows the page's Period as a ring, and shows no mark.
   await page.goto('/analytics?period=rolling-90-days');
-  await expect(section.getByText(FURNITURE_SENTENCE)).toBeVisible();
+  await expect(section.getByRole('link', { name: furniturePart(group) })).toBeVisible();
   await expect(section.getByTestId('ring')).toBeVisible();
   await expect(picker).toHaveValue('');
   await expect(cardPeriodMark(page, name)).toHaveCount(0);
@@ -55,9 +52,9 @@ test("pinning Spending by Category reads it over its own Period, which it keeps 
   await expect
     .poll(() => searchOf(page))
     .toEqual({ period: 'rolling-90-days', 'spending-by-category': 'this-year-and-last-1' });
-  // The header's mark names the pinned Period; the ring's sentence does not.
+  // The header's mark names the pinned Period.
   await expect(cardPeriodMark(page, name)).toHaveText(`Pinned to Since ${LAST_YEAR}`);
-  await expect(section.getByText(FURNITURE_SENTENCE)).toBeVisible();
+  await expect(section.getByRole('link', { name: furniturePart(group) })).toBeVisible();
   await expect(
     region(page, 'Key figures')
       .getByRole('region', { name: 'Income', exact: true })
@@ -92,7 +89,7 @@ test("pinning Spending by Category reads it over its own Period, which it keeps 
   await picker.selectOption({ value: '' });
   await expect.poll(() => searchOf(page)).toEqual({ period: 'year-to-date' });
   await expect(cardPeriodMark(page, name)).toHaveCount(0);
-  await expect(section.getByText(FURNITURE_SENTENCE)).toBeVisible();
+  await expect(section.getByRole('link', { name: furniturePart(group) })).toBeVisible();
 });
 
 test("on a phone a pinned Card's Period dropdown and mark fit its header", async ({ page }) => {
@@ -122,12 +119,12 @@ test('a hand-edited pin on a Card without a dropdown, or an invalid one, is igno
   page,
 }) => {
   const suffix = Date.now();
-  await seedPurchase(suffix);
+  const { group } = await seedPurchase(suffix);
   await seedOldPurchase(suffix, `Spending account ${suffix}`);
   const name = 'Spending by Category';
 
   await page.goto('/analytics?from=2024-03-01&key-figures=year-to-date&spending-by-category=week');
-  await expect(region(page, name).getByText(FURNITURE_SENTENCE)).toBeVisible();
+  await expect(region(page, name).getByRole('link', { name: furniturePart(group) })).toBeVisible();
   await expect(cardPeriod(page, name)).toHaveValue('');
   await expect(cardPeriodMark(page, name)).toHaveCount(0);
   await expect(region(page, 'Key figures').getByLabel(/^Period for /)).toHaveCount(0);

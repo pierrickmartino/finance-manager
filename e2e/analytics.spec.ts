@@ -634,9 +634,8 @@ test('Income and expense per interval sits beside Spending by Category, a bar pa
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/analytics');
   await expect(running).toBeVisible();
-  await expect(
-    card.getByText(/^Income beat expense in \d+ of \d+ complete months; /),
-  ).toBeVisible();
+  // No sentence over its lead figure.
+  await expect(card.getByText(/^Income beat expense in /)).toHaveCount(0);
   // A pair for every month of the Period, Income and Expense named in its legend.
   await expect(card.getByRole('link', { name: /, Income: / })).toHaveCount(ROLLING_MONTHS);
   await expect(card.getByRole('link', { name: /, Expense: / })).toHaveCount(ROLLING_MONTHS);
@@ -712,7 +711,8 @@ test("Income vs. expense draws the Period day by day as running totals, and a da
   await expect(plot).toHaveAccessibleName(
     new RegExp(`^Income and expense, ${days} points from .+ to date\\.`),
   );
-  await expect(card.getByText('Profit', { exact: true })).toBeVisible();
+  // No sentence over its lead figure, only the legend.
+  await expect(card.getByText('Profit', { exact: true })).toHaveCount(0);
   // Each area and each line curves smoothly through its points: no straight segments.
   const marks = card.locator('svg path');
   expect(await marks.count()).toBeGreaterThanOrEqual(4);
