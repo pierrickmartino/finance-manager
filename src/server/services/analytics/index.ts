@@ -247,7 +247,7 @@ export type {
   ProfitAndLossRow,
   ProfitAndLossRowId,
 } from './profit-and-loss';
-export type { RecentTransactions } from './recent-transactions';
+export type { RecentTransaction, RecentTransactions } from './recent-transactions';
 export { ACCOUNT_BALANCES } from './account-balances';
 export { CATEGORIES_PER_INTERVAL } from './categories-per-interval';
 export { INCOME_AND_EXPENSE_PER_INTERVAL } from './income-and-expense-per-interval';
