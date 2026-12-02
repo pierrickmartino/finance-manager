@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { PLACEHOLDER_CLASS, CARD_TILE_CLASS } from '@/components/surface';
 import type { PlaceholderShape } from '@/lib/reporting/card';
-import { CARD_LEAD_SIZE_CLASS, RING, RING_LAYOUT_CLASS, RING_LIST_CLASS } from './card-layout';
+import { RING, RING_LAYOUT_CLASS, RING_LIST_CLASS } from './card-layout';
 
 /** The two areas a line flow's placeholder hints at: income behind, expense in front. */
 const AREA_HILLS = [
@@ -114,13 +114,8 @@ export function CardPlaceholder({ name, shape, height }: CardPlaceholderProps) {
     >
       <div>
         <h2 className="font-medium">{name}</h2>
-        {/* The headline and the lead figure, each a line of the Card's own height. The lead's
-            block takes the lead's size, so its line (`lh`) is the lead figure's line. */}
-        <div className={`${PLACEHOLDER_CLASS} mt-1.5 mb-0.5 h-4 w-3/5`} />
-        <div
-          data-testid="card-lead"
-          className={`${PLACEHOLDER_CLASS} ${CARD_LEAD_SIZE_CLASS} my-[0.15lh] h-[0.7lh] w-2/5`}
-        />
+        {/* The legend's line, at the right: Income vs. expense has no lead under its title. */}
+        <div className={`${PLACEHOLDER_CLASS} mt-1.5 mb-0.5 ml-auto h-4 w-1/3`} />
         <span className="sr-only">Loading</span>
       </div>
       <ShapeMark shape={shape} />

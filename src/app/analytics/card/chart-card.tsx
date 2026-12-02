@@ -90,6 +90,12 @@ interface ChartCardProps {
    * Interval's figures read from the chart, and so without the biggest Intervals in and out.
    */
   hasValueAxis?: boolean;
+  /**
+   * Whether the lead shows: its sentence and figure under the title. Analytics' Income vs.
+   * expense, Spending by Category, Income and expense per interval and Profit per interval leave
+   * it out: their title and chart say what they show.
+   */
+  hasLead?: boolean;
 }
 
 /**
@@ -103,6 +109,7 @@ export function ChartCard({
   isCompact = false,
   isRingLarge = false,
   hasValueAxis = false,
+  hasLead = true,
 }: ChartCardProps) {
   const fmt = useFormatter();
   const money: Money = (minor) => fmt.amount(minor, { currency: 'CHF', isWhole: true });
@@ -124,18 +131,11 @@ export function ChartCard({
             {card.name}
           </h2>
         </TitleRow>
-        {/* A compact flow's legend: on the headline's line, at the right under the title's aside. */}
-        {hasLegendInHeader && (
-          <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <p className="text-sm text-muted">{reading.lead?.headline}</p>
-            <FlowSwatches className="ml-auto justify-end" />
-          </div>
-        )}
-        {reading.lead && (
+        {/* A compact flow's legend: at the right, under the title's aside. */}
+        {hasLegendInHeader && <FlowSwatches className="mt-1 justify-end" />}
+        {hasLead && reading.lead && (
           <>
-            {!hasLegendInHeader && (
-              <p className="mt-1 text-sm text-muted">{reading.lead.headline}</p>
-            )}
+            <p className="mt-1 text-sm text-muted">{reading.lead.headline}</p>
             <p
               data-testid="card-lead"
               className={`font-display tracking-tight tabular-nums ${CARD_LEAD_SIZE_CLASS}`}

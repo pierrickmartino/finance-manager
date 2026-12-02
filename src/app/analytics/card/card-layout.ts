@@ -24,6 +24,6 @@ export const RING_LIST_CLASS = 'flex w-full flex-col @md:w-auto @md:flex-1';
 
 /**
  * The lead figure's size: a size down on a narrow Card (Analytics' thirds, small board cells),
- * full from `@md`. The placeholder's lead line takes it too, so it is the lead's own height.
+ * full from `@md`.
  */
 export const CARD_LEAD_SIZE_CLASS = 'text-xl @md:text-3xl';

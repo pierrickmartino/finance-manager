@@ -42,15 +42,6 @@ export async function leadFontSize(of: Locator): Promise<string> {
   return of.getByTestId('card-lead').evaluate((el) => getComputedStyle(el).fontSize);
 }
 
-/** The height of the line a Card's lead (or its placeholder's) takes, margins included. */
-export async function leadLine(of: Locator): Promise<number> {
-  return of.getByTestId('card-lead').evaluate((el) => {
-    const style = getComputedStyle(el);
-    const margins = parseFloat(style.marginTop) + parseFloat(style.marginBottom);
-    return el.getBoundingClientRect().height + margins;
-  });
-}
-
 /** The container type a Card sets up for what's inside it. */
 export async function containerType(of: Locator): Promise<string> {
   return of.evaluate((el) => getComputedStyle(el).containerType);

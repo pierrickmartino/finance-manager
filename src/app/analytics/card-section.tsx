@@ -4,6 +4,14 @@ import { ChartCard } from './card/chart-card';
 import { CardPeriod } from './card-period';
 import { SectionCard, SectionEmpty } from './section';
 
+/** The Card sections drawn without a lead: no sentence or figure under their title. */
+const WITHOUT_LEAD: readonly PinnableSection[] = [
+  'income-vs-expense',
+  'spending-by-category',
+  'income-and-expense-per-interval',
+  'profit-per-interval',
+];
+
 interface CardSectionBase {
   /**
    * What is missing when nothing the section reports falls in its Period ("no expense"): the quiet
@@ -65,12 +73,13 @@ export async function CardSection({ card, section, empty, className = '' }: Card
       card={loaded}
       className={`min-w-0 ${className}`}
       titleAside={titleAside}
-      // Income vs. expense reads from its chart alone: no facts, its legend under the Period.
+      // Income vs. expense reads from its chart alone: no facts, only its legend under the Period.
       isCompact={section === 'income-vs-expense'}
       // Spending by Category's ring: half the Card, its Categories by name and share alone.
       isRingLarge={section === 'spending-by-category'}
       // Income and expense per interval: its bars on a value axis, without the biggest in and out.
       hasValueAxis={section === 'income-and-expense-per-interval'}
+      hasLead={!section || !WITHOUT_LEAD.includes(section)}
     />
   );
 }
