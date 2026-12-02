@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
 import { rowsHeight } from '@/lib/reporting/card-size';
 import { cardFrame } from '@/lib/reporting/card';
 import { RECENT_TRANSACTIONS } from '@/lib/reporting/recent-transactions';
@@ -8,6 +7,7 @@ import {
   analyticsHref,
   cardPeriodsFromParams,
   legacyPeriod,
+  periodDates,
   periodFromParams,
   periodPhrase,
   unpinnedPage,
@@ -32,7 +32,7 @@ import { KeyFiguresPlaceholder, KeyFiguresSection } from './key-figures';
 import { ProfitAndLossSection } from './profit-and-loss';
 import { RecentTransactionsSection } from './recent-transactions';
 import { StreamedSection } from './section';
-import { PeriodControl } from './period-control';
+import { AnalyticsHeaderPrototype } from './prototype-header-variants';
 import { SpendingInsightsSection } from './spending-insights';
 import { CardPlaceholder } from './card/card-placeholder';
 
@@ -87,17 +87,17 @@ export default async function AnalyticsPage({
   // The Period is read from no earlier than the first Transaction; the phrase gives those dates.
   const { period } = reading;
   const retryHref = analyticsHref(reading.page);
+  const variant = typeof params.variant === 'string' ? params.variant : 'current';
 
   return (
     <section className="flex flex-col gap-5">
-      <header className="flex flex-col gap-1">
-        <h1 className={PAGE_TITLE_CLASS}>Analytics</h1>
-        <p className="text-muted">Your finances over the Period you choose, up to today.</p>
-      </header>
-      <PeriodControl
-        key={analyticsHref(unpinnedPage(period))}
+      {/* PROTOTYPE: header + Period control variants, switched by `?variant=`. */}
+      <AnalyticsHeaderPrototype
+        key={`${analyticsHref(unpinnedPage(period))}-${variant}`}
+        variant={variant}
         preset={chosen.preset}
         phrase={periodPhrase(period, reading)}
+        dates={periodDates(reading)}
         today={today}
         cardPeriods={cardPeriods}
       />
