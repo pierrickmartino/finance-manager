@@ -654,7 +654,10 @@ test('Income and expense per interval sits beside Spending by Category, a bar pa
 
   // Just after Spending by Category, on its right in the same row.
   const spending = region(page, 'Spending by Category');
-  await expect(spending.getByTestId('card-lead')).toBeVisible();
+  await expect(spending.getByTestId('ring')).toBeVisible();
+  // Neither Card has a lead under its title.
+  await expect(spending.getByTestId('card-lead')).toHaveCount(0);
+  await expect(card.getByTestId('card-lead')).toHaveCount(0);
   const cardBox = (await card.boundingBox())!;
   const spendingBox = (await spending.boundingBox())!;
   expect(cardBox.y).toBe(spendingBox.y);
@@ -687,14 +690,13 @@ test("Income vs. expense draws the Period day by day as running totals, and a da
   page,
 }) => {
   const suffix = Date.now();
-  const { description } = await seedSalary(suffix);
+  await seedSalary(suffix);
   await seedGrocery(suffix);
   await seedOldPurchase(suffix);
   const card = region(page, 'Income vs. expense');
   const plot = card.getByRole('group', { name: /^Income and expense, \d+ points from / });
   // What the plot says of its active point, for assistive technology.
   const active = card.locator('p[aria-live="polite"]');
-  const keptOf = async () => francs((await active.innerText()).split('Profit ')[1]!);
   const figuresOf = async () => {
     const [, income, expense] = /Income (.+), Expense (.+), Profit /.exec(
       await active.innerText(),
@@ -732,8 +734,8 @@ test("Income vs. expense draws the Period day by day as running totals, and a da
   }
   const plotTop = (await plot.boundingBox())!.y;
   expect((await card.getByText('Expense', { exact: true }).boundingBox())!.y).toBeLessThan(plotTop);
-  const lead = card.getByTestId('card-lead').getByRole('link');
-  const kept = francs(await lead.innerText());
+  // No lead under its title: its legend alone.
+  await expect(card.getByTestId('card-lead')).toHaveCount(0);
 
   // In the top row, on the left of Profit and loss.
   const statement = region(page, 'Profit and loss');
@@ -763,11 +765,10 @@ test("Income vs. expense draws the Period day by day as running totals, and a da
   await page.getByRole('link', { name: 'Back to Analytics' }).click();
   await expect(page).toHaveURL(/\/analytics\?period=rolling-12-months$/);
 
-  // The keyboard reaches today's point: what was kept so far, the card's lead.
+  // The keyboard reaches today's point: what was kept so far.
   await plot.focus();
   await plot.press('End');
   await expect(active).toHaveText(/ to date: Income .+, Expense .+, Profit /);
-  expect(await keptOf()).toBe(kept);
   // Enter moves to its figures, one link per column: Expense opens what went out through it.
   const today = await figuresOf();
   await plot.press('Enter');
@@ -781,13 +782,6 @@ test("Income vs. expense draws the Period day by day as running totals, and a da
   expect(await drillTotal()).toBe(-today.expense);
   await page.getByRole('link', { name: 'Back to Analytics' }).click();
   await expect(page).toHaveURL(/\/analytics\?period=rolling-12-months$/);
-
-  // Its lead opens the whole Period's income and expense, the salary among them.
-  await lead.click();
-  await expect(
-    page.getByRole('table', { name: 'Drill-down Transactions' }).getByText(description),
-  ).toBeVisible();
-  expect(await drillTotal()).toBe(kept);
 });
 
 /**

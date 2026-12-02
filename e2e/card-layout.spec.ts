@@ -3,15 +3,14 @@ import {
   card,
   containerType,
   failedCard,
-  leadFontSize,
   ringListPlacement,
   whileCardQueriesWait,
 } from './support/card-layout';
 import { seedPurchase } from './support/analytics';
 
 /**
- * A Card lays out from its own width, not the window's (spec #93, #252–#255): the ring's list
- * and the lead's size, and its placeholder and error boundary alike. Every check is on measured
+ * A Card lays out from its own width, not the window's (spec #93, #252–#255): the ring's list,
+ * and its placeholder and error boundary alike. Every check is on measured
  * boxes or computed styles.
  */
 
@@ -25,7 +24,6 @@ test("Spending by Category's ring lays out from its Card's width: list beside on
   await page.goto('/analytics');
   await expect(spending.getByTestId('ring-list')).toBeVisible();
   expect(await ringListPlacement(spending)).toBe('beside');
-  expect(await leadFontSize(spending)).toBe('30px');
 
   await page.setViewportSize({ width: 390, height: 900 });
   await expect(async () => {
