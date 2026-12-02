@@ -1,9 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { logoutAction } from '@/app/login/actions';
+import { PrototypeSwitcher } from '@/components/prototype-switcher';
+import { PrototypeShell, SIDEBAR_VARIANTS } from './sidebar-navigation-prototype';
 import {
   BAR_ICON_BUTTON_CLASS,
   BAR_PILL_ACTIVE,
@@ -101,9 +103,46 @@ interface AppShellProps {
  * whose action signs the user in (first-run setup shows its recovery codes afterwards) is not
  * remounted, and loses no state, when the navigation appears.
  */
+/**
+ * PROTOTYPE, throwaway: reads `?variant=` for the sidebar prototype. The shell outlives client
+ * navigations, so the variant picked is kept while links (which drop the param) are followed.
+ */
+function VariantParam({ onChange }: { onChange: (variant: string) => void }) {
+  const variant = useSearchParams().get('variant');
+  useEffect(() => {
+    if (variant) onChange(variant);
+  }, [variant, onChange]);
+  return null;
+}
+
+const IS_PROTOTYPE_ON = process.env.NODE_ENV !== 'production';
+
 export function AppShell({ showNavigation, bell, children }: AppShellProps) {
   const pathname = usePathname();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [variant, setVariant] = useState('current');
+
+  if (IS_PROTOTYPE_ON && showNavigation && variant !== 'current') {
+    return (
+      <>
+        <Suspense fallback={null}>
+          <VariantParam onChange={setVariant} />
+        </Suspense>
+        <PrototypeShell
+          variant={variant}
+          pathname={pathname}
+          bell={bell}
+          onOpenMenu={() => setIsMenuOpen(true)}
+        >
+          {children}
+        </PrototypeShell>
+        {isMenuOpen && <MobileDrawer onClose={() => setIsMenuOpen(false)} />}
+        <Suspense fallback={null}>
+          <PrototypeSwitcher variants={SIDEBAR_VARIANTS} current={variant} />
+        </Suspense>
+      </>
+    );
+  }
 
   // Nothing clips the page: a menu that drops past the end of a page must still be reachable,
   // and sticky columns must stick.
@@ -121,6 +160,12 @@ export function AppShell({ showNavigation, bell, children }: AppShellProps) {
       </div>
 
       {showNavigation && isMenuOpen && <MobileDrawer onClose={() => setIsMenuOpen(false)} />}
+      {IS_PROTOTYPE_ON && showNavigation && (
+        <Suspense fallback={null}>
+          <VariantParam onChange={setVariant} />
+          <PrototypeSwitcher variants={SIDEBAR_VARIANTS} current={variant} />
+        </Suspense>
+      )}
     </div>
   );
 }
