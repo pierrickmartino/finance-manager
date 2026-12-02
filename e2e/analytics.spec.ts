@@ -658,6 +658,10 @@ test('Income and expense per interval sits beside Spending by Category, a bar pa
   // Neither Card has a lead under its title.
   await expect(spending.getByTestId('card-lead')).toHaveCount(0);
   await expect(card.getByTestId('card-lead')).toHaveCount(0);
+  // The average profit is a line across the bars, named in the legend, with no facts under it.
+  await expect(card.getByTestId('average-profit-line')).toBeAttached();
+  await expect(card.getByText('Average profit')).toBeVisible();
+  await expect(card.getByText(/^Kept per /)).toHaveCount(0);
   const cardBox = (await card.boundingBox())!;
   const spendingBox = (await spending.boundingBox())!;
   expect(cardBox.y).toBe(spendingBox.y);

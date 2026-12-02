@@ -77,7 +77,7 @@ export async function CardSection({ card, section, empty, className = '' }: Card
       isCompact={section === 'income-vs-expense'}
       // Spending by Category's ring: half the Card, its Categories by name and share alone.
       isRingLarge={section === 'spending-by-category'}
-      // Income and expense per interval: its bars on a value axis, without the biggest in and out.
+      // Income and expense per interval: its bars on a value axis, the average profit a line across them.
       hasValueAxis={section === 'income-and-expense-per-interval'}
       hasLead={!section || !WITHOUT_LEAD.includes(section)}
     />

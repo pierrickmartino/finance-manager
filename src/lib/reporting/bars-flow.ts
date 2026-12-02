@@ -1,3 +1,4 @@
+import { divideRounded } from './average';
 import type { ChartSource } from './chart-data';
 import { isRunningInterval } from './interval-label';
 import { asExpense, type FlowSlots } from './line-flow';
@@ -54,6 +55,18 @@ export function intervalPairsOf(
     incomeHref: data.hrefs.cells[r]?.[incomeSlot] ?? data.hrefs.total,
     expenseHref: data.hrefs.cells[r]?.[expenseSlot] ?? data.hrefs.total,
   }));
+}
+
+/**
+ * The average Profit (income minus expense) of the complete Intervals, rounded as the engine
+ * rounds: what the grouped bars draw as their average line. A partial Interval is left out, as
+ * it would drag the average down; with no complete Interval there is none (null).
+ */
+export function averageProfitOf(intervals: readonly IntervalPair[]): number | null {
+  const complete = intervals.filter((pair) => !pair.isPartial);
+  if (complete.length === 0) return null;
+  const profit = complete.reduce((sum, pair) => sum + pair.income - pair.expense, 0);
+  return divideRounded(profit, complete.length);
 }
 
 export function groupedBarsMark(intervals: IntervalPair[]): GroupedBarsMark {

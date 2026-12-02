@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import type { MouseEvent } from 'react';
+import { averageProfitOf } from '@/lib/reporting/bars-flow';
 import type { IntervalPair } from '@/lib/reporting/card';
 import { compactValue } from '@/lib/reporting/heatmap';
 import { intervalLabel } from '@/lib/reporting/interval-label';
@@ -20,7 +21,8 @@ import { useTapToShow } from './use-plot-pointer';
  * Drill-down (on a touch screen, the first tap shows the figures and the second opens it: the
  * mouse and focus events a tap also fires pick nothing). With a value axis (Analytics' Income and
  * expense per interval), the scale runs between round ticks labelled on the left, each a faint
- * gridline across the plot. Amounts in minor units.
+ * gridline across the plot, and the average Profit of the complete Intervals is a dashed line
+ * across it, its amount in the legend. Amounts in minor units.
  */
 
 type Side = 'income' | 'expense';
@@ -58,6 +60,28 @@ function barScaleOf(min: number, max: number): BarScale {
 function fittedScaleOf(intervals: readonly IntervalPair[]): BarScale {
   const values = valuesOf(intervals);
   return barScaleOf(Math.min(0, ...values), Math.max(0, ...values));
+}
+
+/** The average Profit's line across the plot, under the bars' pointer events. */
+function AverageLine({ top }: { top: number }) {
+  return (
+    <span
+      aria-hidden
+      data-testid="average-profit-line"
+      className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-dashed border-ink-soft"
+      style={{ top: `${top}%` }}
+    />
+  );
+}
+
+/** The average line's legend entry: a dashed swatch, then its amount. */
+function AverageSwatch({ value, money }: { value: number; money: (minor: number) => string }) {
+  return (
+    <span className="flex items-center gap-1.5 text-xs text-muted">
+      <span aria-hidden className="w-3 border-t-2 border-dashed border-ink-soft" />
+      Average profit <span className="text-ink tabular-nums">{money(value)}</span>
+    </span>
+  );
 }
 
 /** Where a tick sits down the plot, in %. */
@@ -209,7 +233,11 @@ interface GroupedBarsProps {
 /** Income and expense per Interval as grouped bars, with a muted legend naming each side. */
 export function GroupedBars({ intervals, hasValueAxis = false }: GroupedBarsProps) {
   const money = useMoney();
-  const axis = hasValueAxis ? valueAxisOf(valuesOf(intervals)) : null;
+  // The average line belongs to the value axis, so the axis reaches it even when it dips below zero.
+  const average = hasValueAxis ? averageProfitOf(intervals) : null;
+  const axis = hasValueAxis
+    ? valueAxisOf([...valuesOf(intervals), ...(average === null ? [] : [average])])
+    : null;
   const scale = axis ? barScaleOf(axis.min, axis.max) : fittedScaleOf(intervals);
   const { active, chartProps, itemProps, linkClick } = useTapToShow();
 
@@ -225,6 +253,7 @@ export function GroupedBars({ intervals, hasValueAxis = false }: GroupedBarsProp
               className="absolute inset-x-0 border-t border-rule-strong"
               style={{ top: `${scale.zeroTop}%` }}
             />
+            {axis && average !== null && <AverageLine top={tickTop(axis, average)} />}
             {intervals.map((pair, i) => (
               <div
                 key={pair.key ?? pair.label}
@@ -257,8 +286,9 @@ export function GroupedBars({ intervals, hasValueAxis = false }: GroupedBarsProp
         </div>
       </div>
       <IntervalLabels intervals={intervals} hasValueAxis={axis !== null} />
-      <figcaption className="mt-3">
+      <figcaption className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
         <FlowSwatches />
+        {average !== null && <AverageSwatch value={average} money={money} />}
       </figcaption>
     </figure>
   );

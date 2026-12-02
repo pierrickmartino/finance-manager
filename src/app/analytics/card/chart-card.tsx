@@ -6,7 +6,7 @@ import { FieldError } from '@/components/form';
 import { useFormatter } from '@/components/formatter-provider';
 import { CARD_TILE_CLASS } from '@/components/surface';
 import { TitleRow } from '@/components/title-row';
-import { isFlowPeakFact, readCard, type CardMark, type CardData } from '@/lib/reporting/card';
+import { readCard, type CardMark, type CardData } from '@/lib/reporting/card';
 import { BankStrip } from './bank-strip';
 import { FigureLink } from './figure-link';
 import { CARD_LEAD_SIZE_CLASS } from './card-layout';
@@ -86,8 +86,8 @@ interface ChartCardProps {
    */
   isRingLarge?: boolean;
   /**
-   * Analytics' Income and expense per interval: its grouped bars on a value axis, so every
-   * Interval's figures read from the chart, and so without the biggest Intervals in and out.
+   * Analytics' Income and expense per interval: its grouped bars on a value axis with the average
+   * Profit drawn as a line, so every figure reads from the chart and no facts sit under it.
    */
   hasValueAxis?: boolean;
   /**
@@ -115,11 +115,7 @@ export function ChartCard({
   const money: Money = (minor) => fmt.amount(minor, { currency: 'CHF', isWhole: true });
   const reading = readCard(card, money);
   const hasLegendInHeader = isCompact && reading.mark.type === 'areas';
-  const facts = isCompact
-    ? []
-    : hasValueAxis
-      ? reading.facts.filter((fact) => !isFlowPeakFact(fact))
-      : reading.facts;
+  const facts = isCompact || hasValueAxis ? [] : reading.facts;
   return (
     <section
       aria-labelledby={`card-${card.id}`}
