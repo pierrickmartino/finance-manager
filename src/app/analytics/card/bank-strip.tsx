@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { BankLogo } from '@/components/bank-logo';
+import { Logo } from '@/components/logo';
 import type { BankStripItem, BankStripMark } from '@/lib/reporting/card';
 
 /**
@@ -72,7 +72,7 @@ export function BankStrip({ mark, money }: { mark: BankStripMark; money: Money }
               className="flex items-center gap-2 rounded-md py-1 text-sm hover:bg-sunken"
             >
               <span aria-hidden className={`h-6 w-1 shrink-0 rounded-full ${toneOf(item, rank)}`} />
-              <BankLogo name={item.name} logoUrl={item.logoUrl} />
+              <Logo name={item.name} logoUrl={item.logoUrl} />
               <span className="min-w-0 flex-1 truncate">{item.name}</span>
               <AccountDots count={item.accountCount} />
               <span

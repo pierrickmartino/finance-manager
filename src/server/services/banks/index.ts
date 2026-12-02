@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { normalizeWebsite } from '@/lib/banks/website';
 import { mutate, type ServiceContext } from '../context';
 import { ConflictError, isUniqueViolation, NotFoundError, parseInput } from '../errors';
+import { websiteInput } from '../website';
 
 export interface Bank {
   id: string;
@@ -13,18 +13,6 @@ export interface Bank {
 const MAX_NAME_LENGTH = 100;
 const BANK_NOT_FOUND = 'Bank not found';
 const BANK_COLUMNS = 'id, name, website';
-
-/** A website as typed: its bare host name, null when blank (undefined or omitted: none). */
-const websiteInput = z
-  .string()
-  .max(2048, 'Website is too long')
-  .nullish()
-  .transform((typed, issue) => {
-    const website = normalizeWebsite(typed ?? '');
-    if (website !== undefined) return website;
-    issue.addIssue({ code: 'custom', message: 'Website must be a web address, like ubs.com' });
-    return z.NEVER;
-  });
 
 const createBankInput = z.object({
   name: z
