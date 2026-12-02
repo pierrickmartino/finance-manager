@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   columns,
   LAST_YEAR,
-  periodControl,
+  pickPeriod,
   QUARTERS,
   region,
   seedOldPurchase,
@@ -66,7 +66,7 @@ test("pinning Spending by Category reads it over its own Period, which it keeps 
   expect((await columns(page, 'Profit per interval')).length).toBeLessThanOrEqual(5);
 
   // A pick equal to the page's Period is a pin too, and the page's Period moving leaves it be.
-  await periodControl(page).getByLabel('Period', { exact: true }).selectOption('year-to-date');
+  await pickPeriod(page, 'year-to-date');
   await expect
     .poll(() => searchOf(page))
     .toEqual({ period: 'year-to-date', 'spending-by-category': 'this-year-and-last-1' });
@@ -241,7 +241,7 @@ test("pinning Profit and loss compares it with its own Comparison period, the Ke
   ).toEqual(keyFigures);
 
   // The page's Period moving leaves the pin be.
-  await periodControl(page).getByLabel('Period', { exact: true }).selectOption('rolling-30-days');
+  await pickPeriod(page, 'rolling-30-days');
   await expect
     .poll(() => searchOf(page))
     .toEqual({ period: 'rolling-30-days', 'profit-and-loss': 'year-to-date' });

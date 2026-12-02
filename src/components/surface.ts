@@ -128,6 +128,20 @@ export const CHOICE_PILL_CLASS = {
   off: `${PILL_BASE} bg-sunken text-ink-soft hover:text-ink`,
 } as const;
 /**
+ * A segmented control: a few exclusive choices side by side in one thin `rule` frame (the Period
+ * control's presets). `SEGMENT_CLASS` is one segment, by state: `on` (the chosen one,
+ * `aria-current`) a solid ink segment under navy text, as a selected list item; `off` quiet until
+ * hovered. A segment that lays a native dropdown invisibly over itself shows its focus ring.
+ */
+export const SEGMENTED_CONTROL_CLASS =
+  'flex items-center gap-0.5 rounded-lg border border-rule p-0.5';
+const SEGMENT_BASE =
+  'relative inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap tabular-nums has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-ink';
+export const SEGMENT_CLASS = {
+  on: `${SEGMENT_BASE} bg-ink text-on-ink`,
+  off: `${SEGMENT_BASE} text-ink-soft hover:bg-sunken hover:text-ink`,
+} as const;
+/**
  * An active filter as a chip that removes it (the Transactions toolbar): its label and a ×, in
  * the accent since it marks a choice, turning quiet on hover as the hint it goes on a click.
  */

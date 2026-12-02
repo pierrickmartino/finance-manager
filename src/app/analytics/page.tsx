@@ -9,7 +9,6 @@ import {
   legacyPeriod,
   periodDates,
   periodFromParams,
-  periodPhrase,
   unpinnedPage,
 } from '@/lib/analytics/period';
 import { getServiceContext } from '@/server/app-context';
@@ -32,7 +31,7 @@ import { KeyFiguresPlaceholder, KeyFiguresSection } from './key-figures';
 import { ProfitAndLossSection } from './profit-and-loss';
 import { RecentTransactionsSection } from './recent-transactions';
 import { StreamedSection } from './section';
-import { AnalyticsHeaderPrototype } from './prototype-header-variants';
+import { PeriodControl } from './period-control';
 import { SpendingInsightsSection } from './spending-insights';
 import { CardPlaceholder } from './card/card-placeholder';
 
@@ -59,7 +58,7 @@ const ROW_CLASS = 'grid min-w-0 grid-cols-1 gap-5 lg:*:row-span-1';
  * `profit-per-interval=<slug>`); a bare visit has none, and a former link carries none. A former
  * `categories-per-interval=<slug>` pin is dropped: that table is a page of its own now
  * (./categories, GLOSSARY: Categories per interval). The
- * shell and the Period control render at once; each section streams in behind its own placeholder and error boundary
+ * shell and its header (the title beside the Period control) render at once; each section streams in behind its own placeholder and error boundary
  * (./section), and is drawn by Analytics' Cards (GLOSSARY: Card).
  *
  * Adding a section: its service module (src/server/services/analytics), and a `StreamedSection`
@@ -87,16 +86,13 @@ export default async function AnalyticsPage({
   // The Period is read from no earlier than the first Transaction; the phrase gives those dates.
   const { period } = reading;
   const retryHref = analyticsHref(reading.page);
-  const variant = typeof params.variant === 'string' ? params.variant : 'current';
 
   return (
     <section className="flex flex-col gap-5">
-      {/* PROTOTYPE: header + Period control variants, switched by `?variant=`. */}
-      <AnalyticsHeaderPrototype
-        key={`${analyticsHref(unpinnedPage(period))}-${variant}`}
-        variant={variant}
+      <PeriodControl
+        key={analyticsHref(unpinnedPage(period))}
+        title="Analytics"
         preset={chosen.preset}
-        phrase={periodPhrase(period, reading)}
         dates={periodDates(reading)}
         today={today}
         cardPeriods={cardPeriods}

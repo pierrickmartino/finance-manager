@@ -1,11 +1,10 @@
 import type { Metadata } from 'next';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
 import {
   categoriesPerIntervalHref,
   CATEGORIES_PER_INTERVAL_PATH,
   NO_PINS,
   periodFromParams,
-  periodPhrase,
+  periodDates,
 } from '@/lib/analytics/period';
 import { getServiceContext } from '@/server/app-context';
 import { CATEGORIES_PER_INTERVAL, loadCategoriesPerInterval } from '@/server/services/analytics';
@@ -20,7 +19,7 @@ export const metadata: Metadata = { title: 'Categories per interval · Finance M
  * Period preset in the URL's `period` (Last 12 months when missing or unknown), with no Card
  * Period. Every Category group with something booked, its Categories under it, per Interval, in
  * Total and on average over the complete Intervals; each figure opens its Drill-down, which leads
- * back here with the Period. The shell and the Period control render at once; the table streams
+ * back here with the Period. The shell and its header (the title beside the Period control) render at once; the table streams
  * in behind its placeholder and error boundary (../section).
  */
 export default async function CategoriesPerIntervalPage({
@@ -34,16 +33,11 @@ export default async function CategoriesPerIntervalPage({
 
   return (
     <section className="flex flex-col gap-5">
-      <header className="flex flex-col gap-1">
-        <h1 className={PAGE_TITLE_CLASS}>{CATEGORIES_PER_INTERVAL}</h1>
-        <p className="text-muted">
-          Every Category, under its group, per Interval of the Period you choose, up to today.
-        </p>
-      </header>
       <PeriodControl
         key={categoriesPerIntervalHref(period)}
+        title={CATEGORIES_PER_INTERVAL}
         preset={period.preset}
-        phrase={periodPhrase(reading.period, reading)}
+        dates={periodDates(reading)}
         today={today}
         cardPeriods={NO_PINS}
         action={CATEGORIES_PER_INTERVAL_PATH}

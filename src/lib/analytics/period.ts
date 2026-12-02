@@ -108,6 +108,34 @@ export function presetLabels(today: string): Record<PeriodPreset, string> {
   ) as Record<PeriodPreset, string>;
 }
 
+/**
+ * The presets the Period control puts one tap away, in its order, with the short names its
+ * segments show (the full name is each one's accessible name). Every other preset waits under
+ * More (ADR-0025).
+ */
+const QUICK_SHORT_LABELS = {
+  'rolling-30-days': '30D',
+  'rolling-90-days': '90D',
+  'year-to-date': 'YTD',
+  'rolling-12-months': '12M',
+  'all-time': 'All',
+} as const satisfies Partial<Record<PeriodPreset, string>>;
+
+export type QuickPeriodPreset = keyof typeof QUICK_SHORT_LABELS;
+
+export const QUICK_PERIOD_PRESETS = Object.keys(QUICK_SHORT_LABELS) as readonly QuickPeriodPreset[];
+
+export const presetShortLabel = (preset: QuickPeriodPreset): string => QUICK_SHORT_LABELS[preset];
+
+export function isQuickPeriodPreset(preset: PeriodPreset): preset is QuickPeriodPreset {
+  return Object.hasOwn(QUICK_SHORT_LABELS, preset);
+}
+
+/** The presets under the Period control's More, in the presets' order. */
+export const MORE_PERIOD_PRESETS: readonly PeriodPreset[] = PERIOD_PRESETS.filter(
+  (preset) => !isQuickPeriodPreset(preset),
+);
+
 export function isPeriodPreset(value: unknown): value is PeriodPreset {
   return (PERIOD_PRESETS as readonly unknown[]).includes(value);
 }
@@ -341,9 +369,14 @@ export function periodToParams({ period, cardPeriods }: AnalyticsPage): URLSearc
   ]);
 }
 
+/** A page read over a Period (Analytics or Categories per interval), with the Cards' pins. */
+export function periodPageHref(path: string, page: AnalyticsPage): string {
+  return `${path}?${periodToParams(page)}`;
+}
+
 /** Analytics read over a Period, with its Cards' pins. */
 export function analyticsHref(page: AnalyticsPage): string {
-  return `/analytics?${periodToParams(page)}`;
+  return periodPageHref('/analytics', page);
 }
 
 /** Categories per interval's page (GLOSSARY): Analytics' sibling, under its path. */
@@ -394,9 +427,4 @@ function dayInWords(iso: string, withYear: boolean): string {
 export function periodDates({ from, to }: DateSpan): string {
   if (from === to) return dayInWords(to, true);
   return `${dayInWords(from, from.slice(0, 4) !== to.slice(0, 4))} – ${dayInWords(to, true)}`;
-}
-
-/** The Period as the control names it: "Last 90 days · 25 Aug – 22 Nov 2026". */
-export function periodPhrase(period: Period, dates: DateSpan): string {
-  return `${periodLabel(period, dates.to)} · ${periodDates(dates)}`;
 }

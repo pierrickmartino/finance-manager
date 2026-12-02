@@ -3,6 +3,11 @@ import {
   analyticsHref,
   cardPeriodsFromParams,
   legacyPeriod,
+  MORE_PERIOD_PRESETS,
+  PERIOD_PRESETS,
+  periodPageHref,
+  presetShortLabel,
+  QUICK_PERIOD_PRESETS,
   PINNABLE_SECTIONS,
   presetLabels,
   presetNameInSentence,
@@ -11,9 +16,10 @@ import {
   periodCaption,
   periodFromParams,
   periodGrain,
-  periodPhrase,
+  periodDates,
   periodStart,
   unpinnedPage,
+  type AnalyticsPage,
   type Period,
 } from './period';
 
@@ -297,22 +303,48 @@ describe('the Card Periods in the URL', () => {
   });
 });
 
-describe('the Period in words', () => {
-  it('names the preset and its dates, the year once when both ends share it', () => {
-    expect(periodPhrase(preset('rolling-90-days'), { from: '2026-08-25', to: '2026-11-22' })).toBe(
-      'Last 90 days · 25 Aug – 22 Nov 2026',
+describe("the Period's dates in words", () => {
+  it('gives both ends, the year once when both share it', () => {
+    expect(periodDates({ from: '2026-08-25', to: '2026-11-22' })).toBe('25 Aug – 22 Nov 2026');
+    expect(periodDates({ from: '2025-11-23', to: '2026-11-22' })).toBe('23 Nov 2025 – 22 Nov 2026');
+    expect(periodDates({ from: '2026-11-22', to: '2026-11-22' })).toBe('22 Nov 2026');
+  });
+});
+
+describe("the Period control's presets", () => {
+  it('puts five common presets one tap away, each with a short name', () => {
+    expect(QUICK_PERIOD_PRESETS.map((value) => presetShortLabel(value))).toEqual([
+      '30D',
+      '90D',
+      'YTD',
+      '12M',
+      'All',
+    ]);
+  });
+
+  it("leaves every other preset under More, in the presets' order", () => {
+    expect(MORE_PERIOD_PRESETS).toEqual([
+      'rolling-60-days',
+      'quarter-to-date',
+      'rolling-6-months',
+      'this-year-and-last-1',
+      'this-year-and-last-2',
+      'this-year-and-last-3',
+      'this-year-and-last-4',
+    ]);
+    expect([...QUICK_PERIOD_PRESETS, ...MORE_PERIOD_PRESETS].sort()).toEqual(
+      [...PERIOD_PRESETS].sort(),
     );
-    expect(
-      periodPhrase(preset('rolling-12-months'), { from: '2025-11-23', to: '2026-11-22' }),
-    ).toBe('Last 12 months · 23 Nov 2025 – 22 Nov 2026');
-    expect(
-      periodPhrase(preset('this-year-and-last-1'), { from: '2025-01-01', to: '2026-11-22' }),
-    ).toBe('Since 2025 · 1 Jan 2025 – 22 Nov 2026');
-    expect(
-      periodPhrase(
-        { kind: 'custom', from: '2026-11-22' },
-        { from: '2026-11-22', to: '2026-11-22' },
-      ),
-    ).toBe('Custom · 22 Nov 2026');
+  });
+
+  it("links a preset on any page read over a Period, keeping the Cards' pins", () => {
+    const page: AnalyticsPage = {
+      period: preset('rolling-90-days'),
+      cardPeriods: { 'net-cash-flow': 'all-time' },
+    };
+    expect(periodPageHref('/analytics', page)).toBe(analyticsHref(page));
+    expect(periodPageHref('/analytics/categories', unpinnedPage(preset('year-to-date')))).toBe(
+      '/analytics/categories?period=year-to-date',
+    );
   });
 });
