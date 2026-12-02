@@ -14,6 +14,7 @@ import {
   listPayees,
   mergePayees,
   renamePayee,
+  updatePayeeWebsite,
 } from '.';
 
 const t = setupTestDatabase();
@@ -196,5 +197,87 @@ describe('Payees', () => {
       );
       expect((await listPayees(t.ctx)).map((payee) => payee.name)).toEqual(['Coop']);
     });
+  });
+});
+
+describe("A Payee's website", () => {
+  it('is none for a new Payee', async () => {
+    expect(await createPayee(t.ctx, 'Netflix')).toMatchObject({ website: null });
+  });
+
+  it('is kept as its bare host name, and listed', async () => {
+    const payee = await createPayee(t.ctx, 'Netflix');
+
+    const updated = await updatePayeeWebsite(t.ctx, payee.id, {
+      website: ' https://www.Netflix.com/ch-en/ ',
+    });
+
+    expect(updated).toEqual({ ...payee, website: 'netflix.com' });
+    expect(await listPayees(t.ctx)).toEqual([updated]);
+  });
+
+  it('rejects what is not a web address, changing nothing', async () => {
+    const payee = await createPayee(t.ctx, 'Netflix');
+
+    await expect(
+      updatePayeeWebsite(t.ctx, payee.id, { website: 'not a site' }),
+    ).rejects.toMatchObject({ code: 'validation' });
+    expect((await listPayees(t.ctx))[0]!.website).toBeNull();
+  });
+
+  it('can be set, changed and cleared, each change in History', async () => {
+    const payee = await createPayee(t.ctx, 'Spotify');
+    const before = await listHistory(t.ctx);
+
+    await updatePayeeWebsite(t.ctx, payee.id, { website: 'spotify.com' });
+    await updatePayeeWebsite(t.ctx, payee.id, { website: 'open.spotify.com' });
+    await updatePayeeWebsite(t.ctx, payee.id, { website: '' });
+
+    expect((await listPayees(t.ctx))[0]!.website).toBeNull();
+    const entries = (await listHistory(t.ctx)).slice(0, -before.length);
+    expect(
+      entries.map((entry) => [entry.entityType, entry.field, entry.before, entry.after]),
+    ).toEqual([
+      ['payee', 'website', 'open.spotify.com', null],
+      ['payee', 'website', 'spotify.com', 'open.spotify.com'],
+      ['payee', 'website', null, 'spotify.com'],
+    ]);
+  });
+
+  it('cannot be set on a Payee that does not exist', async () => {
+    await expect(updatePayeeWebsite(t.ctx, 'nope', { website: 'x.com' })).rejects.toMatchObject({
+      code: 'not_found',
+    });
+    await expect(
+      updatePayeeWebsite(t.ctx, '00000000-0000-4000-8000-000000000000', { website: 'x.com' }),
+    ).rejects.toMatchObject({ code: 'not_found' });
+  });
+
+  it('passes to the target of a merge that has none, recorded in its Batch', async () => {
+    const source = await createPayee(t.ctx, 'NETFLIX.COM');
+    const target = await createPayee(t.ctx, 'Netflix');
+    await updatePayeeWebsite(t.ctx, source.id, { website: 'netflix.com' });
+
+    const result = await mergePayees(t.ctx, source.id, target.id);
+
+    expect(await listPayees(t.ctx)).toMatchObject([{ name: 'Netflix', website: 'netflix.com' }]);
+    const batch = await listHistory(t.ctx, { batchId: result.batchId });
+    expect(batch.map((entry) => [entry.entityId, entry.field, entry.before, entry.after])).toEqual(
+      expect.arrayContaining([
+        [target.id, 'website', null, 'netflix.com'],
+        [source.id, 'website', 'netflix.com', null],
+      ]),
+    );
+  });
+
+  it("is kept by the target of a merge that has one, over the source's", async () => {
+    const source = await createPayee(t.ctx, 'Spotify AB');
+    const target = await createPayee(t.ctx, 'Spotify');
+    await updatePayeeWebsite(t.ctx, source.id, { website: 'spotify.se' });
+    await updatePayeeWebsite(t.ctx, target.id, { website: 'spotify.com' });
+
+    await mergePayees(t.ctx, source.id, target.id);
+
+    expect(await listPayees(t.ctx)).toMatchObject([{ name: 'Spotify', website: 'spotify.com' }]);
   });
 });

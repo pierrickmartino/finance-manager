@@ -53,7 +53,14 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
       <div className="grid items-start gap-6 md:grid-cols-[16rem_1fr] lg:grid-cols-[18rem_1fr]">
         <PayeeList payees={visible} selectedId={selected?.id} query={query} />
         {selected ? (
-          <PayeeDetail payee={selected} payees={payees} recent={recent} fmt={fmt} />
+          // Keyed by Payee, so opening another one (a merge's target) starts with its menu closed.
+          <PayeeDetail
+            key={selected.id}
+            payee={selected}
+            payees={payees}
+            recent={recent}
+            fmt={fmt}
+          />
         ) : (
           <p className="text-sm text-muted">
             {payees.length === 0

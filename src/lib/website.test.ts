@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bankLogoUrl, bankMonogram, normalizeWebsite } from './website';
+import { logoUrl, monogram, normalizeWebsite } from './website';
 
 describe('normalizeWebsite', () => {
   it.each([
@@ -25,20 +25,20 @@ describe('normalizeWebsite', () => {
   );
 });
 
-describe('bankLogoUrl', () => {
+describe('logoUrl', () => {
   it("is the website's favicon, and none without a website", () => {
-    expect(bankLogoUrl('ubs.com')).toBe('https://www.google.com/s2/favicons?domain=ubs.com&sz=64');
-    expect(bankLogoUrl(null)).toBeNull();
+    expect(logoUrl('ubs.com')).toBe('https://www.google.com/s2/favicons?domain=ubs.com&sz=64');
+    expect(logoUrl(null)).toBeNull();
   });
 });
 
-describe('bankMonogram', () => {
+describe('monogram', () => {
   it.each([
     ['Crédit Agricole', 'CA'],
     ['UBS', 'UB'],
     ['  bank   cler ', 'BC'],
     ['Ö', 'Ö'],
-  ])('reads %j as %j', (name, monogram) => {
-    expect(bankMonogram(name)).toBe(monogram);
+  ])('reads %j as %j', (name, letters) => {
+    expect(monogram(name)).toBe(letters);
   });
 });

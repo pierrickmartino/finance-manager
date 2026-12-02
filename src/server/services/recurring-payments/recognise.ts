@@ -1,12 +1,12 @@
 import { daysBetween } from '../fx/dates';
-import type { PayeeRef } from '../payees/model';
+import type { PayeeWithWebsite } from '../payees/model';
 import { CADENCES, continuesAmount, fitsInterval, type CadenceRule } from './cadences';
 import type { LoadedCharge } from './charges';
 import { isEndedOn } from './states';
 
 /** A run of one Payee's charges in one Currency, each within the amount tolerance of the last. */
 export interface ChargeSeries {
-  payee: PayeeRef;
+  payee: PayeeWithWebsite;
   currency: string;
   /** Oldest first. */
   charges: LoadedCharge[];
@@ -41,9 +41,9 @@ function seriesByAmount(charges: readonly LoadedCharge[]): LoadedCharge[][] {
 export function groupIntoSeries(charges: readonly LoadedCharge[]): ChargeSeries[] {
   const groups = Map.groupBy(charges, (charge) => `${charge.payeeId}|${charge.currency}`);
   return [...groups.values()].flatMap((group) => {
-    const { payeeId, payeeName, currency } = group[0]!;
+    const { payeeId, payeeName, payeeWebsite, currency } = group[0]!;
     return seriesByAmount(group).map((run) => ({
-      payee: { id: payeeId, name: payeeName },
+      payee: { id: payeeId, name: payeeName, website: payeeWebsite },
       currency,
       charges: run,
     }));

@@ -1,18 +1,21 @@
+import { z } from 'zod';
 import { mutate, type ServiceContext } from '../context';
 import { ConflictError, parseInput, ValidationError } from '../errors';
 import { refuseIfRulesUse, retargetRules } from '../rules/references';
 import { recordClassificationChanges } from '../transactions/classification';
+import { websiteInput } from '../website';
 import {
   findPayee,
   insertPayee,
   payeeName,
+  payeeSnapshot,
   SELECT_PAYEE,
   transactionsUsingPayeeSql,
   uniquePayeeName,
   type Payee,
 } from './model';
 
-export type { Payee, PayeeRef } from './model';
+export type { Payee, PayeeRef, PayeeWithWebsite } from './model';
 
 /** What a merge did: how many Transactions moved, and its Batch. */
 export interface MergeResult {
@@ -57,9 +60,30 @@ export async function renamePayee(ctx: ServiceContext, id: string, name: string)
   });
 }
 
+const updateWebsiteInput = z.object({ website: websiteInput });
+
+export type UpdatePayeeWebsiteInput = z.input<typeof updateWebsiteInput>;
+
+/** Sets a Payee's website, where its logo comes from, or clears it when blank. */
+export async function updatePayeeWebsite(
+  ctx: ServiceContext,
+  id: string,
+  input: UpdatePayeeWebsiteInput,
+): Promise<Payee> {
+  const { website } = parseInput(updateWebsiteInput, input);
+  return mutate(ctx, async ({ tx, history }) => {
+    const before = await findPayee(tx, id, true);
+    await tx.query('UPDATE payee SET website = $1 WHERE id = $2', [website, id]);
+    const after = await findPayee(tx, id);
+    await history.record('payee', id, payeeSnapshot(before), payeeSnapshot(after));
+    return after;
+  });
+}
+
 /**
  * Merges `sourceId` into `targetId` (spec 47): its Transactions and Split lines take the target
  * and the source is deleted, all in one Batch with a readable summary. Locked fields stay locked.
+ * A target with no website takes the source's, so merging duplicates never loses a logo.
  */
 export async function mergePayees(
   ctx: ServiceContext,
@@ -86,7 +110,11 @@ export async function mergePayees(
     });
     await retargetRules(scope, 'payee', sourceId, targetId);
     await tx.query('DELETE FROM payee WHERE id = $1', [sourceId]);
-    await history.record('payee', sourceId, { name: source.name }, null);
+    await history.record('payee', sourceId, payeeSnapshot(source), null);
+    if (target.website === null && source.website !== null) {
+      await tx.query('UPDATE payee SET website = $1 WHERE id = $2', [source.website, targetId]);
+      await history.record('payee', targetId, { website: null }, { website: source.website });
+    }
     await history.summarize(
       `Merged Payee "${source.name}" into "${target.name}" (${transactionIds.length} Transactions)`,
     );
@@ -105,6 +133,6 @@ export async function deletePayee(ctx: ServiceContext, id: string): Promise<void
     }
     await refuseIfRulesUse(tx, 'payee', id, payee.name);
     await tx.query('DELETE FROM payee WHERE id = $1', [id]);
-    await history.record('payee', id, { name: payee.name }, null);
+    await history.record('payee', id, payeeSnapshot(payee), null);
   });
 }

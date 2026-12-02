@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { BankLogo } from '@/components/bank-logo';
-import { bankLogoUrl } from '@/lib/banks/website';
+import { Logo } from '@/components/logo';
+import { logoUrl } from '@/lib/website';
 import { CARD_CLASS, HEADLINE_AMOUNT_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import type { AccountBalance } from '@/server/services/accounts/balances';
@@ -21,7 +21,7 @@ export function BankDetail({ summary, fmt }: BankDetailProps) {
     <article aria-label={bank.name} className={`${CARD_CLASS} flex flex-col gap-5 p-5`}>
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
-          <BankLogo name={bank.name} logoUrl={bankLogoUrl(bank.website)} />
+          <Logo name={bank.name} logoUrl={logoUrl(bank.website)} />
           <h2 className={SECTION_TITLE_CLASS}>{bank.name}</h2>
         </div>
         <div className="text-right">

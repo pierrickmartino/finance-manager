@@ -3,7 +3,7 @@ import type { Payee } from '@/server/services/payees';
 import { filterPayees, payeeHref, payeesByInitial, selectPayee } from './view';
 
 function payee(name: string, transactionCount = 0): Payee {
-  return { id: `p-${name}`, name, transactionCount };
+  return { id: `p-${name}`, name, website: null, transactionCount };
 }
 
 describe('filterPayees', () => {

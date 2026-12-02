@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ActionForm } from '@/components/action-form';
+import { Logo } from '@/components/logo';
 import {
   BADGE_CLASS,
   CARD_CLASS,
@@ -11,6 +12,7 @@ import {
 } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { plural } from '@/lib/reporting/drill-summary';
+import { logoUrl } from '@/lib/website';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
@@ -200,27 +202,30 @@ function PaymentRow({ payment, today, fmt, action }: PaymentRowProps) {
 function PaymentSummary({ payment, fmt }: PaymentProps) {
   const badges = payment.state === 'ended' ? [] : badgesOf(payment, fmt);
   return (
-    <div className="min-w-0">
-      <p className="truncate font-medium">
-        <Link href={drillHref(payment)} className="hover:underline">
-          {payment.payee.name}
-        </Link>
-      </p>
-      <p className="text-sm text-muted">
-        {cadenceLabel(payment.cadence)} · last{' '}
-        <span className="tabular-nums">
-          {fmt.amount(payment.lastAmountMinor, { currency: payment.currency })}
-        </span>
-      </p>
-      {badges.length > 0 && (
-        <ul aria-label="Flags" className="mt-1 flex flex-wrap gap-1.5">
-          {badges.map((badge) => (
-            <li key={badge.label} className={BADGE_CLASS[badge.tone]}>
-              {badge.label}
-            </li>
-          ))}
-        </ul>
-      )}
+    <div className="flex min-w-0 items-start gap-3">
+      <Logo name={payment.payee.name} logoUrl={logoUrl(payment.payee.website)} />
+      <div className="min-w-0">
+        <p className="truncate font-medium">
+          <Link href={drillHref(payment)} className="hover:underline">
+            {payment.payee.name}
+          </Link>
+        </p>
+        <p className="text-sm text-muted">
+          {cadenceLabel(payment.cadence)} · last{' '}
+          <span className="tabular-nums">
+            {fmt.amount(payment.lastAmountMinor, { currency: payment.currency })}
+          </span>
+        </p>
+        {badges.length > 0 && (
+          <ul aria-label="Flags" className="mt-1 flex flex-wrap gap-1.5">
+            {badges.map((badge) => (
+              <li key={badge.label} className={BADGE_CLASS[badge.tone]}>
+                {badge.label}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

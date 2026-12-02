@@ -16,6 +16,8 @@ export interface Charge extends ChargeRef {
 export interface LoadedCharge extends Charge {
   payeeId: string;
   payeeName: string;
+  /** Its Payee's website, where the Payee's logo comes from; null when none. */
+  payeeWebsite: string | null;
   currency: string;
 }
 
@@ -34,7 +36,8 @@ export async function loadCharges(
     `SELECT CASE WHEN sl.id IS NULL THEN 'transaction' ELSE 'splitLine' END AS kind,
        coalesce(sl.id, t.id) AS id, t.id AS "transactionId", t.account_id AS "accountId",
        t.booking_date AS "bookingDate", -coalesce(sl.amount_minor, t.amount_minor) AS "amountMinor",
-       t.currency::text AS currency, p.id AS "payeeId", p.name AS "payeeName"
+       t.currency::text AS currency, p.id AS "payeeId", p.name AS "payeeName",
+       p.website AS "payeeWebsite"
      FROM "transaction" t
      LEFT JOIN split_line sl ON sl.transaction_id = t.id
      JOIN category c ON c.id = coalesce(sl.category_id, t.category_id)

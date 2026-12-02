@@ -1,7 +1,7 @@
 /**
- * A Bank's website (GLOSSARY: Bank): kept as its bare host name, and where its logo comes from.
- * The logo is the site's favicon, fetched by the viewer's browser from a public favicon service,
- * so that service learns which Banks' logos are shown.
+ * A Bank's or a Payee's website (GLOSSARY: Bank, Payee): kept as its bare host name, and where
+ * its logo comes from. The logo is the site's favicon, fetched by the viewer's browser from a
+ * public favicon service, so that service learns which Banks' and Payees' logos are shown.
  */
 
 /** A host name of dot-separated labels: letters, digits and inner hyphens, a dot at least. */
@@ -32,18 +32,18 @@ export function normalizeWebsite(input: string): string | null | undefined {
   return host.length <= MAX_HOST_LENGTH && HOST_PATTERN.test(host) ? host : undefined;
 }
 
-/** Where a Bank's logo is fetched from: its website's favicon; null with no website. */
-export function bankLogoUrl(website: string | null): string | null {
+/** Where a logo is fetched from: its website's favicon; null with no website. */
+export function logoUrl(website: string | null): string | null {
   if (website === null) return null;
   const params = new URLSearchParams({ domain: website, sz: String(LOGO_SIZE_PX) });
   return `https://www.google.com/s2/favicons?${params.toString()}`;
 }
 
 /**
- * What stands in for a Bank's logo: the first letters of its first two words ("Crédit Agricole"
+ * What stands in for a logo: the first letters of its first two words ("Crédit Agricole"
  * → "CA"), or the first two letters of a one-word name ("UBS" → "UB").
  */
-export function bankMonogram(name: string): string {
+export function monogram(name: string): string {
   const words = name
     .trim()
     .split(/\s+/)

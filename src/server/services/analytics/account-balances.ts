@@ -1,4 +1,4 @@
-import { bankLogoUrl } from '@/lib/banks/website';
+import { logoUrl } from '@/lib/website';
 import type { RowBank } from '@/lib/reporting/chart-data';
 import { BANK_BALANCE_LINKS, toChartSource } from '@/lib/reporting/pivot-source';
 import { listAccountBalances, type AccountBalance } from '../accounts/balances';
@@ -75,7 +75,7 @@ export async function accountBalances(ctx: ServiceContext, today: string): Promi
   const groups = groupByBank(banks, balances.filter(isShown));
   const report = bankTable(groups, today);
   const rowBanks: RowBank[] = groups.map(({ bank, balances: held }) => ({
-    logoUrl: bankLogoUrl(bank.website),
+    logoUrl: logoUrl(bank.website),
     accountCount: held.length,
   }));
   return analyticsCard({
