@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { NAV_GROUPS, PRIMARY_LINKS, isActive, overflowGroups } from './navigation';
+import { FOOTER_LINKS, NAV_GROUPS, isActive } from './navigation';
 
 describe('isActive', () => {
   test('matches the exact path', () => {
@@ -19,11 +19,19 @@ describe('isActive', () => {
     expect(isActive('/analytics/categories', '/analytics')).toBe(false);
     expect(isActive('/analytics', '/analytics')).toBe(true);
   });
+
+  test('marks a page of the sidebar foot as its own', () => {
+    expect(isActive('/settings', '/settings')).toBe(true);
+    expect(isActive('/history', '/history')).toBe(true);
+  });
 });
 
 describe('NAV_GROUPS', () => {
+  test('groups the pages as Overview, Money and Organize', () => {
+    expect(NAV_GROUPS.map((group) => group.label)).toEqual(['Overview', 'Money', 'Organize']);
+  });
+
   test('lists Analytics then Categories per interval under Overview', () => {
-    expect(NAV_GROUPS[0]?.label).toBe('Overview');
     expect(NAV_GROUPS[0]?.links.map((link) => [link.label, link.href])).toEqual([
       ['Analytics', '/analytics'],
       ['Categories per interval', '/analytics/categories'],
@@ -36,13 +44,22 @@ describe('NAV_GROUPS', () => {
     expect(hrefs).not.toContain('/dashboards');
     expect(hrefs).not.toContain('/widgets');
   });
+});
 
-  test('lists every destination exactly once', () => {
-    const hrefs = NAV_GROUPS.flatMap((group) => group.links.map((link) => link.href));
+describe('FOOTER_LINKS', () => {
+  test('are History then Settings, the icons beside the bell', () => {
+    expect(FOOTER_LINKS.map((link) => link.href)).toEqual(['/history', '/settings']);
+  });
+
+  test('together with the groups, cover every destination exactly once', () => {
+    const hrefs = [
+      ...NAV_GROUPS.flatMap((group) => group.links.map((link) => link.href)),
+      ...FOOTER_LINKS.map((link) => link.href),
+    ];
 
     expect(new Set(hrefs).size).toBe(hrefs.length);
-    expect(hrefs).toEqual(
-      expect.arrayContaining([
+    expect([...hrefs].sort()).toEqual(
+      [
         '/analytics',
         '/analytics/categories',
         '/transactions',
@@ -56,48 +73,7 @@ describe('NAV_GROUPS', () => {
         '/banks',
         '/history',
         '/settings',
-      ]),
+      ].sort(),
     );
-    expect(hrefs).toHaveLength(13);
-  });
-});
-
-describe('PRIMARY_LINKS', () => {
-  test('are the four pills of the top bar, Analytics first', () => {
-    expect(PRIMARY_LINKS.map((link) => link.href)).toEqual([
-      '/analytics',
-      '/transactions',
-      '/accounts',
-      '/categories',
-    ]);
-  });
-});
-
-describe('overflowGroups', () => {
-  test('keeps every other destination, in its group, for the More menu', () => {
-    const groups = overflowGroups();
-
-    expect(groups.map((group) => group.label)).toEqual(['Overview', 'Money', 'Organize', 'System']);
-    expect(groups.flatMap((group) => group.links.map((link) => link.href))).toEqual([
-      '/analytics/categories',
-      '/recurring-payments',
-      '/unclassified',
-      '/payees',
-      '/tags',
-      '/rules',
-      '/banks',
-      '/history',
-      '/settings',
-    ]);
-  });
-
-  test('together with the pills, covers every destination exactly once', () => {
-    const hrefs = [
-      ...PRIMARY_LINKS.map((link) => link.href),
-      ...overflowGroups().flatMap((group) => group.links.map((link) => link.href)),
-    ];
-    const all = NAV_GROUPS.flatMap((group) => group.links.map((link) => link.href));
-
-    expect([...hrefs].sort()).toEqual([...all].sort());
   });
 });

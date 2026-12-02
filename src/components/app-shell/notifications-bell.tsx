@@ -50,9 +50,21 @@ function bellLabel(unreadCount: number): string {
   return unreadCount === 0 ? 'Notifications' : `Notifications, ${unreadCount} unread`;
 }
 
+/**
+ * Where the popover hangs: `below` the bell on the phone's bar (spanning the screen within its
+ * gutters), or `above` it, opening rightwards, at the sidebar's foot.
+ */
+export type BellPlacement = 'below' | 'above';
+
+const POPOVER_PLACEMENT: Record<BellPlacement, string> = {
+  below: 'fixed inset-x-4 top-12 sm:absolute sm:inset-x-auto sm:top-9 sm:right-0 sm:w-[24rem]',
+  above: 'absolute bottom-10 left-0 w-[24rem]',
+};
+
 interface NotificationsBellProps {
   /** The current Attention items, in display order, as the server works them out. */
   items: ServedAttentionItems;
+  placement?: BellPlacement;
 }
 
 /**
@@ -64,7 +76,7 @@ interface NotificationsBellProps {
  * The button renders at once, with the shell, so it works as soon as the page does; only the
  * dot and the list wait for the items (ADR-0019: streamed, the page never waits on them).
  */
-export function NotificationsBell({ items: served }: NotificationsBellProps) {
+export function NotificationsBell({ items: served, placement = 'below' }: NotificationsBellProps) {
   const { source, markSeen } = useAttentionItems(served);
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -91,7 +103,7 @@ export function NotificationsBell({ items: served }: NotificationsBellProps) {
   }, [isOpen]);
 
   return (
-    <div ref={rootRef} className="sm:relative">
+    <div ref={rootRef} className={placement === 'above' ? 'relative' : 'sm:relative'}>
       <button
         ref={buttonRef}
         type="button"
@@ -106,13 +118,11 @@ export function NotificationsBell({ items: served }: NotificationsBellProps) {
         </Suspense>
       </button>
       {isOpen && (
-        // On a phone the popover spans the screen within its 16px gutters; wider, it hangs
-        // under the bell.
         <div
           id={panelId}
           role="dialog"
           aria-labelledby={titleId}
-          className={`fixed inset-x-4 top-12 z-40 sm:absolute sm:inset-x-auto sm:top-9 sm:right-0 sm:w-[24rem] ${POPOVER_CLASS}`}
+          className={`z-40 ${POPOVER_PLACEMENT[placement]} ${POPOVER_CLASS}`}
         >
           <Suspense fallback={<LoadingList titleId={titleId} />}>
             <BellList

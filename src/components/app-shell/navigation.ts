@@ -11,7 +11,7 @@ export interface NavGroup {
   links: NavLink[];
 }
 
-/** Every signed-in destination, grouped as the sidebar shows them. */
+/** The sidebar's pages, in their groups. History and Settings sit at its foot instead. */
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Overview',
@@ -39,17 +39,17 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: '/banks', label: 'Banks', icon: 'banks' },
     ],
   },
-  {
-    label: 'System',
-    links: [
-      { href: '/history', label: 'History', icon: 'history' },
-      { href: '/settings', label: 'Settings', icon: 'settings' },
-    ],
-  },
 ];
 
-const ALL_LINKS = NAV_GROUPS.flatMap((group) => group.links);
-const ALL_HREFS = ALL_LINKS.map((link) => link.href);
+/** The pages the sidebar's foot gives as icons, beside the notifications bell. */
+export const FOOTER_LINKS: NavLink[] = [
+  { href: '/history', label: 'History', icon: 'history' },
+  { href: '/settings', label: 'Settings', icon: 'settings' },
+];
+
+const ALL_HREFS = [...NAV_GROUPS.flatMap((group) => group.links), ...FOOTER_LINKS].map(
+  (link) => link.href,
+);
 
 /** True when `pathname` is `href`'s page or a page nested under it. */
 const isUnder = (pathname: string, href: string): boolean =>
@@ -65,19 +65,4 @@ export function isActive(pathname: string, href: string): boolean {
   return !ALL_HREFS.some(
     (other) => other !== href && isUnder(other, href) && isUnder(pathname, other),
   );
-}
-
-/** The top bar's pills: the pages used most. Every other page sits in the More menu. */
-const PRIMARY_HREFS = ['/analytics', '/transactions', '/accounts', '/categories'];
-
-export const PRIMARY_LINKS: NavLink[] = PRIMARY_HREFS.flatMap((href) =>
-  ALL_LINKS.filter((link) => link.href === href),
-);
-
-/** The More menu: every page that isn't a pill, still in its group. */
-export function overflowGroups(): NavGroup[] {
-  return NAV_GROUPS.map((group) => ({
-    label: group.label,
-    links: group.links.filter((link) => !PRIMARY_HREFS.includes(link.href)),
-  })).filter((group) => group.links.length > 0);
 }
