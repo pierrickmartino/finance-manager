@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { DEFAULT_PERIOD, periodPhrase } from '../src/lib/analytics/period';
+import { periodDates } from '../src/lib/analytics/period';
 import { formatPeriod } from '../src/lib/format';
 import { createAccount, listAccounts } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
@@ -13,11 +13,13 @@ import { withServices } from './support/services';
 import {
   columns,
   CURRENT_MONTH,
+  expectPeriod,
   heatmap,
   LAST_YEAR,
   MONTH,
   monthsAgo,
   periodControl,
+  pickPeriod,
   QUARTER,
   QUARTERS,
   region,
@@ -44,14 +46,14 @@ test('/ lands on Analytics over Last 12 months, its dates in words', async ({ pa
   await page.goto('/');
   await expect(page).toHaveURL(/\/analytics$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Analytics' })).toBeVisible();
+  await expectPeriod(page, 'rolling-12-months');
+  // Presets only: no Custom, no start date to type, no Show button.
   const control = periodControl(page);
-  await expect(control.getByLabel('Period', { exact: true })).toHaveValue('rolling-12-months');
-  // One dropdown of presets: no Custom, no start date to type, no Show button.
   await expect(control.getByRole('option', { name: 'Custom' })).toHaveCount(0);
   await expect(control.getByLabel('From', { exact: true })).toHaveCount(0);
   await expect(control.getByRole('button')).toHaveCount(0);
   await expect(
-    control.getByText(periodPhrase(DEFAULT_PERIOD, { from: ROLLING_START, to: TODAY })),
+    page.getByTestId('period-control').getByText(periodDates({ from: ROLLING_START, to: TODAY })),
   ).toBeVisible();
 });
 
@@ -61,8 +63,6 @@ test('picking a Period preset reads every section over it, and a Drill-down retu
   const suffix = Date.now();
   const { description } = await seedSalary(suffix);
   await seedOldPurchase(suffix);
-  const control = periodControl(page);
-  const preset = control.getByLabel('Period', { exact: true });
   const name = 'Profit per interval';
   const income = region(page, 'Key figures').getByRole('region', { name: 'Income', exact: true });
   const incomeCaption = (period: string) => income.getByText(period, { exact: true });
@@ -89,7 +89,7 @@ test('picking a Period preset reads every section over it, and a Drill-down retu
   }
 
   // Since last year: by quarter, from 1 January last year.
-  await preset.selectOption('this-year-and-last-1');
+  await pickPeriod(page, 'this-year-and-last-1');
   await expect(page).toHaveURL(/\/analytics\?period=this-year-and-last-1$/);
   await expect(
     heatmap(page, name)
@@ -101,7 +101,7 @@ test('picking a Period preset reads every section over it, and a Drill-down retu
   await expect(incomeCaption(`Since ${LAST_YEAR}`)).toBeVisible();
 
   // Since four years ago: by year, the first four years before this one.
-  await preset.selectOption('this-year-and-last-4');
+  await pickPeriod(page, 'this-year-and-last-4');
   await expect(page).toHaveURL(/\/analytics\?period=this-year-and-last-4$/);
   await expect(heatmap(page, name).getByRole('columnheader').nth(4)).toHaveText(`${YEAR}*`);
   headers = await columns(page, name);
@@ -116,7 +116,7 @@ test('picking a Period preset reads every section over it, and a Drill-down retu
 
   // A reload keeps the Period.
   await page.reload();
-  await expect(preset).toHaveValue('this-year-and-last-4');
+  await expectPeriod(page, 'this-year-and-last-4');
 
   // The current year's income opens the Transactions behind it, with a way back to the Period.
   await heatmap(page, name)
@@ -128,7 +128,7 @@ test('picking a Period preset reads every section over it, and a Drill-down retu
   ).toBeVisible();
   await page.getByRole('link', { name: 'Back to Analytics' }).click();
   await expect(page).toHaveURL(/\/analytics\?period=this-year-and-last-4$/);
-  await expect(preset).toHaveValue('this-year-and-last-4');
+  await expectPeriod(page, 'this-year-and-last-4');
 });
 
 test('a former custom start date link redirects to the default Period, keeping its pins', async ({
@@ -138,9 +138,7 @@ test('a former custom start date link redirects to the default Period, keeping i
   await expect(page).toHaveURL(
     /\/analytics\?period=rolling-12-months&spending-by-category=year-to-date$/,
   );
-  await expect(periodControl(page).getByLabel('Period', { exact: true })).toHaveValue(
-    'rolling-12-months',
-  );
+  await expectPeriod(page, 'rolling-12-months');
 });
 
 test('a former Period view link redirects to its nearest Period', async ({ page }) => {
@@ -151,16 +149,14 @@ test('a former Period view link redirects to its nearest Period', async ({ page 
   ] as const) {
     await page.goto(`/analytics?period=${view}`);
     await expect(page).toHaveURL(new RegExp(`/analytics\\?period=${period}$`));
-    await expect(periodControl(page).getByLabel('Period', { exact: true })).toHaveValue(period);
+    await expectPeriod(page, period);
   }
 });
 
 test('a former Span link redirects to the same Period preset', async ({ page }) => {
   await page.goto('/analytics?span=year-to-date');
   await expect(page).toHaveURL(/\/analytics\?period=year-to-date$/);
-  await expect(periodControl(page).getByLabel('Period', { exact: true })).toHaveValue(
-    'year-to-date',
-  );
+  await expectPeriod(page, 'year-to-date');
 });
 
 test('Spending Insights judges the last complete month whatever the Period and opens its Transactions', async ({
@@ -225,7 +221,7 @@ test('on a phone the Period control stays at the top and the heatmap scrolls ins
   await page.goto('/analytics');
   await expect(heatmap(page, 'Profit per interval')).toBeVisible();
 
-  const control = periodControl(page);
+  const control = page.getByTestId('period-control');
   const top = (await control.boundingBox())!.y;
   await page.evaluate((by) => window.scrollTo(0, by), top + 20);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(top);

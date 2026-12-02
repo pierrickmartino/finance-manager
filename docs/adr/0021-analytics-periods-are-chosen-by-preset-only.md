@@ -4,7 +4,7 @@ status: accepted (partly supersedes ADR-0016: a start date is no longer typed in
 
 # Analytics Periods are chosen by preset only
 
-Analytics' Period control is now one dropdown of the Period presets. The Custom choice, the From date field and the Show button are gone: picking a preset reads Analytics over it at once, as a Card's Period already did (ADR-0018). The user found the presets cover what they read, and the typed date was a second control that the Card Periods could not follow anyway, since they only take presets.
+Analytics' Period control is now one dropdown of the Period presets. The Custom choice, the From date field and the Show button are gone: picking a preset reads Analytics over it at once, as a Card's Period already did (ADR-0018). (Superseded in part by ADR-0025: the control is a segmented control of the common presets, the rest under More.) The user found the presets cover what they read, and the typed date was a second control that the Card Periods could not follow anyway, since they only take presets.
 
 ## Considered Options
 

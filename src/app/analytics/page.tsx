@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
 import { rowsHeight } from '@/lib/reporting/card-size';
 import { cardFrame } from '@/lib/reporting/card';
 import { RECENT_TRANSACTIONS } from '@/lib/reporting/recent-transactions';
@@ -8,8 +7,8 @@ import {
   analyticsHref,
   cardPeriodsFromParams,
   legacyPeriod,
+  periodDates,
   periodFromParams,
-  periodPhrase,
   unpinnedPage,
 } from '@/lib/analytics/period';
 import { getServiceContext } from '@/server/app-context';
@@ -59,7 +58,7 @@ const ROW_CLASS = 'grid min-w-0 grid-cols-1 gap-5 lg:*:row-span-1';
  * `profit-per-interval=<slug>`); a bare visit has none, and a former link carries none. A former
  * `categories-per-interval=<slug>` pin is dropped: that table is a page of its own now
  * (./categories, GLOSSARY: Categories per interval). The
- * shell and the Period control render at once; each section streams in behind its own placeholder and error boundary
+ * shell and its header (the title beside the Period control) render at once; each section streams in behind its own placeholder and error boundary
  * (./section), and is drawn by Analytics' Cards (GLOSSARY: Card).
  *
  * Adding a section: its service module (src/server/services/analytics), and a `StreamedSection`
@@ -90,14 +89,11 @@ export default async function AnalyticsPage({
 
   return (
     <section className="flex flex-col gap-5">
-      <header className="flex flex-col gap-1">
-        <h1 className={PAGE_TITLE_CLASS}>Analytics</h1>
-        <p className="text-muted">Your finances over the Period you choose, up to today.</p>
-      </header>
       <PeriodControl
         key={analyticsHref(unpinnedPage(period))}
+        title="Analytics"
         preset={chosen.preset}
-        phrase={periodPhrase(period, reading)}
+        dates={periodDates(reading)}
         today={today}
         cardPeriods={cardPeriods}
       />

@@ -9,7 +9,8 @@ import {
   CURRENT_MONTH,
   heatmap,
   heatmapRow,
-  periodControl,
+  expectPeriod,
+  pickPeriod,
   region,
   seedOldPurchase,
   seedSalary,
@@ -70,7 +71,7 @@ test('opens from the sidebar Overview group over Last 12 months, each group over
 
   await expect(page).toHaveURL(/\/analytics\/categories$/);
   await expect(page.getByRole('heading', { level: 1, name: NAME })).toBeVisible();
-  await expect(periodControl(page).getByLabel('Period')).toHaveValue('rolling-12-months');
+  await expectPeriod(page, 'rolling-12-months');
   await expect(heatmapRow(page, NAME, `Pay ${suffix}`)).toBeVisible();
   await expect(heatmapRow(page, NAME, `Pay ${suffix} › Salary`)).toBeVisible();
   expect((await columns(page, NAME)).slice(-2)).toEqual(['Total', 'Average']);
@@ -102,7 +103,7 @@ test('a subtotal opens its Drill-down, which leads back to the page over its Per
   ).toBeVisible();
   await page.getByRole('link', { name: 'Back to Categories per interval' }).click();
   await expect(page).toHaveURL(/\/analytics\/categories\?period=rolling-90-days$/);
-  await expect(periodControl(page).getByLabel('Period')).toHaveValue('rolling-90-days');
+  await expectPeriod(page, 'rolling-90-days');
 });
 
 test('picking a Period reads it by year, averaging each row over the complete years only', async ({
@@ -114,7 +115,7 @@ test('picking a Period reads it by year, averaging each row over the complete ye
   const home = await seedRent(suffix);
 
   await page.goto('/analytics/categories');
-  await periodControl(page).getByLabel('Period').selectOption('this-year-and-last-4');
+  await pickPeriod(page, 'this-year-and-last-4');
   await expect.poll(() => searchOf(page)).toEqual({ period: 'this-year-and-last-4' });
 
   // Five years, this one to date, then Total and Average.

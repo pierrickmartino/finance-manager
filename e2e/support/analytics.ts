@@ -1,5 +1,10 @@
-import type { Page } from '@playwright/test';
-import { presetStarts } from '../../src/lib/analytics/period';
+import { expect, type Page } from '@playwright/test';
+import {
+  isQuickPeriodPreset,
+  presetShortLabel,
+  presetStarts,
+  type PeriodPreset,
+} from '../../src/lib/analytics/period';
 import { formatPeriod } from '../../src/lib/format';
 import { createAccount, listAccounts } from '../../src/server/services/accounts';
 import { createBank } from '../../src/server/services/banks';
@@ -109,6 +114,32 @@ export const QUARTERS = 4 + Math.ceil(Number(MONTH) / 3);
 
 /** Analytics' Period control: a form named "Period". */
 export const periodControl = (page: Page) => page.getByRole('form', { name: 'Period' });
+
+/** More's dropdown in the Period control: every preset that is not one tap away. */
+const morePeriods = (page: Page) => periodControl(page).getByLabel('More Periods');
+
+/** A preset's segment in the Period control: its short name, then its full name. */
+const periodSegment = (page: Page, preset: Parameters<typeof presetShortLabel>[0]) =>
+  periodControl(page).getByRole('link', { name: new RegExp(`^${presetShortLabel(preset)},`) });
+
+/** Picks a Period preset in the page's Period control: its segment, or under More. */
+export async function pickPeriod(page: Page, preset: PeriodPreset): Promise<void> {
+  if (isQuickPeriodPreset(preset)) await periodSegment(page, preset).click();
+  else await morePeriods(page).selectOption(preset);
+}
+
+/** The Period control marks `preset` as the page's: its segment current, or More's pick. */
+export async function expectPeriod(page: Page, preset: PeriodPreset): Promise<void> {
+  const current = periodControl(page).locator('[aria-current="true"]');
+  if (isQuickPeriodPreset(preset)) {
+    await expect(periodSegment(page, preset)).toHaveAttribute('aria-current', 'true');
+    await expect(current).toHaveCount(1);
+    await expect(morePeriods(page)).toHaveValue('');
+  } else {
+    await expect(current).toHaveCount(0);
+    await expect(morePeriods(page)).toHaveValue(preset);
+  }
+}
 
 /** A day `count` months before today's month, mid-month. */
 export function monthsAgo(count: number): string {
