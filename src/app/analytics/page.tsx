@@ -110,8 +110,8 @@ export default async function AnalyticsPage({
         >
           <KeyFiguresSection keyFigures={sections.keyFigures} fmt={fmt} />
         </StreamedSection>
-        {/* Income vs. expense beside the whole Period's statement. */}
-        <div className={`${ROW_CLASS} lg:grid-cols-2`}>
+        {/* Income vs. expense, the whole Period's statement and the Account balances. */}
+        <div className={`${ROW_CLASS} lg:grid-cols-3`}>
           <StreamedSection
             name={INCOME_VS_EXPENSE}
             retryHref={retryHref}
@@ -133,9 +133,12 @@ export default async function AnalyticsPage({
           <StreamedSection name={PROFIT_AND_LOSS} retryHref={retryHref}>
             <ProfitAndLossSection profitAndLoss={sections.profitAndLoss} fmt={fmt} />
           </StreamedSection>
+          <StreamedSection name={ACCOUNT_BALANCES} retryHref={retryHref} isCard>
+            <CardSection card={sections.accountBalances} empty="no Accounts" />
+          </StreamedSection>
         </div>
-        {/* Spending by Category beside what came in and went out per interval. */}
-        <div className={`${ROW_CLASS} lg:grid-cols-2`}>
+        {/* Spending by Category, income and expense per interval, and the latest Transactions. */}
+        <div className={`${ROW_CLASS} lg:grid-cols-3`}>
           <StreamedSection name={SPENDING_BY_CATEGORY} retryHref={retryHref} isCard>
             <CardSection
               card={sections.spendingByCategory}
@@ -150,12 +153,12 @@ export default async function AnalyticsPage({
               empty="no income or expense"
             />
           </StreamedSection>
-        </div>
-        {/* Account balances, the net per interval and the latest Transactions. */}
-        <div className={`${ROW_CLASS} lg:grid-cols-3`}>
-          <StreamedSection name={ACCOUNT_BALANCES} retryHref={retryHref} isCard>
-            <CardSection card={sections.accountBalances} empty="no Accounts" />
+          <StreamedSection name={RECENT_TRANSACTIONS} retryHref={retryHref}>
+            <RecentTransactionsSection recent={sections.recentTransactions} today={today} />
           </StreamedSection>
+        </div>
+        {/* The net per interval, profit per interval and the spending insights. */}
+        <div className={`${ROW_CLASS} lg:grid-cols-3`}>
           <StreamedSection name={NET_CASH_FLOW} retryHref={retryHref} isCard>
             <CardSection
               card={sections.netCashFlow}
@@ -163,12 +166,6 @@ export default async function AnalyticsPage({
               empty="no Transactions"
             />
           </StreamedSection>
-          <StreamedSection name={RECENT_TRANSACTIONS} retryHref={retryHref}>
-            <RecentTransactionsSection recent={sections.recentTransactions} today={today} />
-          </StreamedSection>
-        </div>
-        {/* Profit per interval beside the spending insights. */}
-        <div className={`${ROW_CLASS} lg:grid-cols-2`}>
           <StreamedSection name={PROFIT_PER_INTERVAL} retryHref={retryHref} isCard>
             <CardSection
               card={sections.profitPerInterval}

@@ -542,19 +542,16 @@ test('Net cash flow has a bar per interval, the current one to date, each openin
   // At most one bar per interval: the Period's 5 years.
   expect(await flow.getByRole('link', { name: /^\d{4}( to date)?: / }).count()).toBe(5);
 
-  // On a wide screen it sits between Account balances and Recent transactions.
+  // On a wide screen it opens the last row, left of Profit per interval.
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/analytics');
-  // All three stream in after the page: measure them once drawn.
+  // Both stream in after the page: measure them once drawn.
   await expect(running(CURRENT_MONTH)).toBeVisible();
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   const flowBox = (await flow.boundingBox())!;
-  const balancesBox = (await region(page, 'Account balances in CHF').boundingBox())!;
-  const recentBox = (await region(page, 'Recent transactions').boundingBox())!;
-  expect(flowBox.y).toBe(balancesBox.y);
-  expect(flowBox.y).toBe(recentBox.y);
-  expect(balancesBox.x + balancesBox.width).toBeLessThan(flowBox.x);
-  expect(flowBox.x + flowBox.width).toBeLessThan(recentBox.x);
+  const profitBox = (await region(page, 'Profit per interval').boundingBox())!;
+  expect(flowBox.y).toBe(profitBox.y);
+  expect(flowBox.x + flowBox.width).toBeLessThan(profitBox.x);
 
   await running(CURRENT_MONTH).click();
   await expect(page).toHaveURL(/\/drill\?.*origin=analytics/);
@@ -809,15 +806,12 @@ function section(page: Page, name: string): Locator {
 
 /** Analytics' rows of cards under Key figures, top to bottom, each left to right. */
 const ANALYTICS_ROWS = [
-  ['Income vs. expense', 'Profit and loss'],
-  ['Spending by Category', 'Income and expense per interval'],
-  ['Account balances in CHF', 'Net cash flow', 'Recent transactions'],
-  ['Profit per interval', 'Spending Insights'],
+  ['Income vs. expense', 'Profit and loss', 'Account balances in CHF'],
+  ['Spending by Category', 'Income and expense per interval', 'Recent transactions'],
+  ['Net cash flow', 'Profit per interval', 'Spending Insights'],
 ];
 
-test('on a wide screen the cards share rows of halves and thirds; one column on a phone', async ({
-  page,
-}) => {
+test('on a wide screen the cards share rows of thirds; one column on a phone', async ({ page }) => {
   const suffix = Date.now();
   await seedSalary(suffix);
   await seedGrocery(suffix);
@@ -844,7 +838,7 @@ test('on a wide screen the cards share rows of halves and thirds; one column on 
       if (i > 0) expect(cells[i - 1]!.x + cells[i - 1]!.width, row[i]).toBeLessThan(box.x);
     }
     expect(cells[0]!.y, row[0]).toBeGreaterThan(rowBottom);
-    // Together they span the page's width: halves, thirds, or the whole.
+    // Together they span the page's width: thirds.
     expect(cells[0]!.width * row.length, row.join(' | ')).toBeLessThan(main.width + 1);
     expect(cells[0]!.width * row.length, row.join(' | ')).toBeGreaterThan(main.width * 0.85);
     rowBottom = Math.max(...cells.map((box) => box.y + box.height));
