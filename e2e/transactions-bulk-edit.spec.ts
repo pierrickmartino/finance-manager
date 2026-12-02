@@ -8,7 +8,7 @@ import { splitTransaction } from '../src/server/services/transactions/split';
 import { breakpointPx } from '../src/lib/breakpoints';
 import { withServices } from './support/services';
 
-/** Tailwind's `xl` and up: the Transaction preview shows beside the list. */
+/** A wide screen (Tailwind's `xl`). */
 const WIDE = { width: breakpointPx('xl'), height: 800 };
 /** A phone: one column, the dock across the bottom of the screen. */
 const PHONE = { width: 390, height: 844 };
@@ -162,12 +162,12 @@ test('selects Transactions on the list and bulk edits them from the dock', async
   const shop = rows.filter({ hasText: `Corner shop ${suffix}` });
   await expect(shop).toContainText('-48.00');
 
-  // A row click still previews the Transaction
+  // A row click still opens the Transaction, now in the drawer; Esc closes it
   await row(47).getByRole('link').click();
   await expect(row(47).getByRole('link')).toHaveAttribute('aria-current', 'true');
-  await expect(page.getByRole('complementary', { name: 'Transaction preview' })).toContainText(
-    '-47.00',
-  );
+  await expect(page.getByRole('dialog')).toContainText('-47.00');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // The header ticks every row on the page; Clear selection unticks them
   await header.check();

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { openTransaction } from './support/transactions';
+import { openFullPage, openTransaction } from './support/transactions';
 import { openAccountPage, openNewAccountForm } from './support/accounts';
 import { addCategory, addCategoryGroup } from './support/categories';
 
@@ -60,7 +60,7 @@ test('confirms a Transfer candidate in the Import preview', async ({ page }) => 
   const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('Transfer');
-  await openTransaction(page, rows.first());
+  await openFullPage(page, rows.first());
   const transfer = page.getByRole('region', { name: 'Transfer' });
   await expect(transfer).toContainText(`Transfer with ${bcge}`);
 
@@ -183,7 +183,8 @@ test('links one Split line of a Transaction with a Transaction on another Accoun
   await expect(lines.nth(0)).toContainText(`Transfer with ${ubs}`);
   await expect(lines.nth(0)).not.toContainText(savings);
   await expect(lines.nth(1)).toContainText(`${group} › ${rent}`);
-  await expect(page.getByText('Partly Transfer')).toBeVisible();
+  // The header says so; the list's row behind the drawer does too
+  await expect(page.getByRole('list', { name: 'Status' })).toContainText('Partly Transfer');
 
   // The other side links back to the line's Transaction
   await lines
@@ -303,7 +304,8 @@ test('links a Split line with a Split line of a Transaction on another Account',
     `Transfer with a Split line of CHF -1'000.00 of ${bcge}`,
   );
   await expect(ubsLines.nth(1)).toContainText(`${group} › ${salary}`);
-  await expect(page.getByText('Partly Transfer')).toBeVisible();
+  // The header says so; the list's row behind the drawer does too
+  await expect(page.getByRole('list', { name: 'Status' })).toContainText('Partly Transfer');
   await ubsLines
     .nth(0)
     .getByRole('link', { name: new RegExp(bcge) })

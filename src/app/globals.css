@@ -142,6 +142,30 @@
 }
 
 /*
+ * A drawer (DRAWER_CLASS) slides in from the right as it opens, with the navigation motion, and
+ * holds the page still behind it while open. Under reduced motion it is simply there.
+ */
+@keyframes drawer-in {
+  from {
+    translate: 100% 0;
+  }
+}
+
+.drawer-enter {
+  animation: drawer-in var(--motion-duration-nav) var(--motion-ease-nav);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer-enter {
+    animation: none;
+  }
+}
+
+html:has(dialog.drawer-enter[open]) {
+  overflow: hidden;
+}
+
+/*
  * A heatmap's running period: a dashed `ramp-1` edge drawn as the cell's own background, not an
  * outline or a positioned decoration, which Chrome paints over a sticky first column scrolled
  * across the cell (Categories per interval's page); a background passes under it.

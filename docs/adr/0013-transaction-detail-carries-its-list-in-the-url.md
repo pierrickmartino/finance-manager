@@ -16,5 +16,5 @@ The list is live, not a snapshot: Previous and Next are the neighbours of the op
 ## Consequences
 
 - Detail URLs are longer and are bookmarked with their filters; dropping the filters later would break those bookmarks' navigation, not the page.
-- Every link into the detail from the Transactions list (row, Transaction preview's "Open & classify", Transfer counterpart) must carry the current filters. Links from elsewhere (Drill-downs, Unclassified groups, Dashboard, Payee and Tag pages, Rules) stay bare until they get lists of their own.
+- Every link into the detail from the Transactions list (row, Transaction preview's "Open & classify", Transfer counterpart) must carry the current filters. _Since ADR-0024 the list opens a Transaction in the Transaction drawer, whose "Full page" carries them._ Links from elsewhere (Drill-downs, Unclassified groups, Dashboard, Payee and Tag pages, Rules) stay bare until they get lists of their own.
 - Deleting a Transaction returns to its list, with the neighbour selected, rather than to the bare `/transactions`.

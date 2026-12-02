@@ -1,0 +1,177 @@
+import Link from 'next/link';
+import { ActionForm } from '@/components/action-form';
+import { BUTTON_CLASS } from '@/components/named-list';
+import { CARD_CLASS, DANGER_BUTTON_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
+import type { Formatter } from '@/lib/format';
+import {
+  CLASSIFICATION_FIELD_LABELS,
+  type Classification,
+  type TransactionDetail,
+} from '@/server/services/transactions';
+import { historyHref } from '../../history/history-table';
+import { HistoryTimeline } from '../../history/history-timeline';
+import type { SearchValues } from '../search';
+import {
+  deleteTransactionFromDetailAction,
+  editClassificationAction,
+  unlockFieldAction,
+} from './actions';
+import { ClassificationForm } from './classification-form';
+import { DETAIL_PANEL_CLASS } from './detail-layout';
+import { TransferSection } from './transfer-section';
+import type { TransactionView } from './transaction-view';
+
+/*
+ * The parts of a Transaction detail that its page and the Transaction drawer both show, each
+ * laid out by its host: the page in two columns, the drawer in one.
+ */
+
+/** Classify the Transaction, with the fields locked against Rules (spec 65). */
+export function ClassificationPanel({ view }: { view: TransactionView }) {
+  const { transaction, classification } = view;
+  return (
+    <section aria-labelledby="classification" className={DETAIL_PANEL_CLASS}>
+      <h2 id="classification" className={SECTION_TITLE_CLASS}>
+        Classification
+      </h2>
+      <ClassificationForm
+        // Another Transaction mounts a fresh form, so a draft never carries over to it.
+        key={transaction.id}
+        classification={classification}
+        groups={view.groups}
+        payeeNames={view.payees.map((payee) => payee.name)}
+        tagNames={view.tags.map((tag) => tag.name)}
+        action={editClassificationAction.bind(null, transaction.id)}
+      />
+      <LockedFields classification={classification} />
+      <Link href={`/rules/new?fromTransaction=${transaction.id}`} className="text-sm underline">
+        Create rule from this Transaction
+      </Link>
+    </section>
+  );
+}
+
+interface TransferPanelProps {
+  view: TransactionView;
+  fmt: Formatter;
+  /** Where a Transfer's other side opens. */
+  counterpartHref: (transactionId: string) => string;
+}
+
+/** Link the Transaction as a Transfer; a split one is linked by its Split lines (ADR-0005). */
+export function TransferPanel({ view, fmt, counterpartHref }: TransferPanelProps) {
+  if (view.transaction.splitLines.length > 0) {
+    return (
+      <div className={DETAIL_PANEL_CLASS}>
+        <h2 className={SECTION_TITLE_CLASS}>Transfer</h2>
+        <p className="text-sm text-muted">Linked line by line, in the Split.</p>
+      </div>
+    );
+  }
+  return (
+    <TransferSection
+      transactionId={view.transaction.id}
+      counterpart={view.counterpart}
+      options={view.linkOptions}
+      fmt={fmt}
+      counterpartHref={counterpartHref}
+      className={DETAIL_PANEL_CLASS}
+    />
+  );
+}
+
+/** The Transaction's History, open, and a link to it in the History page. */
+export function HistoryPanel({ view, fmt }: { view: TransactionView; fmt: Formatter }) {
+  const { history, transaction } = view;
+  return (
+    <details open className={`${CARD_CLASS} flex flex-col gap-3 px-5 py-4`}>
+      <summary className="cursor-pointer text-sm font-semibold text-muted">
+        History ({history.length})
+      </summary>
+      <div className="flex flex-col gap-3 pt-3">
+        {history.length === 0 ? (
+          <p className="text-sm text-muted">No History for this Transaction.</p>
+        ) : (
+          <HistoryTimeline entries={history} fmt={fmt} label="Transaction History" />
+        )}
+        <Link
+          href={historyHref({ entityType: 'transaction', entityId: transaction.id })}
+          className="text-sm underline"
+        >
+          Open in History
+        </Link>
+      </div>
+    </details>
+  );
+}
+
+interface TransactionActionsProps {
+  transaction: TransactionDetail;
+  /** The filters of the list it was opened from, which deleting it returns to; null for none. */
+  listFilters: SearchValues | null;
+}
+
+/** Edit the details of a Manual transaction; delete any Transaction. */
+export function TransactionActions({ transaction, listFilters }: TransactionActionsProps) {
+  return (
+    <>
+      {transaction.isManual && (
+        <Link
+          href={`/accounts/${transaction.accountId}/manual/${transaction.id}`}
+          className={BUTTON_CLASS}
+        >
+          Edit details
+        </Link>
+      )}
+      <ActionForm
+        action={deleteTransactionFromDetailAction.bind(
+          null,
+          transaction.id,
+          transaction.isManual,
+          listFilters,
+        )}
+        label="Delete Transaction"
+        confirmMessage={
+          transaction.isManual
+            ? 'Delete this Manual transaction?'
+            : 'Delete this Transaction? Importing its file again adds it back.'
+        }
+      >
+        <button type="submit" className={DANGER_BUTTON_CLASS}>
+          Delete Transaction
+        </button>
+      </ActionForm>
+    </>
+  );
+}
+
+/** The fields a manual edit locked against Rules, each with an Unlock button (spec 65). */
+function LockedFields({ classification }: { classification: Classification }) {
+  if (classification.lockedFields.length === 0) {
+    return <p className="text-sm text-muted">No field is locked: Rules may classify it.</p>;
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-ink-soft">Locked against Rules, because you edited them:</p>
+      <ul aria-label="Locked fields" className="flex flex-wrap gap-2">
+        {classification.lockedFields.map((field) => (
+          <li key={field} className="flex items-center gap-2 text-sm">
+            <span>{CLASSIFICATION_FIELD_LABELS[field]}</span>
+            <ActionForm
+              action={unlockFieldAction.bind(null, classification.transactionId, field)}
+              label={`Unlock ${CLASSIFICATION_FIELD_LABELS[field]}`}
+            >
+              <button
+                type="submit"
+                aria-label={`Unlock ${CLASSIFICATION_FIELD_LABELS[field]}`}
+                className={BUTTON_CLASS}
+              >
+                Unlock
+              </button>
+            </ActionForm>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

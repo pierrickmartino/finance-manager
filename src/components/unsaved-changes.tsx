@@ -130,7 +130,7 @@ export function useUnsavedDraft(
 }
 
 /** Asks before leaving while edits are unsaved; true when it is fine to go. */
-function useConfirmLeave(): () => boolean {
+export function useConfirmLeave(): () => boolean {
   return useContext(UnsavedChangesContext)?.confirmLeave ?? alwaysLeave;
 }
 

@@ -36,7 +36,7 @@ One movement of money on one Account, dated and signed, in that Account's Curren
 _Avoid_: Entry, posting, operation, line
 
 **Transaction detail**:
-The page of one Transaction, where it is classified, Split and linked as a Transfer, beside its bank fields and History. Opened from the Transactions list, it steps to the previous or next Transaction of that list.
+What is shown and done for one Transaction: it is classified, Split and linked as a Transfer, beside its bank fields and History. It shows in the Transaction drawer over the Transactions list, or on its own page; either way, opened from the Transactions list, it steps to the previous or next Transaction of that list.
 _Avoid_: Transaction page, detail view
 
 **Transactions list**:
@@ -47,9 +47,9 @@ _Avoid_: Filtered list, transactions page
 The latest six Transactions, newest first, whatever the Period, each with its direction (received, paid, or a Transfer side), its Category, how long ago it was booked and its signed amount, money in set apart from money out and a Transfer side neither. It ends in the Transactions list.
 _Avoid_: Financial activity, recent activity, activity feed
 
-**Transaction preview**:
-The read-only summary of the selected Transaction beside the Transactions list, on wide screens only. Its "Open & classify" opens the Transaction detail.
-_Avoid_: Preview pane, side panel
+**Transaction drawer**:
+The whole Transaction detail in a side drawer over the Transactions list, opened from a row of the list. It steps to the previous or next Transaction of that list, and its "Full page" opens the Transaction detail's page.
+_Avoid_: Transaction preview, preview pane, side panel, modal
 
 **Transfer**:
 A pair of linked sides moving money between two of the user's own Accounts, possibly in different Currencies. Each side is either a whole Transaction or one Split line of a Transaction. It is neither income nor expense.

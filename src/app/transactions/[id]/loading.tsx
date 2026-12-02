@@ -16,8 +16,8 @@ import {
 
 /**
  * The Transaction detail the moment a Transaction is opened, before its data arrives. Opened
- * from the Transactions list, its header carries the Transaction's name, so the row or the
- * preview morphs into it straight away (ADR-0012) and the page's content streams in behind;
+ * from the Transaction drawer, its header carries the Transaction's name, so the drawer's header
+ * morphs into it straight away (ADR-0012) and the page's content streams in behind;
  * reached from another Transaction detail, it doesn't, so the step swaps without motion. It draws with the page's own
  * layout classes (`detail-layout.ts`), so the morph lands where the page's header will be.
  */

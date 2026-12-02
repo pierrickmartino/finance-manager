@@ -24,16 +24,24 @@ interface TransactionHeaderProps {
   fmt: Formatter;
   /** What can be done to the Transaction as a whole, e.g. edit its details or delete it. */
   actions: ReactNode;
+  /** Where it shows: on the Transaction detail, or in the Transaction drawer (ADR-0012). */
+  morphPart: 'detail' | 'drawer';
 }
 
 /**
  * What happened, in one strip: who, when and on which Account, its status, how much, and the
  * actions on the whole Transaction. Kept short so the page's room goes to the work below it.
  */
-export function TransactionHeader({ transaction, badges, fmt, actions }: TransactionHeaderProps) {
+export function TransactionHeader({
+  transaction,
+  badges,
+  fmt,
+  actions,
+  morphPart,
+}: TransactionHeaderProps) {
   const name = transactionName(transaction);
   return (
-    <TransactionMorph transactionId={transaction.id} part="detail">
+    <TransactionMorph transactionId={transaction.id} part={morphPart}>
       <header aria-label="Transaction" className={DETAIL_HEADER_CLASS}>
         <span
           aria-hidden="true"

@@ -3,29 +3,29 @@ import { KEY_HINT_CLASS, STEP_LINK_CLASS, STEP_LINK_DISABLED_CLASS } from '@/com
 import { GuardedLink } from '@/components/unsaved-changes';
 import { LIST_STEP_KEYS } from '@/lib/list-step-keys';
 import type { TransactionPlace } from '@/server/services/transactions';
-import { transactionDetailHref, type SearchValues } from '../search';
 import { ListStepKeys } from './list-step-keys';
 
 interface ListStepperProps {
   place: TransactionPlace;
-  /** The list's filters, carried on to the neighbours' details (ADR-0013). */
-  listFilters: SearchValues;
+  /**
+   * Where Previous and Next go, null at an end: the neighbours' details on the Transaction
+   * detail (ADR-0013), the list with them open in the Transaction drawer (ADR-0024).
+   */
+  previousHref: string | null;
+  nextHref: string | null;
 }
 
 /**
- * "‹ Previous · 12 of 48 · Next ›" on a Transaction detail opened from the Transactions list
+ * "‹ Previous · 12 of 48 · Next ›" on a Transaction detail opened from the Transactions list,
+ * and in the Transaction drawer
  * ("12/48" on narrow screens), with `k` / `j` as their keys. A Transaction that no longer
  * matches the list (just classified out of it, or a Transfer counterpart outside it) shows
  * "— of 19" and says so; it still steps to its neighbours in the list's order. An end with no
  * neighbour is shown but is not a link, so the list never wraps round. The count is a polite
  * status, so a screen reader announces it as it changes (story 35).
  */
-export function ListStepper({ place, listFilters }: ListStepperProps): ReactElement {
+export function ListStepper({ place, previousHref, nextHref }: ListStepperProps): ReactElement {
   const position = place.position ?? '—';
-  const previousHref = place.previousId
-    ? transactionDetailHref(place.previousId, listFilters)
-    : null;
-  const nextHref = place.nextId ? transactionDetailHref(place.nextId, listFilters) : null;
   return (
     <nav aria-label="Transactions list" className="flex flex-wrap items-center gap-3 text-sm">
       <ListStepKeys previousHref={previousHref} nextHref={nextHref} />

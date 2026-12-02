@@ -11,8 +11,9 @@ import {
   listAccount,
   NARROW,
   openMoreFilters,
-  openTransaction,
+  openFullPage,
   slowTransactionDetails,
+  transactionDrawer,
   WIDE,
 } from './support/transactions';
 import { slowViewTransitions, viewTransitionMotionDuring } from './support/view-transitions';
@@ -33,11 +34,7 @@ test('steps through the Transactions list it was opened from with Previous and N
   const title = page.getByRole('heading', { level: 1 });
 
   // Opened from the Account's list: the first of its 14, nothing before it
-  await page
-    .getByRole('complementary', { name: 'Transaction preview' })
-    .getByRole('link', { name: 'Open & classify' })
-    .click();
-  await detailShown(page);
+  await openFullPage(page, rows.first());
   const stepper = listStepper(page);
   await expect(stepper.getByText('1 of 14', { exact: true })).toBeVisible();
   await expect(stepper.getByRole('link', { name: 'Previous Transaction' })).toHaveCount(0);
@@ -65,7 +62,7 @@ test('steps through the Transactions list it was opened from with Previous and N
   // Opened from the oldest row: the last of the list, nothing after it
   await listAccount(page, accountName);
   await page.setViewportSize(NARROW);
-  await rows.last().getByRole('link').click();
+  await openFullPage(page, rows.last());
   await detailShown(page);
   await expect(stepper.getByText('14 of 14', { exact: true })).toBeVisible();
   await expect(stepper.getByRole('link', { name: 'Next Transaction' })).toHaveCount(0);
@@ -101,7 +98,7 @@ test('a Transaction classified out of an Unclassified list stays open and Next c
   expect(total).toBeGreaterThan(2);
   const third = await rows.nth(2).getByRole('link').innerText();
   await page.waitForLoadState('networkidle');
-  await rows.nth(1).getByRole('link').click();
+  await openFullPage(page, rows.nth(1));
   await detailShown(page);
   const stepper = listStepper(page);
   await expect(stepper.getByText(`2 of ${total}`, { exact: true })).toBeVisible();
@@ -151,7 +148,7 @@ test('j and k step through the Transactions list, but never while typing in a fi
   const position = (text: string) => stepper.getByText(text, { exact: true });
 
   // The last of the list: j has nowhere to go, k steps back
-  await rows.last().getByRole('link').click();
+  await openFullPage(page, rows.last());
   await detailShown(page);
   await expect(position('14 of 14')).toBeVisible();
   const oldest = await title.innerText();
@@ -163,7 +160,7 @@ test('j and k step through the Transactions list, but never while typing in a fi
 
   // The first of the list: k has nowhere to go, j steps on; the buttons show their keys
   await listAccount(page, accountName);
-  await rows.nth(0).getByRole('link').click();
+  await openFullPage(page, rows.nth(0));
   await detailShown(page);
   await expect(position('1 of 14')).toBeVisible();
   await expect(stepper.getByText('k', { exact: true })).toBeVisible();
@@ -220,12 +217,12 @@ test('j steps on as soon as the Transaction detail shows, while its morph still 
   const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');
   await expect(rows).toHaveCount(3);
   await page.waitForLoadState('networkidle');
-  // The row morphs into the loading skeleton, then the skeleton into the page: the detail
+  // The drawer's header morphs into the loading skeleton, then the skeleton into the page: the detail
   // arrives after the first morph has ended, and the page shows while the second still runs.
   await slowViewTransitions(page, 1000);
   await slowTransactionDetails(page, 2000);
 
-  await rows.first().getByRole('link').click();
+  await openFullPage(page, rows.first());
   const stepper = listStepper(page);
   await expect(stepper.getByText('1 of 3', { exact: true })).toBeVisible();
   await page.keyboard.press('j');
@@ -245,7 +242,7 @@ test('unsaved classification edits are never lost or saved by stepping through t
   const classification = page.getByRole('form', { name: 'Classification' });
   const notes = classification.getByLabel('Notes');
 
-  await rows.nth(0).getByRole('link').click();
+  await openFullPage(page, rows.nth(0));
   await detailShown(page);
   await expect(position('1 of 14')).toBeVisible();
   const newest = await title.innerText();
@@ -282,7 +279,7 @@ test('j, k, "← Transactions" and the browser ask before discarding a changed C
   const classification = page.getByRole('form', { name: 'Classification' });
   const category = classification.getByLabel('Category');
 
-  await rows.nth(1).getByRole('link').click();
+  await openFullPage(page, rows.nth(1));
   await detailShown(page);
   await expect(position('2 of 14')).toBeVisible();
   await page.waitForLoadState('networkidle');
@@ -362,27 +359,21 @@ test('j, k, "← Transactions" and the browser ask before discarding a changed C
   expect(closing).toEqual([]);
 });
 
-test('"← Transactions" returns to the list page holding the Transaction, with it selected', async ({
+test('"← Transactions" returns to the list page holding the Transaction, open in the drawer', async ({
   page,
 }) => {
   const suffix = Date.now();
   const accountId = await seedLongAccount(suffix);
   const item = (n: number) => longItemName(n, suffix);
   await page.setViewportSize(WIDE);
-  const preview = page.getByRole('complementary', { name: 'Transaction preview' });
+  const drawer = transactionDrawer(page);
   const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');
 
   // Opened from page 1: its last Transaction is the 50th of 52, and Next steps past it
   await page.goto(`/transactions?accountId=${accountId}`);
   await expect(rows).toHaveCount(50);
   await page.waitForLoadState('networkidle');
-  await rows
-    .filter({ hasText: item(3) })
-    .getByRole('link')
-    .click();
-  await expect(preview).toContainText(item(3));
-  await preview.getByRole('link', { name: 'Open & classify' }).click();
-  // A Manual transaction's detail has no bank fields: wait for its title instead
+  await openFullPage(page, rows.filter({ hasText: item(3) }));
   const title = page.getByRole('heading', { level: 1 });
   await expect(title).toHaveText(item(3));
   const stepper = listStepper(page);
@@ -395,7 +386,7 @@ test('"← Transactions" returns to the list page holding the Transaction, with 
   await expect(stepper.getByText('51 of 52', { exact: true })).toBeVisible();
   const detailPath = new URL(page.url()).pathname;
 
-  // Page 2 of the Account's list, the Transaction now open selected in the preview
+  // Page 2 of the Account's list, the Transaction now open in the drawer
   await backToList(page);
   await expect(page).toHaveURL(/\/transactions\?.*page=2/);
   expect(new URL(page.url()).searchParams.get('accountId')).toBe(accountId);
@@ -404,7 +395,17 @@ test('"← Transactions" returns to the list page holding the Transaction, with 
     'aria-current',
     'true',
   );
-  await expect(preview).toContainText(item(2));
+  await expect(drawer.getByRole('heading', { level: 1 })).toHaveText(item(2));
+
+  // Stepping the drawer past the top of page 2 turns the list back to page 1 behind it
+  await page.keyboard.press('k');
+  await expect(drawer.getByRole('heading', { level: 1 })).toHaveText(item(3));
+  await expect(rows).toHaveCount(50);
+  expect(new URL(page.url()).searchParams.get('page')).toBeNull();
+  await expect(rows.filter({ hasText: item(3) }).getByRole('link')).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
 
   // A bare detail URL knows no list: back to the bare Transactions list
   await page.goto(detailPath);
@@ -415,14 +416,14 @@ test('"← Transactions" returns to the list page holding the Transaction, with 
   );
 });
 
-test('deleting a Transaction opened from a list returns to that list, its neighbour selected', async ({
+test('deleting a Transaction opened from a list returns to that list, its neighbour open in the drawer', async ({
   page,
 }) => {
   const suffix = Date.now();
   const accountId = await seedLongAccount(suffix);
   const item = (n: number) => longItemName(n, suffix);
   await page.setViewportSize(WIDE);
-  const preview = page.getByRole('complementary', { name: 'Transaction preview' });
+  const drawer = transactionDrawer(page);
   const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');
   const title = page.getByRole('heading', { level: 1 });
   const stepper = listStepper(page);
@@ -430,7 +431,7 @@ test('deleting a Transaction opened from a list returns to that list, its neighb
   const openFromList = async (url: string, name: string, position: string) => {
     await page.goto(url);
     await page.waitForLoadState('networkidle');
-    await openTransaction(page, rows.filter({ hasText: name }));
+    await openFullPage(page, rows.filter({ hasText: name }));
     await expect(title).toHaveText(name);
     await expect(stepper.getByText(position, { exact: true })).toBeVisible();
   };
@@ -440,10 +441,10 @@ test('deleting a Transaction opened from a list returns to that list, its neighb
       'aria-current',
       'true',
     );
-    await expect(preview).toContainText(item(n));
+    await expect(drawer.getByRole('heading', { level: 1 })).toHaveText(item(n));
   };
 
-  // The 50th of 52: back on page 1 of the Account's list, the next one (now 50th) selected
+  // The 50th of 52: back on page 1 of the Account's list, the next one (now 50th) open
   await openFromList(listOf(accountId), item(3), '50 of 52');
   await deleteTransaction(page);
   await expect(rows).toHaveCount(50);
@@ -452,7 +453,7 @@ test('deleting a Transaction opened from a list returns to that list, its neighb
   await expect(rows.filter({ hasText: item(3) })).toHaveCount(0);
   await selectedIs(2);
 
-  // The last of the list: the previous one selected, on its page
+  // The last of the list: the previous one open, on its page
   await openFromList(`${listOf(accountId)}&page=2`, item(1), '51 of 51');
   await deleteTransaction(page);
   await expect(rows).toHaveCount(50);

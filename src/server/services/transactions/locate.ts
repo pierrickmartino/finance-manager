@@ -19,6 +19,10 @@ export interface TransactionPlace {
   page: number;
   /** Transactions per list page: the query's page size. */
   pageSize: number;
+  /** The list page the previous Transaction sits on; null on the first. */
+  previousPage: number | null;
+  /** The list page the next Transaction sits on; null on the last. */
+  nextPage: number | null;
 }
 
 const transactionId = z.uuid();
@@ -72,6 +76,9 @@ export async function locateTransaction(
   );
   const row = result.rows[0];
   if (!row) throw notFound;
+  const pageOf = (position: number) => Math.floor((position - 1) / input.pageSize) + 1;
+  // The previous one is the last of those newer than it; the next follows it, or takes its place.
+  const nextPosition = row.newerCount + (row.matches ? 2 : 1);
   return {
     matches: row.matches,
     position: row.matches ? row.newerCount + 1 : null,
@@ -80,5 +87,7 @@ export async function locateTransaction(
     nextId: row.nextId,
     page: Math.floor(row.newerCount / input.pageSize) + 1,
     pageSize: input.pageSize,
+    previousPage: row.previousId ? pageOf(row.newerCount) : null,
+    nextPage: row.nextId ? pageOf(nextPosition) : null,
   };
 }

@@ -55,6 +55,8 @@ describe('locateTransaction', () => {
       nextId: oct1,
       page: 1,
       pageSize: 50,
+      previousPage: 1,
+      nextPage: 1,
     });
   });
 
@@ -95,6 +97,8 @@ describe('locateTransaction', () => {
       nextId: oct1,
       page: 1,
       pageSize: 50,
+      previousPage: 1,
+      nextPage: 1,
     });
   });
 
@@ -115,6 +119,8 @@ describe('locateTransaction', () => {
       nextId: oct1,
       page: 1,
       pageSize: 50,
+      previousPage: 1,
+      nextPage: 1,
     });
   });
 
@@ -159,6 +165,8 @@ describe('locateTransaction', () => {
       nextId: ids[1],
       page: 1,
       pageSize: 50,
+      previousPage: 1,
+      nextPage: 1,
     });
   });
 
@@ -196,6 +204,29 @@ describe('locateTransaction', () => {
     const place = await locateTransaction(t.ctx, { unclassified: true, pageSize: 2 }, ids[2]!);
 
     expect(place).toMatchObject({ matches: false, total: 4, page: 2 });
+  });
+
+  it('gives the list page each neighbour sits on', async () => {
+    const ids = await seed(days(5));
+    // Newest first at 2 per page: Oct 5, 4 | Oct 3, 2 | Oct 1.
+    const third = await locateTransaction(t.ctx, { pageSize: 2 }, ids[2]!);
+    const second = await locateTransaction(t.ctx, { pageSize: 2 }, ids[3]!);
+    const first = await locateTransaction(t.ctx, { pageSize: 2 }, ids[4]!);
+
+    expect([third.previousPage, third.nextPage]).toEqual([1, 2]);
+    expect([second.previousPage, second.nextPage]).toEqual([1, 2]);
+    expect([first.previousPage, first.nextPage]).toEqual([null, 1]);
+  });
+
+  it("gives the pages of a non-matching Transaction's neighbours", async () => {
+    const category = await groceries();
+    const ids = await seed(days(5));
+    await editClassification(t.ctx, ids[2]!, { categoryId: category.id });
+
+    // Unclassified at 2 per page: Oct 5, 4 | Oct 2, 1, with Oct 3 between Oct 4 and Oct 2.
+    const place = await locateTransaction(t.ctx, { unclassified: true, pageSize: 2 }, ids[2]!);
+
+    expect([place.previousPage, place.nextPage]).toEqual([1, 2]);
   });
 
   it('rejects an unknown Transaction', async () => {

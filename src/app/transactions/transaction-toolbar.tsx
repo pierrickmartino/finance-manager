@@ -77,7 +77,7 @@ export function TransactionToolbar({ values, lists, fmt }: TransactionToolbarPro
         <Menu
           trigger={moreCount > 0 ? `More filters · ${moreCount}` : 'More filters'}
           triggerClassName={SECONDARY_BUTTON_CLASS}
-          // It opens over the list and preview, beyond the toolbar's glass.
+          // It opens over the list, beyond the toolbar's glass.
           isSolid
         >
           <MoreFilters values={values} lists={lists} />
