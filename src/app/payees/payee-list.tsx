@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
+import { Logo } from '@/components/logo';
 import { Menu } from '@/components/menu';
 import { INPUT_CLASS } from '@/components/named-list';
 import { CARD_CLASS, GHOST_BUTTON_CLASS, PRIMARY_BUTTON_CLASS } from '@/components/surface';
+import { logoUrl } from '@/lib/website';
 import type { Payee } from '@/server/services/payees';
 import { createPayeeAction } from './actions';
 import { payeeHref, payeesByInitial } from './view';
@@ -92,7 +94,10 @@ function PayeeLink({ payee, isActive, query }: { payee: Payee; isActive: boolean
         isActive ? 'bg-ink text-on-ink' : 'hover:bg-sunken'
       }`}
     >
-      <span className="truncate">{payee.name}</span>
+      <span className="flex min-w-0 items-center gap-2">
+        <Logo name={payee.name} logoUrl={logoUrl(payee.website)} size="sm" />
+        <span className="truncate">{payee.name}</span>
+      </span>
       <span className={`text-xs tabular-nums ${isActive ? 'opacity-70' : 'text-faint'}`}>
         {payee.transactionCount}
       </span>

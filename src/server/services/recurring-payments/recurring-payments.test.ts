@@ -5,7 +5,7 @@ import { seedTransactions } from '@test/support/transactions';
 import { createAccount, type Account } from '../accounts';
 import { createBank } from '../banks';
 import { createCategory, createCategoryGroup, type Category } from '../categories';
-import { createPayee } from '../payees';
+import { createPayee, listPayees, updatePayeeWebsite } from '../payees';
 import {
   editClassification,
   splitTransaction,
@@ -100,7 +100,7 @@ describe('recognising a monthly Recurring payment', () => {
     expect(result.totalYearlyCostMinor).toBe(26280);
     expect(result.recurringPayments).toHaveLength(1);
     expect(result.recurringPayments[0]).toMatchObject({
-      payee: { name: 'Netflix' },
+      payee: { name: 'Netflix', website: null },
       currency: 'CHF',
       cadence: 'monthly',
       chargesPerYear: 12,
@@ -111,6 +111,24 @@ describe('recognising a monthly Recurring payment', () => {
       state: 'active',
       charges: ids.map((id) => ({ kind: 'transaction', id, accountId: card.id })),
     });
+  });
+});
+
+describe("a Recurring payment's Payee", () => {
+  it('carries its website, where its logo comes from', async () => {
+    await charges(
+      await account(),
+      'Netflix',
+      monthly(['2025-08-05', '2025-09-05', '2025-10-06'], -2190),
+    );
+    const [netflix] = await listPayees(t.ctx);
+    await updatePayeeWebsite(t.ctx, netflix!.id, { website: 'netflix.com' });
+
+    const { recurringPayments } = await listRecurringPayments(t.ctx, { today: '2025-11-01' });
+
+    expect(recurringPayments.map((payment) => payment.payee)).toEqual([
+      { id: netflix!.id, name: 'Netflix', website: 'netflix.com' },
+    ]);
   });
 });
 

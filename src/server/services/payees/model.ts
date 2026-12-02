@@ -6,12 +6,17 @@ import { ConflictError, isUniqueViolation, NotFoundError } from '../errors';
 export interface Payee {
   id: string;
   name: string;
+  /** Its website's bare host name (`netflix.com`), where its logo comes from; null when none. */
+  website: string | null;
   /** How many Transactions have this Payee, themselves or on a Split line (ADR-0006). */
   transactionCount: number;
 }
 
 /** A Payee by id and name, as a classification or a picker refers to it. */
 export type PayeeRef = Pick<Payee, 'id' | 'name'>;
+
+/** A Payee as it is shown with its logo: by id, name and website. */
+export type PayeeWithWebsite = Pick<Payee, 'id' | 'name' | 'website'>;
 
 /** Longest Payee name; pickers cap their input at it too. */
 export const MAX_PAYEE_NAME_LENGTH = 100;
@@ -33,7 +38,7 @@ export function transactionsUsingPayeeSql(payeeMatch: string): string {
 }
 
 export const SELECT_PAYEE = `
-  SELECT p.id, p.name,
+  SELECT p.id, p.name, p.website,
          (SELECT count(*)::int FROM (${transactionsUsingPayeeSql('= p.id')}) used)
            AS "transactionCount"
   FROM payee p`;
@@ -48,6 +53,11 @@ export async function findPayee(db: Queryable, id: string, lock = false): Promis
   const payee = result.rows[0];
   if (!payee) throw notFound;
   return payee;
+}
+
+/** What History keeps of a Payee: its own fields, without the derived Transaction count. */
+export function payeeSnapshot({ name, website }: Payee): { name: string; website: string | null } {
+  return { name, website };
 }
 
 /** Maps the name uniqueness violation to a user message. */

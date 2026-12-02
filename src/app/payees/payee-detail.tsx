@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
+import { Logo } from '@/components/logo';
 import { Menu } from '@/components/menu';
 import { INPUT_CLASS } from '@/components/named-list';
 import {
@@ -9,11 +10,17 @@ import {
   GHOST_BUTTON_CLASS,
 } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
+import { logoUrl } from '@/lib/website';
 import { transactionCountLabel } from '@/lib/text';
 import type { Payee } from '@/server/services/payees';
 import type { TransactionListItem } from '@/server/services/transactions';
 import { categoryText } from '@/app/transactions/transaction-display';
-import { deletePayeeAction, mergePayeeAction, renamePayeeAction } from './actions';
+import {
+  deletePayeeAction,
+  mergePayeeAction,
+  renamePayeeAction,
+  updatePayeeWebsiteAction,
+} from './actions';
 
 interface PayeeDetailProps {
   payee: Payee;
@@ -26,12 +33,13 @@ interface PayeeDetailProps {
 
 /** The detail pane: one Payee's header and edits, and its latest Transactions. */
 export function PayeeDetail({ payee, payees, recent, fmt }: PayeeDetailProps) {
-  const { id, name, transactionCount } = payee;
+  const { id, name, website, transactionCount } = payee;
   const transactionsHref = `/transactions?payeeId=${id}`;
   return (
     <section aria-label={`Payee ${name}`} className={`${CARD_CLASS} flex min-w-0 flex-col`}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule p-4">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <Logo name={name} logoUrl={logoUrl(website)} />
           <h2 className="truncate font-display text-lg tracking-tight">{name}</h2>
           <Link href={transactionsHref} className="text-sm text-faint hover:underline">
             {transactionCountLabel(transactionCount)}
@@ -92,9 +100,9 @@ function RecentRow({ transaction, fmt }: { transaction: TransactionListItem; fmt
   );
 }
 
-/** Rename, merge and delete, behind one menu. */
+/** Rename, website, merge and delete, behind one menu. */
 function PayeeMenu({ payee, payees }: { payee: Payee; payees: Payee[] }) {
-  const { id, name, transactionCount } = payee;
+  const { id, name, website, transactionCount } = payee;
   const others = payees.filter((other) => other.id !== id);
   return (
     <Menu trigger="Edit Payee" triggerClassName={GHOST_BUTTON_CLASS}>
@@ -110,6 +118,32 @@ function PayeeMenu({ payee, payees }: { payee: Payee; payees: Payee[] }) {
         <button type="submit" className={GHOST_BUTTON_CLASS}>
           Rename
         </button>
+      </ActionForm>
+      <ActionForm
+        // Remounted on save, so the field shows the website as kept (`https://www.x.com` → `x.com`).
+        key={website ?? ''}
+        action={updatePayeeWebsiteAction.bind(null, id)}
+        label={`Change website of ${name}`}
+        className="flex flex-col gap-1"
+      >
+        <div className="flex items-end gap-2">
+          <input
+            name="website"
+            aria-label={`Website of ${name}`}
+            defaultValue={website ?? ''}
+            inputMode="url"
+            placeholder="netflix.com"
+            maxLength={2048}
+            className={`${INPUT_CLASS} min-w-0 flex-1`}
+          />
+          <button type="submit" className={GHOST_BUTTON_CLASS}>
+            Save website
+          </button>
+        </div>
+        <p className="text-xs text-muted">
+          Its logo is the site&apos;s icon, loaded from Google&apos;s favicon service, which then
+          learns this Payee&apos;s website. Leave blank to show its initials.
+        </p>
       </ActionForm>
       {others.length > 0 && (
         <ActionForm
