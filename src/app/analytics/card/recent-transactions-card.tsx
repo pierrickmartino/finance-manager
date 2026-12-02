@@ -12,16 +12,15 @@ import {
 import type { RecentTransactionRow } from './recent-transaction-row';
 
 /**
- * Analytics' Recent transactions, drawn as Account balances in CHF is (`bank-strip.tsx`): a strip
- * of the latest Transactions, one equal segment each in its direction's colour, newest first; then
- * a row per Transaction (a colour tick matching its segment, its Payee's logo, its name over its
- * Category and how long ago it was booked, and its signed amount), each opening its Transaction;
- * and at the foot, under a `rule-strong` line, View all opening the Transactions.
+ * Analytics' Recent transactions, drawn as Account balances in CHF's key is (`bank-strip.tsx`): a
+ * row per Transaction, newest first (a tick in its direction's colour, its Payee's logo, its name
+ * over its Category and how long ago it was booked, and its signed amount), each opening its
+ * Transaction; and at the foot, under a `rule-strong` line, View all opening the Transactions.
  */
 
 /**
  * How a row shows its direction: the word a screen reader says before its name, the colour of its
- * tick and segment, and the colour of its signed amount. A Transfer side is neither income nor
+ * tick, and the colour of its signed amount. A Transfer side is neither income nor
  * expense, so it stays quiet: a `rule-strong` tick and its amount in plain ink.
  */
 const DIRECTION_LOOK: Record<Direction, { label: string; tone: string; amount: string }> = {
@@ -47,16 +46,13 @@ export function RecentTransactionsCard({ recent }: RecentTransactionsCardProps) 
       {recent.length === 0 ? (
         <p className="text-sm text-muted">No Transactions yet.</p>
       ) : (
-        <div className="flex flex-col gap-3">
-          <DirectionStrip recent={recent} />
-          <ol aria-label="Recent Transactions, newest first" className="flex flex-col">
-            {recent.map((transaction) => (
-              <li key={transaction.id}>
-                <RecentTransactionLink transaction={transaction} />
-              </li>
-            ))}
-          </ol>
-        </div>
+        <ol aria-label="Recent Transactions, newest first" className="flex flex-col">
+          {recent.map((transaction) => (
+            <li key={transaction.id}>
+              <RecentTransactionLink transaction={transaction} />
+            </li>
+          ))}
+        </ol>
       )}
       <Link
         href="/transactions"
@@ -68,24 +64,6 @@ export function RecentTransactionsCard({ recent }: RecentTransactionsCardProps) 
         </span>
       </Link>
     </section>
-  );
-}
-
-/** The latest Transactions as one strip, an equal segment each in its direction's colour. */
-function DirectionStrip({ recent }: RecentTransactionsCardProps) {
-  return (
-    <div
-      aria-hidden
-      data-testid="recent-transactions-strip"
-      className="flex h-3 gap-0.5 overflow-hidden rounded-full"
-    >
-      {recent.map((transaction) => (
-        <span
-          key={transaction.id}
-          className={`flex-1 ${DIRECTION_LOOK[transaction.direction].tone}`}
-        />
-      ))}
-    </div>
   );
 }
 
