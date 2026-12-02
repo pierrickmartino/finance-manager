@@ -32,7 +32,6 @@ import {
   editClassificationAction,
   unlockFieldAction,
 } from './actions';
-import { BackToTransactions } from '../back-to-list';
 import {
   readDetailList,
   transactionDetailHref,
@@ -40,8 +39,8 @@ import {
   type SearchValues,
 } from '../search';
 import { BankDetails } from './bank-details';
-import { DETAIL_COLUMNS_CLASS, DETAIL_PANEL_CLASS, DETAIL_TOP_LINE_CLASS } from './detail-layout';
-import { ListStepper } from './list-stepper';
+import { DETAIL_COLUMNS_CLASS, DETAIL_PANEL_CLASS } from './detail-layout';
+import { loadNavData, readNavVariant, TransactionNav } from './prototype-nav-variants';
 import { locateInList } from './locate-in-list';
 import { ClassificationForm } from './classification-form';
 import { SplitSection, type LineTransfers } from './split-section';
@@ -103,7 +102,8 @@ export default async function TransactionPage({ params, searchParams }: Transact
   const ctx = await getServiceContext();
   const isSplit = transaction.splitLines.length > 0;
   const fmt = await getFormatter();
-  const listSearch = readDetailList(await searchParams, fmt.settings.numberFormat);
+  const rawSearchParams = await searchParams;
+  const listSearch = readDetailList(rawSearchParams, fmt.settings.numberFormat);
   const listFilters = listSearch?.values ?? null;
   // A Transfer's other side opens within the same list, if any (spec #152, story 23).
   const counterpartHref = (counterpartId: string) =>
@@ -119,13 +119,20 @@ export default async function TransactionPage({ params, searchParams }: Transact
       getTransferCounterpart(ctx, transactionSide(transaction.id)),
       loadLineTransfers(ctx, transaction),
     ]);
+  // PROTOTYPE: the navigation is swapped by `?variant=` (prototype-nav-variants.tsx).
+  const nav = await loadNavData({
+    ctx,
+    variant: readNavVariant(rawSearchParams.variant),
+    transactionId: transaction.id,
+    listSearch,
+    place,
+    backHref: transactionsBackHref(listFilters, place, transaction.id),
+    lists: { groups, payees, tags },
+    fmt,
+  });
 
   return (
-    <section className="flex flex-col gap-5">
-      <div className={DETAIL_TOP_LINE_CLASS}>
-        <BackToTransactions href={transactionsBackHref(listFilters, place, transaction.id)} />
-        {listFilters && place && <ListStepper place={place} listFilters={listFilters} />}
-      </div>
+    <TransactionNav nav={nav}>
       <TransactionHeader
         transaction={transaction}
         badges={transactionBadges(transaction, classification)}
@@ -203,7 +210,7 @@ export default async function TransactionPage({ params, searchParams }: Transact
           </details>
         </div>
       </div>
-    </section>
+    </TransactionNav>
   );
 }
 
