@@ -17,6 +17,7 @@ import type { TransactionListItem } from '@/server/services/transactions';
 import { transactionDetailHref, transactionsHref, type SearchValues } from './search';
 import { amountClass, CategoryLabel, transactionName } from './transaction-display';
 import { TransactionMorph } from './transaction-morph';
+import { drawerOpenHref } from './prototype-drawer-href';
 
 const CELL = 'px-3 py-2 align-top';
 
@@ -34,6 +35,11 @@ interface TransactionListProps {
   lists: BulkEditLists;
   /** Shown under the table (the pagination). */
   children?: ReactNode;
+  /**
+   * PROTOTYPE (prototype-drawer.tsx): a row opens the Transaction in a drawer, on every width.
+   * `inline` is the open Transaction's detail, shown under its row (variant C).
+   */
+  drawer?: { variant: string; openId: string | null; inline: ReactNode };
 }
 
 /**
@@ -56,6 +62,7 @@ export function TransactionList({
   selectedId,
   lists,
   children,
+  drawer,
 }: TransactionListProps) {
   const selection = useRowSelection(transactions.map((transaction) => transaction.id));
   const { ticked, tick, tickAll, isWholeScope, setWholeScope } = selection;
@@ -111,6 +118,7 @@ export function TransactionList({
                 isPreviewed={transaction.id === selectedId}
                 isTicked={ticked.has(transaction.id)}
                 onTick={(isChecked, isRange) => tick(transaction.id, isChecked, isRange)}
+                drawer={drawer}
               />
             ))}
           </tbody>
@@ -130,20 +138,32 @@ interface RowProps {
   isTicked: boolean;
   /** `isRange`: shift was held, so the rows from the last ticked one follow. */
   onTick: (isChecked: boolean, isRange: boolean) => void;
+  drawer?: TransactionListProps['drawer'];
 }
 
-function Row({ transaction, previewHref, detailHref, isPreviewed, isTicked, onTick }: RowProps) {
+function Row({
+  transaction,
+  previewHref,
+  detailHref,
+  isPreviewed,
+  isTicked,
+  onTick,
+  drawer,
+}: RowProps) {
   const fmt = useFormatter();
   const name = transactionName(transaction);
   // Rows stay solid on the glass card, so a dense list stays crisp.
+  const isOpen = drawer?.openId === transaction.id;
   const rowClass = isTicked
     ? 'bg-accent-tint'
-    : isPreviewed
-      ? 'bg-surface xl:bg-sunken'
-      : 'bg-surface hover:bg-paper';
+    : isOpen
+      ? 'bg-sunken shadow-[inset_3px_0_0_var(--color-accent)]'
+      : isPreviewed
+        ? 'bg-surface xl:bg-sunken'
+        : 'bg-surface hover:bg-paper';
   return (
     <TransactionMorph transactionId={transaction.id} part="row">
-      <tr className={rowClass}>
+      <tr className={rowClass} data-prototype-row={transaction.id}>
         <RowCheckboxCell
           isTicked={isTicked}
           onTick={onTick}
@@ -153,17 +173,33 @@ function Row({ transaction, previewHref, detailHref, isPreviewed, isTicked, onTi
           {fmt.date(transaction.bookingDate)}
         </td>
         <td className={`${CELL} max-w-0 w-full`}>
-          <Link
-            href={previewHref}
-            scroll={false}
-            aria-current={isPreviewed ? 'true' : undefined}
-            className="hidden truncate font-medium hover:underline xl:block"
-          >
-            {name}
-          </Link>
-          <Link href={detailHref} className="block truncate font-medium hover:underline xl:hidden">
-            {name}
-          </Link>
+          {drawer ? (
+            <Link
+              href={drawerOpenHref(previewHref, drawer.variant)}
+              scroll={false}
+              aria-current={isOpen ? 'true' : undefined}
+              className="block truncate font-medium hover:underline"
+            >
+              {name}
+            </Link>
+          ) : (
+            <>
+              <Link
+                href={previewHref}
+                scroll={false}
+                aria-current={isPreviewed ? 'true' : undefined}
+                className="hidden truncate font-medium hover:underline xl:block"
+              >
+                {name}
+              </Link>
+              <Link
+                href={detailHref}
+                className="block truncate font-medium hover:underline xl:hidden"
+              >
+                {name}
+              </Link>
+            </>
+          )}
           <div className="truncate text-xs text-muted">
             <CategoryLabel transaction={transaction} />
             {' · '}
@@ -189,6 +225,13 @@ function Row({ transaction, previewHref, detailHref, isPreviewed, isTicked, onTi
           )}
         </td>
       </tr>
+      {isOpen && drawer?.inline && (
+        <tr>
+          <td colSpan={4} className="p-0">
+            {drawer.inline}
+          </td>
+        </tr>
+      )}
     </TransactionMorph>
   );
 }

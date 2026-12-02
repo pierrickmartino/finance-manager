@@ -23,6 +23,14 @@ import {
 } from './search';
 import { TransactionList } from './transaction-list';
 import { TransactionPreview } from './transaction-preview';
+import { PrototypeSwitcher } from '@/components/prototype-switcher';
+import {
+  DRAWER_VARIANTS,
+  DrawerLayout,
+  InlineDetail,
+  loadDrawer,
+  readDrawerVariant,
+} from './prototype-drawer';
 import { TransactionToolbar } from './transaction-toolbar';
 import { pageNumbers } from './toolbar';
 import { GHOST_BUTTON_CLASS, PAGE_TITLE_CLASS } from '@/components/surface';
@@ -51,7 +59,8 @@ async function loadPage(
  */
 export default async function TransactionsPage({ searchParams }: TransactionsPageProps) {
   const fmt = await getFormatter();
-  const search = readTransactionSearch(await searchParams, fmt.settings.numberFormat);
+  const rawSearchParams = await searchParams;
+  const search = readTransactionSearch(rawSearchParams, fmt.settings.numberFormat);
   const ctx = await getServiceContext();
   const [{ page, error: queryError }, accounts, groups, payees, tags] = await Promise.all([
     loadPage(search.query),
@@ -62,6 +71,23 @@ export default async function TransactionsPage({ searchParams }: TransactionsPag
   ]);
   const error = search.error ?? queryError;
   const selected = page && pickSelected(page.transactions, search.selected);
+  // PROTOTYPE: `?open=1` opens the selected row in a drawer (prototype-drawer.tsx).
+  const variant = readDrawerVariant(rawSearchParams.variant);
+  const drawer =
+    page && selected && rawSearchParams.open === '1'
+      ? await loadDrawer({
+          ctx,
+          variant,
+          id: selected.id,
+          rows: page.transactions,
+          values: search.values,
+          page: page.page,
+          groups,
+          payees,
+          tags,
+          fmt,
+        })
+      : null;
 
   return (
     <section className="flex flex-col gap-6">
@@ -71,43 +97,58 @@ export default async function TransactionsPage({ searchParams }: TransactionsPag
         lists={{ accounts, groups, payees, tags }}
         fmt={fmt}
       />
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="flex min-w-0 flex-col gap-3">
-          {error && <FieldError message={error} />}
-          {page &&
-            search.query &&
-            (page.transactions.length === 0 ? (
-              <p className="text-sm text-muted">No Transactions match.</p>
-            ) : (
-              <>
-                <p className="text-sm text-ink-soft">
-                  {page.total} Transaction{page.total === 1 ? '' : 's'}
-                </p>
-                <TransactionList
-                  // A new page or filter mounts a new list, so the selection clears.
-                  key={transactionsHref(search.values, page.page)}
-                  transactions={page.transactions}
-                  values={search.values}
-                  page={page.page}
-                  total={page.total}
-                  filter={bulkFilterOf(search.query)}
-                  selectedId={selected?.id ?? null}
-                  lists={{ groups, payeeNames: payees.map((payee) => payee.name), tags }}
-                >
-                  <Pagination values={search.values} page={page} />
-                </TransactionList>
-              </>
-            ))}
-        </div>
-
-        {selected && (
-          <TransactionPreview
-            fmt={fmt}
-            transaction={selected}
-            detailHref={transactionDetailHref(selected.id, search.values)}
-          />
-        )}
-      </div>
+      <DrawerLayout
+        variant={variant}
+        drawer={drawer}
+        list={
+          <div className="flex min-w-0 flex-col gap-3">
+            {error && <FieldError message={error} />}
+            {page &&
+              search.query &&
+              (page.transactions.length === 0 ? (
+                <p className="text-sm text-muted">No Transactions match.</p>
+              ) : (
+                <>
+                  <p className="text-sm text-ink-soft">
+                    {page.total} Transaction{page.total === 1 ? '' : 's'}
+                  </p>
+                  <TransactionList
+                    // A new page or filter mounts a new list, so the selection clears.
+                    key={transactionsHref(search.values, page.page)}
+                    transactions={page.transactions}
+                    values={search.values}
+                    page={page.page}
+                    total={page.total}
+                    filter={bulkFilterOf(search.query)}
+                    selectedId={selected?.id ?? null}
+                    lists={{ groups, payeeNames: payees.map((payee) => payee.name), tags }}
+                    drawer={{
+                      variant,
+                      openId: drawer?.transaction.id ?? null,
+                      inline: drawer && variant === 'C' ? <InlineDetail drawer={drawer} /> : null,
+                    }}
+                  >
+                    <Pagination values={search.values} page={page} />
+                  </TransactionList>
+                </>
+              ))}
+          </div>
+        }
+        preview={
+          selected && (
+            <TransactionPreview
+              fmt={fmt}
+              transaction={selected}
+              detailHref={transactionDetailHref(selected.id, search.values)}
+            />
+          )
+        }
+      />
+      <PrototypeSwitcher
+        variants={DRAWER_VARIANTS}
+        current={variant}
+        storageKey="prototype:transaction-drawer"
+      />
     </section>
   );
 }
