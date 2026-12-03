@@ -173,6 +173,87 @@ test('shows each Payee’s total over the last 12 months, and its Transaction co
   await expect(pane.getByText('3 Transactions in 12 months')).toBeVisible();
 });
 
+test('orders the Payees by largest 12-month spend, keeping the order through filter and selection', async ({
+  page,
+}) => {
+  const suffix = Date.now().toString(36);
+  const names = {
+    small: `Aaa small ${suffix}`,
+    large: `Zzz large ${suffix}`,
+    earner: `Bbb employer ${suffix}`,
+  };
+  const today = swissToday();
+  await withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Spend bank ${suffix}` });
+    const account = await createAccount(ctx, {
+      bankId: bank.id,
+      kind: 'current',
+      importFormat: null,
+      name: `Spend account ${suffix}`,
+      currency: 'CHF',
+      openingBalanceMinor: 0,
+      openingDate: '2021-01-01',
+    });
+    for (const [name, amountMinor] of [
+      [names.small, -1000],
+      [names.large, -90000],
+      [names.earner, 500000],
+    ] as const) {
+      const payee = await createPayee(ctx, name);
+      const transaction = await createManualTransaction(ctx, {
+        accountId: account.id,
+        bookingDate: addDays(today, -10),
+        amountMinor,
+        description: `${name} charge`,
+      });
+      await editClassification(ctx, transaction.id, { payeeId: payee.id });
+    }
+  });
+
+  await page.goto(`/payees?q=${suffix}`);
+  const list = page.getByRole('navigation', { name: 'Payees' });
+  const rows = list.getByRole('listitem');
+  // A-Z by default, under initial headings.
+  await expect(rows).toHaveText([
+    new RegExp(names.small),
+    new RegExp(names.earner),
+    new RegExp(names.large),
+  ]);
+
+  await list.getByRole('link', { name: 'Largest 12-month spend' }).click();
+  await expect(page).toHaveURL(/sort=spend/);
+  await expect(page).toHaveURL(/q=/);
+  // The largest spender first, then the smaller one, then the earner; no initial headings.
+  await expect(rows).toHaveText([
+    new RegExp(names.large),
+    new RegExp(names.small),
+    new RegExp(names.earner),
+  ]);
+  await expect(list.getByRole('heading')).toHaveCount(0);
+
+  // Selecting a Payee keeps the order and the filter.
+  await list.getByRole('link', { name: new RegExp(names.small) }).click();
+  await expect(page).toHaveURL(/payee=.*sort=spend/);
+  await expect(page).toHaveURL(/q=/);
+
+  // Clearing the filter keeps the order and the Payee.
+  await list.getByRole('link', { name: 'Clear' }).click();
+  await expect(page).not.toHaveURL(/q=/);
+  await expect(page).toHaveURL(/payee=.*sort=spend/);
+
+  // Filtering keeps the order.
+  await list.getByLabel('Filter Payees').fill(suffix);
+  await list.getByLabel('Filter Payees').press('Enter');
+  await expect(page).toHaveURL(/q=/);
+  await expect(page).toHaveURL(/sort=spend/);
+  await expect(rows.first()).toHaveText(new RegExp(names.large));
+
+  // Back to A-Z.
+  await list.getByRole('link', { name: 'A–Z' }).click();
+  await expect(page).not.toHaveURL(/sort=/);
+  await expect(rows.first()).toHaveText(new RegExp(names.small));
+});
+
 test('shows a Payee’s logo from its website, and its initials without one', async ({ page }) => {
   const name = `Streamflix ${Date.now().toString(36)}`;
   // The favicon service is stubbed, so the test never depends on Google being reachable.
