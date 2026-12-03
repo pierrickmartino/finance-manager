@@ -5,6 +5,7 @@ import {
   type CellRef,
 } from '@/server/services/reporting/cell-ref';
 import {
+  type MoneyDirection,
   type ReportFilters,
   type ReportQuery,
   type ReportQueryInput,
@@ -17,7 +18,8 @@ import {
  *
  * `range=fixed&from&to` | `range=last&count&unit[&current=1]` | `range=yearToDate[&current=1]`,
  * `rows`, `columns` (empty = none), `measure`, `per`, `capital=1`, and repeated filter
- * parameters `account`, `group`, `category`, `payee`, `tag`, `type`, `currency`. A balances
+ * parameters `account`, `group`, `category`, `payee`, `tag`, `type`, `currency`, with
+ * `unclassified=1` for what is still Unclassified and `direction=in|out`. A balances
  * query reads only `account`, `bank` and `kind` (account kind).
  */
 
@@ -89,11 +91,20 @@ function readFilters(
   return filters as ReportFilters;
 }
 
+/** The report filters that take one value: Unclassified, and money in or out. */
+function readSingleFilters(params: UrlParams): Pick<ReportFilters, 'unclassified' | 'direction'> {
+  const direction = first(params.direction);
+  return {
+    ...(first(params.unclassified) === '1' ? { unclassified: true } : {}),
+    ...(direction ? { direction: direction as MoneyDirection } : {}),
+  };
+}
+
 /** Reads a report query from URL parameters; with no `range`, the default query. */
 export function queryFromParams(params: UrlParams): ReportQueryInput {
   if (!first(params.range)) return DEFAULT_REPORT_QUERY;
   return {
-    filters: readFilters(params, FILTER_PARAMS),
+    filters: { ...readFilters(params, FILTER_PARAMS), ...readSingleFilters(params) },
     dateRange: readRange(params),
     rows: (first(params.rows) || null) as ReportQuery['rows'],
     columns: (first(params.columns) || null) as ReportQuery['columns'],
@@ -130,6 +141,8 @@ export function queryToParams(query: ReportQueryInput): URLSearchParams {
   for (const [param, field] of FILTER_PARAMS) {
     for (const value of query.filters?.[field] ?? []) params.append(param, value);
   }
+  if (query.filters?.unclassified) params.set('unclassified', '1');
+  if (query.filters?.direction) params.set('direction', query.filters.direction);
   return params;
 }
 

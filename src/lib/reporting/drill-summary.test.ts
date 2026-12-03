@@ -138,6 +138,28 @@ describe('drillFilterLine', () => {
     ]);
   });
 
+  it('names Unclassified among the Category group types, and money in or out', () => {
+    const beside = query({
+      filters: { categoryGroupTypes: ['expense'], unclassified: true, direction: 'out' },
+    });
+    const alone = query({ filters: { unclassified: true, direction: 'in' } });
+
+    expect(drillFilterLine(beside, CHOICES, 'Q1 2025')).toEqual([
+      'Q1 2025',
+      'Category group types: Expense, Unclassified',
+      'Money out',
+      'Capital left out',
+      'Transfers left out',
+    ]);
+    expect(drillFilterLine(alone, CHOICES, 'Q1 2025')).toEqual([
+      'Q1 2025',
+      'Category group types: Unclassified',
+      'Money in',
+      'Capital left out',
+      'Transfers left out',
+    ]);
+  });
+
   it('keeps Capital in when the query asks for it, directly or by its type', () => {
     const withCapital = drillFilterLine(query({ includeCapital: true }), CHOICES, 'Q1 2025');
     const byType = drillFilterLine(

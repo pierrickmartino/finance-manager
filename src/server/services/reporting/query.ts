@@ -107,6 +107,10 @@ export const dateRangeInput = z.discriminatedUnion(
 );
 export type DateRange = z.output<typeof dateRangeInput>;
 
+/** Money in (a positive amount) or money out (a negative one). */
+export const MONEY_DIRECTIONS = ['in', 'out'] as const;
+export type MoneyDirection = (typeof MONEY_DIRECTIONS)[number];
+
 const filtersInput = z
   .object({
     accountIds: ids('Account'),
@@ -120,6 +124,16 @@ const filtersInput = z
       }),
     ),
     currencies: z.array(z.string().regex(/^[A-Z]{3}$/, 'Currency must be an ISO code')).max(50),
+    /**
+     * Selects what is still Unclassified (GLOSSARY): the amounts with neither a Category nor a
+     * Transfer, alongside `categoryGroupTypes`. Alone, a report keeps only those.
+     */
+    unclassified: z.boolean(),
+    /**
+     * Keeps only money in (positive) or money out (negative), by each reported amount's own
+     * sign: a Split line's, not its Transaction's.
+     */
+    direction: z.enum(MONEY_DIRECTIONS, { error: 'Direction must be in or out' }),
   })
   .partial();
 export type ReportFilters = z.output<typeof filtersInput>;
