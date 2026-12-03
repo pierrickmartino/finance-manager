@@ -7,6 +7,8 @@ import {
   HEAT_HUE,
   HEAT_LEVELS,
   HEAT_PARTIAL_OUTLINE,
+  UNCLASSIFIED_HUE,
+  UNCLASSIFIED_LEVELS,
   type Heatmap,
   type HeatText,
   type AveragedHeatmapRow,
@@ -15,6 +17,8 @@ import {
   type HeatmapRow,
   type TreeHeatmap,
   type TreeHeatmapGroup,
+  type TreeHeatmapRow,
+  type TreeHeatmapUnclassified,
 } from '@/lib/reporting/heatmap';
 
 /**
@@ -23,7 +27,8 @@ import {
  * Categories per interval) are drawn as one: a heading per type, each group a band of plain
  * subtotals, its Categories indented beneath it and shaded within their type. On Categories
  * per interval's page the tree adds an Average column beside Total, and its head row and first
- * column stay in view while the table scrolls (`isSticky`).
+ * column stay in view while the table scrolls (`isSticky`). What is still Unclassified follows,
+ * set apart, its rows shaded in six steps of `UNCLASSIFIED_HUE` instead.
  */
 
 interface Text {
@@ -42,10 +47,20 @@ function useText(isSigned: boolean): Text {
   };
 }
 
-/** `HEAT_HUE` as a CSS variable, for the inline shades. */
-const HUE_VAR = `var(--color-${HEAT_HUE})`;
+/** A scale of shades: the token they are mixed from into `surface`, and its steps. */
+interface HeatScaleSpec {
+  hue: typeof HEAT_HUE | typeof UNCLASSIFIED_HUE;
+  levels: readonly { mix: number; text: HeatText }[];
+}
 
-const shade = (mix: number) => `color-mix(in srgb, ${HUE_VAR} ${mix}%, var(--color-surface))`;
+/** The Categories' scale, of the ramp. */
+const CATEGORY_SCALE: HeatScaleSpec = { hue: HEAT_HUE, levels: HEAT_LEVELS };
+
+/** Unclassified's scale, of `warning`: attention, never a Category's ramp. */
+const UNCLASSIFIED_SCALE: HeatScaleSpec = { hue: UNCLASSIFIED_HUE, levels: UNCLASSIFIED_LEVELS };
+
+const shade = (scale: HeatScaleSpec, mix: number) =>
+  `color-mix(in srgb, var(--color-${scale.hue}) ${mix}%, var(--color-surface))`;
 
 /** A level's number: light on the quiet shades, navy on the brightest (HEAT_LEVELS). */
 const TEXT_CLASS: Record<HeatText, string> = { ink: 'text-ink', paper: 'text-paper' };
@@ -127,12 +142,14 @@ interface CellProps {
   /** The row's whole label, for the cell's accessible name. */
   label: string;
   text: Text;
+  /** The scale the cell's level steps through: the Categories' by default. */
+  scale?: HeatScaleSpec;
 }
 
 /** One shaded cell, a link to its Transactions; an empty, quiet one where nothing falls. */
-function HeatCell({ cell, column, label, text }: CellProps) {
+function HeatCell({ cell, column, label, text, scale = CATEGORY_SCALE }: CellProps) {
   if (!cell) return <td className="rounded-md bg-sunken/60" />;
-  const level = HEAT_LEVELS[cell.level]!;
+  const level = scale.levels[cell.level]!;
   return (
     <td className="p-0">
       <Link
@@ -140,7 +157,7 @@ function HeatCell({ cell, column, label, text }: CellProps) {
         aria-label={`${label}, ${column.fullLabel}: ${text.full(cell.value)}`}
         title={text.full(cell.value)}
         className={`block min-w-12 rounded-md px-1 py-2 text-center tabular-nums hover:ring-2 hover:ring-accent ${TEXT_CLASS[level.text]} ${column.isPartial ? PARTIAL_OUTLINE : ''}`}
-        style={{ backgroundColor: shade(level.mix) }}
+        style={{ backgroundColor: shade(scale, level.mix) }}
       >
         {text.compact(cell.value)}
       </Link>
@@ -193,14 +210,14 @@ function RowAverage({
   );
 }
 
-function HeatScale() {
+function HeatScale({ scale = CATEGORY_SCALE }: { scale?: HeatScaleSpec }) {
   return (
     <span className="flex gap-0.5" aria-hidden>
-      {HEAT_LEVELS.map((level) => (
+      {scale.levels.map((level) => (
         <span
           key={level.mix}
           className="h-2 w-3 rounded-sm"
-          style={{ backgroundColor: shade(level.mix) }}
+          style={{ backgroundColor: shade(scale, level.mix) }}
         />
       ))}
     </span>
@@ -272,26 +289,7 @@ export function TreeHeatmapGrid({ map, isSticky }: { map: TreeHeatmap; isSticky:
         />
         {map.sections.map((section) => (
           <tbody key={section.label}>
-            <tr>
-              <th
-                scope="rowgroup"
-                colSpan={span}
-                className="border-b border-rule pt-4 pb-1 text-left font-medium text-muted"
-              >
-                {/* Held at the left as the Intervals scroll, as the first column is. */}
-                <span className={isSticky ? 'sticky left-1' : ''}>
-                  {section.label}
-                  {section.total !== null && (
-                    <span className="ml-2 tabular-nums">{text.full(section.total)}</span>
-                  )}
-                  {section.average !== null && (
-                    <span className="ml-2 tabular-nums">
-                      · {text.full(section.average)} on average
-                    </span>
-                  )}
-                </span>
-              </th>
-            </tr>
+            <SectionHeading section={section} span={span} isSticky={isSticky} text={text} />
             {section.groups.map((group) => (
               <GroupRows
                 key={group.subtotal.key}
@@ -305,6 +303,17 @@ export function TreeHeatmapGrid({ map, isSticky }: { map: TreeHeatmap; isSticky:
             ))}
           </tbody>
         ))}
+        {map.unclassified && (
+          <UnclassifiedRows
+            section={map.unclassified}
+            columns={map.columns}
+            span={span}
+            hasTotal={map.hasTotal}
+            hasAverage={map.hasAverage}
+            isSticky={isSticky}
+            text={text}
+          />
+        )}
       </table>
       {/* Held at the left as the table scrolls sideways, so the key stays readable. */}
       <figcaption
@@ -315,7 +324,16 @@ export function TreeHeatmapGrid({ map, isSticky }: { map: TreeHeatmap; isSticky:
         <span className="ml-2">
           <HeatScale />
         </span>
-        Category: brighter is larger within its type{partialNote(map.columns)}
+        Category: brighter is larger within its type
+        {map.unclassified && (
+          <>
+            <span className="ml-2">
+              <HeatScale scale={UNCLASSIFIED_SCALE} />
+            </span>
+            Unclassified: brighter is larger
+          </>
+        )}
+        {partialNote(map.columns)}
       </figcaption>
     </figure>
   );
@@ -336,8 +354,7 @@ interface GroupRowsProps {
  */
 function GroupRows({ group, columns, hasTotal, hasAverage, isSticky, text }: GroupRowsProps) {
   const { subtotal, children } = group;
-  // Narrower on a phone, so the Intervals keep most of the screen beside it.
-  const first = isSticky ? `${STICKY_FIRST_CLASS} max-w-32 sm:max-w-48` : 'max-w-48';
+  const first = firstColumnClass(isSticky);
   return (
     <>
       <tr className="bg-sunken">
@@ -386,38 +403,136 @@ function GroupRows({ group, columns, hasTotal, hasAverage, isSticky, text }: Gro
         )}
       </tr>
       {children.map((child, i) => (
-        <tr key={child.key}>
-          <th
-            scope="row"
-            title={child.label}
-            className={`${first} text-left font-normal ${isSticky ? 'bg-surface' : ''}`}
-          >
-            <span className="flex items-stretch">
-              <span
-                aria-hidden
-                className={`ml-3 w-3 shrink-0 border-l border-rule-strong ${i === children.length - 1 ? 'h-1/2 self-start' : ''}`}
-              >
-                <span className="mt-[0.9rem] block border-t border-rule-strong" />
-              </span>
-              <span className="truncate py-1.5 pl-1 text-ink-soft">
-                <span className="sr-only">{subtotal.label} › </span>
-                {child.name}
-              </span>
-            </span>
-          </th>
-          {child.cells.map((cell, c) => (
-            <HeatCell
-              key={columns[c]!.fullLabel}
-              cell={cell}
-              column={columns[c]!}
-              label={child.label}
-              text={text}
-            />
-          ))}
-          {hasTotal && <RowTotal row={child} text={text} className="text-ink-soft" />}
-          {hasAverage && <RowAverage row={child} text={text} className="text-ink-soft" />}
-        </tr>
+        <ChildRow
+          key={child.key}
+          row={child}
+          parent={subtotal.label}
+          isLast={i === children.length - 1}
+          scale={CATEGORY_SCALE}
+          columns={columns}
+          hasTotal={hasTotal}
+          hasAverage={hasAverage}
+          isSticky={isSticky}
+          text={text}
+        />
       ))}
     </>
+  );
+}
+
+/** The first column's width: narrower on a phone, so the Intervals keep most of the screen. */
+const firstColumnClass = (isSticky: boolean) =>
+  isSticky ? `${STICKY_FIRST_CLASS} max-w-32 sm:max-w-48` : 'max-w-48';
+
+interface RowColumnsProps {
+  columns: HeatmapColumn[];
+  hasTotal: boolean;
+  hasAverage: boolean;
+  isSticky: boolean;
+  text: Text;
+}
+
+interface ChildRowProps extends RowColumnsProps {
+  row: TreeHeatmapRow;
+  /** What it falls under, said before its own name for assistive technology. */
+  parent: string;
+  isLast: boolean;
+  scale: HeatScaleSpec;
+}
+
+/** A row on a tree line under what it falls under, shaded on `scale`, named in full. */
+function ChildRow({ row, parent, isLast, scale, columns, ...rest }: ChildRowProps) {
+  const { hasTotal, hasAverage, isSticky, text } = rest;
+  return (
+    <tr>
+      <th
+        scope="row"
+        title={row.label}
+        className={`${firstColumnClass(isSticky)} text-left font-normal ${isSticky ? 'bg-surface' : ''}`}
+      >
+        <span className="flex items-stretch">
+          <span
+            aria-hidden
+            className={`ml-3 w-3 shrink-0 border-l border-rule-strong ${isLast ? 'h-1/2 self-start' : ''}`}
+          >
+            <span className="mt-[0.9rem] block border-t border-rule-strong" />
+          </span>
+          <span className="truncate py-1.5 pl-1 text-ink-soft">
+            <span className="sr-only">{parent} › </span>
+            {row.name}
+          </span>
+        </span>
+      </th>
+      {row.cells.map((cell, c) => (
+        <HeatCell
+          key={columns[c]!.fullLabel}
+          cell={cell}
+          column={columns[c]!}
+          label={row.label}
+          text={text}
+          scale={scale}
+        />
+      ))}
+      {hasTotal && <RowTotal row={row} text={text} className="text-ink-soft" />}
+      {hasAverage && <RowAverage row={row} text={text} className="text-ink-soft" />}
+    </tr>
+  );
+}
+
+interface SectionHeadingProps {
+  section: { label: string; total: number | null; average: number | null };
+  span: number;
+  isSticky: boolean;
+  text: Text;
+}
+
+/** A section's quiet heading across the table: its name, its total and its average. */
+function SectionHeading({ section, span, isSticky, text }: SectionHeadingProps) {
+  return (
+    <tr>
+      <th
+        scope="rowgroup"
+        colSpan={span}
+        className="border-b border-rule pt-4 pb-1 text-left font-medium text-muted"
+      >
+        {/* Held at the left as the Intervals scroll, as the first column is. */}
+        <span className={isSticky ? 'sticky left-1' : ''}>
+          {section.label}
+          {section.total !== null && (
+            <span className="ml-2 tabular-nums">{text.full(section.total)}</span>
+          )}
+          {section.average !== null && (
+            <span className="ml-2 tabular-nums">· {text.full(section.average)} on average</span>
+          )}
+        </span>
+      </th>
+    </tr>
+  );
+}
+
+interface UnclassifiedRowsProps extends RowColumnsProps {
+  section: TreeHeatmapUnclassified;
+  span: number;
+}
+
+/**
+ * What is still Unclassified, last and set apart: its heading, then money in and money out on
+ * a tree line under it, shaded on the warning scale against their own largest cell.
+ */
+function UnclassifiedRows({ section, span, ...rest }: UnclassifiedRowsProps) {
+  return (
+    <tbody>
+      <SectionHeading section={section} span={span} isSticky={rest.isSticky} text={rest.text} />
+      {section.rows.map((row, i) => (
+        <ChildRow
+          key={row.key}
+          row={row}
+          parent={section.label}
+          isLast={i === section.rows.length - 1}
+          scale={UNCLASSIFIED_SCALE}
+          {...rest}
+        />
+      ))}
+    </tbody>
   );
 }
