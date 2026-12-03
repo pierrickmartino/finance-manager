@@ -67,10 +67,10 @@ describe('payeeMonthBars', () => {
       month('2026-01', -100, { label: 'Jan 2026' }),
       month('2026-02', -100, { label: 'Feb 2026', isPartial: true, isToDate: true }),
     ]);
-    expect(bars.map(({ name, isSetApart }) => ({ name, isSetApart }))).toEqual([
-      { name: 'Dec 2025 (partial)', isSetApart: true },
-      { name: 'Jan 2026', isSetApart: false },
-      { name: 'Feb 2026 to date', isSetApart: true },
+    expect(bars.map(({ name, isPartial }) => ({ name, isPartial }))).toEqual([
+      { name: 'Dec 2025 (partial)', isPartial: true },
+      { name: 'Jan 2026', isPartial: false },
+      { name: 'Feb 2026 to date', isPartial: true },
     ]);
   });
 

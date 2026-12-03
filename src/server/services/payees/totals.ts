@@ -45,7 +45,7 @@ const WINDOW = presetPeriod('rolling-12-months');
 
 /**
  * Every Payee's total on `today` (a Swiss calendar day), in no particular order: a Payee with
- * nothing in the window comes back with a null total, empty months and no Transactions.
+ * nothing in the window comes back with a null total, every month at 0 and no Transactions.
  */
 export async function listPayeeTotals(ctx: ServiceContext, today: string): Promise<PayeeTotal[]> {
   const reading = readingOf(WINDOW, today);

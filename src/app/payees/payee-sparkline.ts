@@ -1,7 +1,7 @@
 import type { Formatter } from '@/lib/format';
-import { intervalLabel } from '@/lib/reporting/interval-label';
 import { pathThrough } from '@/lib/reporting/smooth-path';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { moneyOutScale, monthName } from './month-scale';
 
 /**
  * A Payee's sparkline (spec #352, ticket #355): its net per month over the Payee total's window,
@@ -41,8 +41,7 @@ const PAD = 10;
  * in at the foot, zero between them (at the foot for a Payee that only costs).
  */
 function spotsOf(values: readonly number[]): Pick<PayeeSparklineShape, 'spots' | 'zeroY'> {
-  const out = Math.max(0, ...values.map((value) => -value));
-  const span = out + Math.max(0, ...values);
+  const { out, span } = moneyOutScale(values);
   const y = (value: number) =>
     span === 0 ? 100 - PAD : PAD + ((out + value) / span) * (100 - 2 * PAD);
   const x = (i: number) => (i * 100) / (values.length - 1);
@@ -82,8 +81,7 @@ export function payeeSparklineText(
   fmt: Formatter,
 ): string {
   const amounts = months.map(
-    (month) =>
-      `${intervalLabel({ ...month, isRunning: month.isToDate })} ${fmt.amount(month.valueMinor, { currency: BASE_CURRENCY })}`,
+    (month) => `${monthName(month)} ${fmt.amount(month.valueMinor, { currency: BASE_CURRENCY })}`,
   );
   return `By month: ${amounts.join(', ')}`;
 }
