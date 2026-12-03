@@ -75,13 +75,21 @@ describe('toDonutSlices', () => {
     );
 
     expect(toDonutSlices(data)).toEqual([
-      { label: 'Groceries', value: 20_000, signedValue: -20_000, href: 'row:Groceries', slot: 0 },
+      {
+        label: 'Groceries',
+        value: 20_000,
+        signedValue: -20_000,
+        href: 'row:Groceries',
+        slot: 0,
+        isUnclassified: false,
+      },
       {
         label: 'Restaurants',
         value: 8_000,
         signedValue: -8_000,
         href: 'row:Restaurants',
         slot: 1,
+        isUnclassified: false,
       },
     ]);
   });
@@ -135,6 +143,95 @@ describe('toDonutSlices', () => {
     expect(cellOf(slices[7]!.href)).toEqual({
       row: { except: ['k1', 'k2', 'k3', 'k5', 'k6', 'k7', 'k8'] },
       page: 1,
+    });
+  });
+
+  describe('with Unclassified set apart', () => {
+    const UNCLASSIFIED = header(null, 'Unclassified');
+
+    it('keeps Unclassified out of "Other", last whatever its size, in one of the 8 places', () => {
+      // Nine Categories and a small Unclassified: six Categories, Other, then Unclassified.
+      const rows = [UNCLASSIFIED, ...Array.from({ length: 9 }, (_, i) => header(`k${i}`, `K${i}`))];
+      const totals = [-1, -5, -50, -60, -70, -2, -80, -90, -100, -110];
+      const data = drillable(
+        source(
+          rows,
+          [TOTAL],
+          totals.map((v) => [v]),
+          totals,
+          [-568],
+          -568,
+        ),
+        'category',
+        null,
+      );
+
+      const slices = toDonutSlices(data, { unclassified: true });
+
+      expect(
+        slices.map(({ label, signedValue, isUnclassified }) => [
+          label,
+          signedValue,
+          isUnclassified,
+        ]),
+      ).toEqual([
+        ['K2', -60, false],
+        ['K3', -70, false],
+        ['K5', -80, false],
+        ['K6', -90, false],
+        ['K7', -100, false],
+        ['K8', -110, false],
+        ['Other', -57, false],
+        ['Unclassified', -1, true],
+      ]);
+      expect(slices[7]).toMatchObject({ href: 'row:Unclassified', slot: 7 });
+      // Other folds every Category but the six shown: never Unclassified.
+      expect(cellOf(slices[6]!.href)).toEqual({
+        row: { except: ['k2', 'k3', 'k5', 'k6', 'k7', 'k8', null] },
+        page: 1,
+      });
+    });
+
+    it('folds nothing while the Categories and Unclassified fit in 8 places', () => {
+      const rows = [UNCLASSIFIED, ...Array.from({ length: 7 }, (_, i) => header(`k${i}`, `K${i}`))];
+      const totals = [-500, -1, -2, -3, -4, -5, -6, -7];
+      const data = source(
+        rows,
+        [TOTAL],
+        totals.map((v) => [v]),
+        totals,
+        [-528],
+        -528,
+      );
+
+      const slices = toDonutSlices(data, { unclassified: true });
+
+      expect(slices.map((slice) => slice.label)).toEqual([
+        'K0',
+        'K1',
+        'K2',
+        'K3',
+        'K4',
+        'K5',
+        'K6',
+        'Unclassified',
+      ]);
+      expect(slices.at(-1)).toMatchObject({ isUnclassified: true, slot: 7 });
+    });
+
+    it('leaves out an Unclassified netting to zero', () => {
+      const data = source(
+        [header('g', 'Groceries'), UNCLASSIFIED],
+        [TOTAL],
+        [[-20_000], [0]],
+        [-20_000, 0],
+        [-20_000],
+        -20_000,
+      );
+
+      expect(toDonutSlices(data, { unclassified: true }).map((slice) => slice.label)).toEqual([
+        'Groceries',
+      ]);
     });
   });
 

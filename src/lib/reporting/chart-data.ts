@@ -112,59 +112,72 @@ export interface DonutSlice {
   signedValue: number;
   href: string | null;
   slot: number;
+  /** What is still Unclassified (GLOSSARY), set apart from the Categories. */
+  isUnclassified: boolean;
+}
+
+export interface DonutOptions {
+  /**
+   * The "none" bucket (key null) is what is still Unclassified: it never folds into "Other",
+   * comes last whatever its size and takes one of the `MAX_SERIES` places.
+   */
+  unclassified?: boolean;
+}
+
+/** The largest parts by magnitude, in their order, and the rest. */
+function largestOf<T extends { signedValue: number }>(parts: T[], count: number): [T[], T[]] {
+  const largest = new Set(
+    [...parts].sort((a, b) => Math.abs(b.signedValue) - Math.abs(a.signedValue)).slice(0, count),
+  );
+  return [parts.filter((part) => largest.has(part)), parts.filter((part) => !largest.has(part))];
 }
 
 /**
  * Donut: the parts of the total along one axis: the rows, or the columns when the report has
- * a single row. Empty and zero parts are left out. Past eight parts, the seven largest stay in
- * their order and the rest fold into "Other".
+ * a single row. Empty and zero parts are left out. Past eight parts, the largest stay in their
+ * order and the rest fold into "Other": seven, or six when Unclassified is set apart, which
+ * comes last, after "Other".
  */
-export function toDonutSlices(data: ChartSource): DonutSlice[] {
+export function toDonutSlices(data: ChartSource, options: DonutOptions = {}): DonutSlice[] {
   const byRows = data.rows.length > 1 || data.columns.length <= 1;
   const headers = byRows ? data.rows : data.columns;
   const totals = byRows ? data.rowTotals : data.columnTotals;
   const hrefs = byRows ? data.hrefs.rowTotals : data.hrefs.columnTotals;
-  const parts = headers
+  const all = headers
     .map((header, index) => ({
       header,
       label: intervalLabel(header),
       signedValue: totals[index] ?? 0,
       href: hrefs[index] ?? null,
+      isUnclassified: options.unclassified === true && header.key === null,
     }))
     .filter((part) => part.signedValue !== 0);
+  const apart = all.filter((part) => part.isUnclassified);
+  const parts = all.filter((part) => !part.isUnclassified);
 
-  let shown = parts;
-  let rest: typeof parts = [];
-  if (parts.length > MAX_SERIES) {
-    const largest = new Set(
-      [...parts]
-        .sort((a, b) => Math.abs(b.signedValue) - Math.abs(a.signedValue))
-        .slice(0, MAX_SERIES - 1),
-    );
-    shown = parts.filter((part) => largest.has(part));
-    rest = parts.filter((part) => !largest.has(part));
-  }
-  const slices: DonutSlice[] = shown.map(({ label, signedValue, href }, slot) => ({
+  const places = MAX_SERIES - apart.length;
+  const [shown, rest] =
+    parts.length > places ? largestOf(parts, places - 1) : [parts, [] as typeof parts];
+  const slice = (
+    { label, signedValue, href, isUnclassified }: Omit<DonutSlice, 'value' | 'slot'>,
+    slot: number,
+  ): DonutSlice => ({
     label,
     value: Math.abs(signedValue),
     signedValue,
     href,
     slot,
-  }));
+    isUnclassified,
+  });
+  const slices = shown.map(slice);
   if (rest.length > 0) {
     const signedValue = rest.reduce((sum, part) => sum + part.signedValue, 0);
-    slices.push({
-      label: OTHER_LABEL,
-      value: Math.abs(signedValue),
-      signedValue,
-      // Every part but the shown ones: the empty and zero parts add nothing to it.
-      href: foldedHref(
-        data,
-        byRows ? 'rows' : 'columns',
-        shown.map((part) => part.header),
-      ),
-      slot: slices.length,
-    });
+    // Every part but the kept ones: the empty and zero parts add nothing to it.
+    const kept = [...shown, ...apart].map((part) => part.header);
+    const href = foldedHref(data, byRows ? 'rows' : 'columns', kept);
+    slices.push(
+      slice({ label: OTHER_LABEL, signedValue, href, isUnclassified: false }, slices.length),
+    );
   }
-  return slices;
+  return [...slices, ...apart.map((part, i) => slice(part, slices.length + i))];
 }
