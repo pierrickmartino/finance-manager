@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { ReportHeader } from '@/server/services/reporting';
 import type { ChartSource, RowTree } from './chart-data';
-import { compactValue, HEAT_LEVELS, heatLevel, toHeatmap, toTreeHeatmap } from './heatmap';
+import {
+  compactValue,
+  HEAT_LEVELS,
+  heatLevel,
+  toHeatmap,
+  toTreeHeatmap,
+  UNCLASSIFIED_LEVELS,
+} from './heatmap';
 
 const header = (label: string, isPartial = false): ReportHeader => ({
   key: label,
@@ -307,6 +314,88 @@ describe('toTreeHeatmap', () => {
     expect(none.sections[0]!.groups[0]!.subtotal.average).toBeNull();
     expect(none.sections[0]!.average).toBeNull();
     expect(late.sections[0]!.groups[0]!.children[0]!.average).toBeNull();
+  });
+});
+
+/**
+ * The tree above plus what is still Unclassified: money in (a refund of 50.00 in October) and
+ * money out (charges of 12.00 in September and 3.00 in November), each a row of its own.
+ */
+const withUnclassified = source(
+  [...grouped.rows.map((row) => row.label), 'Unclassified › Money in', 'Unclassified › Money out'],
+  months,
+  [...grouped.cells, [null, 50_00, null], [-12_00, null, -3_00]],
+);
+const unclassifiedTree: RowTree = {
+  ...tree,
+  unclassified: [
+    { row: 7, label: 'Money in' },
+    { row: 8, label: 'Money out' },
+  ],
+};
+
+describe('toTreeHeatmap with Unclassified', () => {
+  it('sets Unclassified apart after the sections, money in then money out, each named in full', () => {
+    const map = toTreeHeatmap(withUnclassified, unclassifiedTree);
+
+    expect(map.sections.map((section) => section.label)).toEqual(['Income', 'Expense']);
+    expect(map.unclassified!.label).toBe('Unclassified');
+    expect(
+      map.unclassified!.rows.map((row) => [row.label, row.name, row.total, row.totalHref]),
+    ).toEqual([
+      ['Unclassified › Money in', 'Money in', 50_00, 'row:Unclassified › Money in'],
+      ['Unclassified › Money out', 'Money out', -15_00, 'row:Unclassified › Money out'],
+    ]);
+    expect(map.unclassified!.rows[1]!.cells[0]).toMatchObject({
+      value: -12_00,
+      href: 'cell:Unclassified › Money out/Sep 2026',
+    });
+  });
+
+  it('heads Unclassified with the sum of its rows', () => {
+    const map = toTreeHeatmap(withUnclassified, unclassifiedTree);
+
+    expect(map.unclassified!.total).toBe(35_00);
+    expect(map.unclassified!.average).toBeNull();
+  });
+
+  it('shades its rows against their own largest cell, not the Categories', () => {
+    const map = toTreeHeatmap(withUnclassified, unclassifiedTree);
+    const levels = map.unclassified!.rows.map((row) =>
+      row.cells.map((cell) => cell?.level ?? null),
+    );
+
+    // 50.00 is its largest: 12.00 is under a quarter of it, 3.00 a little over a twentieth.
+    expect(levels).toEqual([
+      [null, 5, null],
+      [1, null, 0],
+    ]);
+    // The Categories keep their shades: Unclassified does not change their largest.
+    expect(map.sections[0]!.groups[0]!.children[0]!.cells[0]!.level).toBe(5);
+  });
+
+  it('averages its rows and its heading over the complete columns', () => {
+    const map = toTreeHeatmap(averaged(withUnclassified), unclassifiedTree);
+    const [moneyIn, moneyOut] = map.unclassified!.rows;
+
+    // Sep and Oct are complete: 50.00 and -12.00 over two months.
+    expect(moneyIn).toMatchObject({
+      average: 25_00,
+      averageHref: 'average:Unclassified › Money in',
+    });
+    expect(moneyOut!.average).toBe(-6_00);
+    expect(map.unclassified!.average).toBe(19_00);
+  });
+
+  it('has no Unclassified section when the tree holds none', () => {
+    expect(toTreeHeatmap(grouped, tree).unclassified).toBeNull();
+    expect(toTreeHeatmap(grouped, { ...tree, unclassified: [] }).unclassified).toBeNull();
+  });
+
+  it('has as many warning steps as heat steps, quietest first', () => {
+    expect(UNCLASSIFIED_LEVELS).toHaveLength(HEAT_LEVELS.length);
+    const mixes = UNCLASSIFIED_LEVELS.map((level) => level.mix);
+    expect(mixes).toEqual([...mixes].sort((a, b) => a - b));
   });
 });
 

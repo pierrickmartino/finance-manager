@@ -1,6 +1,6 @@
 import type { Measure, ReportHeader } from '@/server/services/reporting';
 import { divideRounded } from './average';
-import type { ChartSource, RowTree } from './chart-data';
+import type { ChartSource, RowTree, RowTreeChild } from './chart-data';
 import { intervalLabel } from './interval-label';
 
 /**
@@ -30,6 +30,23 @@ export const HEAT_LEVELS: readonly { mix: number; text: HeatText }[] = [
   { mix: 40, text: 'ink' },
   { mix: 56, text: 'ink' },
   { mix: 72, text: 'ink' },
+  { mix: 100, text: 'paper' },
+];
+
+/** The token Unclassified's shades are mixed from: attention, never a Category's ramp. */
+export const UNCLASSIFIED_HUE = 'warning' as const;
+
+/**
+ * Unclassified's shades, quietest first, as HEAT_LEVELS but of `UNCLASSIFIED_HUE`: `ink` on the
+ * first four (≥ 5.9:1), navy `paper` on the last two (≥ 5.8:1). The orange is light, so it
+ * changes text sooner than the ramp. Checked by src/lib/color/design-tokens.test.ts.
+ */
+export const UNCLASSIFIED_LEVELS: readonly { mix: number; text: HeatText }[] = [
+  { mix: 8, text: 'ink' },
+  { mix: 20, text: 'ink' },
+  { mix: 32, text: 'ink' },
+  { mix: 44, text: 'ink' },
+  { mix: 76, text: 'paper' },
   { mix: 100, text: 'paper' },
 ];
 
@@ -156,9 +173,24 @@ export interface TreeHeatmapSection {
   groups: TreeHeatmapGroup[];
 }
 
+/**
+ * What is still Unclassified, set apart after the sections: money in and money out each a row,
+ * its cells' levels indexing UNCLASSIFIED_LEVELS, shaded against its own largest cell.
+ */
+export interface TreeHeatmapUnclassified {
+  label: string;
+  /** The sum of its rows; null when none has a value. */
+  total: number | null;
+  /** Its rows' complete columns averaged; null without an Average column. */
+  average: number | null;
+  rows: TreeHeatmapRow[];
+}
+
 export interface TreeHeatmap {
   columns: HeatmapColumn[];
   sections: TreeHeatmapSection[];
+  /** Null when the tree holds nothing Unclassified. */
+  unclassified: TreeHeatmapUnclassified | null;
   hasTotal: boolean;
   /** An Average column is drawn beside Total: only when the source links one. */
   hasAverage: boolean;
@@ -194,22 +226,47 @@ function averagedRow(data: ChartSource, r: number, largest: number): AveragedHea
   };
 }
 
+/** The sum of some rows' Totals; null when none has one. */
+function totalOf(data: ChartSource, rows: readonly number[]): number | null {
+  const totals = rows
+    .map((r) => data.rowTotals[r] ?? null)
+    .filter((total): total is number => total !== null);
+  return totals.length === 0 ? null : totals.reduce((sum, total) => sum + total, 0);
+}
+
+/** The tree's Unclassified rows as their own section, or null when it holds none. */
+function unclassifiedOf(
+  data: ChartSource,
+  children: readonly RowTreeChild[] = [],
+): TreeHeatmapUnclassified | null {
+  if (children.length === 0) return null;
+  const rows = children.map((child) => child.row);
+  const largest = largestCell(data, rows);
+  return {
+    label: 'Unclassified',
+    total: totalOf(data, rows),
+    average: data.rowAverageHrefs ? averageOf(data, rows, completeColumns(data)) : null,
+    rows: children.map((child) => ({
+      ...averagedRow(data, child.row, largest),
+      name: child.label,
+    })),
+  };
+}
+
 /**
  * A heatmap whose rows form a tree (Categories per interval): the tree's order, not the largest
  * first, each child shaded against the largest child cell of its own section, so Expense is not
- * washed out by Income and no subtotal outweighs the Categories it adds up.
+ * washed out by Income and no subtotal outweighs the Categories it adds up. What is still
+ * Unclassified follows, set apart and shaded against its own largest cell.
  */
 export function toTreeHeatmap(data: ChartSource, tree: RowTree): TreeHeatmap {
   const sections = tree.sections.map((section) => {
     const children = section.groups.flatMap((group) => group.children.map((child) => child.row));
     const largest = largestCell(data, children);
-    const totals = section.groups
-      .map((group) => data.rowTotals[group.row] ?? null)
-      .filter((total): total is number => total !== null);
     const subtotals = section.groups.map((group) => group.row);
     return {
       label: section.label,
-      total: totals.length === 0 ? null : totals.reduce((sum, total) => sum + total, 0),
+      total: totalOf(data, subtotals),
       average: data.rowAverageHrefs ? averageOf(data, subtotals, completeColumns(data)) : null,
       groups: section.groups.map((group) => ({
         subtotal: averagedRow(data, group.row, largest),
@@ -223,6 +280,7 @@ export function toTreeHeatmap(data: ChartSource, tree: RowTree): TreeHeatmap {
   return {
     columns: data.columns.map(column),
     sections,
+    unclassified: unclassifiedOf(data, tree.unclassified),
     hasTotal: data.columns.length > 1,
     hasAverage: data.rowAverageHrefs !== undefined,
     isSigned: isSignedSource(data),

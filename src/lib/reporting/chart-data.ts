@@ -45,6 +45,8 @@ export interface ChartSource {
  */
 export interface RowTree {
   sections: RowTreeSection[];
+  /** What is still Unclassified, set apart after the sections: its rows, each named on its own. */
+  unclassified?: RowTreeChild[];
 }
 
 export interface RowTreeSection {
