@@ -162,7 +162,30 @@ test('shows each Payee’s total over the last 12 months, and its Transaction co
 
   await netflixRow.click();
   const pane = page.getByRole('region', { name: `Payee ${netflix}` });
-  await expect(pane.getByText('3 Transactions in 12 months')).toBeVisible();
+  await expect(pane.getByText('CHF -34.98 · 3 Transactions in 12 months')).toBeVisible();
+
+  // A bar per month of the window, each naming its month and amount; the current one "to date"
+  const chart = pane.getByRole('figure', { name: `${netflix} by month` });
+  await expect(chart.getByRole('link')).toHaveCount(13);
+  const toDate = chart.getByRole('link', { name: /to date: CHF -20\.99$/ });
+  await expect(toDate).toBeVisible();
+
+  // The chart sits between the total line and Recent Transactions
+  const order = await pane.evaluate((section) =>
+    [...section.querySelectorAll('[data-pane-part]')].map((part) =>
+      part.getAttribute('data-pane-part'),
+    ),
+  );
+  expect(order).toEqual(['total', 'chart', 'recent']);
+
+  // A month's bar opens the Transactions list filtered to the Payee and that month
+  await toDate.click();
+  await expect(page).toHaveURL(
+    new RegExp(`/transactions\\?from=${today.slice(0, 8)}01&to=${today}&payeeId=`),
+  );
+  const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('-20.99');
 });
 
 test('shows a Payee’s logo from its website, and its initials without one', async ({ page }) => {

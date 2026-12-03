@@ -1,0 +1,81 @@
+import { describe, expect, test } from 'vitest';
+import type { PayeeTotalMonth } from '@/server/services/payees';
+import { payeeMonthBars, payeeMonthHref } from './month-bars';
+
+function month(key: string, valueMinor: number, extra: Partial<PayeeTotalMonth> = {}) {
+  const [year, m] = key.split('-');
+  return {
+    key,
+    label: `${key} label`,
+    from: `${year}-${m}-01`,
+    to: `${year}-${m}-28`,
+    valueMinor,
+    isPartial: false,
+    isToDate: false,
+    ...extra,
+  } satisfies PayeeTotalMonth;
+}
+
+describe('payeeMonthHref', () => {
+  test('opens the Transactions list filtered to the Payee and the month', () => {
+    expect(payeeMonthHref('p1', month('2026-03', -2099, { to: '2026-03-31' }))).toBe(
+      '/transactions?from=2026-03-01&to=2026-03-31&payeeId=p1',
+    );
+  });
+
+  test('keeps a month clipped to the window to its days in the window', () => {
+    const toDate = month('2026-12', -500, {
+      from: '2026-12-01',
+      to: '2026-12-03',
+      isPartial: true,
+      isToDate: true,
+    });
+    expect(payeeMonthHref('p1', toDate)).toBe(
+      '/transactions?from=2026-12-01&to=2026-12-03&payeeId=p1',
+    );
+  });
+});
+
+describe('payeeMonthBars', () => {
+  test('draws money out above the zero line, scaled to the largest month', () => {
+    const { zeroTop, bars } = payeeMonthBars('p1', [
+      month('2026-01', -1000),
+      month('2026-02', -500),
+    ]);
+    expect(zeroTop).toBe(100);
+    expect(bars.map(({ top, height, isAboveZero }) => ({ top, height, isAboveZero }))).toEqual([
+      { top: 0, height: 100, isAboveZero: true },
+      { top: 50, height: 50, isAboveZero: true },
+    ]);
+  });
+
+  test('draws a month with a positive net below the zero line', () => {
+    const { zeroTop, bars } = payeeMonthBars('p1', [month('2026-01', -750), month('2026-02', 250)]);
+    expect(zeroTop).toBe(75);
+    expect(bars[1]).toMatchObject({ top: 75, height: 25, isAboveZero: false, valueMinor: 250 });
+  });
+
+  test('draws nothing for an empty month, and only a zero line for an all-zero window', () => {
+    const { zeroTop, bars } = payeeMonthBars('p1', [month('2026-01', 0), month('2026-02', 0)]);
+    expect(zeroTop).toBe(100);
+    expect(bars.map((bar) => bar.height)).toEqual([0, 0]);
+  });
+
+  test('sets the "to date" month apart, and names each month with its amount’s month', () => {
+    const { bars } = payeeMonthBars('p1', [
+      month('2025-12', -100, { label: 'Dec 2025', isPartial: true }),
+      month('2026-01', -100, { label: 'Jan 2026' }),
+      month('2026-02', -100, { label: 'Feb 2026', isPartial: true, isToDate: true }),
+    ]);
+    expect(bars.map(({ name, isSetApart }) => ({ name, isSetApart }))).toEqual([
+      { name: 'Dec 2025 (partial)', isSetApart: true },
+      { name: 'Jan 2026', isSetApart: false },
+      { name: 'Feb 2026 to date', isSetApart: true },
+    ]);
+  });
+
+  test('links each bar to its month’s Transactions', () => {
+    const { bars } = payeeMonthBars('p1', [month('2026-01', -100)]);
+    expect(bars[0]!.href).toBe('/transactions?from=2026-01-01&to=2026-01-28&payeeId=p1');
+  });
+});
