@@ -16,6 +16,7 @@ import type {
   IncomeAndExpensePerIntervalCard,
   IncomeVsExpenseCard,
   NetCashFlowCard,
+  ProfitPerIntervalCard,
   SpendingByCategoryCard,
 } from '@/lib/analytics/cards';
 import type { LegacyCard, SharedSections } from './figures';
@@ -77,7 +78,7 @@ export interface AnalyticsSections {
   accountBalances: Promise<LegacyCard>;
   spendingByCategory: Promise<Pinnable<SpendingByCategoryCard>>;
   profitAndLoss: Promise<Pinnable<AnalyticsProfitAndLoss>>;
-  profitPerInterval: Promise<Pinnable<LegacyCard>>;
+  profitPerInterval: Promise<Pinnable<ProfitPerIntervalCard>>;
 }
 
 export interface AnalyticsView {

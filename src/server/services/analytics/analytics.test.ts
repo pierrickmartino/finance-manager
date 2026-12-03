@@ -173,7 +173,7 @@ describe('the reading', () => {
     expect(intervals.slice(1, -1).every((p) => !p.isPartial && !p.isToDate)).toBe(true);
     // Every per-interval card covers the Period at its grain, both ends set apart. Spending by
     // Category is not one: its ring reads the whole Period as one part per Category.
-    const columns = sections.profitPerInterval.data!.columns;
+    const columns = sections.profitPerInterval.heatmap.columns;
     const rows = sections.netCashFlow.periods;
     expect(keys(columns)).toEqual(keys(intervals));
     expect(keys(rows)).toEqual(keys(intervals));
@@ -258,7 +258,7 @@ describe('a Card Period', () => {
     // The others, and the Key figures, read the page's Period.
     const pageIntervals = ['2025-01', '2025-02', '2025-03'];
     expect(keys(sections.netCashFlow.periods)).toEqual(pageIntervals);
-    expect(keys(sections.profitPerInterval.data!.columns)).toEqual(pageIntervals);
+    expect(keys(sections.profitPerInterval.heatmap.columns)).toEqual(pageIntervals);
     expect(netOf(sections.netCashFlow.periods)).toBe(-6_000);
     expect(sections.keyFigures.figures.find((figure) => figure.id === 'expense')).toMatchObject({
       caption: 'Year to date',

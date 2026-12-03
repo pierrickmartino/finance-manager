@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   fixToday,
-  labels,
-  linkedValues,
   loadSection,
   openDrill,
   originOf,
@@ -17,8 +15,7 @@ import { seedEurRates } from '@test/support/fx';
 import { createCategory, createCategoryGroup, type Category } from '../categories';
 import { splitTransaction } from '../transactions';
 import { linkTransfer, splitLineSide, transactionSide } from '../transfers';
-import { readCard } from '@/lib/reporting/card';
-import type { ChartSource } from '@/lib/reporting/chart-data';
+import type { ProfitPerIntervalCard } from '@/lib/analytics/cards';
 
 /**
  * Analytics' Profit per interval table (spec #170, user stories 34-37, 39, 41-44), the former
@@ -77,7 +74,29 @@ async function dataset(): Promise<void> {
   });
 }
 
-const money = String;
+/** The rows in the order the service builds them (the heatmap draws them largest first). */
+const ROW_ORDER = ['income', 'expense', 'capital', 'profit', 'unclassified', 'netCashFlow'];
+
+/**
+ * The card's heatmap as a table: its column keys and partial flags, then its rows in the
+ * service's order with their values (null where no Transaction falls) and totals, and every
+ * figure it draws with the Drill-down that should work it out.
+ */
+function tableOf(card: ProfitPerIntervalCard) {
+  const { columns } = card.heatmap;
+  const rows = ROW_ORDER.flatMap((key) => card.heatmap.rows.filter((row) => row.key === key));
+  return {
+    columns,
+    keys: columns.map((column) => column.key),
+    rows,
+    cells: rows.map((row) => row.cells.map((cell) => cell?.value ?? null)),
+    rowTotals: rows.map((row) => row.total),
+    linked: rows.flatMap((row) => [
+      ...row.cells.flatMap((cell) => (cell ? [{ value: cell.value, href: cell.href }] : [])),
+      { value: row.total, href: row.totalHref },
+    ]),
+  };
+}
 
 describe('Profit per interval', () => {
   it('is a heatmap card: a row per type, then Profit and Net cash flow, per interval and in Total', async () => {
@@ -85,14 +104,13 @@ describe('Profit per interval', () => {
     await dataset();
 
     const card = await loadSection(t.ctx, MONTHLY, 'profitPerInterval');
-    const data = card.data!;
+    const data = tableOf(card);
 
     expect(card.name).toBe('Profit per interval');
     expect(card.isEmpty).toBe(false);
-    expect(readCard(card, money).kind).toBe('grid');
-    expect(labels(data.columns)).toEqual([
-      ...['Mar 2024', 'Apr 2024', 'May 2024', 'Jun 2024', 'Jul 2024', 'Aug 2024', 'Sep 2024'],
-      ...['Oct 2024', 'Nov 2024', 'Dec 2024', 'Jan 2025', 'Feb 2025', 'Mar 2025'],
+    expect(data.keys).toEqual([
+      ...['2024-03', '2024-04', '2024-05', '2024-06', '2024-07', '2024-08', '2024-09'],
+      ...['2024-10', '2024-11', '2024-12', '2025-01', '2025-02', '2025-03'],
     ]);
     // March 2024 is cut short at the Period's start and the current month is still running: both
     // drawn as Analytics draws a partial interval.
@@ -114,7 +132,6 @@ describe('Profit per interval', () => {
     ]);
     // Nothing is Unclassified in the Period: no Unclassified row.
     expect(data.rows.map((row) => row.key)).not.toContain('unclassified');
-    expect(data.total).toBe(945_600);
   });
 
   it('adds an Unclassified row after Profit, and Net cash flow takes it in', async () => {
@@ -143,8 +160,7 @@ describe('Profit per interval', () => {
       sides: [splitLineSide(lines.splitLines[0]!.id), transactionSide(credit!)],
     });
 
-    const card = await loadSection(t.ctx, MONTHLY, 'profitPerInterval');
-    const data = card.data!;
+    const data = tableOf(await loadSection(t.ctx, MONTHLY, 'profitPerInterval'));
 
     const empty = Array<null>(10).fill(null);
     expect(data.rows.map((row, r) => [row.label, data.cells[r], data.rowTotals[r]])).toEqual([
@@ -155,14 +171,13 @@ describe('Profit per interval', () => {
       ['Unclassified', [...empty, -7_000, null, 21_500], 14_500],
       ['Net cash flow', [...empty, 573_600, 60_000, 316_500], 950_100],
     ]);
-    expect(data.total).toBe(950_100);
     // Net cash flow per interval is the Net cash flow section's.
     const flow = await loadSection(t.ctx, MONTHLY, 'netCashFlow');
     expect(data.cells.at(-1)!.map((value) => value ?? 0)).toEqual(
       flow.periods.map((period) => period.value),
     );
     // Its Unclassified and Net cash flow values open the Transactions behind them.
-    for (const { value, href } of linkedValues(data)) {
+    for (const { value, href } of data.linked) {
       expect((await openDrill(t.ctx, href)).value).toBe(value);
     }
   });
@@ -177,7 +192,7 @@ describe('Profit per interval', () => {
       { bookingDate: '2025-01-14', amountMinor: 7_000 },
     ]);
 
-    const data = (await loadSection(t.ctx, MONTHLY, 'profitPerInterval')).data!;
+    const data = tableOf(await loadSection(t.ctx, MONTHLY, 'profitPerInterval'));
 
     const empty = Array<null>(10).fill(null);
     const unclassified = data.rows.findIndex((row) => row.key === 'unclassified');
@@ -200,39 +215,25 @@ describe('Profit per interval', () => {
     const barclays = await seedAccount(t.ctx, 'Barclays', 'GBP');
     await seedClassified(t.ctx, barclays, [{ bookingDate: '2025-02-12', amountMinor: -3_000 }]);
 
-    const data = (await loadSection(t.ctx, MONTHLY, 'profitPerInterval')).data!;
+    const data = tableOf(await loadSection(t.ctx, MONTHLY, 'profitPerInterval'));
 
     expect(data.rows.map((row) => row.key)).toContain('unclassified');
-  });
-
-  it('leads with its largest row, as a heatmap Card does', async () => {
-    fixToday('2025-03-20');
-    await dataset();
-
-    const card = await loadSection(t.ctx, MONTHLY, 'profitPerInterval');
-
-    // Income and Expense net to a total Income isn't a share of: the card names the largest row.
-    expect(readCard(card, money).lead).toMatchObject({
-      headline: 'Income leads',
-      detail: '1500000',
-    });
   });
 
   it('reads the Period by quarter and by year', async () => {
     fixToday('2025-03-20');
     await dataset();
 
-    const quarters = (await loadSection(t.ctx, QUARTERLY, 'profitPerInterval')).data!;
-    const years = (await loadSection(t.ctx, YEARLY, 'profitPerInterval')).data!;
+    const quarters = tableOf(await loadSection(t.ctx, QUARTERLY, 'profitPerInterval'));
+    const years = tableOf(await loadSection(t.ctx, YEARLY, 'profitPerInterval'));
 
-    const expense = (data: ChartSource) => data.rows.findIndex((row) => row.key === 'expense');
-    expect(labels(quarters.columns)).toEqual([
-      ...['Q1 2024', 'Q2 2024', 'Q3 2024', 'Q4 2024', 'Q1 2025'],
-    ]);
+    const expense = (data: ReturnType<typeof tableOf>) =>
+      data.rows.findIndex((row) => row.key === 'expense');
+    expect(quarters.keys).toEqual(['2024-Q1', '2024-Q2', '2024-Q3', '2024-Q4', '2025-Q1']);
     // February 2024 is in both Periods (not in Last 12 months); the current interval is to date.
     expect(quarters.cells[expense(quarters)]).toEqual([-999, null, null, null, -44_400]);
     expect(quarters.rowTotals[expense(quarters)]).toBe(-45_399);
-    expect(labels(years.columns)).toEqual(['2021', '2022', '2023', '2024', '2025']);
+    expect(years.keys).toEqual(['2021', '2022', '2023', '2024', '2025']);
     expect(years.cells[expense(years)]).toEqual([null, null, null, -999, -44_400]);
   });
 
@@ -242,10 +243,7 @@ describe('Profit per interval', () => {
 
     const card = await loadSection(t.ctx, QUARTERLY, 'profitPerInterval');
 
-    const values = linkedValues(card.data!);
-    // 5 rows of 5 quarters, 5 row totals, 5 column totals and the total.
-    expect(values).toHaveLength(5 * 5 + 5 + 5 + 1);
-    for (const { value, href } of values) {
+    for (const { value, href } of tableOf(card).linked) {
       expect(originOf(href)).toEqual({
         kind: 'analytics',
         page: { period: QUARTERLY, cardPeriods: {} },
@@ -260,7 +258,7 @@ describe('Profit per interval', () => {
     const pins = { 'profit-per-interval': 'this-year-and-last-1' } as const;
 
     const card = await loadSection(t.ctx, MONTHLY, 'profitPerInterval', pins);
-    const data = card.data!;
+    const data = tableOf(card);
 
     expect(card.isPinned).toBe(true);
     expect(card.reading).toMatchObject({
@@ -268,17 +266,17 @@ describe('Profit per interval', () => {
       from: '2024-01-01',
       grain: 'quarter',
     });
-    expect(data.columns.map((column) => [column.label, column.isPartial])).toEqual([
-      ['Q1 2024', false],
-      ['Q2 2024', false],
-      ['Q3 2024', false],
-      ['Q4 2024', false],
-      ['Q1 2025', true],
+    expect(data.columns.map((column) => [column.key, column.isPartial])).toEqual([
+      ['2024-Q1', false],
+      ['2024-Q2', false],
+      ['2024-Q3', false],
+      ['2024-Q4', false],
+      ['2025-Q1', true],
     ]);
     const expense = data.rows.findIndex((row) => row.key === 'expense');
     // February 2024's groceries are outside the page's Last 12 months, inside the pin.
     expect(data.cells[expense]).toEqual([-999, null, null, null, -44_400]);
-    for (const { value, href } of linkedValues(data)) {
+    for (const { value, href } of data.linked) {
       expect(originOf(href)).toEqual({
         kind: 'analytics',
         page: { period: MONTHLY, cardPeriods: pins },
@@ -294,13 +292,13 @@ describe('Profit per interval', () => {
     const card = await loadSection(t.ctx, YEARLY, 'profitPerInterval', {
       'profit-per-interval': 'rolling-90-days',
     });
-    const data = card.data!;
+    const data = tableOf(card);
 
-    expect(data.columns.map((column) => [column.label, column.isPartial])).toEqual([
-      ['Dec 2024', true],
-      ['Jan 2025', false],
-      ['Feb 2025', false],
-      ['Mar 2025', true],
+    expect(data.columns.map((column) => [column.key, column.isPartial])).toEqual([
+      ['2024-12', true],
+      ['2025-01', false],
+      ['2025-02', false],
+      ['2025-03', true],
     ]);
     const expense = data.rows.findIndex((row) => row.key === 'expense');
     expect(data.cells[expense]).toEqual([null, -19_400, -20_000, -5_000]);
@@ -316,7 +314,7 @@ describe('Profit per interval', () => {
 
     expect(card.isPinned).toBe(false);
     expect(card.reading).toMatchObject({ period: YEARLY, grain: 'year' });
-    expect(labels(card.data!.columns)).toEqual(['2021', '2022', '2023', '2024', '2025']);
+    expect(tableOf(card).keys).toEqual(['2021', '2022', '2023', '2024', '2025']);
   });
 
   it('pinned, names its own Period in words for its sentence; unpinned, names none', async () => {
@@ -338,6 +336,6 @@ describe('Profit per interval', () => {
     const card = await loadSection(t.ctx, YEARLY, 'profitPerInterval');
 
     expect(card.isEmpty).toBe(true);
-    expect(card.data!.rowTotals.every((total) => total === null)).toBe(true);
+    expect(tableOf(card).rowTotals.every((total) => total === null)).toBe(true);
   });
 });

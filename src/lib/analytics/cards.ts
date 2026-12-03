@@ -1,4 +1,5 @@
 import type { IntervalPair } from '@/lib/reporting/bars-flow';
+import type { Heatmap } from '@/lib/reporting/heatmap';
 import type { FlowPoint } from '@/lib/reporting/line-flow';
 import type { TrendBarPeriod } from '@/lib/reporting/period-values';
 import type { RingSlice } from '@/lib/reporting/ring';
@@ -74,7 +75,20 @@ export interface NetCashFlowCard extends CardBase {
   facts: CardFigure[];
 }
 
+/**
+ * Profit per interval: Income, Expense and Capital per Interval of its Period, then Profit,
+ * Unclassified (when there is any) and Net cash flow, each with its Total, as a heatmap.
+ */
+export interface ProfitPerIntervalCard extends CardBase {
+  id: 'profit-per-interval';
+  heatmap: Heatmap;
+}
+
 export type AnalyticsCard =
-  IncomeVsExpenseCard | IncomeAndExpensePerIntervalCard | SpendingByCategoryCard | NetCashFlowCard;
+  | IncomeVsExpenseCard
+  | IncomeAndExpensePerIntervalCard
+  | SpendingByCategoryCard
+  | NetCashFlowCard
+  | ProfitPerIntervalCard;
 
 export type CardId = AnalyticsCard['id'];

@@ -5,6 +5,7 @@ import { ChartCard } from './card/chart-card';
 import { IncomeAndExpensePerIntervalCard } from './card/income-and-expense-per-interval-card';
 import { IncomeVsExpenseCard } from './card/income-vs-expense-card';
 import { NetCashFlowCard } from './card/net-cash-flow-card';
+import { ProfitPerIntervalCard } from './card/profit-per-interval-card';
 import { SpendingByCategoryCard } from './card/spending-by-category-card';
 import { CardPeriod } from './card-period';
 import { SectionCard, SectionEmpty } from './section';
@@ -123,6 +124,8 @@ function AnalyticsCardBody({
       return <SpendingByCategoryCard card={card} className={className} titleAside={titleAside} />;
     case 'net-cash-flow':
       return <NetCashFlowCard card={card} className={className} titleAside={titleAside} />;
+    case 'profit-per-interval':
+      return <ProfitPerIntervalCard card={card} className={className} titleAside={titleAside} />;
   }
 }
 
