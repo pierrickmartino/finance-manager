@@ -14,7 +14,6 @@ import { FlowAreas, FlowSwatches } from './flow-areas';
 import { HeatmapGrid } from './heatmap-grid';
 import { GroupedBars } from './grouped-bars';
 import { EmptyChart, MonthBars, TickList } from './marks';
-import { NetWorthLine } from './net-worth-mark';
 import { DonutRing } from './ring';
 
 type Money = (minor: number) => string;
@@ -65,8 +64,6 @@ function CardBody({
       return <FlowAreas points={mark.points} hasLegendElsewhere={hasLegendInHeader} />;
     case 'bars':
       return <MonthBars periods={mark.periods} />;
-    case 'netWorthLine':
-      return <NetWorthLine points={mark.points} bands={mark.bands} markers={mark.markers} />;
   }
 }
 

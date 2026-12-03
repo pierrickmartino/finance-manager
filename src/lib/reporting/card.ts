@@ -1,4 +1,4 @@
-import { isTimeAxis, type ReportAxis, type TimeAxis } from '@/server/services/reporting/query';
+import type { ReportAxis, TimeAxis } from '@/server/services/reporting/query';
 import type { ReportHeader, Visualisation, ReportSource } from '@/server/services/reporting';
 import { divideRounded } from './average';
 import {
@@ -25,12 +25,10 @@ import {
   type AreasMark,
   type FlowSlots,
 } from './line-flow';
-import { readNetWorth, type NetWorthLineMark } from './net-worth-card';
 import { trendBarPeriods, type TrendBarPeriod } from './period-values';
 
 export type { IntervalPair } from './bars-flow';
 export type { FlowPoint } from './line-flow';
-export type { LineMarker, NetWorthBand } from './net-worth-card';
 export type { PeriodValue, TrendBarPeriod } from './period-values';
 
 /**
@@ -50,9 +48,9 @@ export interface CardSpec {
 }
 
 /**
- * Of a Card's query, what its card reads: the row axis, and the column axis. A time axis
- * of rows makes the Account balances Net worth over time; columns by Category group type are
- * how a flow's income and expense columns come, which its placeholder hints at.
+ * Of a Card's query, what its card reads: the row axis, and the column axis. Columns by
+ * Category group type are how a flow's income and expense columns come, which its placeholder
+ * hints at.
  */
 export interface CardQuery {
   rows?: ReportAxis | null;
@@ -75,8 +73,7 @@ export type CardSource = Pick<CardSpec, 'source' | 'visualisation' | 'query'> & 
 };
 
 /** How a card shows its Card. */
-export type CardKind =
-  'trend' | 'bars' | 'ranking' | 'share' | 'grid' | 'ring' | 'number' | 'netWorthTrend';
+export type CardKind = 'trend' | 'bars' | 'ranking' | 'share' | 'grid' | 'ring' | 'number';
 
 /**
  * The quiet mark a placeholder draws: a figure, tick rows, a ring, a grid of cells, bars or
@@ -107,8 +104,6 @@ const SIZES = {
   list: { initial: { w: 4, h: 8 }, min: { w: 3, h: 5 } },
   grid: { initial: { w: 8, h: 8 }, min: { w: 4, h: 5 } },
   chart: { initial: { w: 8, h: 6 }, min: { w: 4, h: 4 } },
-  // The chart, then up to six facts: the change, each account kind's share, capital movements.
-  netWorth: { initial: { w: 8, h: 9 }, min: { w: 4, h: 9 } },
 } as const satisfies Record<string, CardSizes>;
 
 /**
@@ -124,17 +119,9 @@ const KINDS: Record<CardKind, { sizes: CardSizes; placeholder: PlaceholderShape 
   grid: { sizes: SIZES.grid, placeholder: 'grid' },
   trend: { sizes: SIZES.chart, placeholder: 'bars' },
   bars: { sizes: SIZES.chart, placeholder: 'bars' },
-  netWorthTrend: { sizes: SIZES.netWorth, placeholder: 'bars' },
 };
 
-/** A report query's row axis when it is a time axis: what makes balances Net worth over time. */
-export function timeAxisOf(query: CardQuery): TimeAxis | null {
-  return isTimeAxis(query.rows) ? query.rows : null;
-}
-
 function kindOf(spec: CardSource): CardKind {
-  // Net worth over time is its own card, whatever the visualisation.
-  if (spec.source === 'account_balances' && timeAxisOf(spec.query)) return 'netWorthTrend';
   if (spec.visualisation === 'number') return 'number';
   if (spec.source === 'account_balances') return 'share';
   if (spec.visualisation === 'table') return 'grid';
@@ -234,8 +221,7 @@ export type CardMark =
   | GroupedBarsMark
   /** A line flow: two overlapping areas, income and expense, whose gap is its Profit. */
   | AreasMark
-  | { type: 'bars'; periods: TrendBarPeriod[] }
-  | NetWorthLineMark;
+  | { type: 'bars'; periods: TrendBarPeriod[] };
 
 /**
  * A card's figure. Each links to its Drill-down (GLOSSARY), whose working gives the same
@@ -736,7 +722,6 @@ function readRows(
   data: ChartSource,
   flowSource: FlowSource | null,
   money: Money,
-  axis: TimeAxis | null,
 ): Pick<CardReading, 'lead' | 'facts' | 'mark'> {
   const silent = { lead: null, facts: [] };
   switch (kind) {
@@ -759,8 +744,6 @@ function readRows(
         ...periodSentences(kind, data, money),
         mark: { type: 'ticks', items: rankingItems(data, money) },
       };
-    case 'netWorthTrend':
-      return readNetWorth(data, axis, money);
     case 'trend':
     case 'bars':
       return flowSource
@@ -793,5 +776,5 @@ export function readCard(spec: CardSpec, money: Money): CardReading {
   if (data.rows.length === 0) {
     return { kind, lead: null, facts: [], mark: emptyMark(spec), flow };
   }
-  return { kind, ...readRows(kind, data, flowSource, money, timeAxisOf(spec.query)), flow };
+  return { kind, ...readRows(kind, data, flowSource, money), flow };
 }

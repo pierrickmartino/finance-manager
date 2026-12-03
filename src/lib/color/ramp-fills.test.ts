@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cssGradient, RAMP_FILLS, TEXT_ON_RAMP_FILLS, type RampFill } from './ramp-fills';
+import { cssGradient, type RampFill } from './ramp-fills';
 
 describe('cssGradient', () => {
   it('writes each stop as its token mixed to its alpha, at its place along the gradient', () => {
@@ -28,31 +28,5 @@ describe('cssGradient', () => {
     expect(cssGradient(fill)).toBe(
       `linear-gradient(${css}, color-mix(in srgb, var(--color-ramp-3) 100%, transparent) 50%)`,
     );
-  });
-});
-
-describe('TEXT_ON_RAMP_FILLS', () => {
-  it('lists the Net worth tile with every text written on it, measured on the fill itself', () => {
-    const tile = TEXT_ON_RAMP_FILLS.find((entry) => entry.fill === RAMP_FILLS.netWorthTile);
-
-    expect(tile?.plate).toBeUndefined();
-    expect(tile?.texts).toEqual(['ink', 'muted', 'positive', 'negative', 'warning']);
-  });
-
-  it("lists the Net worth plot's value label on each band, read against its ink plate", () => {
-    const bands = [RAMP_FILLS.currentBand, RAMP_FILLS.savingsBand, RAMP_FILLS.pillarBand];
-
-    for (const band of bands) {
-      const label = TEXT_ON_RAMP_FILLS.find((entry) => entry.fill === band);
-      expect(label).toMatchObject({ plate: 'ink', texts: ['paper'] });
-    }
-  });
-
-  it('lists only gradients a text sits on: none for the sparkline or the trend bars', () => {
-    const listed = TEXT_ON_RAMP_FILLS.map((entry) => entry.fill);
-
-    expect(listed).not.toContain(RAMP_FILLS.sparkline);
-    expect(listed).not.toContain(RAMP_FILLS.trendBar);
-    expect(listed).toHaveLength(4);
   });
 });

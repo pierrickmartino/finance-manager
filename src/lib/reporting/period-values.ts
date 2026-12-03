@@ -29,11 +29,6 @@ function periodValueOf(data: ChartSource, row: Row, r: number): PeriodValue {
   };
 }
 
-/** Each row's total (a period, for a trend, bars or Net worth Card), with its link. */
-export function periodValues(data: ChartSource): PeriodValue[] {
-  return data.rows.map((row, r) => periodValueOf(data, row, r));
-}
-
 /** Each row's total as a trend bar: its key, and whether it is still running or cut short. */
 export function trendBarPeriods(data: ChartSource): TrendBarPeriod[] {
   return data.rows.map((row, r) => ({
