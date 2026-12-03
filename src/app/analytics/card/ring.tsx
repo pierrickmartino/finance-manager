@@ -14,7 +14,8 @@ import {
 
 /**
  * A Donut Card's mark on its card (docs/design-system.md, "Charts"): a ring of its parts in
- * the ramp (sky blue through violet), the total in the hole, and below or beside it (by the
+ * the ramp (sky blue through violet), what is still Unclassified last in `warning-tint` edged in
+ * `warning`, the total in the hole, and below or beside it (by the
  * Card's width) a list of every part with its amount and share. Pointing at a slice or a row,
  * or focusing a row, shows that part in the hole.
  *
@@ -42,7 +43,20 @@ const FILLS = [
   'fill-ramp-5/60',
 ];
 
-const fill = (slice: RingSlice) => (slice.isOther ? 'fill-rule-strong' : FILLS[slice.tone]);
+function fill(slice: RingSlice): string | undefined {
+  if (slice.isUnclassified) return 'fill-warning-tint';
+  return slice.isOther ? 'fill-rule-strong' : FILLS[slice.tone];
+}
+
+/**
+ * A part's edge: a counter part (a refund among expenses) is outlined in dashed `negative`, an
+ * Unclassified one otherwise edged in solid `warning`; the rest have none.
+ */
+function edge(slice: RingSlice): { className: string; width: number; dashes?: string } {
+  if (slice.isCounter) return { className: 'stroke-negative', width: 1.5, dashes: '3 2' };
+  if (slice.isUnclassified) return { className: 'stroke-warning', width: 1.5 };
+  return { className: '', width: 0 };
+}
 
 function percent(share: number): string {
   const value = share * 100;
@@ -62,14 +76,14 @@ interface SliceMarkProps {
   onPoint: (isPointing: boolean) => void;
 }
 
-/** One slice; a counter part (a refund among expenses) is outlined in dashes. */
+/** One slice, with its edge (see `edge`). */
 function SliceMark({ slice, isDimmed, onPoint }: SliceMarkProps) {
-  const { isCounter } = slice;
+  const stroke = edge(slice);
   const common = {
-    className: `${fill(slice)} transition-opacity ${isCounter ? 'stroke-negative' : ''}`,
+    className: `${fill(slice)} transition-opacity ${stroke.className}`,
     opacity: isDimmed ? 0.25 : 1,
-    strokeWidth: isCounter ? 1.5 : 0,
-    strokeDasharray: isCounter ? '3 2' : undefined,
+    strokeWidth: stroke.width,
+    strokeDasharray: stroke.dashes,
     onMouseEnter: () => onPoint(true),
     onMouseLeave: () => onPoint(false),
   };
@@ -195,7 +209,13 @@ function LegendRow({ slice, money, isActive, isPlain, onFocus }: LegendRowProps)
     >
       {/* An SVG dot, so it takes the slice's own fill class (some are translucent ramp steps). */}
       <svg viewBox="0 0 10 10" className="h-2.5 w-2.5" aria-hidden>
-        <circle cx={5} cy={5} r={5} className={fill(slice)} />
+        <circle
+          cx={5}
+          cy={5}
+          r={slice.isUnclassified ? 4.25 : 5}
+          className={`${fill(slice)} ${slice.isUnclassified ? 'stroke-warning' : ''}`}
+          strokeWidth={slice.isUnclassified ? 1.5 : 0}
+        />
       </svg>
       <span className="truncate">{isPlain ? ownName(slice.label) : slice.label}</span>
       {!isPlain && <span className="text-muted tabular-nums">{money(slice.value)}</span>}

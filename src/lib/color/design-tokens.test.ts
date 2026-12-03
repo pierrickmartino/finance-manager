@@ -135,6 +135,16 @@ describe('the heatmap', () => {
   });
 });
 
+describe("the ring's Unclassified part (warning-tint, edged in warning)", () => {
+  it('its warning edge shows on the card and on its own fill', () => {
+    expectPair('warning', 'surface', AA_NON_TEXT);
+    expectPair('warning', 'warning-tint', AA_NON_TEXT);
+  });
+
+  it('as a counter part, its dashed negative outline shows on its warning fill', () =>
+    expectPair('negative', 'warning-tint', AA_NON_TEXT));
+});
+
 /** A hex colour at `alpha` opacity, as `rgba()`. */
 function withAlpha(hex: string, alpha: number): string {
   const { r, g, b } = parseColor(hex);

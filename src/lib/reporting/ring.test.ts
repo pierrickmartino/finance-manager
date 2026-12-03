@@ -3,7 +3,14 @@ import type { ReportHeader } from '@/server/services/reporting';
 import type { ChartSource } from './chart-data';
 import { RING_TONES, ringArcPath, ringSlices } from './ring';
 
-const header = (label: string): ReportHeader => ({ key: label, label, isPartial: false });
+const UNCLASSIFIED = 'Unclassified';
+
+/** A row by its label; "Unclassified" is the "none" bucket (no Category). */
+const header = (label: string): ReportHeader => ({
+  key: label === UNCLASSIFIED ? null : label,
+  label,
+  isPartial: false,
+});
 
 /** One part per row; the values are the row totals. */
 function parts(entries: [string, number][]): ChartSource {
@@ -115,6 +122,75 @@ describe('ringSlices', () => {
     expect(slices.slice(0, -1).every((slice) => !slice.isOther)).toBe(true);
     expect(slices.slice(0, -1).map((slice) => slice.tone)).toEqual([0, 1, 2, 3, 4, 5, 6]);
     expect(Math.max(...slices.map((slice) => slice.tone))).toBeLessThan(RING_TONES);
+  });
+
+  describe('with Unclassified', () => {
+    it('draws it last, after "Other", whatever its size, its share out of a whole that counts it', () => {
+      const entries: [string, number][] = [
+        ['Unclassified', -280],
+        ...'ABCDEFGHI'.split('').map((label): [string, number] => [label, -80]),
+      ];
+
+      const slices = ringSlices(parts(entries), { unclassified: true });
+
+      expect(
+        slices.map(({ label, share, isOther, isUnclassified }) => [
+          label,
+          share,
+          isOther,
+          isUnclassified,
+        ]),
+      ).toEqual([
+        ['A', 0.08, false, false],
+        ['B', 0.08, false, false],
+        ['C', 0.08, false, false],
+        ['D', 0.08, false, false],
+        ['E', 0.08, false, false],
+        ['F', 0.08, false, false],
+        ['Other', 0.24, true, false],
+        ['Unclassified', 0.28, false, true],
+      ]);
+      expect(slices.at(-1)).toMatchObject({
+        value: -280,
+        href: 'row:Unclassified',
+        isCounter: false,
+      });
+      expect(slices.at(-1)!.end).toBeCloseTo(TURN);
+    });
+
+    it('marks a positive Unclassified among expenses as a counter part', () => {
+      const slices = ringSlices(
+        parts([
+          ['Housing', -600],
+          ['Unclassified', 200],
+        ]),
+        { unclassified: true },
+      );
+
+      expect(
+        slices.map(({ label, share, isCounter, isUnclassified }) => [
+          label,
+          share,
+          isCounter,
+          isUnclassified,
+        ]),
+      ).toEqual([
+        ['Housing', 0.75, false, false],
+        ['Unclassified', 0.25, true, true],
+      ]);
+    });
+
+    it('draws no part for an Unclassified netting to zero', () => {
+      const slices = ringSlices(
+        parts([
+          ['Housing', -600],
+          ['Unclassified', 0],
+        ]),
+        { unclassified: true },
+      );
+
+      expect(slices.map((slice) => slice.label)).toEqual(['Housing']);
+    });
   });
 
   it('is empty when every part is zero', () => {

@@ -1,9 +1,10 @@
-import { OTHER_LABEL, toDonutSlices, type ChartSource } from './chart-data';
+import { OTHER_LABEL, toDonutSlices, type ChartSource, type DonutOptions } from './chart-data';
 
 /**
  * The ring a Donut Card draws (ADR-0009): its parts as slices, largest first and
  * clockwise from the top, each a step of the ramp, `ramp-1` first (sky blue through violet);
- * "Other" comes last in a neutral grey. Sized by magnitude, labelled with the signed value.
+ * "Other" comes after them in a neutral grey, and what is still Unclassified, when the ring sets
+ * it apart, last of all in the warning colour. Sized by magnitude, labelled with the signed value.
  */
 
 /** How many tones the ring draws from the ramp: one per named part (seven plus "Other", see MAX_SERIES). */
@@ -17,9 +18,11 @@ export interface RingSlice {
   share: number;
   href: string | null;
   isOther: boolean;
+  /** What is still Unclassified (GLOSSARY): drawn last, in the warning colour. */
+  isUnclassified: boolean;
   /** Its sign goes against the whole's: a refund among expenses, a fee among income. */
   isCounter: boolean;
-  /** Its place on the ring's tones, 0 (`ramp-1`) for the largest; unused for "Other". */
+  /** Its place on the ring's tones, 0 (`ramp-1`) for the largest; unused for "Other" and Unclassified. */
   tone: number;
   /** Radians, clockwise from the top. */
   start: number;
@@ -30,35 +33,40 @@ const TURN = Math.PI * 2;
 
 const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
 
-/** Each part of the whole, largest first, with its share (parts are sized by magnitude). */
-export function shareParts(
-  data: ChartSource,
-): { label: string; value: number; share: number; href: string | null }[] {
-  const slices = toDonutSlices(data);
+type RingPart = Pick<
+  RingSlice,
+  'label' | 'value' | 'share' | 'href' | 'isOther' | 'isUnclassified'
+>;
+
+/**
+ * Each part of the whole, in its place on the ring: the Categories largest first, then "Other",
+ * then Unclassified; each with its share of every part's magnitude, Unclassified's included.
+ */
+export function shareParts(data: ChartSource, options: DonutOptions = {}): RingPart[] {
+  const slices = toDonutSlices(data, options);
   const whole = sum(slices.map((slice) => slice.value));
+  const place = (slice: (typeof slices)[number]) =>
+    slice.isUnclassified ? 2 : slice.label === OTHER_LABEL ? 1 : 0;
   return [...slices]
-    .sort((a, b) => b.value - a.value)
+    .sort((a, b) => place(a) - place(b) || b.value - a.value)
     .map((slice) => ({
       label: slice.label,
       value: slice.signedValue,
       share: whole === 0 ? 0 : slice.value / whole,
       href: slice.href,
+      isOther: place(slice) === 1,
+      isUnclassified: slice.isUnclassified,
     }));
 }
 
-export function ringSlices(data: ChartSource): RingSlice[] {
-  const all = shareParts(data);
-  const ordered = [
-    ...all.filter((part) => part.label !== OTHER_LABEL),
-    ...all.filter((part) => part.label === OTHER_LABEL),
-  ];
+export function ringSlices(data: ChartSource, options: DonutOptions = {}): RingSlice[] {
+  const ordered = shareParts(data, options);
   const wholeSign = Math.sign(data.total ?? ordered.reduce((sum, part) => sum + part.value, 0));
   const starts = ordered.map((_, i) =>
     ordered.slice(0, i).reduce((angle, part) => angle + part.share * TURN, 0),
   );
   return ordered.map((part, i) => ({
     ...part,
-    isOther: part.label === OTHER_LABEL,
     isCounter: wholeSign !== 0 && Math.sign(part.value) === -wholeSign,
     tone: Math.min(i, RING_TONES - 1),
     start: starts[i]!,
