@@ -5,6 +5,7 @@ import { CHART_TOOLTIP_CLASS, tooltipSideClass } from '@/app/analytics/card/char
 import { shortLabel } from '@/app/analytics/card/marks';
 import { useTapToShow } from '@/app/analytics/card/use-plot-pointer';
 import { useFormatter } from '@/components/formatter-provider';
+import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import type { PayeeTotalMonth } from '@/server/services/payees';
 import { payeeMonthBars, type PayeeMonthBar } from './month-bars';
 
@@ -26,14 +27,16 @@ interface PayeeMonthChartProps {
 /** How many month labels fit under the plot: every other one of a 13-month window. */
 const LABEL_STEP = 2;
 
-export function PayeeMonthChart({ payeeId, payeeName, months }: PayeeMonthChartProps) {
+/** An amount in the Base currency, as every Payee total. */
+function useMoney(): (minor: number) => string {
   const fmt = useFormatter();
-  const money = (minor: number) => fmt.amount(minor, { currency: 'CHF' });
+  return (minor) => fmt.amount(minor, { currency: BASE_CURRENCY });
+}
+
+export function PayeeMonthChart({ payeeId, payeeName, months }: PayeeMonthChartProps) {
+  const money = useMoney();
   const { zeroTop, bars } = payeeMonthBars(payeeId, months);
   const { active, chartProps, itemProps, linkClick } = useTapToShow();
-  const picked = active === null ? undefined : bars[active];
-  // The latest month is drawn last: its labels always show, counting back from it.
-  const isLabelled = (i: number) => (bars.length - 1 - i) % LABEL_STEP === 0;
 
   return (
     <figure aria-label={`${payeeName} by month`} className="px-4 pt-2 pb-3">
@@ -57,28 +60,53 @@ export function PayeeMonthChart({ payeeId, payeeName, months }: PayeeMonthChartP
             </Link>
           ))}
         </div>
-        {picked && active !== null && (
-          <div
-            aria-hidden
-            className={`pointer-events-none ${CHART_TOOLTIP_CLASS} ${tooltipSideClass(((active + 0.5) / bars.length) * 100)}`}
-            style={{ left: `${((active + 0.5) / bars.length) * 100}%` }}
-          >
-            <p className="font-medium whitespace-nowrap text-ink">{picked.name}</p>
-            <p className="mt-0.5 text-ink tabular-nums">{money(picked.valueMinor)}</p>
-          </div>
+        {active !== null && bars[active] && (
+          <MonthPlate bar={bars[active]} index={active} count={bars.length} />
         )}
       </div>
-      <div aria-hidden className="mt-2 flex gap-1 text-xs text-muted">
-        {bars.map((bar, i) => (
-          <span
-            key={bar.key}
-            className={`min-w-0 flex-1 truncate text-center ${isLabelled(i) ? '' : 'invisible'}`}
-          >
-            {shortLabel(months[i]!.label)}
-          </span>
-        ))}
-      </div>
+      <MonthLabels months={months} />
     </figure>
+  );
+}
+
+interface MonthPlateProps {
+  bar: PayeeMonthBar;
+  /** Where the bar sits among `count`, to hang the plate over it. */
+  index: number;
+  count: number;
+}
+
+/** The picked month's name and amount, on the bars' `surface` plate. */
+function MonthPlate({ bar, index, count }: MonthPlateProps) {
+  const money = useMoney();
+  const left = ((index + 0.5) / count) * 100;
+  return (
+    <div
+      aria-hidden
+      className={`pointer-events-none ${CHART_TOOLTIP_CLASS} ${tooltipSideClass(left)}`}
+      style={{ left: `${left}%` }}
+    >
+      <p className="font-medium whitespace-nowrap text-ink">{bar.name}</p>
+      <p className="mt-0.5 text-ink tabular-nums">{money(bar.valueMinor)}</p>
+    </div>
+  );
+}
+
+/** The month labels under the plot, every other one, counting back from the latest. */
+function MonthLabels({ months }: { months: readonly PayeeTotalMonth[] }) {
+  // The latest month is drawn last: its labels always show, counting back from it.
+  const isLabelled = (i: number) => (months.length - 1 - i) % LABEL_STEP === 0;
+  return (
+    <div aria-hidden className="mt-2 flex gap-1 text-xs text-muted">
+      {months.map((month, i) => (
+        <span
+          key={month.key}
+          className={`min-w-0 flex-1 truncate text-center ${isLabelled(i) ? '' : 'invisible'}`}
+        >
+          {shortLabel(month.label)}
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -86,7 +114,7 @@ export function PayeeMonthChart({ payeeId, payeeName, months }: PayeeMonthChartP
  * A partial month's fill: the same neutral ink, hatched, inside an outline of it (the ramp's
  * `bg-hatch` is Analytics' own, and the Payees page stays out of the ramp).
  */
-const SET_APART_STYLE = {
+const PARTIAL_STYLE = {
   backgroundImage:
     'repeating-linear-gradient(135deg, var(--color-ink-soft) 0 3px, transparent 3px 6px)',
 };
@@ -102,14 +130,14 @@ function BarMark({ bar }: { bar: PayeeMonthBar }) {
     : { top: `${bar.top}%` };
   return (
     <span
-      data-partial={bar.isSetApart || undefined}
+      data-partial={bar.isPartial || undefined}
       className={`absolute inset-x-0 group-hover/bar:opacity-80 ${
-        bar.isSetApart ? 'border border-ink-soft' : 'bg-ink-soft'
+        bar.isPartial ? 'border border-ink-soft' : 'bg-ink-soft'
       } ${bar.isAboveZero ? 'rounded-t-sm' : 'rounded-b-sm'}`}
       style={{
         ...anchor,
         height: `max(2px, ${bar.height}%)`,
-        ...(bar.isSetApart ? SET_APART_STYLE : {}),
+        ...(bar.isPartial ? PARTIAL_STYLE : {}),
       }}
     />
   );

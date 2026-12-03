@@ -21,8 +21,10 @@ import {
   renamePayeeAction,
   updatePayeeWebsiteAction,
 } from './actions';
-import { payeeMonthHref } from './month-bars';
+import { LocationFields } from './form-location';
+import { payeeTransactionsHref } from './month-bars';
 import { PayeeMonthChart } from './payee-month-chart';
+import type { PayeeListLocation } from './payee-list';
 import { payeeTotalText } from './view';
 
 interface PayeeDetailProps {
@@ -33,16 +35,25 @@ interface PayeeDetailProps {
   payees: Payee[];
   /** Its latest Transactions, newest first. */
   recent: TransactionListItem[];
+  /** The list's filter and order, which a merge keeps as it opens the Payee merged into. */
+  location: PayeeListLocation;
   fmt: Formatter;
 }
 
 /**
  * The detail pane: one Payee's header and edits, its Payee total and Transactions in the last 12
- * months, a bar per month of them, and its latest Transactions.
+ * months, a bar per month of them, its latest Transactions, and a link to all of them (of all
+ * time, not only the window's).
  */
-export function PayeeDetail({ payee, payeeTotal, payees, recent, fmt }: PayeeDetailProps) {
+export function PayeeDetail({
+  payee,
+  payeeTotal,
+  payees,
+  recent,
+  location,
+  fmt,
+}: PayeeDetailProps) {
   const { id, name, website, transactionCount } = payee;
-  const transactionsHref = `/transactions?payeeId=${id}`;
   return (
     <section aria-label={`Payee ${name}`} className={`${CARD_CLASS} flex min-w-0 flex-col`}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule p-4">
@@ -51,7 +62,7 @@ export function PayeeDetail({ payee, payeeTotal, payees, recent, fmt }: PayeeDet
           <h2 className="truncate font-display text-lg tracking-tight">{name}</h2>
           {transactionCount === 0 && <span className={BADGE_CLASS.warning}>Unused</span>}
         </div>
-        <PayeeMenu payee={payee} payees={payees} />
+        <PayeeMenu payee={payee} payees={payees} location={location} />
       </div>
 
       <TotalLine payeeId={id} payeeTotal={payeeTotal} fmt={fmt} />
@@ -78,9 +89,9 @@ export function PayeeDetail({ payee, payeeTotal, payees, recent, fmt }: PayeeDet
           ))}
         </ul>
       )}
-      {transactionCount > recent.length && (
+      {transactionCount > 0 && (
         <Link
-          href={transactionsHref}
+          href={payeeTransactionsHref(id)}
           className="border-t border-rule px-4 py-3 text-sm font-medium text-ink-soft hover:bg-paper"
         >
           All {transactionCountLabel(transactionCount)} →
@@ -101,10 +112,10 @@ function TotalLine({ payeeId, payeeTotal, fmt }: TotalLineProps) {
   const months = payeeTotal?.months ?? [];
   const first = months[0];
   const last = months.at(-1);
-  const href =
-    first && last
-      ? payeeMonthHref(payeeId, { ...first, to: last.to })
-      : `/transactions?payeeId=${payeeId}`;
+  const href = payeeTransactionsHref(
+    payeeId,
+    first && last ? { from: first.from, to: last.to } : undefined,
+  );
   return (
     <p data-pane-part="total" className="px-4 pt-3 text-sm text-muted">
       <span className="font-medium text-ink tabular-nums">
@@ -143,8 +154,14 @@ function RecentRow({ transaction, fmt }: { transaction: TransactionListItem; fmt
   );
 }
 
+interface PayeeMenuProps {
+  payee: Payee;
+  payees: Payee[];
+  location: PayeeListLocation;
+}
+
 /** Rename, website, merge and delete, behind one menu. */
-function PayeeMenu({ payee, payees }: { payee: Payee; payees: Payee[] }) {
+function PayeeMenu({ payee, payees, location }: PayeeMenuProps) {
   const { id, name, website, transactionCount } = payee;
   const others = payees.filter((other) => other.id !== id);
   return (
@@ -194,6 +211,7 @@ function PayeeMenu({ payee, payees }: { payee: Payee; payees: Payee[] }) {
           label={`Merge ${name}`}
           confirmMessage={`Move every Transaction of "${name}" to the chosen Payee and delete "${name}"?`}
         >
+          <LocationFields query={location.query} sort={location.sort} />
           <select
             name="targetId"
             aria-label={`Merge ${name} into`}

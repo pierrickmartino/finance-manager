@@ -9,6 +9,15 @@ const STROKE = {
   vectorEffect: 'non-scaling-stroke',
 } as const;
 
+/**
+ * The latest point's fill: solid in the line's colour for a complete month; hollow while the
+ * month runs, taking the row's fill (`ink` when selected, `surface`, `sunken` on hover).
+ */
+function lastPointFill(isToDate: boolean, isActive: boolean): string {
+  if (!isToDate) return 'bg-current';
+  return isActive ? 'bg-ink' : 'bg-surface group-hover:bg-sunken';
+}
+
 interface PayeeSparklineMarkProps {
   months: readonly PayeeSparklineMonth[];
   /** The row is selected (an `ink` fill): a hollow point takes the row's fill. */
@@ -17,7 +26,7 @@ interface PayeeSparklineMarkProps {
 
 /**
  * A Payee's sparkline beside its total in the Payees list (ticket #355): its net per month,
- * money out upward, scaled to its own largest month, over a faint zero line. Neutral ink: it
+ * money out upward, scaled to its own largest month, over a faint `rule` zero line. Neutral ink: it
  * takes the row's text colour, never `negative`, so it reads on a selected row too. The month to
  * date is a dashed last segment ending in a hollow point. Hidden from assistive technology: the
  * row is described by its months as text (`payeeSparklineText`).
@@ -41,8 +50,7 @@ export function PayeeSparklineMark({ months, isActive }: PayeeSparklineMarkProps
           x2={100}
           y1={shape.zeroY}
           y2={shape.zeroY}
-          stroke="currentColor"
-          strokeOpacity={0.3}
+          className="stroke-rule"
           strokeWidth={1}
           vectorEffect="non-scaling-stroke"
         />
@@ -50,13 +58,10 @@ export function PayeeSparklineMark({ months, isActive }: PayeeSparklineMarkProps
         {shape.partial && <path d={shape.partial} {...STROKE} strokeDasharray="2 2" />}
       </svg>
       <span
-        className={`absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-current ${
-          shape.last.isToDate
-            ? isActive
-              ? 'bg-ink'
-              : 'bg-surface group-hover:bg-sunken'
-            : 'bg-current'
-        }`}
+        className={`absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-current ${lastPointFill(
+          shape.last.isToDate,
+          isActive,
+        )}`}
         style={{ left: `${shape.last.x}%`, top: `${shape.last.y}%` }}
       />
     </span>

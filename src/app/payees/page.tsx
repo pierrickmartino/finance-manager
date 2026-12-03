@@ -43,6 +43,7 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
     visible,
     typeof params.payee === 'string' ? params.payee : undefined,
   );
+  const location = { payeeId: selected?.id, query, sort };
   const recent = selected
     ? (await listTransactions(ctx, { payeeId: selected.id, pageSize: RECENT_COUNT })).transactions
     : [];
@@ -57,14 +58,7 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
         </p>
       </header>
       <div className="grid items-start gap-6 md:grid-cols-[16rem_1fr] lg:grid-cols-[18rem_1fr]">
-        <PayeeList
-          payees={visible}
-          totals={totals}
-          selectedId={selected?.id}
-          query={query}
-          sort={sort}
-          fmt={fmt}
-        />
+        <PayeeList payees={visible} totals={totals} location={location} fmt={fmt} />
         {selected ? (
           // Keyed by Payee, so opening another one (a merge's target) starts with its menu closed.
           <PayeeDetail
@@ -73,6 +67,7 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
             payeeTotal={totals.get(selected.id)}
             payees={payees}
             recent={recent}
+            location={location}
             fmt={fmt}
           />
         ) : (

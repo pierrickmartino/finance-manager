@@ -11,6 +11,7 @@ import {
   renamePayee,
   updatePayeeWebsite,
 } from '@/server/services/payees';
+import { payeesHrefAfterForm } from './form-location';
 
 async function run<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
   const result = await runAction(fn);
@@ -22,7 +23,7 @@ async function run<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
   return result;
 }
 
-/** Creates a Payee and opens it. */
+/** Creates a Payee and opens it, keeping the list's filter and order. */
 export async function createPayeeAction(
   _previous: ActionResult<unknown> | null,
   formData: FormData,
@@ -31,7 +32,7 @@ export async function createPayeeAction(
     createPayee(await getServiceContext(), formText(formData, 'name')),
   );
   if (!result.ok) return result;
-  redirect(`/payees?payee=${result.data.id}`);
+  redirect(payeesHrefAfterForm(formData, result.data.id));
 }
 
 export async function renamePayeeAction(
@@ -53,7 +54,10 @@ export async function updatePayeeWebsiteAction(
   );
 }
 
-/** Merges a Payee into another and opens that one: the merged Payee no longer exists. */
+/**
+ * Merges a Payee into another and opens that one (the merged Payee no longer exists), keeping
+ * the list's filter and order.
+ */
 export async function mergePayeeAction(
   id: string,
   _previous: ActionResult<unknown> | null,
@@ -62,7 +66,7 @@ export async function mergePayeeAction(
   const targetId = formText(formData, 'targetId');
   const result = await run(async () => mergePayees(await getServiceContext(), id, targetId));
   if (!result.ok) return result;
-  redirect(`/payees?payee=${targetId}`);
+  redirect(payeesHrefAfterForm(formData, targetId));
 }
 
 export async function deletePayeeAction(

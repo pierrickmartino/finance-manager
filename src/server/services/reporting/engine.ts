@@ -40,7 +40,7 @@ export interface ReportTable {
 }
 
 /** A report query's table as the engine runs it: with the Transactions behind each row. */
-export interface QueriedReportTable extends ReportTable {
+export interface ReportTableWithCounts extends ReportTable {
   /**
    * The Transactions behind each row's total, whatever the measure: a split Transaction counts
    * once in a row however many of its Split lines fall in it.
@@ -95,7 +95,7 @@ const cellKey = (row: string | null, column: string | null) => JSON.stringify([r
 export async function runReportQuery(
   ctx: ServiceContext,
   input: ReportQueryInput,
-): Promise<QueriedReportTable> {
+): Promise<ReportTableWithCounts> {
   const query = parseInput(reportQueryInput, input);
   const today = swissToday();
   const { range, partialPeriod } = resolveRange(query.dateRange, today);
