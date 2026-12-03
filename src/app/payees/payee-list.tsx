@@ -8,20 +8,37 @@ import type { Formatter } from '@/lib/format';
 import { logoUrl } from '@/lib/website';
 import type { Payee, PayeeTotal } from '@/server/services/payees';
 import { createPayeeAction } from './actions';
-import { payeeHref, payeesByInitial, payeeTotalText } from './view';
+import { payeesHref, type PayeeSort } from './sort';
+import { PayeeSortControl } from './sort-control';
+import { payeeHref, payeesByInitial, payeeTotalText, type InitialSection } from './view';
 
 interface PayeeListProps {
-  /** The Payees the filter shows. */
+  /** The Payees the filter shows, in the list's order. */
   payees: Payee[];
   /** Every Payee's total (GLOSSARY: Payee total), by Payee id. */
   totals: ReadonlyMap<string, PayeeTotal>;
   selectedId: string | undefined;
   query: string;
+  sort: PayeeSort;
   fmt: Formatter;
 }
 
-/** The master list: a filter, the Payees A-Z with their Payee totals, and adding one. */
-export function PayeeList({ payees, totals, selectedId, query, fmt }: PayeeListProps) {
+/**
+ * The list's sections: A-Z under initial headings, or by spend as one section with no heading
+ * (an initial would repeat out of order).
+ */
+function sectionsOf(
+  payees: Payee[],
+  sort: PayeeSort,
+): Array<Partial<InitialSection> & { payees: Payee[] }> {
+  return sort === 'spend' ? [{ payees }] : payeesByInitial(payees);
+}
+
+/**
+ * The master list: a filter, the order, the Payees with their Payee totals, and adding one.
+ * Every link keeps the selected Payee, the filter and the order that it doesn't change.
+ */
+export function PayeeList({ payees, totals, selectedId, query, sort, fmt }: PayeeListProps) {
   return (
     // The glass card's backdrop-filter makes it a stacking context, which traps the "New
     // Payee" menu's z-index inside it: lift the whole card while that menu is open, so the
@@ -33,6 +50,7 @@ export function PayeeList({ payees, totals, selectedId, query, fmt }: PayeeListP
       {/* A GET form: the filter lives in the URL (?q=), like the selected Payee (?payee=). */}
       <form role="search" action="/payees" className="flex items-center gap-1">
         {selectedId && <input type="hidden" name="payee" value={selectedId} />}
+        {sort === 'spend' && <input type="hidden" name="sort" value={sort} />}
         <input
           type="search"
           name="q"
@@ -42,19 +60,20 @@ export function PayeeList({ payees, totals, selectedId, query, fmt }: PayeeListP
           className={`${INPUT_CLASS} min-w-0 flex-1`}
         />
         {query && (
-          <Link
-            href={selectedId ? payeeHref(selectedId, '') : '/payees'}
-            className={GHOST_BUTTON_CLASS}
-          >
+          <Link href={payeesHref({ payeeId: selectedId, sort })} className={GHOST_BUTTON_CLASS}>
             Clear
           </Link>
         )}
       </form>
 
+      <PayeeSortControl sort={sort} selectedId={selectedId} query={query} />
+
       <div className="flex max-h-[65vh] flex-col gap-3 overflow-y-auto">
-        {payeesByInitial(payees).map(({ initial, payees: ofInitial }) => (
-          <div key={initial} className="flex flex-col gap-0.5">
-            <h2 className="px-2 text-xs font-semibold tracking-wide text-faint">{initial}</h2>
+        {sectionsOf(payees, sort).map(({ initial, payees: ofInitial }) => (
+          <div key={initial ?? sort} className="flex flex-col gap-0.5">
+            {initial && (
+              <h2 className="px-2 text-xs font-semibold tracking-wide text-faint">{initial}</h2>
+            )}
             <ul className="flex flex-col gap-0.5">
               {ofInitial.map((payee) => (
                 <li key={payee.id}>
@@ -63,6 +82,7 @@ export function PayeeList({ payees, totals, selectedId, query, fmt }: PayeeListP
                     totalText={payeeTotalText(totals.get(payee.id)?.totalMinor ?? null, fmt)}
                     isActive={payee.id === selectedId}
                     query={query}
+                    sort={sort}
                   />
                 </li>
               ))}
@@ -99,12 +119,13 @@ interface PayeeLinkProps {
   totalText: string;
   isActive: boolean;
   query: string;
+  sort: PayeeSort;
 }
 
-function PayeeLink({ payee, totalText, isActive, query }: PayeeLinkProps) {
+function PayeeLink({ payee, totalText, isActive, query, sort }: PayeeLinkProps) {
   return (
     <Link
-      href={payeeHref(payee.id, query)}
+      href={payeeHref(payee.id, query, sort)}
       scroll={false}
       aria-current={isActive ? 'page' : undefined}
       className={`flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm ${

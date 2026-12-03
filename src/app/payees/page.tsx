@@ -6,6 +6,7 @@ import { countTransactionsWithPayee, listPayees, listPayeeTotals } from '@/serve
 import { listTransactions } from '@/server/services/transactions';
 import { PayeeDetail } from './payee-detail';
 import { PayeeList } from './payee-list';
+import { orderBySpend, parsePayeeSort } from './sort';
 import { filterPayees, selectPayee } from './view';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
 
@@ -19,9 +20,9 @@ interface PayeesPageProps {
 }
 
 /**
- * The managed list of Payees (spec 45-47), as master / detail: the Payees A-Z on the left
- * (filtered by `?q=`) each with its Payee total, the selected one (`?payee=`, else the first shown) and its latest
- * Transactions on the right.
+ * The managed list of Payees (spec 45-47), as master / detail: the Payees on the left, A-Z or
+ * by largest 12-month spend (`?sort=spend`) and filtered by `?q=`, each with its Payee total; the
+ * selected one (`?payee=`, else the first shown) and its latest Transactions on the right.
  */
 export default async function PayeesPage({ searchParams }: PayeesPageProps) {
   const ctx = await getServiceContext();
@@ -34,7 +35,9 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
   ]);
   const totals = new Map(payeeTotals.map((payeeTotal) => [payeeTotal.payeeId, payeeTotal]));
   const query = typeof params.q === 'string' ? params.q : '';
-  const visible = filterPayees(payees, query);
+  const sort = parsePayeeSort(params.sort);
+  const filtered = filterPayees(payees, query);
+  const visible = sort === 'spend' ? orderBySpend(filtered, totals) : filtered;
   const selected = selectPayee(
     payees,
     visible,
@@ -59,6 +62,7 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
           totals={totals}
           selectedId={selected?.id}
           query={query}
+          sort={sort}
           fmt={fmt}
         />
         {selected ? (
