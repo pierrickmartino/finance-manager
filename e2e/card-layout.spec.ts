@@ -14,13 +14,14 @@ import { seedPurchase } from './support/analytics';
  * boxes or computed styles.
  */
 
-test("Spending by Category's ring lays out from its Card's width: list beside on a half-width Card, below on a phone", async ({
+test("Spending by Category's ring lays out from its Card's width: list beside on a wide Card, below on a phone", async ({
   page,
 }) => {
   await seedPurchase(Date.now());
   const spending = card(page, 'Spending by Category');
 
-  await page.setViewportSize({ width: 1280, height: 900 });
+  // A third of a 1920px window is past the Card's `@md` (28rem); a third of 1280px is not.
+  await page.setViewportSize({ width: 1920, height: 900 });
   await page.goto('/analytics');
   await expect(spending.getByTestId('ring-list')).toBeVisible();
   expect(await ringListPlacement(spending)).toBe('beside');

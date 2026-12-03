@@ -1,5 +1,6 @@
 import type { RowTree } from '@/lib/reporting/chart-data';
 import type { DrillOrigin } from '@/lib/reporting/drill-origin';
+import { toTreeHeatmap, type TreeHeatmap } from '@/lib/reporting/heatmap';
 import {
   CATEGORY_GROUP_TYPE_LABELS,
   CATEGORY_GROUP_TYPES,
@@ -10,15 +11,14 @@ import type { ServiceContext } from '../context';
 import { runReportQuery, type ReportTable } from '../reporting';
 import type { ReportQuery } from '../reporting/query';
 import {
-  analyticsCard,
   cellOf,
   intervalRow,
   intervalRowAverageHrefs,
   intervalRowsSource,
   statusOf,
   sumOf,
-  type AnalyticsCard,
   type IntervalRow,
+  type SectionStatus,
 } from './figures';
 import type { AnalyticsReading } from './reading';
 
@@ -98,11 +98,17 @@ function treeOf(groups: readonly GroupRows[]): { rows: IntervalRow[]; tree: RowT
 
 const typeRank = (group: CategoryGroup) => CATEGORY_GROUP_TYPES.indexOf(group.type);
 
+/** Categories per interval's table: its tree heatmap, and what its figures leave out. */
+export interface CategoriesPerIntervalTable extends SectionStatus {
+  name: string;
+  heatmap: TreeHeatmap;
+}
+
 export async function categoriesPerInterval(
   ctx: ServiceContext,
   reading: AnalyticsReading,
   origin: DrillOrigin,
-): Promise<AnalyticsCard> {
+): Promise<CategoriesPerIntervalTable> {
   const [report, groups] = await Promise.all([
     runReportQuery(ctx, {
       filters: { categoryGroupTypes: [...CATEGORY_GROUP_TYPES] },
@@ -117,16 +123,13 @@ export async function categoriesPerInterval(
     .map((group) => groupRows(reading, report, group))
     .filter((entry): entry is GroupRows => entry !== null);
   const { rows, tree } = treeOf(shown);
-  return analyticsCard({
-    id: 'categories-per-interval',
+  const data = {
+    ...intervalRowsSource(reading, rows, report, origin),
+    rowAverageHrefs: intervalRowAverageHrefs(reading, rows, origin),
+  };
+  return {
     name: CATEGORIES_PER_INTERVAL,
-    visualisation: 'table',
-    rows: 'category',
-    data: {
-      ...intervalRowsSource(reading, rows, report, origin),
-      rowTree: tree,
-      rowAverageHrefs: intervalRowAverageHrefs(reading, rows, origin),
-    },
-    status: statusOf(report),
-  });
+    ...statusOf(report),
+    heatmap: toTreeHeatmap(data, tree),
+  };
 }

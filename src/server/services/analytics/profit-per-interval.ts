@@ -1,3 +1,5 @@
+import type { ProfitPerIntervalCard } from '@/lib/analytics/cards';
+import { toHeatmap } from '@/lib/reporting/heatmap';
 import type { ServiceContext } from '../context';
 import { runReportQuery } from '../reporting';
 import type { AxisSelector } from '../reporting/cell-ref';
@@ -8,19 +10,11 @@ import {
   UNCLASSIFIED_CELL,
   type GroupTypeKey,
 } from './by-group-type';
-import {
-  analyticsCard,
-  cellOf,
-  intervalRow,
-  intervalRowsSource,
-  statusOf,
-  sumOf,
-  type AnalyticsCard,
-} from './figures';
+import { cellOf, intervalRow, intervalRowsSource, statusOf, sumOf } from './figures';
 import type { AnalyticsReading } from './reading';
 
 /**
- * Analytics' Profit per interval, drawn as a heatmap Card: Income, Expense and
+ * Analytics' Profit per interval, drawn as a heatmap: Income, Expense and
  * Capital per interval of the Period, then Profit (Income − Expense), Unclassified (only when the
  * Period has any) and Net cash flow (Profit + Capital + Unclassified), each with its Total.
  * Signed CHF amounts, as booked: expense is negative and a refund nets within it. Figures go
@@ -60,7 +54,7 @@ const ROWS: readonly RowDefinition[] = [
 export async function profitPerInterval(
   ctx: ServiceContext,
   reading: AnalyticsReading,
-): Promise<AnalyticsCard> {
+): Promise<ProfitPerIntervalCard> {
   const report = await runReportQuery(ctx, byGroupType(reading.range, reading.grain));
   // Unclassified shows when the Period has any Unclassified Transactions, even netting to zero.
   const hasUnclassified = hasTransactions(await cellCount(ctx, report, UNCLASSIFIED_CELL));
@@ -75,12 +69,10 @@ export async function profitPerInterval(
       valueAt: (interval) => sumOf(types.map((type) => cell(type, interval))),
     }),
   );
-  return analyticsCard({
+  return {
     id: 'profit-per-interval',
     name: PROFIT_PER_INTERVAL,
-    visualisation: 'table',
-    rows: 'categoryGroupType',
-    data: intervalRowsSource(reading, rows, report),
-    status: statusOf(report),
-  });
+    ...statusOf(report),
+    heatmap: toHeatmap(intervalRowsSource(reading, rows, report)),
+  };
 }

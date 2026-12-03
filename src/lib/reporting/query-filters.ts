@@ -1,4 +1,3 @@
-import { ACCOUNT_KIND_LABELS, ACCOUNT_KINDS } from '@/server/services/accounts/input';
 import type { CategoryGroupType } from '@/server/services/categories/model';
 import {
   CATEGORY_GROUP_TYPE_LABELS,
@@ -98,39 +97,6 @@ export function queryFilterLists(
       label: 'Currencies',
       options: currencies.map((currency) => ({ value: currency, label: currency })),
       selected: filters.currencies ?? [],
-    },
-  ];
-}
-
-/** What a balances Card's filters offer: its Accounts, with their Bank. */
-export type BalanceFilterChoices = ReadonlyArray<
-  FilterChoices['accounts'][number] & { bankId: string }
->;
-
-/**
- * A balances Card's filters: only those that choose which Accounts count (Account, Bank,
- * account kind). The Banks are those holding an Account, by name.
- */
-export function balanceFilterLists(
-  filters: Partial<ReportFilters>,
-  accounts: BalanceFilterChoices,
-): FilterList[] {
-  const banks = new Map(accounts.map((account) => [account.bankId, account.bankName]));
-  return [
-    accountList(filters, accounts),
-    {
-      name: 'bank',
-      label: 'Banks',
-      options: [...banks]
-        .map(([value, label]) => ({ value, label }))
-        .sort((a, b) => a.label.localeCompare(b.label)),
-      selected: filters.bankIds ?? [],
-    },
-    {
-      name: 'kind',
-      label: 'Account kinds',
-      options: ACCOUNT_KINDS.map((kind) => ({ value: kind, label: ACCOUNT_KIND_LABELS[kind] })),
-      selected: filters.accountKinds ?? [],
     },
   ];
 }

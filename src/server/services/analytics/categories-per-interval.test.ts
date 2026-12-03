@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   fixToday,
   labels,
-  linkedValues,
   openDrill,
   originOf,
   seedAccount,
@@ -16,8 +15,7 @@ import { seedEurRates } from '@test/support/fx';
 import { createCategory, createCategoryGroup, type Category } from '../categories';
 import { splitTransaction } from '../transactions';
 import { linkTransfer, transactionSide } from '../transfers';
-import { readCard } from '@/lib/reporting/card';
-import { loadCategoriesPerInterval } from '.';
+import { loadCategoriesPerInterval, type CategoriesPerIntervalTable } from '.';
 
 /**
  * Categories per interval (spec #170, ticket #172), once a Card of Analytics and now a page of its
@@ -80,30 +78,51 @@ async function dataset(): Promise<void> {
   });
 }
 
-const money = String;
-
 /** The page's table over a Period, once its figures arrive. */
 async function load(period: PresetPeriod) {
   return await (
     await loadCategoriesPerInterval(t.ctx, period)
-  ).card;
+  ).table;
+}
+
+/**
+ * A table's tree heatmap, flat: its columns and their keys, then every row in the tree's order
+ * (each group's subtotal before its Categories) with its values and Total, its Average link, and
+ * every figure it draws with the Drill-down that should give it.
+ */
+function flat(table: CategoriesPerIntervalTable) {
+  const { columns, sections } = table.heatmap;
+  const rows = sections.flatMap((section) =>
+    section.groups.flatMap((group) => [group.subtotal, ...group.children]),
+  );
+  return {
+    columns,
+    keys: columns.map((column) => column.key),
+    rows,
+    cells: rows.map((row) => row.cells.map((cell) => cell?.value ?? null)),
+    rowTotals: rows.map((row) => row.total),
+    averageHrefs: rows.map((row) => row.averageHref),
+    linked: rows.flatMap((row) => [
+      ...row.cells.flatMap((cell) => (cell ? [{ value: cell.value, href: cell.href }] : [])),
+      { value: row.total, href: row.totalHref },
+    ]),
+  };
 }
 
 describe('Categories per interval', () => {
-  it('is a heatmap card of each group subtotal then its Categories with an amount, Income then Expense then Capital', async () => {
+  it('is a heatmap of each group subtotal then its Categories with an amount, Income then Expense then Capital', async () => {
     fixToday('2025-03-20');
     await dataset();
 
     const card = await load(MONTHLY);
-    const data = card.data!;
+    const data = flat(card);
 
     expect(card.name).toBe('Categories per interval');
     expect(card.isEmpty).toBe(false);
-    expect(readCard(card, money).kind).toBe('grid');
     expect(data.columns).toHaveLength(13);
     // Cut short at the Period's start, and to date.
-    expect(data.columns[0]).toMatchObject({ label: 'Mar 2024', isPartial: true });
-    expect(data.columns.at(-1)).toMatchObject({ label: 'Mar 2025', isPartial: true });
+    expect(data.columns[0]).toMatchObject({ key: '2024-03', isPartial: true });
+    expect(data.columns.at(-1)).toMatchObject({ key: '2025-03', isPartial: true });
     // Bonus and Hotels have nothing booked, so they are hidden, and so is the Travel group.
     expect(labels(data.rows)).toEqual([
       'Income',
@@ -127,55 +146,53 @@ describe('Categories per interval', () => {
     );
     expect(data.rowTotals[0]).toBe(900_000);
     expect(data.rowTotals[5]).toBe(-10_000);
-    expect(data.total).toBe(846_100);
   });
 
   it('outlines its rows as a tree: a section per type, each group subtotal over its Categories', async () => {
     fixToday('2025-03-20');
     await dataset();
 
-    const data = (await load(MONTHLY)).data!;
+    const { sections } = (await load(MONTHLY)).heatmap;
 
-    // Row indexes into data.rows; a Category keeps its whole label there and its own name here.
-    expect(data.rowTree).toEqual({
-      sections: [
-        { label: 'Income', groups: [{ row: 0, children: [{ row: 1, label: 'Salary' }] }] },
-        {
-          label: 'Expense',
-          groups: [
-            {
-              row: 2,
-              children: [
-                { row: 3, label: 'Groceries' },
-                { row: 4, label: 'Restaurants' },
-              ],
-            },
-          ],
-        },
-        { label: 'Capital', groups: [{ row: 5, children: [{ row: 6, label: 'Property' }] }] },
-      ],
-    });
-  });
-
-  it('leads with its largest row, as a heatmap Card does', async () => {
-    fixToday('2025-03-20');
-    await dataset();
-
-    const card = await load(MONTHLY);
-    // Income and Expense net to a total Income isn't a share of: the card names the largest row.
-    // Income is 900'000 of the rows' 1'907'800 in all, by magnitude: 47%.
-    expect(readCard(card, money).lead).toMatchObject({
-      headline: 'Income leads',
-      detail: '900000',
-    });
+    // A Category keeps its whole label as its row's and shows its own name.
+    expect(
+      sections.map((section) => ({
+        label: section.label,
+        groups: section.groups.map((group) => ({
+          subtotal: group.subtotal.label,
+          children: group.children.map((child) => [child.label, child.name]),
+        })),
+      })),
+    ).toEqual([
+      {
+        label: 'Income',
+        groups: [{ subtotal: 'Income', children: [['Income › Salary', 'Salary']] }],
+      },
+      {
+        label: 'Expense',
+        groups: [
+          {
+            subtotal: 'Food',
+            children: [
+              ['Food › Groceries', 'Groceries'],
+              ['Food › Restaurants', 'Restaurants'],
+            ],
+          },
+        ],
+      },
+      {
+        label: 'Capital',
+        groups: [{ subtotal: 'Capital', children: [['Capital › Property', 'Property']] }],
+      },
+    ]);
   });
 
   it('reads the Period by quarter and by year', async () => {
     fixToday('2025-03-20');
     await dataset();
 
-    const quarters = (await load(QUARTERLY)).data!;
-    const years = (await load(YEARLY)).data!;
+    const quarters = flat(await load(QUARTERLY));
+    const years = flat(await load(YEARLY));
 
     const groceries = 3;
     // February 2024 is in both Periods (not in Last 12 months); the current interval is to date.
@@ -191,14 +208,8 @@ describe('Categories per interval', () => {
       fixToday('2025-03-20');
       await dataset();
 
-      const data = (await load(view)).data!;
-
-      const values = linkedValues(data);
-      // 3 subtotals and 4 Categories, each with a cell per interval then Total; then the column
-      // totals and the total.
-      const intervals = data.columns.length;
-      expect(values).toHaveLength(7 * (intervals + 1) + intervals + 1);
-      for (const { value, href } of values) {
+      // 3 subtotals and 4 Categories, each with its cells and Total.
+      for (const { value, href } of flat(await load(view)).linked) {
         expect(originOf(href)).toEqual({ kind: 'categoriesPerInterval', period: view });
         expect((await openDrill(t.ctx, href)).value).toBe(value);
       }
@@ -211,10 +222,10 @@ describe('Categories per interval', () => {
 
     const card = await load(presetPeriod('rolling-60-days'));
 
-    expect(card.data!.columns.map((column) => [column.label, column.isPartial])).toEqual([
-      ['Jan 2025', true],
-      ['Feb 2025', false],
-      ['Mar 2025', true],
+    expect(flat(card).columns.map((column) => [column.key, column.isPartial])).toEqual([
+      ['2025-01', true],
+      ['2025-02', false],
+      ['2025-03', true],
     ]);
   });
 
@@ -242,8 +253,8 @@ describe('Categories per interval', () => {
       fixToday('2025-03-20');
       await dataset();
 
-      const data = (await load(view)).data!;
-      const hrefs = data.rowAverageHrefs!;
+      const data = flat(await load(view));
+      const hrefs = data.averageHrefs;
       const complete = data.columns.flatMap((column, c) => (column.isPartial ? [] : [c]));
 
       expect(hrefs).toHaveLength(data.rows.length);
@@ -262,21 +273,21 @@ describe('Categories per interval', () => {
     fixToday('2025-03-20');
     await dataset();
 
-    const data = (await load(MONTHLY)).data!;
+    const data = flat(await load(MONTHLY));
     const groceries = labels(data.rows).indexOf('Food › Groceries');
 
     // -194.00 in January and -200.00 in February over Apr 2024 – Feb 2025: -35.82, rounded.
-    expect((await openDrill(t.ctx, data.rowAverageHrefs![groceries])).value).toBe(-3_582);
+    expect((await openDrill(t.ctx, data.averageHrefs[groceries])).value).toBe(-3_582);
   });
 
   it('links no Average where the Period has no complete Interval', async () => {
     fixToday('2025-03-20');
     await dataset();
 
-    const data = (await load(presetPeriod('rolling-30-days'))).data!;
+    const data = flat(await load(presetPeriod('rolling-30-days')));
 
     expect(data.columns.every((column) => column.isPartial)).toBe(true);
-    expect(data.rowAverageHrefs!.every((href) => href === null)).toBe(true);
+    expect(data.averageHrefs.every((href) => href === null)).toBe(true);
   });
 
   it('is empty when no Transaction falls in the Period', async () => {
@@ -287,6 +298,6 @@ describe('Categories per interval', () => {
     const card = await load(YEARLY);
 
     expect(card.isEmpty).toBe(true);
-    expect(card.data!.rows).toEqual([]);
+    expect(flat(card).rows).toEqual([]);
   });
 });

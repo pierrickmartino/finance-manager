@@ -10,9 +10,17 @@ import { categoriesPerIntervalDrillOrigin } from '@/lib/reporting/drill-origin';
 import type { ServiceContext } from '../context';
 import { swissToday } from '../fx/dates';
 import { accountBalances } from './account-balances';
-import { categoriesPerInterval } from './categories-per-interval';
+import { categoriesPerInterval, type CategoriesPerIntervalTable } from './categories-per-interval';
 import { loadDataStart, type DataStart } from './data-start';
-import type { AnalyticsCard, SharedSections } from './figures';
+import type {
+  AccountBalancesCard,
+  IncomeAndExpensePerIntervalCard,
+  IncomeVsExpenseCard,
+  NetCashFlowCard,
+  ProfitPerIntervalCard,
+  SpendingByCategoryCard,
+} from '@/lib/analytics/cards';
+import type { SharedSections } from './figures';
 import { profitPerInterval } from './profit-per-interval';
 import { incomeAndExpensePerInterval } from './income-and-expense-per-interval';
 import { incomeVsExpense } from './income-vs-expense';
@@ -23,7 +31,11 @@ import { netWorthTrend } from './net-worth';
 import { profitAndLoss, type AnalyticsProfitAndLoss } from './profit-and-loss';
 import { recentTransactions, type RecentTransactions } from './recent-transactions';
 import { spendingByCategory } from './spending-by-category';
-import { lastCompleteMonthInsights, spendingInsights } from './spending-insights';
+import {
+  incomeAndExpenseByInterval,
+  lastCompleteMonthInsights,
+  type SpendingInsights,
+} from './spending-insights';
 import { cardReading, readingOf, type AnalyticsReading } from './reading';
 
 /**
@@ -33,11 +45,11 @@ import { cardReading, readingOf, type AnalyticsReading } from './reading';
  * page can stream every section in behind its own placeholder. Every section reads the reading,
  * never the Period.
  *
- * Each section is drawn by Analytics' Cards (GLOSSARY: Card), so each hands them what
- * they read from a Card (`AnalyticsCard`), its figures linked to their Drill-downs back to
- * Analytics. Each is its own module here (`./<section>.ts`) built on the reporting engine, with
+ * Each section drawn as a Card (GLOSSARY: Card) hands it what its mark draws (`AnalyticsCard`,
+ * src/lib/analytics/cards.ts), its figures linked to their Drill-downs back to Analytics. Each is its own module here (`./<section>.ts`) built on the reporting engine, with
  * its own test file (`./<section>.test.ts`). Adding a section is that module, a field in
- * `AnalyticsSections` and a line in `loadAnalytics`.
+ * `AnalyticsSections` and a line in `loadAnalytics`; one drawn as a Card also adds its variant to
+ * `AnalyticsCard`.
  */
 
 /**
@@ -60,15 +72,15 @@ export type Pinnable<Result> = Result & SectionReading;
 /** Each section's promise, by name. */
 export interface AnalyticsSections {
   keyFigures: Promise<AnalyticsKeyFigures>;
-  spendingInsights: Promise<AnalyticsCard>;
+  spendingInsights: Promise<SpendingInsights>;
   recentTransactions: Promise<RecentTransactions>;
-  incomeVsExpense: Promise<Pinnable<AnalyticsCard>>;
-  incomeAndExpensePerInterval: Promise<Pinnable<AnalyticsCard>>;
-  netCashFlow: Promise<Pinnable<AnalyticsCard>>;
-  accountBalances: Promise<AnalyticsCard>;
-  spendingByCategory: Promise<Pinnable<AnalyticsCard>>;
+  incomeVsExpense: Promise<Pinnable<IncomeVsExpenseCard>>;
+  incomeAndExpensePerInterval: Promise<Pinnable<IncomeAndExpensePerIntervalCard>>;
+  netCashFlow: Promise<Pinnable<NetCashFlowCard>>;
+  accountBalances: Promise<AccountBalancesCard>;
+  spendingByCategory: Promise<Pinnable<SpendingByCategoryCard>>;
   profitAndLoss: Promise<Pinnable<AnalyticsProfitAndLoss>>;
-  profitPerInterval: Promise<Pinnable<AnalyticsCard>>;
+  profitPerInterval: Promise<Pinnable<ProfitPerIntervalCard>>;
 }
 
 export interface AnalyticsView {
@@ -193,7 +205,7 @@ export async function loadAnalytics(
   const sections: SharedSections = {
     balances,
     trend: netWorthTrend(ctx, reading),
-    flow: spendingInsights(ctx, reading),
+    perInterval: incomeAndExpenseByInterval(ctx, reading),
   };
   const comparison = loadComparison(ctx, reading, dataStart.accountData);
   const readingFor = sectionReadings(reading, dataStart.firstTransaction);
@@ -216,7 +228,7 @@ export interface CategoriesPerIntervalView {
   today: string;
   /** The page's Period resolved on today, cut to the data. */
   reading: AnalyticsReading;
-  card: Promise<AnalyticsCard>;
+  table: Promise<CategoriesPerIntervalTable>;
 }
 
 /**
@@ -234,12 +246,12 @@ export async function loadCategoriesPerInterval(
   return {
     today,
     reading,
-    card: categoriesPerInterval(ctx, reading, categoriesPerIntervalDrillOrigin(period)),
+    table: categoriesPerInterval(ctx, reading, categoriesPerIntervalDrillOrigin(period)),
   };
 }
 
 export type { AnalyticsInterval, AnalyticsReading } from './reading';
-export type { AnalyticsCard, SectionStatus } from './figures';
+export type { SectionStatus } from './figures';
 export type { AnalyticsKeyFigures, KeyFigure, KeyFigureId } from './key-figures';
 export type { KeyFigureChange } from './key-figure-change';
 export type {
@@ -249,12 +261,15 @@ export type {
 } from './profit-and-loss';
 export type { RecentTransaction, RecentTransactions } from './recent-transactions';
 export { ACCOUNT_BALANCES } from './account-balances';
-export { CATEGORIES_PER_INTERVAL } from './categories-per-interval';
+export {
+  CATEGORIES_PER_INTERVAL,
+  type CategoriesPerIntervalTable,
+} from './categories-per-interval';
 export { INCOME_AND_EXPENSE_PER_INTERVAL } from './income-and-expense-per-interval';
-export { INCOME_VS_EXPENSE, INCOME_VS_EXPENSE_SPEC } from './income-vs-expense';
+export { INCOME_VS_EXPENSE } from './income-vs-expense';
 export { KEY_FIGURES } from './key-figures';
 export { NET_CASH_FLOW } from './net-cash-flow';
 export { PROFIT_AND_LOSS } from './profit-and-loss';
 export { PROFIT_PER_INTERVAL } from './profit-per-interval';
 export { SPENDING_BY_CATEGORY } from './spending-by-category';
-export { SPENDING_INSIGHTS } from './spending-insights';
+export { SPENDING_INSIGHTS, type SpendingInsights } from './spending-insights';

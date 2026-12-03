@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { MonthFlow } from './card';
-import { barLabel, litTicks, periodCount, spendingBars, spendingInsight } from './overview';
+import { barLabel, periodCount, spendingBars, spendingInsight, type MonthFlow } from './overview';
 
 const month = (label: string, income: number, expense: number, isPartial = false): MonthFlow => ({
+  key: label,
   label,
   isPartial,
   income,
@@ -66,19 +66,6 @@ describe('periodCount', () => {
     expect(periodCount(3, 'month')).toBe('3 months');
     expect(periodCount(2, 'year')).toBe('2 years');
     expect(periodCount(1, 'quarter')).toBe('1 quarter');
-  });
-});
-
-describe('litTicks', () => {
-  it('lights ticks in proportion to the share, at least one for any share', () => {
-    expect(litTicks(0.5, 12)).toBe(6);
-    expect(litTicks(0.01, 12)).toBe(1);
-    expect(litTicks(1, 12)).toBe(12);
-  });
-
-  it('lights none for nothing and never more than all', () => {
-    expect(litTicks(0, 12)).toBe(0);
-    expect(litTicks(1.4, 12)).toBe(12);
   });
 });
 

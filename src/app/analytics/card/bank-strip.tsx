@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { Logo } from '@/components/logo';
-import type { BankStripItem, BankStripMark } from '@/lib/reporting/card';
+import type { BankStripItem, BankStripMark } from '@/lib/reporting/bank-strip';
+import { useMoney } from './marks';
 
 /**
  * Analytics' Account balances by Bank (docs/design-system.md, "Bank logo"): every Bank in one
@@ -48,7 +49,8 @@ function AccountDots({ count }: { count: number }) {
   );
 }
 
-export function BankStrip({ mark, money }: { mark: BankStripMark; money: Money }) {
+export function BankStrip({ mark }: { mark: BankStripMark }) {
+  const money = useMoney();
   return (
     <div className="flex flex-col gap-3">
       <div

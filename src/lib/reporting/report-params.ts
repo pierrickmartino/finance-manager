@@ -44,18 +44,6 @@ const FILTER_PARAMS = [
   ['currency', 'currencies'],
 ] as const satisfies ReadonlyArray<readonly [string, keyof ReportFilters]>;
 
-/** The filters that mean something for a balance: which Accounts count. */
-const BALANCE_FILTER_PARAMS = [
-  ['account', 'accountIds'],
-  ['bank', 'bankIds'],
-  ['kind', 'accountKinds'],
-] as const satisfies ReadonlyArray<readonly [string, keyof ReportFilters]>;
-
-/** Every filter parameter a query can be written with, each once (both lists have `account`). */
-const ALL_FILTER_PARAMS = [
-  ...new Map([...FILTER_PARAMS, ...BALANCE_FILTER_PARAMS].map((pair) => [pair[0], pair])).values(),
-];
-
 function first(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value)?.trim() ?? '';
 }
@@ -139,7 +127,7 @@ export function queryToParams(query: ReportQueryInput): URLSearchParams {
   params.set('measure', query.measure ?? 'sum');
   params.set('per', query.averagePer ?? 'month');
   if (query.includeCapital) params.set('capital', '1');
-  for (const [param, field] of ALL_FILTER_PARAMS) {
+  for (const [param, field] of FILTER_PARAMS) {
     for (const value of query.filters?.[field] ?? []) params.append(param, value);
   }
   return params;

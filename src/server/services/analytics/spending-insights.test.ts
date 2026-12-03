@@ -10,7 +10,6 @@ import {
 import { MONTHLY, QUARTERLY, YEARLY } from '@test/support/periods';
 
 import { presetPeriod, PERIOD_PRESETS, periodLabel, type Period } from '@/lib/analytics/period';
-import { readCard } from '@/lib/reporting/card';
 import { spendingBars, spendingInsight } from '@/lib/reporting/overview';
 import { setupTestDatabase } from '@test/support/db';
 import { createCategory, createCategoryGroup } from '../categories';
@@ -70,12 +69,10 @@ const DATASET: Booking[] = [
   { date: '2025-03-10', amount: 100_000 },
 ];
 
-const money = String;
-
-/** The insight a insight Card tells from a section's flow, and the flow itself. */
+/** The insight the insight Card tells from the section's flow, and the flow itself. */
 async function insightAt(view: Period) {
   const card = await loadSection(t.ctx, view, 'spendingInsights');
-  const { flow } = readCard(card, money);
+  const { flow } = card;
   return { card, flow, insight: flow && spendingInsight(flow.months, flow.period) };
 }
 
@@ -84,9 +81,8 @@ describe('Spending Insights', () => {
     fixToday('2025-03-20');
     await seed(DATASET);
 
-    const { card, flow, insight } = await insightAt(MONTHLY);
+    const { flow, insight } = await insightAt(MONTHLY);
 
-    expect(card.name).toBe('Spending Insights');
     expect(flow?.period).toBe('month');
     // The months with data start in August: 200, 0, 0, 0, 100 and 300 average 100.00, so
     // February's 400.00 is 300% above. Income 2,500.00 against spending 1,000.00 from August to
@@ -165,6 +161,22 @@ describe('Spending Insights', () => {
     }
   });
 
+  it('judges spending with no income, leaving out the share kept', async () => {
+    fixToday('2025-03-20');
+    // Spending only: 300.00 in January, 400.00 in February.
+    await seed([
+      { date: '2025-01-14', amount: -30_000 },
+      { date: '2025-02-11', amount: -40_000 },
+    ]);
+
+    const { insight } = await insightAt(MONTHLY);
+
+    expect(insight).toEqual({
+      headline: 'Spending is running high.',
+      detail: ['Feb 2025 came in ', '33% above', ' your monthly average.'],
+    });
+  });
+
   it('is empty with no income or expense in the months it reads', async () => {
     fixToday('2025-03-20');
 
@@ -179,7 +191,7 @@ describe('Spending Insights', () => {
     await seed(DATASET);
 
     for (const view of [MONTHLY, QUARTERLY, YEARLY]) {
-      const { card, flow } = await insightAt(view);
+      const { flow } = await insightAt(view);
       const complete = flow!.months.filter((month) => !month.isPartial);
       // "See the Transactions": the latest complete interval's income and expense.
       const latest = await openDrill(t.ctx, flow!.latestHref);
@@ -191,7 +203,7 @@ describe('Spending Insights', () => {
       // The change's working: every complete interval's spending, subtotalled per interval.
       const working = await openDrill(t.ctx, flow!.changeHref);
       expect(working.sumChfMinor).toBe(0 - complete.reduce((sum, month) => sum + month.expense, 0));
-      const current = card.data!.rows.at(-1)!;
+      const current = flow!.months.at(-1)!;
       expect(current.isPartial).toBe(true);
       expect(working.subtotals?.map((interval) => interval.key)).not.toContain(current.key);
     }

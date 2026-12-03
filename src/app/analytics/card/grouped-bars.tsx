@@ -2,8 +2,7 @@
 
 import Link from 'next/link';
 import type { MouseEvent } from 'react';
-import { averageProfitOf } from '@/lib/reporting/bars-flow';
-import type { IntervalPair } from '@/lib/reporting/card';
+import type { IntervalPair } from '@/lib/reporting/bars-flow';
 import { compactValue } from '@/lib/reporting/heatmap';
 import { intervalLabel } from '@/lib/reporting/interval-label';
 import { valueAxisOf, type ValueAxis } from '@/lib/reporting/value-axis';
@@ -19,10 +18,9 @@ import { useTapToShow } from './use-plot-pointer';
  * nets the wrong way drops below zero in translucent `negative`, never clamped. Hovering with
  * a mouse, focusing from the keyboard or tapping a pair shows its figures; each bar opens its
  * Drill-down (on a touch screen, the first tap shows the figures and the second opens it: the
- * mouse and focus events a tap also fires pick nothing). With a value axis (Analytics' Income and
- * expense per interval), the scale runs between round ticks labelled on the left, each a faint
- * gridline across the plot, and the average Profit of the complete Intervals is a dashed line
- * across it, its amount in the legend. Amounts in minor units.
+ * mouse and focus events a tap also fires pick nothing). The scale runs between round ticks
+ * labelled on the left, each a faint gridline across the plot, and the average Profit of the
+ * complete Intervals is a dashed line across it, its amount in the legend. Amounts in minor units.
  */
 
 type Side = 'income' | 'expense';
@@ -54,12 +52,6 @@ const valuesOf = (intervals: readonly IntervalPair[]): number[] =>
 function barScaleOf(min: number, max: number): BarScale {
   const range = Math.max(1, max - min);
   return { zeroTop: (max / range) * 100, height: (value) => (Math.abs(value) / range) * 100 };
-}
-
-/** The scale fitting every value and zero, edge to edge. */
-function fittedScaleOf(intervals: readonly IntervalPair[]): BarScale {
-  const values = valuesOf(intervals);
-  return barScaleOf(Math.min(0, ...values), Math.max(0, ...values));
 }
 
 /** The average Profit's line across the plot, under the bars' pointer events. */
@@ -196,18 +188,14 @@ function PairTooltip({ pair, index, count, money }: PairTooltipProps) {
 }
 
 /** The Interval labels under the plot, thinning out on a narrow card. */
-function IntervalLabels({
-  intervals,
-  hasValueAxis,
-}: {
-  intervals: readonly IntervalPair[];
-  hasValueAxis: boolean;
-}) {
+function IntervalLabels({ intervals }: { intervals: readonly IntervalPair[] }) {
   const narrow = labelStep(intervals.length, LABELS_NARROW);
   const wide = labelStep(intervals.length, LABELS_WIDE);
-  const indent = hasValueAxis ? AXIS_INDENT_CLASS : '';
   return (
-    <div className={`mt-2 flex gap-1 text-xs text-muted @xs:gap-2 ${indent}`} aria-hidden>
+    <div
+      className={`mt-2 flex gap-1 text-xs text-muted @xs:gap-2 ${AXIS_INDENT_CLASS}`}
+      aria-hidden
+    >
       {intervals.map((pair, i) => {
         const visibility =
           i % wide !== 0 ? 'invisible' : i % narrow !== 0 ? 'invisible @md:visible' : '';
@@ -226,34 +214,31 @@ function IntervalLabels({
 
 interface GroupedBarsProps {
   intervals: IntervalPair[];
-  /** Labelled round ticks on the left, with a gridline each. */
-  hasValueAxis?: boolean;
+  /** The average Profit of the complete Intervals: a dashed line across; null with none. */
+  average: number | null;
 }
 
-/** Income and expense per Interval as grouped bars, with a muted legend naming each side. */
-export function GroupedBars({ intervals, hasValueAxis = false }: GroupedBarsProps) {
+/** Income and expense per Interval as grouped bars on a value axis, with a muted legend. */
+export function GroupedBars({ intervals, average }: GroupedBarsProps) {
   const money = useMoney();
   // The average line belongs to the value axis, so the axis reaches it even when it dips below zero.
-  const average = hasValueAxis ? averageProfitOf(intervals) : null;
-  const axis = hasValueAxis
-    ? valueAxisOf([...valuesOf(intervals), ...(average === null ? [] : [average])])
-    : null;
-  const scale = axis ? barScaleOf(axis.min, axis.max) : fittedScaleOf(intervals);
+  const axis = valueAxisOf([...valuesOf(intervals), ...(average === null ? [] : [average])]);
+  const scale = barScaleOf(axis.min, axis.max);
   const { active, chartProps, itemProps, linkClick } = useTapToShow();
 
   return (
     <figure>
       <div className="flex gap-2">
-        {axis && <ValueAxisLabels axis={axis} />}
+        <ValueAxisLabels axis={axis} />
         <div className="relative h-52 min-w-0 flex-1 pt-14" {...chartProps}>
           <div className="relative flex h-full gap-1 @xs:gap-2">
-            {axis && <Gridlines axis={axis} />}
+            <Gridlines axis={axis} />
             <span
               aria-hidden
               className="absolute inset-x-0 border-t border-rule-strong"
               style={{ top: `${scale.zeroTop}%` }}
             />
-            {axis && average !== null && <AverageLine top={tickTop(axis, average)} />}
+            {average !== null && <AverageLine top={tickTop(axis, average)} />}
             {intervals.map((pair, i) => (
               <div
                 key={pair.key ?? pair.label}
@@ -285,7 +270,7 @@ export function GroupedBars({ intervals, hasValueAxis = false }: GroupedBarsProp
           )}
         </div>
       </div>
-      <IntervalLabels intervals={intervals} hasValueAxis={axis !== null} />
+      <IntervalLabels intervals={intervals} />
       <figcaption className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
         <FlowSwatches />
         {average !== null && <AverageSwatch value={average} money={money} />}

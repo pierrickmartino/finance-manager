@@ -1,7 +1,8 @@
 import { divideRounded } from './average';
 import type { ChartSource } from './chart-data';
 import { isRunningInterval } from './interval-label';
-import { asExpense, type FlowSlots } from './line-flow';
+import type { FlowSlots } from './flow-source';
+import { asExpense } from './line-flow';
 
 /**
  * A bars flow (GLOSSARY: Card; ADR-0022): a bars Card whose two columns are its income and
@@ -29,12 +30,6 @@ export interface IntervalPair {
   expense: number;
   incomeHref: string;
   expenseHref: string;
-}
-
-/** A bars flow's mark: a bar pair for every Interval the Card holds. */
-export interface GroupedBarsMark {
-  type: 'groupedBars';
-  intervals: IntervalPair[];
 }
 
 /**
@@ -67,8 +62,4 @@ export function averageProfitOf(intervals: readonly IntervalPair[]): number | nu
   if (complete.length === 0) return null;
   const profit = complete.reduce((sum, pair) => sum + pair.income - pair.expense, 0);
   return divideRounded(profit, complete.length);
-}
-
-export function groupedBarsMark(intervals: IntervalPair[]): GroupedBarsMark {
-  return { type: 'groupedBars', intervals };
 }

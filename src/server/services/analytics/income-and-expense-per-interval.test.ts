@@ -13,7 +13,6 @@ import { MONTHLY, QUARTERLY, YEARLY } from '@test/support/periods';
 import { setupTestDatabase } from '@test/support/db';
 import { presetPeriod } from '@/lib/analytics/period';
 import type { IntervalPair } from '@/lib/reporting/bars-flow';
-import { readCard, type CardMark } from '@/lib/reporting/card';
 import { createCategory, createCategoryGroup, type Category } from '../categories';
 import { linkTransfer, transactionSide } from '../transfers';
 
@@ -63,13 +62,6 @@ async function dataset(): Promise<void> {
   });
 }
 
-const money = String;
-
-function pairsOf(mark: CardMark): IntervalPair[] {
-  if (mark.type !== 'groupedBars') throw new Error(`Expected grouped bars, got ${mark.type}`);
-  return mark.intervals;
-}
-
 /** Each pair's Interval, partial flag, income and expense. */
 const figures = (pairs: readonly IntervalPair[]) =>
   pairs.map((pair) => [pair.key, pair.isPartial, pair.income, pair.expense]);
@@ -80,7 +72,7 @@ describe('Income and expense per interval', () => {
     await dataset();
 
     const card = await loadSection(t.ctx, MONTHLY, 'incomeAndExpensePerInterval');
-    const pairs = pairsOf(readCard(card, money).mark);
+    const pairs = card.intervals;
 
     expect(card.name).toBe('Income and expense per interval');
     expect(card.isEmpty).toBe(false);
@@ -105,27 +97,12 @@ describe('Income and expense per interval', () => {
     ]);
   });
 
-  it('says in how many complete months income beat expense, then the running one so far', async () => {
-    fixToday('2025-03-20');
-    await dataset();
-
-    const card = await loadSection(t.ctx, MONTHLY, 'incomeAndExpensePerInterval');
-
-    expect(readCard(card, money).lead?.headline).toBe(
-      'Income beat expense in 1 of 11 complete months; this month so far: in 300000, out 0.',
-    );
-  });
-
   it('follows Periods read by quarter and by year', async () => {
     fixToday('2025-03-20');
     await dataset();
 
-    const quarters = pairsOf(
-      readCard(await loadSection(t.ctx, QUARTERLY, 'incomeAndExpensePerInterval'), money).mark,
-    );
-    const years = pairsOf(
-      readCard(await loadSection(t.ctx, YEARLY, 'incomeAndExpensePerInterval'), money).mark,
-    );
+    const quarters = (await loadSection(t.ctx, QUARTERLY, 'incomeAndExpensePerInterval')).intervals;
+    const years = (await loadSection(t.ctx, YEARLY, 'incomeAndExpensePerInterval')).intervals;
 
     expect(labels(quarters)).toEqual(['Q1 2024', 'Q2 2024', 'Q3 2024', 'Q4 2024', 'Q1 2025']);
     expect(figures(quarters).at(-1)).toEqual(['2025-Q1', true, 900_000, 115_000]);
@@ -139,7 +116,7 @@ describe('Income and expense per interval', () => {
 
     for (const view of [MONTHLY, QUARTERLY, YEARLY]) {
       const card = await loadSection(t.ctx, view, 'incomeAndExpensePerInterval');
-      for (const pair of pairsOf(readCard(card, money).mark)) {
+      for (const pair of card.intervals) {
         for (const href of [pair.incomeHref, pair.expenseHref]) {
           expect(originOf(href)).toEqual({
             kind: 'analytics',
@@ -159,7 +136,7 @@ describe('Income and expense per interval', () => {
 
     const card = await loadSection(t.ctx, YEARLY, 'incomeAndExpensePerInterval', pins);
     const other = await loadSection(t.ctx, YEARLY, 'netCashFlow', pins);
-    const pairs = pairsOf(readCard(card, money).mark);
+    const pairs = card.intervals;
 
     expect(card.isPinned).toBe(true);
     expect(card.periodName).toBe('Year to date');
@@ -173,9 +150,8 @@ describe('Income and expense per interval', () => {
       ['2025-02', false, 0, 35_000],
       ['2025-03', true, 300_000, 0],
     ]);
-    expect(readCard(card, money).lead?.headline).toBe(
-      'Income beat expense in 1 of 2 complete months; this month so far: in 300000, out 0.',
-    );
+    // The average Profit of January (5200.00) and February (-350.00); March is still running.
+    expect(card.averageProfit).toBe((600_000 - 80_000 + (0 - 35_000)) / 2);
     for (const pair of pairs) {
       expect(originOf(pair.incomeHref)).toEqual({
         kind: 'analytics',
@@ -230,7 +206,7 @@ describe('Income and expense per interval', () => {
     ]);
 
     const card = await loadSection(t.ctx, MONTHLY, 'incomeAndExpensePerInterval');
-    const pairs = pairsOf(readCard(card, money).mark);
+    const pairs = card.intervals;
 
     expect(pairs).toHaveLength(13);
     expect(figures(pairs.slice(-3))).toEqual([
@@ -259,7 +235,7 @@ describe('Income and expense per interval', () => {
     ]);
 
     const card = await loadSection(t.ctx, MONTHLY, 'incomeAndExpensePerInterval');
-    const pairs = pairsOf(readCard(card, money).mark);
+    const pairs = card.intervals;
 
     // The refund reads as expense netting the wrong way, never as income.
     expect(figures(pairs.slice(-3))).toEqual([

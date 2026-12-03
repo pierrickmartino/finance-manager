@@ -183,7 +183,7 @@ The list of Transactions behind one reported number, filtered exactly as that nu
 _Avoid_: Breakdown, detail view, cell Transactions
 
 **Card**:
-One section of Analytics: a sentence saying what its chart shows, its mark (a figure, ticks, a ring, a heatmap, bars per month, quarter or year, or Net worth bands by Account kind) and the facts behind it, each linking to its Drill-down, or for balances to their Accounts. A Card that shows income and expense per Interval is read as a flow: as bars, an Income and an Expense bar side by side per Interval; as a line, two overlapping areas, income and expense, whose gap is its Profit. A line flow by day is drawn as running totals from its first day, so its last gap is the Profit of the whole stretch.
+One section of Analytics: its mark (a strip of Banks, a ring, a heatmap, or bars per month, quarter or year), each figure linking to its Drill-down, or for balances to their Accounts; a Card whose title and mark don't say it all also leads with its main figure, then the facts behind it. A Card that shows income and expense per Interval is read as a flow: as bars, an Income and an Expense bar side by side per Interval; as a line, two overlapping areas, income and expense, whose gap is its Profit. A line flow by day is drawn as running totals from its first day, so its last gap is the Profit of the whole stretch.
 _Avoid_: Chapter, tile
 
 **Analytics**:

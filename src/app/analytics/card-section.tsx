@@ -1,47 +1,51 @@
 import { analyticsHref, presetNameInSentence, type PinnableSection } from '@/lib/analytics/period';
-import type { AnalyticsCard, Pinnable, SectionReading } from '@/server/services/analytics';
-import { ChartCard } from './card/chart-card';
+import type { AnalyticsCard, CardId } from '@/lib/analytics/cards';
+import type { Pinnable, SectionReading } from '@/server/services/analytics';
+import { ACCOUNT_BALANCES_CARD } from './card/account-balances-card';
+import type { CardDeclaration } from './card/card-declaration';
+import { INCOME_AND_EXPENSE_PER_INTERVAL_CARD } from './card/income-and-expense-per-interval-card';
+import { INCOME_VS_EXPENSE_CARD } from './card/income-vs-expense-card';
+import { NET_CASH_FLOW_CARD } from './card/net-cash-flow-card';
+import { PROFIT_PER_INTERVAL_CARD } from './card/profit-per-interval-card';
+import { SPENDING_BY_CATEGORY_CARD } from './card/spending-by-category-card';
 import { CardPeriod } from './card-period';
 import { SectionCard, SectionEmpty } from './section';
 
-/** The Card sections drawn without a lead: no sentence or figure under their title. */
-const WITHOUT_LEAD: readonly PinnableSection[] = [
-  'income-vs-expense',
-  'spending-by-category',
-  'income-and-expense-per-interval',
-  'profit-per-interval',
-];
+/** Every Card's declaration, by its id. */
+const CARDS: { [Id in CardId]: CardDeclaration<Extract<AnalyticsCard, { id: Id }>> } = {
+  'income-vs-expense': INCOME_VS_EXPENSE_CARD,
+  'income-and-expense-per-interval': INCOME_AND_EXPENSE_PER_INTERVAL_CARD,
+  'spending-by-category': SPENDING_BY_CATEGORY_CARD,
+  'net-cash-flow': NET_CASH_FLOW_CARD,
+  'profit-per-interval': PROFIT_PER_INTERVAL_CARD,
+  'account-balances': ACCOUNT_BALANCES_CARD,
+};
 
-interface CardSectionBase {
-  /**
-   * What is missing when nothing the section reports falls in its Period ("no expense"): the quiet
-   * line says it of "these intervals", or of a pinned Card's own Period by name.
-   */
-  empty: string;
-  className?: string;
-}
+/** A Card's declaration: the one its id names, so of that Card's own variant. */
+const declarationOf = <Card extends AnalyticsCard>(card: Card): CardDeclaration<Card> =>
+  CARDS[card.id] as unknown as CardDeclaration<Card>;
 
 /** A section drawn as a Card: one that can't be pinned, or a pinnable one by its `section`. */
-type CardSectionProps = CardSectionBase &
-  (
-    | { card: Promise<AnalyticsCard>; section?: undefined }
-    | {
-        card: Promise<Pinnable<AnalyticsCard>>;
-        /** The section, by the parameter its pin travels in. */
-        section: PinnableSection;
-      }
-  );
+type CardSectionProps = { className?: string } & (
+  | { card: Promise<AnalyticsCard>; section?: undefined }
+  | {
+      card: Promise<Pinnable<AnalyticsCard>>;
+      /** The section, by the parameter its pin travels in. */
+      section: PinnableSection;
+    }
+);
 
 /**
- * A section of Analytics drawn as a Card on Analytics (GLOSSARY: Card), once
- * its figures arrive: the same headline, chart and facts, each opening its Drill-down back to
- * Analytics. With nothing in the Period, a quiet line says so instead. A pinnable one (GLOSSARY:
- * Card Period) has its Period dropdown beside its title, its preset marked there when pinned, and
- * is read over the reading its result names.
+ * A section of Analytics drawn as a Card (GLOSSARY: Card), once its figures arrive: its own
+ * component draws it, each figure opening its Drill-down back to Analytics. With nothing in the
+ * Period, a quiet line says so instead. A pinnable one (GLOSSARY: Card Period) has its Period
+ * dropdown beside its title, its preset marked there when pinned, and is read over the reading
+ * its result names.
  */
-export async function CardSection({ card, section, empty, className = '' }: CardSectionProps) {
+export async function CardSection({ card, section, className = '' }: CardSectionProps) {
   const { reading, isPinned, periodName, ...loaded }: AnalyticsCard & Partial<SectionReading> =
     await card;
+  const declaration = declarationOf(loaded);
   const titleAside = section && reading && (
     <SectionCardPeriod
       name={loaded.name}
@@ -58,30 +62,17 @@ export async function CardSection({ card, section, empty, className = '' }: Card
         titleAside={titleAside}
         unconverted={{
           count: loaded.unconvertedCount,
-          counted: loaded.source === 'account_balances' ? 'Account' : 'Transaction',
+          counted: loaded.id === 'account-balances' ? 'Account' : 'Transaction',
         }}
       >
         <SectionEmpty>
-          Nothing to show yet: {empty}
+          Nothing to show yet: {declaration.empty}
           {section && ` ${periodName ? presetNameInSentence(periodName) : 'in this Period'}`}.
         </SectionEmpty>
       </SectionCard>
     );
   }
-  return (
-    <ChartCard
-      card={loaded}
-      className={`min-w-0 ${className}`}
-      titleAside={titleAside}
-      // Income vs. expense reads from its chart alone: no facts, only its legend under the Period.
-      isCompact={section === 'income-vs-expense'}
-      // Spending by Category's ring: half the Card, its Categories by name and share alone.
-      isRingLarge={section === 'spending-by-category'}
-      // Income and expense per interval: its bars on a value axis, the average profit a line across them.
-      hasValueAxis={section === 'income-and-expense-per-interval'}
-      hasLead={!section || !WITHOUT_LEAD.includes(section)}
-    />
-  );
+  return declaration.draw({ card: loaded, className: `min-w-0 ${className}`, titleAside });
 }
 
 interface SectionCardPeriodProps extends Pick<SectionReading, 'reading' | 'isPinned'> {

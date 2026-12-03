@@ -1,9 +1,8 @@
 import type { ReportAxis, ReportHeader } from '@/server/services/reporting';
-import { readCard, type CardSpec, type MonthFlow } from '@/lib/reporting/card';
 import type { ChartSource } from '@/lib/reporting/chart-data';
 import { cellFromParams, DEFAULT_REPORT_QUERY } from '@/lib/reporting/report-params';
 
-/** Fixtures for the `readCard` tests: sources, Cards and plain money. */
+/** Fixtures for the reporting tests: chart sources whose links name what they point at. */
 
 export const header = (label: string, isPartial = false): ReportHeader => ({
   key: label,
@@ -64,74 +63,3 @@ export function drillOf(href: string | null | undefined) {
     origin: params.get('origin'),
   };
 }
-
-export function spec(overrides: Partial<CardSpec> & Pick<CardSpec, 'data'>): CardSpec {
-  return {
-    id: 'w1',
-    name: 'Card',
-    source: 'query',
-    visualisation: 'line',
-    query: { rows: null },
-    ...overrides,
-  };
-}
-
-/** Plain money text so assertions read in francs (values are minor units). */
-export const money = (minor: number) => `CHF ${minor / 100}`;
-
-export const read = (card: CardSpec) => readCard(card, money);
-
-export const month = (
-  label: string,
-  income: number,
-  expense: number,
-  isPartial = false,
-): MonthFlow => ({
-  label,
-  isPartial,
-  income,
-  expense,
-  net: income - expense,
-});
-
-export const incomeVsExpense = spec({
-  id: 'flow',
-  name: 'Income vs. expense',
-  visualisation: 'stacked_bar',
-  data: source(
-    ['Jan', 'Feb', 'Mar'],
-    ['Income', 'Expense'],
-    [
-      [1000_00, -600_00],
-      [1000_00, -900_00],
-      [1500_00, -700_00],
-    ],
-  ),
-});
-
-export const balances = spec({
-  id: 'balances',
-  name: 'Account balances in CHF',
-  source: 'account_balances',
-  visualisation: 'table',
-  data: source(
-    ['UBS · Savings', 'UBS · Current', 'BCGE · Pillar 3a'],
-    ['Balance'],
-    [[6000_00], [3000_00], [1000_00]],
-  ),
-});
-
-export const spending = spec({
-  id: 'spending',
-  name: 'Spending by Category',
-  visualisation: 'stacked_bar',
-  data: source(
-    ['Jan', 'Feb', 'Mar'],
-    ['Home › Rent', 'Living › Groceries', 'Leisure › Travel'],
-    [
-      [-2000_00, -500_00, -100_00],
-      [-2000_00, -400_00, -1000_00],
-      [-2000_00, -400_00, 0],
-    ],
-  ),
-});

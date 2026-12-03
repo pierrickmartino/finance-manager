@@ -8,8 +8,8 @@ export function isAccountKind(value: unknown): value is AccountKind {
 }
 
 /**
- * The account kind filter of the Accounts page and the balances Card: whether an Account of
- * `kind` passes it. No kinds (null or empty) lets every kind through.
+ * The Accounts page's account kind filter: whether an Account of `kind` passes it. No kinds
+ * (null or empty) lets every kind through.
  */
 export function matchesKinds(
   kind: AccountKind,

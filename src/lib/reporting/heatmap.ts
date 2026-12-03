@@ -34,6 +34,8 @@ export const HEAT_LEVELS: readonly { mix: number; text: HeatText }[] = [
 ];
 
 export interface HeatmapColumn {
+  /** The column's axis key: its Interval (`2026-10`, `2026-Q4`, `2026`). */
+  key: string | null;
   /** Short, for the narrow column head: "Oct" for "Oct 2026". */
   label: string;
   /** Every word, for the cells' accessible names. */
@@ -72,7 +74,12 @@ const MONTH_LABEL = /^([A-Z][a-z]{2}) \d{4}$/;
 function column(header: ReportHeader): HeatmapColumn {
   const fullLabel = intervalLabel(header);
   const month = MONTH_LABEL.exec(header.label);
-  return { label: month ? month[1]! : header.label, fullLabel, isPartial: header.isPartial };
+  return {
+    key: header.key,
+    label: month ? month[1]! : header.label,
+    fullLabel,
+    isPartial: header.isPartial,
+  };
 }
 
 /** The heat level for a size from 0 (none) to 1 (the largest cell). */

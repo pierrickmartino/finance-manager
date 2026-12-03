@@ -1,10 +1,80 @@
+import type { ReportHeader } from '@/server/services/reporting';
 import type { TimeAxis } from '@/server/services/reporting/query';
-import type { MonthFlow } from './card';
+import { periodSumDrill, type ChartSource } from './chart-data';
+import { drillUrl } from './drill-link';
+import type { FlowSlots, FlowSource } from './flow-source';
+import { intervalPairsOf } from './bars-flow';
+import { periodWords } from './period-words';
 
 /**
- * The latest month's insight on Analytics (GLOSSARY: Analytics), worked out from a Card's
- * figures. Amounts in minor units.
+ * Spending Insights on Analytics (GLOSSARY: Analytics): the last complete month's spending against
+ * the months before it, worked out from their income and expense. Amounts in minor units.
  */
+
+/** One period's money in and out, both as positive amounts. */
+export interface MonthFlow {
+  /** The period's key (`2025-03`, `2025-Q1`, `2025`). */
+  key: string | null;
+  label: string;
+  /** The period is still running (its numbers will still change). */
+  isPartial: boolean;
+  income: number;
+  expense: number;
+  net: number;
+}
+
+/** The income and expense the insight reads, and where its figures drill down. */
+export interface InsightFlow {
+  months: MonthFlow[];
+  /** The period each of its rows spans (`month`, `quarter` or `year`), read from the row keys. */
+  period: TimeAxis;
+  /** The latest full month's Transactions (null when every month is still running). */
+  latestHref: string | null;
+  /** The expense of every full month, subtotalled per month, for the insight's change. */
+  changeHref: string | null;
+}
+
+/** The index of the last period that is over, or -1 when every one is still running. */
+export function latestFullIndex(rows: Pick<ReportHeader, 'isPartial'>[]): number {
+  return rows.findLastIndex((row) => !row.isPartial);
+}
+
+/**
+ * The expense of the full months, with a subtotal per month: what the insight's change is
+ * worked out from. Only for a sum whose rows are periods, as the subtotals are per period.
+ */
+function changeHref(data: ChartSource, expenseSlot: number): string | null {
+  const byPeriod = periodSumDrill(data);
+  if (!byPeriod) return null;
+  const partial = data.rows.filter((row) => row.isPartial).map((row) => row.key);
+  return drillUrl(byPeriod.drill, {
+    row: { except: partial },
+    column: data.columns[expenseSlot]!.key,
+    withPeriodSubtotals: true,
+  });
+}
+
+function monthsOf(data: ChartSource, slots: FlowSlots): MonthFlow[] {
+  return intervalPairsOf(data, slots).map(({ key, label, isPartial, income, expense }) => ({
+    key,
+    label,
+    isPartial,
+    income,
+    expense,
+    net: income - expense,
+  }));
+}
+
+/** The insight's flow: each period's income and expense, and the Drill-downs it opens. */
+export function insightFlowOf({ data, slots }: FlowSource): InsightFlow {
+  const latest = latestFullIndex(data.rows);
+  return {
+    months: monthsOf(data, slots),
+    period: periodWords(data).noun,
+    latestHref: latest === -1 ? null : (data.hrefs.rowTotals[latest] ?? null),
+    changeHref: changeHref(data, slots.expenseSlot),
+  };
+}
 
 const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
 
@@ -30,7 +100,8 @@ export function periodCount(count: number, period: TimeAxis): string {
 
 /**
  * The insight callout: how the latest full month's spending compares with the full months
- * before it, and the share of income kept over them all. Null without two full months. Its
+ * before it, and the share of income kept over them all (left out with no income). Null without
+ * two full months. Its
  * detail comes in three parts, the change in the middle, so the change can link on its own.
  */
 export function spendingInsight(
@@ -46,14 +117,19 @@ export function spendingInsight(
     before.map((month) => month.expense),
   );
   const income = sum(full.map((month) => month.income));
-  const kept = income === 0 ? 0 : (income - sum(full.map((month) => month.expense))) / income;
   const isEasing = change <= 0;
+  const average = ` your ${ADJECTIVES[period]} average`;
+  // With nothing come in, no share of it was kept: the comparison stands alone.
+  const after =
+    income <= 0
+      ? `${average}.`
+      : `${average}, and you kept ${percent((income - sum(full.map((month) => month.expense))) / income)} of everything that came in.`;
   return {
     headline: isEasing ? 'Spending is easing.' : 'Spending is running high.',
     detail: [
       `${latest.label} came in `,
       `${percent(change)} ${isEasing ? 'below' : 'above'}`,
-      ` your ${ADJECTIVES[period]} average, and you kept ${percent(kept)} of everything that came in.`,
+      after,
     ],
   };
 }
@@ -91,12 +167,6 @@ export function spendingBars(
     average,
     averageShare: shareOf(average),
   };
-}
-
-/** How many of `ticks` a share lights: in proportion, at least one for any share above zero. */
-export function litTicks(share: number, ticks: number): number {
-  if (share <= 0) return 0;
-  return Math.min(ticks, Math.max(1, Math.round(share * ticks)));
 }
 
 /**

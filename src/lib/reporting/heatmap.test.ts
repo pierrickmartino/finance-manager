@@ -52,9 +52,9 @@ describe('toHeatmap', () => {
 
   it('shortens month labels and marks the partial period', () => {
     expect(toHeatmap(spending).columns).toEqual([
-      { label: 'Sep', fullLabel: 'Sep 2026', isPartial: false },
-      { label: 'Oct', fullLabel: 'Oct 2026', isPartial: false },
-      { label: 'Nov', fullLabel: 'Nov 2026 to date', isPartial: true },
+      { key: expect.anything(), label: 'Sep', fullLabel: 'Sep 2026', isPartial: false },
+      { key: expect.anything(), label: 'Oct', fullLabel: 'Oct 2026', isPartial: false },
+      { key: expect.anything(), label: 'Nov', fullLabel: 'Nov 2026 to date', isPartial: true },
     ]);
   });
 

@@ -2,19 +2,18 @@
 
 import Link from 'next/link';
 import { useFormatter } from '@/components/formatter-provider';
-import type { ChartSource, RowTree } from '@/lib/reporting/chart-data';
 import {
   compactValue,
   HEAT_HUE,
   HEAT_LEVELS,
   HEAT_PARTIAL_OUTLINE,
+  type Heatmap,
   type HeatText,
-  toHeatmap,
-  toTreeHeatmap,
   type AveragedHeatmapRow,
   type HeatmapCell,
   type HeatmapColumn,
   type HeatmapRow,
+  type TreeHeatmap,
   type TreeHeatmapGroup,
 } from '@/lib/reporting/heatmap';
 
@@ -34,12 +33,12 @@ interface Text {
   compact: (value: number) => string;
 }
 
-function useText(data: ChartSource, isSigned: boolean): Text {
+/** A heatmap's amounts: CHF sums, signed only when the table mixes in and out. */
+function useText(isSigned: boolean): Text {
   const fmt = useFormatter();
   return {
-    full: (value) =>
-      data.measure === 'count' ? String(value) : fmt.amount(value, { currency: 'CHF' }),
-    compact: (value) => compactValue(value, data.measure, isSigned),
+    full: (value) => fmt.amount(value, { currency: 'CHF' }),
+    compact: (value) => compactValue(value, 'sum', isSigned),
   };
 }
 
@@ -211,27 +210,9 @@ function HeatScale() {
 const partialNote = (columns: HeatmapColumn[]) =>
   columns.some((column) => column.isPartial) ? ' · * dashed: period still running' : '';
 
-interface HeatmapGridProps {
-  data: ChartSource;
-  /**
-   * A tree's head row and first column stay in view as it scrolls, inside a table as tall as the
-   * screen allows: Categories per interval's page, where the table is the page.
-   */
-  isSticky?: boolean;
-}
-
-export function HeatmapGrid({ data, isSticky = false }: HeatmapGridProps) {
-  return data.rowTree ? (
-    <TreeHeatmapGrid data={data} tree={data.rowTree} isSticky={isSticky} />
-  ) : (
-    <RankedHeatmapGrid data={data} />
-  );
-}
-
 /** Rows ranked by their total, largest first, every cell shaded against the largest. */
-function RankedHeatmapGrid({ data }: { data: ChartSource }) {
-  const map = toHeatmap(data);
-  const text = useText(data, map.isSigned);
+export function RankedHeatmapGrid({ map }: { map: Heatmap }) {
+  const text = useText(map.isSigned);
   return (
     <figure className="min-h-0 overflow-x-auto">
       <table aria-label="Heatmap" className="w-full border-separate border-spacing-1 text-xs">
@@ -269,17 +250,8 @@ function RankedHeatmapGrid({ data }: { data: ChartSource }) {
 }
 
 /** Rows as their tree: a heading per section, each group's subtotal band over its children. */
-function TreeHeatmapGrid({
-  data,
-  tree,
-  isSticky,
-}: {
-  data: ChartSource;
-  tree: RowTree;
-  isSticky: boolean;
-}) {
-  const map = toTreeHeatmap(data, tree);
-  const text = useText(data, map.isSigned);
+export function TreeHeatmapGrid({ map, isSticky }: { map: TreeHeatmap; isSticky: boolean }) {
+  const text = useText(map.isSigned);
   const span = map.columns.length + 1 + (map.hasTotal ? 1 : 0) + (map.hasAverage ? 1 : 0);
   return (
     <figure

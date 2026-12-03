@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { gradientFill, RampGradient, useRampGradientIds } from '@/components/ramp-gradient';
 import { RAMP_FILLS, type RampFill } from '@/lib/color/ramp-fills';
-import type { FlowPoint } from '@/lib/reporting/card';
+import type { FlowPoint } from '@/lib/reporting/line-flow';
 import { intervalLabel } from '@/lib/reporting/interval-label';
 import { flowSeriesAt, type FlowSeries } from '@/lib/reporting/line-flow';
 import { scaleOf, type Scale } from '@/lib/reporting/plot-scale';

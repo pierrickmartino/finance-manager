@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fixToday, labels, openDrill, seedAccount, seedClassified } from '@test/support/analytics';
+import { fixToday, openDrill, seedAccount, seedClassified } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import {
   cardPeriodsFromParams,
@@ -13,6 +13,10 @@ import { createCategory, createCategoryGroup } from '@/server/services/categorie
 import { loadAnalytics, type AnalyticsSections, type AnalyticsView } from '.';
 
 /** The page as a whole: the reading (the Period resolved once) every section reads. */
+
+/** Net cash flow over its whole Period: its bars added up. */
+const netOf = (periods: readonly { value: number }[]) =>
+  periods.reduce((sum, period) => sum + period.value, 0);
 
 const t = setupTestDatabase();
 
@@ -66,8 +70,8 @@ describe('a custom Period', () => {
       ...['2024-09', '2024-10', '2024-11', '2024-12', '2025-01', '2025-02', '2025-03'],
     ]);
     // Every section reads the clamped Period.
-    expect(keys(sections.netCashFlow.data!.rows)).toEqual(keys(reading.intervals));
-    expect(sections.netCashFlow.data!.total).toBe(2_000);
+    expect(keys(sections.netCashFlow.periods)).toEqual(keys(reading.intervals));
+    expect(netOf(sections.netCashFlow.periods)).toBe(2_000);
   });
 
   it('is left as typed when it starts on or after the first Transaction, or there is none', async () => {
@@ -169,8 +173,8 @@ describe('the reading', () => {
     expect(intervals.slice(1, -1).every((p) => !p.isPartial && !p.isToDate)).toBe(true);
     // Every per-interval card covers the Period at its grain, both ends set apart. Spending by
     // Category is not one: its ring reads the whole Period as one part per Category.
-    const columns = sections.profitPerInterval.data!.columns;
-    const rows = sections.netCashFlow.data!.rows;
+    const columns = sections.profitPerInterval.heatmap.columns;
+    const rows = sections.netCashFlow.periods;
     expect(keys(columns)).toEqual(keys(intervals));
     expect(keys(rows)).toEqual(keys(intervals));
     for (const headers of [columns, rows]) {
@@ -218,13 +222,12 @@ describe('the reading', () => {
     ]);
 
     const { sections } = await settled(await loadAnalytics(t.ctx, DEFAULT_PERIOD));
-    const data = sections.netCashFlow.data!;
+    const { periods } = sections.netCashFlow;
 
-    expect(data.rowTotals[0]).toBe(-10_000);
-    expect(data.total).toBe(43_000);
-    expect(data.rowTotals.reduce<number>((sum, value) => sum + (value ?? 0), 0)).toBe(43_000);
+    expect(periods[0]!.value).toBe(-10_000);
+    expect(netOf(periods)).toBe(43_000);
     // The first interval's Drill-down lists the Period's days of it only.
-    const page = await openDrill(t.ctx, data.hrefs.rowTotals[0]);
+    const page = await openDrill(t.ctx, periods[0]!.href);
     expect(page.span).toEqual({ from: '2024-03-21', to: '2024-03-31' });
     expect(page.value).toBe(-10_000);
     expect(page.transactions.map((row) => row.chfMinor)).toEqual([-10_000]);
@@ -254,9 +257,9 @@ describe('a Card Period', () => {
     });
     // The others, and the Key figures, read the page's Period.
     const pageIntervals = ['2025-01', '2025-02', '2025-03'];
-    expect(keys(sections.netCashFlow.data!.rows)).toEqual(pageIntervals);
-    expect(keys(sections.profitPerInterval.data!.columns)).toEqual(pageIntervals);
-    expect(sections.netCashFlow.data!.total).toBe(-6_000);
+    expect(keys(sections.netCashFlow.periods)).toEqual(pageIntervals);
+    expect(keys(sections.profitPerInterval.heatmap.columns)).toEqual(pageIntervals);
+    expect(netOf(sections.netCashFlow.periods)).toBe(-6_000);
     expect(sections.keyFigures.figures.find((figure) => figure.id === 'expense')).toMatchObject({
       caption: 'Year to date',
     });
@@ -297,8 +300,8 @@ describe('a Card Period', () => {
     const spending = sections.spendingByCategory;
     expect(spending.reading).toMatchObject({ from: '2024-09-10' });
     // Both bookings, from the first Transaction on: one part, over the whole clamped Period.
-    expect(labels(spending.data!.rows)).toEqual(['Living › Rent']);
-    expect(spending.data!.total).toBe(-10_000);
-    expect(keys(sections.netCashFlow.data!.rows)).toEqual(['2025-02', '2025-03']);
+    expect(spending.slices.map((slice) => slice.label)).toEqual(['Living › Rent']);
+    expect(spending.total.value).toBe(-10_000);
+    expect(keys(sections.netCashFlow.periods)).toEqual(['2025-02', '2025-03']);
   });
 });

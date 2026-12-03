@@ -1,6 +1,6 @@
-import type { CardReading } from './card';
 import type { ChartSource } from './chart-data';
 import { drillUrl } from './drill-link';
+import type { FlowSlots, FlowSource } from './flow-source';
 import type { Scale } from './plot-scale';
 
 /**
@@ -9,14 +9,6 @@ import type { Scale } from './plot-scale';
  * row, so the last gap is the Profit of the whole stretch; by any other Interval it is each
  * row's own amounts. Amounts are minor units.
  */
-
-type Money = (minor: number) => string;
-
-/** Which column holds the income and which the expense. */
-export interface FlowSlots {
-  incomeSlot: number;
-  expenseSlot: number;
-}
 
 /**
  * One point of a line flow's two areas: its row's income and expense (both positive while
@@ -50,13 +42,6 @@ export function flowSeriesAt(height: number, point: FlowPoint, scale: Scale): Fl
   const [higher, lower]: [FlowSeries, FlowSeries] =
     point.income >= point.expense ? ['income', 'expense'] : ['expense', 'income'];
   return height <= scale.y(point[lower]) ? higher : lower;
-}
-
-/** A line flow's mark: running when each point is the total from the first row through it. */
-export interface AreasMark {
-  type: 'areas';
-  isRunning: boolean;
-  points: FlowPoint[];
 }
 
 /**
@@ -118,39 +103,7 @@ function runningPointsOf(data: ChartSource, slots: FlowSlots): FlowPoint[] {
   }));
 }
 
-/** A line flow's two areas: running totals by day, each row's own amounts otherwise. */
-export function areasMark(data: ChartSource, slots: FlowSlots, isRunning: boolean): AreasMark {
-  return {
-    type: 'areas',
-    isRunning,
-    points: isRunning ? runningPointsOf(data, slots) : flowPointsOf(data, slots),
-  };
-}
-
-/**
- * A running flow: what was kept over the whole stretch (its last gap), and the two column
- * totals it is the difference of, each opening its Drill-down.
- */
-export function runningFlowSentences(
-  data: ChartSource,
-  { incomeSlot, expenseSlot }: FlowSlots,
-  money: Money,
-): Pick<CardReading, 'lead' | 'facts'> {
-  const income = data.columnTotals[incomeSlot] ?? 0;
-  const expense = asExpense(data.columnTotals[expenseSlot]);
-  return {
-    lead: { headline: 'Profit', detail: money(income - expense), href: data.hrefs.total },
-    facts: [
-      {
-        label: 'Came in',
-        value: money(income),
-        href: data.hrefs.columnTotals[incomeSlot] ?? data.hrefs.total,
-      },
-      {
-        label: 'Went out',
-        value: money(expense),
-        href: data.hrefs.columnTotals[expenseSlot] ?? data.hrefs.total,
-      },
-    ],
-  };
+/** A flow's points as running totals from its first row (ADR-0020), each with its Drill-downs. */
+export function runningFlowPoints({ data, slots }: FlowSource): FlowPoint[] {
+  return runningPointsOf(data, slots);
 }
