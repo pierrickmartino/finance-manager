@@ -160,6 +160,14 @@ test('shows each Payee’s total over the last 12 months, and its Transaction co
     new RegExp(`${idle}\\s*—$`),
   );
 
+  // An active Payee's row draws its months as a sparkline, said by month to a screen reader;
+  // an inactive one has none.
+  await expect(netflixRow.locator('[data-sparkline]')).toBeVisible();
+  await expect(netflixRow).toHaveAccessibleDescription(/^By month: .* to date CHF -20\.99$/);
+  await expect(
+    list.getByRole('link', { name: new RegExp(idle) }).locator('[data-sparkline]'),
+  ).toHaveCount(0);
+
   await netflixRow.click();
   const pane = page.getByRole('region', { name: `Payee ${netflix}` });
   await expect(pane.getByText('3 Transactions in 12 months')).toBeVisible();

@@ -8,6 +8,8 @@ import type { Formatter } from '@/lib/format';
 import { logoUrl } from '@/lib/website';
 import type { Payee, PayeeTotal } from '@/server/services/payees';
 import { createPayeeAction } from './actions';
+import { payeeSparklineText } from './payee-sparkline';
+import { PayeeSparklineMark } from './payee-sparkline-mark';
 import { payeesHref, type PayeeSort } from './sort';
 import { PayeeSortControl } from './sort-control';
 import { payeeHref, payeesByInitial, payeeTotalText, type InitialSection } from './view';
@@ -80,6 +82,8 @@ export function PayeeList({ payees, totals, selectedId, query, sort, fmt }: Paye
                   <PayeeLink
                     payee={payee}
                     totalText={payeeTotalText(totals.get(payee.id)?.totalMinor ?? null, fmt)}
+                    total={totals.get(payee.id)}
+                    fmt={fmt}
                     isActive={payee.id === selectedId}
                     query={query}
                     sort={sort}
@@ -117,28 +121,46 @@ interface PayeeLinkProps {
   payee: Payee;
   /** Its Payee total in CHF, or a dash with no activity in the last 12 months. */
   totalText: string;
+  /** Its months, drawn as a sparkline when it had activity in the window. */
+  total: PayeeTotal | undefined;
+  fmt: Formatter;
   isActive: boolean;
   query: string;
   sort: PayeeSort;
 }
 
-function PayeeLink({ payee, totalText, isActive, query, sort }: PayeeLinkProps) {
+function PayeeLink({ payee, totalText, total, fmt, isActive, query, sort }: PayeeLinkProps) {
+  // An inactive Payee (no total) has no sparkline, and nothing to describe.
+  const months = total?.totalMinor == null ? null : total.months;
+  const monthsId = `payee-months-${payee.id}`;
   return (
-    <Link
-      href={payeeHref(payee.id, query, sort)}
-      scroll={false}
-      aria-current={isActive ? 'page' : undefined}
-      className={`flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm ${
-        isActive ? 'bg-ink text-on-ink' : 'hover:bg-sunken'
-      }`}
-    >
-      <span className="flex min-w-0 items-center gap-2">
-        <Logo name={payee.name} logoUrl={logoUrl(payee.website)} size="sm" />
-        <span className="truncate">{payee.name}</span>
-      </span>
-      <span className={`shrink-0 text-xs tabular-nums ${isActive ? 'opacity-70' : 'text-muted'}`}>
-        {totalText}
-      </span>
-    </Link>
+    <>
+      <Link
+        href={payeeHref(payee.id, query, sort)}
+        scroll={false}
+        aria-current={isActive ? 'page' : undefined}
+        aria-describedby={months ? monthsId : undefined}
+        className={`group flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm ${
+          isActive ? 'bg-ink text-on-ink' : 'hover:bg-sunken'
+        }`}
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          <Logo name={payee.name} logoUrl={logoUrl(payee.website)} size="sm" />
+          <span className="truncate">{payee.name}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2">
+          {months && <PayeeSparklineMark months={months} isActive={isActive} />}
+          <span className={`text-xs tabular-nums ${isActive ? 'opacity-70' : 'text-muted'}`}>
+            {totalText}
+          </span>
+        </span>
+      </Link>
+      {/* Hidden, yet read as the row's description: the sparkline's months as text. */}
+      {months && (
+        <span id={monthsId} hidden>
+          {payeeSparklineText(months, fmt)}
+        </span>
+      )}
+    </>
   );
 }
