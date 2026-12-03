@@ -1,3 +1,4 @@
+import type { IntervalPair } from '@/lib/reporting/bars-flow';
 import type { FlowPoint } from '@/lib/reporting/line-flow';
 
 /**
@@ -24,6 +25,17 @@ export interface IncomeVsExpenseCard extends CardBase {
   points: FlowPoint[];
 }
 
-export type AnalyticsCard = IncomeVsExpenseCard;
+/**
+ * Income and expense per interval (ADR-0022): an Income and an Expense bar for every Interval of
+ * its Period on a value axis, the average Profit of the complete ones a line across them.
+ */
+export interface IncomeAndExpensePerIntervalCard extends CardBase {
+  id: 'income-and-expense-per-interval';
+  intervals: IntervalPair[];
+  /** The complete Intervals' average Profit; null with no complete Interval. */
+  averageProfit: number | null;
+}
+
+export type AnalyticsCard = IncomeVsExpenseCard | IncomeAndExpensePerIntervalCard;
 
 export type CardId = AnalyticsCard['id'];

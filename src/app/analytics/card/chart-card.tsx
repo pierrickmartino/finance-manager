@@ -26,13 +26,11 @@ function CardBody({
   money,
   hasLegendInHeader,
   isRingLarge,
-  hasValueAxis,
 }: {
   mark: CardMark;
   money: Money;
   hasLegendInHeader: boolean;
   isRingLarge: boolean;
-  hasValueAxis: boolean;
 }) {
   switch (mark.type) {
     case 'empty':
@@ -44,7 +42,7 @@ function CardBody({
     case 'grid':
       return <HeatmapGrid data={mark.data} />;
     case 'groupedBars':
-      return <GroupedBars intervals={mark.intervals} hasValueAxis={hasValueAxis} />;
+      return <GroupedBars intervals={mark.intervals} average={null} />;
     case 'areas':
       return <FlowAreas points={mark.points} hasLegendElsewhere={hasLegendInHeader} />;
     case 'bars':
@@ -68,11 +66,6 @@ interface ChartCardProps {
    */
   isRingLarge?: boolean;
   /**
-   * Analytics' Income and expense per interval: its grouped bars on a value axis with the average
-   * Profit drawn as a line, so every figure reads from the chart and no facts sit under it.
-   */
-  hasValueAxis?: boolean;
-  /**
    * Whether the lead shows: its sentence and figure under the title. Analytics' Income vs.
    * expense, Spending by Category, Income and expense per interval and Profit per interval leave
    * it out: their title and chart say what they show.
@@ -90,14 +83,13 @@ export function ChartCard({
   titleAside,
   isCompact = false,
   isRingLarge = false,
-  hasValueAxis = false,
   hasLead = true,
 }: ChartCardProps) {
   const fmt = useFormatter();
   const money: Money = (minor) => fmt.amount(minor, { currency: 'CHF', isWhole: true });
   const reading = readCard(card, money);
   const hasLegendInHeader = isCompact && reading.mark.type === 'areas';
-  const facts = isCompact || hasValueAxis ? [] : reading.facts;
+  const facts = isCompact ? [] : reading.facts;
   return (
     <section
       aria-labelledby={`card-${card.id}`}
@@ -132,7 +124,6 @@ export function ChartCard({
         money={money}
         hasLegendInHeader={hasLegendInHeader}
         isRingLarge={isRingLarge}
-        hasValueAxis={hasValueAxis}
       />
       {facts.length > 0 && (
         <dl className="grid grid-cols-1 gap-3 border-t border-rule pt-3 @2xs:grid-cols-2 @2xl:grid-cols-3">

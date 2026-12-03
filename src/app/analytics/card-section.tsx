@@ -2,6 +2,7 @@ import { analyticsHref, presetNameInSentence, type PinnableSection } from '@/lib
 import type { AnalyticsCard } from '@/lib/analytics/cards';
 import type { LegacyCard, Pinnable, SectionReading } from '@/server/services/analytics';
 import { ChartCard } from './card/chart-card';
+import { IncomeAndExpensePerIntervalCard } from './card/income-and-expense-per-interval-card';
 import { IncomeVsExpenseCard } from './card/income-vs-expense-card';
 import { CardPeriod } from './card-period';
 import { SectionCard, SectionEmpty } from './section';
@@ -90,8 +91,6 @@ export async function CardSection({ card, section, empty, className = '' }: Card
       isCompact={section === 'income-vs-expense'}
       // Spending by Category's ring: half the Card, its Categories by name and share alone.
       isRingLarge={section === 'spending-by-category'}
-      // Income and expense per interval: its bars on a value axis, the average profit a line across them.
-      hasValueAxis={section === 'income-and-expense-per-interval'}
       hasLead={!section || !WITHOUT_LEAD.includes(section)}
     />
   );
@@ -110,6 +109,14 @@ function AnalyticsCardBody({
   switch (card.id) {
     case 'income-vs-expense':
       return <IncomeVsExpenseCard card={card} className={className} titleAside={titleAside} />;
+    case 'income-and-expense-per-interval':
+      return (
+        <IncomeAndExpensePerIntervalCard
+          card={card}
+          className={className}
+          titleAside={titleAside}
+        />
+      );
   }
 }
 
