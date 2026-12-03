@@ -171,6 +171,12 @@ test('shows each Payee’s total over the last 12 months, and its Transaction co
   await netflixRow.click();
   const pane = page.getByRole('region', { name: `Payee ${netflix}` });
   await expect(pane.getByText('CHF -34.98 · 3 Transactions in 12 months')).toBeVisible();
+  // All its Transactions stay one link away, the one before the window included, though the
+  // pane already lists every one of them
+  await expect(pane.getByRole('link', { name: 'All 4 Transactions →' })).toHaveAttribute(
+    'href',
+    /^\/transactions\?payeeId=[^&]+$/,
+  );
 
   // A bar per month of the window, each naming its month and amount; the current one "to date"
   const chart = pane.getByRole('figure', { name: `${netflix} by month` });
@@ -269,6 +275,25 @@ test('orders the Payees by largest 12-month spend, keeping the order through fil
   await list.getByLabel('Filter Payees').press('Enter');
   await expect(page).toHaveURL(/q=/);
   await expect(page).toHaveURL(/sort=spend/);
+  await expect(rows.first()).toHaveText(new RegExp(names.large));
+
+  // A new Payee opens in the list as it stands: filtered and by spend.
+  const added = `Ccc added ${suffix}`;
+  await list.getByText('+ New Payee').click();
+  const newPayee = page.getByRole('form', { name: 'New Payee' });
+  await newPayee.getByLabel('Payee name').fill(added);
+  await newPayee.getByRole('button', { name: 'Add Payee' }).click();
+  const addedPane = page.getByRole('region', { name: `Payee ${added}` });
+  await expect(addedPane).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`payee=.*&q=${suffix}&sort=spend`));
+
+  // So does the Payee a merge opens.
+  page.on('dialog', (dialog) => dialog.accept());
+  await addedPane.getByText('Edit Payee', { exact: true }).click();
+  await addedPane.getByLabel(`Merge ${added} into`).selectOption({ label: names.small });
+  await addedPane.getByRole('button', { name: 'Merge' }).click();
+  await expect(page.getByRole('region', { name: `Payee ${names.small}` })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`payee=.*&q=${suffix}&sort=spend`));
   await expect(rows.first()).toHaveText(new RegExp(names.large));
 
   // Back to A-Z.

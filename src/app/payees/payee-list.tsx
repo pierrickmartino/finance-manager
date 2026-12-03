@@ -10,18 +10,23 @@ import type { Payee, PayeeTotal } from '@/server/services/payees';
 import { createPayeeAction } from './actions';
 import { payeeSparklineText } from './payee-sparkline';
 import { PayeeSparklineMark } from './payee-sparkline-mark';
-import { payeesHref, type PayeeSort } from './sort';
+import { LocationFields } from './form-location';
+import { payeesHref, type PayeeSort, type PayeesLocation } from './sort';
 import { PayeeSortControl } from './sort-control';
 import { payeeHref, payeesByInitial, payeeTotalText, type InitialSection } from './view';
+
+/** Where the list stands: the selected Payee, the filter and the order. */
+export interface PayeeListLocation extends PayeesLocation {
+  query: string;
+  sort: PayeeSort;
+}
 
 interface PayeeListProps {
   /** The Payees the filter shows, in the list's order. */
   payees: Payee[];
   /** Every Payee's total (GLOSSARY: Payee total), by Payee id. */
   totals: ReadonlyMap<string, PayeeTotal>;
-  selectedId: string | undefined;
-  query: string;
-  sort: PayeeSort;
+  location: PayeeListLocation;
   fmt: Formatter;
 }
 
@@ -40,7 +45,7 @@ function sectionsOf(
  * The master list: a filter, the order, the Payees with their Payee totals, and adding one.
  * Every link keeps the selected Payee, the filter and the order that it doesn't change.
  */
-export function PayeeList({ payees, totals, selectedId, query, sort, fmt }: PayeeListProps) {
+export function PayeeList({ payees, totals, location, fmt }: PayeeListProps) {
   return (
     // The glass card's backdrop-filter makes it a stacking context, which traps the "New
     // Payee" menu's z-index inside it: lift the whole card while that menu is open, so the
@@ -49,30 +54,11 @@ export function PayeeList({ payees, totals, selectedId, query, sort, fmt }: Paye
       aria-label="Payees"
       className={`${CARD_CLASS} relative flex flex-col gap-3 p-3 has-[details[open]]:z-20`}
     >
-      {/* A GET form: the filter lives in the URL (?q=), like the selected Payee (?payee=). */}
-      <form role="search" action="/payees" className="flex items-center gap-1">
-        {selectedId && <input type="hidden" name="payee" value={selectedId} />}
-        {sort === 'spend' && <input type="hidden" name="sort" value={sort} />}
-        <input
-          type="search"
-          name="q"
-          defaultValue={query}
-          placeholder="Filter Payees…"
-          aria-label="Filter Payees"
-          className={`${INPUT_CLASS} min-w-0 flex-1`}
-        />
-        {query && (
-          <Link href={payeesHref({ payeeId: selectedId, sort })} className={GHOST_BUTTON_CLASS}>
-            Clear
-          </Link>
-        )}
-      </form>
-
-      <PayeeSortControl sort={sort} selectedId={selectedId} query={query} />
-
+      <PayeeFilter location={location} />
+      <PayeeSortControl location={location} />
       <div className="flex max-h-[65vh] flex-col gap-3 overflow-y-auto">
-        {sectionsOf(payees, sort).map(({ initial, payees: ofInitial }) => (
-          <div key={initial ?? sort} className="flex flex-col gap-0.5">
+        {sectionsOf(payees, location.sort).map(({ initial, payees: ofInitial }) => (
+          <div key={initial ?? location.sort} className="flex flex-col gap-0.5">
             {initial && (
               <h2 className="px-2 text-xs font-semibold tracking-wide text-faint">{initial}</h2>
             )}
@@ -81,12 +67,9 @@ export function PayeeList({ payees, totals, selectedId, query, sort, fmt }: Paye
                 <li key={payee.id}>
                   <PayeeLink
                     payee={payee}
-                    totalText={payeeTotalText(totals.get(payee.id)?.totalMinor ?? null, fmt)}
                     total={totals.get(payee.id)}
                     fmt={fmt}
-                    isActive={payee.id === selectedId}
-                    query={query}
-                    sort={sort}
+                    location={location}
                   />
                 </li>
               ))}
@@ -95,48 +78,79 @@ export function PayeeList({ payees, totals, selectedId, query, sort, fmt }: Paye
         ))}
         {payees.length === 0 && (
           <p className="px-2 text-sm text-faint">
-            {query ? `No Payee matches "${query}".` : 'No Payees yet.'}
+            {location.query ? `No Payee matches "${location.query}".` : 'No Payees yet.'}
           </p>
         )}
       </div>
-
-      <div className="border-t border-rule pt-3">
-        <Menu trigger="+ New Payee" triggerClassName={`${GHOST_BUTTON_CLASS} inline-block`}>
-          <ActionForm action={createPayeeAction} label="New Payee" className="flex flex-col gap-2">
-            <label className="flex flex-col gap-1 text-sm font-medium">
-              Payee name
-              <input name="name" required maxLength={100} className={INPUT_CLASS} />
-            </label>
-            <button type="submit" className={PRIMARY_BUTTON_CLASS}>
-              Add Payee
-            </button>
-          </ActionForm>
-        </Menu>
-      </div>
+      <NewPayeeMenu location={location} />
     </nav>
+  );
+}
+
+/** A GET form: the filter lives in the URL (?q=), like the selected Payee (?payee=). */
+function PayeeFilter({ location }: { location: PayeeListLocation }) {
+  const { payeeId, query, sort } = location;
+  return (
+    <form role="search" action="/payees" className="flex items-center gap-1">
+      {payeeId && <input type="hidden" name="payee" value={payeeId} />}
+      {sort === 'spend' && <input type="hidden" name="sort" value={sort} />}
+      <input
+        type="search"
+        name="q"
+        defaultValue={query}
+        placeholder="Filter Payees…"
+        aria-label="Filter Payees"
+        className={`${INPUT_CLASS} min-w-0 flex-1`}
+      />
+      {query && (
+        <Link href={payeesHref({ payeeId, sort })} className={GHOST_BUTTON_CLASS}>
+          Clear
+        </Link>
+      )}
+    </form>
+  );
+}
+
+/** Adding a Payee, which then opens in the list as it stands. */
+function NewPayeeMenu({ location }: { location: PayeeListLocation }) {
+  return (
+    <div className="border-t border-rule pt-3">
+      <Menu trigger="+ New Payee" triggerClassName={`${GHOST_BUTTON_CLASS} inline-block`}>
+        <ActionForm action={createPayeeAction} label="New Payee" className="flex flex-col gap-2">
+          <LocationFields query={location.query} sort={location.sort} />
+          <label className="flex flex-col gap-1 text-sm font-medium">
+            Payee name
+            <input name="name" required maxLength={100} className={INPUT_CLASS} />
+          </label>
+          <button type="submit" className={PRIMARY_BUTTON_CLASS}>
+            Add Payee
+          </button>
+        </ActionForm>
+      </Menu>
+    </div>
   );
 }
 
 interface PayeeLinkProps {
   payee: Payee;
-  /** Its Payee total in CHF, or a dash with no activity in the last 12 months. */
-  totalText: string;
-  /** Its months, drawn as a sparkline when it had activity in the window. */
+  /**
+   * Its Payee total: its net in CHF (a dash with no activity in the last 12 months), and its
+   * months, drawn as a sparkline when it had activity in the window.
+   */
   total: PayeeTotal | undefined;
   fmt: Formatter;
-  isActive: boolean;
-  query: string;
-  sort: PayeeSort;
+  location: PayeeListLocation;
 }
 
-function PayeeLink({ payee, totalText, total, fmt, isActive, query, sort }: PayeeLinkProps) {
+function PayeeLink({ payee, total, fmt, location }: PayeeLinkProps) {
+  const isActive = payee.id === location.payeeId;
   // An inactive Payee (no total) has no sparkline, and nothing to describe.
   const months = total?.totalMinor == null ? null : total.months;
   const monthsId = `payee-months-${payee.id}`;
   return (
     <>
       <Link
-        href={payeeHref(payee.id, query, sort)}
+        href={payeeHref(payee.id, location.query, location.sort)}
         scroll={false}
         aria-current={isActive ? 'page' : undefined}
         aria-describedby={months ? monthsId : undefined}
@@ -151,7 +165,7 @@ function PayeeLink({ payee, totalText, total, fmt, isActive, query, sort }: Paye
         <span className="flex shrink-0 items-center gap-2">
           {months && <PayeeSparklineMark months={months} isActive={isActive} />}
           <span className={`text-xs tabular-nums ${isActive ? 'opacity-70' : 'text-muted'}`}>
-            {totalText}
+            {payeeTotalText(total?.totalMinor ?? null, fmt)}
           </span>
         </span>
       </Link>
