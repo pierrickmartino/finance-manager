@@ -14,7 +14,7 @@ import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
 import { createCategory, createCategoryGroup, type Category } from '../categories';
 import { splitTransaction } from '../transactions';
-import { linkTransfer, transactionSide } from '../transfers';
+import { linkTransfer, splitLineSide, transactionSide, unlinkTransfer } from '../transfers';
 import { loadCategoriesPerInterval, type CategoriesPerIntervalTable } from '.';
 
 /**
@@ -36,7 +36,7 @@ afterEach(() => {
  * in February 2024, before Last 12 months; a Transfer out to the EUR Account; and a Travel
  * group whose only Category has nothing booked.
  */
-async function dataset(): Promise<void> {
+async function dataset(): Promise<{ salary: Category }> {
   const capital = await createCategoryGroup(t.ctx, { name: 'Capital', type: 'capital' });
   const travel = await createCategoryGroup(t.ctx, { name: 'Travel', type: 'expense' });
   const food = await createCategoryGroup(t.ctx, { name: 'Food', type: 'expense' });
@@ -76,6 +76,7 @@ async function dataset(): Promise<void> {
   await linkTransfer(t.ctx, {
     sides: [transactionSide(transferOut!), transactionSide(transferIn!)],
   });
+  return { salary };
 }
 
 /** The page's table over a Period, once its figures arrive. */
@@ -299,5 +300,132 @@ describe('Categories per interval', () => {
 
     expect(card.isEmpty).toBe(true);
     expect(flat(card).rows).toEqual([]);
+  });
+
+  describe('what is still Unclassified', () => {
+    /**
+     * The dataset plus, on the UBS Account, an unknown charge of 50.00 and an unknown refund of
+     * 20.00 in January, and in March a CHF +100.00 Transaction split into Salary +130.00 and a
+     * line of -30.00 left Unclassified: it was a Transfer side to a +30.00 on the Savings
+     * Account, then unlinked, which leaves both with no Category.
+     */
+    async function unclassifiedDataset() {
+      const salary = (await dataset()).salary.id;
+      const ubs = await seedAccount(t.ctx, 'UBS 2');
+      const [, , refund] = await seedClassified(t.ctx, ubs, [
+        { bookingDate: '2025-01-15', amountMinor: -5_000 },
+        { bookingDate: '2025-01-18', amountMinor: 2_000 },
+        { bookingDate: '2025-03-12', amountMinor: 10_000 },
+      ]);
+      const [credit] = await seedClassified(t.ctx, await seedAccount(t.ctx, 'Savings'), [
+        { bookingDate: '2025-03-12', amountMinor: 3_000 },
+      ]);
+      const split = await splitTransaction(t.ctx, refund!, [
+        { amountMinor: 13_000, categoryId: salary },
+        { amountMinor: -3_000, categoryId: salary },
+      ]);
+      const line = splitLineSide(split.splitLines[1]!.id);
+      await linkTransfer(t.ctx, { sides: [line, transactionSide(credit!)] });
+      await unlinkTransfer(t.ctx, line);
+      return { refund: refund!, credit: credit! };
+    }
+
+    it('follows Capital with a money in row and a money out row, a charge and a refund apart', async () => {
+      fixToday('2025-03-20');
+      await unclassifiedDataset();
+
+      const { heatmap } = await load(MONTHLY);
+      const section = heatmap.unclassified!;
+      const empty = Array<null>(10).fill(null);
+
+      expect(heatmap.sections.map((s) => s.label)).toEqual(['Income', 'Expense', 'Capital']);
+      expect(section.label).toBe('Unclassified');
+      expect(section.rows.map((row) => [row.label, row.name])).toEqual([
+        ['Unclassified › Money in', 'Money in'],
+        ['Unclassified › Money out', 'Money out'],
+      ]);
+      // January's charge and refund do not cancel out; March's -30.00 line is money out though
+      // its Transaction is +100.00, and the +30.00 it was linked to is money in.
+      expect(
+        section.rows.map((row) => [row.cells.map((c) => c?.value ?? null), row.total]),
+      ).toEqual([
+        [[...empty, 2_000, null, 3_000], 5_000],
+        [[...empty, -5_000, null, -3_000], -8_000],
+      ]);
+      expect(section.total).toBe(-3_000);
+      // Over the eleven complete months: -50.00 + 20.00 in January.
+      expect(section.average).toBe(-273);
+      // Salary still counts the whole +130.00 line, and nothing else changes.
+      expect(heatmap.sections[0]!.groups[0]!.children[0]!.total).toBe(913_000);
+    });
+
+    it('drills down from the money out row to the split Transaction once', async () => {
+      fixToday('2025-03-20');
+      const { refund } = await unclassifiedDataset();
+
+      const moneyOut = (await load(MONTHLY)).heatmap.unclassified!.rows[1]!;
+      const march = await openDrill(t.ctx, moneyOut.cells.at(-1)!.href);
+
+      expect(march.value).toBe(-3_000);
+      expect(march.transactions.map((item) => [item.id, item.chfMinor])).toEqual([
+        [refund, -3_000],
+      ]);
+    });
+
+    it.each([MONTHLY, QUARTERLY, YEARLY])(
+      'opens a Drill-down behind every Unclassified cell, Total and Average that gives it ($preset)',
+      async (view) => {
+        fixToday('2025-03-20');
+        await unclassifiedDataset();
+
+        const { rows } = (await load(view)).heatmap.unclassified!;
+        const linked = rows.flatMap((row) => [
+          ...row.cells.flatMap((cell) => (cell ? [{ value: cell.value, href: cell.href }] : [])),
+          { value: row.total, href: row.totalHref },
+          { value: row.average, href: row.averageHref },
+        ]);
+
+        // Two rows, each with a cell or more, its Total and its Average.
+        expect(linked.length).toBeGreaterThanOrEqual(6);
+        for (const { value, href } of linked) {
+          expect(originOf(href!)).toEqual({ kind: 'categoriesPerInterval', period: view });
+          expect((await openDrill(t.ctx, href)).value).toBe(value);
+        }
+      },
+    );
+
+    it('hides a row with nothing in the Period', async () => {
+      fixToday('2025-03-20');
+      await dataset();
+      await seedClassified(t.ctx, await seedAccount(t.ctx, 'UBS 2'), [
+        { bookingDate: '2025-02-15', amountMinor: -5_000 },
+      ]);
+
+      const { rows } = (await load(MONTHLY)).heatmap.unclassified!;
+
+      expect(rows.map((row) => row.name)).toEqual(['Money out']);
+    });
+
+    it('has no Unclassified section without Unclassified money', async () => {
+      fixToday('2025-03-20');
+      await dataset();
+
+      expect((await load(MONTHLY)).heatmap.unclassified).toBeNull();
+    });
+
+    it('is not empty when the Period holds only Unclassified money', async () => {
+      fixToday('2025-03-20');
+      await seedClassified(t.ctx, await seedAccount(t.ctx, 'UBS'), [
+        { bookingDate: '2025-02-15', amountMinor: 4_000 },
+      ]);
+
+      const card = await load(MONTHLY);
+
+      expect(card.isEmpty).toBe(false);
+      expect(card.heatmap.sections).toEqual([]);
+      expect(card.heatmap.unclassified!.rows.map((row) => [row.name, row.total])).toEqual([
+        ['Money in', 4_000],
+      ]);
+    });
   });
 });

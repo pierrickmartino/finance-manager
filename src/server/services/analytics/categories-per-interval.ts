@@ -8,8 +8,8 @@ import {
   type CategoryGroup,
 } from '../categories';
 import type { ServiceContext } from '../context';
-import { runReportQuery, type ReportTable } from '../reporting';
-import type { ReportQuery } from '../reporting/query';
+import { runReportQuery, type MoneyDirection, type ReportTable } from '../reporting';
+import type { ReportFilters, ReportQuery } from '../reporting/query';
 import {
   cellOf,
   intervalRow,
@@ -31,8 +31,10 @@ import type { AnalyticsReading } from './reading';
  * nothing booked in the Period are hidden, and so is a group left with none. Signed CHF
  * amounts, as booked: a refund nets within its Category, Split lines count by their own
  * Category and Transfers are left out (the reporting engine's base rows).
- * Beside each row's Total, its Average over the complete intervals; every Drill-down leads back
- * to `origin`, the page and its Period.
+ * Then, last and set apart, what is still Unclassified: money in and money out each a row, by
+ * each amount's own sign (a Split line's), so a charge and a refund never cancel out; a row with
+ * nothing in the Period is hidden. Beside each row's Total, its Average over the complete
+ * intervals; every Drill-down leads back to `origin`, the page and its Period.
  */
 
 export const CATEGORIES_PER_INTERVAL = 'Categories per interval';
@@ -44,10 +46,20 @@ interface GroupRows {
   categories: { row: IntervalRow; name: string }[];
 }
 
+/** The Categories of every type: what the classified rows report and drill. */
+const CLASSIFIED: ReportFilters = { categoryGroupTypes: [...CATEGORY_GROUP_TYPES] };
+
+/** Unclassified's rows, money in first, each a row's label as its own name. */
+const UNCLASSIFIED_ROWS: readonly { direction: MoneyDirection; name: string }[] = [
+  { direction: 'in', name: 'Money in' },
+  { direction: 'out', name: 'Money out' },
+];
+
 /** A group's subtotal then its Categories, or null when none has anything in the Period. */
 function groupRows(
   reading: AnalyticsReading,
   report: ReportTable,
+  query: ReportQuery,
   group: CategoryGroup,
 ): GroupRows | null {
   const cell = cellOf(report);
@@ -59,15 +71,15 @@ function groupRows(
     row: intervalRow(reading, {
       key: category.id,
       label: `${group.name} › ${category.name}`,
-      query: report.query,
+      query,
       selector: category.id,
       valueAt: (interval) => cell(category.id, interval),
     }),
   }));
   // No selector picks several Categories: the subtotal drills the query narrowed to the group.
   const groupQuery: ReportQuery = {
-    ...report.query,
-    filters: { ...report.query.filters, categoryGroupIds: [group.id] },
+    ...query,
+    filters: { ...query.filters, categoryGroupIds: [group.id] },
   };
   const subtotal = intervalRow(reading, {
     key: `group:${group.id}`,
@@ -78,8 +90,33 @@ function groupRows(
   return { group, subtotal, categories };
 }
 
-/** The groups' rows flattened in order, and their tree by row index: a section per type. */
-function treeOf(groups: readonly GroupRows[]): { rows: IntervalRow[]; tree: RowTree } {
+/** An Unclassified row: one direction's amounts per interval, null with nothing in the Period. */
+function unclassifiedRow(
+  reading: AnalyticsReading,
+  report: ReportTable,
+  name: string,
+): { row: IntervalRow; name: string } | null {
+  if (report.total === null) return null;
+  const totals = new Map(report.columns.map((column, c) => [column.key, report.columnTotals[c]]));
+  return {
+    name,
+    row: intervalRow(reading, {
+      key: `unclassified:${name}`,
+      label: `Unclassified › ${name}`,
+      query: report.query,
+      valueAt: (interval) => totals.get(interval) ?? null,
+    }),
+  };
+}
+
+/**
+ * The groups' rows flattened in order, then Unclassified's, and their tree by row index: a
+ * section per type, Unclassified set apart.
+ */
+function treeOf(
+  groups: readonly GroupRows[],
+  unclassified: readonly { row: IntervalRow; name: string }[],
+): { rows: IntervalRow[]; tree: RowTree } {
   const rows: IntervalRow[] = [];
   const add = (row: IntervalRow) => rows.push(row) - 1;
   const placed = groups.map((entry) => ({
@@ -93,7 +130,8 @@ function treeOf(groups: readonly GroupRows[]): { rows: IntervalRow[]; tree: RowT
     label: CATEGORY_GROUP_TYPE_LABELS[type],
     groups: placed.filter((entry) => entry.type === type).map((entry) => entry.group),
   })).filter((section) => section.groups.length > 0);
-  return { rows, tree: { sections } };
+  const apart = unclassified.map(({ row, name }) => ({ row: add(row), label: name }));
+  return { rows, tree: { sections, unclassified: apart } };
 }
 
 const typeRank = (group: CategoryGroup) => CATEGORY_GROUP_TYPES.indexOf(group.type);
@@ -109,20 +147,28 @@ export async function categoriesPerInterval(
   reading: AnalyticsReading,
   origin: DrillOrigin,
 ): Promise<CategoriesPerIntervalTable> {
-  const [report, groups] = await Promise.all([
+  const over = { dateRange: reading.range, columns: reading.grain } as const;
+  // Unclassified too, so the page's status (empty, left out) counts it, each Transaction once.
+  const [report, groups, ...directions] = await Promise.all([
     runReportQuery(ctx, {
-      filters: { categoryGroupTypes: [...CATEGORY_GROUP_TYPES] },
-      dateRange: reading.range,
+      ...over,
+      filters: { ...CLASSIFIED, unclassified: true },
       rows: 'category',
-      columns: reading.grain,
     }),
     listCategoryGroups(ctx),
+    ...UNCLASSIFIED_ROWS.map(({ direction }) =>
+      runReportQuery(ctx, { ...over, filters: { unclassified: true, direction } }),
+    ),
   ]);
+  const classified: ReportQuery = { ...report.query, filters: CLASSIFIED };
   const ordered = [...groups].sort((a, b) => typeRank(a) - typeRank(b));
   const shown = ordered
-    .map((group) => groupRows(reading, report, group))
+    .map((group) => groupRows(reading, report, classified, group))
     .filter((entry): entry is GroupRows => entry !== null);
-  const { rows, tree } = treeOf(shown);
+  const unclassified = UNCLASSIFIED_ROWS.map(({ name }, d) =>
+    unclassifiedRow(reading, directions[d]!, name),
+  ).filter((entry) => entry !== null);
+  const { rows, tree } = treeOf(shown, unclassified);
   const data = {
     ...intervalRowsSource(reading, rows, report, origin),
     rowAverageHrefs: intervalRowAverageHrefs(reading, rows, origin),

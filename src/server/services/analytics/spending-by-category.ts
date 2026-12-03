@@ -7,10 +7,12 @@ import type { AnalyticsReading } from './reading';
 
 /**
  * Analytics' Spending by Category: a ring of the Expense Categories over the whole Period (no
- * Intervals), the total in its hole, the seven largest named and the rest folded into "Other".
- * Signed CHF amounts, as booked: spending is negative and a refund nets within its Category, so
- * one whose refunds outweigh its spending is a counter part. Transfers are left out and Split
- * lines count by their own Category (the reporting engine's base rows).
+ * Intervals), then what is still Unclassified, net, as its last part (GLOSSARY); the total in its
+ * hole counts both. Past eight parts the largest Categories stay named and the rest fold into
+ * "Other"; Unclassified never does. Signed CHF amounts, as booked: spending is negative and a
+ * refund nets within its Category, so one whose refunds outweigh its spending is a counter part,
+ * as is a positive Unclassified net. Transfers are left out (a pending candidate is still
+ * Unclassified) and Split lines count by their own Category (the reporting engine's base rows).
  */
 
 export const SPENDING_BY_CATEGORY = 'Spending by Category';
@@ -20,18 +22,18 @@ export async function spendingByCategory(
   reading: AnalyticsReading,
 ): Promise<SpendingByCategoryCard> {
   const report = await runReportQuery(ctx, {
-    filters: { categoryGroupTypes: ['expense'] },
+    filters: { categoryGroupTypes: ['expense'], unclassified: true },
     dateRange: reading.range,
     rows: 'category',
     columns: null,
   });
-  // The type filter leaves no Unclassified bucket: every row is an Expense Category.
+  // Every row is an Expense Category but the "none" one: what is still Unclassified.
   const data = reportSource(report, reading);
   return {
     id: 'spending-by-category',
     name: SPENDING_BY_CATEGORY,
     ...statusOf(report),
-    slices: ringSlices(data),
+    slices: ringSlices(data, { unclassified: true }),
     total: { value: data.total, href: data.hrefs.total },
   };
 }

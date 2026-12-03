@@ -30,6 +30,8 @@ export class SqlParams {
 const GROUP_TYPE = 'g.type';
 /** A reportable row's Category: the Split line's, else the Transaction's. */
 const CATEGORY_ID = 'coalesce(sl.category_id, t.category_id)';
+/** A reportable row's amount, in its Currency's minor units: the Split line's, else the Transaction's. */
+const AMOUNT_MINOR = 'coalesce(sl.amount_minor, t.amount_minor)';
 
 /**
  * The Tags of a reportable row, as a subquery of distinct `tag_id`s: its Transaction's Tags
@@ -38,6 +40,18 @@ const CATEGORY_ID = 'coalesce(sl.category_id, t.category_id)';
 function rowTags(transactionId: string, lineId: string): string {
   return `(SELECT tag_id FROM transaction_tag WHERE transaction_id = ${transactionId}
            UNION SELECT tag_id FROM split_line_tag WHERE split_line_id = ${lineId})`;
+}
+
+/**
+ * The Category group types a report keeps, with what is still Unclassified (no Category; a
+ * Transfer never reaches the report) when it asks for it. Null when it narrows to none.
+ */
+function groupTypeCondition(filters: ReportQuery['filters'], params: SqlParams): string | null {
+  const types = filters.categoryGroupTypes ?? [];
+  const typed = types.length > 0 ? `${GROUP_TYPE} = ANY(${params.add(types)}::text[])` : null;
+  if (!filters.unclassified) return typed;
+  const unclassified = `${GROUP_TYPE} IS NULL`;
+  return typed ? `(${typed} OR ${unclassified})` : unclassified;
 }
 
 function filterConditions(query: ReportQuery, params: SqlParams): string[] {
@@ -55,8 +69,11 @@ function filterConditions(query: ReportQuery, params: SqlParams): string[] {
     (p) => `EXISTS (SELECT 1 FROM ${rowTags('t.id', 'sl.id')} ft
                     WHERE ft.tag_id = ANY(${p}::uuid[]))`,
   );
-  anyOf(filters.categoryGroupTypes, (p) => `${GROUP_TYPE} = ANY(${p}::text[])`);
+  const groupTypes = groupTypeCondition(filters, params);
+  if (groupTypes) conditions.push(groupTypes);
   anyOf(filters.currencies, (p) => `t.currency = ANY(${p}::bpchar[])`);
+  if (filters.direction)
+    conditions.push(`${AMOUNT_MINOR} ${filters.direction === 'in' ? '>' : '<'} 0`);
   if (!includesCapital(query)) conditions.push(`${GROUP_TYPE} IS DISTINCT FROM 'capital'`);
   return conditions;
 }
@@ -109,7 +126,7 @@ export function baseCte(
     SELECT t.id, t.booking_date, t.currency::text AS currency, t.account_id,
       ${REPORTED_PAYEE_ID} AS payee_id,
       sl.id AS line_id, ${CATEGORY_ID} AS category_id, c.group_id, ${GROUP_TYPE} AS group_type,
-      round(coalesce(sl.amount_minor, t.amount_minor)
+      round(${AMOUNT_MINOR}
             * CASE WHEN t.currency = '${BASE_CURRENCY}' THEN 1 ELSE fx.rate_to_chf END
             * coalesce((${factors}::jsonb ->> t.currency::text)::numeric, 1))::bigint AS chf_minor
     FROM "transaction" t

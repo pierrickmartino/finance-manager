@@ -1,4 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { presetPeriod } from '@/lib/analytics/period';
+import { drillUrl } from '@/lib/reporting/drill-link';
+import { categoriesPerIntervalDrillOrigin } from '@/lib/reporting/drill-origin';
+import { queryFromParams } from '@/lib/reporting/report-params';
+import { openDrill, originOf } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
 import { seedTransactions, type SeedTransaction } from '@test/support/transactions';
@@ -15,6 +20,7 @@ import {
   type CellRef,
   type ReportQueryInput,
 } from '.';
+import { reportQueryInput } from './query';
 
 const t = setupTestDatabase();
 
@@ -764,6 +770,62 @@ describe('filters', () => {
     // Empty lists mean no filter, as an empty form submits them.
     expect(await total({ accountIds: [], currencies: [] })).toBe(564949);
   });
+
+  it('reports Unclassified beside the Category group types asked for', async () => {
+    await dataset();
+    const byType = (filters: ReportQueryInput['filters']) =>
+      runReportQuery(t.ctx, { dateRange: Q1_2025, columns: 'categoryGroupType', filters });
+
+    const withUnclassified = await byType({ categoryGroupTypes: ['expense'], unclassified: true });
+    const expenseOnly = await byType({ categoryGroupTypes: ['expense'] });
+
+    // Expense: -194.00 in January, -126.51 in February. Unclassified: the -30.00 in March.
+    expect(keys(withUnclassified.columns)).toEqual(['expense', null]);
+    expect(withUnclassified.columnTotals).toEqual([-32051, -3000]);
+    expect(keys(expenseOnly.columns)).toEqual(['expense']);
+  });
+
+  it('reports Unclassified alone when asked for it alone', async () => {
+    await dataset();
+
+    const report = await runReportQuery(t.ctx, {
+      dateRange: Q1_2025,
+      columns: 'categoryGroupType',
+      filters: { unclassified: true },
+    });
+
+    expect(keys(report.columns)).toEqual([null]);
+    expect(report.total).toBe(-3000);
+  });
+
+  it('keeps only money in, or only money out, Transfers left out', async () => {
+    await dataset();
+    const total = async (direction: 'in' | 'out') =>
+      (await runReportQuery(t.ctx, { dateRange: Q1_2025, filters: { direction } })).total;
+
+    // In: the salary and the Groceries refund. The Transfer's EUR side (+1 060.00) stays out.
+    expect(await total('in')).toBe(602000);
+    // Out: Groceries -120.00, -80.00, EUR -94.00; Restaurants EUR -46.51; the unclassified -30.00.
+    expect(await total('out')).toBe(-37051);
+  });
+
+  it('counts a pending Transfer candidate with no Category as Unclassified, in and out', async () => {
+    const { ubs } = await dataset();
+    const post = await account('Post');
+    // Opposite amounts on the same day between two own Accounts: a Transfer candidate, unconfirmed.
+    await seed(ubs, [{ bookingDate: '2025-03-10', amountMinor: -50000 }]);
+    await seed(post, [{ bookingDate: '2025-03-10', amountMinor: 50000 }]);
+    const unclassified = async (direction: 'in' | 'out') =>
+      (
+        await runReportQuery(t.ctx, {
+          dateRange: Q1_2025,
+          filters: { unclassified: true, direction },
+        })
+      ).total;
+
+    expect(await unclassified('in')).toBe(50000);
+    expect(await unclassified('out')).toBe(-53000);
+  });
 });
 
 describe('split Transactions', () => {
@@ -923,6 +985,85 @@ describe('split Transactions', () => {
       columns: 'currency',
       includeCapital: true,
     });
+  });
+
+  /**
+   * The reporting dataset plus, on 2025-03-12, a CHF +100.00 Transaction split into Salary
+   * +130.00 and a line of -30.00 left Unclassified: it was a Transfer side to a +30.00 on the
+   * Savings Account, then unlinked, which leaves both with no Category.
+   */
+  async function unclassifiedLineDataset() {
+    const base = await dataset();
+    const [refund] = await seed(base.ubs, [{ bookingDate: '2025-03-12', amountMinor: 10000 }]);
+    const [credit] = await seed(await account('Savings'), [
+      { bookingDate: '2025-03-12', amountMinor: 3000 },
+    ]);
+    const split = await splitTransaction(t.ctx, refund!, [
+      { amountMinor: 13000, categoryId: base.salary.id },
+      { amountMinor: -3000, categoryId: base.salary.id },
+    ]);
+    const line = splitLineSide(split.splitLines[1]!.id);
+    await linkTransfer(t.ctx, { sides: [line, transactionSide(credit!)] });
+    await unlinkTransfer(t.ctx, line);
+    return { ...base, refund: refund!, credit: credit! };
+  }
+
+  it("judges a line's direction by its own sign, and drills down to its Transaction once", async () => {
+    const { refund, credit } = await unclassifiedLineDataset();
+    const unclassified = (direction: 'in' | 'out'): ReportQueryInput => ({
+      dateRange: Q1_2025,
+      rows: 'month',
+      filters: { unclassified: true, direction },
+    });
+
+    const moneyOut = await runReportQuery(t.ctx, unclassified('out'));
+    const moneyIn = await runReportQuery(t.ctx, unclassified('in'));
+    const march = await listCellTransactions(t.ctx, unclassified('out'), { row: '2025-03' });
+
+    // The CHF -30.00 of Unclassified lines in a CHF +100.00 Transaction is money out, beside
+    // March's unclassified -30.00.
+    expect(keys(moneyOut.rows)).toEqual(['2025-01', '2025-02', '2025-03']);
+    expect(moneyOut.rowTotals).toEqual([null, null, -6000]);
+    expect(moneyIn.total).toBe(3000);
+    expect(moneyIn.rowTotals[2]).toBe(3000);
+    expect(march).toMatchObject({ total: 2, sumChfMinor: -6000 });
+    expect(march.transactions.map((item) => [item.id, item.chfMinor])).toEqual([
+      [refund, -3000],
+      [expect.any(String), -3000],
+    ]);
+    expect(
+      (await listCellTransactions(t.ctx, unclassified('in'), {})).transactions.map((i) => i.id),
+    ).toEqual([credit]);
+    await expectDrillDownConsistent({ ...unclassified('out'), columns: 'category' });
+    await expectDrillDownConsistent({
+      dateRange: Q1_2025,
+      rows: 'month',
+      columns: 'categoryGroupType',
+      filters: { categoryGroupTypes: ['income'], unclassified: true, direction: 'in' },
+    });
+  });
+
+  it('carries Unclassified and the direction through the Drill-down URL and its way back', async () => {
+    const { refund } = await unclassifiedLineDataset();
+    const origin = categoriesPerIntervalDrillOrigin(presetPeriod('year-to-date'));
+    const query = reportQueryInput.parse({
+      dateRange: Q1_2025,
+      rows: 'month',
+      columns: 'categoryGroupType',
+      filters: { categoryGroupTypes: ['expense'], unclassified: true, direction: 'out' },
+    });
+
+    const href = drillUrl({ query, origin }, { row: '2025-03', column: null });
+    const page = await openDrill(t.ctx, href);
+
+    expect(page.transactions.map((item) => [item.id, item.chfMinor])).toEqual([
+      [refund, -3000],
+      [expect.any(String), -3000],
+    ]);
+    expect(page.value).toBe(-6000);
+    expect(originOf(href)).toEqual(origin);
+    const params = Object.fromEntries(new URL(href, 'http://localhost').searchParams);
+    expect(queryFromParams(params).filters).toEqual(query.filters);
   });
 
   it('drills down from a day cell to its split lines by their own Category', async () => {

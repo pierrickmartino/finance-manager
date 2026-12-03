@@ -81,10 +81,30 @@ function exceptWords(query: ReportQuery, formatDate: (iso: string) => string): s
   return `, except ${formatDate(range.except.from)} to ${formatDate(range.except.to)}`;
 }
 
+const UNCLASSIFIED = 'Unclassified';
+const DIRECTION_WORDS = { in: 'Money in', out: 'Money out' } as const;
+
+/**
+ * A list of names per filter the query sets, Unclassified named last among the Category group
+ * types it asks for (alone, it is their only name).
+ */
+function filterNames(query: ReportQuery, choices: FilterChoices): [string, string[]][] {
+  const lists = queryFilterLists(query.filters, choices).map((list): [string, string[]] => {
+    const names = list.selected.map((value) => {
+      const option = list.options.find((item) => item.value === value);
+      if (!option) return 'Unknown';
+      return option.group ? `${option.group} › ${option.label}` : option.label;
+    });
+    const withUnclassified = list.name === 'type' && query.filters.unclassified;
+    return [list.label, withUnclassified ? [...names, UNCLASSIFIED] : names];
+  });
+  return lists.filter(([, names]) => names.length > 0);
+}
+
 /**
  * The filters in words: the period, with the days it leaves out inside it, then each filter of
- * the query with the names it selects, then what reports always leave out (Capital unless asked
- * for, and Transfers). Dates are said by `formatDate`.
+ * the query with the names it selects, money in or out, then what reports always leave out
+ * (Capital unless asked for, and Transfers). Dates are said by `formatDate`.
  */
 export function drillFilterLine(
   query: ReportQuery,
@@ -92,19 +112,14 @@ export function drillFilterLine(
   period: string,
   formatDate: (iso: string) => string = (iso) => iso,
 ): string[] {
-  const filters = queryFilterLists(query.filters, choices)
-    .filter((list) => list.selected.length > 0)
-    .map((list) => {
-      const names = list.selected.map((value) => {
-        const option = list.options.find((item) => item.value === value);
-        if (!option) return 'Unknown';
-        return option.group ? `${option.group} › ${option.label}` : option.label;
-      });
-      return `${list.label}: ${names.join(', ')}`;
-    });
+  const filters = filterNames(query, choices).map(
+    ([label, names]) => `${label}: ${names.join(', ')}`,
+  );
+  const direction = query.filters.direction;
   return [
     `${period}${exceptWords(query, formatDate)}`,
     ...filters,
+    ...(direction ? [DIRECTION_WORDS[direction]] : []),
     ...(includesCapital(query) ? [] : ['Capital left out']),
     'Transfers left out',
   ];

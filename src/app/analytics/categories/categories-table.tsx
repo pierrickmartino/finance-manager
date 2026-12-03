@@ -14,7 +14,7 @@ export async function CategoriesTable({ table }: { table: Promise<CategoriesPerI
     <section aria-label={loaded.name} className={`${CARD_TILE_CLASS} flex min-w-0 flex-col gap-4`}>
       {loaded.unconvertedCount > 0 && <UnconvertedNote count={loaded.unconvertedCount} />}
       {loaded.isEmpty ? (
-        <SectionEmpty>Nothing to show yet: no classified Transactions in this Period.</SectionEmpty>
+        <SectionEmpty>Nothing to show yet: no Transactions in this Period.</SectionEmpty>
       ) : (
         <TreeHeatmapGrid map={loaded.heatmap} isSticky />
       )}

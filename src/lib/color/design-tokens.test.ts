@@ -2,7 +2,13 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CHART_PALETTE } from '@/components/chart-palette';
-import { HEAT_HUE, HEAT_LEVELS, HEAT_PARTIAL_OUTLINE } from '@/lib/reporting/heatmap';
+import {
+  HEAT_HUE,
+  HEAT_LEVELS,
+  HEAT_PARTIAL_OUTLINE,
+  UNCLASSIFIED_HUE,
+  UNCLASSIFIED_LEVELS,
+} from '@/lib/reporting/heatmap';
 import {
   AA_NON_TEXT,
   AA_TEXT,
@@ -133,6 +139,35 @@ describe('the heatmap', () => {
     expect(luminances).toEqual([...luminances].sort((a, b) => a - b));
     expect(luminances[0]).toBeGreaterThan(relativeLuminance(token('surface')));
   });
+});
+
+describe("the heatmap's Unclassified rows", () => {
+  const shadeOf = (mix: number) => mixSrgb(token(UNCLASSIFIED_HUE), token('surface'), mix / 100);
+
+  UNCLASSIFIED_LEVELS.forEach((level, i) => {
+    it(`level ${i + 1}'s number passes AA on its shade (${level.mix}% of ${UNCLASSIFIED_HUE})`, () => {
+      const ratio = contrastRatio(token(level.text), shadeOf(level.mix));
+      expect(ratio, `${level.text} on ${level.mix}%: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(
+        AA_TEXT,
+      );
+    });
+  });
+
+  it('the shades step up from the card: the largest is the brightest', () => {
+    const luminances = UNCLASSIFIED_LEVELS.map((level) => relativeLuminance(shadeOf(level.mix)));
+    expect(luminances).toEqual([...luminances].sort((a, b) => a - b));
+    expect(luminances[0]).toBeGreaterThan(relativeLuminance(token('surface')));
+  });
+});
+
+describe("the ring's Unclassified part (warning-tint, edged in warning)", () => {
+  it('its warning edge shows on the card and on its own fill', () => {
+    expectPair('warning', 'surface', AA_NON_TEXT);
+    expectPair('warning', 'warning-tint', AA_NON_TEXT);
+  });
+
+  it('as a counter part, its dashed negative outline shows on its warning fill', () =>
+    expectPair('negative', 'warning-tint', AA_NON_TEXT));
 });
 
 /** A hex colour at `alpha` opacity, as `rgba()`. */
