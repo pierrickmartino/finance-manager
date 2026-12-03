@@ -1,52 +1,40 @@
-import type { CardSource } from '@/lib/reporting/card';
+import type { IncomeVsExpenseCard } from '@/lib/analytics/cards';
+import { incomeAndExpenseOf } from '@/lib/reporting/flow-source';
+import { runningFlowPoints } from '@/lib/reporting/line-flow';
 import type { ServiceContext } from '../context';
 import { runReportQuery } from '../reporting';
 import type { ReportQueryInput } from '../reporting/query';
-import { analyticsCard, reportSource, statusOf, type AnalyticsCard } from './figures';
+import { reportSource, statusOf } from './figures';
 import type { AnalyticsReading } from './reading';
 
 /**
- * Analytics' Income vs. expense (ADR-0020), drawn as a line Card by
- * Day with income and expense columns: two overlapping areas, each point the running total from
- * the reading's first day, so the last gap is the Period's Profit. Always by day, whatever the
- * Period's length. Only the Income and Expense Category groups count: Capital and Unclassified
- * Transactions are left out, as are Transfers (whole and Split-line sides); Split lines count by
- * their own Category, refunds net within expense and foreign amounts are in CHF at each
- * Transaction's date (the reporting engine's base rows).
+ * Analytics' Income vs. expense (ADR-0020): two overlapping areas by day, each point the running
+ * total from the reading's first day, so the last gap is the Period's Profit. Always by day,
+ * whatever the Period's length. Only the Income and Expense Category groups count: Capital and
+ * Unclassified Transactions are left out, as are Transfers (whole and Split-line sides); Split
+ * lines count by their own Category, refunds net within expense and foreign amounts are in CHF at
+ * each Transaction's date (the reporting engine's base rows).
  */
 
 export const INCOME_VS_EXPENSE = 'Income vs. expense';
-
-/**
- * The Card the card is drawn as, before its figures arrive: a line by Day with a column per
- * Category group type, so its placeholder hints at the two areas.
- */
-export const INCOME_VS_EXPENSE_SPEC = {
-  source: 'query',
-  visualisation: 'line',
-  query: { rows: 'day', columns: 'categoryGroupType' },
-  data: null,
-} as const satisfies CardSource;
 
 /** The query behind the card: income and expense, a row per day of the reading. */
 const incomeAndExpenseByDay = (reading: AnalyticsReading): ReportQueryInput => ({
   filters: { categoryGroupTypes: ['income', 'expense'] },
   dateRange: reading.range,
-  ...INCOME_VS_EXPENSE_SPEC.query,
+  rows: 'day',
+  columns: 'categoryGroupType',
 });
 
 export async function incomeVsExpense(
   ctx: ServiceContext,
   reading: AnalyticsReading,
-): Promise<AnalyticsCard> {
+): Promise<IncomeVsExpenseCard> {
   const report = await runReportQuery(ctx, incomeAndExpenseByDay(reading));
-  const { visualisation, query } = INCOME_VS_EXPENSE_SPEC;
-  return analyticsCard({
+  return {
     id: 'income-vs-expense',
     name: INCOME_VS_EXPENSE,
-    visualisation,
-    ...query,
-    data: reportSource(report, reading),
-    status: statusOf(report),
-  });
+    ...statusOf(report),
+    points: runningFlowPoints(incomeAndExpenseOf(reportSource(report, reading))),
+  };
 }

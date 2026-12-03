@@ -7,7 +7,7 @@ import type { ServiceContext } from '../context';
 import { BALANCE_COLUMN, isShown } from '../reporting/balances';
 import type { ReportTable } from '../reporting/engine';
 import { reportQueryInput, type ReportQuery } from '../reporting/query';
-import { analyticsCard, type AnalyticsCard } from './figures';
+import { analyticsCard, type LegacyCard } from './figures';
 
 /**
  * Analytics' Account balances in CHF, drawn as a balances Card grouped by Bank: each Bank's
@@ -68,7 +68,7 @@ function bankTable(groups: readonly BankGroup[], date: string): ReportTable {
   };
 }
 
-export async function accountBalances(ctx: ServiceContext, today: string): Promise<AnalyticsCard> {
+export async function accountBalances(ctx: ServiceContext, today: string): Promise<LegacyCard> {
   const [banks, balances] = await Promise.all([
     listBanks(ctx),
     listAccountBalances(ctx, { date: today }),

@@ -1,5 +1,5 @@
 import { CARD_TILE_CLASS } from '@/components/surface';
-import type { AnalyticsCard } from '@/server/services/analytics';
+import type { LegacyCard } from '@/server/services/analytics';
 import { HeatmapGrid } from '../card/heatmap-grid';
 import { SectionEmpty, UnconvertedNote } from '../section';
 
@@ -8,7 +8,7 @@ import { SectionEmpty, UnconvertedNote } from '../section';
  * Average columns, its head row and first column held in view as it scrolls. The page's title
  * names it, so it has none of its own. With nothing in the Period, a quiet line says so.
  */
-export async function CategoriesTable({ card }: { card: Promise<AnalyticsCard> }) {
+export async function CategoriesTable({ card }: { card: Promise<LegacyCard> }) {
   const loaded = await card;
   return (
     <section aria-label={loaded.name} className={`${CARD_TILE_CLASS} flex min-w-0 flex-col gap-4`}>

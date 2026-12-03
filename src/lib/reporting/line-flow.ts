@@ -1,7 +1,7 @@
 import type { CardReading } from './card';
 import type { ChartSource } from './chart-data';
 import { drillUrl } from './drill-link';
-import type { FlowSlots } from './flow-source';
+import type { FlowSlots, FlowSource } from './flow-source';
 import type { Scale } from './plot-scale';
 
 /**
@@ -111,6 +111,11 @@ function runningPointsOf(data: ChartSource, slots: FlowSlots): FlowPoint[] {
     incomeHref: throughHref(data, point.key, income),
     expenseHref: throughHref(data, point.key, expense),
   }));
+}
+
+/** A flow's points as running totals from its first row (ADR-0020), each with its Drill-downs. */
+export function runningFlowPoints({ data, slots }: FlowSource): FlowPoint[] {
+  return runningPointsOf(data, slots);
 }
 
 /** A line flow's two areas: running totals by day, each row's own amounts otherwise. */

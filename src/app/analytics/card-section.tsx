@@ -1,6 +1,8 @@
 import { analyticsHref, presetNameInSentence, type PinnableSection } from '@/lib/analytics/period';
-import type { AnalyticsCard, Pinnable, SectionReading } from '@/server/services/analytics';
+import type { AnalyticsCard } from '@/lib/analytics/cards';
+import type { LegacyCard, Pinnable, SectionReading } from '@/server/services/analytics';
 import { ChartCard } from './card/chart-card';
+import { IncomeVsExpenseCard } from './card/income-vs-expense-card';
 import { CardPeriod } from './card-period';
 import { SectionCard, SectionEmpty } from './section';
 
@@ -11,6 +13,11 @@ const WITHOUT_LEAD: readonly PinnableSection[] = [
   'income-and-expense-per-interval',
   'profit-per-interval',
 ];
+
+/** A Card as its section receives it: a Card of its own, or one the generic card still reads. */
+type SectionedCard = AnalyticsCard | LegacyCard;
+
+const isLegacy = (card: SectionedCard): card is LegacyCard => 'visualisation' in card;
 
 interface CardSectionBase {
   /**
@@ -24,9 +31,9 @@ interface CardSectionBase {
 /** A section drawn as a Card: one that can't be pinned, or a pinnable one by its `section`. */
 type CardSectionProps = CardSectionBase &
   (
-    | { card: Promise<AnalyticsCard>; section?: undefined }
+    | { card: Promise<SectionedCard>; section?: undefined }
     | {
-        card: Promise<Pinnable<AnalyticsCard>>;
+        card: Promise<Pinnable<SectionedCard>>;
         /** The section, by the parameter its pin travels in. */
         section: PinnableSection;
       }
@@ -40,7 +47,7 @@ type CardSectionProps = CardSectionBase &
  * is read over the reading its result names.
  */
 export async function CardSection({ card, section, empty, className = '' }: CardSectionProps) {
-  const { reading, isPinned, periodName, ...loaded }: AnalyticsCard & Partial<SectionReading> =
+  const { reading, isPinned, periodName, ...loaded }: SectionedCard & Partial<SectionReading> =
     await card;
   const titleAside = section && reading && (
     <SectionCardPeriod
@@ -58,7 +65,8 @@ export async function CardSection({ card, section, empty, className = '' }: Card
         titleAside={titleAside}
         unconverted={{
           count: loaded.unconvertedCount,
-          counted: loaded.source === 'account_balances' ? 'Account' : 'Transaction',
+          counted:
+            isLegacy(loaded) && loaded.source === 'account_balances' ? 'Account' : 'Transaction',
         }}
       >
         <SectionEmpty>
@@ -66,6 +74,11 @@ export async function CardSection({ card, section, empty, className = '' }: Card
           {section && ` ${periodName ? presetNameInSentence(periodName) : 'in this Period'}`}.
         </SectionEmpty>
       </SectionCard>
+    );
+  }
+  if (!isLegacy(loaded)) {
+    return (
+      <AnalyticsCardBody card={loaded} className={`min-w-0 ${className}`} titleAside={titleAside} />
     );
   }
   return (
@@ -82,6 +95,22 @@ export async function CardSection({ card, section, empty, className = '' }: Card
       hasLead={!section || !WITHOUT_LEAD.includes(section)}
     />
   );
+}
+
+/** A Card of its own, drawn by its own component. */
+function AnalyticsCardBody({
+  card,
+  className,
+  titleAside,
+}: {
+  card: AnalyticsCard;
+  className: string;
+  titleAside: React.ReactNode;
+}) {
+  switch (card.id) {
+    case 'income-vs-expense':
+      return <IncomeVsExpenseCard card={card} className={className} titleAside={titleAside} />;
+  }
 }
 
 interface SectionCardPeriodProps extends Pick<SectionReading, 'reading' | 'isPinned'> {

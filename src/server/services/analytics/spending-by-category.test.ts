@@ -15,7 +15,7 @@ import { setupTestDatabase } from '@test/support/db';
 import { createCategory, createCategoryGroup } from '../categories';
 import { readCard } from '@/lib/reporting/card';
 import { ringSlices } from '@/lib/reporting/ring';
-import type { AnalyticsCard } from './figures';
+import type { LegacyCard } from './figures';
 
 /**
  * Analytics' Spending by Category, a ring Card (spec #170, ticket #174; drawn as
@@ -93,7 +93,7 @@ async function dataset(names = SPENT): Promise<void> {
 const money = String;
 
 /** The ring's parts, as the ring draws them: label, signed amount, share. */
-const parts = (card: AnalyticsCard) =>
+const parts = (card: LegacyCard) =>
   ringSlices(card.data!).map(({ label, value, share }) => ({ label, value, share }));
 
 /**
@@ -101,7 +101,7 @@ const parts = (card: AnalyticsCard) =>
  * given Card Periods and listing exactly its value. Returns those values, total first.
  */
 async function opensEachLink(
-  card: AnalyticsCard,
+  card: LegacyCard,
   cardPeriods: Record<string, string>,
 ): Promise<(number | null)[]> {
   const links = [

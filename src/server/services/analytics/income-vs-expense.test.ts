@@ -12,7 +12,7 @@ import { MONTHLY, YEARLY } from '@test/support/periods';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
 import { presetPeriod } from '@/lib/analytics/period';
-import { cardFrame, readCard, type CardMark, type FlowPoint } from '@/lib/reporting/card';
+import type { FlowPoint } from '@/lib/reporting/line-flow';
 import { createCategory, createCategoryGroup, type Category } from '../categories';
 import { splitTransaction } from '../transactions';
 import { linkTransfer, splitLineSide, transactionSide } from '../transfers';
@@ -85,13 +85,6 @@ async function dataset(): Promise<void> {
   });
 }
 
-const money = String;
-
-function areasOf(mark: CardMark): { isRunning: boolean; points: FlowPoint[] } {
-  if (mark.type !== 'areas') throw new Error(`Expected areas, got ${mark.type}`);
-  return mark;
-}
-
 /** A point's key and its running income and expense. */
 const figures = (points: readonly FlowPoint[]) =>
   points.map((point) => [point.key, point.income, point.expense]);
@@ -102,12 +95,10 @@ describe('Income vs. expense', () => {
     await dataset();
 
     const card = await loadSection(t.ctx, ROLLING_30, 'incomeVsExpense');
-    const reading = readCard(card, money);
-    const { isRunning, points } = areasOf(reading.mark);
+    const { points } = card;
 
     expect(card.name).toBe('Income vs. expense');
     expect(card.isEmpty).toBe(false);
-    expect(isRunning).toBe(true);
     expect(points).toHaveLength(30);
     expect(points[0]).toMatchObject({ key: '2025-02-19', isPartial: false });
     expect(points.at(-1)).toMatchObject({ key: '2025-03-20', isPartial: true });
@@ -128,23 +119,6 @@ describe('Income vs. expense', () => {
     expect(at('2025-03-20')).toEqual(['2025-03-20', 600_000, 44_400]);
   });
 
-  it('says "Profit" with "Came in" and "Went out", each what its Drill-down works out', async () => {
-    fixToday('2025-03-20');
-    await dataset();
-
-    const card = await loadSection(t.ctx, ROLLING_30, 'incomeVsExpense');
-    const { lead, facts } = readCard(card, money);
-
-    expect(lead).toMatchObject({ headline: 'Profit', detail: '555600' });
-    expect(facts.map(({ label, value }) => [label, value])).toEqual([
-      ['Came in', '600000'],
-      ['Went out', '44400'],
-    ]);
-    expect((await openDrill(t.ctx, lead!.href)).value).toBe(555_600);
-    expect((await openDrill(t.ctx, facts[0]!.href)).value).toBe(600_000);
-    expect((await openDrill(t.ctx, facts[1]!.href)).value).toBe(-44_400);
-  });
-
   it("ends on the Period's Profit, Income and Expense as the Key figures and Profit and loss give them", async () => {
     fixToday('2025-03-20');
     await dataset();
@@ -152,7 +126,7 @@ describe('Income vs. expense', () => {
     const card = await loadSection(t.ctx, ROLLING_30, 'incomeVsExpense');
     const keyFigures = await loadSection(t.ctx, ROLLING_30, 'keyFigures');
     const statement = await loadSection(t.ctx, ROLLING_30, 'profitAndLoss');
-    const last = areasOf(readCard(card, money).mark).points.at(-1)!;
+    const last = card.points.at(-1)!;
 
     const keyFigure = (id: string) => keyFigures.figures.find((figure) => figure.id === id)!.value;
     const row = (id: string) => statement.rows.find((item) => item.id === id)!.value;
@@ -167,7 +141,7 @@ describe('Income vs. expense', () => {
     await dataset();
 
     const card = await loadSection(t.ctx, ROLLING_30, 'incomeVsExpense');
-    const { points } = areasOf(readCard(card, money).mark);
+    const { points } = card;
 
     for (const point of points.filter((_, index) => index % 4 === 0 || index >= 28)) {
       expect(originOf(point.href)).toEqual({
@@ -185,7 +159,7 @@ describe('Income vs. expense', () => {
     await dataset();
 
     const card = await loadSection(t.ctx, YEARLY, 'incomeVsExpense');
-    const { points } = areasOf(readCard(card, money).mark);
+    const { points } = card;
 
     // 2021 to 2024 (2024 a leap year), then 1 January to 20 March 2025.
     expect(points).toHaveLength(365 * 4 + 1 + 31 + 28 + 20);
@@ -207,7 +181,7 @@ describe('Income vs. expense', () => {
 
     const card = await loadSection(t.ctx, ROLLING_30, 'incomeVsExpense');
 
-    expect(card.data!.rows.map((row) => row.key)).toEqual([
+    expect(card.points.map((point) => point.key)).toEqual([
       ...['2025-03-15', '2025-03-16', '2025-03-17', '2025-03-18', '2025-03-19', '2025-03-20'],
     ]);
   });
@@ -218,7 +192,7 @@ describe('Income vs. expense', () => {
     const pins = { 'income-vs-expense': 'rolling-60-days' } as const;
 
     const card = await loadSection(t.ctx, ROLLING_30, 'incomeVsExpense', pins);
-    const { points } = areasOf(readCard(card, money).mark);
+    const { points } = card;
 
     expect(card.isPinned).toBe(true);
     expect(card.periodName).toBe('Last 60 days');
@@ -230,15 +204,14 @@ describe('Income vs. expense', () => {
     expect(points[0]!.key).toBe('2025-01-20');
     // Groceries on 10 February fall inside the pin, outside the page's Last 30 days.
     expect(points.at(-1)).toMatchObject({ income: 600_000, expense: 44_400 + 999 });
-    const lead = readCard(card, money).lead!;
-    expect(lead.detail).toBe(String(600_000 - 44_400 - 999));
-    for (const href of [lead.href, points[30]!.href, points.at(-1)!.href]) {
+    for (const href of [points[30]!.href, points.at(-1)!.href]) {
       expect(originOf(href!)).toEqual({
         kind: 'analytics',
         page: { period: ROLLING_30, cardPeriods: pins },
       });
     }
-    expect((await openDrill(t.ctx, lead.href)).value).toBe(600_000 - 44_400 - 999);
+    // The last point's Drill-down is the whole Card Period: its Profit.
+    expect((await openDrill(t.ctx, points.at(-1)!.href)).value).toBe(600_000 - 44_400 - 999);
     expect((await openDrill(t.ctx, points[30]!.href)).value).toBe(
       points[30]!.income - points[30]!.expense,
     );
@@ -254,7 +227,7 @@ describe('Income vs. expense', () => {
 
     expect(card.isPinned).toBe(false);
     expect(card.periodName).toBeNull();
-    expect(card.data!.rows[0]!.key).toBe('2024-03-21');
+    expect(card.points[0]!.key).toBe('2024-03-21');
   });
 
   it('is empty when the Period has no income or expense, Capital and Unclassified aside', async () => {
@@ -271,14 +244,5 @@ describe('Income vs. expense', () => {
     const card = await loadSection(t.ctx, ROLLING_30, 'incomeVsExpense');
 
     expect(card.isEmpty).toBe(true);
-  });
-
-  it('hints at two areas before its figures arrive', async () => {
-    fixToday('2025-03-20');
-    await dataset();
-
-    const card = await loadSection(t.ctx, ROLLING_30, 'incomeVsExpense');
-
-    expect(cardFrame({ ...card, data: null }).placeholder).toBe('areas');
   });
 });

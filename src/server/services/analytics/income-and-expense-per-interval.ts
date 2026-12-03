@@ -1,6 +1,6 @@
 import type { ServiceContext } from '../context';
 import { runReportQuery } from '../reporting';
-import { analyticsCard, reportSource, statusOf, type AnalyticsCard } from './figures';
+import { analyticsCard, reportSource, statusOf, type LegacyCard } from './figures';
 import type { AnalyticsReading } from './reading';
 
 /**
@@ -16,7 +16,7 @@ export const INCOME_AND_EXPENSE_PER_INTERVAL = 'Income and expense per interval'
 export async function incomeAndExpensePerInterval(
   ctx: ServiceContext,
   reading: AnalyticsReading,
-): Promise<AnalyticsCard> {
+): Promise<LegacyCard> {
   const report = await runReportQuery(ctx, {
     filters: { categoryGroupTypes: ['income', 'expense'] },
     dateRange: reading.range,

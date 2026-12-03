@@ -15,7 +15,7 @@ import {
   intervalRowsSource,
   statusOf,
   sumOf,
-  type AnalyticsCard,
+  type LegacyCard,
 } from './figures';
 import type { AnalyticsReading } from './reading';
 
@@ -60,7 +60,7 @@ const ROWS: readonly RowDefinition[] = [
 export async function profitPerInterval(
   ctx: ServiceContext,
   reading: AnalyticsReading,
-): Promise<AnalyticsCard> {
+): Promise<LegacyCard> {
   const report = await runReportQuery(ctx, byGroupType(reading.range, reading.grain));
   // Unclassified shows when the Period has any Unclassified Transactions, even netting to zero.
   const hasUnclassified = hasTransactions(await cellCount(ctx, report, UNCLASSIFIED_CELL));

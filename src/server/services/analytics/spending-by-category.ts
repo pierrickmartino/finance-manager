@@ -1,6 +1,6 @@
 import type { ServiceContext } from '../context';
 import { runReportQuery } from '../reporting';
-import { analyticsCard, reportSource, statusOf, type AnalyticsCard } from './figures';
+import { analyticsCard, reportSource, statusOf, type LegacyCard } from './figures';
 import type { AnalyticsReading } from './reading';
 
 /**
@@ -17,7 +17,7 @@ export const SPENDING_BY_CATEGORY = 'Spending by Category';
 export async function spendingByCategory(
   ctx: ServiceContext,
   reading: AnalyticsReading,
-): Promise<AnalyticsCard> {
+): Promise<LegacyCard> {
   const report = await runReportQuery(ctx, {
     filters: { categoryGroupTypes: ['expense'] },
     dateRange: reading.range,

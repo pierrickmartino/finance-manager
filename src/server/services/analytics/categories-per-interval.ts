@@ -17,7 +17,7 @@ import {
   intervalRowsSource,
   statusOf,
   sumOf,
-  type AnalyticsCard,
+  type LegacyCard,
   type IntervalRow,
 } from './figures';
 import type { AnalyticsReading } from './reading';
@@ -102,7 +102,7 @@ export async function categoriesPerInterval(
   ctx: ServiceContext,
   reading: AnalyticsReading,
   origin: DrillOrigin,
-): Promise<AnalyticsCard> {
+): Promise<LegacyCard> {
   const [report, groups] = await Promise.all([
     runReportQuery(ctx, {
       filters: { categoryGroupTypes: [...CATEGORY_GROUP_TYPES] },

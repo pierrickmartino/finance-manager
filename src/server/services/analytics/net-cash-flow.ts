@@ -1,6 +1,6 @@
 import type { ServiceContext } from '../context';
 import { runReportQuery } from '../reporting';
-import { analyticsCard, reportSource, statusOf, type AnalyticsCard } from './figures';
+import { analyticsCard, reportSource, statusOf, type LegacyCard } from './figures';
 import type { AnalyticsReading } from './reading';
 
 /**
@@ -15,7 +15,7 @@ export const NET_CASH_FLOW = 'Net cash flow';
 export async function netCashFlow(
   ctx: ServiceContext,
   reading: AnalyticsReading,
-): Promise<AnalyticsCard> {
+): Promise<LegacyCard> {
   const report = await runReportQuery(ctx, {
     dateRange: reading.range,
     rows: reading.grain,

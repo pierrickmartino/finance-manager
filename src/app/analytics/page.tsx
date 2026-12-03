@@ -1,7 +1,5 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { rowsHeight } from '@/lib/reporting/card-size';
-import { cardFrame } from '@/lib/reporting/card';
 import { RECENT_TRANSACTIONS } from '@/lib/reporting/recent-transactions';
 import {
   analyticsHref,
@@ -17,7 +15,6 @@ import {
   ACCOUNT_BALANCES,
   INCOME_AND_EXPENSE_PER_INTERVAL,
   INCOME_VS_EXPENSE,
-  INCOME_VS_EXPENSE_SPEC,
   KEY_FIGURES,
   loadAnalytics,
   NET_CASH_FLOW,
@@ -33,12 +30,9 @@ import { RecentTransactionsSection } from './recent-transactions';
 import { StreamedSection } from './section';
 import { PeriodControl } from './period-control';
 import { SpendingInsightsSection } from './spending-insights';
-import { CardPlaceholder } from './card/card-placeholder';
+import { IncomeVsExpensePlaceholder } from './card/income-vs-expense-card';
 
 export const metadata: Metadata = { title: 'Analytics · Finance Manager' };
-
-/** Income vs. expense before its figures arrive: its two areas, as tall as a new chart Card. */
-const INCOME_VS_EXPENSE_FRAME = cardFrame(INCOME_VS_EXPENSE_SPEC);
 
 /**
  * A row of sections: side by side on wide screens, one after the other below. Each takes one
@@ -112,13 +106,7 @@ export default async function AnalyticsPage({
             name={INCOME_VS_EXPENSE}
             retryHref={retryHref}
             isCard
-            placeholder={
-              <CardPlaceholder
-                name={INCOME_VS_EXPENSE}
-                shape={INCOME_VS_EXPENSE_FRAME.placeholder}
-                height={rowsHeight(INCOME_VS_EXPENSE_FRAME.sizes.initial.h)}
-              />
-            }
+            placeholder={<IncomeVsExpensePlaceholder name={INCOME_VS_EXPENSE} />}
           >
             <CardSection
               card={sections.incomeVsExpense}

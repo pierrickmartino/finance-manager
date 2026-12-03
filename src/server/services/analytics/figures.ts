@@ -41,8 +41,8 @@ export function statusOf(report: ReportTable): SectionStatus {
   return { isEmpty: report.total === null, unconvertedCount: report.unconvertedCount };
 }
 
-/** A section drawn as a Card: what the card reads, and whether it has anything. */
-export interface AnalyticsCard extends CardData {
+/** A section drawn as a Card the generic card still reads, and whether it has anything. */
+export interface LegacyCard extends CardData {
   isEmpty: boolean;
 }
 
@@ -74,7 +74,7 @@ export interface AnalyticsCardSpec {
 }
 
 /** A section's card, as a Card's on Analytics. */
-export function analyticsCard(spec: AnalyticsCardSpec): AnalyticsCard {
+export function analyticsCard(spec: AnalyticsCardSpec): LegacyCard {
   return {
     id: `analytics-${spec.id}`,
     name: spec.name,
