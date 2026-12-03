@@ -24,6 +24,8 @@ import {
 
 interface PayeeDetailProps {
   payee: Payee;
+  /** Its Transactions in the last 12 months to today, as its Payee total counts them. */
+  transactionCountInWindow: number;
   /** Every Payee, to merge into. */
   payees: Payee[];
   /** Its latest Transactions, newest first. */
@@ -31,8 +33,17 @@ interface PayeeDetailProps {
   fmt: Formatter;
 }
 
-/** The detail pane: one Payee's header and edits, and its latest Transactions. */
-export function PayeeDetail({ payee, payees, recent, fmt }: PayeeDetailProps) {
+/**
+ * The detail pane: one Payee's header and edits, with its Transactions in the last 12 months,
+ * and its latest Transactions.
+ */
+export function PayeeDetail({
+  payee,
+  transactionCountInWindow,
+  payees,
+  recent,
+  fmt,
+}: PayeeDetailProps) {
   const { id, name, website, transactionCount } = payee;
   const transactionsHref = `/transactions?payeeId=${id}`;
   return (
@@ -42,7 +53,7 @@ export function PayeeDetail({ payee, payees, recent, fmt }: PayeeDetailProps) {
           <Logo name={name} logoUrl={logoUrl(website)} />
           <h2 className="truncate font-display text-lg tracking-tight">{name}</h2>
           <Link href={transactionsHref} className="text-sm text-faint hover:underline">
-            {transactionCountLabel(transactionCount)}
+            {transactionCountLabel(transactionCountInWindow)} in 12 months
           </Link>
           {transactionCount === 0 && <span className={BADGE_CLASS.warning}>Unused</span>}
         </div>
