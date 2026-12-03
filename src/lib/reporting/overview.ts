@@ -93,12 +93,6 @@ export function spendingBars(
   };
 }
 
-/** How many of `ticks` a share lights: in proportion, at least one for any share above zero. */
-export function litTicks(share: number, ticks: number): number {
-  if (share <= 0) return 0;
-  return Math.min(ticks, Math.max(1, Math.round(share * ticks)));
-}
-
 /**
  * A period label short enough to fit under its bar: a month's first three letters
  * ("October 2026" → "Oct"), a quarter's number ("Q3 2025" → "Q3"), a year whole ("2025"), a

@@ -18,8 +18,6 @@ const AREA_HILLS = [
 /** The quiet mark standing in for a card's chart, shaped like the one it will draw. */
 function ShapeMark({ shape }: { shape: PlaceholderShape }) {
   switch (shape) {
-    case 'number':
-      return <div className={`${PLACEHOLDER_CLASS} h-12 w-2/5`} />;
     case 'ring':
       // The Card's ring and list, laid out as on the Card (card-layout.ts).
       return (

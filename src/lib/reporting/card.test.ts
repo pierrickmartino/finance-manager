@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TimeAxis } from '@/server/services/reporting/query';
 import type { ReportAxis, Visualisation, ReportSource } from '@/server/services/reporting';
-import { cardFrame, latestFullIndex, readCard } from './card';
+import { cardFrame, latestFullIndex, readCard, shareParts } from './card';
 import {
   balances,
   drillable,
@@ -28,23 +28,20 @@ const framed = (
 
 describe('cardFrame', () => {
   it.each([
-    ['a number Card', framed('query', 'number', 3), 'number'],
     ['Account balances', framed('account_balances', 'table'), 'share'],
     ['a line by month', framed('query', 'line', 2, 'month'), 'trend'],
     ['a donut', framed('query', 'donut', 3), 'ring'],
     ['a table', framed('query', 'table', 6), 'grid'],
     ['a line', framed('query', 'line', 2), 'trend'],
     ['a stacked bar with two series', framed('query', 'stacked_bar', 2), 'bars'],
-    ['a stacked bar with many series', framed('query', 'stacked_bar', 3), 'ranking'],
+    ['a stacked bar with many series', framed('query', 'stacked_bar', 3), 'bars'],
   ] as const)('frames %s as a %s card', (_name, input, expected) => {
     expect(cardFrame(input).kind).toBe(expected);
   });
 
   it('gives each kind its default and minimum size', () => {
-    expect(cardFrame(framed('query', 'number')).sizes.initial).toEqual({ w: 4, h: 3 });
     expect(cardFrame(framed('account_balances', 'table')).sizes.initial).toEqual({ w: 4, h: 6 });
     expect(cardFrame(framed('query', 'donut')).sizes.initial).toEqual({ w: 4, h: 8 });
-    expect(cardFrame(framed('query', 'stacked_bar', 5)).sizes.initial).toEqual({ w: 4, h: 8 });
     expect(cardFrame(framed('query', 'line')).sizes).toEqual({
       initial: { w: 8, h: 6 },
       min: { w: 4, h: 4 },
@@ -56,7 +53,7 @@ describe('cardFrame', () => {
   });
 
   it('keeps every minimum at or below its default, and within three across', () => {
-    const all = (['table', 'line', 'stacked_bar', 'donut', 'number'] as const).flatMap((v) => [
+    const all = (['table', 'line', 'stacked_bar', 'donut'] as const).flatMap((v) => [
       framed('query', v, 1),
       framed('query', v, 5),
       framed('account_balances', v),
@@ -72,7 +69,6 @@ describe('cardFrame', () => {
     const before = (source: ReportSource, visualisation: Visualisation) =>
       cardFrame({ source, visualisation, query: { rows: null }, data: null }).placeholder;
 
-    expect(before('query', 'number')).toBe('number');
     expect(before('account_balances', 'table')).toBe('ticks');
     expect(before('query', 'donut')).toBe('ring');
     expect(before('query', 'table')).toBe('grid');
@@ -94,16 +90,15 @@ describe('cardFrame', () => {
 });
 
 describe('readCard: periods', () => {
-  it('names the leading Category, then the heaviest and lightest months of spending', () => {
+  it('leads with the heaviest month of spending, then the lightest and the average', () => {
     const reading = read(spending);
 
     expect(reading.lead).toEqual({
-      headline: 'Rent leads',
-      detail: 'CHF -6000',
-      href: 'column:Home › Rent',
+      headline: 'Heaviest month: Feb',
+      detail: 'CHF -3400',
+      href: 'row:Feb',
     });
     expect(reading.facts).toEqual([
-      { label: 'Heaviest month: Feb', value: 'CHF -3400', href: 'row:Feb' },
       { label: 'Lightest month: Mar', value: 'CHF -2400', href: 'row:Mar' },
       // Without Drill-downs (the fixture has none), an average has nowhere to open.
       { label: 'Monthly average', value: 'CHF -2800', href: null },
@@ -257,53 +252,19 @@ describe('readCard: periods', () => {
 });
 
 describe('readCard: parts', () => {
-  it("lists a ranking card's Categories by money over the period, largest first", () => {
-    const { mark } = read(spending);
-
-    expect(mark).toMatchObject({
-      type: 'ticks',
-      items: [
-        { title: 'Rent', detail: 'Home · CHF -6000', href: 'column:Home › Rent' },
-        { title: 'Groceries', detail: 'Living · CHF -1300', href: 'column:Living › Groceries' },
-        { title: 'Travel', detail: 'Leisure · CHF -1100', href: 'column:Leisure › Travel' },
-      ],
-    });
-  });
-
-  it('lists at most six parts, the folded "Other" opening every column but the ranked ones', () => {
-    const columns = Array.from({ length: 9 }, (_, index) => `C${index}`);
-    // The last columns are the largest, so "Other" (C7 and C8 folded) leads.
-    const data = drillable(
-      source(['2025-01'], columns, [columns.map((_, index) => -(index + 1) * 100)]),
-      'month',
-      'category',
-    );
-
-    const { mark } = read(spec({ visualisation: 'stacked_bar', data }));
-    if (mark.type !== 'ticks') throw new Error(`expected ticks, got ${mark.type}`);
-
-    expect(mark.items).toHaveLength(6);
-    expect(mark.items[0]).toMatchObject({ title: 'Other', detail: 'CHF -17' });
-    expect(drillOf(mark.items[0]!.href).cell).toEqual({
-      column: { except: columns.slice(0, 7) },
-      page: 1,
-    });
-  });
-
   it('says how much of the whole sits in the largest part, and gives each part its share', () => {
-    const reading = read(balances);
+    const data = balances.data;
 
-    expect(reading.lead).toMatchObject({
+    expect(read(spec({ visualisation: 'donut', data })).lead).toMatchObject({
       headline: '60% sits in UBS · Savings',
       detail: 'CHF 6000 of CHF 10000',
     });
-    if (reading.mark.type !== 'ticks') throw new Error(`expected ticks, got ${reading.mark.type}`);
-    expect(reading.mark.items.map(({ title, share }) => [title, share])).toEqual([
+    expect(shareParts(data).map(({ label, share }) => [label, share])).toEqual([
       ['UBS · Savings', 0.6],
       ['UBS · Current', 0.3],
       ['BCGE · Pillar 3a', 0.1],
     ]);
-    expect(reading.mark.items[0]).toMatchObject({ detail: 'CHF 6000', href: 'row:UBS · Savings' });
+    expect(shareParts(data)[0]).toMatchObject({ value: 6000_00, href: 'row:UBS · Savings' });
   });
 
   it('names the largest row of a table mixing money in and out, with no share of its net', () => {
@@ -324,34 +285,14 @@ describe('readCard: parts', () => {
   });
 
   it('draws a donut as a ring and a table as a heatmap, both from the data', () => {
-    const data = spending.data!;
+    const data = spending.data;
 
     expect(read(spec({ visualisation: 'donut', data })).mark).toEqual({ type: 'ring', data });
     expect(read(spec({ visualisation: 'table', data })).mark).toEqual({ type: 'grid', data });
   });
 });
 
-describe('readCard: a number, no data and no rows', () => {
-  it('draws a number Card as its total, with nothing else to say', () => {
-    const reading = read(spec({ visualisation: 'number', data: spending.data }));
-
-    expect(reading).toMatchObject({
-      lead: null,
-      facts: [],
-      mark: { type: 'number', total: -8400_00, href: 'total' },
-    });
-  });
-
-  it('says and draws nothing when its query gave no data', () => {
-    expect(read(spec({ data: null }))).toEqual({
-      kind: 'trend',
-      lead: null,
-      facts: [],
-      mark: { type: 'none' },
-      flow: null,
-    });
-  });
-
+describe('readCard: no rows', () => {
   it('says there is no data yet when the date range has no rows, without an empty chart', () => {
     const reading = read(spec({ data: source([], ['Net'], []) }));
 
@@ -359,17 +300,6 @@ describe('readCard: a number, no data and no rows', () => {
       lead: null,
       facts: [],
       mark: { type: 'empty', sentence: 'No data in this date range yet.' },
-    });
-  });
-
-  it('says no Account matches when a balances Card has no Account to show', () => {
-    const reading = read({ ...balances, data: source([], ['Balance'], []) });
-
-    expect(reading).toMatchObject({
-      kind: 'share',
-      lead: null,
-      facts: [],
-      mark: { type: 'emptyChart', sentence: "No Account matches this Card's filters." },
     });
   });
 });

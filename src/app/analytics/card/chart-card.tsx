@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { FieldError } from '@/components/form';
 import { useFormatter } from '@/components/formatter-provider';
@@ -13,14 +12,14 @@ import { CARD_LEAD_SIZE_CLASS } from './card-layout';
 import { FlowAreas, FlowSwatches } from './flow-areas';
 import { HeatmapGrid } from './heatmap-grid';
 import { GroupedBars } from './grouped-bars';
-import { EmptyChart, MonthBars, TickList } from './marks';
+import { MonthBars } from './marks';
 import { DonutRing } from './ring';
 
 type Money = (minor: number) => string;
 
 /**
- * The card's mark, as its reading chose it: grouped bars or two areas for in and out, bars per period,
- * ticks for parts.
+ * The card's mark, as its reading chose it: grouped bars or two areas for in and out, bars per
+ * period, a strip of Banks, a ring or a heatmap.
  */
 function CardBody({
   mark,
@@ -36,22 +35,8 @@ function CardBody({
   hasValueAxis: boolean;
 }) {
   switch (mark.type) {
-    case 'none':
-      return null;
     case 'empty':
       return <p className="text-muted">{mark.sentence}</p>;
-    case 'emptyChart':
-      return <EmptyChart sentence={mark.sentence} />;
-    case 'number':
-      return mark.total === null ? (
-        <p className="font-display text-3xl text-muted">—</p>
-      ) : (
-        <Link href={mark.href} className="font-display text-3xl tabular-nums hover:underline">
-          {money(mark.total)}
-        </Link>
-      );
-    case 'ticks':
-      return <TickList items={mark.items} />;
     case 'bankStrip':
       return <BankStrip mark={mark} money={money} />;
     case 'ring':

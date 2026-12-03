@@ -134,17 +134,6 @@ describe('"Other" drills down to what it folds', () => {
     }
   });
 
-  it("adds up on a ranking card's parts, each the amount its Drill-down works out", async () => {
-    await dataset();
-    const { mark } = readCard(await spec(spendingQuery, 'stacked_bar'), money);
-    if (mark.type !== 'ticks') throw new Error(`expected ticks, got ${mark.type}`);
-
-    expect(mark.items.length).toBeGreaterThan(0);
-    for (const item of mark.items) {
-      expect(item.detail.split(' · ').at(-1)).toBe(money((await open(item.href)).value!));
-    }
-  });
-
   it('adds up on a donut', async () => {
     await dataset();
     const { data } = await spec(
@@ -159,13 +148,13 @@ describe('"Other" drills down to what it folds', () => {
 });
 
 describe('each Card fact is what its Drill-down works out', () => {
-  it('for spending: the leader, the heaviest and lightest months, and the monthly average', async () => {
+  it('for spending: the heaviest and lightest months, and the monthly average', async () => {
     await dataset();
     const spending = await spec(spendingQuery, 'stacked_bar');
     const story = readCard(spending, money);
 
+    expect(story.lead!.headline).toBe('Heaviest month: Mar 2025');
     expect(story.facts.map((fact) => fact.label)).toEqual([
-      'Heaviest month: Mar 2025',
       'Lightest month: Jan 2025',
       'Monthly average',
     ]);
@@ -173,7 +162,7 @@ describe('each Card fact is what its Drill-down works out', () => {
     for (const fact of story.facts) {
       expect(money((await open(fact.href)).value!)).toBe(fact.value);
     }
-    const average = await open(story.facts[2]!.href);
+    const average = await open(story.facts[1]!.href);
     expect(average).toMatchObject({ measure: 'average', averagePer: 'month', periodCount: 3 });
   });
 

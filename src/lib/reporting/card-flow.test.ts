@@ -571,7 +571,6 @@ describe('readCard: its flow', () => {
     expect(read(spending).flow).toBeNull();
     expect(read(balances).flow).toBeNull();
     expect(read(spec({ data: source(['Jan'], ['Net'], [[400_00]]) })).flow).toBeNull();
-    expect(read(spec({ data: null })).flow).toBeNull();
   });
 
   it('links what was kept to the grand total, and the latest full month to that month only', () => {

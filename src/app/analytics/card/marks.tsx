@@ -3,9 +3,8 @@
 import Link from 'next/link';
 import { useFormatter } from '@/components/formatter-provider';
 import { cssGradient, RAMP_FILLS } from '@/lib/color/ramp-fills';
-import type { PeriodValue, TickItem, TrendBarPeriod } from '@/lib/reporting/card';
+import type { PeriodValue, TrendBarPeriod } from '@/lib/reporting/card';
 import { intervalLabel } from '@/lib/reporting/interval-label';
-import { litTicks } from '@/lib/reporting/overview';
 import { trendBarPlate } from '@/lib/reporting/trend-bar-plate';
 import { CHART_TOOLTIP_CLASS, tooltipSideClass } from './chart-tooltip';
 import { useTapToShow } from './use-plot-pointer';
@@ -112,65 +111,5 @@ export function MonthBars({ periods }: { periods: TrendBarPeriod[] }) {
         <TrendBarTooltip period={shown[active]} index={active} count={shown.length} money={money} />
       )}
     </figure>
-  );
-}
-
-interface EmptyChartProps {
-  /** Why there is nothing to draw. */
-  sentence: string;
-}
-
-/**
- * A chart with nothing to draw: an empty plot over its baseline, the sentence saying why in
- * its middle.
- */
-export function EmptyChart({ sentence }: EmptyChartProps) {
-  return (
-    <figure className="relative flex h-40 items-center justify-center border-b border-rule">
-      <figcaption className="px-4 text-center text-sm text-muted">{sentence}</figcaption>
-    </figure>
-  );
-}
-
-const TICKS = 12;
-
-/** Parts of a whole, largest first: each a row with a bar of ticks and its share. */
-export function TickList({ items }: { items: TickItem[] }) {
-  return (
-    <ul className="flex flex-col gap-2">
-      {items.map((item) => {
-        const lit = litTicks(item.share, TICKS);
-        const row = (
-          <span className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-2xl px-4 py-3 hover:bg-sunken @2xs:grid-cols-[1fr_auto_auto]">
-            <span className="min-w-0">
-              <span className="block truncate font-medium">{item.title}</span>
-              <span className="block truncate text-xs text-muted">{item.detail}</span>
-            </span>
-            <span className="hidden gap-0.5 @2xs:flex" aria-hidden>
-              {Array.from({ length: TICKS }, (_, i) => (
-                <span
-                  key={i}
-                  className={`h-4 w-1.5 rounded-sm ${i < lit ? 'bg-ramp-3' : 'bg-rule'}`}
-                />
-              ))}
-            </span>
-            <span className="w-10 text-right text-sm tabular-nums">
-              {Math.round(item.share * 100)}%
-            </span>
-          </span>
-        );
-        return (
-          <li key={item.key}>
-            {item.href ? (
-              <Link href={item.href} className="block">
-                {row}
-              </Link>
-            ) : (
-              row
-            )}
-          </li>
-        );
-      })}
-    </ul>
   );
 }

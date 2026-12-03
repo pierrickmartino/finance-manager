@@ -44,7 +44,7 @@ export interface CardSpec {
   source: ReportSource;
   visualisation: Visualisation;
   query: CardQuery;
-  data: ChartSource | null;
+  data: ChartSource;
 }
 
 /**
@@ -73,13 +73,10 @@ export type CardSource = Pick<CardSpec, 'source' | 'visualisation' | 'query'> & 
 };
 
 /** How a card shows its Card. */
-export type CardKind = 'trend' | 'bars' | 'ranking' | 'share' | 'grid' | 'ring' | 'number';
+export type CardKind = 'trend' | 'bars' | 'share' | 'grid' | 'ring';
 
-/**
- * The quiet mark a placeholder draws: a figure, tick rows, a ring, a grid of cells, bars or
- * two overlapping areas.
- */
-export type PlaceholderShape = 'number' | 'ticks' | 'ring' | 'grid' | 'bars' | 'areas';
+/** The quiet mark a placeholder draws: tick rows, a ring, a grid of cells, bars or two areas. */
+export type PlaceholderShape = 'ticks' | 'ring' | 'grid' | 'bars' | 'areas';
 
 /** The size a new Card starts at, and the smallest it can be read at. */
 export interface CardSizes {
@@ -95,26 +92,16 @@ export interface CardFrame {
   placeholder: PlaceholderShape;
 }
 
-/** Above this many series a stacked bar is told as a ranking of its parts. */
-const RANKING_FROM_SERIES = 3;
-
 const SIZES = {
-  number: { initial: { w: 4, h: 3 }, min: { w: 2, h: 2 } },
   balances: { initial: { w: 4, h: 6 }, min: { w: 3, h: 4 } },
   list: { initial: { w: 4, h: 8 }, min: { w: 3, h: 5 } },
   grid: { initial: { w: 8, h: 8 }, min: { w: 4, h: 5 } },
   chart: { initial: { w: 8, h: 6 }, min: { w: 4, h: 4 } },
 } as const satisfies Record<string, CardSizes>;
 
-/**
- * Each kind's size and placeholder. The placeholder draws ticks for parts, and bars per period
- * for both trends and bars: whether a bar chart becomes a ranking depends on its series,
- * unknown until the query has run.
- */
+/** Each kind's size and placeholder: ticks for parts, bars per period for trends and bars. */
 const KINDS: Record<CardKind, { sizes: CardSizes; placeholder: PlaceholderShape }> = {
-  number: { sizes: SIZES.number, placeholder: 'number' },
   share: { sizes: SIZES.balances, placeholder: 'ticks' },
-  ranking: { sizes: SIZES.list, placeholder: 'ticks' },
   ring: { sizes: SIZES.list, placeholder: 'ring' },
   grid: { sizes: SIZES.grid, placeholder: 'grid' },
   trend: { sizes: SIZES.chart, placeholder: 'bars' },
@@ -122,12 +109,11 @@ const KINDS: Record<CardKind, { sizes: CardSizes; placeholder: PlaceholderShape 
 };
 
 function kindOf(spec: CardSource): CardKind {
-  if (spec.visualisation === 'number') return 'number';
   if (spec.source === 'account_balances') return 'share';
   if (spec.visualisation === 'table') return 'grid';
   if (spec.visualisation === 'donut') return 'ring';
   if (spec.visualisation === 'line') return 'trend';
-  return (spec.data?.columns.length ?? 0) >= RANKING_FROM_SERIES ? 'ranking' : 'bars';
+  return 'bars';
 }
 
 /**
@@ -157,16 +143,6 @@ export interface MonthFlow {
   income: number;
   expense: number;
   net: number;
-}
-
-/** One part a card lists as a row of ticks: its name, its amount and its share of the whole. */
-export interface TickItem {
-  key: string;
-  title: string;
-  /** Under the title: the group, the amount. */
-  detail: string;
-  share: number;
-  href: string | null;
 }
 
 /** A Bank as Account balances by Bank lists it: its balance, share, logo and Account count. */
@@ -206,13 +182,8 @@ export interface CardFlow {
 
 /** What a card draws under its sentence. Ring and grid draw from the data itself. */
 export type CardMark =
-  | { type: 'none' }
   /** No rows: the sentence saying why, as plain text. */
   | { type: 'empty'; sentence: string }
-  /** A balances Card with no Account: an empty chart, the sentence saying why. */
-  | { type: 'emptyChart'; sentence: string }
-  | { type: 'number'; total: number | null; href: string }
-  | { type: 'ticks'; items: TickItem[] }
   /** Account balances by Bank: a stacked bar, each Bank's balance, and a total row. */
   | BankStripMark
   | { type: 'ring'; data: ChartSource }
@@ -245,20 +216,11 @@ export interface CardReading {
 
 type Money = (minor: number) => string;
 
-/** How many parts a ranking card lists. */
-const RANKING_LIMIT = 6;
-
 const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
 
 /** The index of the last period that is over, or -1 when every one is still running. */
 export function latestFullIndex(rows: Pick<ReportHeader, 'isPartial'>[]): number {
   return rows.findLastIndex((row) => !row.isPartial);
-}
-
-/** "Living › Groceries" → ["Living", "Groceries"]; a label without a group is both. */
-function splitPath(label: string): [group: string, name: string] {
-  const [group, ...rest] = label.split(' › ');
-  return rest.length > 0 ? [group!, rest.join(' › ')] : [label, label];
 }
 
 /**
@@ -399,47 +361,6 @@ export function shareParts(
       share: whole === 0 ? 0 : slice.value / whole,
       href: slice.href,
     }));
-}
-
-/**
- * Each series' total over the period (e.g. per Category), largest magnitude first, with its
- * drill-down ("Other": every column but the ranked ones).
- */
-function rankedTotals(
-  data: ChartSource,
-  limit: number,
-): { group: string; name: string; value: number; href: string | null }[] {
-  const chart = toSeriesChart(data);
-  return chart.series
-    .map((series) => {
-      const [group, name] = splitPath(series.label);
-      const value = sum(chart.points.map((point) => point.values[series.key] ?? 0));
-      return { group, name, value, href: chart.totalHrefs[series.key] ?? null };
-    })
-    .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))
-    .slice(0, limit);
-}
-
-function rankingItems(data: ChartSource, money: Money): TickItem[] {
-  const parts = rankedTotals(data, RANKING_LIMIT);
-  const whole = Math.abs(data.total ?? 0) || parts.reduce((t, p) => t + Math.abs(p.value), 0);
-  return parts.map((part) => ({
-    key: `${part.group}/${part.name}`,
-    title: part.name,
-    detail: part.group === part.name ? money(part.value) : `${part.group} · ${money(part.value)}`,
-    share: whole === 0 ? 0 : Math.abs(part.value) / whole,
-    href: part.href,
-  }));
-}
-
-function shareItems(data: ChartSource, money: Money): TickItem[] {
-  return shareParts(data).map((part) => ({
-    key: part.label,
-    title: part.label,
-    detail: money(part.value),
-    share: part.share,
-    href: part.href,
-  }));
 }
 
 /** Account balances by Bank as a strip: every Bank, largest first, nothing folded away. */
@@ -679,7 +600,7 @@ function readFlow(
 }
 
 /** Period by period: the best and weakest (or, for spending, heaviest and lightest) periods. */
-function periodSentences(kind: CardKind, data: ChartSource, money: Money): CardSentences {
+function periodSentences(data: ChartSource, money: Money): CardSentences {
   const { noun, adjective } = periodWords(data);
   const chart = toSeriesChart(data);
   // The rows' own totals, as their Drill-downs add up (summing cells counts a Tag twice).
@@ -705,14 +626,6 @@ function periodSentences(kind: CardKind, data: ChartSource, money: Money): CardS
     period(low, lowLabel),
     { label: `${adjective} average`, value: averageText(average.value, money), href: average.href },
   ];
-
-  if (kind === 'ranking') {
-    const [leader] = rankedTotals(data, 1);
-    return {
-      lead: { headline: `${leader!.name} leads`, detail: money(leader!.value), href: leader!.href },
-      facts: [peak, ...facts],
-    };
-  }
   return { lead: { headline: peak.label, detail: peak.value, href: peak.href }, facts };
 }
 
@@ -725,56 +638,36 @@ function readRows(
 ): Pick<CardReading, 'lead' | 'facts' | 'mark'> {
   const silent = { lead: null, facts: [] };
   switch (kind) {
-    case 'number':
-      return { ...silent, mark: { type: 'number', total: data.total, href: data.hrefs.total } };
     case 'share':
       // By Bank, the strip says it all: its amounts and total row, with no headline.
-      if (data.rowBanks) return { ...silent, mark: bankStripMark(data, data.rowBanks) };
-      return {
-        ...shareSentences(data, money),
-        mark: { type: 'ticks', items: shareItems(data, money) },
-      };
+      return { ...silent, mark: bankStripMark(data, data.rowBanks ?? []) };
     case 'ring':
       return { ...shareSentences(data, money), mark: { type: 'ring', data } };
     // A grid's headline is its largest row, as a share's: the heatmap shows the rest.
     case 'grid':
       return { ...shareSentences(data, money), mark: { type: 'grid', data } };
-    case 'ranking':
-      return {
-        ...periodSentences(kind, data, money),
-        mark: { type: 'ticks', items: rankingItems(data, money) },
-      };
     case 'trend':
     case 'bars':
       return flowSource
         ? readFlow(kind, flowSource.data, flowSource.slots, money)
         : {
-            ...periodSentences(kind, data, money),
+            ...periodSentences(data, money),
             mark: { type: 'bars', periods: trendBarPeriods(data) },
           };
   }
 }
 
-/**
- * What a card with no rows draws. A balances Card always has a row (or a point) for each
- * Account it counts, so with none its filters leave no Account: an empty chart says so. A
- * query's range simply holds nothing yet.
- */
-function emptyMark(spec: CardSpec): CardMark {
-  return spec.source === 'account_balances'
-    ? { type: 'emptyChart', sentence: "No Account matches this Card's filters." }
-    : { type: 'empty', sentence: 'No data in this date range yet.' };
-}
+/** What a card with no rows draws: its range simply holds nothing yet. */
+const EMPTY_MARK: CardMark = { type: 'empty', sentence: 'No data in this date range yet.' };
 
 /** What a Card says about it in plain language, and the mark it draws. */
 export function readCard(spec: CardSpec, money: Money): CardReading {
   const { kind } = cardFrame(spec);
   const { data } = spec;
-  if (!data) return { kind, lead: null, facts: [], mark: { type: 'none' }, flow: null };
   const flowSource = flowSourceOf(spec, data);
   const flow = flowSource ? flowOf(flowSource.data, flowSource.slots) : null;
   if (data.rows.length === 0) {
-    return { kind, lead: null, facts: [], mark: emptyMark(spec), flow };
+    return { kind, lead: null, facts: [], mark: EMPTY_MARK, flow };
   }
   return { kind, ...readRows(kind, data, flowSource, money), flow };
 }

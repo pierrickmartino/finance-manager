@@ -1,5 +1,5 @@
 /** The ways a Card's figures can be drawn. The table is the plain rows × columns. */
-export const VISUALISATIONS = ['table', 'line', 'stacked_bar', 'donut', 'number'] as const;
+export const VISUALISATIONS = ['table', 'line', 'stacked_bar', 'donut'] as const;
 export type Visualisation = (typeof VISUALISATIONS)[number];
 
 /**
