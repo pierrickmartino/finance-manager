@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useFormatter } from '@/components/formatter-provider';
 import { cssGradient, RAMP_FILLS } from '@/lib/color/ramp-fills';
-import type { PeriodValue, TrendBarPeriod } from '@/lib/reporting/card';
+import type { PeriodValue, TrendBarPeriod } from '@/lib/reporting/period-values';
 import { intervalLabel } from '@/lib/reporting/interval-label';
 import { trendBarPlate } from '@/lib/reporting/trend-bar-plate';
 import { CHART_TOOLTIP_CLASS, tooltipSideClass } from './chart-tooltip';

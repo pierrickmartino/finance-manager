@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { useFormatter } from '@/components/formatter-provider';
-import type { ChartSource } from '@/lib/reporting/chart-data';
 import {
   compactValue,
   HEAT_HUE,
@@ -10,8 +9,6 @@ import {
   HEAT_PARTIAL_OUTLINE,
   type Heatmap,
   type HeatText,
-  toHeatmap,
-  toTreeHeatmap,
   type AveragedHeatmapRow,
   type HeatmapCell,
   type HeatmapColumn,
@@ -212,23 +209,6 @@ function HeatScale() {
 
 const partialNote = (columns: HeatmapColumn[]) =>
   columns.some((column) => column.isPartial) ? ' · * dashed: period still running' : '';
-
-interface HeatmapGridProps {
-  data: ChartSource;
-  /**
-   * A tree's head row and first column stay in view as it scrolls, inside a table as tall as the
-   * screen allows: Categories per interval's page, where the table is the page.
-   */
-  isSticky?: boolean;
-}
-
-export function HeatmapGrid({ data, isSticky = false }: HeatmapGridProps) {
-  return data.rowTree ? (
-    <TreeHeatmapGrid map={toTreeHeatmap(data, data.rowTree)} isSticky={isSticky} />
-  ) : (
-    <RankedHeatmapGrid map={toHeatmap(data)} />
-  );
-}
 
 /** Rows ranked by their total, largest first, every cell shaded against the largest. */
 export function RankedHeatmapGrid({ map }: { map: Heatmap }) {

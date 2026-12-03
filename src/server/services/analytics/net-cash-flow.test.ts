@@ -110,6 +110,28 @@ describe('Net cash flow', () => {
     ]);
   });
 
+  it('speaks of the heaviest and lightest interval when every one is spending, a quiet one aside', async () => {
+    fixToday('2025-03-20');
+    const ubs = await seedAccount(t.ctx, 'UBS');
+    // Spending only: 300.00 in January and 500.00 in February; nothing yet in March.
+    await seedClassified(t.ctx, ubs, [
+      { bookingDate: '2025-01-10', amountMinor: -30_000 },
+      { bookingDate: '2025-02-10', amountMinor: -50_000 },
+    ]);
+
+    const card = await loadSection(t.ctx, MONTHLY, 'netCashFlow');
+
+    expect(card.lead).toMatchObject({ label: 'Heaviest month: Feb 2025', value: -50_000 });
+    // March has no spending yet: it isn't the lightest month. February is the only complete one.
+    expect(card.facts.map(({ label, value }) => [label, value])).toEqual([
+      ['Lightest month: Jan 2025', -30_000],
+      ['Monthly average', -50_000],
+    ]);
+    for (const { value, href } of linked(card)) {
+      expect((await openDrill(t.ctx, href)).value ?? 0).toBe(value);
+    }
+  });
+
   it('averages the complete intervals only, leaving out the partial first and the to-date last', async () => {
     fixToday('2025-03-20');
     await dataset();

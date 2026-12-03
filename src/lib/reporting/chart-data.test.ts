@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CellRef, ReportAxis, ReportHeader } from '@/server/services/reporting';
-import { toDonutSlices, toSeriesChart, type ChartSource } from './chart-data';
+import { toDonutSlices, type ChartSource } from './chart-data';
 import { cellFromParams, DEFAULT_REPORT_QUERY } from './report-params';
 
 const header = (key: string | null, label: string): ReportHeader => ({
@@ -62,102 +62,6 @@ function cellOf(href: string | null | undefined): CellRef {
   }
   return cellFromParams(grouped);
 }
-
-describe('toSeriesChart (line and stacked bar)', () => {
-  it('puts rows on the x axis and one series per column, each with its drill-down', () => {
-    const data = source(
-      [header('2025-01', 'Jan 2025'), header('2025-02', 'Feb 2025')],
-      [header('income', 'Income'), header('expense', 'Expense')],
-      [
-        [500_000, -20_000],
-        [null, -8_000],
-      ],
-      [480_000, -8_000],
-      [500_000, -28_000],
-      472_000,
-    );
-
-    expect(toSeriesChart(data)).toEqual({
-      series: [
-        { key: 's0', label: 'Income', slot: 0 },
-        { key: 's1', label: 'Expense', slot: 1 },
-      ],
-      points: [
-        {
-          label: 'Jan 2025',
-          values: { s0: 500_000, s1: -20_000 },
-          hrefs: { s0: 'cell:Jan 2025/Income', s1: 'cell:Jan 2025/Expense' },
-        },
-        {
-          label: 'Feb 2025',
-          values: { s0: null, s1: -8_000 },
-          hrefs: { s0: 'cell:Feb 2025/Income', s1: 'cell:Feb 2025/Expense' },
-        },
-      ],
-      totalHrefs: { s0: 'column:Income', s1: 'column:Expense' },
-    });
-  });
-
-  it('shows a report without columns as one series named by the measure', () => {
-    const data = source(
-      [header('2025-01', 'Jan 2025')],
-      [TOTAL],
-      [[480_000]],
-      [480_000],
-      [480_000],
-      480_000,
-    );
-
-    expect(toSeriesChart(data).series).toEqual([{ key: 's0', label: 'Total', slot: 0 }]);
-  });
-
-  it('folds columns past the eighth into "Other", which drills down to every column but the kept ones', () => {
-    const columns = Array.from({ length: 10 }, (_, i) => header(`c${i}`, `C${i}`));
-    const values = columns.map((_, i) => (i === 9 ? null : -(i + 1) * 100));
-    const data = drillable(
-      source([header('2025-01', 'Jan')], columns, [values], [-3600], values, -3600),
-      'month',
-      'category',
-    );
-
-    const chart = toSeriesChart(data);
-
-    expect(chart.series.map((s) => s.label)).toEqual([
-      'C0',
-      'C1',
-      'C2',
-      'C3',
-      'C4',
-      'C5',
-      'C6',
-      'Other',
-    ]);
-    expect(chart.series[7]).toEqual({ key: 's7', label: 'Other', slot: 7 });
-    expect(chart.points[0]!.values.s7).toBe(-800 - 900);
-    expect(cellOf(chart.points[0]!.hrefs.s7)).toEqual({
-      row: '2025-01',
-      column: { except: ['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6'] },
-      page: 1,
-    });
-    // Over the whole range, as a ranking reads it.
-    expect(cellOf(chart.totalHrefs.s7)).toEqual({
-      column: { except: ['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6'] },
-      page: 1,
-    });
-    expect(chart.totalHrefs.s0).toBe('column:C0');
-  });
-
-  it('leaves "Other" without a link where its Drill-down could not add up to it', () => {
-    const columns = Array.from({ length: 9 }, (_, i) => header(`t${i}`, `T${i}`));
-    const values = columns.map(() => -100);
-    const table = source([header('2025-01', 'Jan')], columns, [values], [-900], values, -900);
-
-    // A Transaction with two folded Tags counts in "Other" twice; Account balances aren't
-    // Transactions at all.
-    expect(toSeriesChart(drillable(table, 'month', 'tag')).points[0]!.hrefs.s7).toBeNull();
-    expect(toSeriesChart(table).points[0]!.hrefs.s7).toBeNull();
-  });
-});
 
 describe('toDonutSlices', () => {
   it('slices the rows by their totals, sized by magnitude, keeping the signed value', () => {

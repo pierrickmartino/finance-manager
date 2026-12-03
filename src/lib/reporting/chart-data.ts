@@ -31,8 +31,6 @@ export interface ChartSource {
    * when they don't (Account balances, which aren't Transactions).
    */
   drill: DrillTarget | null;
-  /** Categories per interval only: its rows as a tree of groups and their Categories. */
-  rowTree?: RowTree;
   /**
    * Categories per interval's page only: each row's Average Drill-down, its complete columns
    * as an average per Interval; null where it has no complete column. Present, a tree heatmap
@@ -67,11 +65,6 @@ export interface RowTreeChild {
 }
 
 type Axis = 'rows' | 'columns';
-
-/** A header's key in a Drill-down cell; undefined (the whole axis) when the query has no axis. */
-function cellKey(data: ChartSource, axis: Axis, header: ReportHeader): string | null | undefined {
-  return data.drill?.query[axis] === null ? undefined : header.key;
-}
 
 /**
  * The Drill-down of every key of `axis` but `kept` (in the cell `rest`), or null where it would
@@ -108,77 +101,6 @@ export function periodSumDrill(
   if (!drill || data.measure !== 'sum') return null;
   const rows = drill.query.rows;
   return isTimeAxis(rows) ? { drill, period: rows as TimeAxis } : null;
-}
-
-/** One series of a line or stacked bar chart; `slot` is its categorical colour (0-based). */
-export interface ChartSeries {
-  key: string;
-  label: string;
-  slot: number;
-}
-
-/** One x-axis position: a value and a drill-down link per series key (null: none). */
-export interface ChartPoint {
-  label: string;
-  values: Record<string, number | null>;
-  hrefs: Record<string, string | null>;
-}
-
-export interface SeriesChart {
-  series: ChartSeries[];
-  points: ChartPoint[];
-  /** Each series' Drill-down over the whole range, by series key (null: none). */
-  totalHrefs: Record<string, string | null>;
-}
-
-function sumOrNull(values: (number | null)[]): number | null {
-  const present = values.filter((value): value is number => value !== null);
-  return present.length === 0 ? null : present.reduce((sum, value) => sum + value, 0);
-}
-
-/**
- * Line and stacked bar: the rows run along the x axis (periods, usually) and each column is a
- * series. Columns past the eighth fold into one "Other" series, which drills down to every
- * column but the kept ones.
- */
-export function toSeriesChart(data: ChartSource): SeriesChart {
-  const isFolded = data.columns.length > MAX_SERIES;
-  const kept = isFolded ? MAX_SERIES - 1 : data.columns.length;
-  const keptColumns = data.columns.slice(0, kept);
-  const keyOf = (slot: number) => `s${slot}`;
-  /** A value per series key: each kept column's, then (when folded) "Other"'s. */
-  const bySeries = <T>(keptValues: T[], otherValue: () => T): Record<string, T> =>
-    Object.fromEntries([
-      ...keptValues.map((value, slot) => [keyOf(slot), value] as const),
-      ...(isFolded ? [[keyOf(kept), otherValue()] as const] : []),
-    ]);
-  const series: ChartSeries[] = [
-    ...keptColumns.map((column, slot) => ({
-      key: keyOf(slot),
-      label: intervalLabel(column),
-      slot,
-    })),
-    ...(isFolded ? [{ key: keyOf(kept), label: OTHER_LABEL, slot: kept }] : []),
-  ];
-  const totalHrefs = bySeries(
-    keptColumns.map((_, c) => data.hrefs.columnTotals[c] ?? null),
-    () => foldedHref(data, 'columns', keptColumns),
-  );
-  const points = data.rows.map((row, r) => {
-    const cells = data.cells[r] ?? [];
-    return {
-      label: intervalLabel(row),
-      values: bySeries(
-        keptColumns.map((_, c) => cells[c] ?? null),
-        () => sumOrNull(cells.slice(kept)),
-      ),
-      hrefs: bySeries(
-        keptColumns.map((_, c) => data.hrefs.cells[r]?.[c] ?? null),
-        () => foldedHref(data, 'columns', keptColumns, { row: cellKey(data, 'rows', row) }),
-      ),
-    };
-  });
-  return { series, points, totalHrefs };
 }
 
 /** One donut slice: sized by magnitude, labelled with the signed value. */

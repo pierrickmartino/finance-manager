@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
 import { seedTransactions } from '@test/support/transactions';
-import { toDonutSlices, toSeriesChart, type ChartSource } from '@/lib/reporting/chart-data';
+import { toDonutSlices, type ChartSource } from '@/lib/reporting/chart-data';
 import { changeWorking } from '@/lib/reporting/drill-summary';
-import { readCard, type CardSpec } from '@/lib/reporting/card';
-import { spendingInsight } from '@/lib/reporting/overview';
+import { incomeAndExpenseOf } from '@/lib/reporting/flow-source';
+import { runningFlowPoints } from '@/lib/reporting/line-flow';
+import { insightFlowOf, spendingInsight } from '@/lib/reporting/overview';
 import { RECURRING_PAYMENT } from '@/lib/reporting/drill-origin';
 import { drillLinks, toChartSource } from '@/lib/reporting/pivot-source';
 import { cellFromParams, queryFromParams } from '@/lib/reporting/report-params';
@@ -16,7 +17,6 @@ import {
   listCellTransactions,
   runReportQuery,
   type CellTransactionPage,
-  type Visualisation,
   type ReportQueryInput,
 } from '.';
 
@@ -73,20 +73,10 @@ async function dataset(): Promise<{ account: Account; expense: Category }> {
   return { account, expense: expenses[0]! };
 }
 
-/** A Card's data, each value linked to its Drill-down. */
-async function spec(
-  query: ReportQueryInput,
-  visualisation: Visualisation,
-): Promise<CardSpec & { data: ChartSource }> {
+/** A report's data, each value linked to its Drill-down. */
+async function sourceOf(query: ReportQueryInput): Promise<ChartSource> {
   const report = await runReportQuery(t.ctx, query);
-  return {
-    id: 'w',
-    name: 'Card',
-    source: 'query',
-    visualisation,
-    query: { rows: null },
-    data: toChartSource(report, drillLinks(report, RECURRING_PAYMENT)),
-  };
+  return toChartSource(report, drillLinks(report, RECURRING_PAYMENT));
 }
 
 /** Opens a Drill-down link as its page does: its query and its cell, read from the URL. */
@@ -110,36 +100,16 @@ async function open(href: string | null | undefined): Promise<CellTransactionPag
   return page;
 }
 
-/** Amounts as bare minor units, by magnitude: a Card says "went out" without a sign. */
-const money = (minor: number) => String(Math.abs(minor));
-
-const spendingQuery: ReportQueryInput = {
-  dateRange: Q1_2025,
-  rows: 'month',
-  columns: 'category',
-  filters: { categoryGroupTypes: ['expense'] },
-};
 const flowQuery = { dateRange: Q1_2025, rows: 'month', columns: 'categoryGroupType' } as const;
 
 describe('"Other" drills down to what it folds', () => {
-  it('adds up, point by point and over the range, on a line or stacked bar', async () => {
-    await dataset();
-    const { data } = await spec(spendingQuery, 'stacked_bar');
-    const chart = toSeriesChart(data);
-    const other = chart.series.at(-1)!;
-    expect(other.label).toBe('Other');
-
-    for (const point of chart.points) {
-      expect((await open(point.hrefs[other.key])).value).toBe(point.values[other.key]);
-    }
-  });
-
   it('adds up on a donut', async () => {
     await dataset();
-    const { data } = await spec(
-      { dateRange: Q1_2025, rows: 'category', filters: { categoryGroupTypes: ['expense'] } },
-      'donut',
-    );
+    const data = await sourceOf({
+      dateRange: Q1_2025,
+      rows: 'category',
+      filters: { categoryGroupTypes: ['expense'] },
+    });
     const other = toDonutSlices(data).at(-1)!;
     expect(other.label).toBe('Other');
 
@@ -147,47 +117,10 @@ describe('"Other" drills down to what it folds', () => {
   });
 });
 
-describe('each Card fact is what its Drill-down works out', () => {
-  it('for spending: the heaviest and lightest months, and the monthly average', async () => {
-    await dataset();
-    const spending = await spec(spendingQuery, 'stacked_bar');
-    const story = readCard(spending, money);
-
-    expect(story.lead!.headline).toBe('Heaviest month: Mar 2025');
-    expect(story.facts.map((fact) => fact.label)).toEqual([
-      'Lightest month: Jan 2025',
-      'Monthly average',
-    ]);
-    expect(money((await open(story.lead!.href)).value!)).toBe(story.lead!.detail);
-    for (const fact of story.facts) {
-      expect(money((await open(fact.href)).value!)).toBe(fact.value);
-    }
-    const average = await open(story.facts[1]!.href);
-    expect(average).toMatchObject({ measure: 'average', averagePer: 'month', periodCount: 3 });
-  });
-
-  it('for income vs. expense: Profit, most in, most out and kept per month', async () => {
-    await dataset();
-    const flow = await spec(flowQuery, 'stacked_bar');
-    const story = readCard(flow, money);
-
-    expect(story.facts[0]!.label).toBe('Most came in: Mar 2025');
-    expect(money((await open(story.lead!.href)).value!)).toBe(story.lead!.detail);
-    for (const fact of story.facts) {
-      expect(money((await open(fact.href)).value!)).toBe(fact.value);
-    }
-    // Kept: income and expense together, signed so they net to it, over 3 months.
-    const kept = await open(story.facts.at(-1)!.href);
-    expect(kept.periodCount).toBe(3);
-    expect(kept.transactions.some((item) => item.chfMinor > 0)).toBe(true);
-    expect(kept.transactions.some((item) => item.chfMinor < 0)).toBe(true);
-  });
-});
-
 describe("the overview's figures are what their Drill-downs work out", () => {
   it('the insight opens the latest month only, and its change from the months subtotalled', async () => {
     await dataset();
-    const found = readCard(await spec(flowQuery, 'stacked_bar'), money).flow!;
+    const found = insightFlowOf(incomeAndExpenseOf(await sourceOf(flowQuery)));
     const latest = found.months.at(-1)!;
 
     const month = await open(found.latestHref);
@@ -217,7 +150,7 @@ describe('a Card by day', () => {
 
   it("draws a table cell per day, each opening exactly that day's Transactions", async () => {
     await dataset();
-    const { data } = await spec(januaryByDay, 'table');
+    const data = await sourceOf(januaryByDay);
 
     expect(data.rows).toHaveLength(31);
     for (const [r, row] of data.rows.entries()) {
@@ -227,24 +160,6 @@ describe('a Card by day', () => {
         const page = await open(data.hrefs.cells[r]![c]);
         expect(page.value).toBe(value);
         expect(page.span).toEqual({ from: row.key, to: row.key });
-      }
-    }
-  });
-
-  it('draws a line point per day, quiet days empty, each the sum of its Drill-down', async () => {
-    await dataset();
-    const chart = toSeriesChart((await spec(januaryByDay, 'line')).data);
-
-    expect(chart.points.slice(0, 2).map((point) => point.label)).toEqual([
-      '1 Jan 2025',
-      '2 Jan 2025',
-    ]);
-    const income = chart.series.find((series) => series.label === 'Income')!;
-    expect(chart.points.filter((point) => point.values[income.key] !== null)).toHaveLength(1);
-    for (const point of chart.points) {
-      for (const series of chart.series) {
-        const value = point.values[series.key] ?? null;
-        if (value !== null) expect((await open(point.hrefs[series.key])).value).toBe(value);
       }
     }
   });
@@ -263,12 +178,10 @@ describe('a Card by day', () => {
 
   it("draws a line flow's areas as running totals, each point what its days through it add up to", async () => {
     await withRefund();
-    const { mark } = readCard(await spec(januaryByDay, 'line'), money);
-    if (mark.type !== 'areas') throw new Error(`expected areas, got ${mark.type}`);
+    const points = runningFlowPoints(incomeAndExpenseOf(await sourceOf(januaryByDay)));
 
-    expect(mark.isRunning).toBe(true);
-    expect(mark.points).toHaveLength(31);
-    const on = (day: number) => mark.points[day - 1]!;
+    expect(points).toHaveLength(31);
+    const on = (day: number) => points[day - 1]!;
     expect(on(1)).toMatchObject({ key: '2025-01-01', label: '1 Jan 2025', income: 0, expense: 0 });
     // The nine costs of the 10th to the 18th: 100.01 + 200.01 + … + 900.01.
     expect(on(18)).toMatchObject({ income: 0, expense: 450_009 });
@@ -276,25 +189,11 @@ describe('a Card by day', () => {
     expect(on(19)).toMatchObject({ income: 0, expense: 450_009 });
     expect(on(20)).toMatchObject({ income: 0, expense: 445_009 });
     expect(on(31)).toMatchObject({ income: 500_000, expense: 445_009 });
-    for (const point of mark.points) {
+    for (const point of points) {
       expect(await sumOf(point.incomeHref)).toBe(point.income);
       expect(0 - (await sumOf(point.expenseHref))).toBe(point.expense);
       expect(await sumOf(point.href)).toBe(point.income - point.expense);
     }
     expect((await open(on(20).expenseHref)).span).toEqual({ from: '2025-01-01', to: '2025-01-20' });
-  });
-
-  it('tells a line flow by day as kept so far, came in and went out, each what its Drill-down sums to', async () => {
-    await withRefund();
-    const { lead, facts } = readCard(await spec(januaryByDay, 'line'), money);
-
-    expect(lead).toMatchObject({ headline: 'Profit', detail: String(500_000 - 445_009) });
-    expect(facts.map((fact) => [fact.label, fact.value])).toEqual([
-      ['Came in', '500000'],
-      ['Went out', '445009'],
-    ]);
-    expect(await sumOf(lead!.href)).toBe(500_000 - 445_009);
-    expect(await sumOf(facts[0]!.href)).toBe(500_000);
-    expect(await sumOf(facts[1]!.href)).toBe(-445_009);
   });
 });

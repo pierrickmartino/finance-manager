@@ -20,7 +20,6 @@ export {
 } from './drill';
 export type { ReportHeader } from './headers';
 export { netWorthPointDate, runNetWorthPoints, type NetWorthPoint } from './balances';
-export type { ReportSource, Visualisation } from './sources';
 export {
   AXIS_LABELS,
   isTimeAxis,

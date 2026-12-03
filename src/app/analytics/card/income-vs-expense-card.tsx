@@ -1,6 +1,7 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties } from 'react';
 import { CARD_TILE_CLASS, PLACEHOLDER_CLASS } from '@/components/surface';
 import type { IncomeVsExpenseCard as Card } from '@/lib/analytics/cards';
+import type { CardDeclaration, CardProps } from './card-declaration';
 import { CardTile } from './card-tile';
 import { FlowAreas, FlowSwatches } from './flow-areas';
 
@@ -8,15 +9,7 @@ import { FlowAreas, FlowSwatches } from './flow-areas';
  * Income vs. expense (ADR-0020): its two areas alone, its legend at the right under its Period,
  * with no lead or facts: its title and chart say what it shows.
  */
-export function IncomeVsExpenseCard({
-  card,
-  className,
-  titleAside,
-}: {
-  card: Card;
-  className?: string;
-  titleAside?: ReactNode;
-}) {
+export function IncomeVsExpenseCard({ card, className, titleAside }: CardProps<Card>) {
   return (
     <CardTile
       id={card.id}
@@ -74,3 +67,9 @@ export function IncomeVsExpensePlaceholder({ name }: { name: string }) {
     </section>
   );
 }
+
+/** IncomeVsExpense's declaration: its empty line and how it is drawn. */
+export const INCOME_VS_EXPENSE_CARD: CardDeclaration<Card> = {
+  empty: 'no income or expense',
+  draw: (props) => <IncomeVsExpenseCard {...props} />,
+};

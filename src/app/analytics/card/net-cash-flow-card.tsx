@@ -1,30 +1,16 @@
-'use client';
-
-import type { ReactNode } from 'react';
 import type { NetCashFlowCard as Card } from '@/lib/analytics/cards';
+import type { CardDeclaration, CardProps } from './card-declaration';
 import { CARD_LEAD_SIZE_CLASS } from './card-layout';
 import { CardTile } from './card-tile';
 import { FigureLink } from './figure-link';
-import { MonthBars, useMoney } from './marks';
-
-/** What an average reads when there is nothing to average (GLOSSARY: Period, ADR-0016). */
-const NO_AVERAGE = '—';
+import { Amount } from './amount';
+import { MonthBars } from './marks';
 
 /**
  * Net cash flow: its best Interval as the lead, a bar per Interval, then its weakest and the
  * average of the complete ones, each opening its Drill-down.
  */
-export function NetCashFlowCard({
-  card,
-  className,
-  titleAside,
-}: {
-  card: Card;
-  className?: string;
-  titleAside?: ReactNode;
-}) {
-  const money = useMoney();
-  const amount = (value: number | null) => (value === null ? NO_AVERAGE : money(value));
+export function NetCashFlowCard({ card, className, titleAside }: CardProps<Card>) {
   return (
     <CardTile
       id={card.id}
@@ -38,7 +24,9 @@ export function NetCashFlowCard({
             data-testid="card-lead"
             className={`font-display tracking-tight tabular-nums ${CARD_LEAD_SIZE_CLASS}`}
           >
-            <FigureLink href={card.lead.href}>{amount(card.lead.value)}</FigureLink>
+            <FigureLink href={card.lead.href}>
+              <Amount value={card.lead.value} />
+            </FigureLink>
           </p>
         </>
       }
@@ -49,7 +37,9 @@ export function NetCashFlowCard({
           <div key={fact.label}>
             <dt className="text-xs text-muted">{fact.label}</dt>
             <dd className="text-sm tabular-nums">
-              <FigureLink href={fact.href}>{amount(fact.value)}</FigureLink>
+              <FigureLink href={fact.href}>
+                <Amount value={fact.value} />
+              </FigureLink>
             </dd>
           </div>
         ))}
@@ -57,3 +47,9 @@ export function NetCashFlowCard({
     </CardTile>
   );
 }
+
+/** NetCashFlow's declaration: its empty line and how it is drawn. */
+export const NET_CASH_FLOW_CARD: CardDeclaration<Card> = {
+  empty: 'no Transactions',
+  draw: (props) => <NetCashFlowCard {...props} />,
+};

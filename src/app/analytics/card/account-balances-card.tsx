@@ -1,12 +1,19 @@
 import type { AccountBalancesCard as Card } from '@/lib/analytics/cards';
+import type { CardDeclaration, CardProps } from './card-declaration';
 import { BankStrip } from './bank-strip';
 import { CardTile } from './card-tile';
 
 /** Account balances today by Bank: its strip says it all, amounts and total row, no headline. */
-export function AccountBalancesCard({ card, className }: { card: Card; className?: string }) {
+export function AccountBalancesCard({ card, className }: CardProps<Card>) {
   return (
     <CardTile id={card.id} card={card} className={className} counted="Account">
       <BankStrip mark={card.strip} />
     </CardTile>
   );
 }
+
+/** AccountBalances's declaration: its empty line and how it is drawn. */
+export const ACCOUNT_BALANCES_CARD: CardDeclaration<Card> = {
+  empty: 'no Accounts',
+  draw: (props) => <AccountBalancesCard {...props} />,
+};

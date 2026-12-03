@@ -32,12 +32,6 @@ export interface IntervalPair {
   expenseHref: string;
 }
 
-/** A bars flow's mark: a bar pair for every Interval the Card holds. */
-export interface GroupedBarsMark {
-  type: 'groupedBars';
-  intervals: IntervalPair[];
-}
-
 /**
  * Each row's income and expense, read once: what the grouped bars draw, the sentence tells and
  * the card's flow sums.
@@ -68,8 +62,4 @@ export function averageProfitOf(intervals: readonly IntervalPair[]): number | nu
   if (complete.length === 0) return null;
   const profit = complete.reduce((sum, pair) => sum + pair.income - pair.expense, 0);
   return divideRounded(profit, complete.length);
-}
-
-export function groupedBarsMark(intervals: IntervalPair[]): GroupedBarsMark {
-  return { type: 'groupedBars', intervals };
 }

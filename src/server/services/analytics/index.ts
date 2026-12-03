@@ -48,7 +48,8 @@ import { cardReading, readingOf, type AnalyticsReading } from './reading';
  * Each section drawn as a Card (GLOSSARY: Card) hands it what its mark draws (`AnalyticsCard`,
  * src/lib/analytics/cards.ts), its figures linked to their Drill-downs back to Analytics. Each is its own module here (`./<section>.ts`) built on the reporting engine, with
  * its own test file (`./<section>.test.ts`). Adding a section is that module, a field in
- * `AnalyticsSections` and a line in `loadAnalytics`.
+ * `AnalyticsSections` and a line in `loadAnalytics`; one drawn as a Card also adds its variant to
+ * `AnalyticsCard`.
  */
 
 /**
@@ -250,7 +251,7 @@ export async function loadCategoriesPerInterval(
 }
 
 export type { AnalyticsInterval, AnalyticsReading } from './reading';
-export type { LegacyCard, SectionStatus } from './figures';
+export type { SectionStatus } from './figures';
 export type { AnalyticsKeyFigures, KeyFigure, KeyFigureId } from './key-figures';
 export type { KeyFigureChange } from './key-figure-change';
 export type {

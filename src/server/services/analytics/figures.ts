@@ -1,19 +1,16 @@
 import { averaged, drillUrl } from '@/lib/reporting/drill-link';
 import { analyticsDrillOrigin, type DrillOrigin } from '@/lib/reporting/drill-origin';
-import type { CardData } from '@/lib/reporting/card';
 import type { ChartSource } from '@/lib/reporting/chart-data';
 import { drillLinks, toChartSource } from '@/lib/reporting/pivot-source';
 import type { ReportTable } from '../reporting';
 import type { ReportHeader } from '../reporting/headers';
 import type { AxisSelector, CellRef } from '../reporting/cell-ref';
 import type { ReportQuery } from '../reporting/query';
-import type { ReportSource, Visualisation } from '../reporting/sources';
 import { isIncomplete, type AnalyticsInterval, type AnalyticsReading } from './reading';
 
 /**
- * The building blocks of Analytics' sections. Each section is drawn by Analytics' own
- * cards (GLOSSARY: Card), so it hands them what they read from a Card: its data as a chart
- * source, every value linked to its Drill-down back to Analytics, read the same way.
+ * The building blocks of Analytics' sections: a report over the reading as a chart source, every
+ * value linked to its Drill-down back to Analytics, from which each section reads its Card.
  */
 
 /** A figure's Drill-down (GLOSSARY): the query and cell `listCellTransactions` reads. */
@@ -41,11 +38,6 @@ export function statusOf(report: ReportTable): SectionStatus {
   return { isEmpty: report.total === null, unconvertedCount: report.unconvertedCount };
 }
 
-/** A section drawn as a Card the generic card still reads, and whether it has anything. */
-export interface LegacyCard extends CardData {
-  isEmpty: boolean;
-}
-
 /**
  * What the Key figures read from elsewhere, sharing their promises rather than run them again:
  * the Account balances' status, Net worth's trend and the Period's income and expense per
@@ -55,36 +47,6 @@ export interface SharedSections {
   balances: Promise<SectionStatus>;
   trend: Promise<ReportTable>;
   perInterval: Promise<ReportTable>;
-}
-
-export interface AnalyticsCardSpec {
-  id: string;
-  name: string;
-  source?: ReportSource;
-  visualisation: Visualisation;
-  /** The data's row axis, as a report query's (a time axis makes balances Net worth). */
-  rows: ReportQuery['rows'];
-  /**
-   * The data's column axis, as a report query's: by Category group type, a line's placeholder
-   * hints at a flow's two areas. None by default.
-   */
-  columns?: ReportQuery['columns'];
-  data: ChartSource;
-  status: SectionStatus;
-}
-
-/** A section's card, as a Card's on Analytics. */
-export function analyticsCard(spec: AnalyticsCardSpec): LegacyCard {
-  return {
-    id: `analytics-${spec.id}`,
-    name: spec.name,
-    source: spec.source ?? 'query',
-    visualisation: spec.visualisation,
-    query: { rows: spec.rows, columns: spec.columns ?? null },
-    data: spec.data,
-    error: null,
-    ...spec.status,
-  };
 }
 
 /**
