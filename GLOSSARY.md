@@ -128,7 +128,7 @@ A free label cutting across Categories, many per Transaction, such as "Vacation 
 _Avoid_: Label, project
 
 **Unclassified**:
-The state of a Transaction that has neither a Category nor a Transfer, or that has a Split line with neither.
+The state of a Transaction that has neither a Category nor a Transfer, or that has a Split line with neither. A Transaction awaiting confirmation as a Transfer is still Unclassified. Unclassified money is in or out by the sign of each such amount, a Split line's own, not its Transaction's.
 _Avoid_: Uncategorised, inbox
 
 **Bulk edit**:
