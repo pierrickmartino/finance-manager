@@ -39,6 +39,15 @@ export interface ReportTable {
   unconvertedCount: number;
 }
 
+/** A report query's table as the engine runs it: with the Transactions behind each row. */
+export interface ReportTableWithCounts extends ReportTable {
+  /**
+   * The Transactions behind each row's total, whatever the measure: a split Transaction counts
+   * once in a row however many of its Split lines fall in it.
+   */
+  rowCounts: number[];
+}
+
 type Grouping = 'cell' | 'row' | 'column' | 'all';
 
 interface AggregateRow {
@@ -86,7 +95,7 @@ const cellKey = (row: string | null, column: string | null) => JSON.stringify([r
 export async function runReportQuery(
   ctx: ServiceContext,
   input: ReportQueryInput,
-): Promise<ReportTable> {
+): Promise<ReportTableWithCounts> {
   const query = parseInput(reportQueryInput, input);
   const today = swissToday();
   const { range, partialPeriod } = resolveRange(query.dateRange, today);
@@ -138,6 +147,7 @@ export async function runReportQuery(
       columns.map((column) => value(cellMap.get(cellKey(row.key, column.key)), row, column)),
     ),
     rowTotals: rows.map((row) => value(rowMap.get(row.key), row, ALL_HEADER)),
+    rowCounts: rows.map((row) => rowMap.get(row.key)?.count ?? 0),
     columnTotals: columns.map((column) => value(columnMap.get(column.key), ALL_HEADER, column)),
     total: value(byGrouping('all')[0], ALL_HEADER, ALL_HEADER),
     unconvertedCount: aggregates.find((row) => row.grouping === 'unconverted')?.count ?? 0,

@@ -1,6 +1,19 @@
 import { describe, expect, test } from 'vitest';
 import type { Payee } from '@/server/services/payees';
-import { filterPayees, payeeHref, payeesByInitial, selectPayee } from './view';
+import { createFormatter, DEFAULT_DISPLAY_SETTINGS } from '@/lib/format';
+import { filterPayees, payeeHref, payeesByInitial, payeeTotalText, selectPayee } from './view';
+
+describe('payeeTotalText', () => {
+  const fmt = createFormatter(DEFAULT_DISPLAY_SETTINGS);
+
+  test('shows a Payee total in CHF', () => {
+    expect(payeeTotalText(-123450, fmt)).toBe("CHF -1'234.50");
+  });
+
+  test('shows a dash for a Payee with no activity in the window', () => {
+    expect(payeeTotalText(null, fmt)).toBe('—');
+  });
+});
 
 function payee(name: string, transactionCount = 0): Payee {
   return { id: `p-${name}`, name, website: null, transactionCount };
@@ -66,5 +79,9 @@ describe('payeeHref', () => {
 
   test('keeps the filter', () => {
     expect(payeeHref('p1', 'café & co')).toBe('/payees?payee=p1&q=caf%C3%A9+%26+co');
+  });
+
+  test('keeps the spend order', () => {
+    expect(payeeHref('p1', 'coop', 'spend')).toBe('/payees?payee=p1&q=coop&sort=spend');
   });
 });

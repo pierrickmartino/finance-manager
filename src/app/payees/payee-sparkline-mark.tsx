@@ -1,0 +1,69 @@
+import { payeeSparkline, type PayeeSparklineMonth } from './payee-sparkline';
+
+const STROKE = {
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.5,
+  strokeLinejoin: 'round',
+  strokeLinecap: 'round',
+  vectorEffect: 'non-scaling-stroke',
+} as const;
+
+/**
+ * The latest point's fill: solid in the line's colour for a complete month; hollow while the
+ * month runs, taking the row's fill (`ink` when selected, `surface`, `sunken` on hover).
+ */
+function lastPointFill(isToDate: boolean, isActive: boolean): string {
+  if (!isToDate) return 'bg-current';
+  return isActive ? 'bg-ink' : 'bg-surface group-hover:bg-sunken';
+}
+
+interface PayeeSparklineMarkProps {
+  months: readonly PayeeSparklineMonth[];
+  /** The row is selected (an `ink` fill): a hollow point takes the row's fill. */
+  isActive: boolean;
+}
+
+/**
+ * A Payee's sparkline beside its total in the Payees list (ticket #355): its net per month,
+ * money out upward, scaled to its own largest month, over a faint `rule` zero line. Neutral ink: it
+ * takes the row's text colour, never `negative`, so it reads on a selected row too. The month to
+ * date is a dashed last segment ending in a hollow point. Hidden from assistive technology: the
+ * row is described by its months as text (`payeeSparklineText`).
+ */
+export function PayeeSparklineMark({ months, isActive }: PayeeSparklineMarkProps) {
+  const shape = payeeSparkline(months);
+  if (!shape) return null;
+  return (
+    <span
+      aria-hidden
+      data-sparkline
+      className={`relative block h-5 w-14 shrink-0 ${isActive ? '' : 'text-ink-soft'}`}
+    >
+      <svg
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        className="absolute inset-0 h-full w-full overflow-visible"
+      >
+        <line
+          x1={0}
+          x2={100}
+          y1={shape.zeroY}
+          y2={shape.zeroY}
+          className="stroke-rule"
+          strokeWidth={1}
+          vectorEffect="non-scaling-stroke"
+        />
+        {shape.solid && <path d={shape.solid} {...STROKE} />}
+        {shape.partial && <path d={shape.partial} {...STROKE} strokeDasharray="2 2" />}
+      </svg>
+      <span
+        className={`absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-current ${lastPointFill(
+          shape.last.isToDate,
+          isActive,
+        )}`}
+        style={{ left: `${shape.last.x}%`, top: `${shape.last.y}%` }}
+      />
+    </span>
+  );
+}

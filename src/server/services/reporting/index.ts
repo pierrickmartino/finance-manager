@@ -3,7 +3,7 @@
  * (`ReportQueryInput`) runs into a rows × columns table of CHF values (`runReportQuery`), and
  * any cell drills down to its Transactions (`listCellTransactions`).
  */
-export { runReportQuery, type ReportTable } from './engine';
+export { runReportQuery, type ReportTableWithCounts, type ReportTable } from './engine';
 export {
   ends,
   isExcept,

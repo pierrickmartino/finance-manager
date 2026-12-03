@@ -16,6 +16,7 @@ import {
 } from './model';
 
 export type { Payee, PayeeRef, PayeeWithWebsite } from './model';
+export { listPayeeTotals, type PayeeTotal, type PayeeTotalMonth } from './totals';
 
 /** What a merge did: how many Transactions moved, and its Batch. */
 export interface MergeResult {
