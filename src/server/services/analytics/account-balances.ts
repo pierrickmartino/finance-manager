@@ -1,5 +1,6 @@
 import { logoUrl } from '@/lib/website';
-import type { RowBank } from '@/lib/reporting/chart-data';
+import type { AccountBalancesCard } from '@/lib/analytics/cards';
+import { bankStripMark, type RowBank } from '@/lib/reporting/bank-strip';
 import { BANK_BALANCE_LINKS, toChartSource } from '@/lib/reporting/pivot-source';
 import { listAccountBalances, type AccountBalance } from '../accounts/balances';
 import { listBanks, type Bank } from '../banks';
@@ -7,10 +8,9 @@ import type { ServiceContext } from '../context';
 import { BALANCE_COLUMN, isShown } from '../reporting/balances';
 import type { ReportTable } from '../reporting/engine';
 import { reportQueryInput, type ReportQuery } from '../reporting/query';
-import { analyticsCard, type LegacyCard } from './figures';
 
 /**
- * Analytics' Account balances in CHF, drawn as a balances Card grouped by Bank: each Bank's
+ * Analytics' Account balances in CHF, drawn as a strip of Banks: each Bank's
  * Accounts' balances today, converted to the Base currency at today's FX rate (an archived
  * Account only while it still holds money), with the Bank's logo and how many Accounts it
  * holds, each opening its Bank. It doesn't depend on the Period. Its `unconvertedCount` counts
@@ -68,7 +68,10 @@ function bankTable(groups: readonly BankGroup[], date: string): ReportTable {
   };
 }
 
-export async function accountBalances(ctx: ServiceContext, today: string): Promise<LegacyCard> {
+export async function accountBalances(
+  ctx: ServiceContext,
+  today: string,
+): Promise<AccountBalancesCard> {
   const [banks, balances] = await Promise.all([
     listBanks(ctx),
     listAccountBalances(ctx, { date: today }),
@@ -79,13 +82,11 @@ export async function accountBalances(ctx: ServiceContext, today: string): Promi
     logoUrl: logoUrl(bank.website),
     accountCount: held.length,
   }));
-  return analyticsCard({
+  return {
     id: 'account-balances',
     name: ACCOUNT_BALANCES,
-    source: 'account_balances',
-    visualisation: 'table',
-    rows: 'account',
-    data: { ...toChartSource(report, BANK_BALANCE_LINKS), rowBanks },
-    status: { isEmpty: report.rows.length === 0, unconvertedCount: report.unconvertedCount },
-  });
+    isEmpty: report.rows.length === 0,
+    unconvertedCount: report.unconvertedCount,
+    strip: bankStripMark(toChartSource(report, BANK_BALANCE_LINKS), rowBanks),
+  };
 }

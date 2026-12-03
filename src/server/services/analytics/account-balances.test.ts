@@ -3,7 +3,6 @@ import { fixToday, loadSection, seedAccount, seedClassified } from '@test/suppor
 import { MONTHLY, QUARTERLY, YEARLY } from '@test/support/periods';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
-import { readCard } from '@/lib/reporting/card';
 import { archiveAccount, createAccount } from '@/server/services/accounts';
 import { updateBankWebsite } from '@/server/services/banks';
 
@@ -35,26 +34,16 @@ async function dataset(): Promise<{ ubs: string; ca: string }> {
   return { ubs: ubs.bankId, ca: ca.bankId };
 }
 
-const money = String;
-
 describe('Account balances in CHF', () => {
-  it("is a share card of each Bank's balance today, converted to CHF at today's rate", async () => {
+  it("is a strip of each Bank's balance today, converted to CHF at today's rate", async () => {
     fixToday('2025-03-20');
     const { ubs, ca } = await dataset();
 
     const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
-    const reading = readCard(card, money);
 
     expect(card.name).toBe('Account balances in CHF');
-    expect(card.source).toBe('account_balances');
-    expect(reading.kind).toBe('share');
-    expect(card.data!.rowTotals).toEqual([18_800, 100_000]);
-    expect(card.data!.total).toBe(118_800);
     expect(card.unconvertedCount).toBe(0);
-    // No headline: the strip's amounts and total row say it all.
-    expect(reading.lead).toBeNull();
-    expect(reading.facts).toEqual([]);
-    expect(reading.mark).toEqual({
+    expect(card.strip).toEqual({
       type: 'bankStrip',
       items: [
         {
@@ -105,17 +94,13 @@ describe('Account balances in CHF', () => {
     await seedClassified(t.ctx, current, [{ bookingDate: '2025-03-01', amountMinor: 2_000 }]);
 
     const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
-    const reading = readCard(card, money);
 
-    expect(card.data!.rows).toEqual([
-      { key: savings.bankId, label: 'Bank Savings', isPartial: false },
-    ]);
-    expect(card.data!.rowTotals).toEqual([5_000]);
     // The archived Account holds nothing, so it isn't counted.
-    expect(reading.mark).toMatchObject({
+    expect(card.strip).toMatchObject({
       type: 'bankStrip',
       items: [
         {
+          key: savings.bankId,
           name: 'Bank Savings',
           value: 5_000,
           share: 1,
@@ -136,7 +121,7 @@ describe('Account balances in CHF', () => {
     const quarter = await loadSection(t.ctx, QUARTERLY, 'accountBalances');
     const month = await loadSection(t.ctx, MONTHLY, 'accountBalances');
 
-    expect(month.data!.rows).toHaveLength(2);
+    expect(month.strip.items).toHaveLength(2);
     expect(quarter).toEqual(month);
     expect(year).toEqual(month);
   });
@@ -150,12 +135,11 @@ describe('Account balances in CHF', () => {
 
     const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
 
-    expect(card.data!.rowTotals).toEqual([null, 5_000]);
-    expect(card.data!.total).toBe(5_000);
     expect(card.unconvertedCount).toBe(1);
     // Every Bank stays listed, the one without a rate as "—", last.
-    expect(readCard(card, money).mark).toMatchObject({
+    expect(card.strip).toMatchObject({
       type: 'bankStrip',
+      total: 5_000,
       items: [
         { name: 'Bank UBS', value: 5_000, share: 1 },
         { name: 'Bank CA', value: null, share: 0 },
@@ -168,8 +152,8 @@ describe('Account balances in CHF', () => {
 
     const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
 
-    expect(card.data!.rows).toEqual([]);
-    expect(card.data!.total).toBeNull();
+    expect(card.strip.items).toEqual([]);
+    expect(card.strip.total).toBeNull();
     expect(card.isEmpty).toBe(true);
   });
 });

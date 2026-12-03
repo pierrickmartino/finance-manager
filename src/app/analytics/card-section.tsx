@@ -1,6 +1,7 @@
 import { analyticsHref, presetNameInSentence, type PinnableSection } from '@/lib/analytics/period';
 import type { AnalyticsCard } from '@/lib/analytics/cards';
 import type { LegacyCard, Pinnable, SectionReading } from '@/server/services/analytics';
+import { AccountBalancesCard } from './card/account-balances-card';
 import { ChartCard } from './card/chart-card';
 import { IncomeAndExpensePerIntervalCard } from './card/income-and-expense-per-interval-card';
 import { IncomeVsExpenseCard } from './card/income-vs-expense-card';
@@ -126,6 +127,8 @@ function AnalyticsCardBody({
       return <NetCashFlowCard card={card} className={className} titleAside={titleAside} />;
     case 'profit-per-interval':
       return <ProfitPerIntervalCard card={card} className={className} titleAside={titleAside} />;
+    case 'account-balances':
+      return <AccountBalancesCard card={card} className={className} />;
   }
 }
 

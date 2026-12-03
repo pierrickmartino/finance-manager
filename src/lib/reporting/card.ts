@@ -7,11 +7,12 @@ import {
   type IntervalPair,
 } from './bars-flow';
 import type { Size } from './card-size';
-import { toSeriesChart, type ChartSource, type RowBank } from './chart-data';
+import { toSeriesChart, type ChartSource } from './chart-data';
 import { intervalLabel } from './interval-label';
 import { incomeAndExpenseOf, type FlowSlots, type FlowSource } from './flow-source';
 import { areasMark, asExpense, runningFlowSentences, type AreasMark } from './line-flow';
 import { insightFlowOf, type InsightFlow } from './overview';
+import { bankStripMark, type BankStripMark } from './bank-strip';
 import { periodAverage } from './period-average';
 import { periodWords } from './period-words';
 import { shareParts } from './ring';
@@ -127,28 +128,6 @@ export function cardFrame(spec: CardSource): CardFrame {
   };
 }
 
-/** A Bank as Account balances by Bank lists it: its balance, share, logo and Account count. */
-export interface BankStripItem extends RowBank {
-  key: string;
-  name: string;
-  /** CHF minor units; null when none of its Accounts has an FX rate. */
-  value: number | null;
-  /** Its part of every Bank's balance, by magnitude. */
-  share: number;
-  href: string;
-}
-
-/** Account balances by Bank: every Bank in one stacked bar, then each with its balance, and the total. */
-export interface BankStripMark {
-  type: 'bankStrip';
-  /** Largest first, by magnitude. */
-  items: BankStripItem[];
-  total: number | null;
-  totalHref: string;
-  /** The Accounts counted under every Bank. */
-  accountCount: number;
-}
-
 /** What a card draws under its sentence. Ring and grid draw from the data itself. */
 export type CardMark =
   /** No rows: the sentence saying why, as plain text. */
@@ -225,30 +204,6 @@ function flowSourceOf(spec: CardSpec, data: ChartSource): FlowSource | null {
   }
   const slots = slotsBySign(data);
   return slots ? { data, slots } : null;
-}
-
-/** Account balances by Bank as a strip: every Bank, largest first, nothing folded away. */
-function bankStripMark(data: ChartSource, rowBanks: readonly RowBank[]): BankStripMark {
-  const magnitude = (r: number) => Math.abs(data.rowTotals[r] ?? 0);
-  const whole = data.rows.reduce((sum, _, r) => sum + magnitude(r), 0);
-  const items = data.rows
-    .map((row, r) => ({
-      key: row.key ?? row.label,
-      name: row.label,
-      value: data.rowTotals[r] ?? null,
-      share: whole === 0 ? 0 : magnitude(r) / whole,
-      href: data.hrefs.rowTotals[r]!,
-      logoUrl: rowBanks[r]?.logoUrl ?? null,
-      accountCount: rowBanks[r]?.accountCount ?? 0,
-    }))
-    .sort((a, b) => b.share - a.share);
-  return {
-    type: 'bankStrip',
-    items,
-    total: data.total,
-    totalHref: data.hrefs.total,
-    accountCount: items.reduce((sum, item) => sum + item.accountCount, 0),
-  };
 }
 
 type CardSentences = Pick<CardReading, 'lead' | 'facts'>;
@@ -454,7 +409,7 @@ function readRows(
   switch (kind) {
     case 'share':
       // By Bank, the strip says it all: its amounts and total row, with no headline.
-      return { ...silent, mark: bankStripMark(data, data.rowBanks ?? []) };
+      return { ...silent, mark: bankStripMark(data, []) };
     case 'ring':
       return { ...shareSentences(data, money), mark: { type: 'ring', data } };
     // A grid's headline is its largest row, as a share's: the heatmap shows the rest.

@@ -1,3 +1,4 @@
+import type { BankStripMark } from '@/lib/reporting/bank-strip';
 import type { IntervalPair } from '@/lib/reporting/bars-flow';
 import type { Heatmap } from '@/lib/reporting/heatmap';
 import type { FlowPoint } from '@/lib/reporting/line-flow';
@@ -84,11 +85,21 @@ export interface ProfitPerIntervalCard extends CardBase {
   heatmap: Heatmap;
 }
 
+/**
+ * Account balances today by Bank: every Bank in one stacked bar, each with its balance, logo and
+ * Account count, then the total. It doesn't depend on the Period, and has no Card Period.
+ */
+export interface AccountBalancesCard extends CardBase {
+  id: 'account-balances';
+  strip: BankStripMark;
+}
+
 export type AnalyticsCard =
   | IncomeVsExpenseCard
   | IncomeAndExpensePerIntervalCard
   | SpendingByCategoryCard
   | NetCashFlowCard
-  | ProfitPerIntervalCard;
+  | ProfitPerIntervalCard
+  | AccountBalancesCard;
 
 export type CardId = AnalyticsCard['id'];

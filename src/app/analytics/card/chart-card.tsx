@@ -37,7 +37,7 @@ function CardBody({
     case 'empty':
       return <p className="text-muted">{mark.sentence}</p>;
     case 'bankStrip':
-      return <BankStrip mark={mark} money={money} />;
+      return <BankStrip mark={mark} />;
     case 'ring':
       return (
         <DonutRing

@@ -13,6 +13,7 @@ import { accountBalances } from './account-balances';
 import { categoriesPerInterval } from './categories-per-interval';
 import { loadDataStart, type DataStart } from './data-start';
 import type {
+  AccountBalancesCard,
   IncomeAndExpensePerIntervalCard,
   IncomeVsExpenseCard,
   NetCashFlowCard,
@@ -75,7 +76,7 @@ export interface AnalyticsSections {
   incomeVsExpense: Promise<Pinnable<IncomeVsExpenseCard>>;
   incomeAndExpensePerInterval: Promise<Pinnable<IncomeAndExpensePerIntervalCard>>;
   netCashFlow: Promise<Pinnable<NetCashFlowCard>>;
-  accountBalances: Promise<LegacyCard>;
+  accountBalances: Promise<AccountBalancesCard>;
   spendingByCategory: Promise<Pinnable<SpendingByCategoryCard>>;
   profitAndLoss: Promise<Pinnable<AnalyticsProfitAndLoss>>;
   profitPerInterval: Promise<Pinnable<ProfitPerIntervalCard>>;

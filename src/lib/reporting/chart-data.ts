@@ -11,13 +11,6 @@ import { intervalLabel } from './interval-label';
  */
 
 /** A Bank as a row of Account balances by Bank draws it: its logo and how many Accounts it holds. */
-export interface RowBank {
-  /** Its website's favicon; null with no website, and its monogram stands in. */
-  logoUrl: string | null;
-  /** The Accounts counted under it. */
-  accountCount: number;
-}
-
 /** The engine's table plus where each value drills down to (same shape as the values). */
 export interface ChartSource {
   measure: Measure;
@@ -38,8 +31,6 @@ export interface ChartSource {
    * when they don't (Account balances, which aren't Transactions).
    */
   drill: DrillTarget | null;
-  /** Analytics' Account balances by Bank only: each row's Bank, in the rows' order. */
-  rowBanks?: RowBank[];
   /** Categories per interval only: its rows as a tree of groups and their Categories. */
   rowTree?: RowTree;
   /**
