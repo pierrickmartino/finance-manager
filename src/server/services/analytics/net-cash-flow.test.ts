@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   fixToday,
   labels,
-  linkedValues,
   loadSection,
   openDrill,
   originOf,
@@ -12,7 +11,7 @@ import {
 } from '@test/support/analytics';
 import { MONTHLY, QUARTERLY, YEARLY } from '@test/support/periods';
 import { presetPeriod } from '@/lib/analytics/period';
-import { readCard } from '@/lib/reporting/card';
+import type { NetCashFlowCard } from '@/lib/analytics/cards';
 import { setupTestDatabase } from '@test/support/db';
 import { createCategory, createCategoryGroup, type Category } from '../categories';
 import { linkTransfer, transactionSide } from '../transfers';
@@ -58,47 +57,57 @@ async function dataset(): Promise<void> {
   });
 }
 
-const money = String;
+/** Each bar's Interval and whether it is partial. */
+const keys = (card: NetCashFlowCard) =>
+  card.periods.map((period) => [period.key, period.isPartial]);
+
+/** Each bar's amount: an Interval with no Transaction reads 0. */
+const values = (card: NetCashFlowCard) => card.periods.map((period) => period.value);
+
+/** Each bar, then the lead and facts, as an amount and the Drill-down that should give it. */
+const linked = (card: NetCashFlowCard) => [
+  ...card.periods.map(({ value, href }) => ({ value, href })),
+  ...[card.lead, ...card.facts].flatMap(({ value, href }) =>
+    value === null || href === null ? [] : [{ value, href }],
+  ),
+];
 
 describe('Net cash flow', () => {
-  it('is a trend card with one bar per month of the Period, Capital included and the Transfer left out', async () => {
+  it('draws one bar per month of the Period, Capital included and the Transfer left out', async () => {
     fixToday('2025-03-20');
     await dataset();
 
     const card = await loadSection(t.ctx, MONTHLY, 'netCashFlow');
-    const data = card.data!;
 
     expect(card.name).toBe('Net cash flow');
     expect(card.isEmpty).toBe(false);
-    expect(readCard(card, money).kind).toBe('trend');
-    expect(data.rows.map((row) => row.key)).toEqual([
+    expect(card.periods.map((period) => period.key)).toEqual([
       ...['2024-03', '2024-04', '2024-05', '2024-06', '2024-07', '2024-08', '2024-09'],
       ...['2024-10', '2024-11', '2024-12', '2025-01', '2025-02', '2025-03'],
     ]);
     // March 2024 is cut short at the Period's start, March 2025 runs to date.
-    expect(data.rows.map((row) => row.isPartial)).toEqual([
+    expect(card.periods.map((period) => period.isPartial)).toEqual([
       true,
       ...Array<boolean>(11).fill(false),
       true,
     ]);
     // February: groceries -400.00 and property -5,000.00; the Transfer adds nothing. March to
     // date: salary 3,000.00 and an uncategorised -70.00.
-    expect(data.rowTotals).toEqual([...Array<null>(10).fill(null), 600_000, -540_000, 293_000]);
+    expect(values(card)).toEqual([...Array<number>(10).fill(0), 600_000, -540_000, 293_000]);
   });
 
   it('heads with the best net interval, then the weakest and the average of the complete ones', async () => {
     fixToday('2025-03-20');
     await dataset();
 
-    const reading = readCard(await loadSection(t.ctx, MONTHLY, 'netCashFlow'), money);
+    const card = await loadSection(t.ctx, MONTHLY, 'netCashFlow');
 
-    expect(reading.lead).toMatchObject({ headline: 'Best net month: Jan 2025', detail: '600000' });
+    expect(card.lead).toMatchObject({ label: 'Best net month: Jan 2025', value: 600_000 });
     // March to date is left out of the average: 60'000 over 11 months, half away from zero.
-    expect(reading.facts.map(({ label, value }) => [label, value])).toEqual([
-      ['Weakest month: Feb 2025', '-540000'],
-      ['Monthly average', '5455'],
+    expect(card.facts.map(({ label, value }) => [label, value])).toEqual([
+      ['Weakest month: Feb 2025', -540_000],
+      ['Monthly average', 5_455],
     ]);
-    expect(reading.mark.type).toBe('bars');
   });
 
   it('averages the complete intervals only, leaving out the partial first and the to-date last', async () => {
@@ -109,9 +118,9 @@ describe('Net cash flow', () => {
     // to-date last; February, -5'400.00, is the only complete month.
     const card = await loadSection(t.ctx, { kind: 'custom', from: '2025-01-20' }, 'netCashFlow');
 
-    expect(card.data!.rowTotals).toEqual([600_000, -540_000, 293_000]);
-    const average = readCard(card, money).facts.at(-1)!;
-    expect(average).toMatchObject({ label: 'Monthly average', value: '-540000' });
+    expect(values(card)).toEqual([600_000, -540_000, 293_000]);
+    const average = card.facts.at(-1)!;
+    expect(average).toMatchObject({ label: 'Monthly average', value: -540_000 });
     expect((await openDrill(t.ctx, average.href)).value).toBe(-540_000);
   });
 
@@ -122,15 +131,11 @@ describe('Net cash flow', () => {
     // Last 30 days from 19 February: February cut short, March to date, neither complete.
     const card = await loadSection(t.ctx, presetPeriod('rolling-30-days'), 'netCashFlow');
 
-    expect(card.data!.rows.map((row) => [row.key, row.isPartial])).toEqual([
+    expect(keys(card)).toEqual([
       ['2025-02', true],
       ['2025-03', true],
     ]);
-    expect(readCard(card, money).facts.at(-1)).toEqual({
-      label: 'Monthly average',
-      value: '—',
-      href: null,
-    });
+    expect(card.facts.at(-1)).toEqual({ label: 'Monthly average', value: null, href: null });
   });
 
   it('follows Periods read by quarter and by year, Capital in and the Transfer out in each', async () => {
@@ -140,14 +145,14 @@ describe('Net cash flow', () => {
     const quarters = await loadSection(t.ctx, QUARTERLY, 'netCashFlow');
     const years = await loadSection(t.ctx, YEARLY, 'netCashFlow');
 
-    expect(labels(quarters.data!.rows)).toEqual([
+    expect(labels(quarters.periods)).toEqual([
       ...['Q1 2024', 'Q2 2024', 'Q3 2024', 'Q4 2024', 'Q1 2025'],
     ]);
-    expect(quarters.data!.rowTotals).toEqual([...Array<null>(4).fill(null), 353_000]);
-    expect(quarters.data!.rows.at(-1)?.isPartial).toBe(true);
-    expect(labels(years.data!.rows)).toEqual(['2021', '2022', '2023', '2024', '2025']);
-    expect(years.data!.rowTotals).toEqual([...Array<null>(4).fill(null), 353_000]);
-    expect(readCard(years, money).facts.at(-1)).toMatchObject({ label: 'Yearly average' });
+    expect(values(quarters)).toEqual([...Array<number>(4).fill(0), 353_000]);
+    expect(quarters.periods.at(-1)?.isPartial).toBe(true);
+    expect(labels(years.periods)).toEqual(['2021', '2022', '2023', '2024', '2025']);
+    expect(values(years)).toEqual([...Array<number>(4).fill(0), 353_000]);
+    expect(years.facts.at(-1)).toMatchObject({ label: 'Yearly average' });
   });
 
   it('opens a Drill-down behind every bar and fact whose Transactions add up to it', async () => {
@@ -156,16 +161,13 @@ describe('Net cash flow', () => {
 
     for (const view of [MONTHLY, QUARTERLY, YEARLY]) {
       const card = await loadSection(t.ctx, view, 'netCashFlow');
-      for (const { value, href } of linkedValues(card.data!)) {
+      // An interval with no Transaction reads 0 on the card.
+      for (const { value, href } of linked(card)) {
         expect(originOf(href)).toEqual({
           kind: 'analytics',
           page: { period: view, cardPeriods: {} },
         });
-        expect((await openDrill(t.ctx, href)).value).toBe(value);
-      }
-      // An interval with no Transaction reads 0 on the card.
-      for (const fact of readCard(card, money).facts) {
-        expect(String((await openDrill(t.ctx, fact.href)).value ?? 0)).toBe(fact.value);
+        expect((await openDrill(t.ctx, href)).value ?? 0).toBe(value);
       }
     }
   });
@@ -183,17 +185,17 @@ describe('Net cash flow', () => {
       from: '2025-01-01',
       grain: 'month',
     });
-    expect(card.data!.rows.map((row) => [row.key, row.isPartial])).toEqual([
+    expect(keys(card)).toEqual([
       ['2025-01', false],
       ['2025-02', false],
       ['2025-03', true],
     ]);
-    expect(card.data!.rowTotals).toEqual([600_000, -540_000, 293_000]);
+    expect(values(card)).toEqual([600_000, -540_000, 293_000]);
     // March to date is left out: (6'000.00 - 5'400.00) over January and February.
-    const average = readCard(card, money).facts.at(-1)!;
-    expect(average).toMatchObject({ label: 'Monthly average', value: '30000' });
+    const average = card.facts.at(-1)!;
+    expect(average).toMatchObject({ label: 'Monthly average', value: 30_000 });
     expect((await openDrill(t.ctx, average.href)).value).toBe(30_000);
-    for (const { value, href } of linkedValues(card.data!)) {
+    for (const { value, href } of linked(card)) {
       expect(originOf(href)).toEqual({
         kind: 'analytics',
         page: { period: YEARLY, cardPeriods: pins },
@@ -210,15 +212,11 @@ describe('Net cash flow', () => {
       'net-cash-flow': 'rolling-30-days',
     });
 
-    expect(card.data!.rows.map((row) => [row.key, row.isPartial])).toEqual([
+    expect(keys(card)).toEqual([
       ['2025-02', true],
       ['2025-03', true],
     ]);
-    expect(readCard(card, money).facts.at(-1)).toEqual({
-      label: 'Monthly average',
-      value: '—',
-      href: null,
-    });
+    expect(card.facts.at(-1)).toEqual({ label: 'Monthly average', value: null, href: null });
   });
 
   it('unpinned, follows the page Period and says so', async () => {
@@ -231,7 +229,7 @@ describe('Net cash flow', () => {
 
     expect(card.isPinned).toBe(false);
     expect(card.reading).toMatchObject({ period: YEARLY, grain: 'year' });
-    expect(labels(card.data!.rows)).toEqual(['2021', '2022', '2023', '2024', '2025']);
+    expect(labels(card.periods)).toEqual(['2021', '2022', '2023', '2024', '2025']);
   });
 
   it('pinned, names its own Period in words for its sentence; unpinned, names none', async () => {
@@ -253,7 +251,7 @@ describe('Net cash flow', () => {
     const card = await loadSection(t.ctx, MONTHLY, 'netCashFlow');
 
     expect(card.isEmpty).toBe(true);
-    expect(card.data!.rows).toHaveLength(13);
-    expect(card.data!.rowTotals.every((total) => total === null)).toBe(true);
+    expect(card.periods).toHaveLength(13);
+    expect(card.periods.every((period) => period.value === 0)).toBe(true);
   });
 });

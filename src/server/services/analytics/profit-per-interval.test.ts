@@ -157,8 +157,10 @@ describe('Profit per interval', () => {
     ]);
     expect(data.total).toBe(950_100);
     // Net cash flow per interval is the Net cash flow section's.
-    const flow = (await loadSection(t.ctx, MONTHLY, 'netCashFlow')).data!;
-    expect(data.cells.at(-1)).toEqual(flow.rowTotals);
+    const flow = await loadSection(t.ctx, MONTHLY, 'netCashFlow');
+    expect(data.cells.at(-1)!.map((value) => value ?? 0)).toEqual(
+      flow.periods.map((period) => period.value),
+    );
     // Its Unclassified and Net cash flow values open the Transactions behind them.
     for (const { value, href } of linkedValues(data)) {
       expect((await openDrill(t.ctx, href)).value).toBe(value);

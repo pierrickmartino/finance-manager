@@ -145,7 +145,7 @@ describe('Profit and loss', () => {
         ['profit', 'capital', 'unclassified', 'netCashFlow'] as const
       ).map((id) => rowOf(rows, id)?.value ?? 0);
 
-      expect(net).toBe(section.data!.total);
+      expect(net).toBe(section.periods.reduce((sum, period) => sum + period.value, 0));
       expect(net).toBe(profit! + capital! + unclassified!);
     }
   });

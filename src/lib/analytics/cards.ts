@@ -1,5 +1,6 @@
 import type { IntervalPair } from '@/lib/reporting/bars-flow';
 import type { FlowPoint } from '@/lib/reporting/line-flow';
+import type { TrendBarPeriod } from '@/lib/reporting/period-values';
 import type { RingSlice } from '@/lib/reporting/ring';
 
 /**
@@ -54,7 +55,26 @@ export interface SpendingByCategoryCard extends CardBase {
   total: LinkedTotal;
 }
 
+/** A figure a Card states in words: what it is, its amount, and its Drill-down. */
+export interface CardFigure {
+  label: string;
+  /** CHF minor units; null where there is none (no complete Interval to average). */
+  value: number | null;
+  href: string | null;
+}
+
+/**
+ * Net cash flow: a bar per Interval of its Period, headed by its best Interval (its heaviest,
+ * when every one is spending), then its weakest (lightest) and the complete ones' average.
+ */
+export interface NetCashFlowCard extends CardBase {
+  id: 'net-cash-flow';
+  periods: TrendBarPeriod[];
+  lead: CardFigure;
+  facts: CardFigure[];
+}
+
 export type AnalyticsCard =
-  IncomeVsExpenseCard | IncomeAndExpensePerIntervalCard | SpendingByCategoryCard;
+  IncomeVsExpenseCard | IncomeAndExpensePerIntervalCard | SpendingByCategoryCard | NetCashFlowCard;
 
 export type CardId = AnalyticsCard['id'];

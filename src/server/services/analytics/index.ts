@@ -15,6 +15,7 @@ import { loadDataStart, type DataStart } from './data-start';
 import type {
   IncomeAndExpensePerIntervalCard,
   IncomeVsExpenseCard,
+  NetCashFlowCard,
   SpendingByCategoryCard,
 } from '@/lib/analytics/cards';
 import type { LegacyCard, SharedSections } from './figures';
@@ -72,7 +73,7 @@ export interface AnalyticsSections {
   recentTransactions: Promise<RecentTransactions>;
   incomeVsExpense: Promise<Pinnable<IncomeVsExpenseCard>>;
   incomeAndExpensePerInterval: Promise<Pinnable<IncomeAndExpensePerIntervalCard>>;
-  netCashFlow: Promise<Pinnable<LegacyCard>>;
+  netCashFlow: Promise<Pinnable<NetCashFlowCard>>;
   accountBalances: Promise<LegacyCard>;
   spendingByCategory: Promise<Pinnable<SpendingByCategoryCard>>;
   profitAndLoss: Promise<Pinnable<AnalyticsProfitAndLoss>>;
