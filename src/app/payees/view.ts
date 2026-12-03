@@ -1,6 +1,7 @@
 import type { Formatter } from '@/lib/format';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import type { Payee } from '@/server/services/payees';
+import { payeesHref, type PayeeSort } from './sort';
 
 /** What the list shows for a Payee with no activity in the last 12 months. */
 export const NO_PAYEE_TOTAL = '—';
@@ -56,9 +57,7 @@ export function payeesByInitial(payees: Payee[]): InitialSection[] {
   }));
 }
 
-/** The Payees page with this Payee open, keeping the list's filter. */
-export function payeeHref(payeeId: string, query: string): string {
-  const params = new URLSearchParams({ payee: payeeId });
-  if (query) params.set('q', query);
-  return `/payees?${params.toString()}`;
+/** The Payees page with this Payee open, keeping the list's filter and order. */
+export function payeeHref(payeeId: string, query: string, sort: PayeeSort = 'name'): string {
+  return payeesHref({ payeeId, query, sort });
 }

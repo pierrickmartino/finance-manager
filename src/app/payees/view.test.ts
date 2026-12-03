@@ -80,4 +80,8 @@ describe('payeeHref', () => {
   test('keeps the filter', () => {
     expect(payeeHref('p1', 'café & co')).toBe('/payees?payee=p1&q=caf%C3%A9+%26+co');
   });
+
+  test('keeps the spend order', () => {
+    expect(payeeHref('p1', 'coop', 'spend')).toBe('/payees?payee=p1&q=coop&sort=spend');
+  });
 });
