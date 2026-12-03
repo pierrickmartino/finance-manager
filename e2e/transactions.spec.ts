@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   backToList,
   detailShown,
@@ -12,6 +12,7 @@ import {
   WIDE,
 } from './support/transactions';
 import { viewTransitionMotionDuring } from './support/view-transitions';
+import { openAccountPage, openNewAccountForm } from './support/accounts';
 
 test('searches imported Transactions and opens one with its bank fields and History', async ({
   page,
@@ -289,3 +290,68 @@ test('narrows the list with a date preset and widens it again by a filter chip',
   await expect(page).not.toHaveURL(/accountId=/);
   await expect(search.getByText('Filtered by')).toBeHidden();
 });
+
+test('a one-Account list names no Account and no "Manual", and shows a Payee row’s bank text', async ({
+  page,
+}) => {
+  // The E2E database is shared by the whole run: the list is filtered to this test's Account.
+  const suffix = Date.now();
+  const bankName = `Rows bank ${suffix}`;
+  const accountName = `Rows current ${suffix}`;
+  const payee = `Netflix ${suffix}`;
+  await page.goto('/banks?bank=new');
+  await page.getByLabel('Bank name').fill(bankName);
+  await page.getByRole('button', { name: 'Add Bank' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();
+  const form = await openNewAccountForm(page);
+  await form.getByLabel('Bank').selectOption({ label: bankName });
+  await form.getByLabel('Account name').fill(accountName);
+  await form.getByLabel('Opening balance').fill('1000');
+  await form.getByLabel('Opening date').fill('2025-01-01');
+  await form.getByRole('button', { name: 'Add Account' }).click();
+  await openAccountPage(page, accountName);
+
+  // Two Manual transactions: one will get a Payee, one keeps the bank's text as its name
+  const entry = page.getByRole('region', { name: 'Manual transactions' });
+  const manual: [date: string, description: string][] = [
+    ['2025-03-01', 'PAYPAL *NETFLIX 4029357733'],
+    ['2025-03-02', 'TWINT PAYMENT 0791234567'],
+  ];
+  for (const [date, description] of manual) {
+    await entry.getByLabel('Date').fill(date);
+    await entry.getByLabel('Amount (CHF)').fill('-15.90');
+    await entry.getByLabel('Description').fill(description);
+    await entry.getByLabel('Description').press('Enter');
+    await expect(entry.getByRole('status')).toContainText(description);
+  }
+
+  const rows = await listAccountRows(page, accountName, 2);
+  await openTransaction(page, rows.filter({ hasText: 'PAYPAL *NETFLIX' }));
+  const classification = page.getByRole('form', { name: 'Classification' });
+  await classification.getByLabel('Payee').fill(payee);
+  await classification.getByRole('button', { name: 'Save classification' }).click();
+
+  // The row goes by its Payee, and the bank's text follows its Category
+  const named = rows.filter({ hasText: payee });
+  await expect(named.getByRole('link', { name: payee })).toBeVisible();
+  await expect(named.getByTestId('row-description')).toHaveText('· PAYPAL *NETFLIX 4029357733');
+  // A row without a Payee shows its text once, as its name
+  const twint = rows.filter({ hasText: 'TWINT PAYMENT' });
+  await expect(twint.getByTestId('row-description')).toHaveCount(0);
+  // The list holds one Account, so no row names it; no row says "Manual"
+  const table = page.getByRole('table', { name: 'Transactions' });
+  await expect(table).not.toContainText(accountName);
+  await expect(table).not.toContainText('Manual');
+});
+
+/** Lists the Account's Transactions and returns their rows, once there are `count`. */
+async function listAccountRows(page: Page, accountName: string, count: number): Promise<Locator> {
+  await page.goto('/transactions');
+  const search = await openMoreFilters(page);
+  await search.getByLabel('Account', { exact: true }).selectOption({ label: accountName });
+  await search.getByRole('button', { name: 'Search' }).click();
+  const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');
+  await expect(rows).toHaveCount(count);
+  await page.waitForLoadState('networkidle');
+  return rows;
+}

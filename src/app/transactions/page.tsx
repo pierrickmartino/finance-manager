@@ -16,6 +16,7 @@ import {
 import { bulkFilterOf, readTransactionSearch, transactionsHref, type SearchValues } from './search';
 import { loadTransactionView } from './[id]/transaction-view';
 import { TransactionDrawerPanel } from './transaction-drawer-panel';
+import { isAccountNameShown } from './transaction-display';
 import { TransactionList } from './transaction-list';
 import { TransactionToolbar } from './transaction-toolbar';
 import { pageNumbers } from './toolbar';
@@ -88,6 +89,10 @@ export default async function TransactionsPage({ searchParams }: TransactionsPag
                 filter={bulkFilterOf(search.query)}
                 openId={opened?.transaction.id ?? null}
                 lists={{ groups, payeeNames: payees.map((payee) => payee.name), tags }}
+                isAccountShown={isAccountNameShown({
+                  accountCount: accounts.length,
+                  accountFilter: search.values.accountId,
+                })}
               >
                 <Pagination values={search.values} page={page} />
               </TransactionList>

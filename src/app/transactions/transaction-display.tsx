@@ -9,6 +9,35 @@ export function transactionName(transaction: TransactionListItem): string {
   );
 }
 
+/** What decides whether the list can hold more than one Account. */
+export interface AccountScope {
+  /** How many Accounts exist. */
+  accountCount: number;
+  /** The list's Account filter: an Account's id, or '' for every Account. */
+  accountFilter: string;
+}
+
+/**
+ * Whether rows name their Account: only when the list can hold more than one, so neither when
+ * exactly one Account exists nor when the Account filter names one.
+ */
+export function isAccountNameShown({ accountCount, accountFilter }: AccountScope): boolean {
+  return accountCount > 1 && accountFilter === '';
+}
+
+/**
+ * The raw bank description a row shows after its Category: only when the row is named by its
+ * Payee, since a row without one already goes by the bank's text. Null when there is none.
+ */
+export function rowDescription({
+  payee,
+  rawDescription,
+}: Pick<TransactionListItem, 'payee' | 'rawDescription'>): string | null {
+  if (!payee) return null;
+  const text = rawDescription.trim();
+  return text === '' ? null : text;
+}
+
 /** Income stands out; expenses stay neutral (they are most rows). */
 export function amountClass(amountMinor: number): string {
   return amountMinor > 0 ? 'text-positive' : '';
