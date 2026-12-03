@@ -776,7 +776,10 @@ describe('filters', () => {
     const byType = (filters: ReportQueryInput['filters']) =>
       runReportQuery(t.ctx, { dateRange: Q1_2025, columns: 'categoryGroupType', filters });
 
-    const withUnclassified = await byType({ categoryGroupTypes: ['expense'], unclassified: true });
+    const withUnclassified = await byType({
+      categoryGroupTypes: ['expense'],
+      includeUnclassified: true,
+    });
     const expenseOnly = await byType({ categoryGroupTypes: ['expense'] });
 
     // Expense: -194.00 in January, -126.51 in February. Unclassified: the -30.00 in March.
@@ -791,7 +794,7 @@ describe('filters', () => {
     const report = await runReportQuery(t.ctx, {
       dateRange: Q1_2025,
       columns: 'categoryGroupType',
-      filters: { unclassified: true },
+      filters: { includeUnclassified: true },
     });
 
     expect(keys(report.columns)).toEqual([null]);
@@ -819,7 +822,7 @@ describe('filters', () => {
       (
         await runReportQuery(t.ctx, {
           dateRange: Q1_2025,
-          filters: { unclassified: true, direction },
+          filters: { includeUnclassified: true, direction },
         })
       ).total;
 
@@ -1013,7 +1016,7 @@ describe('split Transactions', () => {
     const unclassified = (direction: 'in' | 'out'): ReportQueryInput => ({
       dateRange: Q1_2025,
       rows: 'month',
-      filters: { unclassified: true, direction },
+      filters: { includeUnclassified: true, direction },
     });
 
     const moneyOut = await runReportQuery(t.ctx, unclassified('out'));
@@ -1039,7 +1042,7 @@ describe('split Transactions', () => {
       dateRange: Q1_2025,
       rows: 'month',
       columns: 'categoryGroupType',
-      filters: { categoryGroupTypes: ['income'], unclassified: true, direction: 'in' },
+      filters: { categoryGroupTypes: ['income'], includeUnclassified: true, direction: 'in' },
     });
   });
 
@@ -1050,7 +1053,7 @@ describe('split Transactions', () => {
       dateRange: Q1_2025,
       rows: 'month',
       columns: 'categoryGroupType',
-      filters: { categoryGroupTypes: ['expense'], unclassified: true, direction: 'out' },
+      filters: { categoryGroupTypes: ['expense'], includeUnclassified: true, direction: 'out' },
     });
 
     const href = drillUrl({ query, origin }, { row: '2025-03', column: null });

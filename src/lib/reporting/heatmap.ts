@@ -1,4 +1,5 @@
 import type { Measure, ReportHeader } from '@/server/services/reporting';
+import { UNCLASSIFIED_LABEL } from '@/server/services/reporting/query';
 import { divideRounded } from './average';
 import type { ChartSource, RowTree, RowTreeChild } from './chart-data';
 import { intervalLabel } from './interval-label';
@@ -175,14 +176,11 @@ export interface TreeHeatmapSection {
 
 /**
  * What is still Unclassified, set apart after the sections: money in and money out each a row,
- * its cells' levels indexing UNCLASSIFIED_LEVELS, shaded against its own largest cell.
+ * its cells' levels indexing UNCLASSIFIED_LEVELS, shaded against its own largest cell. Headed by
+ * its label alone: its rows carry the figures, since summing them would net in against out.
  */
 export interface TreeHeatmapUnclassified {
   label: string;
-  /** The sum of its rows; null when none has a value. */
-  total: number | null;
-  /** Its rows' complete columns averaged; null without an Average column. */
-  average: number | null;
   rows: TreeHeatmapRow[];
 }
 
@@ -243,9 +241,7 @@ function unclassifiedOf(
   const rows = children.map((child) => child.row);
   const largest = largestCell(data, rows);
   return {
-    label: 'Unclassified',
-    total: totalOf(data, rows),
-    average: data.rowAverageHrefs ? averageOf(data, rows, completeColumns(data)) : null,
+    label: UNCLASSIFIED_LABEL,
     rows: children.map((child) => ({
       ...averagedRow(data, child.row, largest),
       name: child.label,

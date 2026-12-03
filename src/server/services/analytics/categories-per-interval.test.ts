@@ -352,9 +352,9 @@ describe('Categories per interval', () => {
         [[...empty, 2_000, null, 3_000], 5_000],
         [[...empty, -5_000, null, -3_000], -8_000],
       ]);
-      expect(section.total).toBe(-3_000);
-      // Over the eleven complete months: -50.00 + 20.00 in January.
-      expect(section.average).toBe(-273);
+      // The heading is its label alone: the rows carry the figures.
+      expect(section).not.toHaveProperty('total');
+      expect(section).not.toHaveProperty('average');
       // Salary still counts the whole +130.00 line, and nothing else changes.
       expect(heatmap.sections[0]!.groups[0]!.children[0]!.total).toBe(913_000);
     });

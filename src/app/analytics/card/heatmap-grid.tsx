@@ -17,6 +17,7 @@ import {
   type HeatmapRow,
   type TreeHeatmap,
   type TreeHeatmapGroup,
+  type TreeHeatmapSection,
   type TreeHeatmapRow,
   type TreeHeatmapUnclassified,
 } from '@/lib/reporting/heatmap';
@@ -142,12 +143,12 @@ interface CellProps {
   /** The row's whole label, for the cell's accessible name. */
   label: string;
   text: Text;
-  /** The scale the cell's level steps through: the Categories' by default. */
-  scale?: HeatScaleSpec;
+  /** The scale the cell's level steps through. */
+  scale: HeatScaleSpec;
 }
 
 /** One shaded cell, a link to its Transactions; an empty, quiet one where nothing falls. */
-function HeatCell({ cell, column, label, text, scale = CATEGORY_SCALE }: CellProps) {
+function HeatCell({ cell, column, label, text, scale }: CellProps) {
   if (!cell) return <td className="rounded-md bg-sunken/60" />;
   const level = scale.levels[cell.level]!;
   return (
@@ -251,6 +252,7 @@ export function RankedHeatmapGrid({ map }: { map: Heatmap }) {
                   column={map.columns[c]!}
                   label={row.label}
                   text={text}
+                  scale={CATEGORY_SCALE}
                 />
               ))}
               {map.hasTotal && <RowTotal row={row} text={text} className="font-semibold" />}
@@ -479,15 +481,23 @@ function ChildRow({ row, parent, isLast, scale, columns, ...rest }: ChildRowProp
   );
 }
 
+/**
+ * What a section's heading says: its name, with its total and average when it has them (a type
+ * does; Unclassified, whose rows carry its figures, does not).
+ */
+type SectionHeadline = Pick<TreeHeatmapSection, 'label'> &
+  Partial<Pick<TreeHeatmapSection, 'total' | 'average'>>;
+
 interface SectionHeadingProps {
-  section: { label: string; total: number | null; average: number | null };
+  section: SectionHeadline;
   span: number;
   isSticky: boolean;
   text: Text;
 }
 
-/** A section's quiet heading across the table: its name, its total and its average. */
+/** A section's quiet heading across the table: its name, then any total and average. */
 function SectionHeading({ section, span, isSticky, text }: SectionHeadingProps) {
+  const { label, total = null, average = null } = section;
   return (
     <tr>
       <th
@@ -497,12 +507,10 @@ function SectionHeading({ section, span, isSticky, text }: SectionHeadingProps) 
       >
         {/* Held at the left as the Intervals scroll, as the first column is. */}
         <span className={isSticky ? 'sticky left-1' : ''}>
-          {section.label}
-          {section.total !== null && (
-            <span className="ml-2 tabular-nums">{text.full(section.total)}</span>
-          )}
-          {section.average !== null && (
-            <span className="ml-2 tabular-nums">· {text.full(section.average)} on average</span>
+          {label}
+          {total !== null && <span className="ml-2 tabular-nums">{text.full(total)}</span>}
+          {average !== null && (
+            <span className="ml-2 tabular-nums">· {text.full(average)} on average</span>
           )}
         </span>
       </th>
@@ -516,8 +524,8 @@ interface UnclassifiedRowsProps extends RowColumnsProps {
 }
 
 /**
- * What is still Unclassified, last and set apart: its heading, then money in and money out on
- * a tree line under it, shaded on the warning scale against their own largest cell.
+ * What is still Unclassified, last and set apart: its heading (its label alone), then money in
+ * and money out on a tree line under it, shaded on the warning scale against their own largest cell.
  */
 function UnclassifiedRows({ section, span, ...rest }: UnclassifiedRowsProps) {
   return (

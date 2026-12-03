@@ -352,11 +352,11 @@ describe('toTreeHeatmap with Unclassified', () => {
     });
   });
 
-  it('heads Unclassified with the sum of its rows', () => {
-    const map = toTreeHeatmap(withUnclassified, unclassifiedTree);
+  it('heads Unclassified with its label alone, no total and no average', () => {
+    const map = toTreeHeatmap(averaged(withUnclassified), unclassifiedTree);
 
-    expect(map.unclassified!.total).toBe(35_00);
-    expect(map.unclassified!.average).toBeNull();
+    // Its two rows carry the figures: a sum of money in and money out would net them again.
+    expect(map.unclassified).toStrictEqual({ label: 'Unclassified', rows: expect.any(Array) });
   });
 
   it('shades its rows against their own largest cell, not the Categories', () => {
@@ -374,7 +374,7 @@ describe('toTreeHeatmap with Unclassified', () => {
     expect(map.sections[0]!.groups[0]!.children[0]!.cells[0]!.level).toBe(5);
   });
 
-  it('averages its rows and its heading over the complete columns', () => {
+  it('averages each of its rows over the complete columns', () => {
     const map = toTreeHeatmap(averaged(withUnclassified), unclassifiedTree);
     const [moneyIn, moneyOut] = map.unclassified!.rows;
 
@@ -384,7 +384,6 @@ describe('toTreeHeatmap with Unclassified', () => {
       averageHref: 'average:Unclassified › Money in',
     });
     expect(moneyOut!.average).toBe(-6_00);
-    expect(map.unclassified!.average).toBe(19_00);
   });
 
   it('has no Unclassified section when the tree holds none', () => {

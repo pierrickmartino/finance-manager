@@ -2,7 +2,7 @@ import { formatPeriod } from '@/lib/format';
 import type { Queryable } from '@/server/db/client';
 import { CATEGORY_GROUP_TYPE_LABELS, CATEGORY_GROUP_TYPES } from '../categories/model';
 import { intersect, periodSpan, periodsIn, type DateSpan } from './periods';
-import { isTimeAxis, type ReportAxis } from './query';
+import { isTimeAxis, UNCLASSIFIED_LABEL, type ReportAxis } from './query';
 
 /** One row or column of a report. */
 export interface ReportHeader {
@@ -29,9 +29,9 @@ export interface ReportHeader {
 export const ALL_HEADER: ReportHeader = { key: null, label: 'Total', isPartial: false };
 
 const NONE_LABELS: Partial<Record<ReportAxis, string>> = {
-  categoryGroupType: 'Unclassified',
-  categoryGroup: 'Unclassified',
-  category: 'Unclassified',
+  categoryGroupType: UNCLASSIFIED_LABEL,
+  categoryGroup: UNCLASSIFIED_LABEL,
+  category: UNCLASSIFIED_LABEL,
   payee: 'No Payee',
   tag: 'No Tag',
 };

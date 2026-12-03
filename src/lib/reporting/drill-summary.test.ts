@@ -140,9 +140,9 @@ describe('drillFilterLine', () => {
 
   it('names Unclassified among the Category group types, and money in or out', () => {
     const beside = query({
-      filters: { categoryGroupTypes: ['expense'], unclassified: true, direction: 'out' },
+      filters: { categoryGroupTypes: ['expense'], includeUnclassified: true, direction: 'out' },
     });
-    const alone = query({ filters: { unclassified: true, direction: 'in' } });
+    const alone = query({ filters: { includeUnclassified: true, direction: 'in' } });
 
     expect(drillFilterLine(beside, CHOICES, 'Q1 2025')).toEqual([
       'Q1 2025',

@@ -43,19 +43,44 @@ const FILLS = [
   'fill-ramp-5/60',
 ];
 
-function fill(slice: RingSlice): string | undefined {
-  if (slice.isUnclassified) return 'fill-warning-tint';
-  return slice.isOther ? 'fill-rule-strong' : FILLS[slice.tone];
+/** The width of a part's edge, on the ring and on its swatch, in SVG units. */
+const EDGE_WIDTH = 1.5;
+
+/** The swatch dot's radius, filling its 10-unit box. */
+const SWATCH_RADIUS = 5;
+
+interface Edge {
+  className: string;
+  width: number;
+  dashes?: string;
+}
+
+const NO_EDGE: Edge = { className: '', width: 0 };
+
+/** Unclassified's solid `warning` edge. */
+const WARNING_EDGE: Edge = { className: 'stroke-warning', width: EDGE_WIDTH };
+
+/** A counter part's (a refund among expenses) dashed `negative` outline. */
+const COUNTER_EDGE: Edge = { className: 'stroke-negative', width: EDGE_WIDTH, dashes: '3 2' };
+
+/** How a part is drawn: its fill, its edge on the ring, and its swatch's edge in the list. */
+interface SliceLook {
+  fill: string | undefined;
+  edge: Edge;
+  swatchEdge: Edge;
 }
 
 /**
- * A part's edge: a counter part (a refund among expenses) is outlined in dashed `negative`, an
- * Unclassified one otherwise edged in solid `warning`; the rest have none.
+ * A part's look: a step of the ramp, "Other" in `rule-strong`, Unclassified in `warning-tint`
+ * edged in `warning` (on its swatch too); a counter part is outlined in dashed `negative`
+ * instead of any other edge.
  */
-function edge(slice: RingSlice): { className: string; width: number; dashes?: string } {
-  if (slice.isCounter) return { className: 'stroke-negative', width: 1.5, dashes: '3 2' };
-  if (slice.isUnclassified) return { className: 'stroke-warning', width: 1.5 };
-  return { className: '', width: 0 };
+function lookOf(slice: RingSlice): SliceLook {
+  const counterOr = (edge: Edge) => (slice.isCounter ? COUNTER_EDGE : edge);
+  if (slice.isUnclassified)
+    return { fill: 'fill-warning-tint', edge: counterOr(WARNING_EDGE), swatchEdge: WARNING_EDGE };
+  const fill = slice.isOther ? 'fill-rule-strong' : FILLS[slice.tone];
+  return { fill, edge: counterOr(NO_EDGE), swatchEdge: NO_EDGE };
 }
 
 function percent(share: number): string {
@@ -76,14 +101,14 @@ interface SliceMarkProps {
   onPoint: (isPointing: boolean) => void;
 }
 
-/** One slice, with its edge (see `edge`). */
+/** One slice, in its look (see `lookOf`). */
 function SliceMark({ slice, isDimmed, onPoint }: SliceMarkProps) {
-  const stroke = edge(slice);
+  const { fill, edge } = lookOf(slice);
   const common = {
-    className: `${fill(slice)} transition-opacity ${stroke.className}`,
+    className: `${fill} transition-opacity ${edge.className}`,
     opacity: isDimmed ? 0.25 : 1,
-    strokeWidth: stroke.width,
-    strokeDasharray: stroke.dashes,
+    strokeWidth: edge.width,
+    strokeDasharray: edge.dashes,
     onMouseEnter: () => onPoint(true),
     onMouseLeave: () => onPoint(false),
   };
@@ -200,6 +225,7 @@ interface LegendRowProps {
  * its Transactions when it has one.
  */
 function LegendRow({ slice, money, isActive, isPlain, onFocus }: LegendRowProps) {
+  const { fill, swatchEdge } = lookOf(slice);
   const fullName = isPlain ? `${slice.label}, ${percent(slice.share)}` : undefined;
   const row = (
     <span
@@ -209,12 +235,13 @@ function LegendRow({ slice, money, isActive, isPlain, onFocus }: LegendRowProps)
     >
       {/* An SVG dot, so it takes the slice's own fill class (some are translucent ramp steps). */}
       <svg viewBox="0 0 10 10" className="h-2.5 w-2.5" aria-hidden>
+        {/* An edged dot shrinks by half its edge, so the edge stays inside the box. */}
         <circle
-          cx={5}
-          cy={5}
-          r={slice.isUnclassified ? 4.25 : 5}
-          className={`${fill(slice)} ${slice.isUnclassified ? 'stroke-warning' : ''}`}
-          strokeWidth={slice.isUnclassified ? 1.5 : 0}
+          cx={SWATCH_RADIUS}
+          cy={SWATCH_RADIUS}
+          r={SWATCH_RADIUS - swatchEdge.width / 2}
+          className={`${fill} ${swatchEdge.className}`}
+          strokeWidth={swatchEdge.width}
         />
       </svg>
       <span className="truncate">{isPlain ? ownName(slice.label) : slice.label}</span>

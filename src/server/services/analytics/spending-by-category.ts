@@ -22,7 +22,7 @@ export async function spendingByCategory(
   reading: AnalyticsReading,
 ): Promise<SpendingByCategoryCard> {
   const report = await runReportQuery(ctx, {
-    filters: { categoryGroupTypes: ['expense'], unclassified: true },
+    filters: { categoryGroupTypes: ['expense'], includeUnclassified: true },
     dateRange: reading.range,
     rows: 'category',
     columns: null,
@@ -33,7 +33,7 @@ export async function spendingByCategory(
     id: 'spending-by-category',
     name: SPENDING_BY_CATEGORY,
     ...statusOf(report),
-    slices: ringSlices(data, { unclassified: true }),
+    slices: ringSlices(data, { includeUnclassified: true }),
     total: { value: data.total, href: data.hrefs.total },
   };
 }
