@@ -1,5 +1,9 @@
 import type { CellTransactionPage } from '@/server/services/reporting/drill';
-import type { ReportQuery } from '@/server/services/reporting/query';
+import {
+  MONEY_DIRECTION_LABELS,
+  UNCLASSIFIED_LABEL,
+  type ReportQuery,
+} from '@/server/services/reporting/query';
 import { divideRounded } from './average';
 import { includesCapital } from './capital';
 import { changeOverAverage } from './overview';
@@ -81,9 +85,6 @@ function exceptWords(query: ReportQuery, formatDate: (iso: string) => string): s
   return `, except ${formatDate(range.except.from)} to ${formatDate(range.except.to)}`;
 }
 
-const UNCLASSIFIED = 'Unclassified';
-const DIRECTION_WORDS = { in: 'Money in', out: 'Money out' } as const;
-
 /**
  * A list of names per filter the query sets, Unclassified named last among the Category group
  * types it asks for (alone, it is their only name).
@@ -95,8 +96,8 @@ function filterNames(query: ReportQuery, choices: FilterChoices): [string, strin
       if (!option) return 'Unknown';
       return option.group ? `${option.group} › ${option.label}` : option.label;
     });
-    const withUnclassified = list.name === 'type' && query.filters.unclassified;
-    return [list.label, withUnclassified ? [...names, UNCLASSIFIED] : names];
+    const withUnclassified = list.name === 'type' && query.filters.includeUnclassified;
+    return [list.label, withUnclassified ? [...names, UNCLASSIFIED_LABEL] : names];
   });
   return lists.filter(([, names]) => names.length > 0);
 }
@@ -119,7 +120,7 @@ export function drillFilterLine(
   return [
     `${period}${exceptWords(query, formatDate)}`,
     ...filters,
-    ...(direction ? [DIRECTION_WORDS[direction]] : []),
+    ...(direction ? [MONEY_DIRECTION_LABELS[direction]] : []),
     ...(includesCapital(query) ? [] : ['Capital left out']),
     'Transfers left out',
   ];

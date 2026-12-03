@@ -112,6 +112,8 @@ export interface DonutSlice {
   signedValue: number;
   href: string | null;
   slot: number;
+  /** The fold of the smaller parts past `MAX_SERIES`, labelled `OTHER_LABEL`. */
+  isOther: boolean;
   /** What is still Unclassified (GLOSSARY), set apart from the Categories. */
   isUnclassified: boolean;
 }
@@ -121,7 +123,7 @@ export interface DonutOptions {
    * The "none" bucket (key null) is what is still Unclassified: it never folds into "Other",
    * comes last whatever its size and takes one of the `MAX_SERIES` places.
    */
-  unclassified?: boolean;
+  includeUnclassified?: boolean;
 }
 
 /** The largest parts by magnitude, in their order, and the rest. */
@@ -149,35 +151,36 @@ export function toDonutSlices(data: ChartSource, options: DonutOptions = {}): Do
       label: intervalLabel(header),
       signedValue: totals[index] ?? 0,
       href: hrefs[index] ?? null,
-      isUnclassified: options.unclassified === true && header.key === null,
+      isUnclassified: options.includeUnclassified === true && header.key === null,
     }))
     .filter((part) => part.signedValue !== 0);
-  const apart = all.filter((part) => part.isUnclassified);
+  const unclassifiedParts = all.filter((part) => part.isUnclassified);
   const parts = all.filter((part) => !part.isUnclassified);
 
-  const places = MAX_SERIES - apart.length;
+  const places = MAX_SERIES - unclassifiedParts.length;
   const [shown, rest] =
     parts.length > places ? largestOf(parts, places - 1) : [parts, [] as typeof parts];
   const slice = (
-    { label, signedValue, href, isUnclassified }: Omit<DonutSlice, 'value' | 'slot'>,
+    { label, signedValue, href, isUnclassified }: Omit<DonutSlice, 'value' | 'slot' | 'isOther'>,
     slot: number,
+    isOther = false,
   ): DonutSlice => ({
     label,
     value: Math.abs(signedValue),
     signedValue,
     href,
     slot,
+    isOther,
     isUnclassified,
   });
-  const slices = shown.map(slice);
+  const slices = shown.map((part, slot) => slice(part, slot));
   if (rest.length > 0) {
     const signedValue = rest.reduce((sum, part) => sum + part.signedValue, 0);
     // Every part but the kept ones: the empty and zero parts add nothing to it.
-    const kept = [...shown, ...apart].map((part) => part.header);
+    const kept = [...shown, ...unclassifiedParts].map((part) => part.header);
     const href = foldedHref(data, byRows ? 'rows' : 'columns', kept);
-    slices.push(
-      slice({ label: OTHER_LABEL, signedValue, href, isUnclassified: false }, slices.length),
-    );
+    const other = { label: OTHER_LABEL, signedValue, href, isUnclassified: false };
+    slices.push(slice(other, slices.length, true));
   }
-  return [...slices, ...apart.map((part, i) => slice(part, slices.length + i))];
+  return [...slices, ...unclassifiedParts.map((part, i) => slice(part, slices.length + i))];
 }

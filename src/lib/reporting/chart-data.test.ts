@@ -81,6 +81,7 @@ describe('toDonutSlices', () => {
         signedValue: -20_000,
         href: 'row:Groceries',
         slot: 0,
+        isOther: false,
         isUnclassified: false,
       },
       {
@@ -89,6 +90,7 @@ describe('toDonutSlices', () => {
         signedValue: -8_000,
         href: 'row:Restaurants',
         slot: 1,
+        isOther: false,
         isUnclassified: false,
       },
     ]);
@@ -139,7 +141,13 @@ describe('toDonutSlices', () => {
       'K8',
       'Other',
     ]);
-    expect(slices[7]).toMatchObject({ label: 'Other', value: 3, signedValue: -3, slot: 7 });
+    expect(slices[7]).toMatchObject({
+      label: 'Other',
+      value: 3,
+      signedValue: -3,
+      slot: 7,
+      isOther: true,
+    });
     expect(cellOf(slices[7]!.href)).toEqual({
       row: { except: ['k1', 'k2', 'k3', 'k5', 'k6', 'k7', 'k8'] },
       page: 1,
@@ -166,7 +174,7 @@ describe('toDonutSlices', () => {
         null,
       );
 
-      const slices = toDonutSlices(data, { unclassified: true });
+      const slices = toDonutSlices(data, { includeUnclassified: true });
 
       expect(
         slices.map(({ label, signedValue, isUnclassified }) => [
@@ -204,7 +212,7 @@ describe('toDonutSlices', () => {
         -528,
       );
 
-      const slices = toDonutSlices(data, { unclassified: true });
+      const slices = toDonutSlices(data, { includeUnclassified: true });
 
       expect(slices.map((slice) => slice.label)).toEqual([
         'K0',
@@ -229,9 +237,9 @@ describe('toDonutSlices', () => {
         -20_000,
       );
 
-      expect(toDonutSlices(data, { unclassified: true }).map((slice) => slice.label)).toEqual([
-        'Groceries',
-      ]);
+      expect(
+        toDonutSlices(data, { includeUnclassified: true }).map((slice) => slice.label),
+      ).toEqual(['Groceries']);
     });
   });
 

@@ -124,6 +124,22 @@ describe('ringSlices', () => {
     expect(Math.max(...slices.map((slice) => slice.tone))).toBeLessThan(RING_TONES);
   });
 
+  it('ranks a part merely named "Other" by its size, as any part, when nothing is folded', () => {
+    const slices = ringSlices(
+      parts([
+        ['Other', 100],
+        ['Housing', 300],
+        ['Groceries', 50],
+      ]),
+    );
+
+    expect(slices.map(({ label, isOther, tone }) => [label, isOther, tone])).toEqual([
+      ['Housing', false, 0],
+      ['Other', false, 1],
+      ['Groceries', false, 2],
+    ]);
+  });
+
   describe('with Unclassified', () => {
     it('draws it last, after "Other", whatever its size, its share out of a whole that counts it', () => {
       const entries: [string, number][] = [
@@ -131,7 +147,7 @@ describe('ringSlices', () => {
         ...'ABCDEFGHI'.split('').map((label): [string, number] => [label, -80]),
       ];
 
-      const slices = ringSlices(parts(entries), { unclassified: true });
+      const slices = ringSlices(parts(entries), { includeUnclassified: true });
 
       expect(
         slices.map(({ label, share, isOther, isUnclassified }) => [
@@ -164,7 +180,7 @@ describe('ringSlices', () => {
           ['Housing', -600],
           ['Unclassified', 200],
         ]),
-        { unclassified: true },
+        { includeUnclassified: true },
       );
 
       expect(
@@ -186,7 +202,7 @@ describe('ringSlices', () => {
           ['Housing', -600],
           ['Unclassified', 0],
         ]),
-        { unclassified: true },
+        { includeUnclassified: true },
       );
 
       expect(slices.map((slice) => slice.label)).toEqual(['Housing']);

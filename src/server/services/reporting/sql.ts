@@ -49,7 +49,7 @@ function rowTags(transactionId: string, lineId: string): string {
 function groupTypeCondition(filters: ReportQuery['filters'], params: SqlParams): string | null {
   const types = filters.categoryGroupTypes ?? [];
   const typed = types.length > 0 ? `${GROUP_TYPE} = ANY(${params.add(types)}::text[])` : null;
-  if (!filters.unclassified) return typed;
+  if (!filters.includeUnclassified) return typed;
   const unclassified = `${GROUP_TYPE} IS NULL`;
   return typed ? `(${typed} OR ${unclassified})` : unclassified;
 }

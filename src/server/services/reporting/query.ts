@@ -111,6 +111,15 @@ export type DateRange = z.output<typeof dateRangeInput>;
 export const MONEY_DIRECTIONS = ['in', 'out'] as const;
 export type MoneyDirection = (typeof MONEY_DIRECTIONS)[number];
 
+/** Each direction in words, as a Drill-down and Categories per interval's rows say it. */
+export const MONEY_DIRECTION_LABELS: Record<MoneyDirection, string> = {
+  in: 'Money in',
+  out: 'Money out',
+};
+
+/** What is still Unclassified (GLOSSARY), as a report's "none" Category bucket is named. */
+export const UNCLASSIFIED_LABEL = 'Unclassified';
+
 const filtersInput = z
   .object({
     accountIds: ids('Account'),
@@ -128,7 +137,7 @@ const filtersInput = z
      * Selects what is still Unclassified (GLOSSARY): the amounts with neither a Category nor a
      * Transfer, alongside `categoryGroupTypes`. Alone, a report keeps only those.
      */
-    unclassified: z.boolean(),
+    includeUnclassified: z.boolean(),
     /**
      * Keeps only money in (positive) or money out (negative), by each reported amount's own
      * sign: a Split line's, not its Transaction's.

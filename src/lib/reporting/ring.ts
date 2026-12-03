@@ -1,4 +1,4 @@
-import { OTHER_LABEL, toDonutSlices, type ChartSource, type DonutOptions } from './chart-data';
+import { toDonutSlices, type ChartSource, type DonutOptions, type DonutSlice } from './chart-data';
 
 /**
  * The ring a Donut Card draws (ADR-0009): its parts as slices, largest first and
@@ -38,6 +38,14 @@ type RingPart = Pick<
   'label' | 'value' | 'share' | 'href' | 'isOther' | 'isUnclassified'
 >;
 
+/** The order of the ring's kinds of part: the Categories, then "Other", then Unclassified. */
+const RING_ORDER = { category: 0, other: 1, unclassified: 2 } as const;
+
+const ringOrderOf = (slice: DonutSlice): number => {
+  if (slice.isUnclassified) return RING_ORDER.unclassified;
+  return slice.isOther ? RING_ORDER.other : RING_ORDER.category;
+};
+
 /**
  * Each part of the whole, in its place on the ring: the Categories largest first, then "Other",
  * then Unclassified; each with its share of every part's magnitude, Unclassified's included.
@@ -45,16 +53,14 @@ type RingPart = Pick<
 export function shareParts(data: ChartSource, options: DonutOptions = {}): RingPart[] {
   const slices = toDonutSlices(data, options);
   const whole = sum(slices.map((slice) => slice.value));
-  const place = (slice: (typeof slices)[number]) =>
-    slice.isUnclassified ? 2 : slice.label === OTHER_LABEL ? 1 : 0;
   return [...slices]
-    .sort((a, b) => place(a) - place(b) || b.value - a.value)
+    .sort((a, b) => ringOrderOf(a) - ringOrderOf(b) || b.value - a.value)
     .map((slice) => ({
       label: slice.label,
       value: slice.signedValue,
       share: whole === 0 ? 0 : slice.value / whole,
       href: slice.href,
-      isOther: place(slice) === 1,
+      isOther: slice.isOther,
       isUnclassified: slice.isUnclassified,
     }));
 }
