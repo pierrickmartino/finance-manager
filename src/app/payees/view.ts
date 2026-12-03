@@ -1,4 +1,14 @@
+import type { Formatter } from '@/lib/format';
+import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import type { Payee } from '@/server/services/payees';
+
+/** What the list shows for a Payee with no activity in the last 12 months. */
+export const NO_PAYEE_TOTAL = '—';
+
+/** A Payee total (GLOSSARY) in CHF, or a dash when the Payee had no activity in the window. */
+export function payeeTotalText(totalMinor: number | null, fmt: Formatter): string {
+  return totalMinor === null ? NO_PAYEE_TOTAL : fmt.amount(totalMinor, { currency: BASE_CURRENCY });
+}
 
 export interface InitialSection {
   /** A-Z, or "#" for a name that doesn't start with a letter. */

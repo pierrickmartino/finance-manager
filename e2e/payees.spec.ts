@@ -1,5 +1,13 @@
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
+import { addDays } from '../src/lib/dates';
+import { createAccount } from '../src/server/services/accounts';
+import { createBank } from '../src/server/services/banks';
+import { swissToday } from '../src/server/services/fx/dates';
+import { createPayee } from '../src/server/services/payees';
+import { editClassification } from '../src/server/services/transactions';
+import { createManualTransaction } from '../src/server/services/transactions/manual';
+import { withServices } from './support/services';
 import { addPayee } from './support/payees';
 import { openMoreFilters, openTransaction } from './support/transactions';
 import { openAccountPage, openNewAccountForm } from './support/accounts';
@@ -64,7 +72,6 @@ test('manages Payees as master / detail, with each Payee’s latest Transactions
     'page',
   );
   const telecomPane = page.getByRole('region', { name: `Payee ${telecom}` });
-  await expect(telecomPane.getByRole('link', { name: '1 Transaction' })).toBeVisible();
   await expect(
     telecomPane
       .getByRole('list', { name: `Recent Transactions of ${telecom}` })
@@ -83,7 +90,11 @@ test('manages Payees as master / detail, with each Payee’s latest Transactions
   await telecomPane.getByLabel(`Merge ${telecom} into`).selectOption({ label: swisscom });
   await telecomPane.getByRole('button', { name: 'Merge' }).click();
   const swisscomPane = page.getByRole('region', { name: `Payee ${swisscom}` });
-  await expect(swisscomPane.getByRole('link', { name: '1 Transaction' })).toBeVisible();
+  await expect(
+    swisscomPane
+      .getByRole('list', { name: `Recent Transactions of ${swisscom}` })
+      .getByRole('listitem'),
+  ).toHaveCount(1);
   await expect(list.getByRole('link', { name: new RegExp(telecom) })).toHaveCount(0);
 
   // Rename from the menu
@@ -100,6 +111,58 @@ test('manages Payees as master / detail, with each Payee’s latest Transactions
   await unusedPane.getByRole('button', { name: 'Delete Payee' }).click();
   await expect(page.getByRole('region', { name: `Payee ${unused}` })).toHaveCount(0);
   await expect(list.getByRole('link', { name: new RegExp(unused) })).toHaveCount(0);
+});
+
+test('shows each Payee’s total over the last 12 months, and its Transaction count in the detail pane', async ({
+  page,
+}) => {
+  const suffix = Date.now().toString(36);
+  const netflix = `Netflix ${suffix}`;
+  const idle = `Idle ${suffix}`;
+  const today = swissToday();
+  await withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Totals bank ${suffix}` });
+    const account = await createAccount(ctx, {
+      bankId: bank.id,
+      kind: 'current',
+      importFormat: null,
+      name: `Totals account ${suffix}`,
+      currency: 'CHF',
+      openingBalanceMinor: 0,
+      openingDate: '2021-01-01',
+    });
+    const payee = await createPayee(ctx, netflix);
+    await createPayee(ctx, idle);
+    // Two charges in the window, one refund in it, and one charge long before it.
+    for (const [bookingDate, amountMinor] of [
+      [today, -2099],
+      [addDays(today, -60), -1899],
+      [addDays(today, -59), 500],
+      [addDays(today, -800), -1599],
+    ] as const) {
+      const transaction = await createManualTransaction(ctx, {
+        accountId: account.id,
+        bookingDate,
+        amountMinor,
+        description: `NETFLIX.COM ${suffix} ${bookingDate}`,
+      });
+      await editClassification(ctx, transaction.id, { payeeId: payee.id });
+    }
+  });
+
+  await page.goto(`/payees?q=${suffix}`);
+  const list = page.getByRole('navigation', { name: 'Payees' });
+  // -20.99 - 18.99 + 5.00: the charge before the window is left out.
+  const netflixRow = list.getByRole('link', { name: new RegExp(netflix) });
+  // The row ends with its total: its Transaction count (4 in all) is gone.
+  await expect(netflixRow).toHaveText(new RegExp(`${netflix}\\s*CHF -34\\.98$`));
+  await expect(list.getByRole('link', { name: new RegExp(idle) })).toHaveText(
+    new RegExp(`${idle}\\s*—$`),
+  );
+
+  await netflixRow.click();
+  const pane = page.getByRole('region', { name: `Payee ${netflix}` });
+  await expect(pane.getByText('3 Transactions in 12 months')).toBeVisible();
 });
 
 test('shows a Payee’s logo from its website, and its initials without one', async ({ page }) => {

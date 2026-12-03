@@ -4,20 +4,24 @@ import { Logo } from '@/components/logo';
 import { Menu } from '@/components/menu';
 import { INPUT_CLASS } from '@/components/named-list';
 import { CARD_CLASS, GHOST_BUTTON_CLASS, PRIMARY_BUTTON_CLASS } from '@/components/surface';
+import type { Formatter } from '@/lib/format';
 import { logoUrl } from '@/lib/website';
-import type { Payee } from '@/server/services/payees';
+import type { Payee, PayeeTotal } from '@/server/services/payees';
 import { createPayeeAction } from './actions';
-import { payeeHref, payeesByInitial } from './view';
+import { payeeHref, payeesByInitial, payeeTotalText } from './view';
 
 interface PayeeListProps {
   /** The Payees the filter shows. */
   payees: Payee[];
+  /** Every Payee's total (GLOSSARY: Payee total), by Payee id. */
+  totals: ReadonlyMap<string, PayeeTotal>;
   selectedId: string | undefined;
   query: string;
+  fmt: Formatter;
 }
 
-/** The master list: a filter, the Payees A-Z with their Transaction counts, and adding one. */
-export function PayeeList({ payees, selectedId, query }: PayeeListProps) {
+/** The master list: a filter, the Payees A-Z with their Payee totals, and adding one. */
+export function PayeeList({ payees, totals, selectedId, query, fmt }: PayeeListProps) {
   return (
     // The glass card's backdrop-filter makes it a stacking context, which traps the "New
     // Payee" menu's z-index inside it: lift the whole card while that menu is open, so the
@@ -54,7 +58,12 @@ export function PayeeList({ payees, selectedId, query }: PayeeListProps) {
             <ul className="flex flex-col gap-0.5">
               {ofInitial.map((payee) => (
                 <li key={payee.id}>
-                  <PayeeLink payee={payee} isActive={payee.id === selectedId} query={query} />
+                  <PayeeLink
+                    payee={payee}
+                    totalText={payeeTotalText(totals.get(payee.id)?.totalMinor ?? null, fmt)}
+                    isActive={payee.id === selectedId}
+                    query={query}
+                  />
                 </li>
               ))}
             </ul>
@@ -84,7 +93,15 @@ export function PayeeList({ payees, selectedId, query }: PayeeListProps) {
   );
 }
 
-function PayeeLink({ payee, isActive, query }: { payee: Payee; isActive: boolean; query: string }) {
+interface PayeeLinkProps {
+  payee: Payee;
+  /** Its Payee total in CHF, or a dash with no activity in the last 12 months. */
+  totalText: string;
+  isActive: boolean;
+  query: string;
+}
+
+function PayeeLink({ payee, totalText, isActive, query }: PayeeLinkProps) {
   return (
     <Link
       href={payeeHref(payee.id, query)}
@@ -98,8 +115,8 @@ function PayeeLink({ payee, isActive, query }: { payee: Payee; isActive: boolean
         <Logo name={payee.name} logoUrl={logoUrl(payee.website)} size="sm" />
         <span className="truncate">{payee.name}</span>
       </span>
-      <span className={`text-xs tabular-nums ${isActive ? 'opacity-70' : 'text-faint'}`}>
-        {payee.transactionCount}
+      <span className={`shrink-0 text-xs tabular-nums ${isActive ? 'opacity-70' : 'text-muted'}`}>
+        {totalText}
       </span>
     </Link>
   );
