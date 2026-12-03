@@ -187,11 +187,11 @@ One section of Analytics: its mark (a strip of Banks, a ring, a heatmap, or bars
 _Avoid_: Chapter, tile
 
 **Analytics**:
-The landing page: a single fixed page of reports, read over one Period at a time, which some Cards may replace with their own Card Period: the Key figures (Net worth today; Income, Expense and Profit over the Period) and the Profit and loss, which stand on their own; then Net worth, the spending insight, Recent transactions, Account balances today, spending by Category over the whole Period as a ring of its parts, Income and expense, Net cash flow and Profit figures per Interval of the Period, and Income vs. expense day by day, each drawn as a Card. Each figure opens its Drill-down, and each balance opens its Account.
+The landing page: a single fixed page of reports, read over one Period at a time, which some Cards may replace with their own Card Period: the Key figures (Net worth today; Income, Expense and Profit over the Period) and the Profit and loss, which stand on their own; then Net worth, the spending insight, Recent transactions, Account balances today, spending by Category over the whole Period as a ring of its parts, what is still Unclassified, net, always its last part, set apart from the Categories and counted in every share, Income and expense, Net cash flow and Profit figures per Interval of the Period, and Income vs. expense day by day, each drawn as a Card. Each figure opens its Drill-down, and each balance opens its Account.
 _Avoid_: Analysis page, reports page, dashboard, widget
 
 **Categories per interval**:
-A page of its own, beside Analytics, read over one Period chosen by preset: every Category group with something booked in the Period, its Categories under it, each per Interval, with its Total and its average over the complete Intervals. Each figure opens its Drill-down.
+A page of its own, beside Analytics, read over one Period chosen by preset: every Category group with something booked in the Period, its Categories under it, then, last and set apart, what is still Unclassified, money in and money out each on its own row; each per Interval, with its Total and its average over the complete Intervals. Each figure opens its Drill-down.
 _Avoid_: Category breakdown, category report
 
 **Period**:
