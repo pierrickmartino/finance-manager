@@ -70,7 +70,7 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
           <PayeeDetail
             key={selected.id}
             payee={selected}
-            transactionCountInWindow={totals.get(selected.id)?.transactionCount ?? 0}
+            payeeTotal={totals.get(selected.id)}
             payees={payees}
             recent={recent}
             fmt={fmt}

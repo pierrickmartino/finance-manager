@@ -12,7 +12,7 @@ import {
 import type { Formatter } from '@/lib/format';
 import { logoUrl } from '@/lib/website';
 import { transactionCountLabel } from '@/lib/text';
-import type { Payee } from '@/server/services/payees';
+import type { Payee, PayeeTotal } from '@/server/services/payees';
 import type { TransactionListItem } from '@/server/services/transactions';
 import { categoryText } from '@/app/transactions/transaction-display';
 import {
@@ -21,11 +21,14 @@ import {
   renamePayeeAction,
   updatePayeeWebsiteAction,
 } from './actions';
+import { payeeMonthHref } from './month-bars';
+import { PayeeMonthChart } from './payee-month-chart';
+import { payeeTotalText } from './view';
 
 interface PayeeDetailProps {
   payee: Payee;
-  /** Its Transactions in the last 12 months to today, as its Payee total counts them. */
-  transactionCountInWindow: number;
+  /** Its Payee total: its net and Transactions over the last 12 months to today, by month. */
+  payeeTotal: PayeeTotal | undefined;
   /** Every Payee, to merge into. */
   payees: Payee[];
   /** Its latest Transactions, newest first. */
@@ -34,16 +37,10 @@ interface PayeeDetailProps {
 }
 
 /**
- * The detail pane: one Payee's header and edits, with its Transactions in the last 12 months,
- * and its latest Transactions.
+ * The detail pane: one Payee's header and edits, its Payee total and Transactions in the last 12
+ * months, a bar per month of them, and its latest Transactions.
  */
-export function PayeeDetail({
-  payee,
-  transactionCountInWindow,
-  payees,
-  recent,
-  fmt,
-}: PayeeDetailProps) {
+export function PayeeDetail({ payee, payeeTotal, payees, recent, fmt }: PayeeDetailProps) {
   const { id, name, website, transactionCount } = payee;
   const transactionsHref = `/transactions?payeeId=${id}`;
   return (
@@ -52,15 +49,22 @@ export function PayeeDetail({
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <Logo name={name} logoUrl={logoUrl(website)} />
           <h2 className="truncate font-display text-lg tracking-tight">{name}</h2>
-          <Link href={transactionsHref} className="text-sm text-faint hover:underline">
-            {transactionCountLabel(transactionCountInWindow)} in 12 months
-          </Link>
           {transactionCount === 0 && <span className={BADGE_CLASS.warning}>Unused</span>}
         </div>
         <PayeeMenu payee={payee} payees={payees} />
       </div>
 
-      <h3 className="px-4 pt-3 text-xs font-semibold tracking-wide text-faint uppercase">
+      <TotalLine payeeId={id} payeeTotal={payeeTotal} fmt={fmt} />
+      {payeeTotal && payeeTotal.totalMinor !== null && (
+        <div data-pane-part="chart">
+          <PayeeMonthChart payeeId={id} payeeName={name} months={payeeTotal.months} />
+        </div>
+      )}
+
+      <h3
+        data-pane-part="recent"
+        className="px-4 pt-3 text-xs font-semibold tracking-wide text-faint uppercase"
+      >
         Recent Transactions
       </h3>
       {recent.length === 0 ? (
@@ -83,6 +87,34 @@ export function PayeeDetail({
         </Link>
       )}
     </section>
+  );
+}
+
+interface TotalLineProps {
+  payeeId: string;
+  payeeTotal: PayeeTotal | undefined;
+  fmt: Formatter;
+}
+
+/** "CHF -34.98 · 3 Transactions in 12 months", the count opening them on the Transactions list. */
+function TotalLine({ payeeId, payeeTotal, fmt }: TotalLineProps) {
+  const months = payeeTotal?.months ?? [];
+  const first = months[0];
+  const last = months.at(-1);
+  const href =
+    first && last
+      ? payeeMonthHref(payeeId, { ...first, to: last.to })
+      : `/transactions?payeeId=${payeeId}`;
+  return (
+    <p data-pane-part="total" className="px-4 pt-3 text-sm text-muted">
+      <span className="font-medium text-ink tabular-nums">
+        {payeeTotalText(payeeTotal?.totalMinor ?? null, fmt)}
+      </span>
+      {' · '}
+      <Link href={href} className="hover:underline">
+        {transactionCountLabel(payeeTotal?.transactionCount ?? 0)} in 12 months
+      </Link>
+    </p>
   );
 }
 
