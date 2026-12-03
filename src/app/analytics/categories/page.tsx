@@ -29,7 +29,7 @@ export default async function CategoriesPerIntervalPage({
 }) {
   const period = periodFromParams(await searchParams);
   const ctx = await getServiceContext();
-  const { reading, today, card } = await loadCategoriesPerInterval(ctx, period);
+  const { reading, today, table } = await loadCategoriesPerInterval(ctx, period);
 
   return (
     <section className="flex flex-col gap-5">
@@ -47,7 +47,7 @@ export default async function CategoriesPerIntervalPage({
         retryHref={categoriesPerIntervalHref(period)}
         isCard
       >
-        <CategoriesTable card={card} />
+        <CategoriesTable table={table} />
       </StreamedSection>
     </section>
   );

@@ -10,7 +10,7 @@ import { categoriesPerIntervalDrillOrigin } from '@/lib/reporting/drill-origin';
 import type { ServiceContext } from '../context';
 import { swissToday } from '../fx/dates';
 import { accountBalances } from './account-balances';
-import { categoriesPerInterval } from './categories-per-interval';
+import { categoriesPerInterval, type CategoriesPerIntervalTable } from './categories-per-interval';
 import { loadDataStart, type DataStart } from './data-start';
 import type {
   AccountBalancesCard,
@@ -20,7 +20,7 @@ import type {
   ProfitPerIntervalCard,
   SpendingByCategoryCard,
 } from '@/lib/analytics/cards';
-import type { LegacyCard, SharedSections } from './figures';
+import type { SharedSections } from './figures';
 import { profitPerInterval } from './profit-per-interval';
 import { incomeAndExpensePerInterval } from './income-and-expense-per-interval';
 import { incomeVsExpense } from './income-vs-expense';
@@ -227,7 +227,7 @@ export interface CategoriesPerIntervalView {
   today: string;
   /** The page's Period resolved on today, cut to the data. */
   reading: AnalyticsReading;
-  card: Promise<LegacyCard>;
+  table: Promise<CategoriesPerIntervalTable>;
 }
 
 /**
@@ -245,7 +245,7 @@ export async function loadCategoriesPerInterval(
   return {
     today,
     reading,
-    card: categoriesPerInterval(ctx, reading, categoriesPerIntervalDrillOrigin(period)),
+    table: categoriesPerInterval(ctx, reading, categoriesPerIntervalDrillOrigin(period)),
   };
 }
 
@@ -260,7 +260,10 @@ export type {
 } from './profit-and-loss';
 export type { RecentTransaction, RecentTransactions } from './recent-transactions';
 export { ACCOUNT_BALANCES } from './account-balances';
-export { CATEGORIES_PER_INTERVAL } from './categories-per-interval';
+export {
+  CATEGORIES_PER_INTERVAL,
+  type CategoriesPerIntervalTable,
+} from './categories-per-interval';
 export { INCOME_AND_EXPENSE_PER_INTERVAL } from './income-and-expense-per-interval';
 export { INCOME_VS_EXPENSE } from './income-vs-expense';
 export { KEY_FIGURES } from './key-figures';
