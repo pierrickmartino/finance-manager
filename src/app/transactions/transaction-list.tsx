@@ -15,7 +15,7 @@ import { CARD_CLASS } from '@/components/surface';
 import type { BulkFilter } from '@/server/services/transactions/bulk-edit';
 import type { TransactionListItem } from '@/server/services/transactions';
 import { transactionsHref, type SearchValues } from './search';
-import { amountClass, CategoryLabel, transactionName } from './transaction-display';
+import { amountClass, CategoryLabel, rowDescription, transactionName } from './transaction-display';
 import { ROW_LINK_ATTRIBUTE } from './transaction-drawer';
 
 const CELL = 'px-3 py-2 align-top';
@@ -32,6 +32,8 @@ interface TransactionListProps {
   openId: string | null;
   /** What the Bulk edit dock offers. */
   lists: BulkEditLists;
+  /** Whether rows name their Account: only when the list can hold more than one. */
+  isAccountShown: boolean;
   /** Shown under the table (the pagination). */
   children?: ReactNode;
 }
@@ -55,6 +57,7 @@ export function TransactionList({
   filter,
   openId,
   lists,
+  isAccountShown,
   children,
 }: TransactionListProps) {
   const selection = useRowSelection(transactions.map((transaction) => transaction.id));
@@ -108,6 +111,7 @@ export function TransactionList({
                 transaction={transaction}
                 openHref={transactionsHref(values, page, transaction.id)}
                 isOpen={transaction.id === openId}
+                isAccountShown={isAccountShown}
                 isTicked={ticked.has(transaction.id)}
                 onTick={(isChecked, isRange) => tick(transaction.id, isChecked, isRange)}
               />
@@ -125,14 +129,16 @@ interface RowProps {
   /** This list with the Transaction open in the Transaction drawer. */
   openHref: string;
   isOpen: boolean;
+  isAccountShown: boolean;
   isTicked: boolean;
   /** `isRange`: shift was held, so the rows from the last ticked one follow. */
   onTick: (isChecked: boolean, isRange: boolean) => void;
 }
 
-function Row({ transaction, openHref, isOpen, isTicked, onTick }: RowProps) {
+function Row({ transaction, openHref, isOpen, isAccountShown, isTicked, onTick }: RowProps) {
   const fmt = useFormatter();
   const name = transactionName(transaction);
+  const description = rowDescription(transaction);
   // Rows stay solid on the glass card, so a dense list stays crisp.
   const rowClass = isTicked ? 'bg-accent-tint' : isOpen ? 'bg-sunken' : 'bg-surface hover:bg-paper';
   return (
@@ -158,9 +164,8 @@ function Row({ transaction, openHref, isOpen, isTicked, onTick }: RowProps) {
         </Link>
         <div className="truncate text-xs text-muted">
           <CategoryLabel transaction={transaction} />
-          {' · '}
-          {transaction.accountName}
-          {transaction.isManual && ' · Manual'}
+          {description && <span data-testid="row-description"> · {description}</span>}
+          {isAccountShown && ` · ${transaction.accountName}`}
           {transaction.tags.map((tag) => (
             <span key={tag.id} className="ml-1.5">
               #{tag.name}
