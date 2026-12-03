@@ -106,9 +106,9 @@ export async function keyFigures(
       comparisonLoad,
       sections.balances,
       sections.trend,
-      sections.flow,
+      sections.perInterval,
     ]);
-  const sparklines = flowSparklines(perInterval.data, reading);
+  const sparklines = flowSparklines(perInterval, reading);
   const caption = periodCaption(reading.period, period);
   const drill = (cell: CellRef) => analyticsDrillUrl(reading.page, flow.query, cell);
   const values = flowFigures(typeTotal(flow, 'income'), typeTotal(flow, 'expense'));

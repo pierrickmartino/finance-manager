@@ -1,5 +1,6 @@
 import type { ReportAxis, ReportHeader } from '@/server/services/reporting';
-import { readCard, type CardSpec, type MonthFlow } from '@/lib/reporting/card';
+import { readCard, type CardSpec } from '@/lib/reporting/card';
+import type { MonthFlow } from '@/lib/reporting/overview';
 import type { ChartSource } from '@/lib/reporting/chart-data';
 import { cellFromParams, DEFAULT_REPORT_QUERY } from '@/lib/reporting/report-params';
 
@@ -87,6 +88,7 @@ export const month = (
   expense: number,
   isPartial = false,
 ): MonthFlow => ({
+  key: label,
   label,
   isPartial,
   income,

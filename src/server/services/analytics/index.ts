@@ -23,7 +23,11 @@ import { netWorthTrend } from './net-worth';
 import { profitAndLoss, type AnalyticsProfitAndLoss } from './profit-and-loss';
 import { recentTransactions, type RecentTransactions } from './recent-transactions';
 import { spendingByCategory } from './spending-by-category';
-import { lastCompleteMonthInsights, spendingInsights } from './spending-insights';
+import {
+  incomeAndExpenseByInterval,
+  lastCompleteMonthInsights,
+  type SpendingInsights,
+} from './spending-insights';
 import { cardReading, readingOf, type AnalyticsReading } from './reading';
 
 /**
@@ -60,7 +64,7 @@ export type Pinnable<Result> = Result & SectionReading;
 /** Each section's promise, by name. */
 export interface AnalyticsSections {
   keyFigures: Promise<AnalyticsKeyFigures>;
-  spendingInsights: Promise<AnalyticsCard>;
+  spendingInsights: Promise<SpendingInsights>;
   recentTransactions: Promise<RecentTransactions>;
   incomeVsExpense: Promise<Pinnable<AnalyticsCard>>;
   incomeAndExpensePerInterval: Promise<Pinnable<AnalyticsCard>>;
@@ -193,7 +197,7 @@ export async function loadAnalytics(
   const sections: SharedSections = {
     balances,
     trend: netWorthTrend(ctx, reading),
-    flow: spendingInsights(ctx, reading),
+    perInterval: incomeAndExpenseByInterval(ctx, reading),
   };
   const comparison = loadComparison(ctx, reading, dataStart.accountData);
   const readingFor = sectionReadings(reading, dataStart.firstTransaction);
@@ -257,4 +261,4 @@ export { NET_CASH_FLOW } from './net-cash-flow';
 export { PROFIT_AND_LOSS } from './profit-and-loss';
 export { PROFIT_PER_INTERVAL } from './profit-per-interval';
 export { SPENDING_BY_CATEGORY } from './spending-by-category';
-export { SPENDING_INSIGHTS } from './spending-insights';
+export { SPENDING_INSIGHTS, type SpendingInsights } from './spending-insights';

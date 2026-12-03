@@ -1,7 +1,8 @@
 import { divideRounded } from './average';
 import type { ChartSource } from './chart-data';
 import { isRunningInterval } from './interval-label';
-import { asExpense, type FlowSlots } from './line-flow';
+import type { FlowSlots } from './flow-source';
+import { asExpense } from './line-flow';
 
 /**
  * A bars flow (GLOSSARY: Card; ADR-0022): a bars Card whose two columns are its income and

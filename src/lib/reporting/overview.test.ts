@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { MonthFlow } from './card';
-import { barLabel, periodCount, spendingBars, spendingInsight } from './overview';
+import { barLabel, periodCount, spendingBars, spendingInsight, type MonthFlow } from './overview';
 
 const month = (label: string, income: number, expense: number, isPartial = false): MonthFlow => ({
+  key: label,
   label,
   isPartial,
   income,

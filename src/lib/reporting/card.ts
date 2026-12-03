@@ -1,5 +1,5 @@
 import type { ReportAxis, TimeAxis } from '@/server/services/reporting/query';
-import type { ReportHeader, Visualisation, ReportSource } from '@/server/services/reporting';
+import type { Visualisation, ReportSource } from '@/server/services/reporting';
 import { divideRounded } from './average';
 import {
   groupedBarsMark,
@@ -15,16 +15,12 @@ import {
   type ChartSource,
   type RowBank,
 } from './chart-data';
-import type { CellRef } from '@/server/services/reporting/cell-ref';
 import { averaged, drillUrl } from './drill-link';
-import { intervalLabel, isDayKey } from './interval-label';
-import {
-  areasMark,
-  asExpense,
-  runningFlowSentences,
-  type AreasMark,
-  type FlowSlots,
-} from './line-flow';
+import { intervalLabel } from './interval-label';
+import { incomeAndExpenseOf, type FlowSlots, type FlowSource } from './flow-source';
+import { areasMark, asExpense, runningFlowSentences, type AreasMark } from './line-flow';
+import { insightFlowOf, type InsightFlow } from './overview';
+import { periodWords } from './period-words';
 import { trendBarPeriods, type TrendBarPeriod } from './period-values';
 
 export type { IntervalPair } from './bars-flow';
@@ -135,16 +131,6 @@ export function cardFrame(spec: CardSource): CardFrame {
   };
 }
 
-/** One period's money in and out, both as positive amounts. */
-export interface MonthFlow {
-  label: string;
-  /** The period is still running (its numbers will still change). */
-  isPartial: boolean;
-  income: number;
-  expense: number;
-  net: number;
-}
-
 /** A Bank as Account balances by Bank lists it: its balance, share, logo and Account count. */
 export interface BankStripItem extends RowBank {
   key: string;
@@ -165,19 +151,6 @@ export interface BankStripMark {
   totalHref: string;
   /** The Accounts counted under every Bank. */
   accountCount: number;
-}
-
-/** The income and expense of a Card that holds both, and where its figures drill down. */
-export interface CardFlow {
-  months: MonthFlow[];
-  /** The period each of its rows spans (`month`, `quarter` or `year`), read from the row keys. */
-  period: TimeAxis;
-  /** All its Transactions: income and expense net to what was kept over the months. */
-  href: string;
-  /** The latest full month's Transactions (null when every month is still running). */
-  latestHref: string | null;
-  /** The expense of every full month, subtotalled per month, for the insight's change. */
-  changeHref: string | null;
 }
 
 /** What a card draws under its sentence. Ring and grid draw from the data itself. */
@@ -211,17 +184,12 @@ export interface CardReading {
   facts: CardFact[];
   mark: CardMark;
   /** Its income and expense, when its data holds both, whatever it is drawn as. */
-  flow: CardFlow | null;
+  flow: InsightFlow | null;
 }
 
 type Money = (minor: number) => string;
 
 const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
-
-/** The index of the last period that is over, or -1 when every one is still running. */
-export function latestFullIndex(rows: Pick<ReportHeader, 'isPartial'>[]): number {
-  return rows.findLastIndex((row) => !row.isPartial);
-}
 
 /**
  * The income and expense columns, when the source has one positive and one negative column
@@ -240,62 +208,14 @@ function slotsBySign(data: ChartSource): FlowSlots | null {
   return { incomeSlot, expenseSlot };
 }
 
-/** The two sides of a flow by Category group type, in the order its source holds them. */
-const FLOW_SIDES = [
-  { key: 'income', label: 'Income' },
-  { key: 'expense', label: 'Expense' },
-] as const;
-
-/** A flow's source and which of its columns is the income and which the expense. */
-interface FlowSource {
-  data: ChartSource;
-  slots: FlowSlots;
-}
-
-/** Where a side's figure drills when the source has no column for it: its own, empty, cell. */
-function absentSideHref(data: ChartSource, cell: CellRef): string {
-  return data.drill ? drillUrl(data.drill, cell) : data.hrefs.total;
-}
-
-/**
- * A source by Category group type whose columns are income, expense or both, as Income then
- * Expense whatever their sign: a side with no Transaction in the range is an empty column
- * whose links open its own (empty) Drill-downs. Null when it holds any other column, or its
- * filters leave a side out (an income-only Card is no flow).
- */
+/** A source by Category group type as a flow; null when it holds any other column, or its
+ * filters leave a side out (an income-only Card is no flow). */
 function byGroupType(data: ChartSource): FlowSource | null {
-  const sides: readonly (string | null)[] = FLOW_SIDES.map((side) => side.key);
+  const sides: readonly (string | null)[] = ['income', 'expense'];
   if (!data.columns.every((column) => sides.includes(column.key))) return null;
   const kept: readonly string[] | undefined = data.drill?.query.filters.categoryGroupTypes;
-  if (kept && !FLOW_SIDES.every((side) => kept.includes(side.key))) return null;
-  const at = FLOW_SIDES.map(({ key }) => data.columns.findIndex((column) => column.key === key));
-  const side = <T>(values: readonly T[] | undefined, s: number, absent: () => T): T =>
-    at[s] === -1 ? absent() : values![at[s]!]!;
-  const both = <T>(of: (s: number) => T): T[] => FLOW_SIDES.map((_, s) => of(s));
-  return {
-    data: {
-      ...data,
-      columns: both((s) => side(data.columns, s, () => ({ ...FLOW_SIDES[s]!, isPartial: false }))),
-      cells: data.rows.map((_, r) => both((s) => side(data.cells[r], s, () => null))),
-      columnTotals: both((s) => side(data.columnTotals, s, () => 0)),
-      hrefs: {
-        ...data.hrefs,
-        cells: data.rows.map((row, r) =>
-          both((s) =>
-            side(data.hrefs.cells[r], s, () =>
-              absentSideHref(data, { row: row.key, column: FLOW_SIDES[s]!.key }),
-            ),
-          ),
-        ),
-        columnTotals: both((s) =>
-          side(data.hrefs.columnTotals, s, () =>
-            absentSideHref(data, { column: FLOW_SIDES[s]!.key }),
-          ),
-        ),
-      },
-    },
-    slots: { incomeSlot: 0, expenseSlot: 1 },
-  };
+  if (kept && !['income', 'expense'].every((side) => kept.includes(side))) return null;
+  return incomeAndExpenseOf(data);
 }
 
 /**
@@ -309,42 +229,6 @@ function flowSourceOf(spec: CardSpec, data: ChartSource): FlowSource | null {
   }
   const slots = slotsBySign(data);
   return slots ? { data, slots } : null;
-}
-
-function monthsOf(data: ChartSource, slots: FlowSlots): MonthFlow[] {
-  return intervalPairsOf(data, slots).map(({ label, isPartial, income, expense }) => ({
-    label,
-    isPartial,
-    income,
-    expense,
-    net: income - expense,
-  }));
-}
-
-/**
- * The expense of the full months, with a subtotal per month: what the insight's change is
- * worked out from. Only for a sum whose rows are periods, as the subtotals are per period.
- */
-function changeHref(data: ChartSource, expenseSlot: number): string | null {
-  const byPeriod = periodSumDrill(data);
-  if (!byPeriod) return null;
-  const partial = data.rows.filter((row) => row.isPartial).map((row) => row.key);
-  return drillUrl(byPeriod.drill, {
-    row: { except: partial },
-    column: data.columns[expenseSlot]!.key,
-    withPeriodSubtotals: true,
-  });
-}
-
-function flowOf(data: ChartSource, slots: FlowSlots): CardFlow {
-  const latest = latestFullIndex(data.rows);
-  return {
-    months: monthsOf(data, slots),
-    period: periodWords(data).noun,
-    href: data.hrefs.total,
-    latestHref: latest === -1 ? null : (data.hrefs.rowTotals[latest] ?? null),
-    changeHref: changeHref(data, slots.expenseSlot),
-  };
 }
 
 /** Each part of the whole, largest first, with its share (parts are sized by magnitude). */
@@ -411,19 +295,6 @@ function shareSentences(data: ChartSource, money: Money): CardSentences {
   };
 }
 
-/** The words for the period each row stands for, so a yearly Card doesn't speak of months. */
-interface PeriodWords {
-  noun: TimeAxis;
-  adjective: string;
-}
-
-const PERIOD_WORDS = {
-  day: { noun: 'day', adjective: 'Daily' },
-  month: { noun: 'month', adjective: 'Monthly' },
-  quarter: { noun: 'quarter', adjective: 'Quarterly' },
-  year: { noun: 'year', adjective: 'Yearly' },
-} as const satisfies Record<TimeAxis, PeriodWords>;
-
 /** What an average reads when there is nothing to average (GLOSSARY: Period, ADR-0016). */
 const NO_AVERAGE = '—';
 
@@ -454,19 +325,6 @@ function periodAverage(
 /** An average as a card states it: "—" when there is none. */
 const averageText = (value: number | null, money: Money): string =>
   value === null ? NO_AVERAGE : money(value);
-
-/**
- * The period of the rows, read from their keys (`2025`, `2025-Q1`, `2025-03`, `2025-03-14`);
- * months by default.
- */
-function periodWords(data: ChartSource): PeriodWords {
-  const keys = data.rows.map((row) => row.key).filter((key): key is string => key !== null);
-  if (keys.length === 0) return PERIOD_WORDS.month;
-  if (keys.every((key) => /^\d{4}$/.test(key))) return PERIOD_WORDS.year;
-  if (keys.every((key) => /^\d{4}-Q[1-4]$/.test(key))) return PERIOD_WORDS.quarter;
-  if (keys.every(isDayKey)) return PERIOD_WORDS.day;
-  return PERIOD_WORDS.month;
-}
 
 /** What a flow always has to say: a lead, then its facts. */
 interface FlowSentences {
@@ -665,7 +523,7 @@ export function readCard(spec: CardSpec, money: Money): CardReading {
   const { kind } = cardFrame(spec);
   const { data } = spec;
   const flowSource = flowSourceOf(spec, data);
-  const flow = flowSource ? flowOf(flowSource.data, flowSource.slots) : null;
+  const flow = flowSource ? insightFlowOf(flowSource) : null;
   if (data.rows.length === 0) {
     return { kind, lead: null, facts: [], mark: EMPTY_MARK, flow };
   }

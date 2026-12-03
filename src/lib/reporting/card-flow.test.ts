@@ -573,9 +573,8 @@ describe('readCard: its flow', () => {
     expect(read(spec({ data: source(['Jan'], ['Net'], [[400_00]]) })).flow).toBeNull();
   });
 
-  it('links what was kept to the grand total, and the latest full month to that month only', () => {
+  it('links the latest full month to that month only', () => {
     expect(read(spec({ visualisation: 'stacked_bar', data: partial })).flow).toMatchObject({
-      href: 'total',
       latestHref: 'row:2025-02',
     });
   });

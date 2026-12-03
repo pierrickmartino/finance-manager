@@ -3,22 +3,18 @@
 import Link from 'next/link';
 import { useFormatter } from '@/components/formatter-provider';
 import { INSIGHT_TILE_CLASS } from '@/components/surface';
-import { readCard, type CardFlow, type MonthFlow, type CardData } from '@/lib/reporting/card';
 import { plural } from '@/lib/reporting/drill-summary';
 import type { TimeAxis } from '@/server/services/reporting/query';
-import { barLabel, spendingBars, spendingInsight } from '@/lib/reporting/overview';
+import {
+  barLabel,
+  spendingBars,
+  spendingInsight,
+  type InsightFlow,
+  type MonthFlow,
+} from '@/lib/reporting/overview';
 import { FigureLink } from './figure-link';
 
 type Money = (minor: number) => string;
-
-/** The income and expense of the first card whose Card holds both (the cards' own reading). */
-function overviewFlow(cards: CardData[], money: Money): CardFlow | null {
-  for (const card of cards) {
-    const { flow } = readCard(card, money);
-    if (flow) return flow;
-  }
-  return null;
-}
 
 /** What a card's figures leave out for want of an FX rate, when anything: as a Card says. */
 function Unconverted({ count, of, className }: { count: number; of: string; className: string }) {
@@ -94,18 +90,17 @@ function SpendingChart({ months, period, money }: SpendingChartProps) {
  * rows from `lg` up).
  */
 export function InsightCard({
-  cards,
+  flow,
   unconvertedCount = 0,
 }: {
-  cards: CardData[];
+  flow: InsightFlow;
   /** Transactions left out of its figures for want of an FX rate. */
   unconvertedCount?: number;
 }) {
   const fmt = useFormatter();
   const money: Money = (minor) => fmt.amount(minor, { currency: 'CHF', isWhole: true });
-  const flow = overviewFlow(cards, (minor) => fmt.amount(minor, { currency: 'CHF' }));
-  const insight = flow ? spendingInsight(flow.months, flow.period) : null;
-  if (!flow || !insight) return null;
+  const insight = spendingInsight(flow.months, flow.period);
+  if (!insight) return null;
   const [before, change, after] = insight.detail;
   return (
     <section

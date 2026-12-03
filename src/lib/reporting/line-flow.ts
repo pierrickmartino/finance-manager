@@ -1,6 +1,7 @@
 import type { CardReading } from './card';
 import type { ChartSource } from './chart-data';
 import { drillUrl } from './drill-link';
+import type { FlowSlots } from './flow-source';
 import type { Scale } from './plot-scale';
 
 /**
@@ -11,12 +12,6 @@ import type { Scale } from './plot-scale';
  */
 
 type Money = (minor: number) => string;
-
-/** Which column holds the income and which the expense. */
-export interface FlowSlots {
-  incomeSlot: number;
-  expenseSlot: number;
-}
 
 /**
  * One point of a line flow's two areas: its row's income and expense (both positive while

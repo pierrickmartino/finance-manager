@@ -47,14 +47,14 @@ export interface AnalyticsCard extends CardData {
 }
 
 /**
- * What Net worth and the Key figures read from other sections, sharing their promises rather
- * than run them again: the Account balances, Net worth's trend and Spending Insights' income and
- * expense.
+ * What the Key figures read from elsewhere, sharing their promises rather than run them again:
+ * the Account balances' status, Net worth's trend and the Period's income and expense per
+ * interval.
  */
 export interface SharedSections {
-  balances: Promise<AnalyticsCard>;
+  balances: Promise<SectionStatus>;
   trend: Promise<ReportTable>;
-  flow: Promise<AnalyticsCard>;
+  perInterval: Promise<ReportTable>;
 }
 
 export interface AnalyticsCardSpec {

@@ -170,7 +170,7 @@ export default async function AnalyticsPage({
             />
           </StreamedSection>
           <StreamedSection name={SPENDING_INSIGHTS} retryHref={retryHref}>
-            <SpendingInsightsSection flow={sections.spendingInsights} />
+            <SpendingInsightsSection insights={sections.spendingInsights} />
           </StreamedSection>
         </div>
       </div>

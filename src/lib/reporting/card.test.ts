@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { TimeAxis } from '@/server/services/reporting/query';
 import type { ReportAxis, Visualisation, ReportSource } from '@/server/services/reporting';
-import { cardFrame, latestFullIndex, readCard, shareParts } from './card';
+import { cardFrame, readCard, shareParts } from './card';
+import { latestFullIndex } from './overview';
 import {
   balances,
   drillable,

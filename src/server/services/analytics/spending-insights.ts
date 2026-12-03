@@ -1,15 +1,16 @@
 import { monthIndex, monthStart } from '@/lib/dates';
 import type { ServiceContext } from '../context';
 import { runReportQuery, type ReportTable } from '../reporting';
-import { analyticsCard, reportSource, statusOf, type AnalyticsCard } from './figures';
+import { incomeAndExpenseOf } from '@/lib/reporting/flow-source';
+import { insightFlowOf, type InsightFlow } from '@/lib/reporting/overview';
+import { reportSource, statusOf, type SectionStatus } from './figures';
 import { readingOf, type AnalyticsReading } from './reading';
 
 /**
- * Analytics' income and expense per interval: what the insight Card reads from an
- * income-vs-expense Card. Over the Period (`spendingInsights`), the Key figures and the Net
- * worth card break down what came in, went out and was kept. The insight card (Spending
- * Insights, `lastCompleteMonthInsights`) does not follow the Period (ADR-0016): it sets the last
- * complete month's spending against the months before it.
+ * Spending Insights (`lastCompleteMonthInsights`) does not follow the Period (ADR-0016): it sets
+ * the last complete month's spending against the months before it, from each month's income and
+ * expense (`incomeAndExpenseByInterval`), which the Key figures' sparklines also read over the
+ * Period.
  *
  * Intervals before the first one with income or expense are left out: they are no basis for a
  * judgement, but an empty interval after it counts as spending nothing.
@@ -46,31 +47,36 @@ function insightReading(reading: AnalyticsReading): AnalyticsReading {
   };
 }
 
-/** The Period's income and expense per interval, which the Key figures and Net worth share. */
-export async function spendingInsights(
+/**
+ * The income and expense of each interval of a reading, by Category group type: what the insight
+ * reads over its own months, and the Key figures' sparklines over the Period.
+ */
+export function incomeAndExpenseByInterval(
   ctx: ServiceContext,
   reading: AnalyticsReading,
-): Promise<AnalyticsCard> {
-  const report = await runReportQuery(ctx, {
+): Promise<ReportTable> {
+  return runReportQuery(ctx, {
     filters: { categoryGroupTypes: ['income', 'expense'] },
     dateRange: reading.range,
     rows: reading.grain,
     columns: 'categoryGroupType',
   });
-  return analyticsCard({
-    id: 'spending-insights',
-    name: SPENDING_INSIGHTS,
-    visualisation: 'stacked_bar',
-    rows: reading.grain,
-    data: reportSource(fromFirstData(report), reading),
-    status: statusOf(report),
-  });
+}
+
+/** Spending Insights' figures: its months' income and expense, null with nothing in them. */
+export interface SpendingInsights extends SectionStatus {
+  flow: InsightFlow | null;
 }
 
 /** Spending Insights: the last complete month against the months before it, whatever the Period. */
-export function lastCompleteMonthInsights(
+export async function lastCompleteMonthInsights(
   ctx: ServiceContext,
   reading: AnalyticsReading,
-): Promise<AnalyticsCard> {
-  return spendingInsights(ctx, insightReading(reading));
+): Promise<SpendingInsights> {
+  const insight = insightReading(reading);
+  const report = await incomeAndExpenseByInterval(ctx, insight);
+  const status = statusOf(report);
+  if (status.isEmpty) return { ...status, flow: null };
+  const data = reportSource(fromFirstData(report), insight);
+  return { ...status, flow: insightFlowOf(incomeAndExpenseOf(data)) };
 }

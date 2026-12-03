@@ -185,14 +185,6 @@ describe('each Card fact is what its Drill-down works out', () => {
 });
 
 describe("the overview's figures are what their Drill-downs work out", () => {
-  it('kept over the months is the grand total of income and expense', async () => {
-    await dataset();
-    const found = readCard(await spec(flowQuery, 'stacked_bar'), money).flow!;
-    const kept = found.months.reduce((total, month) => total + month.net, 0);
-
-    expect((await open(found.href)).value).toBe(kept);
-  });
-
   it('the insight opens the latest month only, and its change from the months subtotalled', async () => {
     await dataset();
     const found = readCard(await spec(flowQuery, 'stacked_bar'), money).flow!;
