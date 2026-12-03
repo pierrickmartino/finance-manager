@@ -5,6 +5,7 @@ import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
 import { seedTransactions } from '@test/support/transactions';
 import { archiveAccount, createAccount } from '../accounts';
+import { listAccountBalances } from '../accounts/balances';
 import { recordBalanceSnapshot } from '../balance-snapshots';
 import { createBank } from '../banks';
 import { presetPeriod, type Period } from '@/lib/analytics/period';
@@ -176,5 +177,100 @@ describe('Net worth trend', () => {
       ['1 Mar 2025', 120_000 + 95_000 - 250_000, false],
       ['Mar 2025', TODAY, true],
     ]);
+  });
+});
+
+/** The trend over a Period from `from` read today, the data starting no later than `from`. */
+function trendFrom(from: string): Promise<ReportTable> {
+  return netWorthTrend(t.ctx, readingOf({ kind: 'custom', from }, swissToday(), from));
+}
+
+/** The month-end points of a trend: every point but its start. */
+const monthEnds = (trend: ReportTable) => trend.rowTotals.slice(1);
+
+describe('Net worth trend valuation (ADR-0014)', () => {
+  it('adds up, at each point, every Account balance the Accounts page shows for that day', async () => {
+    fixToday('2025-03-31');
+    await dataset();
+
+    const trend = await trendFrom('2025-01-01');
+
+    for (const [r, date] of ['2025-01-31', '2025-02-28', '2025-03-31'].entries()) {
+      const balances = await listAccountBalances(t.ctx, { date });
+      const expected = balances.reduce((sum, balance) => sum + (balance.chf?.amountMinor ?? 0), 0);
+      expect(monthEnds(trend)[r]).toBe(expected);
+    }
+  });
+
+  it('holds a snapshot-tracked loan constant between its Balance snapshots', async () => {
+    fixToday('2025-05-31');
+    const bank = await createBank(t.ctx, { name: 'BCGE' });
+    const loan = await createAccount(t.ctx, {
+      bankId: bank.id,
+      importFormat: null,
+      kind: 'loan',
+      name: 'Mortgage',
+      currency: 'CHF',
+      openingBalanceMinor: -500_000,
+      openingDate: '2024-12-01',
+    });
+    for (const [date, balanceMinor] of [
+      ['2025-01-15', -480_000],
+      ['2025-04-10', -450_000],
+    ] as const) {
+      await recordBalanceSnapshot(t.ctx, { accountId: loan.id, date, balanceMinor });
+    }
+
+    const trend = await trendFrom('2024-12-01');
+
+    expect(monthEnds(trend)).toEqual([-500_000, -480_000, -480_000, -480_000, -450_000, -450_000]);
+  });
+
+  it('revalues a EUR Account at each point, so a point moves when only the rate changes', async () => {
+    fixToday('2025-03-31');
+    const bank = await createBank(t.ctx, { name: 'BCGE' });
+    await createAccount(t.ctx, {
+      bankId: bank.id,
+      importFormat: null,
+      kind: 'savings',
+      name: 'Euros',
+      currency: 'EUR',
+      openingBalanceMinor: 100_000,
+      openingDate: '2024-01-01',
+    });
+    await seedEurRates(t.ctx, [
+      ['2024-12-31', '0.9400'],
+      ['2025-02-28', '0.9500'],
+      ['2025-03-31', '0.9300'],
+    ]);
+
+    const trend = await trendFrom('2025-01-01');
+
+    expect(monthEnds(trend)).toEqual([94_000, 95_000, 93_000]);
+  });
+
+  it('leaves out and counts an Account with no FX rate for its balance', async () => {
+    fixToday('2025-02-28');
+    const bank = await createBank(t.ctx, { name: 'BCGE' });
+    const base = { bankId: bank.id, importFormat: null, kind: 'current' as const };
+    await createAccount(t.ctx, {
+      ...base,
+      name: 'Euros',
+      currency: 'EUR',
+      openingBalanceMinor: 100_000,
+      openingDate: '2024-01-01',
+    });
+    await createAccount(t.ctx, {
+      ...base,
+      name: 'Francs',
+      currency: 'CHF',
+      openingBalanceMinor: 50_000,
+      openingDate: '2024-01-01',
+    });
+
+    const trend = await trendFrom('2025-01-01');
+
+    expect(monthEnds(trend)).toEqual([50_000, 50_000]);
+    expect(trend.unconvertedCount).toBe(1);
   });
 });

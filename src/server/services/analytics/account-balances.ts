@@ -19,12 +19,13 @@ import { analyticsCard, type AnalyticsCard } from './figures';
 
 export const ACCOUNT_BALANCES = 'Account balances in CHF';
 
-/** One row per Account and no time axis: the balances on a day (the date range goes unused). */
-const BALANCES_QUERY: ReportQuery = reportQueryInput.parse({
-  dateRange: { kind: 'last', count: 1, unit: 'month' },
-  rows: 'account',
-  columns: null,
-});
+/** One row per Account and no time axis: the balances at the end of `date`. */
+const balancesQuery = (date: string): ReportQuery =>
+  reportQueryInput.parse({
+    dateRange: { kind: 'fixed', from: date, to: date },
+    rows: 'account',
+    columns: null,
+  });
 
 /** A Bank with the Accounts shown under it. */
 interface BankGroup {
@@ -54,7 +55,7 @@ function bankTable(groups: readonly BankGroup[], date: string): ReportTable {
   const all = groups.flatMap((group) => group.balances);
   const total = convertedSum(all);
   return {
-    query: { ...BALANCES_QUERY, measure: 'sum' },
+    query: { ...balancesQuery(date), measure: 'sum' },
     range: { from: date, to: date },
     partialPeriod: null,
     rows: groups.map(({ bank }) => ({ key: bank.id, label: bank.name, isPartial: false })),
