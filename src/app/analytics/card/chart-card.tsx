@@ -13,6 +13,7 @@ import { FlowAreas, FlowSwatches } from './flow-areas';
 import { HeatmapGrid } from './heatmap-grid';
 import { GroupedBars } from './grouped-bars';
 import { MonthBars } from './marks';
+import { ringSlices } from '@/lib/reporting/ring';
 import { DonutRing } from './ring';
 
 type Money = (minor: number) => string;
@@ -38,7 +39,14 @@ function CardBody({
     case 'bankStrip':
       return <BankStrip mark={mark} money={money} />;
     case 'ring':
-      return <DonutRing data={mark.data} money={money} isLarge={isRingLarge} />;
+      return (
+        <DonutRing
+          slices={ringSlices(mark.data)}
+          total={{ value: mark.data.total, href: mark.data.hrefs.total }}
+          money={money}
+          isLarge={isRingLarge}
+        />
+      );
     case 'grid':
       return <HeatmapGrid data={mark.data} />;
     case 'groupedBars':

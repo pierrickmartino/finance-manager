@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { useId, useState } from 'react';
-import type { ChartSource } from '@/lib/reporting/chart-data';
-import { ringArcPath, ringSlices, type RingSlice } from '@/lib/reporting/ring';
+import type { LinkedTotal } from '@/lib/analytics/cards';
+import { ringArcPath, type RingSlice } from '@/lib/reporting/ring';
 import {
   RING,
   RING_LARGE_CLASS,
@@ -84,16 +84,17 @@ function SliceMark({ slice, isDimmed, onPoint }: SliceMarkProps) {
 }
 
 interface DonutRingProps {
-  data: ChartSource;
+  slices: RingSlice[];
+  /** In the hole, opening every Transaction in the ring. */
+  total: LinkedTotal;
   money: Money;
   /** Half the Card's width, its list by own names and shares alone. */
   isLarge?: boolean;
 }
 
-export function DonutRing({ data, money, isLarge = false }: DonutRingProps) {
+export function DonutRing({ slices, total, money, isLarge = false }: DonutRingProps) {
   const [active, setActive] = useState<number | null>(null);
   const holeId = useId();
-  const slices = ringSlices(data);
   const shown = active === null ? null : slices[active];
   const point = (index: number) => (isPointing: boolean) =>
     setActive((current) => (isPointing ? index : current === index ? null : current));
@@ -137,14 +138,14 @@ export function DonutRing({ data, money, isLarge = false }: DonutRingProps) {
           ) : (
             // The total opens the Card's grand total: every Transaction in the ring.
             <Link
-              href={data.hrefs.total}
+              href={total.href}
               className="pointer-events-auto flex flex-col items-center rounded-md px-2 hover:underline"
             >
               <span className="text-xs text-muted">Total</span>
               <span
                 className={`font-display tracking-tight tabular-nums ${isLarge ? 'text-2xl' : 'text-lg'}`}
               >
-                {money(data.total ?? 0)}
+                {money(total.value ?? 0)}
               </span>
             </Link>
           )}

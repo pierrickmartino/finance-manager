@@ -1,5 +1,4 @@
-import { OTHER_LABEL, type ChartSource } from './chart-data';
-import { shareParts } from './card';
+import { OTHER_LABEL, toDonutSlices, type ChartSource } from './chart-data';
 
 /**
  * The ring a Donut Card draws (ADR-0009): its parts as slices, largest first and
@@ -28,6 +27,24 @@ export interface RingSlice {
 }
 
 const TURN = Math.PI * 2;
+
+const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
+
+/** Each part of the whole, largest first, with its share (parts are sized by magnitude). */
+export function shareParts(
+  data: ChartSource,
+): { label: string; value: number; share: number; href: string | null }[] {
+  const slices = toDonutSlices(data);
+  const whole = sum(slices.map((slice) => slice.value));
+  return [...slices]
+    .sort((a, b) => b.value - a.value)
+    .map((slice) => ({
+      label: slice.label,
+      value: slice.signedValue,
+      share: whole === 0 ? 0 : slice.value / whole,
+      href: slice.href,
+    }));
+}
 
 export function ringSlices(data: ChartSource): RingSlice[] {
   const all = shareParts(data);

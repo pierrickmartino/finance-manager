@@ -13,9 +13,7 @@ import { MONTHLY } from '@test/support/periods';
 import { presetPeriod } from '@/lib/analytics/period';
 import { setupTestDatabase } from '@test/support/db';
 import { createCategory, createCategoryGroup } from '../categories';
-import { readCard } from '@/lib/reporting/card';
-import { ringSlices } from '@/lib/reporting/ring';
-import type { LegacyCard } from './figures';
+import type { SpendingByCategoryCard } from '@/lib/analytics/cards';
 
 /**
  * Analytics' Spending by Category, a ring Card (spec #170, ticket #174; drawn as
@@ -90,23 +88,21 @@ async function dataset(names = SPENT): Promise<void> {
   await seedClassified(t.ctx, ubs, rows);
 }
 
-const money = String;
-
 /** The ring's parts, as the ring draws them: label, signed amount, share. */
-const parts = (card: LegacyCard) =>
-  ringSlices(card.data!).map(({ label, value, share }) => ({ label, value, share }));
+const parts = (card: SpendingByCategoryCard) =>
+  card.slices.map(({ label, value, share }) => ({ label, value, share }));
 
 /**
  * Opens the Drill-down behind the total and every ring part, each back to Analytics with the
  * given Card Periods and listing exactly its value. Returns those values, total first.
  */
 async function opensEachLink(
-  card: LegacyCard,
+  card: SpendingByCategoryCard,
   cardPeriods: Record<string, string>,
 ): Promise<(number | null)[]> {
   const links = [
-    { value: card.data!.total, href: card.data!.hrefs.total },
-    ...ringSlices(card.data!).map((slice) => ({ value: slice.value, href: slice.href })),
+    card.total,
+    ...card.slices.map((slice) => ({ value: slice.value, href: slice.href })),
   ];
   for (const { value, href } of links) {
     expect(originOf(href!)).toEqual({ kind: 'analytics', page: { period: MONTHLY, cardPeriods } });
@@ -121,13 +117,9 @@ describe('Spending by Category', () => {
     await dataset();
 
     const card = await loadSection(t.ctx, MONTHLY, 'spendingByCategory');
-    const reading = readCard(card, money);
 
     expect(card.name).toBe('Spending by Category');
     expect(card.isEmpty).toBe(false);
-    expect(reading.kind).toBe('ring');
-    // One part per Category over the whole Period: a single Total column, no Intervals.
-    expect(card.data!.columns.map((column) => column.key)).toEqual([null]);
     // All spending: -5'650.00. Books (-300.00 net of its refund), Gifts and Hobbies fold into
     // Other, drawn last.
     expect(parts(card)).toEqual([
@@ -140,13 +132,7 @@ describe('Spending by Category', () => {
       { label: 'Living › Phone', value: -40_000, share: 40_000 / 565_000 },
       { label: 'Other', value: -75_000, share: 75_000 / 565_000 },
     ]);
-    expect(card.data!.total).toBe(-565_000);
-    // The ring's share sentence; no heaviest or lightest month, no monthly average.
-    expect(reading.lead).toMatchObject({
-      headline: '18% sits in Living › Rent',
-      detail: '-100000 of -565000',
-    });
-    expect(reading.facts).toEqual([]);
+    expect(card.total.value).toBe(-565_000);
   });
 
   it('opens a Drill-down behind the total and every part, Other included, back to Analytics', async () => {
@@ -166,11 +152,11 @@ describe('Spending by Category', () => {
     await dataset(['Rent', 'Books', 'Returns']);
 
     const card = await loadSection(t.ctx, MONTHLY, 'spendingByCategory');
-    const slices = ringSlices(card.data!);
+    const { slices } = card;
 
     // Rent -1'000.00, Books -300.00 net of its refund, Returns +200.00 net: -1'100.00 in all,
     // the shares by magnitude, out of 1'500.00.
-    expect(card.data!.total).toBe(-110_000);
+    expect(card.total.value).toBe(-110_000);
     expect(
       slices.map(({ label, value, share, isCounter }) => ({ label, value, share, isCounter })),
     ).toEqual([
@@ -198,7 +184,6 @@ describe('Spending by Category', () => {
 
     const card = await loadSection(t.ctx, MONTHLY, 'spendingByCategory');
 
-    expect(readCard(card, money).kind).toBe('ring');
     expect(parts(card)).toEqual(expected);
   });
 
@@ -209,8 +194,8 @@ describe('Spending by Category', () => {
     const card = await loadSection(t.ctx, MONTHLY, 'spendingByCategory');
 
     expect(card.isEmpty).toBe(true);
-    expect(card.data!.total).toBeNull();
-    expect(ringSlices(card.data!)).toEqual([]);
+    expect(card.total.value).toBeNull();
+    expect(card.slices).toEqual([]);
   });
 
   it('pinned, reads its parts, total and Drill-downs over its own Period and returns to the page', async () => {
@@ -231,7 +216,7 @@ describe('Spending by Category', () => {
       { label: 'Living › Phone', value: -40_000, share: 40_000 / 110_000 },
       { label: 'Living › Dining', value: -20_000, share: 20_000 / 110_000 },
     ]);
-    expect(card.data!.total).toBe(-110_000);
+    expect(card.total.value).toBe(-110_000);
     await opensEachLink(card, pins);
   });
 

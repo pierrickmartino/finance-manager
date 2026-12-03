@@ -4,6 +4,7 @@ import type { LegacyCard, Pinnable, SectionReading } from '@/server/services/ana
 import { ChartCard } from './card/chart-card';
 import { IncomeAndExpensePerIntervalCard } from './card/income-and-expense-per-interval-card';
 import { IncomeVsExpenseCard } from './card/income-vs-expense-card';
+import { SpendingByCategoryCard } from './card/spending-by-category-card';
 import { CardPeriod } from './card-period';
 import { SectionCard, SectionEmpty } from './section';
 
@@ -117,6 +118,8 @@ function AnalyticsCardBody({
           titleAside={titleAside}
         />
       );
+    case 'spending-by-category':
+      return <SpendingByCategoryCard card={card} className={className} titleAside={titleAside} />;
   }
 }
 

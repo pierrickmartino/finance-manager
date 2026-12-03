@@ -1,5 +1,6 @@
 import type { IntervalPair } from '@/lib/reporting/bars-flow';
 import type { FlowPoint } from '@/lib/reporting/line-flow';
+import type { RingSlice } from '@/lib/reporting/ring';
 
 /**
  * Analytics' Cards (GLOSSARY: Card): one variant per Card, keyed by its id, each carrying exactly
@@ -36,6 +37,24 @@ export interface IncomeAndExpensePerIntervalCard extends CardBase {
   averageProfit: number | null;
 }
 
-export type AnalyticsCard = IncomeVsExpenseCard | IncomeAndExpensePerIntervalCard;
+/** A total that opens its Drill-down. */
+export interface LinkedTotal {
+  /** CHF minor units; null where no Transaction falls. */
+  value: number | null;
+  href: string;
+}
+
+/**
+ * Spending by Category: a ring of the Expense Categories over the whole Period, the seven largest
+ * named and the rest folded into "Other", the total in its hole.
+ */
+export interface SpendingByCategoryCard extends CardBase {
+  id: 'spending-by-category';
+  slices: RingSlice[];
+  total: LinkedTotal;
+}
+
+export type AnalyticsCard =
+  IncomeVsExpenseCard | IncomeAndExpensePerIntervalCard | SpendingByCategoryCard;
 
 export type CardId = AnalyticsCard['id'];

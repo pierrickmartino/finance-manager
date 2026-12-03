@@ -8,19 +8,16 @@ import {
   type IntervalPair,
 } from './bars-flow';
 import type { Size } from './card-size';
-import {
-  periodSumDrill,
-  toDonutSlices,
-  toSeriesChart,
-  type ChartSource,
-  type RowBank,
-} from './chart-data';
+import { periodSumDrill, toSeriesChart, type ChartSource, type RowBank } from './chart-data';
 import { averaged, drillUrl } from './drill-link';
 import { intervalLabel } from './interval-label';
 import { incomeAndExpenseOf, type FlowSlots, type FlowSource } from './flow-source';
 import { areasMark, asExpense, runningFlowSentences, type AreasMark } from './line-flow';
 import { insightFlowOf, type InsightFlow } from './overview';
 import { periodWords } from './period-words';
+import { shareParts } from './ring';
+
+export { shareParts } from './ring';
 import { trendBarPeriods, type TrendBarPeriod } from './period-values';
 
 export type { IntervalPair } from './bars-flow';
@@ -229,22 +226,6 @@ function flowSourceOf(spec: CardSpec, data: ChartSource): FlowSource | null {
   }
   const slots = slotsBySign(data);
   return slots ? { data, slots } : null;
-}
-
-/** Each part of the whole, largest first, with its share (parts are sized by magnitude). */
-export function shareParts(
-  data: ChartSource,
-): { label: string; value: number; share: number; href: string | null }[] {
-  const slices = toDonutSlices(data);
-  const whole = sum(slices.map((slice) => slice.value));
-  return [...slices]
-    .sort((a, b) => b.value - a.value)
-    .map((slice) => ({
-      label: slice.label,
-      value: slice.signedValue,
-      share: whole === 0 ? 0 : slice.value / whole,
-      href: slice.href,
-    }));
 }
 
 /** Account balances by Bank as a strip: every Bank, largest first, nothing folded away. */

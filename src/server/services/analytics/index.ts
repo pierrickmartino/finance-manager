@@ -12,7 +12,11 @@ import { swissToday } from '../fx/dates';
 import { accountBalances } from './account-balances';
 import { categoriesPerInterval } from './categories-per-interval';
 import { loadDataStart, type DataStart } from './data-start';
-import type { IncomeAndExpensePerIntervalCard, IncomeVsExpenseCard } from '@/lib/analytics/cards';
+import type {
+  IncomeAndExpensePerIntervalCard,
+  IncomeVsExpenseCard,
+  SpendingByCategoryCard,
+} from '@/lib/analytics/cards';
 import type { LegacyCard, SharedSections } from './figures';
 import { profitPerInterval } from './profit-per-interval';
 import { incomeAndExpensePerInterval } from './income-and-expense-per-interval';
@@ -70,7 +74,7 @@ export interface AnalyticsSections {
   incomeAndExpensePerInterval: Promise<Pinnable<IncomeAndExpensePerIntervalCard>>;
   netCashFlow: Promise<Pinnable<LegacyCard>>;
   accountBalances: Promise<LegacyCard>;
-  spendingByCategory: Promise<Pinnable<LegacyCard>>;
+  spendingByCategory: Promise<Pinnable<SpendingByCategoryCard>>;
   profitAndLoss: Promise<Pinnable<AnalyticsProfitAndLoss>>;
   profitPerInterval: Promise<Pinnable<LegacyCard>>;
 }

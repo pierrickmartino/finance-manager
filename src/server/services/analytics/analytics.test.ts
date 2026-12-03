@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fixToday, labels, openDrill, seedAccount, seedClassified } from '@test/support/analytics';
+import { fixToday, openDrill, seedAccount, seedClassified } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import {
   cardPeriodsFromParams,
@@ -297,8 +297,8 @@ describe('a Card Period', () => {
     const spending = sections.spendingByCategory;
     expect(spending.reading).toMatchObject({ from: '2024-09-10' });
     // Both bookings, from the first Transaction on: one part, over the whole clamped Period.
-    expect(labels(spending.data!.rows)).toEqual(['Living › Rent']);
-    expect(spending.data!.total).toBe(-10_000);
+    expect(spending.slices.map((slice) => slice.label)).toEqual(['Living › Rent']);
+    expect(spending.total.value).toBe(-10_000);
     expect(keys(sections.netCashFlow.data!.rows)).toEqual(['2025-02', '2025-03']);
   });
 });
