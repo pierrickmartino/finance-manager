@@ -120,8 +120,12 @@ One part of a Split: an amount in the Transaction's Currency, of either sign, wi
 _Avoid_: Sub-transaction, part, share
 
 **Payee**:
-The clean, user-managed name of the counterparty of a Transaction, as opposed to the raw bank description. It may have a website, kept as its bare host name (`netflix.com`): its logo is that site's favicon, loaded as a Bank's is, and its monogram stands in when it has none. Merging a Payee into one without a website gives that one the merged Payee's website.
+The clean, user-managed name of the counterparty of a Transaction, as opposed to the raw bank description. It may have a website, kept as its bare host name (`netflix.com`): its logo is that site's favicon, loaded as a Bank's is, and its monogram stands in when it has none. Merging a Payee into one without a website gives that one the merged Payee's website. The Payees list shows each one's Payee total.
 _Avoid_: Merchant, beneficiary, counterparty
+
+**Payee total**:
+A Payee's net signed amount in the Base currency over the last 12 months to today, with its trend by month, the current month to date. It counts every Transaction and Split line the Payee is named on or inherited by, Unclassified ones included, and no Transfer side; a refund reduces it.
+_Avoid_: Payee spend, payee balance, yearly total
 
 **Tag**:
 A free label cutting across Categories, many per Transaction, such as "Vacation 2024".
