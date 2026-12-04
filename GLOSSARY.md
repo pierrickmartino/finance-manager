@@ -14,6 +14,10 @@ _Avoid_: Provider, institution
 A single ledger at a Bank, with one fixed Currency, an IBAN and a kind (current, savings, 3a, loan, credit card). Every Account tracked in the app is the household's own, whoever its holder is; money to or from an untracked account is income or expense.
 _Avoid_: Wallet, pocket, own account
 
+**Ledger**:
+An Account's Transactions in date order, each with its whole signed amount and the balance after it, between an opening and a closing balance, Transfer sides, Split and Unclassified Transactions included. Its balance is the app's own, never re-anchored on a Statement balance: each Statement balance stands at its date, flagged where it disagrees. An Account with no Transactions has its Balance snapshots instead, each with the change since the one before. It leads its Account's page.
+_Avoid_: Statement, account statement, register
+
 **Currency**:
 The ISO currency in which an Account holds its amounts (CHF, EUR).
 
