@@ -104,7 +104,7 @@ describe('Account balances in CHF', () => {
           name: 'Bank Savings',
           value: 5_000,
           share: 1,
-          logoUrl: 'https://www.google.com/s2/favicons?domain=ubs.com&sz=64',
+          logoUrl: '/api/logos/ubs.com',
           accountCount: 2,
         },
       ],

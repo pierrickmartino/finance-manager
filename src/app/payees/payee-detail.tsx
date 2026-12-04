@@ -201,8 +201,8 @@ function PayeeMenu({ payee, payees, location }: PayeeMenuProps) {
           </button>
         </div>
         <p className="text-xs text-muted">
-          Its logo is the site&apos;s icon, loaded from Google&apos;s favicon service, which then
-          learns this Payee&apos;s website. Leave blank to show its initials.
+          Its logo is the site&apos;s own icon, fetched from the site by this app. Leave blank to
+          show its initials.
         </p>
       </ActionForm>
       {others.length > 0 && (

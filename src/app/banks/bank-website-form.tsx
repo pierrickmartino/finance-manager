@@ -13,7 +13,7 @@ interface BankWebsiteFormProps {
 
 /**
  * A Bank's website, where its logo comes from (GLOSSARY: Bank): set, changed, or cleared by
- * saving it blank. The logo is its favicon, fetched from a public favicon service.
+ * saving it blank. The logo is the site's own icon, fetched from the site by the app (ADR-0026).
  */
 export function BankWebsiteForm({ bankId, website }: BankWebsiteFormProps) {
   const [state, formAction, isPending] = useActionState(
@@ -35,8 +35,8 @@ export function BankWebsiteForm({ bankId, website }: BankWebsiteFormProps) {
         <SubmitButton isPending={isPending}>Save website</SubmitButton>
       </div>
       <p className="text-xs text-muted">
-        Its logo is the site&apos;s icon, loaded from Google&apos;s favicon service. Leave blank to
-        show its initials.
+        Its logo is the site&apos;s own icon, fetched from the site by this app. Leave blank to show
+        its initials.
       </p>
       {state && !state.ok && <FieldError message={state.error} />}
     </form>
