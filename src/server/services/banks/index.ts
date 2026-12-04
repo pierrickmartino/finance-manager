@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { mutate, type ServiceContext } from '../context';
 import { ConflictError, isUniqueViolation, NotFoundError, parseInput } from '../errors';
+import { forgetUnusedLogos } from '../logos/cleanup';
 import { websiteInput } from '../website';
 
 export interface Bank {
@@ -70,6 +71,7 @@ export async function updateBankWebsite(
       [website, id],
     );
     const updated = after.rows[0]!;
+    await forgetUnusedLogos(tx, [bank.website]);
     await history.record(
       'bank',
       id,

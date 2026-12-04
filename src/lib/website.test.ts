@@ -26,8 +26,8 @@ describe('normalizeWebsite', () => {
 });
 
 describe('logoUrl', () => {
-  it("is the website's favicon, and none without a website", () => {
-    expect(logoUrl('ubs.com')).toBe('https://www.google.com/s2/favicons?domain=ubs.com&sz=64');
+  it("is the app's own address for the website's logo, and none without a website", () => {
+    expect(logoUrl('ubs.com')).toBe('/api/logos/ubs.com');
     expect(logoUrl(null)).toBeNull();
   });
 });
