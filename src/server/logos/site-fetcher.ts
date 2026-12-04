@@ -3,7 +3,12 @@ import http, { type IncomingMessage } from 'node:http';
 import https from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import { isWebsiteHost } from '@/lib/website';
-import type { SiteFetcher, SiteFetchFailure, SiteFetchResult } from '@/server/services/logos';
+import {
+  ICON_CONTENT_TYPES,
+  type SiteFetcher,
+  type SiteFetchFailure,
+  type SiteFetchResult,
+} from '@/server/services/logos';
 import { isPublicAddress } from './public-address';
 
 export interface SiteFetcherOptions {
@@ -30,16 +35,6 @@ export const PAGE_MAX_BYTES = 512 * 1024;
 
 /** The most of an icon read; a larger one is not kept. */
 export const ICON_MAX_BYTES = 128 * 1024;
-
-/** The image types an icon may have. SVG is left out: it can carry script. */
-export const ICON_CONTENT_TYPES: ReadonlySet<string> = new Set([
-  'image/png',
-  'image/x-icon',
-  'image/vnd.microsoft.icon',
-  'image/jpeg',
-  'image/gif',
-  'image/webp',
-]);
 
 const ICON_ACCEPT = [...ICON_CONTENT_TYPES].join(', ');
 

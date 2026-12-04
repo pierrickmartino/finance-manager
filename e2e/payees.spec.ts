@@ -7,6 +7,7 @@ import { swissToday } from '../src/server/services/fx/dates';
 import { createPayee } from '../src/server/services/payees';
 import { editClassification } from '../src/server/services/transactions';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
+import { seedLogo } from './support/logos';
 import { withServices } from './support/services';
 import { addPayee } from './support/payees';
 import { openMoreFilters, openTransaction } from './support/transactions';
@@ -302,29 +303,33 @@ test('orders the Payees by largest 12-month spend, keeping the order through fil
   await expect(rows.first()).toHaveText(new RegExp(names.small));
 });
 
-test('shows a Payee’s logo from its website, and its initials without one', async ({ page }) => {
+test('shows a Payee’s logo from its website, and its initials without one', async ({
+  page,
+  baseURL,
+}) => {
   const name = `Streamflix ${Date.now().toString(36)}`;
-  // The favicon service is stubbed, so the test never depends on Google being reachable.
-  const favicons: string[] = [];
-  await page.route('https://www.google.com/s2/favicons**', (route) => {
-    favicons.push(route.request().url());
-    return route.fulfill({ contentType: 'image/png', body: ONE_PIXEL_PNG });
-  });
+  // The logo is stored before it is asked for, so the app never fetches from the real site.
+  await seedLogo('netflix.com', 'png');
+  // Every request the browser makes, to prove none leaves the app's own origin.
+  const origins = new Set<string>();
+  page.on('request', (request) => origins.add(new URL(request.url()).origin));
   await addPayee(page, name);
   const pane = page.getByRole('region', { name: `Payee ${name}` });
   await expect(pane.getByTestId('logo-monogram')).toHaveText('SM');
 
-  // A website as typed is kept as its bare host name, and its favicon becomes the logo
+  // A website as typed is kept as its bare host name, and its logo is served by the app
   await pane.getByText('Edit Payee', { exact: true }).click();
   await pane
     .getByRole('textbox', { name: `Website of ${name}` })
     .fill('https://www.Netflix.com/ch-en/');
   await pane.getByRole('button', { name: 'Save website' }).click();
   await expect(pane.getByTestId('logo-monogram')).toHaveCount(0);
-  await expect(pane.locator('img')).toHaveAttribute('src', /domain=netflix\.com/);
+  const logo = pane.locator('img');
+  await expect(logo).toHaveAttribute('src', '/api/logos/netflix.com');
+  await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
   const row = page.getByRole('navigation', { name: 'Payees' }).getByRole('link', { name });
-  await expect(row.locator('img')).toHaveAttribute('src', /domain=netflix\.com/);
-  await expect.poll(() => favicons.length).toBeGreaterThan(0);
+  await expect(row.locator('img')).toHaveAttribute('src', '/api/logos/netflix.com');
+  expect([...origins]).toEqual([new URL(baseURL!).origin]);
 
   // The menu stays open; what is not a web address is refused
   await expect(pane.getByRole('textbox', { name: `Website of ${name}` })).toHaveValue(
@@ -339,9 +344,3 @@ test('shows a Payee’s logo from its website, and its initials without one', as
   await pane.getByRole('button', { name: 'Save website' }).click();
   await expect(pane.getByTestId('logo-monogram')).toHaveText('SM');
 });
-
-/** A transparent 1×1 PNG: the stubbed favicon. */
-const ONE_PIXEL_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
-  'base64',
-);

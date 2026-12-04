@@ -18,15 +18,16 @@ const MONOGRAM_TEXT_CLASS: Record<LogoSize, string> = { sm: 'text-[10px]', md: '
 interface LogoProps {
   /** The Bank's or Payee's name: its monogram, when there is no logo to show. */
   name: string;
-  /** Its website's favicon; null with no website. */
+  /** Its logo's address on the app's own origin (`logoUrl`); null with no website. */
   logoUrl: string | null;
   size?: LogoSize;
 }
 
 /**
- * A Bank's or Payee's logo (docs/design-system.md, "Logo"): its website's favicon on a near-white
- * plate, so a dark mark still reads on the navy, or its monogram in `sunken` when it has no
- * website or the favicon fails to load. Decorative: the name is always beside it.
+ * A Bank's or Payee's logo (docs/design-system.md, "Logo"): its website's own icon, fetched by
+ * the app and served from its own origin (ADR-0026), on a near-white plate, so a dark mark still
+ * reads on the navy; or its monogram in `sunken` when it has no website or the logo fails to load
+ * (the app answers 404 when it has none). Decorative: the name is always beside it.
  */
 export function Logo({ name, logoUrl, size = 'md' }: LogoProps) {
   const [hasFailed, setHasFailed] = useState(false);
@@ -44,7 +45,7 @@ export function Logo({ name, logoUrl, size = 'md' }: LogoProps) {
   }
   return (
     <span aria-hidden className={`${plate} bg-ink`}>
-      {/* A tiny third-party favicon: next/image would only proxy it through the server. */}
+      {/* A tiny icon the app already serves: next/image would only proxy it again. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={logoUrl}
@@ -54,7 +55,7 @@ export function Logo({ name, logoUrl, size = 'md' }: LogoProps) {
         loading="lazy"
         referrerPolicy="no-referrer"
         onError={() => setHasFailed(true)}
-        // A favicon can fail before hydration, when onError isn't listening yet.
+        // A logo can fail before hydration, when onError isn't listening yet.
         ref={(img) => {
           if (img?.complete && img.naturalWidth === 0) setHasFailed(true);
         }}

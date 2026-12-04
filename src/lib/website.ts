@@ -1,7 +1,7 @@
 /**
  * A Bank's or a Payee's website (GLOSSARY: Bank, Payee): kept as its bare host name, and where
- * its logo comes from. The logo is the site's favicon, fetched by the viewer's browser from a
- * public favicon service, so that service learns which Banks' and Payees' logos are shown.
+ * its logo comes from. The logo is the site's own icon, fetched from the site by the app's server
+ * and served from the app's own origin (ADR-0026), so no third party learns which are shown.
  */
 
 /** A host name of dot-separated labels: letters, digits and inner hyphens, a dot at least. */
@@ -9,9 +9,6 @@ const HOST_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-
 
 /** The longest host name DNS allows. */
 const MAX_HOST_LENGTH = 253;
-
-/** The favicon size asked for: twice the 32px a logo is drawn at, for sharp high-DPI screens. */
-const LOGO_SIZE_PX = 64;
 
 /**
  * What a website as typed stands for: its bare host name (`https://www.UBS.com/ch/en` →
@@ -37,11 +34,9 @@ export function isWebsiteHost(host: string): boolean {
   return host.length <= MAX_HOST_LENGTH && HOST_PATTERN.test(host);
 }
 
-/** Where a logo is fetched from: its website's favicon; null with no website. */
+/** Where the browser loads a logo from: the app's own logo route for its website; null with none. */
 export function logoUrl(website: string | null): string | null {
-  if (website === null) return null;
-  const params = new URLSearchParams({ domain: website, sz: String(LOGO_SIZE_PX) });
-  return `https://www.google.com/s2/favicons?${params.toString()}`;
+  return website === null ? null : `/api/logos/${encodeURIComponent(website)}`;
 }
 
 /**

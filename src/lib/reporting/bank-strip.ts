@@ -7,7 +7,7 @@ import type { ChartSource } from './chart-data';
 
 /** What Account balances by Bank shows of a Bank besides its balance. */
 export interface RowBank {
-  /** Its website's favicon; null with no website, and its monogram stands in. */
+  /** Its logo's address (`logoUrl`); null with no website, and its monogram stands in. */
   logoUrl: string | null;
   /** The Accounts counted under it. */
   accountCount: number;

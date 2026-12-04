@@ -4,6 +4,16 @@
  * against reaching the household's own network, is `src/server/logos/site-fetcher.ts`.
  */
 
+/** The image types an icon may have. SVG is left out: it can carry script. */
+export const ICON_CONTENT_TYPES: ReadonlySet<string> = new Set([
+  'image/png',
+  'image/x-icon',
+  'image/vnd.microsoft.icon',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+]);
+
 /**
  * Why nothing came back. `refused`: the request was not made because it could reach somewhere
  * it must not (a host that is not a website, a private address, another scheme or port).
