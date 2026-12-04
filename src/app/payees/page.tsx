@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
+import { PrototypeSwitcher } from '@/components/prototype-switcher';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { swissToday } from '@/server/services/fx/dates';
@@ -9,6 +11,13 @@ import { PayeeList } from './payee-list';
 import { orderBySpend, parsePayeeSort } from './sort';
 import { filterPayees, selectPayee } from './view';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
+// PROTOTYPE: row layouts switchable with ?variant= (prototype-payee-rows.tsx).
+import {
+  PAYEE_GRID_CLASS,
+  PAYEE_ROW_VARIANT_COOKIE,
+  PAYEE_ROW_VARIANTS,
+  parsePayeeRowVariant,
+} from './prototype-payee-rows';
 
 export const metadata: Metadata = { title: 'Payees · Finance Manager' };
 
@@ -33,6 +42,10 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
     getFormatter(),
     searchParams,
   ]);
+  // PROTOTYPE: the URL's variant, else the one the switcher remembered (the list's links drop it).
+  const variant = parsePayeeRowVariant(
+    params.variant ?? (await cookies()).get(PAYEE_ROW_VARIANT_COOKIE)?.value,
+  );
   const totals = new Map(payeeTotals.map((payeeTotal) => [payeeTotal.payeeId, payeeTotal]));
   const query = typeof params.q === 'string' ? params.q : '';
   const sort = parsePayeeSort(params.sort);
@@ -57,8 +70,14 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
           {total === 1 ? '' : 's'}
         </p>
       </header>
-      <div className="grid items-start gap-6 md:grid-cols-[16rem_1fr] lg:grid-cols-[18rem_1fr]">
-        <PayeeList payees={visible} totals={totals} location={location} fmt={fmt} />
+      <div className={`grid items-start gap-6 ${PAYEE_GRID_CLASS[variant]}`}>
+        <PayeeList
+          payees={visible}
+          totals={totals}
+          location={location}
+          fmt={fmt}
+          variant={variant}
+        />
         {selected ? (
           // Keyed by Payee, so opening another one (a merge's target) starts with its menu closed.
           <PayeeDetail
@@ -78,6 +97,11 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
           </p>
         )}
       </div>
+      <PrototypeSwitcher
+        variants={PAYEE_ROW_VARIANTS}
+        current={variant}
+        cookieName={PAYEE_ROW_VARIANT_COOKIE}
+      />
     </section>
   );
 }

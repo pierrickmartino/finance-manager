@@ -13,6 +13,13 @@ import { PayeeSparklineMark } from './payee-sparkline-mark';
 import { LocationFields } from './form-location';
 import { payeesHref, type PayeeSort, type PayeesLocation } from './sort';
 import { PayeeSortControl } from './sort-control';
+// PROTOTYPE: the row variants (prototype-payee-rows.tsx); drop once a winner is folded in.
+import {
+  PAYEE_ROW,
+  PAYEE_ROW_GAP,
+  TableHeader,
+  type PayeeRowVariant,
+} from './prototype-payee-rows';
 import { payeeHref, payeesByInitial, payeeTotalText, type InitialSection } from './view';
 
 /** Where the list stands: the selected Payee, the filter and the order. */
@@ -28,6 +35,8 @@ interface PayeeListProps {
   totals: ReadonlyMap<string, PayeeTotal>;
   location: PayeeListLocation;
   fmt: Formatter;
+  /** PROTOTYPE: which row layout to draw; `current` is today's. */
+  variant?: PayeeRowVariant;
 }
 
 /**
@@ -45,7 +54,8 @@ function sectionsOf(
  * The master list: a filter, the order, the Payees with their Payee totals, and adding one.
  * Every link keeps the selected Payee, the filter and the order that it doesn't change.
  */
-export function PayeeList({ payees, totals, location, fmt }: PayeeListProps) {
+export function PayeeList({ payees, totals, location, fmt, variant = 'current' }: PayeeListProps) {
+  const Row = PAYEE_ROW[variant];
   return (
     // The glass card's backdrop-filter makes it a stacking context, which traps the "New
     // Payee" menu's z-index inside it: lift the whole card while that menu is open, so the
@@ -56,21 +66,26 @@ export function PayeeList({ payees, totals, location, fmt }: PayeeListProps) {
     >
       <PayeeFilter location={location} />
       <PayeeSortControl location={location} />
+      {variant === 'table' && <TableHeader />}
       <div className="flex max-h-[65vh] flex-col gap-3 overflow-y-auto">
         {sectionsOf(payees, location.sort).map(({ initial, payees: ofInitial }) => (
           <div key={initial ?? location.sort} className="flex flex-col gap-0.5">
             {initial && (
               <h2 className="px-2 text-xs font-semibold tracking-wide text-faint">{initial}</h2>
             )}
-            <ul className="flex flex-col gap-0.5">
+            <ul className={`flex flex-col ${PAYEE_ROW_GAP[variant]}`}>
               {ofInitial.map((payee) => (
                 <li key={payee.id}>
-                  <PayeeLink
-                    payee={payee}
-                    total={totals.get(payee.id)}
-                    fmt={fmt}
-                    location={location}
-                  />
+                  {variant === 'current' ? (
+                    <PayeeLink
+                      payee={payee}
+                      total={totals.get(payee.id)}
+                      fmt={fmt}
+                      location={location}
+                    />
+                  ) : (
+                    <Row payee={payee} total={totals.get(payee.id)} fmt={fmt} location={location} />
+                  )}
                 </li>
               ))}
             </ul>
