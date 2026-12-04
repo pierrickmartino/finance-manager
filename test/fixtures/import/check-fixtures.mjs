@@ -181,7 +181,7 @@ const mils = (s) => {
 };
 function viseca(file) {
   const text = readFileSync(join(ROOT, file), 'utf8');
-  const lines = text.split('\n');
+  const lines = text.replace(/^﻿/, '').split('\n');
   const head = lines[0].split(',');
   const rows = lines.slice(1).filter((l) => l !== '').map((l) => {
     const f = l.split(',');
@@ -192,13 +192,24 @@ function viseca(file) {
   const booked = rows.filter((r) => r.state === 'BOOKED').map((r) => ({ ...r, amount: -r.amountMils / 10 }));
   return { text, head, rows, booked };
 }
-const vis1 = viseca('viseca/Bill-2025-10-24-to-2025-11-23.csv');
+const vis1 = viseca('viseca/Last_Bill-2025-10-24-to-2025-11-23.csv');
 const vis2 = viseca('viseca/Bill-2025-11-10-to-2025-12-09.csv');
-for (const f of [vis1, vis2]) {
+const vis3 = viseca('viseca/Last_Bill-2025-11-24-to-2025-12-23.csv');
+for (const f of [vis1, vis2, vis3]) {
   check(f.head.length === 15 && f.head[14] === 'Exchange Rate', 'viseca: 15 header columns');
   check(f.rows.every((r) => r.cols === 15 && r.amountMils % 10 === 0), 'viseca: 15 fields per row, 3-decimal amounts ending in 0');
   check(f.rows.every((r) => /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(r.date)), 'viseca: Date is a timestamp');
-  check(f.text.endsWith('\n\n') && !f.text.startsWith('﻿') && !f.text.includes('\r'), 'viseca: LF, no BOM, trailing empty line');
+  check(f.text.endsWith('\n\n') && !f.text.includes('\r'), 'viseca: LF, trailing empty line');
+}
+check(vis1.text.startsWith('﻿'), 'viseca bill 1: starts with a BOM, as the real export does');
+// The first and next bills are back to back and every booked row falls inside its file name's dates.
+check(vis1.booked.every((r) => r.date >= '2025-10-24' && r.date < '2025-11-24'), 'viseca bill 1: rows inside 2025-10-24 – 2025-11-23');
+check(vis3.booked.every((r) => r.date >= '2025-11-24' && r.date < '2025-12-24'), 'viseca next bill: rows inside 2025-11-24 – 2025-12-23');
+const vis3Refs = vis3.booked.map((r) => r.ref).join(',');
+check(vis3Refs === 'TRX2025112800000100009,TRX2025120500000100011,TRX2025112900000100010', `viseca next bill: rows …09, …11, …10 (${vis3Refs})`);
+for (const r of vis3.booked) {
+  const a = vis2.booked.find((o) => o.ref === r.ref);
+  check(a && a.amount === r.amount && a.date === r.date, `viseca next bill: ${r.ref} matches the overlapping bill`);
 }
 check(vis1.text.includes('Zürich'), 'viseca: UTF-8 Zürich');
 const vis1Sum = vis1.booked.reduce((a, r) => a + r.amount, 0);

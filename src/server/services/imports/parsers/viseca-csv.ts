@@ -3,23 +3,27 @@ import { decodeUtf8 } from './text';
 import {
   UnreadableFileError,
   type ImportParser,
+  type ParseContext,
   type ParsedEntry,
   type ParsedStatement,
 } from './types';
-import { readCurrency, readDecimalMinor, readIsoDate, textOrNull } from './values';
+import { isIsoDate, readCurrency, readDecimalMinor, readIsoDate, textOrNull } from './values';
 
 /**
- * Viseca credit card bill CSV: UTF-8 (a BOM is tolerated), `,` separators, double quotes
- * honoured, one header row, then one row per card movement. See test/fixtures/import/README.md.
+ * Viseca credit card bill CSV: UTF-8 with a BOM, `,` separators, double quotes honoured, one
+ * header row, then one row per card movement. See test/fixtures/import/README.md.
  *
  * Purchases are positive and refunds and payments negative: the sign is flipped so that a
- * purchase is money out of the card Account. The file has no IBAN, no balances and no period.
+ * purchase is money out of the card Account. The file has no IBAN and no balances; its period
+ * comes from the file name.
  */
 
 const SEPARATOR = ',';
 const QUOTE = '"';
 const BOOKED = 'BOOKED';
 const DESCRIPTION_SEPARATOR = ' · ';
+/** A bill's file name ends in its period: `…2025-10-24-to-2025-11-23.csv`. */
+const BILL_FILE_NAME = /(\d{4}-\d{2}-\d{2})-to-(\d{4}-\d{2}-\d{2})\.csv$/i;
 
 const COLUMNS = {
   reference: 'TransactionId',
@@ -169,7 +173,48 @@ function statementCurrency(rows: Row[]): string {
   return [...currencies][0]!;
 }
 
-function parseVisecaCsv(content: Uint8Array): ParsedStatement {
+interface Period {
+  from: string | null;
+  to: string | null;
+}
+
+/**
+ * The bill's period as its file name gives it (`Last_Bill-2025-10-24-to-2025-11-23.csv`, maybe
+ * behind an upload prefix); null when the name doesn't end that way or its dates are impossible
+ * or reversed.
+ */
+function periodFromFileName(fileName: string): Period | null {
+  const match = BILL_FILE_NAME.exec(fileName.trim());
+  if (!match) return null;
+  const [from, to] = [match[1]!, match[2]!];
+  if (!isIsoDate(from) || !isIsoDate(to) || from > to) return null;
+  return { from, to };
+}
+
+/** The earlier of two ISO dates, ignoring a missing one. */
+function earlier(a: string | null, b: string | null): string | null {
+  if (a === null || b === null) return a ?? b;
+  return a < b ? a : b;
+}
+
+/** The later of two ISO dates, ignoring a missing one. */
+function later(a: string | null, b: string | null): string | null {
+  if (a === null || b === null) return a ?? b;
+  return a > b ? a : b;
+}
+
+/**
+ * The file name's period widened to the earliest and latest row dates, so no row falls outside
+ * its Import; the row dates alone when the name carries no period. `entries` are oldest first.
+ */
+function statementPeriod(fileName: string, entries: ParsedEntry[]): Period {
+  const rows = { from: entries[0]?.bookingDate ?? null, to: entries.at(-1)?.bookingDate ?? null };
+  const named = periodFromFileName(fileName);
+  if (!named) return rows;
+  return { from: earlier(named.from, rows.from), to: later(named.to, rows.to) };
+}
+
+function parseVisecaCsv(content: Uint8Array, { fileName }: ParseContext): ParsedStatement {
   const rows = readRows(decodeUtf8(content));
   const currency = statementCurrency(rows);
   const entries = rows
@@ -180,8 +225,7 @@ function parseVisecaCsv(content: Uint8Array): ParsedStatement {
   return {
     iban: null,
     currency,
-    from: entries[0]?.bookingDate ?? null,
-    to: entries.at(-1)?.bookingDate ?? null,
+    ...statementPeriod(fileName, entries),
     openingBalanceMinor: null,
     closingBalanceMinor: null,
     entries,

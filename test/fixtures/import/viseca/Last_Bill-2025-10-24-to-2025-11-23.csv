@@ -1,4 +1,4 @@
-TransactionId,CardId,Date,ValutaDate,Amount,Currency,OriginalAmount,OriginalCurrency,MerchantName,MerchantPlace,MerchantCountry,StateType,Details,Type,Exchange Rate
+﻿TransactionId,CardId,Date,ValutaDate,Amount,Currency,OriginalAmount,OriginalCurrency,MerchantName,MerchantPlace,MerchantCountry,StateType,Details,Type,Exchange Rate
 TRX2025102700000100001,412345AB7CDE9001,2025-10-26 10:22:05,2025-10-27 00:00:00,52.400,CHF,52.400,CHF,Migros Exemple,Zürich,CHE,BOOKED,MIGROS EXEMPLE ZUERICH,merchant,1.000000
 TRX2025110300000100003,412345AB7CDE9001,2025-11-01 21:05:33,2025-11-03 00:00:00,10.850,CHF,12.500,USD,Museum Shop Exemple,Boston,USA,BOOKED,MUSEUM SHOP EXEMPLE,merchant,0.868000
 TRX2025110400000100004,412345AB7CDE9001,2025-11-03 12:30:00,2025-11-04 00:00:00,899.000,CHF,899.000,CHF,Brico Exemple,,,BOOKED,Brico Exemple Lausanne,merchant,1.000000

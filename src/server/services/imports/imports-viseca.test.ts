@@ -4,13 +4,15 @@ import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
 import { createAccount, getAccount, type Account, type AccountInput } from '../accounts';
 import { createBank } from '../banks';
+import { checkCompleteness } from '../completeness';
 import { createManualTransaction } from '../transactions/manual';
 import { commitImport, previewImport, type Import, type ImportPreview } from '.';
 
 const t = setupTestDatabase();
 
 const FIXTURES = path.join(import.meta.dirname, '../../../../test/fixtures/import');
-const FIRST_BILL = 'viseca/Bill-2025-10-24-to-2025-11-23.csv';
+const FIRST_BILL = 'viseca/Last_Bill-2025-10-24-to-2025-11-23.csv';
+const NEXT_BILL = 'viseca/Last_Bill-2025-11-24-to-2025-12-23.csv';
 const OVERLAPPING_BILL = 'viseca/Bill-2025-11-10-to-2025-12-09.csv';
 
 function fixture(name: string): { fileName: string; content: Uint8Array } {
@@ -110,19 +112,109 @@ describe('what a Viseca bill holds and leaves out', () => {
     expect(preview.entries.map((e) => e.bankReference)).not.toContain('TRX2025112300000100007');
   });
 
-  it('accepts a bill without IBAN or balances, its period spanning its first and last rows', async () => {
+  it('accepts a bill without IBAN or balances', async () => {
     const account = await visecaAccount();
 
     const preview = await previewImport(t.ctx, { accountId: account.id, ...fixture(FIRST_BILL) });
 
-    expect(preview.statement).toEqual({
-      from: '2025-10-26',
-      to: '2025-11-20',
+    expect(preview.statement).toMatchObject({
       currency: 'CHF',
       openingBalanceMinor: null,
       closingBalanceMinor: null,
     });
     expect(preview.counts.new).toBe(7);
+  });
+});
+
+describe("a Viseca bill's statement period", () => {
+  it("is the file name's dates", async () => {
+    const account = await visecaAccount();
+
+    const imported = await importFixture(account, FIRST_BILL);
+
+    expect([imported.statementFrom, imported.statementTo]).toEqual(['2025-10-24', '2025-11-23']);
+  });
+
+  it('is read from the end of the name when the upload carries a prefix', async () => {
+    const account = await visecaAccount();
+
+    const preview = await previewImport(t.ctx, {
+      accountId: account.id,
+      ...fixture(NEXT_BILL),
+      fileName: '1764841200-Last_Bill-2025-11-24-to-2025-12-23.csv',
+    });
+
+    expect([preview.statement.from, preview.statement.to]).toEqual(['2025-11-24', '2025-12-23']);
+  });
+
+  it('widens to cover a row dated before its start or after its end', async () => {
+    const account = await visecaAccount();
+    const rows = [
+      'TRX1,4123,2025-11-22 10:00:00,2025-11-23 00:00:00,15.000,CHF,15.000,CHF,Early,,,BOOKED,EARLY,merchant,1.000000',
+      'TRX2,4123,2025-12-01 10:00:00,2025-12-02 00:00:00,25.000,CHF,25.000,CHF,Middle,,,BOOKED,MIDDLE,merchant,1.000000',
+      'TRX3,4123,2025-12-26 10:00:00,2025-12-27 00:00:00,35.000,CHF,35.000,CHF,Late,,,BOOKED,LATE,merchant,1.000000',
+    ];
+
+    const before = await previewImport(t.ctx, {
+      accountId: account.id,
+      ...visecaFile(rows[0]!, rows[1]!),
+      fileName: 'Last_Bill-2025-11-24-to-2025-12-23.csv',
+    });
+    const after = await previewImport(t.ctx, {
+      accountId: account.id,
+      ...visecaFile(rows[1]!, rows[2]!),
+      fileName: 'Last_Bill-2025-11-24-to-2025-12-23.csv',
+    });
+
+    expect([before.statement.from, before.statement.to]).toEqual(['2025-11-22', '2025-12-23']);
+    expect([after.statement.from, after.statement.to]).toEqual(['2025-11-24', '2025-12-26']);
+  });
+
+  it('spans the first and last row dates when the file was renamed, and imports normally', async () => {
+    const account = await visecaAccount();
+
+    const preview = await previewImport(t.ctx, {
+      accountId: account.id,
+      ...fixture(FIRST_BILL),
+      fileName: 'viseca-november.csv',
+    });
+    const imported = await commitImport(t.ctx, { previewId: preview.id });
+
+    expect([preview.statement.from, preview.statement.to]).toEqual(['2025-10-26', '2025-11-20']);
+    expect(imported).toMatchObject({
+      addedCount: 7,
+      statementFrom: '2025-10-26',
+      statementTo: '2025-11-20',
+    });
+  });
+
+  it('spans the row dates when the name holds impossible or reversed dates', async () => {
+    const account = await visecaAccount();
+    const names = [
+      'Last_Bill-2025-10-24-to-2025-11-31.csv',
+      'Last_Bill-2025-11-23-to-2025-10-24.csv',
+    ];
+
+    const previews = await Promise.all(
+      names.map((fileName) =>
+        previewImport(t.ctx, { accountId: account.id, ...fixture(FIRST_BILL), fileName }),
+      ),
+    );
+
+    expect(previews.map((p) => [p.statement.from, p.statement.to])).toEqual([
+      ['2025-10-26', '2025-11-20'],
+      ['2025-10-26', '2025-11-20'],
+    ]);
+  });
+
+  it('leaves no Gap between back-to-back bills', async () => {
+    const account = await visecaAccount();
+    await importFixture(account, FIRST_BILL);
+    await importFixture(account, NEXT_BILL);
+
+    const [entry] = await checkCompleteness(t.ctx, { today: '2025-12-24' });
+
+    expect(entry).toMatchObject({ dataStart: '2025-10-24', dataEnd: '2025-12-23', problems: [] });
   });
 });
 

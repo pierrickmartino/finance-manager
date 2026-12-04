@@ -8,17 +8,16 @@ const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** A `YYYY-MM-DD` date that exists on the calendar. */
 export function readIsoDate(text: string, what: string): string {
-  const match = ISO_DATE.exec(text.trim());
-  const date = match ? new Date(`${match[0]}T00:00:00Z`) : null;
-  if (
-    !match ||
-    !date ||
-    Number.isNaN(date.getTime()) ||
-    date.toISOString().slice(0, 10) !== match[0]
-  ) {
-    throw new UnreadableFileError(`${what} "${text}" is not a date`);
-  }
-  return match[0];
+  const trimmed = text.trim();
+  if (!isIsoDate(trimmed)) throw new UnreadableFileError(`${what} "${text}" is not a date`);
+  return trimmed;
+}
+
+/** Whether `text` is exactly a `YYYY-MM-DD` date that exists on the calendar. */
+export function isIsoDate(text: string): boolean {
+  if (!ISO_DATE.test(text)) return false;
+  const date = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text;
 }
 
 /**
