@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { mutate, type ServiceContext } from '../context';
 import { ConflictError, parseInput, ValidationError } from '../errors';
+import { forgetUnusedLogos } from '../logos/cleanup';
 import { refuseIfRulesUse, retargetRules } from '../rules/references';
 import { recordClassificationChanges } from '../transactions/classification';
 import { websiteInput } from '../website';
@@ -75,6 +76,7 @@ export async function updatePayeeWebsite(
   return mutate(ctx, async ({ tx, history }) => {
     const before = await findPayee(tx, id, true);
     await tx.query('UPDATE payee SET website = $1 WHERE id = $2', [website, id]);
+    await forgetUnusedLogos(tx, [before.website]);
     const after = await findPayee(tx, id);
     await history.record('payee', id, payeeSnapshot(before), payeeSnapshot(after));
     return after;
@@ -116,6 +118,7 @@ export async function mergePayees(
       await tx.query('UPDATE payee SET website = $1 WHERE id = $2', [source.website, targetId]);
       await history.record('payee', targetId, { website: null }, { website: source.website });
     }
+    await forgetUnusedLogos(tx, [source.website]);
     await history.summarize(
       `Merged Payee "${source.name}" into "${target.name}" (${transactionIds.length} Transactions)`,
     );
@@ -135,5 +138,6 @@ export async function deletePayee(ctx: ServiceContext, id: string): Promise<void
     await refuseIfRulesUse(tx, 'payee', id, payee.name);
     await tx.query('DELETE FROM payee WHERE id = $1', [id]);
     await history.record('payee', id, payeeSnapshot(payee), null);
+    await forgetUnusedLogos(tx, [payee.website]);
   });
 }
