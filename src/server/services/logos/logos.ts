@@ -1,5 +1,6 @@
 import { isWebsiteHost } from '@/lib/website';
 import type { ServiceContext } from '../context';
+import { websiteInUseSql } from './cleanup';
 import { findIcon } from './discover';
 import type { SiteFetcher } from './site';
 
@@ -42,7 +43,19 @@ function isFresh(stored: StoredLogo, now: Date): boolean {
   return now.getTime() - stored.fetchedAt.getTime() < days * DAY_MS;
 }
 
-/** The icon of a website at the time it was fetched; null when the fetch failed. */
+async function isWebsiteInUse(ctx: ServiceContext, host: string): Promise<boolean> {
+  const result = await ctx.db.query<{ in_use: boolean }>(
+    `SELECT ${websiteInUseSql('$1::text')} AS in_use`,
+    [host],
+  );
+  return result.rows[0]?.in_use === true;
+}
+
+/**
+ * The icon of a website at the time it was fetched; null when the fetch failed. Stored only
+ * while some Bank or Payee still has that website: one dropped during the fetch has had its logo
+ * forgotten already (forgetUnusedLogos), and storing it now would bring it back for good.
+ */
 async function storeLogo(
   ctx: ServiceContext,
   host: string,
@@ -50,7 +63,8 @@ async function storeLogo(
   now: Date,
 ): Promise<void> {
   await ctx.db.query(
-    `INSERT INTO logo (host, image, content_type, fetched_at) VALUES ($1, $2, $3, $4)
+    `INSERT INTO logo (host, image, content_type, fetched_at)
+     SELECT $1::text, $2::bytea, $3::text, $4::timestamptz WHERE ${websiteInUseSql('$1::text')}
      ON CONFLICT (host) DO UPDATE
        SET image = EXCLUDED.image, content_type = EXCLUDED.content_type,
            fetched_at = EXCLUDED.fetched_at`,
@@ -61,6 +75,8 @@ async function storeLogo(
 /**
  * The logo of the website `host` as of `now` (ADR-0026), or null: show the monogram.
  *
+ * Only for a website some Bank or Payee has: any other host is never fetched, so a request
+ * can't make the server contact an arbitrary site.
  * Fetched from the site the first time it is asked for and kept, one per host (so shared by
  * every Bank and Payee with that website); refreshed after LOGO_REFRESH_AFTER_DAYS. A failure is
  * kept too, and for LOGO_RETRY_FAILURE_AFTER_DAYS the answer is null without fetching. A refresh
@@ -93,6 +109,7 @@ async function loadLogo(
   host: string,
   now: Date,
 ): Promise<LogoImage | null> {
+  if (!(await isWebsiteInUse(ctx, host))) return null;
   const stored = await readStoredLogo(ctx, host);
   if (stored && isFresh(stored, now)) return stored.logo;
   const logo = await findIcon(sites, host);

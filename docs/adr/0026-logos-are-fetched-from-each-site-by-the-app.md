@@ -16,3 +16,4 @@ A Bank's or Payee's logo used to be loaded by the viewer's browser from Google's
 
 - The server now makes outbound requests to hosts the user typed, so the fetch is guarded against SSRF: the host must be a valid public host name, every address it resolves to (on every redirect hop) must be public, redirects, time and size are limited, and only an image is kept.
 - The icon is looked for in the site's homepage (`apple-touch-icon`, then `icon` links), then at `/favicon.ico`; it is fetched the first time a logo is asked for, refreshed after about 30 days, and a failure is remembered for about 7 days.
+- A logo is fetched and kept only for a website some Bank or Payee has, so a request can't make the server contact an arbitrary site, and a fetch that finishes after its website was dropped doesn't bring the logo back.

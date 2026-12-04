@@ -1,6 +1,15 @@
 import type pg from 'pg';
 
 /**
+ * SQL that holds when some Bank or Payee has the website in `hostColumn` (a column or a
+ * parameter, such as `logo.host` or `$1`): the only websites the app keeps a logo for.
+ */
+export function websiteInUseSql(hostColumn: string): string {
+  return `(EXISTS (SELECT 1 FROM bank WHERE bank.website = ${hostColumn})
+    OR EXISTS (SELECT 1 FROM payee WHERE payee.website = ${hostColumn}))`;
+}
+
+/**
  * Forgets the stored logo (or remembered failure) of each of these hosts that no Bank or Payee
  * has as its website any more, so the app keeps no logos of sites the household no longer uses.
  *
@@ -19,8 +28,7 @@ export async function forgetUnusedLogos(
   await tx.query(
     `DELETE FROM logo
      WHERE host = ANY($1::text[])
-       AND NOT EXISTS (SELECT 1 FROM bank WHERE bank.website = logo.host)
-       AND NOT EXISTS (SELECT 1 FROM payee WHERE payee.website = logo.host)`,
+       AND NOT ${websiteInUseSql('logo.host')}`,
     [candidates],
   );
 }

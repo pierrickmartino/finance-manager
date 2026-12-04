@@ -6,8 +6,10 @@ import { getLogo, LOGO_FETCH_BUDGET_MS, type SiteFetcher, type SiteFetchResult }
 const t = setupTestDatabase();
 
 let warn: ReturnType<typeof vi.spyOn>;
-beforeEach(() => {
+beforeEach(async () => {
   warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  // A logo is only looked up for a website the household has: ubs.com is a Payee's.
+  await payeeWithWebsite('UBS card fees', 'ubs.com');
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -57,6 +59,16 @@ function fakeSites(icons: Record<string, IconAnswer> = {}, pages: Record<string,
     },
   };
   return { fetcher, requests, icons };
+}
+
+async function payeeWithWebsite(name: string, website: string) {
+  const payee = await createPayee(t.ctx, name);
+  return updatePayeeWebsite(t.ctx, payee.id, { website });
+}
+
+async function isStored(host: string): Promise<boolean> {
+  const result = await t.ctx.db.query(`SELECT 1 FROM logo WHERE host = $1`, [host]);
+  return result.rows.length > 0;
 }
 
 const at = (iso: string) => new Date(iso);
@@ -218,6 +230,30 @@ describe('getLogo', () => {
     );
   });
 
+  it('fetches nothing for a website no Bank or Payee has', async () => {
+    const sites = fakeSites({ 'https://credit-suisse.com/favicon.ico': image(PNG) });
+
+    const logo = await getLogo(t.ctx, sites.fetcher, 'credit-suisse.com', NOW);
+
+    expect(logo).toBeNull();
+    expect(sites.requests).toEqual([]);
+    expect(await isStored('credit-suisse.com')).toBe(false);
+  });
+
+  it('keeps no logo of a website its last Payee dropped while it was being fetched', async () => {
+    const payee = await payeeWithWebsite('Netflix', 'netflix.com');
+    const sites = fakeSites();
+    sites.fetcher.fetchIcon = async (url) => {
+      sites.requests.push(url);
+      await updatePayeeWebsite(t.ctx, payee.id, { website: null });
+      return image(PNG);
+    };
+
+    await getLogo(t.ctx, sites.fetcher, 'netflix.com', NOW);
+
+    expect(await isStored('netflix.com')).toBe(false);
+  });
+
   it.each(['localhost', 'UBS.com', 'ubs.com/admin', 'ubs.com:8080'])(
     'fetches nothing for %s, which is not a website',
     async (host) => {
@@ -367,6 +403,55 @@ describe('getLogo, finding the icon a homepage declares', () => {
       'https://www.ubs.com/ch/assets/touch.png',
       'https://cdn.ubs.net/icon.png',
     ]);
+  });
+
+  it("resolves icon links against the page's <base href>, when it declares one", async () => {
+    const sites = fakeSites(
+      { 'https://www.ubs.com/assets/logo.png': image(icon(3)) },
+      {
+        'https://ubs.com/': homepage(
+          `<base href="/assets/"><link rel="icon" href="logo.png">`,
+          'https://www.ubs.com/ch/en.html',
+        ),
+      },
+    );
+
+    const logo = await getLogo(t.ctx, sites.fetcher, 'ubs.com', NOW);
+
+    expect(logo).toEqual({ contentType: 'image/png', bytes: icon(3) });
+    expect(sites.requests).toEqual(['https://ubs.com/', 'https://www.ubs.com/assets/logo.png']);
+  });
+
+  it('ignores tags inside HTML comments', async () => {
+    const sites = fakeSites(
+      { 'https://ubs.com/logo.png': image(icon(5)) },
+      {
+        'https://ubs.com/': homepage(
+          `<!-- <base href="/old/"> <link rel="apple-touch-icon" href="old.png"> -->
+           <link rel="icon" href="logo.png">`,
+        ),
+      },
+    );
+
+    const logo = await getLogo(t.ctx, sites.fetcher, 'ubs.com', NOW);
+
+    expect(logo).toEqual({ contentType: 'image/png', bytes: icon(5) });
+    expect(sites.requests).toEqual(['https://ubs.com/', 'https://ubs.com/logo.png']);
+  });
+
+  it('ignores a <base href> that is not a web address', async () => {
+    const sites = fakeSites(
+      { 'https://ubs.com/logo.png': image(icon(4)) },
+      {
+        'https://ubs.com/': homepage(
+          `<base href="javascript:alert(1)//"><link rel="icon" href="logo.png">`,
+        ),
+      },
+    );
+
+    const logo = await getLogo(t.ctx, sites.fetcher, 'ubs.com', NOW);
+
+    expect(logo).toEqual({ contentType: 'image/png', bytes: icon(4) });
   });
 
   const DECLARES_ICON = '<link rel="icon" href="/icon.png">';
