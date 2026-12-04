@@ -58,11 +58,16 @@ function columnIndexes(header: string[]): Record<Column, number> {
  */
 function readAmountMinor(text: string, currency: string, what: string): number {
   const trimmed = text.trim();
-  const [whole, fraction] = trimmed.split('.');
-  if (fraction === undefined) return readDecimalMinor(trimmed, currency, what);
-  const kept = fraction.replace(/0+$/, '');
-  return readDecimalMinor(kept === '' ? whole! : `${whole}.${kept}`, currency, what);
+  // Only a well-formed decimal loses its trailing zeros; anything else (`15.000.50`) is read
+  // as written, so `readDecimalMinor` refuses it rather than a part being silently dropped.
+  const match = TRAILING_ZEROS.exec(trimmed);
+  if (!match) return readDecimalMinor(trimmed, currency, what);
+  const [, whole, kept] = match;
+  return readDecimalMinor(kept ? `${whole}.${kept}` : whole!, currency, what);
 }
+
+/** A decimal with a fraction: its whole part and its fraction without trailing zeros. */
+const TRAILING_ZEROS = /^(-?\d+)\.(\d*?)0*$/;
 
 /** The date part of a `YYYY-MM-DD hh:mm:ss` timestamp. */
 function readTimestampDate(text: string, what: string): string {

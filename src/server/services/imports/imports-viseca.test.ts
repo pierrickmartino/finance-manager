@@ -401,6 +401,19 @@ describe('rejected Viseca uploads', () => {
     ).rejects.toThrow('Row TRX9: Amount "15.001" is not an amount');
   });
 
+  it('rejects a damaged amount with more than one decimal point', async () => {
+    const account = await visecaAccount();
+
+    await expect(
+      previewImport(t.ctx, {
+        accountId: account.id,
+        ...visecaFile(
+          'TRX9,4123,2025-11-02 10:00:00,2025-11-03 00:00:00,15.000.50,CHF,15.000,CHF,Shop,,,BOOKED,SHOP,merchant,1.000000',
+        ),
+      }),
+    ).rejects.toThrow('Row TRX9: Amount "15.000.50" is not an amount');
+  });
+
   it('rejects a file that is not a Viseca CSV', async () => {
     const account = await visecaAccount();
 
