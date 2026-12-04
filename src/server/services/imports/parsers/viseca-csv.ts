@@ -1,5 +1,5 @@
 import { fractionDigits } from '@/lib/format';
-import { decodeUtf8 } from './text';
+import { decodeUtf8, splitLine } from './text';
 import {
   UnreadableFileError,
   type ImportParser,
@@ -19,7 +19,6 @@ import { isIsoDate, readCurrency, readDecimalMinor, readIsoDate, textOrNull } fr
  */
 
 const SEPARATOR = ',';
-const QUOTE = '"';
 const BOOKED = 'BOOKED';
 const DESCRIPTION_SEPARATOR = ' · ';
 /** A bill's file name ends in its period: `…2025-10-24-to-2025-11-23.csv`. */
@@ -42,36 +41,6 @@ const COLUMNS = {
 
 type Column = keyof typeof COLUMNS;
 type Row = Record<Column, string>;
-
-/** Splits one CSV line on `,`, honouring double quotes (`""` is a literal quote). */
-function splitLine(line: string): string[] {
-  const fields: string[] = [];
-  let field = '';
-  let quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i]!;
-    if (quoted) {
-      if (char === QUOTE && line[i + 1] === QUOTE) {
-        field += QUOTE;
-        i++;
-      } else if (char === QUOTE) {
-        quoted = false;
-      } else {
-        field += char;
-      }
-    } else if (char === QUOTE) {
-      quoted = true;
-    } else if (char === SEPARATOR) {
-      fields.push(field);
-      field = '';
-    } else {
-      field += char;
-    }
-  }
-  if (quoted) throw new UnreadableFileError('a quoted field is not closed');
-  fields.push(field);
-  return fields;
-}
 
 function columnIndexes(header: string[]): Record<Column, number> {
   const names = header.map((name) => name.trim());
@@ -106,11 +75,11 @@ function merchantLocation(row: Row): string | null {
 }
 
 /** `5.00 USD` for a purchase in another currency than the card's; null otherwise. */
-function foreignAmount(row: Row, currency: string, where: string): string | null {
+function foreignAmount(row: Row, currency: string, rowLabel: string): string | null {
   if (!row.originalCurrency) return null;
-  const original = readCurrency(row.originalCurrency, `${where} OriginalCurrency`);
+  const original = readCurrency(row.originalCurrency, `${rowLabel} OriginalCurrency`);
   if (original === currency) return null;
-  const minor = readAmountMinor(row.originalAmount, original, `${where} OriginalAmount`);
+  const minor = readAmountMinor(row.originalAmount, original, `${rowLabel} OriginalAmount`);
   const digits = fractionDigits(original);
   return `${(Math.abs(minor) / 10 ** digits).toFixed(digits)} ${original}`;
 }
@@ -119,28 +88,28 @@ function foreignAmount(row: Row, currency: string, where: string): string | null
  * `Details`, then the merchant's place and country, then a foreign purchase's original amount
  * (`RAILWAY · Flagstaff, USA · 5.00 USD`). Falls back to `MerchantName`, so it is never empty.
  */
-function rawDescription(row: Row, currency: string, where: string): string {
+function rawDescription(row: Row, currency: string, rowLabel: string): string {
   const parts = [
     textOrNull(row.details) ?? row.merchantName,
     merchantLocation(row),
-    foreignAmount(row, currency, where),
+    foreignAmount(row, currency, rowLabel),
   ];
   return parts.filter((part): part is string => !!part).join(DESCRIPTION_SEPARATOR);
 }
 
 function readRow(row: Row): ParsedEntry {
   const reference = row.reference;
-  const where = reference ? `Row ${reference}:` : 'A row:';
-  const currency = readCurrency(row.currency, `${where} Currency`);
-  const amountMinor = -readAmountMinor(row.amount, currency, `${where} Amount`);
+  const rowLabel = reference ? `Row ${reference}:` : 'A row:';
+  const currency = readCurrency(row.currency, `${rowLabel} Currency`);
+  const amountMinor = -readAmountMinor(row.amount, currency, `${rowLabel} Amount`);
   return {
-    bookingDate: readTimestampDate(row.date, `${where} Date`),
-    valueDate: row.valueDate ? readTimestampDate(row.valueDate, `${where} ValutaDate`) : null,
+    bookingDate: readTimestampDate(row.date, `${rowLabel} Date`),
+    valueDate: row.valueDate ? readTimestampDate(row.valueDate, `${rowLabel} ValutaDate`) : null,
     // `-0` would be a distinct value in comparisons; a zero amount is plain 0.
     amountMinor: amountMinor === 0 ? 0 : amountMinor,
     currency,
     bankReference: textOrNull(reference),
-    rawDescription: rawDescription(row, currency, where),
+    rawDescription: rawDescription(row, currency, rowLabel),
     counterpartyName: textOrNull(row.merchantName),
     counterpartyIban: null,
     paymentReference: null,
@@ -153,18 +122,24 @@ function readRows(text: string): Row[] {
   const lines = text.split(/\r?\n/).filter((line) => line.trim() !== '');
   const [header, ...body] = lines;
   if (header === undefined) throw new UnreadableFileError('it is empty');
-  const col = columnIndexes(splitLine(header));
+  const indexes = columnIndexes(splitLine(header, SEPARATOR));
   return body.map((line) => {
-    const fields = splitLine(line);
-    const entries = Object.entries(col).map(([key, index]) => [key, (fields[index] ?? '').trim()]);
+    const fields = splitLine(line, SEPARATOR);
+    const entries = Object.entries(indexes).map(([key, index]) => [
+      key,
+      (fields[index] ?? '').trim(),
+    ]);
     return Object.fromEntries(entries) as Row;
   });
 }
 
-/** The card's currency: every row's, booked or not. */
-function statementCurrency(rows: Row[]): string {
-  const currencies = new Set(rows.map((row) => readCurrency(row.currency, 'Currency')));
-  if (currencies.size === 0) throw new UnreadableFileError('it has no rows');
+/**
+ * The card's currency: that of every booked row. Rows that are not booked are left out of the
+ * Import, so their currency doesn't count.
+ */
+function statementCurrency(booked: Row[]): string {
+  const currencies = new Set(booked.map((row) => readCurrency(row.currency, 'Currency')));
+  if (currencies.size === 0) throw new UnreadableFileError('it has no booked rows');
   if (currencies.size > 1) {
     throw new UnreadableFileError(
       `its rows are in several currencies (${[...currencies].join(', ')})`,
@@ -173,10 +148,8 @@ function statementCurrency(rows: Row[]): string {
   return [...currencies][0]!;
 }
 
-interface Period {
-  from: string | null;
-  to: string | null;
-}
+/** A statement period, as `ParsedStatement` holds it. */
+type Period = Pick<ParsedStatement, 'from' | 'to'>;
 
 /**
  * The bill's period as its file name gives it (`Last_Bill-2025-10-24-to-2025-11-23.csv`, maybe
@@ -216,9 +189,10 @@ function statementPeriod(fileName: string, entries: ParsedEntry[]): Period {
 
 function parseVisecaCsv(content: Uint8Array, { fileName }: ParseContext): ParsedStatement {
   const rows = readRows(decodeUtf8(content));
-  const currency = statementCurrency(rows);
-  const entries = rows
-    .filter((row) => row.state === BOOKED)
+  if (rows.length === 0) throw new UnreadableFileError('it has no rows');
+  const booked = rows.filter((row) => row.state === BOOKED);
+  const currency = statementCurrency(booked);
+  const entries = booked
     .map(readRow)
     // Oldest first; rows of the same day keep the file's order (the sort is stable).
     .toSorted((a, b) => a.bookingDate.localeCompare(b.bookingDate));

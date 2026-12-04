@@ -11,7 +11,13 @@ import {
 } from '../accounts';
 import { createBank } from '../banks';
 import { recordBalanceSnapshot } from '../balance-snapshots';
-import { commitImport, previewImport, undoImport, type Import } from '../imports';
+import {
+  commitImport,
+  previewImport,
+  undoImport,
+  type Import,
+  type UploadedFile,
+} from '../imports';
 import { createManualTransaction, updateManualTransaction } from '../transactions/manual';
 import { checkCompleteness } from '.';
 
@@ -21,14 +27,11 @@ const FIXTURES = path.join(import.meta.dirname, '../../../../test/fixtures/impor
 const BCGE_OCTOBER = 'bcge/bcge-chf-2025-10.xml';
 const BCGE_NOVEMBER = 'bcge/bcge-chf-2025-11.xml';
 
-function fixture(name: string): { fileName: string; content: Uint8Array } {
+function fixture(name: string): UploadedFile {
   return { fileName: path.basename(name), content: readFileSync(path.join(FIXTURES, name)) };
 }
 
-async function importFile(
-  account: Account,
-  file: { fileName: string; content: Uint8Array },
-): Promise<Import> {
+async function importFile(account: Account, file: UploadedFile): Promise<Import> {
   const preview = await previewImport(t.ctx, { accountId: account.id, ...file });
   return commitImport(t.ctx, { previewId: preview.id });
 }
@@ -47,7 +50,7 @@ function camtFile(
   account: Account,
   bookings: Booking[],
   period?: { from: string; to: string },
-): { fileName: string; content: Uint8Array } {
+): UploadedFile {
   const frToDt = period
     ? `<FrToDt><FrDtTm>${period.from}T00:00:00</FrDtTm><ToDtTm>${period.to}T23:59:59</ToDtTm></FrToDt>`
     : '';
@@ -474,11 +477,7 @@ describe('mismatch', () => {
 
 /** A CAMT file for `account` covering `from` to `to`, with one entry booked on `from`. */
 /** A CHF CAMT.053 statement for `account` with no entries, opening and closing at zero. */
-function emptyStatement(
-  account: Account,
-  from: string,
-  to: string,
-): { fileName: string; content: Uint8Array } {
+function emptyStatement(account: Account, from: string, to: string): UploadedFile {
   const balance = (code: string, date: string): string =>
     `<Bal><Tp><CdOrPrtry><Cd>${code}</Cd></CdOrPrtry></Tp><Amt Ccy="CHF">0.00</Amt>` +
     `<CdtDbtInd>CRDT</CdtDbtInd><Dt><Dt>${date}</Dt></Dt></Bal>`;
@@ -507,11 +506,7 @@ function accountInputOf(account: Account): AccountInput {
   };
 }
 
-function periodFile(
-  account: Account,
-  from: string,
-  to: string,
-): { fileName: string; content: Uint8Array } {
+function periodFile(account: Account, from: string, to: string): UploadedFile {
   return camtFile(account, [{ date: from, amount: '1.00' }], { from, to });
 }
 

@@ -1,4 +1,4 @@
-import { decodeUtf8 } from './text';
+import { decodeUtf8, splitLine } from './text';
 import {
   UnreadableFileError,
   type ImportParser,
@@ -17,7 +17,6 @@ import { normalizeIban, readCurrency, readDecimalMinor, readIsoDate, textOrNull 
  */
 
 const SEPARATOR = ';';
-const QUOTE = '"';
 
 const META = {
   iban: ['IBAN'],
@@ -58,42 +57,12 @@ const IBAN_SHAPE = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/;
 
 type Column = keyof typeof COLUMNS;
 
-/** Splits one CSV line on `;`, honouring double quotes (`""` is a literal quote). */
-function splitLine(line: string): string[] {
-  const fields: string[] = [];
-  let field = '';
-  let quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i]!;
-    if (quoted) {
-      if (char === QUOTE && line[i + 1] === QUOTE) {
-        field += QUOTE;
-        i++;
-      } else if (char === QUOTE) {
-        quoted = false;
-      } else {
-        field += char;
-      }
-    } else if (char === QUOTE) {
-      quoted = true;
-    } else if (char === SEPARATOR) {
-      fields.push(field);
-      field = '';
-    } else {
-      field += char;
-    }
-  }
-  if (quoted) throw new UnreadableFileError('a quoted field is not closed');
-  fields.push(field);
-  return fields;
-}
-
 function readMetadata(lines: string[]): { meta: Map<string, string>; headerIndex: number } {
   const meta = new Map<string, string>();
   const headerIndex = lines.findIndex((line) => line.startsWith('Date de transaction;'));
   if (headerIndex < 0) throw new UnreadableFileError('the transaction table header is missing');
   for (const line of lines.slice(0, headerIndex)) {
-    const [key = '', value = ''] = splitLine(line);
+    const [key = '', value = ''] = splitLine(line, SEPARATOR);
     if (key.endsWith(':')) meta.set(key.slice(0, -1).trim(), value.trim());
   }
   return { meta, headerIndex };
@@ -185,12 +154,12 @@ export function parseUbsCsv(content: Uint8Array): ParsedStatement {
   const lines = decodeUtf8(content).split(/\r?\n/);
   const { meta, headerIndex } = readMetadata(lines);
   const currency = readCurrency(requireMeta(meta, META.currency), 'Currency');
-  const col = columnIndexes(splitLine(lines[headerIndex]!));
+  const col = columnIndexes(splitLine(lines[headerIndex]!, SEPARATOR));
 
   const newestFirst = lines
     .slice(headerIndex + 1)
     .filter((line) => line.trim() !== '')
-    .map((line) => readRow(splitLine(line), col, currency))
+    .map((line) => readRow(splitLine(line, SEPARATOR), col, currency))
     .filter((entry): entry is ParsedEntry => entry !== null);
 
   return {

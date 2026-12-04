@@ -174,6 +174,7 @@ check(!/<\/NAME>/.test(ca1.text) && /<\/NAME>/.test(caC.text), 'ofx: unclosed le
 check(JSON.stringify(caC.trns) === JSON.stringify(ca1.trns) && caC.close === ca1.close, 'ofx closed-tags: same content as the Oct file');
 
 // ---------- Viseca CSV ----------
+const VISECA_COLUMN_COUNT = 15;
 const mils = (s) => {
   const m = /^(-?)(\d+)\.(\d{3})$/.exec(s);
   if (!m) throw new Error(`bad Viseca amount: ${s}`);
@@ -195,9 +196,10 @@ function viseca(file) {
 const vis1 = viseca('viseca/Last_Bill-2025-10-24-to-2025-11-23.csv');
 const vis2 = viseca('viseca/Bill-2025-11-10-to-2025-12-09.csv');
 const vis3 = viseca('viseca/Last_Bill-2025-11-24-to-2025-12-23.csv');
-for (const f of [vis1, vis2, vis3]) {
-  check(f.head.length === 15 && f.head[14] === 'Exchange Rate', 'viseca: 15 header columns');
-  check(f.rows.every((r) => r.cols === 15 && r.amountMils % 10 === 0), 'viseca: 15 fields per row, 3-decimal amounts ending in 0');
+const vis4 = viseca('viseca/Last_Bill-2025-12-24-to-2026-01-23.csv');
+for (const f of [vis1, vis2, vis3, vis4]) {
+  check(f.head.length === VISECA_COLUMN_COUNT && f.head[VISECA_COLUMN_COUNT - 1] === 'Exchange Rate', `viseca: ${VISECA_COLUMN_COUNT} header columns`);
+  check(f.rows.every((r) => r.cols === VISECA_COLUMN_COUNT && r.amountMils % 10 === 0), `viseca: ${VISECA_COLUMN_COUNT} fields per row, 3-decimal amounts ending in 0`);
   check(f.rows.every((r) => /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(r.date)), 'viseca: Date is a timestamp');
   check(f.text.endsWith('\n\n') && !f.text.includes('\r'), 'viseca: LF, trailing empty line');
 }
@@ -211,6 +213,11 @@ for (const r of vis3.booked) {
   const a = vis2.booked.find((o) => o.ref === r.ref);
   check(a && a.amount === r.amount && a.date === r.date, `viseca next bill: ${r.ref} matches the overlapping bill`);
 }
+// The late-row bill follows the next bill but has one row dated before its file name's start.
+const vis4Outside = vis4.booked.filter((r) => r.date < '2025-12-24' || r.date >= '2026-01-24').map((r) => r.ref).join(',');
+check(vis4Outside === 'TRX2025122900000100012' && vis4.booked.some((r) => r.date.startsWith('2025-12-22')), `viseca late-row bill: only …12 (2025-12-22) outside 2025-12-24 – 2026-01-23 (${vis4Outside})`);
+const vis4Sum = vis4.booked.reduce((a, r) => a + r.amount, 0);
+check(vis4.booked.length === 3 && vis4Sum === 2975 && -12095 + vis4Sum === -9120, `viseca late-row bill: 3 booked, sum +29.75, balance after -91.20 (${vis4Sum})`);
 check(vis1.text.includes('Zürich'), 'viseca: UTF-8 Zürich');
 const vis1Sum = vis1.booked.reduce((a, r) => a + r.amount, 0);
 check(vis1.booked.length === 7 && vis1.rows.length === 8 && vis1Sum === 35345, `viseca bill 1: 7 booked of 8, sum +353.45 (${vis1Sum})`);

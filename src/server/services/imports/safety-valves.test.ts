@@ -17,6 +17,7 @@ import {
   previewImport,
   undoImport,
   type Import,
+  type UploadedFile,
 } from '.';
 
 const t = setupTestDatabase();
@@ -29,12 +30,12 @@ const TELECOM_REFERENCE = '9930288TI0000107';
 /** A reference no fixture uses: the same Télécom row, as a later export might renumber it. */
 const RENUMBERED_REFERENCE = '9930288TI0000999';
 
-function fixture(name: string): { fileName: string; content: Uint8Array } {
+function fixture(name: string): UploadedFile {
   return { fileName: path.basename(name), content: readFileSync(path.join(FIXTURES, name)) };
 }
 
 /** The October file again, with the Télécom row under another bank reference. */
-function octoberWithRenumberedTelecom(): { fileName: string; content: Uint8Array } {
+function octoberWithRenumberedTelecom(): UploadedFile {
   const text = readFileSync(path.join(FIXTURES, UBS_OCTOBER), 'utf8');
   if (!text.includes(TELECOM_REFERENCE)) throw new Error('Fixture changed: Télécom row not found');
   return {

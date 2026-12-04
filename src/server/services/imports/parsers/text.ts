@@ -2,6 +2,41 @@ import { UnreadableFileError } from './types';
 
 /** Text decoding shared by the parsers. */
 
+const QUOTE = '"';
+
+/**
+ * Splits one CSV line on `separator`, honouring double quotes (`""` is a literal quote).
+ * Throws `UnreadableFileError` when a quoted field is not closed.
+ */
+export function splitLine(line: string, separator: string): string[] {
+  const fields: string[] = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i]!;
+    if (quoted) {
+      if (char === QUOTE && line[i + 1] === QUOTE) {
+        field += QUOTE;
+        i++;
+      } else if (char === QUOTE) {
+        quoted = false;
+      } else {
+        field += char;
+      }
+    } else if (char === QUOTE) {
+      quoted = true;
+    } else if (char === separator) {
+      fields.push(field);
+      field = '';
+    } else {
+      field += char;
+    }
+  }
+  if (quoted) throw new UnreadableFileError('a quoted field is not closed');
+  fields.push(field);
+  return fields;
+}
+
 /** UTF-8 text (a BOM is dropped). Throws `UnreadableFileError` on invalid bytes. */
 export function decodeUtf8(content: Uint8Array): string {
   try {

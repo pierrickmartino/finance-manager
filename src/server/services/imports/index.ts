@@ -21,6 +21,7 @@ import {
   type NearDuplicateDecisions,
   type PreviewBody,
   type PreviewEntry,
+  type UploadedFile,
 } from './pipeline';
 import {
   findImport,
@@ -36,6 +37,7 @@ export type {
   NearDuplicateDecision,
   NearDuplicateDecisions,
   PreviewEntry,
+  UploadedFile,
 } from './pipeline';
 export type { BalanceCheck, Reconciliation, RunningBalanceBreak } from './reconcile';
 export type { Import } from './model';
@@ -55,10 +57,8 @@ export interface ImportPreview extends PreviewBody {
   fileName: string;
 }
 
-export interface PreviewImportInput {
+export interface PreviewImportInput extends UploadedFile {
   accountId: string;
-  fileName: string;
-  content: Uint8Array;
 }
 
 export interface CommitImportInput {

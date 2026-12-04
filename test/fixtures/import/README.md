@@ -53,6 +53,7 @@ The OFX file has no IBAN. It identifies the account by `BANKID 18206`, `BRANCHID
 | Viseca period from the file name, BOM | `Last_Bill-2025-10-24-to-2025-11-23.csv` |
 | Back-to-back Viseca bills (no Gap) | `Last_Bill-2025-10-24-to-2025-11-23.csv` then `Last_Bill-2025-11-24-to-2025-12-23.csv` |
 | Viseca period from row dates (renamed file) | `Last_Bill-2025-10-24-to-2025-11-23.csv` uploaded under another name |
+| Viseca row dated outside the file name's dates (period widened) | `Last_Bill-2025-12-24-to-2026-01-23.csv`, `TRX2025122900000100012` (2025-12-22) |
 
 Transfer notes:
 - Each side names the other Account's IBAN, except Crédit Agricole. UBS gives it in `Description3`. CAMT gives it in `RltdPties/CdtrAcct` (debits) or `DbtrAcct` (credits).
@@ -295,6 +296,20 @@ No BOM. Starts the day after the first bill ends. Its rows are three of the over
 | 2025-11-27 | 2025-11-28 | -74.25 | TRX2025112800000100009 | Coop Exemple, Zürich, CHE |
 | 2025-11-28 | 2025-11-24 | +896.55 | TRX2025112900000100010 | **Bill payment** of the first bill |
 | 2025-12-04 | 2025-12-05 | -46.70 | TRX2025120500000100011 | **Foreign**, 49.900 EUR, Annecy, FRA, partner card |
+
+### `Last_Bill-2025-12-24-to-2026-01-23.csv` (late-booked row)
+
+No BOM. Follows the next bill back to back, but one row is dated 2025-12-22, before the name's 2025-12-24: it was booked too late for the previous bill. The Import's period widens to 2025-12-22 – 2026-01-23.
+
+| Booked rows | Sum (signs flipped) | Balance after the next bill |
+|---|---|---|
+| 3 | +29.75 | **-91.20** |
+
+| Date | ValutaDate | Amount | TransactionId | Note |
+|---|---|---|---|---|
+| 2025-12-22 | 2025-12-29 | -32.80 | TRX2025122900000100012 | **Dated before the bill's start**, Pharmacie Exemple, Genève, CHE |
+| 2025-12-28 | 2025-12-24 | +120.95 | TRX2025122900000100014 | **Bill payment** of the next bill |
+| 2026-01-02 | 2026-01-03 | -58.40 | TRX2026010300000100013 | Migros Exemple, Zürich, CHE |
 
 ## `.gitattributes`
 

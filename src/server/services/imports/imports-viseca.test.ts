@@ -2,11 +2,17 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
-import { createAccount, getAccount, type Account, type AccountInput } from '../accounts';
+import {
+  createAccount,
+  getAccount,
+  updateAccount,
+  type Account,
+  type AccountInput,
+} from '../accounts';
 import { createBank } from '../banks';
 import { checkCompleteness } from '../completeness';
 import { createManualTransaction } from '../transactions/manual';
-import { commitImport, previewImport, type Import, type ImportPreview } from '.';
+import { commitImport, previewImport, type Import, type ImportPreview, type UploadedFile } from '.';
 
 const t = setupTestDatabase();
 
@@ -14,8 +20,9 @@ const FIXTURES = path.join(import.meta.dirname, '../../../../test/fixtures/impor
 const FIRST_BILL = 'viseca/Last_Bill-2025-10-24-to-2025-11-23.csv';
 const NEXT_BILL = 'viseca/Last_Bill-2025-11-24-to-2025-12-23.csv';
 const OVERLAPPING_BILL = 'viseca/Bill-2025-11-10-to-2025-12-09.csv';
+const LATE_ROW_BILL = 'viseca/Last_Bill-2025-12-24-to-2026-01-23.csv';
 
-function fixture(name: string): { fileName: string; content: Uint8Array } {
+function fixture(name: string): UploadedFile {
   return { fileName: path.basename(name), content: readFileSync(path.join(FIXTURES, name)) };
 }
 
@@ -112,6 +119,21 @@ describe('what a Viseca bill holds and leaves out', () => {
     expect(preview.entries.map((e) => e.bankReference)).not.toContain('TRX2025112300000100007');
   });
 
+  it('ignores the currency of a row that is not BOOKED', async () => {
+    const account = await visecaAccount();
+
+    const preview = await previewImport(t.ctx, {
+      accountId: account.id,
+      ...visecaFile(
+        'TRX1,4123,2025-11-02 10:00:00,2025-11-03 00:00:00,15.000,CHF,15.000,CHF,Shop,,,BOOKED,SHOP,merchant,1.000000',
+        'TRX2,4123,2025-11-04 10:00:00,,20.000,EUR,20.000,EUR,Shop,,,PENDING,SHOP,merchant,1.000000',
+      ),
+    });
+
+    expect(preview.statement.currency).toBe('CHF');
+    expect(preview.entries.map((e) => [e.bankReference, e.amountMinor])).toEqual([['TRX1', -1500]]);
+  });
+
   it('accepts a bill without IBAN or balances', async () => {
     const account = await visecaAccount();
 
@@ -168,6 +190,21 @@ describe("a Viseca bill's statement period", () => {
 
     expect([before.statement.from, before.statement.to]).toEqual(['2025-11-22', '2025-12-23']);
     expect([after.statement.from, after.statement.to]).toEqual(['2025-11-24', '2025-12-26']);
+  });
+
+  it('starts at a late-booked row dated before the bill and imports it', async () => {
+    const account = await visecaAccount();
+    await importFixture(account, FIRST_BILL);
+    await importFixture(account, NEXT_BILL);
+
+    const imported = await importFixture(account, LATE_ROW_BILL);
+
+    // TRX2025122900000100012 is dated 2025-12-22, two days before the name's 2025-12-24.
+    expect(imported).toMatchObject({
+      addedCount: 3,
+      statementFrom: '2025-12-22',
+      statementTo: '2026-01-23',
+    });
   });
 
   it('spans the first and last row dates when the file was renamed, and imports normally', async () => {
@@ -267,6 +304,25 @@ describe("a Viseca card's balance", () => {
   });
 });
 
+describe('a Viseca card with Transactions', () => {
+  it("can't change its Import format any more", async () => {
+    const account = await visecaAccount();
+    await importFixture(account, FIRST_BILL);
+    const { bankId, name, currency, iban, kind, openingBalanceMinor, openingDate } =
+      await getAccount(t.ctx, account.id);
+    const current = { bankId, name, currency, iban, kind, openingBalanceMinor, openingDate };
+
+    await expect(
+      updateAccount(t.ctx, account.id, { ...current, importFormat: 'ubs_csv' }),
+    ).rejects.toThrow(
+      "The Import format and Currency can't change once the Account has Transactions",
+    );
+    await expect(
+      updateAccount(t.ctx, account.id, { ...current, importFormat: 'viseca_csv', name: 'Visa' }),
+    ).resolves.toMatchObject({ name: 'Visa', importFormat: 'viseca_csv' });
+  });
+});
+
 describe('the bill payment', () => {
   it('is suggested as a Transfer candidate with the matching debit on a current Account', async () => {
     const bank = await createBank(t.ctx, { name: 'Banque Exemple' });
@@ -301,7 +357,7 @@ const HEADER =
   'TransactionId,CardId,Date,ValutaDate,Amount,Currency,OriginalAmount,OriginalCurrency,MerchantName,MerchantPlace,MerchantCountry,StateType,Details,Type,Exchange Rate';
 
 /** A Viseca file with the real header (and a BOM) around the given rows. */
-function visecaFile(...rows: string[]): { fileName: string; content: Uint8Array } {
+function visecaFile(...rows: string[]): UploadedFile {
   const text = `\uFEFF${[HEADER, ...rows, ''].join('\r\n')}`;
   return { fileName: 'made-up.csv', content: new TextEncoder().encode(text) };
 }

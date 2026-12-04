@@ -5,7 +5,14 @@ import { setupTestDatabase } from '@test/support/db';
 import { createAccount, getAccount, type Account, type AccountInput } from '../accounts';
 import { createBank } from '../banks';
 import { createManualTransaction } from '../transactions/manual';
-import { commitImport, listImportTransactions, previewImport, undoImport, type Import } from '.';
+import {
+  commitImport,
+  listImportTransactions,
+  previewImport,
+  undoImport,
+  type Import,
+  type UploadedFile,
+} from '.';
 
 const t = setupTestDatabase();
 
@@ -15,7 +22,7 @@ const CA_OCTOBER = 'credit-agricole/ca-eur-2025-10.ofx';
 const CA_OVERLAP = 'credit-agricole/ca-eur-2025-10-15_2025-11-14-overlap.ofx';
 const CA_CLOSED_TAGS = 'credit-agricole/ca-eur-2025-10-closed-tags.ofx';
 
-function fixture(name: string): { fileName: string; content: Uint8Array } {
+function fixture(name: string): UploadedFile {
   return { fileName: path.basename(name), content: readFileSync(path.join(FIXTURES, name)) };
 }
 
@@ -129,7 +136,7 @@ describe('rejected OFX uploads', () => {
   });
 
   /** The October fixture with its BANKACCTFROM block replaced (the block is plain ASCII). */
-  function withBankAccount(block: string): { fileName: string; content: Uint8Array } {
+  function withBankAccount(block: string): UploadedFile {
     const { fileName, content } = fixture(CA_OCTOBER);
     const text = Buffer.from(content).toString('latin1');
     const replaced = text.replace(/<BANKACCTFROM>[\s\S]*?<\/BANKACCTFROM>/, block);
@@ -220,7 +227,7 @@ describe('rejected OFX uploads', () => {
 
 describe('damaged OFX files', () => {
   /** A minimal OFX statement around the given STMTTRN body. */
-  function ofx(transaction: string): { fileName: string; content: Uint8Array } {
+  function ofx(transaction: string): UploadedFile {
     const text = [
       'OFXHEADER:100',
       'DATA:OFXSGML',
