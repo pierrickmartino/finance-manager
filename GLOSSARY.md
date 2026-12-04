@@ -15,7 +15,7 @@ A single ledger at a Bank, with one fixed Currency, an IBAN and a kind (current,
 _Avoid_: Wallet, pocket, own account
 
 **Ledger**:
-An Account's Transactions over one Period chosen by preset, oldest first, each with its whole signed amount and the balance after it, between the opening balance on top and the closing balance at the bottom, Transfer sides, Split and Unclassified Transactions included. Its balance is the app's own, never re-anchored on a Statement balance: each Statement balance stands at its date, flagged where it disagrees, and each Gap at its days. Amounts are in the Account's Currency. It has no filters of its own. An Account with no Transactions has its Balance snapshots instead, each with the change since the one before. It leads its Account's page.
+An Account's Transactions over one Period chosen by preset, oldest first, each with its whole signed amount and the balance after it, between the opening balance on top and the closing balance at the bottom, Transfer sides, Split and Unclassified Transactions included. Its balance is the app's own, never re-anchored on a Statement balance: each Statement balance stands at its date, flagged where it disagrees, and each Gap at its days. It reads by month, each with its money in, money out and closing balance. Amounts are in the Account's Currency. It has its own Period, but no Comparison period and no filters. An Account with no Transactions has its Balance snapshots instead, each with the change since the one before. It leads its Account's page.
 _Avoid_: Statement, account statement, register
 
 **Currency**:
@@ -204,7 +204,7 @@ A page of its own, beside Analytics, read over one Period chosen by preset: ever
 _Avoid_: Category breakdown, category report
 
 **Period**:
-The stretch of days Analytics, Categories per interval, or one of Analytics' Cards, is read over: from a start date, never before the first Transaction, to today. It is split into months, quarters or years by its length, except on the Income vs. expense Card, which is always split into days; its first Interval starts at the start date and its last is shown "to date", both set apart from complete ones. The spending insight always speaks of the last complete month, whatever the Period.
+The stretch of days Analytics, Categories per interval, a Ledger, or one of Analytics' Cards, is read over: from a start date, never before the first Transaction (for a Ledger, its Account's first Transaction or Balance snapshot), to today. It is split into months, quarters or years by its length, except on the Income vs. expense Card, which is always split into days, and in a Ledger, always into months; its first Interval starts at the start date and its last is shown "to date", both set apart from complete ones. The spending insight always speaks of the last complete month, whatever the Period.
 _Avoid_: Span, date range, period window, period view, lookback
 
 **Interval**:
