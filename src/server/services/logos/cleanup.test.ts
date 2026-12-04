@@ -25,14 +25,10 @@ function fakeSites() {
   return { fetcher, requests };
 }
 
-/**
- * Whether a logo for `host` is stored: a stored, fresh logo is served without a fetch, so asking
- * for it again tells. (Asking stores it, so check each host once per test.)
- */
-async function isStored(sites: ReturnType<typeof fakeSites>, host: string): Promise<boolean> {
-  const before = sites.requests.length;
-  await getLogo(t.ctx, sites.fetcher, host, NOW);
-  return sites.requests.length === before;
+/** Whether a logo (or a remembered failure) is stored for `host`. */
+async function isStored(host: string): Promise<boolean> {
+  const result = await t.ctx.db.query(`SELECT 1 FROM logo WHERE host = $1`, [host]);
+  return result.rows.length > 0;
 }
 
 async function payeeWithLogo(sites: ReturnType<typeof fakeSites>, name: string, website: string) {
@@ -49,7 +45,7 @@ describe('logos nothing uses any more', () => {
 
     await updatePayeeWebsite(t.ctx, payee.id, { website: 'netflix.ch' });
 
-    expect(await isStored(sites, 'netflix.com')).toBe(false);
+    expect(await isStored('netflix.com')).toBe(false);
   });
 
   it("are forgotten when a Payee's website is cleared", async () => {
@@ -58,7 +54,7 @@ describe('logos nothing uses any more', () => {
 
     await updatePayeeWebsite(t.ctx, payee.id, { website: '' });
 
-    expect(await isStored(sites, 'netflix.com')).toBe(false);
+    expect(await isStored('netflix.com')).toBe(false);
   });
 
   it('are kept while a Bank still has that website', async () => {
@@ -68,7 +64,7 @@ describe('logos nothing uses any more', () => {
 
     await updatePayeeWebsite(t.ctx, payee.id, { website: null });
 
-    expect(await isStored(sites, 'ubs.com')).toBe(true);
+    expect(await isStored('ubs.com')).toBe(true);
   });
 
   it("are forgotten when a Bank's website changes", async () => {
@@ -78,7 +74,7 @@ describe('logos nothing uses any more', () => {
 
     await updateBankWebsite(t.ctx, bank.id, { website: 'ubs.com' });
 
-    expect(await isStored(sites, 'credit-suisse.com')).toBe(false);
+    expect(await isStored('credit-suisse.com')).toBe(false);
   });
 
   it('are kept while another Payee still has that website', async () => {
@@ -88,7 +84,7 @@ describe('logos nothing uses any more', () => {
 
     await updateBankWebsite(t.ctx, bank.id, { website: null });
 
-    expect(await isStored(sites, 'ubs.com')).toBe(true);
+    expect(await isStored('ubs.com')).toBe(true);
   });
 
   it('are forgotten when a Payee is merged into one with another website', async () => {
@@ -98,8 +94,8 @@ describe('logos nothing uses any more', () => {
 
     await mergePayees(t.ctx, source.id, target.id);
 
-    expect(await isStored(sites, 'netflix.ch')).toBe(false);
-    expect(await isStored(sites, 'netflix.com')).toBe(true);
+    expect(await isStored('netflix.ch')).toBe(false);
+    expect(await isStored('netflix.com')).toBe(true);
   });
 
   it('are kept when a Payee is merged into one that takes its website', async () => {
@@ -109,7 +105,7 @@ describe('logos nothing uses any more', () => {
 
     await mergePayees(t.ctx, source.id, target.id);
 
-    expect(await isStored(sites, 'netflix.com')).toBe(true);
+    expect(await isStored('netflix.com')).toBe(true);
   });
 
   it('are forgotten when a Payee is deleted', async () => {
@@ -118,7 +114,7 @@ describe('logos nothing uses any more', () => {
 
     await deletePayee(t.ctx, payee.id);
 
-    expect(await isStored(sites, 'netflix.com')).toBe(false);
+    expect(await isStored('netflix.com')).toBe(false);
   });
 
   it('are kept when a deleted Payee shared its website with another', async () => {
@@ -128,6 +124,6 @@ describe('logos nothing uses any more', () => {
 
     await deletePayee(t.ctx, payee.id);
 
-    expect(await isStored(sites, 'netflix.com')).toBe(true);
+    expect(await isStored('netflix.com')).toBe(true);
   });
 });

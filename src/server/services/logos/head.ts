@@ -44,6 +44,14 @@ function attributesOf(tag: string): Map<string, string> {
   return attributes;
 }
 
+const BASE_TAG = /<base\b([^>]*)>/i;
+
+/** The address the page's relative links are resolved against, as written; null with none. */
+export function declaredBase(html: string): string | null {
+  const match = BASE_TAG.exec(html);
+  return match ? attributesOf(match[1]!).get('href')?.trim() || null : null;
+}
+
 /** The icons `html` declares, in the order they appear. */
 export function declaredIcons(html: string): DeclaredIcon[] {
   const icons: DeclaredIcon[] = [];

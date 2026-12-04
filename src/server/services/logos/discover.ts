@@ -1,4 +1,4 @@
-import { type DeclaredIcon, declaredIcons } from './head';
+import { type DeclaredIcon, declaredBase, declaredIcons } from './head';
 import type { LogoImage } from './logos';
 import { ICON_CONTENT_TYPES, type SiteFetcher, type SiteFetchFailure } from './site';
 
@@ -63,11 +63,13 @@ async function homepageIconUrls(
   if (!page.ok) logFailure(host, url, page);
   if (!page.ok || !HTML_CONTENT_TYPES.has(page.contentType)) return [];
   const icons = declaredIcons(page.body);
+  const written = declaredBase(page.body);
+  const base = (written && webUrl(written, page.url)) ?? page.url;
   return [
     ...bySize(icons.filter((icon) => icon.rel === 'apple-touch-icon')),
     ...bySize(icons.filter((icon) => icon.rel === 'icon')),
   ]
-    .flatMap((icon) => webUrl(icon.href, page.url) ?? [])
+    .flatMap((icon) => webUrl(icon.href, base) ?? [])
     .slice(0, MAX_DECLARED_ICONS_TRIED);
 }
 
