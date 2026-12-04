@@ -11,7 +11,7 @@ The institution holding one or more Accounts (BCGE, UBS, Cler, Crédit Agricole)
 _Avoid_: Provider, institution
 
 **Account**:
-A single ledger at a Bank, with one fixed Currency, an IBAN and a kind (current, savings, 3a, loan). Every Account tracked in the app is the household's own, whoever its holder is; money to or from an untracked account is income or expense.
+A single ledger at a Bank, with one fixed Currency, an IBAN and a kind (current, savings, 3a, loan, credit card). Every Account tracked in the app is the household's own, whoever its holder is; money to or from an untracked account is income or expense.
 _Avoid_: Wallet, pocket, own account
 
 **Currency**:

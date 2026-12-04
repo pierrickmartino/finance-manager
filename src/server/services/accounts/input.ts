@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const ACCOUNT_KINDS = ['current', 'savings', '3a', 'loan'] as const;
+export const ACCOUNT_KINDS = ['current', 'savings', '3a', 'loan', 'credit_card'] as const;
 export type AccountKind = (typeof ACCOUNT_KINDS)[number];
 
 export function isAccountKind(value: unknown): value is AccountKind {
@@ -27,6 +27,7 @@ export const ACCOUNT_KIND_LABELS: Record<AccountKind, string> = {
   savings: 'Savings',
   '3a': '3a',
   loan: 'Loan',
+  credit_card: 'Credit card',
 };
 
 export const IMPORT_FORMAT_LABELS: Record<ImportFormat, string> = {

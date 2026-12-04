@@ -226,6 +226,34 @@ describe('Net worth trend valuation (ADR-0014)', () => {
     expect(monthEnds(trend)).toEqual([-500_000, -480_000, -480_000, -480_000, -450_000, -450_000]);
   });
 
+  it("counts a credit card's negative balance against Net worth, as a loan's", async () => {
+    fixToday('2025-02-28');
+    const bank = await createBank(t.ctx, { name: 'Viseca' });
+    const base = {
+      bankId: bank.id,
+      importFormat: null,
+      currency: 'CHF',
+      openingDate: '2025-01-01',
+    };
+    await createAccount(t.ctx, {
+      ...base,
+      kind: 'current',
+      name: 'Francs',
+      openingBalanceMinor: 100_000,
+    });
+    const card = await createAccount(t.ctx, {
+      ...base,
+      kind: 'credit_card',
+      name: 'Viseca card',
+      openingBalanceMinor: 0,
+    });
+    await seedTransactions(t.ctx.db, card, [{ bookingDate: '2025-02-10', amountMinor: -30_000 }]);
+
+    const trend = await trendFrom('2025-01-01');
+
+    expect(monthEnds(trend)).toEqual([100_000, 70_000]);
+  });
+
   it('revalues a EUR Account at each point, so a point moves when only the rate changes', async () => {
     fixToday('2025-03-31');
     const bank = await createBank(t.ctx, { name: 'BCGE' });
