@@ -29,7 +29,12 @@ export function normalizeWebsite(input: string): string | null | undefined {
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return undefined;
   const host = url.hostname.replace(/^www\./, '');
-  return host.length <= MAX_HOST_LENGTH && HOST_PATTERN.test(host) ? host : undefined;
+  return isWebsiteHost(host) ? host : undefined;
+}
+
+/** Whether a host name is one a website may have (lower-case, dot-separated labels). */
+export function isWebsiteHost(host: string): boolean {
+  return host.length <= MAX_HOST_LENGTH && HOST_PATTERN.test(host);
 }
 
 /** Where a logo is fetched from: its website's favicon; null with no website. */
