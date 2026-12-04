@@ -1,9 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
 import { createPayee, updatePayeeWebsite } from '../payees';
-import { getLogo, type SiteFetcher, type SiteFetchResult } from '.';
+import { getLogo, LOGO_FETCH_BUDGET_MS, type SiteFetcher, type SiteFetchResult } from '.';
 
 const t = setupTestDatabase();
+
+let warn: ReturnType<typeof vi.spyOn>;
+beforeEach(() => {
+  warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.useRealTimers();
+  warn.mockRestore();
+});
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1]);
 
@@ -152,6 +161,63 @@ describe('getLogo', () => {
     expect(sites.requests).toHaveLength(4);
   });
 
+  it('fetches once for concurrent first requests of the same website', async () => {
+    const sites = fakeSites({ 'https://ubs.com/favicon.ico': image(PNG) });
+
+    const logos = await Promise.all([
+      getLogo(t.ctx, sites.fetcher, 'ubs.com', NOW),
+      getLogo(t.ctx, sites.fetcher, 'ubs.com', NOW),
+      getLogo(t.ctx, sites.fetcher, 'ubs.com', NOW),
+    ]);
+
+    expect(logos).toEqual(Array(3).fill({ contentType: 'image/png', bytes: PNG }));
+    expect(sites.requests).toEqual(['https://ubs.com/', 'https://ubs.com/favicon.ico']);
+  });
+
+  it('gives up and remembers the failure when the site takes longer than the budget', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    let started!: () => void;
+    const isStarted = new Promise<void>((resolve) => (started = resolve));
+    const sites = fakeSites({ 'https://ubs.com/favicon.ico': image(PNG) });
+    sites.fetcher.fetchPage = (url) => {
+      sites.requests.push(url);
+      started();
+      return new Promise(() => {}); // never answers
+    };
+
+    const pending = getLogo(t.ctx, sites.fetcher, 'ubs.com', NOW);
+    await isStarted;
+    await vi.advanceTimersByTimeAsync(LOGO_FETCH_BUDGET_MS);
+    const logo = await pending;
+    vi.useRealTimers();
+    const withinAWeek = await getLogo(t.ctx, sites.fetcher, 'ubs.com', at('2026-12-02T10:00:00Z'));
+
+    expect(logo).toBeNull();
+    expect(withinAWeek).toBeNull();
+    expect(sites.requests).toEqual(['https://ubs.com/']);
+  });
+
+  it('logs why a fetch failed, with the host', async () => {
+    const sites = fakeSites({
+      'https://ubs.com/favicon.ico': {
+        ok: false,
+        reason: 'refused',
+        detail: 'ubs.com resolves to 10.0.0.1',
+      },
+    });
+
+    await getLogo(t.ctx, sites.fetcher, 'ubs.com', NOW);
+
+    expect(warn).toHaveBeenCalledWith(
+      'Logo fetch failed',
+      expect.objectContaining({
+        host: 'ubs.com',
+        reason: 'refused',
+        detail: 'ubs.com resolves to 10.0.0.1',
+      }),
+    );
+  });
+
   it.each(['localhost', 'UBS.com', 'ubs.com/admin', 'ubs.com:8080'])(
     'fetches nothing for %s, which is not a website',
     async (host) => {
@@ -241,6 +307,41 @@ describe('getLogo, finding the icon a homepage declares', () => {
     const logo = await getLogo(t.ctx, sites.fetcher, 'ubs.com', NOW);
 
     expect(logo).toEqual({ contentType: 'image/png', bytes: icon(48) });
+  });
+
+  it('tries declared sizes below 64px, largest first, before icons of no declared size', async () => {
+    const sites = fakeSites(
+      {},
+      {
+        'https://ubs.com/': homepage(`
+          <link rel="icon" href="/unsized.png">
+          <link rel="icon" sizes="16x16" href="/16.png">
+          <link rel="icon" sizes="128x128" href="/128.png">
+          <link rel="icon" sizes="32x32" href="/32.png">
+          <link rel="icon" sizes="64x64" href="/64.png">`),
+      },
+    );
+
+    await getLogo(t.ctx, sites.fetcher, 'ubs.com', NOW);
+
+    expect(sites.requests.slice(1, -1)).toEqual(
+      ['64', '128', '32', '16', 'unsized'].map((name) => `https://ubs.com/${name}.png`),
+    );
+  });
+
+  it('treats apple-touch-icon-precomposed as a touch icon', async () => {
+    const sites = fakeSites(
+      { 'https://ubs.com/touch.png': image(icon(1)), 'https://ubs.com/icon.png': image(icon(2)) },
+      {
+        'https://ubs.com/': homepage(
+          '<link rel="icon" href="/icon.png"><link rel="apple-touch-icon-precomposed" href="/touch.png">',
+        ),
+      },
+    );
+
+    const logo = await getLogo(t.ctx, sites.fetcher, 'ubs.com', NOW);
+
+    expect(logo).toEqual({ contentType: 'image/png', bytes: icon(1) });
   });
 
   it('resolves icon links against the homepage it was redirected to', async () => {

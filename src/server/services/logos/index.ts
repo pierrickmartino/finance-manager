@@ -14,3 +14,4 @@ export {
   LOGO_RETRY_FAILURE_AFTER_DAYS,
   type LogoImage,
 } from './logos';
+export { LOGO_FETCH_BUDGET_MS } from './discover';

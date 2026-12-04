@@ -48,13 +48,21 @@ const nonPublicIpv6 = blockList('ipv6', NON_PUBLIC_IPV6);
 /** An IPv4-mapped IPv6 address in its normal form (`::ffff:7f00:1`). */
 const IPV4_MAPPED = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/;
 
+/** Bits in one IPv6 group: the mapped address is two groups, high then low. */
+const BITS_PER_GROUP = 16;
+
+/** Where each of the four IPv4 octets sits in the 32-bit address, first to last. */
+const OCTET_SHIFTS = [24, 16, 8, 0] as const;
+
+const OCTET_MASK = 0xff;
+
 /** The IPv4 address an IPv4-mapped IPv6 address stands for, if it is one. */
 function mappedIpv4(address: string): string | undefined {
   const normal = new URL(`http://[${address}]/`).hostname.slice(1, -1);
   const match = IPV4_MAPPED.exec(normal);
   if (!match) return undefined;
-  const value = (parseInt(match[1]!, 16) << 16) | parseInt(match[2]!, 16);
-  return [24, 16, 8, 0].map((shift) => (value >>> shift) & 0xff).join('.');
+  const value = (parseInt(match[1]!, 16) << BITS_PER_GROUP) | parseInt(match[2]!, 16);
+  return OCTET_SHIFTS.map((shift) => (value >>> shift) & OCTET_MASK).join('.');
 }
 
 /** Whether an IP address is public. Anything else, including a host name, is not. */

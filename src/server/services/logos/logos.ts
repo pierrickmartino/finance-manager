@@ -65,6 +65,7 @@ async function storeLogo(
  * every Bank and Payee with that website); refreshed after LOGO_REFRESH_AFTER_DAYS. A failure is
  * kept too, and for LOGO_RETRY_FAILURE_AFTER_DAYS the answer is null without fetching. A refresh
  * that fails drops the older logo: fail closed to the monogram, as for any doubtful site.
+ * Concurrent requests for the same host share one lookup.
  */
 export async function getLogo(
   ctx: ServiceContext,
@@ -73,6 +74,25 @@ export async function getLogo(
   now: Date,
 ): Promise<LogoImage | null> {
   if (!isWebsiteHost(host)) return null;
+  const inFlight = logosInFlight.get(host);
+  if (inFlight) return inFlight;
+  const loading = loadLogo(ctx, sites, host, now).finally(() => logosInFlight.delete(host));
+  logosInFlight.set(host, loading);
+  return loading;
+}
+
+/**
+ * The logo being looked up for each host right now, so concurrent requests for a host (a page
+ * listing many Payees with one website) share one fetch rather than each fetching the site.
+ */
+const logosInFlight = new Map<string, Promise<LogoImage | null>>();
+
+async function loadLogo(
+  ctx: ServiceContext,
+  sites: SiteFetcher,
+  host: string,
+  now: Date,
+): Promise<LogoImage | null> {
   const stored = await readStoredLogo(ctx, host);
   if (stored && isFresh(stored, now)) return stored.logo;
   const logo = await findIcon(sites, host);

@@ -38,7 +38,7 @@ function localFetcher(options: SiteFetcherOptions = {}) {
   return createSiteFetcher({
     lookup: async () => ['127.0.0.1'],
     isAllowedAddress: () => true,
-    defaultPorts: { 'http:': port, 'https:': 443 },
+    allowedPorts: { 'http:': port, 'https:': 443 },
     ...options,
   });
 }
@@ -149,6 +149,30 @@ describe('site fetcher', () => {
     expect(result).toMatchObject({ ok: false, reason: 'failed' });
   });
 
+  it('fails when the host name does not resolve in time', async () => {
+    const fetcher = localFetcher({ lookup: () => new Promise(() => {}), timeoutMs: 100 });
+
+    expect(await fetcher.fetchPage(site())).toMatchObject({ ok: false, reason: 'failed' });
+    expect(requests).toHaveLength(0);
+  });
+
+  it('fails without a request once the caller has run out of time', async () => {
+    const result = await localFetcher().fetchIcon(site('/favicon.ico'), AbortSignal.abort());
+
+    expect(result).toMatchObject({ ok: false, reason: 'failed' });
+    expect(requests).toHaveLength(0);
+  });
+
+  it('stops a request when the caller runs out of time', async () => {
+    handle = () => {};
+    const budget = new AbortController();
+    setTimeout(() => budget.abort(), 100);
+
+    const result = await localFetcher().fetchPage(site(), budget.signal);
+
+    expect(result).toMatchObject({ ok: false, reason: 'failed' });
+  });
+
   it('fails when a site stops sending its body', async () => {
     handle = (_request, response) => {
       response.writeHead(200, { 'Content-Type': 'text/html' });
@@ -247,7 +271,7 @@ describe('site fetcher, for icons', () => {
   it('refuses an icon on a private address, as a page is', async () => {
     const fetcher = createSiteFetcher({
       lookup: async () => ['10.0.0.1'],
-      defaultPorts: { 'http:': port, 'https:': 443 },
+      allowedPorts: { 'http:': port, 'https:': 443 },
     });
 
     expect(await fetcher.fetchIcon(site('/favicon.ico'))).toMatchObject({
@@ -266,7 +290,7 @@ describe('site fetcher with the real address policy', () => {
   ])('refuses a host that resolves to a %s address', async (_kind, address) => {
     const fetcher = createSiteFetcher({
       lookup: async () => [address],
-      defaultPorts: { 'http:': port, 'https:': 443 },
+      allowedPorts: { 'http:': port, 'https:': 443 },
     });
 
     const result = await fetcher.fetchPage(site());
@@ -278,7 +302,7 @@ describe('site fetcher with the real address policy', () => {
   it('refuses a host when any one of its addresses is not public', async () => {
     const fetcher = createSiteFetcher({
       lookup: async () => ['93.184.215.14', '127.0.0.1'],
-      defaultPorts: { 'http:': port, 'https:': 443 },
+      allowedPorts: { 'http:': port, 'https:': 443 },
     });
 
     expect(await fetcher.fetchPage(site())).toMatchObject({ ok: false, reason: 'refused' });
@@ -292,7 +316,7 @@ describe('site fetcher with the real address policy', () => {
     const fetcher = createSiteFetcher({
       lookup: async (host) => (host === 'shop.example' ? ['127.0.0.1'] : ['192.168.1.1']),
       isAllowedAddress: (address) => address === '127.0.0.1' || isPublicAddress(address),
-      defaultPorts: { 'http:': port, 'https:': 443 },
+      allowedPorts: { 'http:': port, 'https:': 443 },
     });
 
     const result = await fetcher.fetchPage(site());

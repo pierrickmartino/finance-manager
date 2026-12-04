@@ -38,9 +38,10 @@ export interface SiteFetchSuccess<Body> {
 
 export type SiteFetchResult<Body> = SiteFetchSuccess<Body> | SiteFetchFailure;
 
+/** Each method stops, as a failure, once `signal` aborts: a logo fetch has an overall budget. */
 export interface SiteFetcher {
   /** A site's page (its homepage) as text. A page longer than the limit is cut at the limit. */
-  fetchPage(url: string): Promise<SiteFetchResult<string>>;
+  fetchPage(url: string, signal?: AbortSignal): Promise<SiteFetchResult<string>>;
   /** An icon's bytes; anything but a png, ico, jpeg, gif or webp image is a failure. */
-  fetchIcon(url: string): Promise<SiteFetchResult<Uint8Array>>;
+  fetchIcon(url: string, signal?: AbortSignal): Promise<SiteFetchResult<Uint8Array>>;
 }

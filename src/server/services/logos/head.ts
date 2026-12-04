@@ -26,6 +26,12 @@ function largestSize(sizes: string | undefined): number | null {
   return largest;
 }
 
+/** The `rel` values of a touch icon; the precomposed one is an older name for the same. */
+const TOUCH_ICON_RELS: ReadonlySet<string> = new Set([
+  'apple-touch-icon',
+  'apple-touch-icon-precomposed',
+]);
+
 const LINK_TAG = /<link\b([^>]*)>/gi;
 const ATTRIBUTE = /([^\s"'=<>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
 
@@ -46,7 +52,7 @@ export function declaredIcons(html: string): DeclaredIcon[] {
     const href = attributes.get('href')?.trim();
     if (!href) continue;
     const rels = (attributes.get('rel') ?? '').toLowerCase().split(/\s+/);
-    const rel = rels.includes('apple-touch-icon')
+    const rel = rels.some((value) => TOUCH_ICON_RELS.has(value))
       ? 'apple-touch-icon'
       : rels.includes('icon')
         ? 'icon'

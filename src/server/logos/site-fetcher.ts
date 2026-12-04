@@ -7,7 +7,7 @@ import {
   ICON_CONTENT_TYPES,
   type SiteFetcher,
   type SiteFetchFailure,
-  type SiteFetchResult,
+  type SiteFetchSuccess,
 } from '@/server/services/logos';
 import { isPublicAddress } from './public-address';
 
@@ -16,18 +16,28 @@ export interface SiteFetcherOptions {
   lookup?: (host: string) => Promise<string[]>;
   /** Whether an address may be connected to. Defaults to public addresses only. */
   isAllowedAddress?: (address: string) => boolean;
-  /** The only port each scheme may use. Defaults to 80 and 443. */
-  defaultPorts?: Readonly<Record<'http:' | 'https:', number>>;
-  /** How long each request, its body included, may take. Defaults to REQUEST_TIMEOUT_MS. */
+  /** The only port each scheme may use. Defaults to each scheme's standard port, 80 and 443. */
+  allowedPorts?: AllowedPorts;
+  /** How long each request, its lookup and body included, may take. Defaults to REQUEST_TIMEOUT_MS. */
   timeoutMs?: number;
 }
 
-const DEFAULT_PORTS = { 'http:': 80, 'https:': 443 } as const;
+type WebScheme = 'http:' | 'https:';
+type AllowedPorts = Readonly<Record<WebScheme, number>>;
+
+/** The port a URL of each scheme uses when it names none. */
+const STANDARD_PORTS: AllowedPorts = { 'http:': 80, 'https:': 443 };
+
+/** The only ports a site is fetched on: the standard ones, so no other service is reached. */
+const ALLOWED_PORTS: AllowedPorts = STANDARD_PORTS;
+
+/** The options with every default filled in. */
+type Policy = Required<SiteFetcherOptions>;
 
 /** Redirects followed before giving up. */
 export const MAX_REDIRECTS = 3;
 
-/** How long each request (one redirect hop), its body included, may take. */
+/** How long each request (one redirect hop), its lookup and body included, may take. */
 export const REQUEST_TIMEOUT_MS = 5_000;
 
 /** The most of a homepage read: its head, where icon links are, comes first. */
@@ -63,6 +73,9 @@ interface Answer {
   contentType: string;
   response: IncomingMessage;
 }
+
+const errorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
 
 async function systemLookup(host: string): Promise<string[]> {
   const addresses = await dnsLookup(host, { all: true, verbatim: true });
@@ -126,7 +139,7 @@ async function readBody(response: IncomingMessage, maxBytes: number): Promise<Bo
       }
     }
   } catch (error) {
-    throw fail(`reading failed: ${error instanceof Error ? error.message : String(error)}`);
+    throw fail(`reading failed: ${errorMessage(error)}`);
   }
   return { bytes: Buffer.concat(chunks), isCut: false };
 }
@@ -135,96 +148,127 @@ function toFailure(error: unknown): SiteFetchFailure {
   if (error instanceof SiteFetchError) {
     return { ok: false, reason: error.reason, detail: error.message };
   }
-  return { ok: false, reason: 'failed', detail: error instanceof Error ? error.message : 'error' };
+  return { ok: false, reason: 'failed', detail: errorMessage(error) };
+}
+
+/** `promise`, or a failure as soon as `signal` aborts: for work that can't be stopped itself. */
+function abortable<T>(promise: Promise<T>, signal: AbortSignal, detail: string): Promise<T> {
+  if (signal.aborted) return Promise.reject(fail(detail));
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(fail(detail));
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+  });
+}
+
+/** The URL to fetch, once its scheme and port are allowed. */
+function checkedUrl(policy: Policy, url: string, base?: URL): URL {
+  const target = URL.parse(url, base);
+  if (!target) throw refuse(`not a URL: ${url}`);
+  if (target.protocol !== 'http:' && target.protocol !== 'https:') {
+    throw refuse(`scheme not allowed: ${target.protocol}`);
+  }
+  const scheme = target.protocol;
+  // URL leaves `port` empty when it is the scheme's standard one.
+  const port = target.port === '' ? STANDARD_PORTS[scheme] : Number(target.port);
+  const isAllowedPort = port === policy.allowedPorts[scheme];
+  if (!isAllowedPort) throw refuse(`port not allowed: ${port}`);
+  return target;
+}
+
+/** The address to connect to for a URL, once the URL and every address are allowed. */
+async function checkedAddress(policy: Policy, url: URL, signal: AbortSignal): Promise<string> {
+  const host = url.hostname;
+  if (!isWebsiteHost(host)) throw refuse(`not a website host: ${host}`);
+  const lookup = policy.lookup(host).catch((error: unknown) => {
+    throw fail(`lookup failed: ${errorMessage(error)}`);
+  });
+  const addresses = await abortable(lookup, signal, `lookup of ${host} ran out of time`);
+  if (addresses.length === 0) throw fail(`no address for ${host}`);
+  const blocked = addresses.find((address) => !policy.isAllowedAddress(address));
+  if (blocked !== undefined) throw refuse(`${host} resolves to ${blocked}`);
+  return addresses[0]!;
+}
+
+/** One hop: its lookup and request, within the hop's timeout and the caller's budget. */
+async function fetchHop(
+  policy: Policy,
+  target: URL,
+  accept: string,
+  budget?: AbortSignal,
+): Promise<Answer> {
+  const timeout = AbortSignal.timeout(policy.timeoutMs);
+  const signal = budget ? AbortSignal.any([timeout, budget]) : timeout;
+  return request(target, await checkedAddress(policy, target, signal), accept, signal);
+}
+
+/** The final answer for a URL, following redirects and checking every hop. */
+async function fetchFrom(
+  policy: Policy,
+  url: string,
+  accept: string,
+  budget?: AbortSignal,
+): Promise<Answer> {
+  let target = checkedUrl(policy, url);
+  for (let redirects = 0; ; redirects += 1) {
+    const answer = await fetchHop(policy, target, accept, budget);
+    const location = answer.response.headers.location;
+    if (!REDIRECT_STATUSES.has(answer.status) || location === undefined) {
+      if (isSuccess(answer.status)) return answer;
+      answer.response.destroy();
+      throw fail(`${target.toString()} answered ${answer.status}`);
+    }
+    answer.response.destroy();
+    if (redirects === MAX_REDIRECTS) throw fail(`more than ${MAX_REDIRECTS} redirects`);
+    target = checkedUrl(policy, location, target);
+  }
+}
+
+/** A fetch's result: whatever stopped it, thrown or not, becomes a failure. */
+async function attempt<Body>(fetch: () => Promise<SiteFetchSuccess<Body>>) {
+  try {
+    return await fetch();
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
+async function readPage(answer: Answer): Promise<SiteFetchSuccess<string>> {
+  const { bytes } = await readBody(answer.response, PAGE_MAX_BYTES);
+  return {
+    ok: true,
+    url: answer.url.toString(),
+    contentType: answer.contentType,
+    body: bytes.toString('utf8'),
+  };
+}
+
+async function readIcon(answer: Answer): Promise<SiteFetchSuccess<Uint8Array>> {
+  if (!ICON_CONTENT_TYPES.has(answer.contentType)) {
+    answer.response.destroy();
+    throw fail(`not an icon: ${answer.contentType || 'no content type'}`);
+  }
+  const { bytes, isCut } = await readBody(answer.response, ICON_MAX_BYTES);
+  if (isCut) throw fail(`icon larger than ${ICON_MAX_BYTES} bytes`);
+  return {
+    ok: true,
+    url: answer.url.toString(),
+    contentType: answer.contentType,
+    body: new Uint8Array(bytes),
+  };
 }
 
 export function createSiteFetcher(options: SiteFetcherOptions = {}): SiteFetcher {
-  const lookup = options.lookup ?? systemLookup;
-  const isAllowedAddress = options.isAllowedAddress ?? isPublicAddress;
-  const defaultPorts = options.defaultPorts ?? DEFAULT_PORTS;
-  const timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
-
-  /** The URL to fetch, once its scheme and port are allowed. */
-  function checkedUrl(url: string, base?: URL): URL {
-    let target: URL;
-    try {
-      target = new URL(url, base);
-    } catch {
-      throw refuse(`not a URL: ${url}`);
-    }
-    if (target.protocol !== 'http:' && target.protocol !== 'https:') {
-      throw refuse(`scheme not allowed: ${target.protocol}`);
-    }
-    const port = target.port === '' ? DEFAULT_PORTS[target.protocol] : Number(target.port);
-    if (port !== defaultPorts[target.protocol]) throw refuse(`port not allowed: ${port}`);
-    return target;
-  }
-
-  /** The address to connect to for a URL, once the URL and every address are allowed. */
-  async function checkedAddress(url: URL): Promise<string> {
-    if (!isWebsiteHost(url.hostname)) throw refuse(`not a website host: ${url.hostname}`);
-    const addresses = await lookup(url.hostname).catch((error: unknown) => {
-      throw fail(`lookup failed: ${error instanceof Error ? error.message : String(error)}`);
-    });
-    if (addresses.length === 0) throw fail(`no address for ${url.hostname}`);
-    const blocked = addresses.find((address) => !isAllowedAddress(address));
-    if (blocked !== undefined) throw refuse(`${url.hostname} resolves to ${blocked}`);
-    return addresses[0]!;
-  }
-
-  /** The final answer for a URL, following redirects and checking every hop. */
-  async function fetchFrom(url: string, accept: string): Promise<Answer> {
-    let target = checkedUrl(url);
-    for (let redirects = 0; ; redirects += 1) {
-      const signal = AbortSignal.timeout(timeoutMs);
-      const answer = await request(target, await checkedAddress(target), accept, signal);
-      const location = answer.response.headers.location;
-      if (!REDIRECT_STATUSES.has(answer.status) || location === undefined) {
-        if (!isSuccess(answer.status)) {
-          answer.response.destroy();
-          throw fail(`${target.toString()} answered ${answer.status}`);
-        }
-        return answer;
-      }
-      answer.response.destroy();
-      if (redirects === MAX_REDIRECTS) throw fail(`more than ${MAX_REDIRECTS} redirects`);
-      target = checkedUrl(location, target);
-    }
-  }
-
+  const policy: Policy = {
+    lookup: options.lookup ?? systemLookup,
+    isAllowedAddress: options.isAllowedAddress ?? isPublicAddress,
+    allowedPorts: options.allowedPorts ?? ALLOWED_PORTS,
+    timeoutMs: options.timeoutMs ?? REQUEST_TIMEOUT_MS,
+  };
   return {
-    async fetchPage(url): Promise<SiteFetchResult<string>> {
-      try {
-        const answer = await fetchFrom(url, 'text/html');
-        const { bytes } = await readBody(answer.response, PAGE_MAX_BYTES);
-        return {
-          ok: true,
-          url: answer.url.toString(),
-          contentType: answer.contentType,
-          body: bytes.toString('utf8'),
-        };
-      } catch (error) {
-        return toFailure(error);
-      }
-    },
-    async fetchIcon(url): Promise<SiteFetchResult<Uint8Array>> {
-      try {
-        const answer = await fetchFrom(url, ICON_ACCEPT);
-        if (!ICON_CONTENT_TYPES.has(answer.contentType)) {
-          answer.response.destroy();
-          throw fail(`not an icon: ${answer.contentType || 'no content type'}`);
-        }
-        const { bytes, isCut } = await readBody(answer.response, ICON_MAX_BYTES);
-        if (isCut) throw fail(`icon larger than ${ICON_MAX_BYTES} bytes`);
-        return {
-          ok: true,
-          url: answer.url.toString(),
-          contentType: answer.contentType,
-          body: new Uint8Array(bytes),
-        };
-      } catch (error) {
-        return toFailure(error);
-      }
-    },
+    fetchPage: (url, budget) =>
+      attempt(async () => readPage(await fetchFrom(policy, url, 'text/html', budget))),
+    fetchIcon: (url, budget) =>
+      attempt(async () => readIcon(await fetchFrom(policy, url, ICON_ACCEPT, budget))),
   };
 }
