@@ -1,6 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { createPayee, updatePayeeWebsite } from '../src/server/services/payees';
 import { SIGNED_OUT } from './support/auth';
 import { ONE_PIXEL_PNG, seedLogo } from './support/logos';
+import { withServices } from './support/services';
+
+/** What every page sends (ADR-0026): images only from the app itself, or inline data images. */
+const PAGE_CSP = "img-src 'self' data:";
 
 test("serves a stored logo from the app's own origin, as an image only", async ({ request }) => {
   await seedLogo('logo-served.example', 'png');
@@ -40,4 +45,42 @@ test('refuses a logo without a valid session', async ({ playwright, baseURL }) =
   const response = await forged.get('/api/logos/logo-private.example', { maxRedirects: 0 });
   expect(response.status()).toBe(401);
   await forged.dispose();
+});
+
+test('limits every page’s images to the app’s own origin and inline data images', async ({
+  page,
+}) => {
+  const name = `Logo policy ${Date.now().toString(36)}`;
+  await seedLogo('logo-policy.example', 'png');
+  const payee = await withServices(async (ctx) => {
+    const created = await createPayee(ctx, name);
+    return updatePayeeWebsite(ctx, created.id, { website: 'logo-policy.example' });
+  });
+  // The policy must not stop the app itself: Next.js's inline scripts and styles included.
+  const violations: string[] = [];
+  page.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) violations.push(message.text());
+  });
+
+  const response = await page.goto(`/payees?payee=${payee.id}`);
+
+  expect(response?.headers()['content-security-policy']).toBe(PAGE_CSP);
+  const logo = page.getByRole('region', { name: `Payee ${name}` }).locator('img');
+  await expect(logo).toHaveAttribute('src', '/api/logos/logo-policy.example');
+  await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
+  expect(violations).toEqual([]);
+
+  // A third-party image host is refused by the browser itself.
+  const blocked = await page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        document.addEventListener('securitypolicyviolation', (event) =>
+          resolve(`${event.effectiveDirective} ${event.blockedURI}`),
+        );
+        const img = document.createElement('img');
+        img.src = 'https://images.example/logo.png';
+        document.body.append(img);
+      }),
+  );
+  expect(blocked).toBe('img-src https://images.example/logo.png');
 });

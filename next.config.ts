@@ -10,6 +10,17 @@ const nextConfig: NextConfig = {
     // (MAX_IMPORT_FILE_BYTES); this leaves room for the multipart overhead.
     serverActions: { bodySizeLimit: '6mb' },
   },
+  // No third-party image host (ADR-0026): images come from the app itself (logos included) or
+  // are inline data. Only `img-src`, so Next.js's inline scripts and styles need no nonce. A logo
+  // response sends its own, stricter policy; a header set here would replace it.
+  async headers() {
+    return [
+      {
+        source: '/:path((?!api/logos/).*)',
+        headers: [{ key: 'Content-Security-Policy', value: "img-src 'self' data:" }],
+      },
+    ];
+  },
   // Dashboards and Widgets are gone (ADR-0023): their old links and bookmarks open Analytics,
   // except a Drill-down, which moved to /drill. Next carries the query string over on a redirect.
   async redirects() {
