@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { openAccountPage, openNewAccountForm } from './support/accounts';
+import { openAccountManage, openNewAccountForm } from './support/accounts';
 
 const BCGE_OCTOBER = path.join(
   import.meta.dirname,
@@ -25,7 +25,7 @@ test('imports a BCGE CAMT.053 file with a bundled entry shown as one Transaction
   await form.getByLabel('Account name').fill(accountName);
   await form.getByLabel('Import format').selectOption({ label: 'BCGE CAMT.053' });
   await form.getByRole('button', { name: 'Add Account' }).click();
-  await openAccountPage(page, accountName);
+  await openAccountManage(page, accountName);
   await expect(page.getByRole('heading', { name: accountName })).toBeVisible();
 
   await page.getByLabel('Bank file (BCGE CAMT.053)').setInputFiles(BCGE_OCTOBER);

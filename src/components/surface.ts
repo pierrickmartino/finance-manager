@@ -142,6 +142,17 @@ export const SEGMENT_CLASS = {
   off: `${SEGMENT_BASE} text-ink-soft hover:bg-sunken hover:text-ink`,
 } as const;
 /**
+ * A page's tabs (an Account's Ledger and Manage), as links over a `rule` line: `TAB_CLASS` is one
+ * tab, by state: `on` (the open one, `aria-current`) in `ink`, underlined in `accent-ink` as the
+ * selection; `off` quiet `ink-soft` until hovered.
+ */
+export const TAB_LIST_CLASS = 'flex items-end gap-4 border-b border-rule';
+const TAB_BASE = '-mb-px border-b-2 px-0.5 pb-2 text-sm font-medium';
+export const TAB_CLASS = {
+  on: `${TAB_BASE} border-accent-ink text-ink`,
+  off: `${TAB_BASE} border-transparent text-ink-soft hover:border-rule-strong hover:text-ink`,
+} as const;
+/**
  * An active filter as a chip that removes it (the Transactions toolbar): its label and a ×, in
  * the accent since it marks a choice, turning quiet on hover as the hint it goes on a click.
  */

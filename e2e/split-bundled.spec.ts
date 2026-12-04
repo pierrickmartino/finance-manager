@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { openAccountPage, openNewAccountForm } from './support/accounts';
+import { openAccountManage, openNewAccountForm } from './support/accounts';
 import { addCategory, addCategoryGroup } from './support/categories';
 import { addPayee } from './support/payees';
 import { openMoreFilters, openTransaction } from './support/transactions';
@@ -48,7 +48,7 @@ test('splits a bundled CAMT entry from its pre-filled bundled payments', async (
   await accountForm.getByLabel('Account name').fill(accountName);
   await accountForm.getByLabel('Import format').selectOption({ label: 'BCGE CAMT.053' });
   await accountForm.getByRole('button', { name: 'Add Account' }).click();
-  await openAccountPage(page, accountName);
+  await openAccountManage(page, accountName);
   await page.getByLabel('Bank file (BCGE CAMT.053)').setInputFiles(BCGE_OCTOBER);
   await page.getByRole('button', { name: 'Preview import' }).click();
   await page.getByRole('button', { name: 'Commit import (8 new)' }).click();

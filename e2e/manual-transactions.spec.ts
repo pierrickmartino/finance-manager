@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { accountListEntry, openAccountPage, openNewAccountForm } from './support/accounts';
+import { accountListEntry, openAccountManage, openNewAccountForm } from './support/accounts';
 
 /** Creates a Bank and a manual Account (no Import format) and opens the Account page. */
 async function openNewManualAccount(page: Page, accountName: string, bankName: string) {
@@ -14,7 +14,7 @@ async function openNewManualAccount(page: Page, accountName: string, bankName: s
   await form.getByLabel('Opening balance').fill('1000');
   await form.getByLabel('Opening date').fill('2025-01-01');
   await form.getByRole('button', { name: 'Add Account' }).click();
-  await openAccountPage(page, accountName);
+  await openAccountManage(page, accountName);
   await expect(page.getByRole('heading', { name: accountName })).toBeVisible();
 }
 
@@ -87,7 +87,7 @@ test('enters several Manual transactions in a row with the keyboard, then checks
   await expect(accountListEntry(page, accountName)).toContainText('Snapshot mismatch');
 
   // Enter the missing Transaction: the warning clears
-  await openAccountPage(page, accountName);
+  await openAccountManage(page, accountName);
   await date.fill('2025-03-20');
   await amount.fill('-42.10');
   await entry.getByLabel('Description').fill('Pharmacy');

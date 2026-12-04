@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { accountHref } from '@/lib/accounts/links';
 import { redirect } from 'next/navigation';
 import { parseAmount } from '@/lib/format/parse-amount';
 import { formText, runAction, type ActionResult } from '@/server/actions';
@@ -97,7 +98,7 @@ export async function deleteManualTransactionAction(
   });
   if (!result.ok) return result;
   revalidateAccounts();
-  redirect(`/accounts/${accountId}`);
+  redirect(accountHref(accountId, { tab: 'manage' }));
 }
 
 export async function recordBalanceSnapshotAction(

@@ -12,7 +12,7 @@ import {
   WIDE,
 } from './support/transactions';
 import { viewTransitionMotionDuring } from './support/view-transitions';
-import { openAccountPage, openNewAccountForm } from './support/accounts';
+import { openAccountManage, openNewAccountForm } from './support/accounts';
 
 test('searches imported Transactions and opens one with its bank fields and History', async ({
   page,
@@ -309,7 +309,7 @@ test('a one-Account list names no Account and no "Manual", and shows a Payee row
   await form.getByLabel('Opening balance').fill('1000');
   await form.getByLabel('Opening date').fill('2025-01-01');
   await form.getByRole('button', { name: 'Add Account' }).click();
-  await openAccountPage(page, accountName);
+  await openAccountManage(page, accountName);
 
   // Two Manual transactions: one will get a Payee, one keeps the bank's text as its name
   const entry = page.getByRole('region', { name: 'Manual transactions' });

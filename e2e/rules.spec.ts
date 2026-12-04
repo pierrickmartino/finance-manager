@@ -3,7 +3,7 @@ import { expect, test, type Locator } from '@playwright/test';
 import { addExpenseCategory } from './support/categories';
 import { addPayee } from './support/payees';
 import { addTag } from './support/tags';
-import { accountDetail, openAccountPage, openNewAccountForm } from './support/accounts';
+import { accountDetail, openAccountManage, openNewAccountForm } from './support/accounts';
 
 const UBS_OCTOBER = path.join(
   import.meta.dirname,
@@ -158,7 +158,7 @@ test('creates and orders Rules, and the import preview shows what each Rule sets
 
   // Import: the preview shows what the Rules set and which Rule set each
   await page.goto('/accounts');
-  await openAccountPage(page, accountName);
+  await openAccountManage(page, accountName);
   await page.getByLabel('Bank file (UBS CSV)').setInputFiles(UBS_OCTOBER);
   await page.getByRole('button', { name: 'Preview import' }).click();
   const entries = page.getByRole('table', { name: 'Entries' }).locator('tbody tr');

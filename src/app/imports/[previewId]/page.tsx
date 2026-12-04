@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { accountHref } from '@/lib/accounts/links';
 import { notFound } from 'next/navigation';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
@@ -58,7 +59,10 @@ export default async function ImportPreviewPage({ params }: PreviewPageProps) {
   return (
     <section className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <Link href={`/accounts/${account.id}`} className="text-sm text-muted hover:underline">
+        <Link
+          href={accountHref(account.id, { tab: 'manage' })}
+          className="text-sm text-muted hover:underline"
+        >
           ← {account.name}
         </Link>
         <h1 className={PAGE_TITLE_CLASS}>Import preview</h1>
