@@ -3,6 +3,7 @@ import { camt053Parser } from './camt053';
 import type { ImportParser } from './types';
 import { ofxParser } from './ofx';
 import { ubsCsvParser } from './ubs-csv';
+import { visecaCsvParser } from './viseca-csv';
 
 export type {
   BankAccountId,
@@ -22,6 +23,7 @@ const PARSERS: Partial<Record<ImportFormat, ImportParser>> = {
   ubs_csv: ubsCsvParser,
   camt053: camt053Parser,
   ofx: ofxParser,
+  viseca_csv: visecaCsvParser,
 };
 
 export function parserFor(format: ImportFormat): ImportParser | null {

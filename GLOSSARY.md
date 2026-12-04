@@ -69,6 +69,7 @@ _Avoid_: Sync, upload
 
 **Import format**:
 The one file format (CAMT.053, OFX, or a specific bank CSV layout) an Account is imported from.
+The bank CSV layouts are UBS CSV and Viseca CSV: a Viseca credit card bill, one row per card movement with purchases positive and refunds and bill payments negative (the sign is flipped on import), no IBAN, no balances, and only `BOOKED` rows kept.
 _Avoid_: File type, parser
 
 **Fingerprint**:

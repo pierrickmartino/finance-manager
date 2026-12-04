@@ -173,6 +173,46 @@ check(ca1.text.includes('ÉLECTRICITÉ') && ca1.text.includes('15,00 €'), 'ofx
 check(!/<\/NAME>/.test(ca1.text) && /<\/NAME>/.test(caC.text), 'ofx: unclosed leaf tags in the normal file, closed in the variant');
 check(JSON.stringify(caC.trns) === JSON.stringify(ca1.trns) && caC.close === ca1.close, 'ofx closed-tags: same content as the Oct file');
 
+// ---------- Viseca CSV ----------
+const mils = (s) => {
+  const m = /^(-?)(\d+)\.(\d{3})$/.exec(s);
+  if (!m) throw new Error(`bad Viseca amount: ${s}`);
+  return (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 1000 + Number(m[3]));
+};
+function viseca(file) {
+  const text = readFileSync(join(ROOT, file), 'utf8');
+  const lines = text.split('\n');
+  const head = lines[0].split(',');
+  const rows = lines.slice(1).filter((l) => l !== '').map((l) => {
+    const f = l.split(',');
+    const get = (n) => f[head.indexOf(n)];
+    return { ref: get('TransactionId'), state: get('StateType'), amountMils: mils(get('Amount')), date: get('Date'), cols: f.length };
+  });
+  // Booked rows only, signs flipped, in cents (every fixture amount ends in 0 mils).
+  const booked = rows.filter((r) => r.state === 'BOOKED').map((r) => ({ ...r, amount: -r.amountMils / 10 }));
+  return { text, head, rows, booked };
+}
+const vis1 = viseca('viseca/Bill-2025-10-24-to-2025-11-23.csv');
+const vis2 = viseca('viseca/Bill-2025-11-10-to-2025-12-09.csv');
+for (const f of [vis1, vis2]) {
+  check(f.head.length === 15 && f.head[14] === 'Exchange Rate', 'viseca: 15 header columns');
+  check(f.rows.every((r) => r.cols === 15 && r.amountMils % 10 === 0), 'viseca: 15 fields per row, 3-decimal amounts ending in 0');
+  check(f.rows.every((r) => /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(r.date)), 'viseca: Date is a timestamp');
+  check(f.text.endsWith('\n\n') && !f.text.startsWith('﻿') && !f.text.includes('\r'), 'viseca: LF, no BOM, trailing empty line');
+}
+check(vis1.text.includes('Zürich'), 'viseca: UTF-8 Zürich');
+const vis1Sum = vis1.booked.reduce((a, r) => a + r.amount, 0);
+check(vis1.booked.length === 7 && vis1.rows.length === 8 && vis1Sum === 35345, `viseca bill 1: 7 booked of 8, sum +353.45 (${vis1Sum})`);
+check(-125000 + vis1Sum === -89655, 'viseca bill 1: balance from -1250.00 is -896.55');
+const vis2New = vis2.booked.filter((r) => !vis1.booked.some((o) => o.ref === r.ref));
+const vis2NewSum = vis2New.reduce((a, r) => a + r.amount, 0);
+check(vis2.booked.length === 6 && vis2New.length === 4 && vis2NewSum === 75210, `viseca bill 2: 4 new of 6, sum +752.10 (${vis2NewSum})`);
+check(-89655 + vis2NewSum === -14445, 'viseca bill 2: balance after is -144.45');
+for (const r of vis2.booked.filter((x) => vis1.booked.some((o) => o.ref === x.ref))) {
+  const a = vis1.booked.find((o) => o.ref === r.ref);
+  check(a.amount === r.amount && a.date === r.date, `viseca overlap: ${r.ref} differs`);
+}
+
 // Transfers across files
 const ubsXfer = ubsA.rows.find((r) => r.ref === '9930287TI0000106');
 const eurIn = eurOct.booked.find((e) => e.ref === 'BCGE20251015000613');
