@@ -155,16 +155,19 @@ test('shows each Payee’s total over the last 12 months, and its Transaction co
   const list = page.getByRole('navigation', { name: 'Payees' });
   // -20.99 - 18.99 + 5.00: the charge before the window is left out.
   const netflixRow = list.getByRole('link', { name: new RegExp(netflix) });
-  // The row ends with its total: its Transaction count (4 in all) is gone.
-  await expect(netflixRow).toHaveText(new RegExp(`${netflix}\\s*CHF -34\\.98$`));
+  // The tile: its name, its Transactions in the window (3: the charge before it is left out) as
+  // a bare count, then its total.
+  await expect(netflixRow).toHaveText(new RegExp(`${netflix}\\s*3\\s*CHF -34\\.98$`));
   await expect(list.getByRole('link', { name: new RegExp(idle) })).toHaveText(
-    new RegExp(`${idle}\\s*—$`),
+    new RegExp(`${idle}\\s*—\\s*No activity in 12 months$`),
   );
 
-  // An active Payee's row draws its months as a sparkline, said by month to a screen reader;
-  // an inactive one has none.
+  // An active Payee's tile draws its months as a sparkline; a screen reader hears the count in
+  // full and the months as text. An inactive one has none.
   await expect(netflixRow.locator('[data-sparkline]')).toBeVisible();
-  await expect(netflixRow).toHaveAccessibleDescription(/^By month: .* to date CHF -20\.99$/);
+  await expect(netflixRow).toHaveAccessibleDescription(
+    /^3 Transactions in 12 months\. By month: .* to date CHF -20\.99$/,
+  );
   await expect(
     list.getByRole('link', { name: new RegExp(idle) }).locator('[data-sparkline]'),
   ).toHaveCount(0);

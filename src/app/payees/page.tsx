@@ -57,7 +57,7 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
           {total === 1 ? '' : 's'}
         </p>
       </header>
-      <div className="grid items-start gap-6 md:grid-cols-[16rem_1fr] lg:grid-cols-[18rem_1fr]">
+      <div className="grid items-start gap-6 md:grid-cols-[18rem_1fr] lg:grid-cols-[20rem_1fr]">
         <PayeeList payees={visible} totals={totals} location={location} fmt={fmt} />
         {selected ? (
           // Keyed by Payee, so opening another one (a merge's target) starts with its menu closed.

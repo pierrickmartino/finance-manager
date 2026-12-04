@@ -1,7 +1,14 @@
 import { describe, expect, test } from 'vitest';
 import type { Payee } from '@/server/services/payees';
 import { createFormatter, DEFAULT_DISPLAY_SETTINGS } from '@/lib/format';
-import { filterPayees, payeeHref, payeesByInitial, payeeTotalText, selectPayee } from './view';
+import {
+  filterPayees,
+  payeeCountText,
+  payeeHref,
+  payeesByInitial,
+  payeeTotalText,
+  selectPayee,
+} from './view';
 
 describe('payeeTotalText', () => {
   const fmt = createFormatter(DEFAULT_DISPLAY_SETTINGS);
@@ -12,6 +19,16 @@ describe('payeeTotalText', () => {
 
   test('shows a dash for a Payee with no activity in the window', () => {
     expect(payeeTotalText(null, fmt)).toBe('—');
+  });
+});
+
+describe('payeeCountText', () => {
+  test('says what the tile’s bare count is: Transactions in the last 12 months', () => {
+    expect(payeeCountText(12)).toBe('12 Transactions in 12 months');
+  });
+
+  test('uses the singular for one Transaction', () => {
+    expect(payeeCountText(1)).toBe('1 Transaction in 12 months');
   });
 });
 

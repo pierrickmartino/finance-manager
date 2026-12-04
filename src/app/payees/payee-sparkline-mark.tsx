@@ -11,7 +11,7 @@ const STROKE = {
 
 /**
  * The latest point's fill: solid in the line's colour for a complete month; hollow while the
- * month runs, taking the row's fill (`ink` when selected, `surface`, `sunken` on hover).
+ * month runs, taking the tile's fill (`ink` when selected, `surface`, `sunken` on hover).
  */
 function lastPointFill(isToDate: boolean, isActive: boolean): string {
   if (!isToDate) return 'bg-current';
@@ -20,16 +20,16 @@ function lastPointFill(isToDate: boolean, isActive: boolean): string {
 
 interface PayeeSparklineMarkProps {
   months: readonly PayeeSparklineMonth[];
-  /** The row is selected (an `ink` fill): a hollow point takes the row's fill. */
+  /** The tile is selected (an `ink` fill): a hollow point takes the tile's fill. */
   isActive: boolean;
 }
 
 /**
- * A Payee's sparkline beside its total in the Payees list (ticket #355): its net per month,
+ * A Payee's sparkline across the foot of its tile in the Payees list (ticket #355): its net per month,
  * money out upward, scaled to its own largest month, over a faint `rule` zero line. Neutral ink: it
- * takes the row's text colour, never `negative`, so it reads on a selected row too. The month to
- * date is a dashed last segment ending in a hollow point. Hidden from assistive technology: the
- * row is described by its months as text (`payeeSparklineText`).
+ * takes the tile's text colour, never `negative`, so it reads on a selected tile too. The month
+ * to date is a dashed last segment ending in a hollow point. Hidden from assistive technology:
+ * the tile is described by its months as text (`payeeSparklineText`).
  */
 export function PayeeSparklineMark({ months, isActive }: PayeeSparklineMarkProps) {
   const shape = payeeSparkline(months);
@@ -38,7 +38,7 @@ export function PayeeSparklineMark({ months, isActive }: PayeeSparklineMarkProps
     <span
       aria-hidden
       data-sparkline
-      className={`relative block h-5 w-14 shrink-0 ${isActive ? '' : 'text-ink-soft'}`}
+      className={`relative block h-7 w-full ${isActive ? '' : 'text-ink-soft'}`}
     >
       <svg
         viewBox="0 0 100 100"

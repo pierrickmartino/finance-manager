@@ -11,6 +11,14 @@ export function payeeTotalText(totalMinor: number | null, fmt: Formatter): strin
   return totalMinor === null ? NO_PAYEE_TOTAL : fmt.amount(totalMinor, { currency: BASE_CURRENCY });
 }
 
+/**
+ * What a list tile's bare count means, for its tooltip and its description: the Payee total's
+ * Transactions (a split one counted once).
+ */
+export function payeeCountText(transactionCount: number): string {
+  return `${transactionCount} Transaction${transactionCount === 1 ? '' : 's'} in 12 months`;
+}
+
 export interface InitialSection {
   /** A-Z, or "#" for a name that doesn't start with a letter. */
   initial: string;
