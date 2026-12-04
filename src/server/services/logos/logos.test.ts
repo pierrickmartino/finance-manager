@@ -17,13 +17,30 @@ const image = (bytes: Uint8Array, contentType = 'image/png'): IconAnswer => ({
 });
 const failure: IconAnswer = { ok: false, reason: 'failed', detail: 'unreachable' };
 
-/** The only test double: a site fetcher whose icons are set per URL. Records each request. */
-function fakeSites(icons: Record<string, IconAnswer> = {}) {
+type PageAnswer = SiteFetchResult<string>;
+
+/** A homepage whose answer came from `url` (after any redirects). */
+const page = (html: string, url = 'https://ubs.com/', contentType = 'text/html'): PageAnswer => ({
+  ok: true,
+  url,
+  contentType,
+  body: html,
+});
+
+/** A homepage whose head declares these links. */
+const homepage = (links: string, url?: string) =>
+  page(`<!doctype html><html><head><title>Site</title>${links}</head><body>Hi</body></html>`, url);
+
+/**
+ * The only test double: a site fetcher whose icons and pages are set per URL. Records each
+ * request, pages and icons alike.
+ */
+function fakeSites(icons: Record<string, IconAnswer> = {}, pages: Record<string, PageAnswer> = {}) {
   const requests: string[] = [];
   const fetcher: SiteFetcher = {
     fetchPage: async (url) => {
       requests.push(url);
-      return { ok: false, reason: 'failed', detail: 'no homepage in this fake' };
+      return pages[url] ?? { ok: false, reason: 'failed', detail: 'not found' };
     },
     fetchIcon: async (url) => {
       requests.push(url);
@@ -34,6 +51,8 @@ function fakeSites(icons: Record<string, IconAnswer> = {}) {
 }
 
 const at = (iso: string) => new Date(iso);
+const NOW = at('2026-12-01T10:00:00Z');
+const icon = (n: number) => new Uint8Array([0x89, 0x50, 0x4e, 0x47, n]);
 
 describe('getLogo', () => {
   it("fetches a site's /favicon.ico the first time and serves it", async () => {
@@ -42,7 +61,7 @@ describe('getLogo', () => {
     const logo = await getLogo(t.ctx, sites.fetcher, 'ubs.com', at('2026-12-01T10:00:00Z'));
 
     expect(logo).toEqual({ contentType: 'image/x-icon', bytes: PNG });
-    expect(sites.requests).toEqual(['https://ubs.com/favicon.ico']);
+    expect(sites.requests).toEqual(['https://ubs.com/', 'https://ubs.com/favicon.ico']);
   });
 
   it('serves the stored logo for 30 days without fetching again', async () => {
@@ -53,7 +72,7 @@ describe('getLogo', () => {
     const logo = await getLogo(t.ctx, sites.fetcher, 'ubs.com', at('2026-12-31T09:59:00Z'));
 
     expect(logo).toEqual({ contentType: 'image/png', bytes: PNG });
-    expect(sites.requests).toHaveLength(1);
+    expect(sites.requests).toHaveLength(2);
   });
 
   it('fetches the logo again after 30 days', async () => {
@@ -67,7 +86,7 @@ describe('getLogo', () => {
 
     expect(logo).toEqual({ contentType: 'image/gif', bytes: rebranded });
     expect(later).toEqual(logo);
-    expect(sites.requests).toHaveLength(2);
+    expect(sites.requests).toHaveLength(4);
   });
 
   it('remembers a failure for 7 days, then tries again', async () => {
@@ -81,7 +100,7 @@ describe('getLogo', () => {
     expect(first).toBeNull();
     expect(withinAWeek).toBeNull();
     expect(afterAWeek).toEqual({ contentType: 'image/png', bytes: PNG });
-    expect(sites.requests).toHaveLength(2);
+    expect(sites.requests).toHaveLength(4);
   });
 
   it.each([
@@ -116,7 +135,7 @@ describe('getLogo', () => {
       { contentType: 'image/png', bytes: PNG },
       { contentType: 'image/png', bytes: PNG },
     ]);
-    expect(sites.requests).toEqual(['https://netflix.com/favicon.ico']);
+    expect(sites.requests).toEqual(['https://netflix.com/', 'https://netflix.com/favicon.ico']);
   });
 
   it('drops a stored logo whose refresh fails, and shows none for 7 days', async () => {
@@ -130,7 +149,7 @@ describe('getLogo', () => {
 
     expect(refreshed).toBeNull();
     expect(withinAWeek).toBeNull();
-    expect(sites.requests).toHaveLength(2);
+    expect(sites.requests).toHaveLength(4);
   });
 
   it.each(['localhost', 'UBS.com', 'ubs.com/admin', 'ubs.com:8080'])(
@@ -144,4 +163,183 @@ describe('getLogo', () => {
       expect(sites.requests).toEqual([]);
     },
   );
+});
+
+describe('getLogo, finding the icon a homepage declares', () => {
+  it("uses the homepage's apple-touch-icon before /favicon.ico", async () => {
+    const sites = fakeSites(
+      {
+        'https://ubs.com/touch.png': image(icon(1)),
+        'https://ubs.com/favicon.ico': image(icon(2)),
+      },
+      { 'https://ubs.com/': homepage('<link rel="apple-touch-icon" href="/touch.png">') },
+    );
+
+    const logo = await getLogo(t.ctx, sites.fetcher, 'ubs.com', NOW);
+
+    expect(logo).toEqual({ contentType: 'image/png', bytes: icon(1) });
+    expect(sites.requests).toEqual(['https://ubs.com/', 'https://ubs.com/touch.png']);
+  });
+
+  it('tries the icon links when the touch icon is no image, before /favicon.ico', async () => {
+    const sites = fakeSites(
+      {
+        'https://ubs.com/touch.png': image(new TextEncoder().encode('<svg/>'), 'image/svg+xml'),
+        'https://ubs.com/icon.png': image(icon(1)),
+        'https://ubs.com/favicon.ico': image(icon(2)),
+      },
+      {
+        'https://ubs.com/': homepage(
+          '<link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/touch.png">',
+        ),
+      },
+    );
+
+    const logo = await getLogo(t.ctx, sites.fetcher, 'ubs.com', NOW);
+
+    expect(logo).toEqual({ contentType: 'image/png', bytes: icon(1) });
+    expect(sites.requests).toEqual([
+      'https://ubs.com/',
+      'https://ubs.com/touch.png',
+      'https://ubs.com/icon.png',
+    ]);
+  });
+
+  it('picks the smallest declared size that is at least 64px', async () => {
+    const sites = fakeSites(
+      Object.fromEntries(
+        [16, 192, 96, 32].map((size) => [`https://ubs.com/${size}.png`, image(icon(size))]),
+      ),
+      {
+        'https://ubs.com/': homepage(`
+          <link rel="icon" sizes="16x16" href="/16.png">
+          <link rel="icon" sizes="192x192" href="/192.png">
+          <link rel="icon" sizes="96x96" href="/96.png">
+          <link rel="icon" sizes="32x32" href="/32.png">`),
+      },
+    );
+
+    const logo = await getLogo(t.ctx, sites.fetcher, 'ubs.com', NOW);
+
+    expect(logo).toEqual({ contentType: 'image/png', bytes: icon(96) });
+    expect(sites.requests).toEqual(['https://ubs.com/', 'https://ubs.com/96.png']);
+  });
+
+  it('picks the largest declared size when none is 64px', async () => {
+    const sites = fakeSites(
+      Object.fromEntries(
+        [16, 48, 32].map((size) => [`https://ubs.com/${size}.png`, image(icon(size))]),
+      ),
+      {
+        'https://ubs.com/': homepage(`
+          <link rel="icon" sizes="16x16" href="/16.png">
+          <link rel="icon" sizes="48x48" href="/48.png">
+          <link rel="icon" sizes="32x32" href="/32.png">`),
+      },
+    );
+
+    const logo = await getLogo(t.ctx, sites.fetcher, 'ubs.com', NOW);
+
+    expect(logo).toEqual({ contentType: 'image/png', bytes: icon(48) });
+  });
+
+  it('resolves icon links against the homepage it was redirected to', async () => {
+    const sites = fakeSites(
+      {
+        'https://www.ubs.com/ch/assets/touch.png': failure,
+        'https://cdn.ubs.net/icon.png': image(icon(2)),
+      },
+      {
+        'https://ubs.com/': homepage(
+          `<link rel="apple-touch-icon" href="assets/touch.png">
+           <link rel="icon" href="//cdn.ubs.net/icon.png">`,
+          'https://www.ubs.com/ch/en.html',
+        ),
+      },
+    );
+
+    const logo = await getLogo(t.ctx, sites.fetcher, 'ubs.com', NOW);
+
+    expect(logo).toEqual({ contentType: 'image/png', bytes: icon(2) });
+    expect(sites.requests).toEqual([
+      'https://ubs.com/',
+      'https://www.ubs.com/ch/assets/touch.png',
+      'https://cdn.ubs.net/icon.png',
+    ]);
+  });
+
+  const DECLARES_ICON = '<link rel="icon" href="/icon.png">';
+
+  it.each<[string, PageAnswer]>([
+    ['cannot be fetched', failure as PageAnswer],
+    ['is not HTML', page(DECLARES_ICON, 'https://ubs.com/', 'application/json')],
+    ['declares no icon', homepage('<link rel="stylesheet" href="/icon.png">')],
+    ['is not markup at all', page('\u0000\u0001<<<>>>"\'=<link', 'https://ubs.com/')],
+    ['declares icons at URLs that do not parse', homepage('<link rel=icon href="https://[::">')],
+    ['declares icons that are not on the web', homepage('<link rel=icon href="data:image/png,x">')],
+    [
+      'was cut at the size limit inside a tag',
+      page(`<html><head>${'<meta name="x">'.repeat(100)}<link rel="icon" href="/icon`),
+    ],
+  ])('falls back to /favicon.ico when the homepage %s', async (_what, answer) => {
+    const sites = fakeSites(
+      { 'https://ubs.com/icon.png': image(icon(1)), 'https://ubs.com/favicon.ico': image(icon(2)) },
+      { 'https://ubs.com/': answer },
+    );
+
+    const logo = await getLogo(t.ctx, sites.fetcher, 'ubs.com', NOW);
+
+    expect(logo).toEqual({ contentType: 'image/png', bytes: icon(2) });
+    expect(sites.requests).toEqual(['https://ubs.com/', 'https://ubs.com/favicon.ico']);
+  });
+
+  it('falls back to /favicon.ico when no declared icon is a valid image', async () => {
+    const sites = fakeSites(
+      {
+        'https://ubs.com/touch.png': failure,
+        'https://ubs.com/icon.png': image(new Uint8Array([]), 'image/png'),
+        'https://ubs.com/favicon.ico': image(icon(2)),
+      },
+      {
+        'https://ubs.com/': homepage(
+          '<link rel="apple-touch-icon" href="/touch.png"><link rel="icon" href="/icon.png">',
+        ),
+      },
+    );
+
+    const logo = await getLogo(t.ctx, sites.fetcher, 'ubs.com', NOW);
+
+    expect(logo).toEqual({ contentType: 'image/png', bytes: icon(2) });
+    expect(sites.requests).toHaveLength(4);
+  });
+
+  it('tries at most 5 declared icons, so a page cannot make it fetch without end', async () => {
+    const links = Array.from({ length: 50 }, (_, i) => `<link rel="icon" href="/${i}.png">`);
+    const sites = fakeSites(
+      { 'https://ubs.com/favicon.ico': image(icon(2)) },
+      { 'https://ubs.com/': homepage(links.join('')) },
+    );
+
+    const logo = await getLogo(t.ctx, sites.fetcher, 'ubs.com', NOW);
+
+    expect(logo).toEqual({ contentType: 'image/png', bytes: icon(2) });
+    expect(sites.requests).toEqual([
+      'https://ubs.com/',
+      ...[0, 1, 2, 3, 4].map((i) => `https://ubs.com/${i}.png`),
+      'https://ubs.com/favicon.ico',
+    ]);
+  });
+
+  it('shows no logo when neither the declared icons nor /favicon.ico are images', async () => {
+    const sites = fakeSites({}, { 'https://ubs.com/': homepage(DECLARES_ICON) });
+
+    const logo = await getLogo(t.ctx, sites.fetcher, 'ubs.com', NOW);
+
+    expect(logo).toBeNull();
+    expect(sites.requests).toEqual([
+      'https://ubs.com/',
+      'https://ubs.com/icon.png',
+      'https://ubs.com/favicon.ico',
+    ]);
+  });
 });
