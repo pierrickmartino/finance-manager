@@ -44,18 +44,26 @@ function attributesOf(tag: string): Map<string, string> {
   return attributes;
 }
 
+/** An HTML comment; one never closed runs to the end of the page, as a browser reads it. */
+const COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
+
+/** The page without its comments, so commented-out tags declare nothing. */
+function withoutComments(html: string): string {
+  return html.replace(COMMENT, '');
+}
+
 const BASE_TAG = /<base\b([^>]*)>/i;
 
 /** The address the page's relative links are resolved against, as written; null with none. */
 export function declaredBase(html: string): string | null {
-  const match = BASE_TAG.exec(html);
+  const match = BASE_TAG.exec(withoutComments(html));
   return match ? attributesOf(match[1]!).get('href')?.trim() || null : null;
 }
 
 /** The icons `html` declares, in the order they appear. */
 export function declaredIcons(html: string): DeclaredIcon[] {
   const icons: DeclaredIcon[] = [];
-  for (const match of html.matchAll(LINK_TAG)) {
+  for (const match of withoutComments(html).matchAll(LINK_TAG)) {
     const attributes = attributesOf(match[1]!);
     const href = attributes.get('href')?.trim();
     if (!href) continue;

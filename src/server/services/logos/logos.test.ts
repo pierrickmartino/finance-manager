@@ -422,6 +422,23 @@ describe('getLogo, finding the icon a homepage declares', () => {
     expect(sites.requests).toEqual(['https://ubs.com/', 'https://www.ubs.com/assets/logo.png']);
   });
 
+  it('ignores tags inside HTML comments', async () => {
+    const sites = fakeSites(
+      { 'https://ubs.com/logo.png': image(icon(5)) },
+      {
+        'https://ubs.com/': homepage(
+          `<!-- <base href="/old/"> <link rel="apple-touch-icon" href="old.png"> -->
+           <link rel="icon" href="logo.png">`,
+        ),
+      },
+    );
+
+    const logo = await getLogo(t.ctx, sites.fetcher, 'ubs.com', NOW);
+
+    expect(logo).toEqual({ contentType: 'image/png', bytes: icon(5) });
+    expect(sites.requests).toEqual(['https://ubs.com/', 'https://ubs.com/logo.png']);
+  });
+
   it('ignores a <base href> that is not a web address', async () => {
     const sites = fakeSites(
       { 'https://ubs.com/logo.png': image(icon(4)) },
