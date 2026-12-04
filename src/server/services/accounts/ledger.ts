@@ -1,0 +1,215 @@
+import { z } from 'zod';
+import {
+  isPeriodPreset,
+  periodStart,
+  presetPeriod,
+  type PeriodPreset,
+} from '@/lib/analytics/period';
+import type { Queryable } from '@/server/db/client';
+import type { ServiceContext } from '../context';
+import { parseInput } from '../errors';
+import { addDays, swissToday } from '../fx/dates';
+import type { DateSpan } from '../reporting/periods';
+import { nativeBalancesAt } from './balances';
+import { getAccount, type Account } from '.';
+
+/**
+ * The Ledger of an Account (GLOSSARY: Ledger): its Transactions over one Period, oldest first,
+ * each with the balance after it, between the opening and the closing balance. Balances are the
+ * app's computed balance (ADR-0014), never re-anchored on a Statement balance.
+ */
+
+/** A balance at the end of a day, in the Account's own Currency. */
+export interface LedgerBalance {
+  date: string;
+  balanceMinor: number;
+}
+
+/**
+ * How a Ledger row's Transaction is classified, first match wins: a Transfer side (whole), a
+ * Split (its lines, a Transfer line among them or not), a Category, else Unclassified.
+ */
+export type LedgerClassification =
+  | {
+      kind: 'transfer';
+      /** `to` the other Account when money left this one, `from` it when money came in. */
+      direction: 'to' | 'from';
+      /** The Account of the Transfer's other side (a whole Transaction or a Split line). */
+      accountName: string;
+    }
+  | { kind: 'split'; lineCount: number }
+  | { kind: 'category'; name: string }
+  | { kind: 'unclassified' };
+
+/** A Transaction's row in the Ledger. */
+export interface LedgerTransactionRow {
+  kind: 'transaction';
+  id: string;
+  /** Its booking date. Every row has a `date`, the day it stands at. */
+  date: string;
+  /** Its Payee's name, else the bank's raw description (possibly empty). */
+  name: string;
+  classification: LedgerClassification;
+  /** Signed, in minor units of the Account's Currency: money in above zero. */
+  amountMinor: number;
+  /** The Account's balance just after this Transaction. */
+  balanceAfterMinor: number;
+}
+
+/**
+ * The Account's opening balance, on its opening date when that falls within the Period: from
+ * then on it counts in the balance (before that day's Transactions), so the running balance
+ * meets the closing balance.
+ */
+export interface LedgerAccountOpeningRow {
+  kind: 'accountOpening';
+  date: string;
+  amountMinor: number;
+  balanceAfterMinor: number;
+}
+
+/** One row of the Ledger, in Ledger order. */
+export type LedgerRow = LedgerTransactionRow | LedgerAccountOpeningRow;
+
+export interface Ledger {
+  account: Account;
+  preset: PeriodPreset;
+  /** The Period's first and last day, both included. */
+  period: DateSpan;
+  /** The balance at the end of the day before the Period. */
+  opening: LedgerBalance;
+  /** The balance at the end of the Period's last day. */
+  closing: LedgerBalance;
+  rows: LedgerRow[];
+}
+
+const ledgerInput = z.object({
+  accountId: z.string(),
+  preset: z.custom<PeriodPreset>(isPeriodPreset, { error: 'Unknown Period preset' }),
+  today: z.iso.date({ error: 'Today must be a date (YYYY-MM-DD)' }).optional(),
+});
+
+export type LedgerInput = z.input<typeof ledgerInput>;
+
+type TransactionLine = Omit<LedgerTransactionRow, 'kind' | 'balanceAfterMinor'>;
+
+/** A Transaction as read, before its classification is summed up. */
+interface TransactionRecord extends Omit<TransactionLine, 'classification'> {
+  categoryName: string | null;
+  splitLineCount: number;
+  /** For a whole-Transaction Transfer side: the Account of the other side. */
+  transferAccountName: string | null;
+}
+
+/**
+ * The Account of each Transfer side's other side: a whole Transaction, or a Split line, whose
+ * Account is its Transaction's. Both sides are always on different Accounts.
+ */
+const TRANSFER_ACCOUNT = `(
+  SELECT a.name FROM (
+    SELECT o.transfer_id, o.account_id FROM "transaction" o
+    UNION ALL
+    SELECT sl.transfer_id, parent.account_id FROM split_line sl
+    JOIN "transaction" parent ON parent.id = sl.transaction_id) side
+  JOIN account a ON a.id = side.account_id
+  WHERE side.transfer_id = t.transfer_id AND side.account_id <> t.account_id
+  LIMIT 1)`;
+
+/** The Account's Transactions booked within `period`, in Ledger order. */
+async function transactionsIn(
+  db: Queryable,
+  accountId: string,
+  { from, to }: DateSpan,
+): Promise<TransactionRecord[]> {
+  const result = await db.query<TransactionRecord>(
+    `SELECT t.id, t.booking_date AS date, coalesce(p.name, t.raw_description) AS name,
+            t.amount_minor AS "amountMinor", c.name AS "categoryName",
+            (SELECT count(*)::integer FROM split_line sl WHERE sl.transaction_id = t.id)
+              AS "splitLineCount",
+            CASE WHEN t.transfer_id IS NOT NULL THEN ${TRANSFER_ACCOUNT} END
+              AS "transferAccountName"
+     FROM "transaction" t
+     LEFT JOIN payee p ON p.id = t.payee_id
+     LEFT JOIN category c ON c.id = t.category_id
+     WHERE t.account_id = $1 AND t.booking_date BETWEEN $2 AND $3
+     ORDER BY t.booking_date, t.entry_order`,
+    [accountId, from, to],
+  );
+  return result.rows;
+}
+
+/** A Transaction's classification, in the order the Transactions list labels it. */
+function classificationOf(record: TransactionRecord): LedgerClassification {
+  if (record.transferAccountName !== null) {
+    const direction = record.amountMinor < 0 ? 'to' : 'from';
+    return { kind: 'transfer', direction, accountName: record.transferAccountName };
+  }
+  if (record.splitLineCount > 0) return { kind: 'split', lineCount: record.splitLineCount };
+  if (record.categoryName !== null) return { kind: 'category', name: record.categoryName };
+  return { kind: 'unclassified' };
+}
+
+/** The record as a Transaction line, its classification summed up. */
+function lineOf(record: TransactionRecord): TransactionLine {
+  const { id, date, name, amountMinor } = record;
+  return { id, date, name, amountMinor, classification: classificationOf(record) };
+}
+
+/** A row before the running balance is carried to it. */
+type WithoutBalance<Row> = Row extends unknown ? Omit<Row, 'balanceAfterMinor'> : never;
+type Movement = WithoutBalance<LedgerRow>;
+
+/**
+ * The Transactions as movements in Ledger order, with the Account's opening balance before the
+ * Transactions of its opening date when that date falls within the Period.
+ */
+function movementsOf(
+  account: Account,
+  period: DateSpan,
+  lines: readonly TransactionLine[],
+): Movement[] {
+  const transactions = lines.map((line): Movement => ({ kind: 'transaction', ...line }));
+  const { openingDate } = account;
+  if (!openingDate || openingDate < period.from || openingDate > period.to) return transactions;
+  const at = lines.findIndex((line) => line.date >= openingDate);
+  const index = at === -1 ? lines.length : at;
+  const opening: Movement = {
+    kind: 'accountOpening',
+    date: openingDate,
+    amountMinor: account.openingBalanceMinor,
+  };
+  return [...transactions.slice(0, index), opening, ...transactions.slice(index)];
+}
+
+/** Each movement as a row, with the running balance carried forward from `openingMinor`. */
+function withRunningBalance(movements: readonly Movement[], openingMinor: number): LedgerRow[] {
+  let balanceMinor = openingMinor;
+  return movements.map((movement) => {
+    balanceMinor += movement.amountMinor;
+    return { ...movement, balanceAfterMinor: balanceMinor };
+  });
+}
+
+/** The Ledger of one Account over the Period a preset gives on `today` (default: Swiss today). */
+export async function readLedger(ctx: ServiceContext, options: LedgerInput): Promise<Ledger> {
+  const input = parseInput(ledgerInput, options);
+  const account = await getAccount(ctx, input.accountId);
+  const today = input.today ?? swissToday();
+  const period = { from: periodStart(presetPeriod(input.preset), today), to: today };
+  const dayBefore = addDays(period.from, -1);
+  const [[openingMinor, closingMinor], records] = await Promise.all([
+    nativeBalancesAt(ctx.db, [
+      { account, date: dayBefore },
+      { account, date: period.to },
+    ]),
+    transactionsIn(ctx.db, account.id, period),
+  ]);
+  return {
+    account,
+    preset: input.preset,
+    period,
+    opening: { date: dayBefore, balanceMinor: openingMinor! },
+    closing: { date: period.to, balanceMinor: closingMinor! },
+    rows: withRunningBalance(movementsOf(account, period, records.map(lineOf)), openingMinor!),
+  };
+}
