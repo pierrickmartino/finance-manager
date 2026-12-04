@@ -19,6 +19,7 @@ import {
   listImportTransactions,
   previewImport,
   type Import,
+  type UploadedFile,
 } from '.';
 
 const t = setupTestDatabase();
@@ -28,7 +29,7 @@ const UBS_OCTOBER = 'ubs/ubs-chf-2025-10.csv';
 const UBS_OVERLAP = 'ubs/ubs-chf-2025-10-16_2025-11-15-overlap.csv';
 const UBS_MISSING_ROW = 'ubs/ubs-chf-2025-10-missing-row.csv';
 
-function fixture(name: string): { fileName: string; content: Uint8Array } {
+function fixture(name: string): UploadedFile {
   return { fileName: path.basename(name), content: readFileSync(path.join(FIXTURES, name)) };
 }
 

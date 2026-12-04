@@ -7,11 +7,11 @@ A self-hosted, single-user app for tracking household income and expenses across
 ### Money and accounts
 
 **Bank**:
-The institution holding one or more Accounts (BCGE, UBS, Cler, Crédit Agricole). It may have a website, kept as its bare host name (`ubs.com`): its logo is that site's own icon, fetched from the site by the app and kept, never loaded from a third party; its monogram stands in when it has none or it can't be had.
+The institution holding one or more Accounts (BCGE, UBS, Cler, Crédit Agricole, Viseca). It may have a website, kept as its bare host name (`ubs.com`): its logo is that site's own icon, fetched from the site by the app and kept, never loaded from a third party; its monogram stands in when it has none or it can't be had.
 _Avoid_: Provider, institution
 
 **Account**:
-A single ledger at a Bank, with one fixed Currency, an IBAN and a kind (current, savings, 3a, loan). Every Account tracked in the app is the household's own, whoever its holder is; money to or from an untracked account is income or expense.
+A single ledger at a Bank, with one fixed Currency, an IBAN and a kind (current, savings, 3a, loan, credit card). Every Account tracked in the app is the household's own, whoever its holder is; money to or from an untracked account is income or expense.
 _Avoid_: Wallet, pocket, own account
 
 **Currency**:
@@ -69,6 +69,7 @@ _Avoid_: Sync, upload
 
 **Import format**:
 The one file format (CAMT.053, OFX, or a specific bank CSV layout) an Account is imported from.
+The bank CSV layouts are UBS CSV and Viseca CSV: a Viseca credit card bill, one row per card movement with purchases positive and refunds and bill payments negative (the sign is flipped on import), no IBAN, no balances, only `BOOKED` rows kept, and a statement period read from its file name (`…YYYY-MM-DD-to-YYYY-MM-DD.csv`), widened to cover every row, or else spanning its rows.
 _Avoid_: File type, parser
 
 **Fingerprint**:

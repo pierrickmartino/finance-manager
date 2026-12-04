@@ -21,6 +21,7 @@ import {
   type NearDuplicateDecisions,
   type PreviewBody,
   type PreviewEntry,
+  type UploadedFile,
 } from './pipeline';
 import {
   findImport,
@@ -36,6 +37,7 @@ export type {
   NearDuplicateDecision,
   NearDuplicateDecisions,
   PreviewEntry,
+  UploadedFile,
 } from './pipeline';
 export type { BalanceCheck, Reconciliation, RunningBalanceBreak } from './reconcile';
 export type { Import } from './model';
@@ -55,10 +57,8 @@ export interface ImportPreview extends PreviewBody {
   fileName: string;
 }
 
-export interface PreviewImportInput {
+export interface PreviewImportInput extends UploadedFile {
   accountId: string;
-  fileName: string;
-  content: Uint8Array;
 }
 
 export interface CommitImportInput {
@@ -172,7 +172,7 @@ export async function previewImport(
   const values = parseInput(previewImportInput, input);
   if (!id.safeParse(values.accountId).success) throw new NotFoundError('Account not found');
   const account = await findImportAccount(ctx.db, values.accountId);
-  const statement = parseFile(account, values.content);
+  const statement = parseFile(account, values);
   const body = await buildPreview(ctx.db, account, statement);
   await ctx.db.query(`DELETE FROM import_preview WHERE created_at < now() - $1::interval`, [
     PREVIEW_TTL,

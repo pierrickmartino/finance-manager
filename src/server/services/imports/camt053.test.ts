@@ -4,7 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
 import { createAccount, getAccount, type Account, type AccountInput } from '../accounts';
 import { createBank } from '../banks';
-import { commitImport, listImportTransactions, previewImport, type Import } from '.';
+import {
+  commitImport,
+  listImportTransactions,
+  previewImport,
+  type Import,
+  type UploadedFile,
+} from '.';
 
 const t = setupTestDatabase();
 
@@ -14,11 +20,11 @@ const BCGE_CHF_NOVEMBER = 'bcge/bcge-chf-2025-11.xml';
 const BCGE_CHF_TAMPERED = 'bcge/bcge-chf-2025-10-tampered.xml';
 const BCGE_EUR_OCTOBER = 'bcge/bcge-eur-2025-10.xml';
 
-function fixture(name: string): { fileName: string; content: Uint8Array } {
+function fixture(name: string): UploadedFile {
   return { fileName: path.basename(name), content: readFileSync(path.join(FIXTURES, name)) };
 }
 
-function xmlFile(xml: string): { fileName: string; content: Uint8Array } {
+function xmlFile(xml: string): UploadedFile {
   return { fileName: 'synthetic.xml', content: new TextEncoder().encode(xml) };
 }
 
@@ -400,7 +406,7 @@ describe('synthetic CAMT.053 files', () => {
   it('rejects files that are not CAMT.053, or are damaged', async () => {
     const account = await bcgeAccount();
     const formatError = "This file doesn't match the Account's Import format (BCGE CAMT.053)";
-    const preview = (file: { fileName: string; content: Uint8Array }) =>
+    const preview = (file: UploadedFile) =>
       previewImport(t.ctx, { accountId: account.id, ...file });
 
     await expect(preview(fixture('ubs/ubs-chf-2025-10.csv'))).rejects.toThrow(formatError);

@@ -18,6 +18,7 @@ All IBANs have valid checksums. They share one owner, "Alex Muster", so Transfer
 | BCGE CHF | BCGE / CAMT.053 | `CH3400788000050012345` | CHF | `bcge/bcge-chf-*.xml` |
 | BCGE EUR | BCGE / CAMT.053 | `CH3100788000050012399` | EUR | `bcge/bcge-eur-*.xml` |
 | Crédit Agricole EUR | Crédit Agricole / OFX | `FR7618206004006123456789050` (not in the file) | EUR | `credit-agricole/*.ofx` |
+| Viseca card CHF (kind credit card) | Viseca / Viseca CSV | none | CHF | `viseca/*.csv` |
 
 The OFX file has no IBAN. It identifies the account by `BANKID 18206`, `BRANCHID 00400` and `ACCTID 61234567890`, which are the bank, branch and account parts of the FR IBAN (RIB key `50`).
 
@@ -42,6 +43,17 @@ The OFX file has no IBAN. It identifies the account by `BANKID 18206`, `BRANCHID
 | OFX closing balance only, derived opening | `ca-eur-2025-10.ofx` |
 | OFX with closing tags (tolerant parser) | `ca-eur-2025-10-closed-tags.ofx` |
 | Windows-1252 accents and `€` (byte `0x80`) | every `.ofx` file |
+| Viseca backdated refund (`ValutaDate` before `Date`) | `TRX2025111000000100005` (+149.90, `Date` 2025-11-07, `ValutaDate` 2025-10-24) |
+| Viseca bill payment, no `CardId` or `MerchantName` | `TRX2025102900000100002` (+1250.00), `TRX2025112900000100010` (+896.55) |
+| Viseca foreign purchase | `TRX2025110300000100003` (12.50 USD), `TRX2025120500000100011` (49.90 EUR) |
+| Viseca same-currency `OriginalAmount` ≠ `Amount` | `TRX2025111500000100006` (Amount 64.300, OriginalAmount 62.950 CHF) |
+| Viseca row not `BOOKED` | `TRX2025112300000100007` (`PENDING` in the first bill, `BOOKED` in the second) |
+| Viseca empty `Details` (falls back to `MerchantName`) | `TRX2025112100000100008` |
+| Overlapping second Viseca bill (dedup) | `Bill-2025-11-10-to-2025-12-09.csv` |
+| Viseca period from the file name, BOM | `Last_Bill-2025-10-24-to-2025-11-23.csv` |
+| Back-to-back Viseca bills (no Gap) | `Last_Bill-2025-10-24-to-2025-11-23.csv` then `Last_Bill-2025-11-24-to-2025-12-23.csv` |
+| Viseca period from row dates (renamed file) | `Last_Bill-2025-10-24-to-2025-11-23.csv` uploaded under another name |
+| Viseca row dated outside the file name's dates (period widened) | `Last_Bill-2025-12-24-to-2026-01-23.csv`, `TRX2025122900000100012` (2025-12-22) |
 
 Transfer notes:
 - Each side names the other Account's IBAN, except Crédit Agricole. UBS gives it in `Description3`. CAMT gives it in `RltdPties/CdtrAcct` (debits) or `DbtrAcct` (credits).
@@ -217,6 +229,87 @@ The file holds `2510220000005`, `…06` and `…07` from the October file (ident
 ### `ca-eur-2025-10-closed-tags.ofx`
 
 This has the same content as `ca-eur-2025-10.ofx`, but every leaf tag is closed (`<TRNAMT>-38.90</TRNAMT>`). A tolerant parser must produce the same result from both.
+
+## Viseca CSV (`viseca/`)
+
+The format:
+- UTF-8 **with a BOM**, LF line endings, a trailing empty line, `,` separators. The real export has no quotes, but double quotes are honoured.
+- One header row: `TransactionId,CardId,Date,ValutaDate,Amount,Currency,OriginalAmount,OriginalCurrency,MerchantName,MerchantPlace,MerchantCountry,StateType,Details,Type,Exchange Rate`. Columns are found by name.
+- `Date` and `ValutaDate` are timestamps (`2025-10-26 10:22:05`, `2025-10-27 00:00:00`). The Transaction date is the date part of `Date`, the value date that of `ValutaDate`. A refund's `ValutaDate` is backdated to the start of the bill.
+- **Purchases are positive** and refunds and bill payments negative, with 3 decimals (`52.400`). The parser flips the sign: a purchase is money out of the card Account.
+- `OriginalAmount` / `OriginalCurrency` give a foreign purchase's amount, added to the raw description (`MUSEUM SHOP EXEMPLE · Boston, USA · 12.50 USD`). In the card's own currency they may still differ from `Amount` (a fee): `Amount` is booked.
+- `StateType`: only `BOOKED` rows are imported.
+- `TransactionId` is the bank reference. `CardId` (two cards here, a main and a partner card), `Type` and `Exchange Rate` are dropped.
+- Rows are not in date order; the bill payment comes last.
+- No IBAN, no balances, no statement period in the file. The file name carries the bill's period: Viseca names it `Last_Bill-2026-10-24-to-2026-11-23.csv`, and an upload may add a prefix. The Import's period is the two dates of a name ending in `YYYY-MM-DD-to-YYYY-MM-DD.csv`, widened to the earliest and latest booked row date when a row falls outside them. A name that doesn't end that way (a renamed file), or whose dates are impossible or reversed, gives the earliest and latest booked row dates instead.
+
+Setting the card up: the Account's opening balance is **minus the debt before the first imported bill** (here -1250.00, the previous bill, paid by `TRX2025102900000100002`). Each bill's total goes in as a **negative Balance snapshot on its closing date** (here -896.55 on 2025-11-23).
+
+### `Last_Bill-2025-10-24-to-2025-11-23.csv`
+
+Starts with a BOM. Period from the name: 2025-10-24 – 2025-11-23 (rows alone span 2025-10-26 – 2025-11-20).
+
+| Booked rows | Rows in file | Sum (signs flipped) | Balance after, from -1250.00 |
+|---|---|---|---|
+| 7 | 8 (1 `PENDING`) | +353.45 | **-896.55** |
+
+Rows oldest first (the file's order differs). Amounts are as imported, signs flipped.
+
+| Date | ValutaDate | Amount | TransactionId | Note |
+|---|---|---|---|---|
+| 2025-10-26 | 2025-10-27 | -52.40 | TRX2025102700000100001 | Migros Exemple, Zürich, CHE |
+| 2025-10-29 | 2025-10-24 | +1250.00 | TRX2025102900000100002 | **Bill payment** "Votre paiement - Merci", no `CardId`, no `MerchantName` |
+| 2025-11-01 | 2025-11-03 | -10.85 | TRX2025110300000100003 | **Foreign**, 12.500 USD, Boston, USA |
+| 2025-11-03 | 2025-11-04 | -899.00 | TRX2025110400000100004 | Brico Exemple, no place |
+| 2025-11-07 | 2025-10-24 | +149.90 | TRX2025111000000100005 | **Backdated refund**, Electro Exemple |
+| 2025-11-14 | 2025-11-15 | -64.30 | TRX2025111500000100006 | **Amount ≠ OriginalAmount** (62.950 CHF), partner card, Nicosia, CYP |
+| 2025-11-20 | 2025-11-21 | -19.90 | TRX2025112100000100008 | Streaming Exemple, empty `Details` |
+| 2025-11-22 | 2025-11-23 | (-23.50) | TRX2025112300000100007 | **`PENDING`**: skipped |
+
+### `Bill-2025-11-10-to-2025-12-09.csv` (overlapping)
+
+No BOM. Period from the name: 2025-11-10 – 2025-12-09, every row inside it.
+
+| Booked rows | New after the first bill | Sum of new rows | Balance after |
+|---|---|---|---|
+| 6 | 4 (2 duplicates: `…06`, `…08`) | +752.10 | **-144.45** |
+
+| Date | ValutaDate | Amount | TransactionId | Note |
+|---|---|---|---|---|
+| 2025-11-14 | 2025-11-15 | -64.30 | TRX2025111500000100006 | Duplicate |
+| 2025-11-20 | 2025-11-21 | -19.90 | TRX2025112100000100008 | Duplicate |
+| 2025-11-22 | 2025-11-23 | -23.50 | TRX2025112300000100007 | Now `BOOKED`: new |
+| 2025-11-27 | 2025-11-28 | -74.25 | TRX2025112800000100009 | Coop Exemple, Zürich, CHE |
+| 2025-11-28 | 2025-11-24 | +896.55 | TRX2025112900000100010 | **Bill payment** of the first bill |
+| 2025-12-04 | 2025-12-05 | -46.70 | TRX2025120500000100011 | **Foreign**, 49.900 EUR, Annecy, FRA, partner card |
+
+### `Last_Bill-2025-11-24-to-2025-12-23.csv` (next, back to back)
+
+No BOM. Starts the day after the first bill ends. Its rows are three of the overlapping bill's (`…09`, `…10`, `…11`), all inside 2025-11-24 – 2025-12-23, so the rows alone would leave a Gap from 2025-11-21 to 2025-11-26 after the first bill.
+
+| Booked rows | Sum (signs flipped) | Balance after the first bill |
+|---|---|---|
+| 3 | +775.60 | **-120.95** |
+
+| Date | ValutaDate | Amount | TransactionId | Note |
+|---|---|---|---|---|
+| 2025-11-27 | 2025-11-28 | -74.25 | TRX2025112800000100009 | Coop Exemple, Zürich, CHE |
+| 2025-11-28 | 2025-11-24 | +896.55 | TRX2025112900000100010 | **Bill payment** of the first bill |
+| 2025-12-04 | 2025-12-05 | -46.70 | TRX2025120500000100011 | **Foreign**, 49.900 EUR, Annecy, FRA, partner card |
+
+### `Last_Bill-2025-12-24-to-2026-01-23.csv` (late-booked row)
+
+No BOM. Follows the next bill back to back, but one row is dated 2025-12-22, before the name's 2025-12-24: it was booked too late for the previous bill. The Import's period widens to 2025-12-22 – 2026-01-23.
+
+| Booked rows | Sum (signs flipped) | Balance after the next bill |
+|---|---|---|
+| 3 | +29.75 | **-91.20** |
+
+| Date | ValutaDate | Amount | TransactionId | Note |
+|---|---|---|---|---|
+| 2025-12-22 | 2025-12-29 | -32.80 | TRX2025122900000100012 | **Dated before the bill's start**, Pharmacie Exemple, Genève, CHE |
+| 2025-12-28 | 2025-12-24 | +120.95 | TRX2025122900000100014 | **Bill payment** of the next bill |
+| 2026-01-02 | 2026-01-03 | -58.40 | TRX2026010300000100013 | Migros Exemple, Zürich, CHE |
 
 ## `.gitattributes`
 

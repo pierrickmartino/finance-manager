@@ -103,8 +103,14 @@ export interface PreviewBody {
   proposedOpeningBalance: { amountMinor: number; date: string } | null;
 }
 
+/** An uploaded bank file: its name as the user picked it, and its bytes. */
+export interface UploadedFile {
+  fileName: string;
+  content: Uint8Array;
+}
+
 /** Stage 1: parse the file with the Account's format. Wrong-format files are rejected here. */
-export function parseFile(account: ImportAccount, content: Uint8Array): ParsedStatement {
+export function parseFile(account: ImportAccount, file: UploadedFile): ParsedStatement {
   if (!account.importFormat) {
     throw new ValidationError('This Account has no Import format, so files cannot be imported');
   }
@@ -112,7 +118,7 @@ export function parseFile(account: ImportAccount, content: Uint8Array): ParsedSt
   const parser = parserFor(account.importFormat);
   if (!parser) throw new ValidationError(`${label} files cannot be imported yet`);
   try {
-    return parser.parse(content);
+    return parser.parse(file.content, { fileName: file.fileName });
   } catch (error: unknown) {
     if (error instanceof UnreadableFileError) {
       throw new ValidationError(

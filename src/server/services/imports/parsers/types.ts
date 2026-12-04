@@ -57,13 +57,19 @@ export interface ParsedStatement {
   entries: ParsedEntry[];
 }
 
+/** What a parser knows about the uploaded file besides its bytes. */
+export interface ParseContext {
+  /** The uploaded file's name, as the user picked it (a bill's name may carry its period). */
+  fileName: string;
+}
+
 /**
  * Turns the bytes of one bank file into a statement. Pure: no I/O, no clock, no database.
  * Throws `UnreadableFileError` when the file isn't in this format, or is damaged.
  */
 export interface ImportParser {
   readonly format: ImportFormat;
-  parse(content: Uint8Array): ParsedStatement;
+  parse(content: Uint8Array, context: ParseContext): ParsedStatement;
 }
 
 /**
