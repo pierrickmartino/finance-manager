@@ -8,6 +8,7 @@ export type {
   BankAccountId,
   BundledDetail,
   ImportParser,
+  ParseContext,
   ParsedEntry,
   ParsedStatement,
 } from './types';

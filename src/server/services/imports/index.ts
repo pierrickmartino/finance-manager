@@ -172,7 +172,7 @@ export async function previewImport(
   const values = parseInput(previewImportInput, input);
   if (!id.safeParse(values.accountId).success) throw new NotFoundError('Account not found');
   const account = await findImportAccount(ctx.db, values.accountId);
-  const statement = parseFile(account, values.content);
+  const statement = parseFile(account, values);
   const body = await buildPreview(ctx.db, account, statement);
   await ctx.db.query(`DELETE FROM import_preview WHERE created_at < now() - $1::interval`, [
     PREVIEW_TTL,
