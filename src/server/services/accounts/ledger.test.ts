@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
 import { seedTransactions } from '@test/support/transactions';
+import { recordBalanceSnapshot } from '../balance-snapshots';
 import { createBank } from '../banks';
 import { createCategory, createCategoryGroup } from '../categories';
 import { commitImport, previewImport } from '../imports';
@@ -285,6 +286,126 @@ describe('readLedger', () => {
         lineCount: 2,
       });
     });
+  });
+
+  describe('an Account with no Transactions', () => {
+    it('lists its Balance snapshots in the Period, each with the change since the one before', async () => {
+      const loan = await account('Loan', {
+        openingBalanceMinor: -500_000,
+        openingDate: '2025-01-01',
+      });
+      await recordBalanceSnapshot(t.ctx, {
+        accountId: loan.id,
+        date: '2025-09-30',
+        balanceMinor: -400_000,
+      });
+      const oct10 = await recordBalanceSnapshot(t.ctx, {
+        accountId: loan.id,
+        date: '2025-10-10',
+        balanceMinor: -390_000,
+      });
+      const oct25 = await recordBalanceSnapshot(t.ctx, {
+        accountId: loan.id,
+        date: '2025-10-25',
+        balanceMinor: -395_000,
+      });
+      await recordBalanceSnapshot(t.ctx, {
+        accountId: loan.id,
+        date: '2025-11-05',
+        balanceMinor: -380_000,
+      });
+
+      const ledger = await lastThirtyDays(loan.id);
+
+      expect(ledger.mode).toBe('snapshots');
+      expect(ledger.opening).toEqual({ date: '2025-10-01', balanceMinor: -400_000 });
+      expect(ledger.rows).toEqual([
+        {
+          kind: 'snapshot',
+          id: oct10.id,
+          date: '2025-10-10',
+          amountMinor: 10_000,
+          balanceAfterMinor: -390_000,
+        },
+        {
+          kind: 'snapshot',
+          id: oct25.id,
+          date: '2025-10-25',
+          amountMinor: -5_000,
+          balanceAfterMinor: -395_000,
+        },
+      ]);
+      expect(ledger.closing).toEqual({ date: '2025-10-31', balanceMinor: -395_000 });
+    });
+
+    it('opens on its opening balance when no Balance snapshot comes before the Period', async () => {
+      const loan = await account('Loan', {
+        openingBalanceMinor: -500_000,
+        openingDate: '2025-01-01',
+      });
+      const oct10 = await recordBalanceSnapshot(t.ctx, {
+        accountId: loan.id,
+        date: '2025-10-10',
+        balanceMinor: -490_000,
+      });
+
+      const ledger = await lastThirtyDays(loan.id);
+
+      expect(ledger.opening.balanceMinor).toBe(-500_000);
+      expect(ledger.rows).toEqual([
+        expect.objectContaining({ kind: 'snapshot', id: oct10.id, amountMinor: 10_000 }),
+      ]);
+      expect(ledger.closing.balanceMinor).toBe(-490_000);
+    });
+
+    it('lists its opening balance before its first Balance snapshot when it opened in the Period', async () => {
+      const loan = await account('Loan', {
+        openingBalanceMinor: -500_000,
+        openingDate: '2025-10-05',
+      });
+      await recordBalanceSnapshot(t.ctx, {
+        accountId: loan.id,
+        date: '2025-10-20',
+        balanceMinor: -495_000,
+      });
+
+      const ledger = await lastThirtyDays(loan.id);
+
+      expect(ledger.opening.balanceMinor).toBe(0);
+      expect(ledger.rows.map((row) => [row.kind, row.amountMinor, row.balanceAfterMinor])).toEqual([
+        ['accountOpening', -500_000, -500_000],
+        ['snapshot', 5_000, -495_000],
+      ]);
+    });
+
+    it('is empty without Balance snapshots either, keeping its opening balance', async () => {
+      const fresh = await account('Fresh', {
+        openingBalanceMinor: 25_000,
+        openingDate: '2025-01-01',
+      });
+
+      const ledger = await lastThirtyDays(fresh.id);
+
+      expect(ledger.mode).toBe('empty');
+      expect(ledger.rows).toEqual([]);
+      expect(ledger.opening.balanceMinor).toBe(25_000);
+      expect(ledger.closing.balanceMinor).toBe(25_000);
+    });
+  });
+
+  it('shows equal opening and closing balances over a quiet Period', async () => {
+    const current = await account();
+    await seedTransactions(t.ctx.db, current, [
+      { bookingDate: '2025-09-15', amountMinor: -10_000, rawDescription: 'BEFORE' },
+      { bookingDate: '2025-11-02', amountMinor: -1_000, rawDescription: 'AFTER' },
+    ]);
+
+    const ledger = await lastThirtyDays(current.id);
+
+    expect(ledger.mode).toBe('transactions');
+    expect(ledger.rows).toEqual([]);
+    expect(ledger.opening.balanceMinor).toBe(90_000);
+    expect(ledger.closing.balanceMinor).toBe(90_000);
   });
 
   it("follows the Bank's running balance of an imported statement, between the computed balances", async () => {
