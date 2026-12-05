@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Inter, Inter_Tight } from 'next/font/google';
+import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
 import { AppShell } from '@/components/app-shell/app-shell';
 import { streamAttentionItems } from '@/components/app-shell/stream-attention-items';
@@ -8,12 +8,16 @@ import { getCurrentSession } from '@/server/app-context';
 import { getRequestDisplaySettings } from '@/server/formatter';
 import './globals.css';
 
-/** The design system's type (docs/design-system.md): Inter, and Inter Tight for display. */
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
-const interTight = Inter_Tight({
-  subsets: ['latin'],
-  weight: ['500', '600'],
-  variable: '--font-inter-tight',
+/**
+ * The design system's type (docs/design-system.md, ADR-0029): Archivo, self-hosted because the
+ * copies Google Fonts serves drop its slashed zero. One variable file: weight 400–700, width
+ * 87.5–100% (the display role narrows to 87.5%). Latin and Latin Extended only.
+ */
+const archivo = localFont({
+  src: './fonts/Archivo.woff2',
+  weight: '400 700',
+  declarations: [{ prop: 'font-stretch', value: '87.5% 100%' }],
+  variable: '--font-archivo',
 });
 
 export const metadata: Metadata = {
@@ -26,7 +30,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // Login and setup render in this layout too: show the app shell only when signed in.
   const isSignedIn = (await getCurrentSession()) !== null;
   return (
-    <html lang="en" className={`${inter.variable} ${interTight.variable}`}>
+    <html lang="en" className={archivo.variable}>
       <body>
         <FormatterProvider settings={settings}>
           <AppShell

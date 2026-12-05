@@ -3,8 +3,8 @@
 /*
  * Finance Manager design system: Analytics' style, app-wide (docs/design-system.md).
  * Dark only, by choice (ADR-0017), calibrated (ADR-0028): cool graphite neutrals tinted toward
- * the accent's hue, light ink and one desaturated blue accent; Inter for everything, Inter Tight
- * for display; small radii. No light theme, whatever the system setting.
+ * the accent's hue, light ink and one desaturated blue accent; Archivo for everything, narrowed
+ * for display, with slashed tabular figures (ADR-0029); small radii. No light theme, whatever the system setting.
  *
  * Colours are written in OKLCH (lightness, chroma, hue), so a step is a lightness change and a
  * hue stays put. Every value is inside sRGB's gamut (checked), so it renders as written.
@@ -68,11 +68,12 @@
   --color-info: oklch(0.79 0.08 285);
   --color-info-tint: oklch(0.27 0.04 285);
 
-  /* Type: Inter for everything, Inter Tight for display (page titles, headline amounts). The
-     font files come from next/font in the root layout, which sets --font-inter and
-     --font-inter-tight on <html>. */
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-inter-tight), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  /* Type: Archivo for everything (ADR-0029). The font file comes from next/font/local in the
+     root layout, which sets --font-archivo on <html>. Display (page titles, headline amounts) is
+     the same face narrowed to 87.5% width: taller, tighter figures without a second family. */
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-display--font-variation-settings: 'wdth' 87.5;
 
   /* Corners: small. Cards top out at 10px; buttons and pills at 8px (rounded-lg). Keep
      rounded-full for things that are round by nature: dots, toggles, progress tracks. */
@@ -210,6 +211,21 @@ html:has(dialog.drawer-enter[open]) {
 
 body {
   @apply bg-paper text-ink antialiased;
+}
+
+/* Figures (ADR-0029): wherever numerals are tabular, the zero is slashed, so 0 never reads as O
+   in an amount, a date or a count. Tailwind's tabular-nums composes this variable into
+   font-variant-numeric, so every figure gets it without a second class. */
+.tabular-nums {
+  --tw-slashed-zero: slashed-zero;
+}
+
+/* Display is set in medium (ADR-0029): the narrowed face needs the extra stem to hold its own on
+   the dark page. In the components layer, so an explicit weight utility (font-semibold) wins. */
+@layer components {
+  .font-display {
+    font-weight: 500;
+  }
 }
 
 /* One visible focus style everywhere, in the accent's ink (AA on every dark surface). */
