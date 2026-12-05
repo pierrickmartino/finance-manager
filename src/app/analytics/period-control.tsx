@@ -1,18 +1,11 @@
 'use client';
 
-import Form from 'next/form';
-import Link from 'next/link';
-import type { ChangeEvent } from 'react';
-import { PAGE_TITLE_CLASS, SEGMENT_CLASS, SEGMENTED_CONTROL_CLASS } from '@/components/surface';
+import { PeriodSegments } from '@/components/period-segments';
+import { PAGE_TITLE_CLASS } from '@/components/surface';
 import {
-  MORE_PERIOD_PRESETS,
-  QUICK_PERIOD_PRESETS,
   cardPeriodsToParams,
-  isQuickPeriodPreset,
   periodPageHref,
-  presetLabels,
   presetPeriod,
-  presetShortLabel,
   type CardPeriods,
   type PeriodPreset,
 } from '@/lib/analytics/period';
@@ -51,12 +44,8 @@ export function PeriodControl({
   cardPeriods,
   action = '/analytics',
 }: PeriodControlProps) {
-  const labels = presetLabels(today);
-  const isMoreChosen = !isQuickPeriodPreset(preset);
   const href = (value: PeriodPreset) =>
     periodPageHref(action, { period: presetPeriod(value), cardPeriods });
-  const onChange = (event: ChangeEvent<HTMLSelectElement>) =>
-    event.currentTarget.form?.requestSubmit();
 
   return (
     <header
@@ -69,45 +58,9 @@ export function PeriodControl({
           {dates}
         </p>
       </div>
-      <Form action={action} scroll={false} aria-label="Period" className={SEGMENTED_CONTROL_CLASS}>
-        {QUICK_PERIOD_PRESETS.map((value) => (
-          <Link
-            key={value}
-            href={href(value)}
-            scroll={false}
-            aria-current={value === preset ? 'true' : undefined}
-            title={labels[value]}
-            aria-label={`${presetShortLabel(value)}, ${labels[value]}`}
-            className={SEGMENT_CLASS[value === preset ? 'on' : 'off']}
-          >
-            {presetShortLabel(value)}
-          </Link>
-        ))}
-        {/* One segment: its words and chevron, the native dropdown laid invisibly over them. */}
-        <label className={SEGMENT_CLASS[isMoreChosen ? 'on' : 'off']}>
-          <span aria-hidden>{isMoreChosen ? labels[preset] : 'More'}</span>
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden className="size-3">
-            <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          </svg>
-          <select
-            name="period"
-            defaultValue={isMoreChosen ? preset : ''}
-            onChange={onChange}
-            aria-label="More Periods"
-            className="absolute inset-0 w-full cursor-pointer appearance-none opacity-0"
-          >
-            <option value="" disabled>
-              More Periods
-            </option>
-            {MORE_PERIOD_PRESETS.map((value) => (
-              <option key={value} value={value}>
-                {labels[value]}
-              </option>
-            ))}
-          </select>
-        </label>
+      <PeriodSegments action={action} label="Period" preset={preset} today={today} href={href}>
         <HiddenFields params={cardPeriodsToParams(cardPeriods)} />
-      </Form>
+      </PeriodSegments>
     </header>
   );
 }
