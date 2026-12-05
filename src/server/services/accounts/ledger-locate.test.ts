@@ -35,8 +35,9 @@ describe('locateInAccountLedger', () => {
 
     const place = await locateInAccountLedger(
       t.ctx,
-      { accountId: account.id, preset: undefined, today: TODAY },
+      { accountId: account.id, preset: undefined },
       oct2!,
+      TODAY,
     );
 
     expect(place).toEqual({
@@ -57,11 +58,31 @@ describe('locateInAccountLedger', () => {
 
     const place = await locateInAccountLedger(
       t.ctx,
-      { accountId: account.id, preset: 'all-time', today: TODAY },
+      { accountId: account.id, preset: 'all-time' },
       oct2!,
+      TODAY,
     );
 
     expect(place).toMatchObject({ position: 2, total: 2, previousId: oct1, nextId: null });
+  });
+
+  it('steps through the Ledger it opens on when the preset asked for is not offered', async () => {
+    const account = await current();
+    // Last 12 months would start before Oct 1, so it reads as Last 30 days, from Oct 2.
+    const [, oct2, oct20] = await seedTransactions(t.ctx.db, account, [
+      { bookingDate: '2025-10-01', amountMinor: -100 },
+      { bookingDate: '2025-10-02', amountMinor: -200 },
+      { bookingDate: '2025-10-20', amountMinor: -300 },
+    ]);
+
+    const place = await locateInAccountLedger(
+      t.ctx,
+      { accountId: account.id, preset: 'rolling-12-months' },
+      oct2!,
+      TODAY,
+    );
+
+    expect(place).toMatchObject({ position: 1, total: 2, previousId: null, nextId: oct20 });
   });
 
   it('rejects an unknown Account', async () => {
@@ -73,7 +94,7 @@ describe('locateInAccountLedger', () => {
     await expect(
       locateInAccountLedger(
         t.ctx,
-        { accountId: '00000000-0000-4000-8000-000000000000', preset: undefined, today: TODAY },
+        { accountId: '00000000-0000-4000-8000-000000000000', preset: undefined },
         oct1!,
       ),
     ).rejects.toBeInstanceOf(NotFoundError);

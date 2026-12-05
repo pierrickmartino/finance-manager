@@ -120,6 +120,39 @@ describe("the Ledger's Period", () => {
     expect(ledger.period).toEqual({ from: '2025-10-20', to: TODAY });
   });
 
+  it('reads a preset that is not offered as the one the Ledger opens on', async () => {
+    const current = await account();
+    await seedTransactions(t.ctx.db, current, [
+      { bookingDate: '2025-09-01', amountMinor: -1_000, rawDescription: 'FIRST' },
+    ]);
+
+    // Last 12 months would start a year before the Account's first Transaction.
+    const ledger = await readLedger(t.ctx, {
+      accountId: current.id,
+      preset: 'rolling-12-months',
+      today: TODAY,
+    });
+
+    expect(ledger.preset).toBe('rolling-30-days');
+    expect(ledger.period).toEqual({ from: '2025-10-02', to: TODAY });
+  });
+
+  it('reads an unoffered preset as All time when Last 30 days is not offered either', async () => {
+    const current = await account();
+    await seedTransactions(t.ctx.db, current, [
+      { bookingDate: '2025-10-20', amountMinor: -2_000, rawDescription: 'RECENT' },
+    ]);
+
+    const ledger = await readLedger(t.ctx, {
+      accountId: current.id,
+      preset: 'year-to-date',
+      today: TODAY,
+    });
+
+    expect(ledger.preset).toBe('all-time');
+    expect(ledger.period).toEqual({ from: '2025-10-20', to: TODAY });
+  });
+
   it('offers only All time, over today, for an Account with no data yet', async () => {
     const current = await account();
 

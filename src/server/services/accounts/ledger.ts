@@ -8,7 +8,7 @@ import { addDays, swissToday } from '../fx/dates';
 import { intersect, periodSpan, periodsIn, type DateSpan } from '../reporting/periods';
 import { nativeBalancesAt } from './balances';
 import { loadLedgerChecks, withChecks, type LedgerCheckRow } from './ledger-checks';
-import { ledgerDataStart, ledgerPeriod, ledgerPreset, ledgerPresets } from './ledger-period';
+import { resolveLedgerPeriod } from './ledger-period';
 import { getAccount, hasTransactions, type Account } from '.';
 
 /**
@@ -141,31 +141,43 @@ export interface LedgerMonth extends LedgerMoney {
   key: string;
   /** The month's days within the Period, both included. */
   period: DateSpan;
+  /** The first month, when the Period starts after its 1st (GLOSSARY: Period). */
+  isPartialStart: boolean;
+  /** The last month, when the Period ends today before the month's last day: "to date". */
+  isToDate: boolean;
   /** The computed balance at the end of the month's last day within the Period. */
   closing: LedgerBalance;
   /** The month's rows, in Ledger order. */
   rows: LedgerRow[];
 }
 
+/** A month of the Period, clipped to it, and whether it is cut at either end. */
+type MonthSpan = Pick<LedgerMonth, 'key' | 'period' | 'isPartialStart' | 'isToDate'>;
+
 /** The Period's calendar months, each clipped to the Period. */
-function monthSpansOf(period: DateSpan): { key: string; period: DateSpan }[] {
-  return periodsIn(period, 'month').map((key) => ({
-    key,
-    period: intersect(periodSpan(key, 'month'), period)!,
-  }));
+function monthSpansOf(period: DateSpan): MonthSpan[] {
+  return periodsIn(period, 'month').map((key) => {
+    const whole = periodSpan(key, 'month');
+    return {
+      key,
+      period: intersect(whole, period)!,
+      isPartialStart: period.from > whole.from,
+      isToDate: period.to < whole.to,
+    };
+  });
 }
 
 /** The rows grouped under their months, with each month's totals and closing balance. */
 function monthsOf(
-  spans: readonly { key: string; period: DateSpan }[],
+  spans: readonly MonthSpan[],
   closingsMinor: readonly number[],
   rows: readonly LedgerRow[],
 ): LedgerMonth[] {
-  return spans.map(({ key, period }, index) => {
+  return spans.map((span, index) => {
+    const { period } = span;
     const monthRows = rows.filter((row) => row.date >= period.from && row.date <= period.to);
     return {
-      key,
-      period,
+      ...span,
       ...moneyOf(monthRows),
       closing: { date: period.to, balanceMinor: closingsMinor[index]! },
       rows: monthRows,
@@ -189,7 +201,7 @@ function moneyOf(rows: readonly LedgerRow[]): LedgerMoney {
 }
 
 const ledgerInput = z.object({
-  accountId: z.string(),
+  accountId: z.uuid({ error: 'Account must be a UUID' }),
   /** The preset asked for; none for the one the Ledger opens on. */
   preset: z.custom<PeriodPreset>(isPeriodPreset, { error: 'Unknown Period preset' }).optional(),
   today: z.iso.date({ error: 'Today must be a date (YYYY-MM-DD)' }).optional(),
@@ -251,16 +263,16 @@ interface SnapshotRecord {
   balanceMinor: number;
 }
 
-/** The Account's Balance snapshots up to `to`, oldest first. */
-async function snapshotsUpTo(
+/** The Account's Balance snapshots within `period`, oldest first. */
+async function snapshotsIn(
   db: Queryable,
   accountId: string,
-  to: string,
+  { from, to }: DateSpan,
 ): Promise<SnapshotRecord[]> {
   const result = await db.query<SnapshotRecord>(
     `SELECT id, date, balance_minor AS "balanceMinor" FROM balance_snapshot
-     WHERE account_id = $1 AND date <= $2 ORDER BY date`,
-    [accountId, to],
+     WHERE account_id = $1 AND date BETWEEN $2 AND $3 ORDER BY date`,
+    [accountId, from, to],
   );
   return result.rows;
 }
@@ -339,93 +351,96 @@ async function chfOf(
 }
 
 /**
- * The rows of an Account with no Transactions: its Balance snapshots in the Period, each with
- * the change since the balance before. Its opening balance counts from its opening date only
- * while no snapshot stands on or before that date, as in the computed balance (ADR-0014).
+ * The rows of an Account with no Transactions: its Balance snapshots in the Period (`snapshots`), each with
+ * the change since the balance before. Its Period starts at its first snapshot at the earliest,
+ * so its opening balance, which counts only until a snapshot stands (ADR-0014), is never a row:
+ * it is in the balance on top or replaced by a snapshot.
  */
 function snapshotRows(
-  account: Account,
-  period: DateSpan,
   snapshots: readonly SnapshotRecord[],
   openingMinor: number,
 ): LedgerMovementRow[] {
-  const { openingDate } = account;
-  const opensInPeriod =
-    openingDate !== null &&
-    openingDate >= period.from &&
-    openingDate <= period.to &&
-    !snapshots.some((snapshot) => snapshot.date <= openingDate);
-  const inPeriod = snapshots.filter((snapshot) => snapshot.date >= period.from);
-  const rows: LedgerMovementRow[] = [];
-  let balanceMinor = openingMinor;
-  if (opensInPeriod) {
-    balanceMinor += account.openingBalanceMinor;
-    rows.push({
-      kind: 'accountOpening',
-      date: openingDate,
-      amountMinor: account.openingBalanceMinor,
-      balanceAfterMinor: balanceMinor,
-    });
+  return snapshots.map(({ id, date, balanceMinor }, index) => ({
+    kind: 'snapshot',
+    id,
+    date,
+    amountMinor: balanceMinor - (index === 0 ? openingMinor : snapshots[index - 1]!.balanceMinor),
+    balanceAfterMinor: balanceMinor,
+  }));
+}
+
+/**
+ * The computed balances a Ledger stands on (ADR-0014): at the end of the day before the Period,
+ * of its last day and of each month's last day within it.
+ */
+async function balancesOf(
+  db: Queryable,
+  account: Account,
+  period: DateSpan,
+  monthSpans: readonly { period: DateSpan }[],
+): Promise<{ opening: LedgerBalance; closing: LedgerBalance; monthClosingsMinor: number[] }> {
+  const dayBefore = addDays(period.from, -1);
+  const [openingMinor, closingMinor, ...monthClosingsMinor] = await nativeBalancesAt(db, [
+    { account, date: dayBefore },
+    { account, date: period.to },
+    ...monthSpans.map((month) => ({ account, date: month.period.to })),
+  ]);
+  return {
+    opening: { date: dayBefore, balanceMinor: openingMinor! },
+    closing: { date: period.to, balanceMinor: closingMinor! },
+    monthClosingsMinor,
+  };
+}
+
+/** Whether the Account has Transactions, else Balance snapshots, else nothing yet. */
+async function modeOf(db: Queryable, account: Account): Promise<LedgerMode> {
+  if (await hasTransactions(db, account.id)) return 'transactions';
+  return account.balanceSnapshotDate !== null ? 'snapshots' : 'empty';
+}
+
+/**
+ * The rows that move the balance: Balance snapshots for a snapshot-only Account, else its
+ * Transactions with its opening balance. Snapshot rows are no Transactions: they move the balance
+ * (and so each month's closing balance) but count as neither money in nor money out (`moneyOf`).
+ */
+async function movementRowsOf(
+  db: Queryable,
+  account: Account,
+  mode: LedgerMode,
+  period: DateSpan,
+  openingMinor: number,
+): Promise<LedgerMovementRow[]> {
+  if (mode === 'snapshots') {
+    return snapshotRows(await snapshotsIn(db, account.id, period), openingMinor);
   }
-  for (const { id, date, balanceMinor: stated } of inPeriod) {
-    rows.push({
-      kind: 'snapshot',
-      id,
-      date,
-      amountMinor: stated - balanceMinor,
-      balanceAfterMinor: stated,
-    });
-    balanceMinor = stated;
-  }
-  return rows;
+  const records = await transactionsIn(db, account.id, period);
+  return withRunningBalance(movementsOf(account, period, records.map(lineOf)), openingMinor);
 }
 
 /**
  * The Ledger of one Account over the Period a preset gives on `today` (default: Swiss today), or
- * the one it opens on when no preset is asked for (`ledgerPreset`).
+ * the one it opens on when no offered preset is asked for (`resolveLedgerPeriod`).
  */
 export async function readLedger(ctx: ServiceContext, options: LedgerInput): Promise<Ledger> {
   const input = parseInput(ledgerInput, options);
   const account = await getAccount(ctx, input.accountId);
   const today = input.today ?? swissToday();
-  const dataStart = await ledgerDataStart(ctx.db, account.id);
-  const presets = ledgerPresets(today, dataStart);
-  const preset = ledgerPreset(account, presets, input.preset);
-  const period = ledgerPeriod(preset, today, dataStart);
-  const dayBefore = addDays(period.from, -1);
+  const { presets, preset, period } = await resolveLedgerPeriod(
+    ctx.db,
+    account,
+    input.preset,
+    today,
+  );
   const monthSpans = monthSpansOf(period);
-  const [
-    [openingMinor, closingMinor, ...monthClosingsMinor],
-    records,
-    anyTransaction,
-    snapshots,
-    checks,
-  ] = await Promise.all([
-    nativeBalancesAt(ctx.db, [
-      { account, date: dayBefore },
-      { account, date: period.to },
-      ...monthSpans.map((month) => ({ account, date: month.period.to })),
-    ]),
-    transactionsIn(ctx.db, account.id, period),
-    hasTransactions(ctx.db, account.id),
-    snapshotsUpTo(ctx.db, account.id, period.to),
+  const [{ opening, closing, monthClosingsMinor }, mode, checks] = await Promise.all([
+    balancesOf(ctx.db, account, period, monthSpans),
+    modeOf(ctx.db, account),
     loadLedgerChecks(ctx, account, period),
   ]);
-  const opening = { date: dayBefore, balanceMinor: openingMinor! };
-  const closing = { date: period.to, balanceMinor: closingMinor! };
-  const mode: LedgerMode = anyTransaction
-    ? 'transactions'
-    : account.balanceSnapshotDate !== null
-      ? 'snapshots'
-      : 'empty';
-  // Snapshot rows are no Transactions: they move the balance (and so each month's closing
-  // balance) but count as neither money in nor money out (`moneyOf`). Statement balance and Gap
-  // rows move neither: they stand in their day's month, outside its totals.
-  const movements =
-    mode === 'snapshots'
-      ? snapshotRows(account, period, snapshots, openingMinor!)
-      : withRunningBalance(movementsOf(account, period, records.map(lineOf)), openingMinor!);
-  const rows = withChecks(movements, openingMinor!, checks);
+  const movements = await movementRowsOf(ctx.db, account, mode, period, opening.balanceMinor);
+  // Statement balance and Gap rows move neither: they stand in their day's month, outside its
+  // totals.
+  const rows = withChecks(movements, opening.balanceMinor, checks);
   return {
     account,
     preset,
