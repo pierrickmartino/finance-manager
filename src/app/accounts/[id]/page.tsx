@@ -6,7 +6,7 @@ import { getFormatter } from '@/server/formatter';
 import { getAccount, type Account } from '@/server/services/accounts';
 import { listBalanceSnapshots } from '@/server/services/balance-snapshots';
 import { NotFoundError } from '@/server/services/errors';
-import { accountTabOf } from '@/lib/accounts/links';
+import { accountTabOf, ledgerPresetOf } from '@/lib/accounts/links';
 import { SnapshotMismatches } from '../snapshot-mismatches';
 import { AccountTabs } from './account-tabs';
 import { LedgerTab } from './ledger-tab';
@@ -72,7 +72,7 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
       <AccountTabs accountId={account.id} tab={tab} />
 
       {tab === 'ledger' ? (
-        <LedgerTab account={account} fmt={fmt} />
+        <LedgerTab account={account} preset={ledgerPresetOf(query.period)} fmt={fmt} />
       ) : (
         <ManageTab account={account} snapshots={snapshots} fmt={fmt} />
       )}

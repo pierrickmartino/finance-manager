@@ -1,16 +1,12 @@
 import { z } from 'zod';
-import {
-  isPeriodPreset,
-  periodStart,
-  presetPeriod,
-  type PeriodPreset,
-} from '@/lib/analytics/period';
+import { isPeriodPreset, type PeriodPreset } from '@/lib/analytics/period';
 import type { Queryable } from '@/server/db/client';
 import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
 import { addDays, swissToday } from '../fx/dates';
 import type { DateSpan } from '../reporting/periods';
 import { nativeBalancesAt } from './balances';
+import { ledgerDataStart, ledgerPeriod, ledgerPreset, ledgerPresets } from './ledger-period';
 import { getAccount, type Account } from '.';
 
 /**
@@ -74,6 +70,8 @@ export type LedgerRow = LedgerTransactionRow | LedgerAccountOpeningRow;
 export interface Ledger {
   account: Account;
   preset: PeriodPreset;
+  /** The presets offered: none starting before the Account's first Transaction or snapshot. */
+  presets: PeriodPreset[];
   /** The Period's first and last day, both included. */
   period: DateSpan;
   /** The balance at the end of the day before the Period. */
@@ -85,7 +83,8 @@ export interface Ledger {
 
 const ledgerInput = z.object({
   accountId: z.string(),
-  preset: z.custom<PeriodPreset>(isPeriodPreset, { error: 'Unknown Period preset' }),
+  /** The preset asked for; none for the one the Ledger opens on. */
+  preset: z.custom<PeriodPreset>(isPeriodPreset, { error: 'Unknown Period preset' }).optional(),
   today: z.iso.date({ error: 'Today must be a date (YYYY-MM-DD)' }).optional(),
 });
 
@@ -190,12 +189,18 @@ function withRunningBalance(movements: readonly Movement[], openingMinor: number
   });
 }
 
-/** The Ledger of one Account over the Period a preset gives on `today` (default: Swiss today). */
+/**
+ * The Ledger of one Account over the Period a preset gives on `today` (default: Swiss today), or
+ * the one it opens on when no preset is asked for (`ledgerPreset`).
+ */
 export async function readLedger(ctx: ServiceContext, options: LedgerInput): Promise<Ledger> {
   const input = parseInput(ledgerInput, options);
   const account = await getAccount(ctx, input.accountId);
   const today = input.today ?? swissToday();
-  const period = { from: periodStart(presetPeriod(input.preset), today), to: today };
+  const dataStart = await ledgerDataStart(ctx.db, account.id);
+  const presets = ledgerPresets(today, dataStart);
+  const preset = ledgerPreset(account, presets, input.preset);
+  const period = ledgerPeriod(preset, today, dataStart);
   const dayBefore = addDays(period.from, -1);
   const [[openingMinor, closingMinor], records] = await Promise.all([
     nativeBalancesAt(ctx.db, [
@@ -206,7 +211,8 @@ export async function readLedger(ctx: ServiceContext, options: LedgerInput): Pro
   ]);
   return {
     account,
-    preset: input.preset,
+    preset,
+    presets,
     period,
     opening: { date: dayBefore, balanceMinor: openingMinor! },
     closing: { date: period.to, balanceMinor: closingMinor! },
