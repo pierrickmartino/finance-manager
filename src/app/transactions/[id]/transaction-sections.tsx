@@ -10,9 +10,11 @@ import {
 } from '@/server/services/transactions';
 import { historyHref } from '../../history/history-table';
 import { HistoryTimeline } from '../../history/history-timeline';
+import type { LedgerList } from '@/lib/accounts/links';
 import type { SearchValues } from '../search';
 import {
   deleteTransactionFromDetailAction,
+  deleteTransactionFromLedgerAction,
   editClassificationAction,
   unlockFieldAction,
 } from './actions';
@@ -116,10 +118,20 @@ interface TransactionActionsProps {
   transaction: TransactionDetail;
   /** The filters of the list it was opened from, which deleting it returns to; null for none. */
   listFilters: SearchValues | null;
+  /** The Ledger it was opened from instead, which deleting it returns to. */
+  ledger?: LedgerList;
 }
 
 /** Edit the details of a Manual transaction; delete any Transaction. */
-export function TransactionActions({ transaction, listFilters }: TransactionActionsProps) {
+export function TransactionActions({ transaction, listFilters, ledger }: TransactionActionsProps) {
+  const deleteAction = ledger
+    ? deleteTransactionFromLedgerAction.bind(null, transaction.id, transaction.isManual, ledger)
+    : deleteTransactionFromDetailAction.bind(
+        null,
+        transaction.id,
+        transaction.isManual,
+        listFilters,
+      );
   return (
     <>
       {transaction.isManual && (
@@ -131,12 +143,7 @@ export function TransactionActions({ transaction, listFilters }: TransactionActi
         </Link>
       )}
       <ActionForm
-        action={deleteTransactionFromDetailAction.bind(
-          null,
-          transaction.id,
-          transaction.isManual,
-          listFilters,
-        )}
+        action={deleteAction}
         label="Delete Transaction"
         confirmMessage={
           transaction.isManual

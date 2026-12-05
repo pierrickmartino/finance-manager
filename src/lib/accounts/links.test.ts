@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import {
   accountHref,
   accountTabOf,
+  ledgerAfterDeleteHref,
   ledgerDetailHref,
   ledgerPresetOf,
   ledgerTransactionsHref,
@@ -68,7 +69,7 @@ describe('accountHref with a selected Transaction', () => {
 });
 
 describe('ledgerDetailHref', () => {
-  test("opens the Transaction detail carrying the Ledger as its list: the Account and the Period", () => {
+  test('opens the Transaction detail carrying the Ledger as its list: the Account and the Period', () => {
     expect(ledgerDetailHref('t1', { accountId: 'a1', period: 'year-to-date' })).toBe(
       '/transactions/t1?ledger=a1&period=year-to-date',
     );
@@ -103,6 +104,27 @@ describe('readLedgerList', () => {
     );
 
     expect(readLedgerList(params)).toEqual(list);
+  });
+});
+
+describe('ledgerAfterDeleteHref', () => {
+  const list = { accountId: 'a1', period: 'all-time' } as const;
+  const place = { matches: true, position: 2, total: 3 };
+
+  test("returns to the Ledger with the deleted Transaction's next neighbour open", () => {
+    expect(ledgerAfterDeleteHref(list, { ...place, previousId: 't1', nextId: 't3' })).toBe(
+      '/accounts/a1?period=all-time&selected=t3',
+    );
+  });
+
+  test('opens the previous one after the last, and none once the Ledger is empty', () => {
+    expect(ledgerAfterDeleteHref(list, { ...place, previousId: 't1', nextId: null })).toBe(
+      '/accounts/a1?period=all-time&selected=t1',
+    );
+    expect(ledgerAfterDeleteHref(list, { ...place, previousId: null, nextId: null })).toBe(
+      '/accounts/a1?period=all-time',
+    );
+    expect(ledgerAfterDeleteHref(list, null)).toBe('/accounts/a1?period=all-time');
   });
 });
 

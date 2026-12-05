@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { GHOST_BUTTON_CLASS, KEY_HINT_CLASS } from '@/components/surface';
 import { GuardedLink, UnsavedChangesGuard } from '@/components/unsaved-changes';
 import type { Formatter } from '@/lib/format';
@@ -34,10 +34,8 @@ interface TransactionDrawerPanelProps {
 }
 
 /**
- * The Transaction drawer's content (ADR-0024): a bar to close it, step to the previous or next
- * Transaction of the list (across its pages) and open the Transaction detail's page, then the
- * detail itself in one column, the classification first: what a Transaction is usually opened
- * for. Unsaved edits are asked about before any of these leave them.
+ * The Transaction drawer's content (ADR-0024) over the Transactions list: Previous and Next step
+ * through the list (across its pages), and "Full page" keeps it as the detail's list.
  */
 export function TransactionDrawerPanel({
   view,
@@ -46,9 +44,59 @@ export function TransactionDrawerPanel({
   page,
 }: TransactionDrawerPanelProps): ReactElement {
   const { transaction, place } = view;
-  const closeHref = transactionsHref(values, page);
-  // A Transfer's other side opens in the drawer too, over the same list.
-  const counterpartHref = (id: string) => transactionsHref(values, 1, id);
+  return (
+    <TransactionDrawerContent
+      view={view}
+      fmt={fmt}
+      closeHref={transactionsHref(values, page)}
+      stepper={
+        place && (
+          <ListStepper
+            place={place}
+            previousHref={transactionStepHref(values, place, 'previous')}
+            nextHref={transactionStepHref(values, place, 'next')}
+          />
+        )
+      }
+      fullPageHref={transactionDetailHref(transaction.id, values)}
+      // A Transfer's other side opens in the drawer too, over the same list.
+      counterpartHref={(id) => transactionsHref(values, 1, id)}
+      actions={<TransactionActions transaction={transaction} listFilters={values} />}
+    />
+  );
+}
+
+interface TransactionDrawerContentProps {
+  view: TransactionView;
+  fmt: Formatter;
+  /** The list behind the drawer, without it. */
+  closeHref: string;
+  /** Previous and Next through the list; nothing without a place in it. */
+  stepper: ReactNode;
+  /** The Transaction detail's page, keeping the same list. */
+  fullPageHref: string;
+  /** Where a Transfer's other side opens. */
+  counterpartHref: (id: string) => string;
+  /** The header's actions: edit details, delete. */
+  actions: ReactNode;
+}
+
+/**
+ * The Transaction drawer (ADR-0024) over a list, the Transactions list or a Ledger: a bar to
+ * close it, step to the previous or next Transaction of the list and open the Transaction
+ * detail's page, then the detail itself in one column, the classification first: what a
+ * Transaction is usually opened for. Unsaved edits are asked about before any of these leave them.
+ */
+export function TransactionDrawerContent({
+  view,
+  fmt,
+  closeHref,
+  stepper,
+  fullPageHref,
+  counterpartHref,
+  actions,
+}: TransactionDrawerContentProps): ReactElement {
+  const { transaction } = view;
   return (
     <UnsavedChangesGuard>
       <TransactionDrawer
@@ -68,17 +116,8 @@ export function TransactionDrawerPanel({
               esc
             </kbd>
           </GuardedLink>
-          {place && (
-            <ListStepper
-              place={place}
-              previousHref={transactionStepHref(values, place, 'previous')}
-              nextHref={transactionStepHref(values, place, 'next')}
-            />
-          )}
-          <GuardedLink
-            href={transactionDetailHref(transaction.id, values)}
-            className="ml-auto text-sm text-muted hover:underline"
-          >
+          {stepper}
+          <GuardedLink href={fullPageHref} className="ml-auto text-sm text-muted hover:underline">
             Full page ↗
           </GuardedLink>
         </div>
@@ -87,7 +126,7 @@ export function TransactionDrawerPanel({
             transaction={transaction}
             badges={transactionBadges(transaction, view.classification)}
             fmt={fmt}
-            actions={<TransactionActions transaction={transaction} listFilters={values} />}
+            actions={actions}
             morphPart="drawer"
           />
           {/* Keyed: stepping to another Transaction starts its forms afresh, drafts and all. */}

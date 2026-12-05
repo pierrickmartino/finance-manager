@@ -72,7 +72,12 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
       <AccountTabs accountId={account.id} tab={tab} />
 
       {tab === 'ledger' ? (
-        <LedgerTab account={account} preset={ledgerPresetOf(query.period)} fmt={fmt} />
+        <LedgerTab
+          account={account}
+          preset={ledgerPresetOf(query.period)}
+          selected={typeof query.selected === 'string' ? query.selected.trim() : ''}
+          fmt={fmt}
+        />
       ) : (
         <ManageTab account={account} snapshots={snapshots} fmt={fmt} />
       )}

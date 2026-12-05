@@ -1,5 +1,11 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import {
+  accountHref,
+  ledgerDetailHref,
+  readLedgerList,
+  type LedgerList,
+} from '@/lib/accounts/links';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { BackToTransactions } from '../back-to-list';
@@ -49,32 +55,65 @@ interface TransactionPageProps {
 export default async function TransactionPage({ params, searchParams }: TransactionPageProps) {
   const { id } = await params;
   const fmt = await getFormatter();
-  const listSearch = readDetailList(await searchParams, fmt.settings.numberFormat);
+  const query = await searchParams;
+  // Opened from a Ledger, the detail steps through it; else through the Transactions list, if any.
+  const ledger = readLedgerList(query);
+  const listSearch = ledger ? null : readDetailList(query, fmt.settings.numberFormat);
   const listFilters = listSearch?.values ?? null;
-  const view = await loadTransactionView(await getServiceContext(), id, listSearch);
+  const view = await loadTransactionView(await getServiceContext(), id, ledger ?? listSearch);
   if (!view) notFound();
-  const { transaction, place } = view;
+  const { transaction, place, ledgerPlace } = view;
   // A Transfer's other side opens within the same list, if any (spec #152, story 23).
   const counterpartHref = (counterpartId: string) =>
-    transactionDetailHref(counterpartId, listFilters);
+    ledger
+      ? ledgerDetailHref(counterpartId, ledger)
+      : transactionDetailHref(counterpartId, listFilters);
 
   return (
     <section className="flex flex-col gap-5">
       <div className={DETAIL_TOP_LINE_CLASS}>
-        <BackToTransactions href={transactionsBackHref(listFilters, place, transaction.id)} />
-        {listFilters && place && (
-          <ListStepper
-            place={place}
-            previousHref={neighbourHref(place.previousId, listFilters)}
-            nextHref={neighbourHref(place.nextId, listFilters)}
-          />
+        {ledger ? (
+          <>
+            <BackToTransactions
+              href={accountHref(ledger.accountId, {
+                period: ledger.period,
+                selected: transaction.id,
+              })}
+              listName="Ledger"
+            />
+            {ledgerPlace && (
+              <ListStepper
+                place={ledgerPlace}
+                listName="Ledger"
+                previousHref={ledgerNeighbourHref(ledgerPlace.previousId, ledger)}
+                nextHref={ledgerNeighbourHref(ledgerPlace.nextId, ledger)}
+              />
+            )}
+          </>
+        ) : (
+          <>
+            <BackToTransactions href={transactionsBackHref(listFilters, place, transaction.id)} />
+            {listFilters && place && (
+              <ListStepper
+                place={place}
+                previousHref={neighbourHref(place.previousId, listFilters)}
+                nextHref={neighbourHref(place.nextId, listFilters)}
+              />
+            )}
+          </>
         )}
       </div>
       <TransactionHeader
         transaction={transaction}
         badges={transactionBadges(transaction, view.classification)}
         fmt={fmt}
-        actions={<TransactionActions transaction={transaction} listFilters={listFilters} />}
+        actions={
+          <TransactionActions
+            transaction={transaction}
+            listFilters={listFilters}
+            ledger={ledger ?? undefined}
+          />
+        }
         morphPart="detail"
       />
       <SplitSection
@@ -103,4 +142,9 @@ export default async function TransactionPage({ params, searchParams }: Transact
 /** A neighbour's Transaction detail, within the same list; null past an end. */
 function neighbourHref(id: string | null, listFilters: SearchValues): string | null {
   return id ? transactionDetailHref(id, listFilters) : null;
+}
+
+/** A neighbour's Transaction detail, within the same Ledger; null past an end. */
+function ledgerNeighbourHref(id: string | null, ledger: LedgerList): string | null {
+  return id ? ledgerDetailHref(id, ledger) : null;
 }

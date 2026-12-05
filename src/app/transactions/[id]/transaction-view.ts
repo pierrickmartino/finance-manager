@@ -9,6 +9,7 @@ import {
   getClassification,
   getTransaction,
   type Classification,
+  type LedgerPlace,
   type TransactionDetail,
   type TransactionPlace,
 } from '@/server/services/transactions';
@@ -19,8 +20,9 @@ import {
   transactionSide,
   type TransferSideView,
 } from '@/server/services/transfers';
+import type { LedgerList } from '@/lib/accounts/links';
 import type { TransactionSearch } from '../search';
-import { locateInList } from './locate-in-list';
+import { locateInLedgerList, locateInList } from './locate-in-list';
 import type { LineTransfers } from './split-section';
 
 /**
@@ -41,6 +43,15 @@ export interface TransactionView {
   payees: Payee[];
   tags: Tag[];
   place: TransactionPlace | null;
+  /** Its place in the Ledger it was opened from (null without one). */
+  ledgerPlace: LedgerPlace | null;
+}
+
+/** The list a Transaction detail was opened from: the Transactions list or a Ledger. */
+export type DetailList = TransactionSearch | LedgerList;
+
+function isLedgerList(list: DetailList | null): list is LedgerList {
+  return list !== null && 'accountId' in list;
 }
 
 /** Each Split line's other side when it is a Transfer side, else what it may be linked with. */
@@ -60,13 +71,13 @@ async function loadLineTransfers(
 }
 
 /**
- * Loads the Transaction `id` with what its detail shows, placed in `listSearch` (the list it was
- * opened from, if any). Null when there is no such Transaction.
+ * Loads the Transaction `id` with what its detail shows, placed in `list` (the Transactions list
+ * or the Ledger it was opened from, if any). Null when there is no such Transaction.
  */
 export async function loadTransactionView(
   ctx: ServiceContext,
   id: string,
-  listSearch: TransactionSearch | null,
+  list: DetailList | null,
 ): Promise<TransactionView | null> {
   let transaction: TransactionDetail;
   try {
@@ -76,17 +87,29 @@ export async function loadTransactionView(
     throw error;
   }
   const side = transactionSide(id);
-  const [history, place, classification, groups, payees, tags, counterpart, lineTransfers] =
-    await Promise.all([
-      listHistory(ctx, { entityType: 'transaction', entityId: id }),
-      locateInList(ctx, listSearch, id),
-      getClassification(ctx, id),
-      listCategoryGroups(ctx),
-      listPayees(ctx),
-      listTags(ctx),
-      getTransferCounterpart(ctx, side),
-      loadLineTransfers(ctx, transaction),
-    ]);
+  const ledger = isLedgerList(list) ? list : null;
+  const listSearch = isLedgerList(list) ? null : list;
+  const [
+    history,
+    place,
+    ledgerPlace,
+    classification,
+    groups,
+    payees,
+    tags,
+    counterpart,
+    lineTransfers,
+  ] = await Promise.all([
+    listHistory(ctx, { entityType: 'transaction', entityId: id }),
+    locateInList(ctx, listSearch, id),
+    locateInLedgerList(ctx, ledger, id),
+    getClassification(ctx, id),
+    listCategoryGroups(ctx),
+    listPayees(ctx),
+    listTags(ctx),
+    getTransferCounterpart(ctx, side),
+    loadLineTransfers(ctx, transaction),
+  ]);
   const canLinkWhole = !counterpart && transaction.splitLines.length === 0;
   return {
     transaction,
@@ -99,5 +122,6 @@ export async function loadTransactionView(
     payees,
     tags,
     place,
+    ledgerPlace,
   };
 }

@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { ledgerAfterDeleteHref, type LedgerList } from '@/lib/accounts/links';
 import { parseAmount } from '@/lib/format/parse-amount';
 import { formText, runAction, type ActionResult } from '@/server/actions';
 import { getServiceContext } from '@/server/app-context';
@@ -29,7 +30,7 @@ import {
   type ClassificationField,
 } from '@/server/services/transactions';
 import { readTransactionSearch, transactionsAfterDeleteHref, type SearchValues } from '../search';
-import { locateInList } from './locate-in-list';
+import { locateInLedgerList, locateInList } from './locate-in-list';
 import type { SplitLineDraft } from './split-lines';
 
 const sameText = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
@@ -226,6 +227,28 @@ export async function deleteTransactionFromDetailAction(
     const before = await locateInList(ctx, listSearch, id);
     await (isManual ? deleteManualTransaction(ctx, id) : deleteImportedTransaction(ctx, id));
     return transactionsAfterDeleteHref(listFilters, before);
+  });
+  if (!result.ok) return result;
+  revalidatePath('/transactions');
+  revalidatePath('/accounts', 'layout');
+  redirect(result.data);
+}
+
+/**
+ * Deletes a Transaction opened from a Ledger and goes back to that Ledger (`ledger`, ADR-0013),
+ * with its neighbour open in the Transaction drawer: the next one, else the previous.
+ */
+export async function deleteTransactionFromLedgerAction(
+  id: string,
+  isManual: boolean,
+  ledger: LedgerList,
+  _previous: ActionResult<unknown> | null,
+): Promise<ActionResult<unknown>> {
+  const result = await runAction(async () => {
+    const ctx = await getServiceContext();
+    const before = await locateInLedgerList(ctx, ledger, id);
+    await (isManual ? deleteManualTransaction(ctx, id) : deleteImportedTransaction(ctx, id));
+    return ledgerAfterDeleteHref(ledger, before);
   });
   if (!result.ok) return result;
   revalidatePath('/transactions');

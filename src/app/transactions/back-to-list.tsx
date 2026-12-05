@@ -2,8 +2,10 @@ import type { ReactElement } from 'react';
 import { GuardedLink } from '@/components/unsaved-changes';
 
 interface BackToTransactionsProps {
-  /** The list to return to, from `transactionsBackHref` (ADR-0013). */
+  /** The list to return to, from `transactionsBackHref` (ADR-0013), or the Ledger. */
   href: string;
+  /** The list's name: the Transactions list, or the Ledger it was opened from. */
+  listName?: string;
 }
 
 /**
@@ -13,10 +15,13 @@ interface BackToTransactionsProps {
  * user came from, without the morph: React runs history traversals synchronously.
  * Asks before discarding unsaved edits on the Transaction detail.
  */
-export function BackToTransactions({ href }: BackToTransactionsProps): ReactElement {
+export function BackToTransactions({
+  href,
+  listName = 'Transactions',
+}: BackToTransactionsProps): ReactElement {
   return (
     <GuardedLink href={href} className="text-sm text-muted hover:underline">
-      ← Transactions
+      ← {listName}
     </GuardedLink>
   );
 }

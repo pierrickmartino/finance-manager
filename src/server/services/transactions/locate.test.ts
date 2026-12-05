@@ -350,8 +350,6 @@ describe('locateInLedger', () => {
     await expect(
       locateInLedger(t.ctx, ledger, '00000000-0000-4000-8000-000000000000'),
     ).rejects.toBeInstanceOf(NotFoundError);
-    await expect(locateInLedger(t.ctx, ledger, 'not-an-id')).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
+    await expect(locateInLedger(t.ctx, ledger, 'not-an-id')).rejects.toBeInstanceOf(NotFoundError);
   });
 });

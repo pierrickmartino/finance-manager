@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { CARD_CLASS } from '@/components/surface';
+import { accountHref } from '@/lib/accounts/links';
 import { periodDates, presetLabel } from '@/lib/analytics/period';
 import type { Formatter } from '@/lib/format';
 import type {
@@ -56,7 +57,7 @@ export function LedgerTable({ ledger, fmt }: LedgerTableProps) {
               amount={amount}
             />
             {ledger.rows.map((row) => (
-              <Row key={rowKey(row)} row={row} fmt={fmt} amount={amount} />
+              <Row key={rowKey(row)} row={row} ledger={ledger} fmt={fmt} amount={amount} />
             ))}
             {ledger.rows.length === 0 && (
               <tr className={ROW_CLASS}>
@@ -86,17 +87,18 @@ const rowKey = (row: LedgerRow): string =>
 
 interface RowProps {
   row: LedgerRow;
+  ledger: Ledger;
   fmt: Formatter;
   amount: (minor: number) => string;
 }
 
-function Row({ row, fmt, amount }: RowProps) {
+function Row({ row, ledger, fmt, amount }: RowProps) {
   return (
     <tr className={ROW_CLASS}>
       <td className={`${CELL} whitespace-nowrap text-muted tabular-nums`}>{fmt.date(row.date)}</td>
       <td className={`${CELL} max-w-0 w-full`}>
         {row.kind === 'transaction' ? (
-          <TransactionCell row={row} />
+          <TransactionCell row={row} ledger={ledger} />
         ) : row.kind === 'snapshot' ? (
           <span className="text-ink-soft">Balance snapshot</span>
         ) : (
@@ -114,10 +116,18 @@ function Row({ row, fmt, amount }: RowProps) {
   );
 }
 
-function TransactionCell({ row }: { row: LedgerTransactionRow }) {
+/** A Transaction's name, opening it in the Transaction drawer over the Ledger (ADR-0024). */
+function TransactionCell({ row, ledger }: { row: LedgerTransactionRow; ledger: Ledger }) {
+  const href = accountHref(ledger.account.id, { period: ledger.preset, selected: row.id });
   return (
     <>
-      <Link href={`/transactions/${row.id}`} className="block truncate font-medium hover:underline">
+      <Link
+        href={href}
+        scroll={false}
+        // The drawer's ROW_LINK_ATTRIBUTE: focus returns here once it closes.
+        data-transaction-row={row.id}
+        className="block truncate font-medium hover:underline"
+      >
         {row.name || '(no description)'}
       </Link>
       <div className="truncate text-xs text-muted">

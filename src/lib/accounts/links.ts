@@ -2,6 +2,7 @@ import { isPeriodPreset, type PeriodPreset } from '@/lib/analytics/period';
 import { searchValues, transactionsHref, withQuery } from '@/lib/transactions/links';
 import type { AccountKind } from '@/server/services/accounts/input';
 import type { DateSpan } from '@/server/services/reporting/periods';
+import type { LedgerPlace } from '@/server/services/transactions/locate';
 
 /**
  * An Accounts page link: the selected Account (or the New Account form), the date and the
@@ -55,13 +56,26 @@ export interface LedgerList {
 }
 
 /** The URL parameter naming the Account whose Ledger a Transaction detail was opened from. */
-const LEDGER_LIST_PARAM = 'ledger';
+export const LEDGER_LIST_PARAM = 'ledger';
 
 /** The Transaction detail of `id` stepping through a Ledger. */
 export function ledgerDetailHref(id: string, list: LedgerList): string {
   const query = new URLSearchParams({ [LEDGER_LIST_PARAM]: list.accountId });
   if (list.period) query.set('period', list.period);
   return withQuery(`/transactions/${encodeURIComponent(id)}`, query);
+}
+
+/**
+ * Where deleting a Transaction opened from a Ledger returns to: the Ledger, with the deleted
+ * Transaction's next neighbour open in the Transaction drawer, else its previous one. `place` is
+ * where it sat before the delete (null: unknown).
+ */
+export function ledgerAfterDeleteHref(
+  list: LedgerList,
+  place: Pick<LedgerPlace, 'previousId' | 'nextId'> | null,
+): string {
+  const selected = place?.nextId ?? place?.previousId ?? undefined;
+  return accountHref(list.accountId, { period: list.period, selected });
 }
 
 /** The Ledger a Transaction detail was opened from, read from its URL; null for none. */
