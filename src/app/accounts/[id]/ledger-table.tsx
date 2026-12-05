@@ -61,7 +61,9 @@ export function LedgerTable({ ledger, fmt }: LedgerTableProps) {
             {ledger.rows.length === 0 && (
               <tr className={ROW_CLASS}>
                 <td colSpan={5} className={`${CELL} text-muted`}>
-                  No Transactions in this Period.
+                  {ledger.mode === 'snapshots'
+                    ? 'No Balance snapshots in this Period.'
+                    : 'No Transactions in this Period.'}
                 </td>
               </tr>
             )}
@@ -95,6 +97,8 @@ function Row({ row, fmt, amount }: RowProps) {
       <td className={`${CELL} max-w-0 w-full`}>
         {row.kind === 'transaction' ? (
           <TransactionCell row={row} />
+        ) : row.kind === 'snapshot' ? (
+          <span className="text-ink-soft">Balance snapshot</span>
         ) : (
           <span className="text-ink-soft">The Account&apos;s opening balance</span>
         )}
