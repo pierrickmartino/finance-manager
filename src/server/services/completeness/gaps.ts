@@ -22,12 +22,36 @@ export async function findGaps(
   const manualById = Map.groupBy(manualDays.rows, (row) => row.accountId);
   return new Map(
     [...coverageById].map(([accountId, imports]) => {
-      const manual = manualById.get(accountId) ?? [];
-      const gaps = uncovered(spansOf(imports)).filter(
-        (hole) => !manual.some(({ day }) => day >= hole.from && day <= hole.to),
-      );
-      return [accountId, gaps];
+      const manual = (manualById.get(accountId) ?? []).map(({ day }) => day);
+      return [accountId, gapsOf(imports, manual)];
     }),
+  );
+}
+
+/**
+ * One Account's Gaps, oldest first, from its committed Imports, whether it is archived or not
+ * (the Ledger still reads an archived Account).
+ */
+export async function findAccountGaps(
+  db: Queryable,
+  accountId: string,
+  imports: readonly ImportCoverage[],
+): Promise<DaySpan[]> {
+  const manualDays = await db.query<{ day: string }>(
+    `SELECT DISTINCT booking_date AS "day" FROM "transaction"
+     WHERE is_manual AND account_id = $1`,
+    [accountId],
+  );
+  return gapsOf(
+    imports,
+    manualDays.rows.map(({ day }) => day),
+  );
+}
+
+/** The holes between the Imports' spans, leaving out each one that holds a Manual day. */
+function gapsOf(imports: readonly ImportCoverage[], manualDays: readonly string[]): DaySpan[] {
+  return uncovered(spansOf(imports)).filter(
+    (hole) => !manualDays.some((day) => day >= hole.from && day <= hole.to),
   );
 }
 

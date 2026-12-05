@@ -11,6 +11,7 @@ import { parseInput } from '../errors';
 import { addDays, swissToday } from '../fx/dates';
 import type { DateSpan } from '../reporting/periods';
 import { nativeBalancesAt } from './balances';
+import { loadLedgerChecks, withChecks, type LedgerCheckRow } from './ledger-checks';
 import { getAccount, type Account } from '.';
 
 /**
@@ -68,8 +69,13 @@ export interface LedgerAccountOpeningRow {
   balanceAfterMinor: number;
 }
 
+/** A row that moves the balance, with the balance after it. */
+export type LedgerMovementRow = LedgerTransactionRow | LedgerAccountOpeningRow;
+
 /** One row of the Ledger, in Ledger order. */
-export type LedgerRow = LedgerTransactionRow | LedgerAccountOpeningRow;
+export type LedgerRow = LedgerMovementRow | LedgerCheckRow;
+
+export type { LedgerGapRow, LedgerStatementBalanceRow } from './ledger-checks';
 
 export interface Ledger {
   account: Account;
@@ -157,7 +163,7 @@ function lineOf(record: TransactionRecord): TransactionLine {
 
 /** A row before the running balance is carried to it. */
 type WithoutBalance<Row> = Row extends unknown ? Omit<Row, 'balanceAfterMinor'> : never;
-type Movement = WithoutBalance<LedgerRow>;
+type Movement = WithoutBalance<LedgerMovementRow>;
 
 /**
  * The Transactions as movements in Ledger order, with the Account's opening balance before the
@@ -182,7 +188,10 @@ function movementsOf(
 }
 
 /** Each movement as a row, with the running balance carried forward from `openingMinor`. */
-function withRunningBalance(movements: readonly Movement[], openingMinor: number): LedgerRow[] {
+function withRunningBalance(
+  movements: readonly Movement[],
+  openingMinor: number,
+): LedgerMovementRow[] {
   let balanceMinor = openingMinor;
   return movements.map((movement) => {
     balanceMinor += movement.amountMinor;
@@ -197,19 +206,24 @@ export async function readLedger(ctx: ServiceContext, options: LedgerInput): Pro
   const today = input.today ?? swissToday();
   const period = { from: periodStart(presetPeriod(input.preset), today), to: today };
   const dayBefore = addDays(period.from, -1);
-  const [[openingMinor, closingMinor], records] = await Promise.all([
+  const [[openingMinor, closingMinor], records, checks] = await Promise.all([
     nativeBalancesAt(ctx.db, [
       { account, date: dayBefore },
       { account, date: period.to },
     ]),
     transactionsIn(ctx.db, account.id, period),
+    loadLedgerChecks(ctx, account, period),
   ]);
+  const movements = withRunningBalance(
+    movementsOf(account, period, records.map(lineOf)),
+    openingMinor!,
+  );
   return {
     account,
     preset: input.preset,
     period,
     opening: { date: dayBefore, balanceMinor: openingMinor! },
     closing: { date: period.to, balanceMinor: closingMinor! },
-    rows: withRunningBalance(movementsOf(account, period, records.map(lineOf)), openingMinor!),
+    rows: withChecks(movements, openingMinor!, checks),
   };
 }

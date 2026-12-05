@@ -5,10 +5,11 @@ import type { Formatter } from '@/lib/format';
 import type {
   Ledger,
   LedgerBalance,
-  LedgerRow,
+  LedgerMovementRow,
   LedgerTransactionRow,
 } from '@/server/services/accounts/ledger';
 import { classificationClass, classificationText } from './ledger-display';
+import { LedgerCheckRow } from './ledger-check-row';
 
 const CELL = 'px-3 py-2 align-top';
 const AMOUNT_CELL = `${CELL} text-right whitespace-nowrap tabular-nums`;
@@ -53,9 +54,19 @@ export function LedgerTable({ ledger, fmt }: LedgerTableProps) {
               fmt={fmt}
               amount={amount}
             />
-            {ledger.rows.map((row) => (
-              <Row key={rowKey(row)} row={row} fmt={fmt} amount={amount} />
-            ))}
+            {ledger.rows.map((row, index) =>
+              row.kind === 'statementBalance' || row.kind === 'gap' ? (
+                <LedgerCheckRow
+                  key={`${row.kind}-${row.date}-${index}`}
+                  row={row}
+                  accountId={ledger.account.id}
+                  fmt={fmt}
+                  amount={amount}
+                />
+              ) : (
+                <Row key={rowKey(row)} row={row} fmt={fmt} amount={amount} />
+              ),
+            )}
             {ledger.rows.length === 0 && (
               <tr className={ROW_CLASS}>
                 <td colSpan={5} className={`${CELL} text-muted`}>
@@ -76,11 +87,11 @@ export function LedgerTable({ ledger, fmt }: LedgerTableProps) {
   );
 }
 
-const rowKey = (row: LedgerRow): string =>
+const rowKey = (row: LedgerMovementRow): string =>
   row.kind === 'transaction' ? row.id : `${row.kind}-${row.date}`;
 
 interface RowProps {
-  row: LedgerRow;
+  row: LedgerMovementRow;
   fmt: Formatter;
   amount: (minor: number) => string;
 }
