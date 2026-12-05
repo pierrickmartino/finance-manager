@@ -6,7 +6,7 @@ import { createBank } from '../banks';
 import { createCategory, createCategoryGroup } from '../categories';
 import { NotFoundError } from '../errors';
 import { editClassification } from './classification';
-import { locateTransaction } from '.';
+import { locateInLedger, locateTransaction } from '.';
 
 const t = setupTestDatabase();
 
@@ -234,5 +234,124 @@ describe('locateTransaction', () => {
       locateTransaction(t.ctx, {}, '00000000-0000-4000-8000-000000000000'),
     ).rejects.toBeInstanceOf(NotFoundError);
     await expect(locateTransaction(t.ctx, {}, 'not-an-id')).rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
+describe('locateInLedger', () => {
+  const OCTOBER = { from: '2025-10-01', to: '2025-10-31' };
+
+  it('gives the position, total and neighbours in Ledger order, oldest first', async () => {
+    const current = await account();
+    const [oct1, oct2, oct3] = await seed(days(3), current);
+
+    const place = await locateInLedger(t.ctx, { accountId: current.id, ...OCTOBER }, oct2!);
+
+    expect(place).toEqual({
+      matches: true,
+      position: 2,
+      total: 3,
+      previousId: oct1,
+      nextId: oct3,
+    });
+  });
+
+  it("orders one day's Transactions in the Bank's order, the first entered first", async () => {
+    const current = await account();
+    const [a, b, c] = await seed(
+      [
+        { bookingDate: '2025-10-05', amountMinor: -100 },
+        { bookingDate: '2025-10-05', amountMinor: -200 },
+        { bookingDate: '2025-10-05', amountMinor: -300 },
+      ],
+      current,
+    );
+
+    const place = await locateInLedger(t.ctx, { accountId: current.id, ...OCTOBER }, b!);
+
+    expect(place).toMatchObject({ position: 2, previousId: a, nextId: c });
+  });
+
+  it("steps within the Account and Period only, stopping at the Period's edges", async () => {
+    const current = await account('Current');
+    const savings = await account('Savings');
+    // Sep 30 and Nov 1 fall just outside October; Savings' Oct 10 is another Account's.
+    const [, oct1, oct15, oct31] = await seed(
+      [
+        { bookingDate: '2025-09-30', amountMinor: -100 },
+        { bookingDate: '2025-10-01', amountMinor: -200 },
+        { bookingDate: '2025-10-15', amountMinor: -300 },
+        { bookingDate: '2025-10-31', amountMinor: -400 },
+        { bookingDate: '2025-11-01', amountMinor: -500 },
+      ],
+      current,
+    );
+    await seed([{ bookingDate: '2025-10-10', amountMinor: 900 }], savings);
+    const ledger = { accountId: current.id, ...OCTOBER };
+
+    const first = await locateInLedger(t.ctx, ledger, oct1!);
+    const last = await locateInLedger(t.ctx, ledger, oct31!);
+
+    expect(first).toEqual({
+      matches: true,
+      position: 1,
+      total: 3,
+      previousId: null,
+      nextId: oct15,
+    });
+    expect(last).toEqual({
+      matches: true,
+      position: 3,
+      total: 3,
+      previousId: oct15,
+      nextId: null,
+    });
+  });
+
+  it('keeps a reclassified Transaction in its place', async () => {
+    const category = await groceries();
+    const current = await account();
+    const [oct1, oct2, oct3] = await seed(days(3), current);
+    const ledger = { accountId: current.id, ...OCTOBER };
+    const before = await locateInLedger(t.ctx, ledger, oct2!);
+
+    await editClassification(t.ctx, oct2!, { categoryId: category.id, payeeName: 'Migros' });
+    const after = await locateInLedger(t.ctx, ledger, oct2!);
+
+    expect(after).toEqual(before);
+    expect(after).toEqual({
+      matches: true,
+      position: 2,
+      total: 3,
+      previousId: oct1,
+      nextId: oct3,
+    });
+  });
+
+  it('gives the neighbours of a Transaction outside the Ledger, without a position', async () => {
+    const current = await account();
+    const [, oct2] = await seed(days(2), current);
+    const [nov1] = await seed([{ bookingDate: '2025-11-01', amountMinor: -100 }], current);
+
+    const place = await locateInLedger(t.ctx, { accountId: current.id, ...OCTOBER }, nov1!);
+
+    expect(place).toEqual({
+      matches: false,
+      position: null,
+      total: 2,
+      previousId: oct2,
+      nextId: null,
+    });
+  });
+
+  it('rejects an unknown Transaction', async () => {
+    const current = await account();
+    const ledger = { accountId: current.id, ...OCTOBER };
+
+    await expect(
+      locateInLedger(t.ctx, ledger, '00000000-0000-4000-8000-000000000000'),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    await expect(locateInLedger(t.ctx, ledger, 'not-an-id')).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
   });
 });

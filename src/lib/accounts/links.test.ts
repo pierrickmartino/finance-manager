@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'vitest';
-import { accountHref, accountTabOf, ledgerPresetOf, ledgerTransactionsHref } from './links';
+import {
+  accountHref,
+  accountTabOf,
+  ledgerDetailHref,
+  ledgerPresetOf,
+  ledgerTransactionsHref,
+  readLedgerList,
+} from './links';
 
 describe('accountTabOf', () => {
   test('opens the Ledger by default', () => {
@@ -48,6 +55,54 @@ describe('accountHref with a Period', () => {
     expect(accountHref('a1', { tab: 'manage', period: 'all-time' })).toBe(
       '/accounts/a1?tab=manage',
     );
+  });
+});
+
+describe('accountHref with a selected Transaction', () => {
+  test('opens it in the Transaction drawer over the Ledger, keeping the Period', () => {
+    expect(accountHref('a1', { period: 'all-time', selected: 't1' })).toBe(
+      '/accounts/a1?period=all-time&selected=t1',
+    );
+    expect(accountHref('a1', { selected: 't1' })).toBe('/accounts/a1?selected=t1');
+  });
+});
+
+describe('ledgerDetailHref', () => {
+  test("opens the Transaction detail carrying the Ledger as its list: the Account and the Period", () => {
+    expect(ledgerDetailHref('t1', { accountId: 'a1', period: 'year-to-date' })).toBe(
+      '/transactions/t1?ledger=a1&period=year-to-date',
+    );
+  });
+});
+
+describe('readLedgerList', () => {
+  test('reads the Ledger a Transaction detail was opened from', () => {
+    expect(readLedgerList({ ledger: 'a1', period: 'rolling-90-days', list: '1' })).toEqual({
+      accountId: 'a1',
+      period: 'rolling-90-days',
+    });
+  });
+
+  test("reads no Period for an unknown one, so the Ledger's default applies", () => {
+    expect(readLedgerList({ ledger: 'a1', period: 'last-week' })).toEqual({
+      accountId: 'a1',
+      period: undefined,
+    });
+  });
+
+  test('reads none without a single Ledger Account', () => {
+    expect(readLedgerList({ list: '1' })).toBeNull();
+    expect(readLedgerList({ ledger: '' })).toBeNull();
+    expect(readLedgerList({ ledger: ['a1', 'a2'] })).toBeNull();
+  });
+
+  test('reads back what ledgerDetailHref writes', () => {
+    const list = { accountId: 'a1', period: 'all-time' } as const;
+    const params = Object.fromEntries(
+      new URL(ledgerDetailHref('t1', list), 'http://x').searchParams,
+    );
+
+    expect(readLedgerList(params)).toEqual(list);
   });
 });
 
