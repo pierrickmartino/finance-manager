@@ -13,10 +13,11 @@ export const SECTION_TITLE_CLASS = 'font-display text-lg leading-snug tracking-t
 /** A number that is the point of its page (a balance, a total), in the display face. */
 export const HEADLINE_AMOUNT_CLASS = 'font-display text-3xl tracking-tight tabular-nums';
 /**
- * A Key figure's amount, one of a row of tiles: the headline amount from `sm` up, a step smaller
- * on phones where two tiles share the width, and free to wrap after its Currency, never cut.
+ * A Key figure's amount, one of Analytics' ruled row of figures: the headline amount from `sm`
+ * up, a step smaller on phones where two figures share the width, and free to wrap after its
+ * Currency, never cut.
  */
-export const TILE_AMOUNT_CLASS =
+export const KEY_FIGURE_AMOUNT_CLASS =
   'font-display text-xl leading-tight tracking-tight tabular-nums sm:text-3xl';
 
 // Surfaces -------------------------------------------------------------------------------------
@@ -36,19 +37,19 @@ export const FLOATING_CLASS = 'border border-rule-strong floating-surface';
 
 /** A separate object on the page: a list, a detail panel. Use by role, not for every block. */
 export const CARD_CLASS = `rounded-xl ${SURFACE_CLASS}`;
+/** Every notice's shape, whatever its tone: one corner, one edge, one inset. */
+const NOTICE_BASE = 'rounded-lg border px-3 py-2';
 /**
  * A notice that asks for attention (stale FX rates, a Balance snapshot mismatch): warning text
  * on the warning tint, inside a warning rule. Give the element `role="alert"`.
  */
-export const WARNING_NOTICE_CLASS =
-  'rounded-md border border-warning-rule bg-warning-tint px-3 py-2 text-warning';
+export const WARNING_NOTICE_CLASS = `${NOTICE_BASE} border-warning-rule bg-warning-tint text-warning`;
 /**
  * A quiet notice about the view's own state, which asks for nothing (all N on this page are
  * selected): soft ink on `sunken`, in a hairline rule. Not an alert: attention takes
  * WARNING_NOTICE_CLASS.
  */
-export const INFO_NOTICE_CLASS =
-  'rounded-lg border border-rule bg-sunken px-3 py-2 text-sm text-ink-soft';
+export const INFO_NOTICE_CLASS = `${NOTICE_BASE} border-rule bg-sunken text-sm text-ink-soft`;
 /**
  * A floating toolbar over the page's bottom edge while something is selected (the Transactions
  * list's Bulk edit dock): ringed in the accent above a deep shadow, so it reads as a tool above the
@@ -71,7 +72,7 @@ export const DRAWER_CLASS =
   'drawer-enter fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-[46rem] border-l border-accent/50 bg-paper p-0 text-ink shadow-2xl backdrop:bg-paper/60';
 /** A popover over the page: a menu or picker opened from a toolbar or the dock. */
 export const POPOVER_CLASS = `rounded-xl ${FLOATING_CLASS} p-2 text-ink shadow-xl`;
-/** A tile of Analytics (its sections and Key figures): a little rounder and roomier than CARD_CLASS. */
+/** A tile of Analytics (its Cards and the aside's sections): a little rounder and roomier than CARD_CLASS. */
 export const TILE_CLASS = `rounded-3xl ${SURFACE_CLASS} p-5`;
 /**
  * A Card (loaded, loading or failed): TILE_CLASS that is also an inline-size container, so

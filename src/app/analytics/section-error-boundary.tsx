@@ -2,15 +2,15 @@
 
 import { Component, type ReactNode } from 'react';
 import { SECTION_TITLE_CLASS, SMALL_BUTTON_CLASS } from '@/components/surface';
-import { sectionFrameClass } from './section-frame';
+import { sectionFrameClass, type SectionFrame } from './section-frame';
 
 interface SectionErrorBoundaryProps {
   /** The section's name, so the failed section still says which it is. */
   name: string;
   /** Analytics over the same Period, to load again. */
   retryHref: string;
-  /** The section is drawn as a Card: it fails in a Card frame (`CARD_TILE_CLASS`). */
-  isCard: boolean;
+  /** The loaded section's frame, which it fails in too. */
+  frame: SectionFrame;
   children: ReactNode;
 }
 
@@ -31,7 +31,7 @@ export class SectionErrorBoundary extends Component<
   render(): ReactNode {
     if (!this.state.hasFailed) return this.props.children;
     return (
-      <section aria-label={this.props.name} className={sectionFrameClass(this.props.isCard)}>
+      <section aria-label={this.props.name} className={sectionFrameClass(this.props.frame)}>
         <h2 className={SECTION_TITLE_CLASS}>{this.props.name}</h2>
         <p role="alert" className="text-sm text-negative">
           Couldn&apos;t load this section.

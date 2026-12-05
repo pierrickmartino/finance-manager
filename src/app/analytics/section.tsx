@@ -3,7 +3,7 @@ import { PLACEHOLDER_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import { TitleRow } from '@/components/title-row';
 import { plural } from '@/lib/reporting/drill-summary';
 import { SectionErrorBoundary } from './section-error-boundary';
-import { SECTION_CLASS, sectionFrameClass } from './section-frame';
+import { sectionFrameClass, type SectionFrame } from './section-frame';
 
 /** What a section's figures leave out for want of an FX rate: Transactions, or Accounts. */
 export interface Unconverted {
@@ -24,19 +24,22 @@ interface SectionCardProps {
   unconverted?: Unconverted;
   /** Drawn beside the title: a pinnable Card's Period mark and dropdown. */
   titleAside?: ReactNode;
+  /** Its frame: a tile unless said (`ledger` for Profit and loss). */
+  frame?: Exclude<SectionFrame, 'card'>;
   children: ReactNode;
 }
 
-/** A loaded section: its card and title, then what its figures leave out, if anything. */
+/** A loaded section: its frame and title, then what its figures leave out, if anything. */
 export function SectionCard({
   name,
   className = '',
   unconverted,
   titleAside,
+  frame = 'tile',
   children,
 }: SectionCardProps) {
   return (
-    <section aria-label={name} className={`${SECTION_CLASS} ${className}`}>
+    <section aria-label={name} className={`${sectionFrameClass(frame)} ${className}`}>
       <TitleRow aside={titleAside}>
         <h2 className={SECTION_TITLE_CLASS}>{name}</h2>
       </TitleRow>
@@ -54,16 +57,16 @@ export function SectionEmpty({ children }: { children: ReactNode }) {
 interface SectionPlaceholderProps {
   name: string;
   className?: string;
-  isCard: boolean;
+  frame: SectionFrame;
 }
 
 /** A section while its figures load: its title over a quiet block. */
-function SectionPlaceholder({ name, className = '', isCard }: SectionPlaceholderProps) {
+function SectionPlaceholder({ name, className = '', frame }: SectionPlaceholderProps) {
   return (
     <section
       aria-label={name}
       aria-busy="true"
-      className={`${sectionFrameClass(isCard)} ${className}`}
+      className={`${sectionFrameClass(frame)} ${className}`}
     >
       <h2 className={SECTION_TITLE_CLASS}>{name}</h2>
       <span className="sr-only">Loading</span>
@@ -81,10 +84,10 @@ interface StreamedSectionProps {
   /** Stands in while the figures load; by default the section's title over a quiet block. */
   placeholder?: ReactNode;
   /**
-   * The section is drawn as a Card (a `CardSection`): its placeholder and error
-   * boundary are Card frames too (`CARD_TILE_CLASS`), not plain tiles.
+   * How the loaded section is framed, so its placeholder and error boundary match: `card` for
+   * one drawn as a Card (a `CardSection`), `ledger` for Profit and loss; a plain tile by default.
    */
-  isCard?: boolean;
+  frame?: SectionFrame;
   /** An async component awaiting the section's figures, rendering a `SectionCard`. */
   children: ReactNode;
 }
@@ -98,14 +101,14 @@ export function StreamedSection({
   retryHref,
   className,
   placeholder,
-  isCard = false,
+  frame = 'tile',
   children,
 }: StreamedSectionProps) {
   return (
-    <SectionErrorBoundary name={name} retryHref={retryHref} isCard={isCard}>
+    <SectionErrorBoundary name={name} retryHref={retryHref} frame={frame}>
       <Suspense
         fallback={
-          placeholder ?? <SectionPlaceholder name={name} className={className} isCard={isCard} />
+          placeholder ?? <SectionPlaceholder name={name} className={className} frame={frame} />
         }
       >
         {children}

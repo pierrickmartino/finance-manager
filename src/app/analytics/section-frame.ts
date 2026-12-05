@@ -1,15 +1,23 @@
 import { TILE_CLASS, CARD_TILE_CLASS } from '@/components/surface';
 
-/** Every section's card: a tile that never widens the page (wide content scrolls inside). */
-export const SECTION_CLASS = `${TILE_CLASS} flex min-w-0 flex-col gap-4`;
-
-/** A Card section's frame (drawn as a Card): SECTION_CLASS on a Card container. */
-const CARD_SECTION_CLASS = `${CARD_TILE_CLASS} flex min-w-0 flex-col gap-4`;
-
 /**
- * The frame of a section's placeholder and error boundary: a Card section waits and fails in a
- * Card that lays out from its own width, as the loaded Card does; any other section in a tile.
+ * How a section of Analytics is framed, loaded, loading or failed: `tile` a plain tile, `card` a
+ * Card's tile (an inline-size container, so it lays out from its own width), `ledger` no tile at
+ * all, the section standing on the page between rules (Profit and loss, the page's spine).
  */
-export function sectionFrameClass(isCard: boolean): string {
-  return isCard ? CARD_SECTION_CLASS : SECTION_CLASS;
+export type SectionFrame = 'tile' | 'card' | 'ledger';
+
+/** What every frame shares: a column that never widens the page (wide content scrolls inside). */
+const COLUMN_CLASS = 'flex min-w-0 flex-col';
+
+const FRAME_CLASS: Record<SectionFrame, string> = {
+  tile: `${TILE_CLASS} ${COLUMN_CLASS} gap-4`,
+  card: `${CARD_TILE_CLASS} ${COLUMN_CLASS} gap-4`,
+  // No fill and no edge: its own rules draw it. The title sits close to the figures it heads.
+  ledger: `${COLUMN_CLASS} gap-3`,
+};
+
+/** The frame's classes, shared by the section, its placeholder and its error boundary. */
+export function sectionFrameClass(frame: SectionFrame): string {
+  return FRAME_CLASS[frame];
 }

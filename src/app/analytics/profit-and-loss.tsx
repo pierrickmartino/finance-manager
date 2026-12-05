@@ -14,7 +14,7 @@ import { SectionCardPeriod } from './card-section';
 import { ChangeLine } from './key-figure-change';
 import { SectionCard, UnconvertedNote } from './section';
 
-/** How a row reads: its rule (or fill) and its weight. */
+/** How a row reads: its rules and its weight. */
 interface RowLook {
   row: string;
   weight: string;
@@ -23,8 +23,14 @@ interface RowLook {
 const LINE: RowLook = { row: 'border-t border-rule', weight: 'font-normal' };
 /** A row closing a part of the statement: set off by a stronger rule and in bold. */
 const SUBTOTAL: RowLook = { row: 'border-t border-rule-strong', weight: 'font-semibold' };
-/** Net cash flow, the statement's foot: highlighted, and in bold. */
-const FOOT: RowLook = { row: 'bg-accent-tint', weight: 'font-semibold' };
+/**
+ * Net cash flow, the statement's foot: ruled above, double-ruled below as a ledger's total. The
+ * style is double on every side, but a 1px rule can't split in two, so only the 3px foot does.
+ */
+const FOOT: RowLook = {
+  row: 'border-t border-b-3 border-double border-rule-strong',
+  weight: 'font-semibold',
+};
 
 const LOOKS: Record<ProfitAndLossRowId, RowLook> = {
   income: LINE,
@@ -34,6 +40,12 @@ const LOOKS: Record<ProfitAndLossRowId, RowLook> = {
   unclassified: LINE,
   netCashFlow: FOOT,
 };
+
+/**
+ * A figure's cell: right-aligned on the rules, a wide gutter from the column before it, and no
+ * inset at the right, so the last column ends flush with the rules.
+ */
+const FIGURE_CELL_CLASS = 'py-2.5 pl-6 text-right align-top whitespace-nowrap tabular-nums';
 
 interface StatementRowProps {
   row: ProfitAndLossRow;
@@ -48,10 +60,10 @@ interface StatementRowProps {
  */
 function ComparisonCell({ row, fmt }: Omit<StatementRowProps, 'hasComparison'>) {
   if (row.earlier === null || row.change === null) {
-    return <td className="rounded-r-md py-2 pr-2 pl-3 text-right align-top text-muted">—</td>;
+    return <td className={`${FIGURE_CELL_CLASS} text-muted`}>—</td>;
   }
   return (
-    <td className="rounded-r-md py-2 pr-2 pl-3 text-right align-top whitespace-nowrap tabular-nums">
+    <td className={FIGURE_CELL_CLASS}>
       <ChangeLine change={row.change} fmt={fmt} isPercentOnly isLabelHidden />
     </td>
   );
@@ -59,15 +71,14 @@ function ComparisonCell({ row, fmt }: Omit<StatementRowProps, 'hasComparison'>) 
 
 /**
  * One row: its label (and what it leaves out), its amount opening what is behind it, then its
- * change against the Comparison period.
+ * change against the Comparison period. The label's column takes the width the figures leave.
  */
 function StatementRow({ row, fmt, hasComparison }: StatementRowProps) {
   const amount = fmt.amount(row.value, { currency: BASE_CURRENCY, isWhole: true });
   const { row: look, weight } = LOOKS[row.id];
-  const amountCorner = hasComparison ? '' : 'rounded-r-md';
   return (
     <tr className={look}>
-      <th scope="row" className={`rounded-l-md py-2 pr-3 pl-2 text-left align-top ${weight}`}>
+      <th scope="row" className={`w-full py-2.5 text-left align-top ${weight}`}>
         {row.label}
         {row.unconverted > 0 && (
           <div className="font-normal">
@@ -75,9 +86,7 @@ function StatementRow({ row, fmt, hasComparison }: StatementRowProps) {
           </div>
         )}
       </th>
-      <td
-        className={`${amountCorner} py-2 pr-2 pl-3 text-right align-top whitespace-nowrap tabular-nums ${weight}`}
-      >
+      <td className={`${FIGURE_CELL_CLASS} ${weight}`}>
         <Link
           href={row.href}
           aria-label={`${row.label}: ${amount}`}
@@ -97,8 +106,9 @@ interface ProfitAndLossSectionProps {
 }
 
 /**
- * Analytics' Profit and loss, once it arrives (GLOSSARY: Profit and loss): the Period's statement,
- * a row per figure from Income down to Net cash flow, highlighted at its foot. Expense reads
+ * Analytics' Profit and loss, once it arrives (GLOSSARY: Profit and loss): the page's spine, the
+ * Period's statement ruled as a ledger with no tile around it, a row per figure from Income down
+ * to Net cash flow, double-ruled at its foot. Expense reads
  * positive; each amount opens the Transactions behind it. Beside it, when the Account data
  * reaches back that far, each row's % change against the Comparison period, which opens the
  * Transactions of both stretches. Its header holds its Card Period (GLOSSARY): pinned,
@@ -112,6 +122,7 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
   return (
     <SectionCard
       name={PROFIT_AND_LOSS}
+      frame="ledger"
       titleAside={
         <SectionCardPeriod
           name={PROFIT_AND_LOSS}
@@ -121,9 +132,9 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
         />
       }
     >
-      {/* Large amounts and changes don't wrap: on a phone the statement scrolls in its card, not the page. */}
+      {/* Large amounts and changes don't wrap: on a phone the statement scrolls on its own, not the page. */}
       <div className="min-w-0 overflow-x-auto">
-        <table className="w-full max-w-2xl border-collapse text-sm">
+        <table className="w-full border-collapse text-sm">
           <caption className="sr-only">
             {PROFIT_AND_LOSS}, {periodWords}
           </caption>
@@ -131,10 +142,10 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
             <thead>
               <tr className="text-muted">
                 <td />
-                <th scope="col" className="pr-2 pb-1 pl-3 text-right font-normal">
+                <th scope="col" className="pb-1.5 pl-6 text-right font-normal sm:whitespace-nowrap">
                   {periodWords}
                 </th>
-                <th scope="col" className="pr-2 pb-1 pl-3 text-right font-normal">
+                <th scope="col" className="pb-1.5 pl-6 text-right font-normal sm:whitespace-nowrap">
                   <span className="sr-only">Compared with </span>
                   {periodDates(comparisonPeriod(reading.period, dates))}
                 </th>
