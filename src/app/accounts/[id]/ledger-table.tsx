@@ -10,6 +10,7 @@ import type {
   LedgerRow,
   LedgerTransactionRow,
 } from '@/server/services/accounts/ledger';
+import type { ChfValue } from '@/server/services/fx';
 import { classificationClass, classificationText } from './ledger-display';
 import { LedgerSummary } from './ledger-summary';
 
@@ -54,6 +55,7 @@ export function LedgerTable({ ledger, fmt }: LedgerTableProps) {
             <BalanceRow
               label="Opening balance"
               balance={ledger.opening}
+              chf={ledger.chf ? ledger.chf.opening : undefined}
               fmt={fmt}
               amount={amount}
             />
@@ -75,6 +77,7 @@ export function LedgerTable({ ledger, fmt }: LedgerTableProps) {
             <BalanceRow
               label="Closing balance"
               balance={ledger.closing}
+              chf={ledger.chf ? ledger.chf.closing : undefined}
               fmt={fmt}
               amount={amount}
             />
@@ -157,12 +160,14 @@ function MonthRow({ month, fmt, amount }: MonthRowProps) {
 interface BalanceRowProps {
   label: string;
   balance: LedgerBalance;
+  /** Its CHF value (null: no FX rate); left out for a CHF Account. */
+  chf?: ChfValue | null;
   fmt: Formatter;
   amount: (minor: number) => string;
 }
 
 /** The opening or closing balance: the computed balance at the end of its day (ADR-0014). */
-function BalanceRow({ label, balance, fmt, amount }: BalanceRowProps) {
+function BalanceRow({ label, balance, chf, fmt, amount }: BalanceRowProps) {
   return (
     <tr className={`${ROW_CLASS} font-semibold`}>
       <td className={`${CELL} whitespace-nowrap font-normal text-muted tabular-nums`}>
@@ -171,7 +176,21 @@ function BalanceRow({ label, balance, fmt, amount }: BalanceRowProps) {
       <th scope="row" colSpan={3} className={`${CELL} text-left`}>
         {label}
       </th>
-      <td className={AMOUNT_CELL}>{amount(balance.balanceMinor)}</td>
+      <td className={AMOUNT_CELL}>
+        {amount(balance.balanceMinor)}
+        {chf !== undefined && <ChfLine chf={chf} fmt={fmt} />}
+      </td>
     </tr>
+  );
+}
+
+/** A balance's CHF value with the rate used, or "No FX rate", never a zero. */
+function ChfLine({ chf, fmt }: { chf: ChfValue | null; fmt: Formatter }) {
+  if (!chf) return <div className="text-xs font-normal text-muted">No FX rate</div>;
+  const { amountMinor, rate } = chf;
+  return (
+    <div className="text-xs font-normal text-muted">
+      {fmt.amount(amountMinor, { currency: 'CHF' })} at {rate.rateToChf} ({fmt.date(rate.rateDate)})
+    </div>
   );
 }
