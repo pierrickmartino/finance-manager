@@ -52,10 +52,14 @@ describe('accountHref with a Period', () => {
     expect(accountHref('a1', { period: 'year-to-date' })).toBe('/accounts/a1?period=year-to-date');
   });
 
-  test('drops the Period on the Manage tab', () => {
+  test('carries the Period on the Manage tab, so returning to the Ledger keeps it', () => {
     expect(accountHref('a1', { tab: 'manage', period: 'all-time' })).toBe(
-      '/accounts/a1?tab=manage',
+      '/accounts/a1?tab=manage&period=all-time',
     );
+  });
+
+  test('opens no Transaction drawer on the Manage tab', () => {
+    expect(accountHref('a1', { tab: 'manage', selected: 't1' })).toBe('/accounts/a1?tab=manage');
   });
 });
 
@@ -70,7 +74,7 @@ describe('accountHref with a selected Transaction', () => {
 
 describe('ledgerDetailHref', () => {
   test('opens the Transaction detail carrying the Ledger as its list: the Account and the Period', () => {
-    expect(ledgerDetailHref('t1', { accountId: 'a1', period: 'year-to-date' })).toBe(
+    expect(ledgerDetailHref('t1', { accountId: 'a1', preset: 'year-to-date' })).toBe(
       '/transactions/t1?ledger=a1&period=year-to-date',
     );
   });
@@ -80,14 +84,14 @@ describe('readLedgerList', () => {
   test('reads the Ledger a Transaction detail was opened from', () => {
     expect(readLedgerList({ ledger: 'a1', period: 'rolling-90-days', list: '1' })).toEqual({
       accountId: 'a1',
-      period: 'rolling-90-days',
+      preset: 'rolling-90-days',
     });
   });
 
   test("reads no Period for an unknown one, so the Ledger's default applies", () => {
     expect(readLedgerList({ ledger: 'a1', period: 'last-week' })).toEqual({
       accountId: 'a1',
-      period: undefined,
+      preset: undefined,
     });
   });
 
@@ -98,7 +102,7 @@ describe('readLedgerList', () => {
   });
 
   test('reads back what ledgerDetailHref writes', () => {
-    const list = { accountId: 'a1', period: 'all-time' } as const;
+    const list = { accountId: 'a1', preset: 'all-time' } as const;
     const params = Object.fromEntries(
       new URL(ledgerDetailHref('t1', list), 'http://x').searchParams,
     );
@@ -108,7 +112,7 @@ describe('readLedgerList', () => {
 });
 
 describe('ledgerAfterDeleteHref', () => {
-  const list = { accountId: 'a1', period: 'all-time' } as const;
+  const list = { accountId: 'a1', preset: 'all-time' } as const;
   const place = { matches: true, position: 2, total: 3 };
 
   test("returns to the Ledger with the deleted Transaction's next neighbour open", () => {

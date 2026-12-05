@@ -106,7 +106,7 @@ function hrefOf(
 ): CompletenessAttentionItem['href'] {
   const isMismatchOnly = problems.every((problem) => problem.kind === 'mismatch');
   if (isMismatchOnly) return '/accounts';
-  return accountHref(accountId, { tab: 'manage' }) as `/accounts/${string}`;
+  return accountHref(accountId, { tab: 'manage' });
 }
 
 /** From the Completeness check itself, in its severity order; Accounts that pass give none. */

@@ -36,6 +36,7 @@ async function loadAccount(id: string): Promise<Account> {
 export default async function AccountPage({ params, searchParams }: AccountPageProps) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const tab = accountTabOf(query.tab);
+  const preset = ledgerPresetOf(query.period);
   const account = await loadAccount(id);
   const ctx = await getServiceContext();
   const [snapshots, fmt] = await Promise.all([
@@ -69,12 +70,12 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
 
       <SnapshotMismatches mismatches={mismatches} accounts={[account]} fmt={fmt} />
 
-      <AccountTabs accountId={account.id} tab={tab} />
+      <AccountTabs accountId={account.id} tab={tab} period={preset} />
 
       {tab === 'ledger' ? (
         <LedgerTab
           account={account}
-          preset={ledgerPresetOf(query.period)}
+          preset={preset}
           selected={typeof query.selected === 'string' ? query.selected.trim() : ''}
           fmt={fmt}
         />
