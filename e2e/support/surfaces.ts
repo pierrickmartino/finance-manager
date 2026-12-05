@@ -1,8 +1,8 @@
 /**
- * Observing the design system's glass (spec #239, ticket #245) on a real page: how see-through
- * an element's own fill is, whether it blurs what is behind it, whether it carries an inner
- * glow, and whether the page's fixed glow is drawn. Reduced transparency has no Playwright
- * option, so it is emulated through Chromium's DevTools protocol.
+ * Observing the design system's surfaces (spec #239, ADR-0027) on a real page: how see-through
+ * an element's own fill is, whether it blurs what is behind it, its edge and shadow, and whether
+ * a page glow is drawn behind everything. Reduced transparency has no Playwright option, so it
+ * is emulated through Chromium's DevTools protocol.
  */
 import type { Locator, Page } from '@playwright/test';
 import { colourReader } from './colour-reader';
@@ -15,6 +15,10 @@ export interface Fill {
   isBlurred: boolean;
   /** Whether it carries an inner glow (an inset shadow). */
   hasInnerGlow: boolean;
+  /** Whether it carries any shadow at all. */
+  hasShadow: boolean;
+  /** The width of its top border, as computed (`1px` for a hairline). */
+  borderWidth: string;
 }
 
 /**
@@ -33,59 +37,59 @@ export async function fillOf(target: Locator, { isOwn = false } = {}): Promise<F
         alpha: reader.alpha(style.backgroundColor),
         isBlurred: /blur\(/.test(style.backdropFilter),
         hasInnerGlow: /inset/.test(style.boxShadow),
+        hasShadow: style.boxShadow !== 'none',
+        borderWidth: style.borderTopWidth,
       };
     },
     { reader, isOwn },
   );
 }
 
-/** A named region of the page's content that is a glass container of its own. */
-export interface GlassRegion {
+/** A named region of the page's content with a fill of its own: on Analytics, a tile. */
+export interface FilledRegion {
   name: string;
-  hasInnerGlow: boolean;
+  isBlurred: boolean;
+  hasShadow: boolean;
 }
 
-/**
- * Every named region (`<section>`) of the page's content that is glass and not inside another
- * glass container: on Analytics, each tile and any card beside them.
- */
-export function glassRegions(page: Page): Promise<GlassRegion[]> {
-  return page.locator('main').evaluate((main) => {
-    const isGlass = (element: Element) => /blur\(/.test(getComputedStyle(element).backdropFilter);
-    const isInGlass = (element: Element) => {
-      for (let node = element.parentElement; node && node !== main; node = node.parentElement)
-        if (isGlass(node)) return true;
-      return false;
-    };
+/** Every named region (`<section>`) of the page's content that has a fill of its own. */
+export async function filledRegions(page: Page): Promise<FilledRegion[]> {
+  const reader = await colourReader(page);
+  return page.locator('main').evaluate((main, reader) => {
     const nameOf = (element: Element) => {
       const labelledBy = element.getAttribute('aria-labelledby');
       const label = labelledBy ? document.getElementById(labelledBy)?.textContent : null;
       return (label ?? element.getAttribute('aria-label') ?? '').trim();
     };
     return [...main.querySelectorAll('section[aria-label], section[aria-labelledby]')]
-      .filter((section) => isGlass(section) && !isInGlass(section))
-      .map((section) => ({
-        name: nameOf(section),
-        hasInnerGlow: /inset/.test(getComputedStyle(section).boxShadow),
-      }));
-  });
+      .filter((section) => reader.alpha(getComputedStyle(section).backgroundColor) > 0)
+      .map((section) => {
+        const style = getComputedStyle(section);
+        return {
+          name: nameOf(section),
+          isBlurred: /blur\(/.test(style.backdropFilter),
+          hasShadow: style.boxShadow !== 'none',
+        };
+      });
+  }, reader);
 }
 
-/** Every element on the page that is see-through and blurs what is behind it: the glass. */
-export function glassCount(page: Page): Promise<number> {
+/** How many elements shown on the page blur what is behind them: the floating layers. */
+export function blurringCount(page: Page): Promise<number> {
   return page.evaluate(
     () =>
-      [...document.querySelectorAll('body *')].filter((element) =>
-        /blur\(/.test(getComputedStyle(element).backdropFilter),
+      [...document.querySelectorAll('body *')].filter(
+        (element) =>
+          element.checkVisibility() && /blur\(/.test(getComputedStyle(element).backdropFilter),
       ).length,
   );
 }
 
 /**
- * The page's glow: a gradient layer drawn behind the content on the page itself (a pseudo
- * element of the document or its body), and whether it stays put when the page scrolls.
+ * A page glow: a gradient layer drawn behind the content on the page itself (a pseudo element
+ * of the document or its body). ADR-0027 removed it; this watches that none comes back.
  */
-export function pageGlow(page: Page): Promise<{ isDrawn: boolean; isFixed: boolean }> {
+export function isPageGlowDrawn(page: Page): Promise<boolean> {
   return page.evaluate(() => {
     const layers = [document.documentElement, document.body].flatMap((element) =>
       ['::before', '::after'].map((pseudo) => getComputedStyle(element, pseudo)),
@@ -96,7 +100,7 @@ export function pageGlow(page: Page): Promise<{ isDrawn: boolean; isFixed: boole
         style.display !== 'none' &&
         /gradient\(/.test(style.backgroundImage),
     );
-    return { isDrawn: glow !== undefined, isFixed: glow?.position === 'fixed' };
+    return glow !== undefined;
   });
 }
 

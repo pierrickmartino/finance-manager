@@ -1,5 +1,5 @@
 /**
- * Reading the colours the browser computes (spec #239), shared by the contrast and glass
+ * Reading the colours the browser computes (spec #239), shared by the contrast and surface
  * helpers: a 2D canvas takes any colour syntax the browser produces (rgb, oklab from Tailwind's
  * `/alpha`, color-mix…) and hands back plain sRGB, so every helper reads colours the same way.
  */

@@ -20,7 +20,7 @@ import { LedgerSummary } from './ledger-summary';
 
 const CELL = 'px-3 py-2 align-top';
 const AMOUNT_CELL = `${CELL} text-right whitespace-nowrap tabular-nums`;
-/** Rows stay solid on the glass card, so the dense list stays crisp. */
+/** Rows carry their own solid fill, so the dense list stays crisp. */
 const ROW_CLASS = 'bg-surface';
 
 interface LedgerTableProps {

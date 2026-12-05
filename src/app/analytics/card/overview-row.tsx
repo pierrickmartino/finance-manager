@@ -125,7 +125,7 @@ export function InsightCard({
       {flow.latestHref && (
         <Link
           href={flow.latestHref}
-          className="mt-6 self-start rounded-lg bg-on-ramp px-5 py-2.5 text-sm font-medium text-paper shadow-lg hover:bg-on-ramp/90"
+          className="mt-6 self-start rounded-lg bg-on-ramp px-5 py-2.5 text-sm font-medium text-paper hover:bg-on-ramp/90"
         >
           See the Transactions
         </Link>

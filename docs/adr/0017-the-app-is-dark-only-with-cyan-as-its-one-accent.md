@@ -1,5 +1,5 @@
 ---
-status: accepted (reverses the "light only" rule of docs/design-system.md)
+status: accepted (reverses the "light only" rule of docs/design-system.md); its glass, tile glow and page glow superseded by ADR-0027
 ---
 
 # The app is dark only, with cyan as its one accent

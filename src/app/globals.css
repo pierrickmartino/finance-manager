@@ -32,7 +32,7 @@
   /* The ramp: five flat steps from sky blue through blue to violet, ramp-1 first. Atmosphere
      only, never meaning (cyan as the accent alone marks a state), so every step stays clearly
      apart from the accent (ΔE ≥ 15): the marks of Analytics' cards, the
-     heatmap, the Net worth bands, the sparklines and the page and tile glows. */
+     heatmap, the Net worth bands and the sparklines. */
   --color-ramp-1: #44b2ff;
   --color-ramp-2: #3b9cff;
   --color-ramp-3: #4f7cff;
@@ -41,7 +41,7 @@
   --color-on-ramp: #ffffff; /* the bar's text and translucent fills; text on the dark ramp shades */
   --color-on-ink: var(--color-paper); /* text on an ink fill: selected list items */
   /* The insight tile: a deep, flat step of the ramp's violet, so white text and its translucent
-     marks pass AA on it (on-ramp/60 ≥ 4.5:1), as glass (glass-insight) and opaque. */
+     marks pass AA on it (on-ramp/60 ≥ 4.5:1). */
   --color-insight: color-mix(in srgb, var(--color-ramp-4) 40%, var(--color-surface));
 
   /* Meaning, kept apart from the accent: never use these for decoration. positive is a
@@ -84,43 +84,31 @@
   --motion-ease-nav: cubic-bezier(0.16, 1, 0.3, 1);
 
   /*
-   * Glass (ADR-0017): how much of a container's fill shows (the rest is the blurred page
-   * behind it), the blur itself, and the page's fixed glow. Plain variables, so the fallback
-   * below turns all of it off in one place.
+   * Floating layers (ADR-0027): how much of a floating layer's fill shows (the rest is the
+   * blurred page behind it) and the blur itself. Containers are opaque; only what floats above
+   * the page (the Bulk edit dock, popovers, a drawer's backdrop) lets it through. Plain
+   * variables, so the fallback below turns it off in one place.
    */
-  --glass-opacity: 70%;
-  --glass-blur: blur(18px) saturate(140%);
-  --page-glow:
-    radial-gradient(
-      48rem 32rem at 88% -6rem,
-      color-mix(in srgb, var(--color-ramp-1) 11%, transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      44rem 36rem at -6rem 100%,
-      color-mix(in srgb, var(--color-ramp-5) 10%, transparent),
-      transparent 70%
-    );
+  --float-opacity: 85%;
+  --float-blur: blur(12px);
 }
 
 /*
  * The opaque fallback: under reduced transparency, or where backdrop-filter is unsupported,
- * every container's fill is opaque, nothing blurs and the page glow is not drawn. One rule,
- * like reduced motion's; the two blocks say the same.
+ * every floating layer's fill is opaque and nothing blurs. One rule, like reduced motion's; the
+ * two blocks say the same.
  */
 @media (prefers-reduced-transparency: reduce) {
   :root {
-    --glass-opacity: 100%;
-    --glass-blur: none;
-    --page-glow: none;
+    --float-opacity: 100%;
+    --float-blur: none;
   }
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root {
-    --glass-opacity: 100%;
-    --glass-blur: none;
-    --page-glow: none;
+    --float-opacity: 100%;
+    --float-blur: none;
   }
 }
 
@@ -199,37 +187,18 @@ html:has(dialog.drawer-enter[open]) {
 }
 
 /*
- * Glass, for containers only (cards, tiles, popovers, the dock, notices): a fill of the named
- * colour that lets the blurred page show through (`glass-surface`, `glass-warning-tint`…).
- * Opaque under the fallback above. Inputs, rows, badges and buttons stay solid.
+ * A floating layer's fill (FLOATING_CLASS: the Bulk edit dock, popovers, menu panels): `surface`
+ * that lets the blurred page show through. Opaque under the fallback above. Containers, inputs,
+ * rows, badges and buttons are opaque.
  */
-@utility glass-* {
-  background-color: color-mix(in srgb, --value(--color-*) var(--glass-opacity), transparent);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-}
-
-/* Analytics' tiles only: a soft inner glow in the ramp's first step under a
-   small shadow. Atmosphere, so the ramp, never the accent (which marks a state). */
-@utility tile-glow {
-  box-shadow:
-    inset 0 0 2.5rem -0.75rem color-mix(in srgb, var(--color-ramp-1) 22%, transparent),
-    inset 0 1px 0 0 color-mix(in srgb, var(--color-ramp-1) 12%, transparent),
-    0 1px 3px 0 rgb(0 0 0 / 0.25);
+@utility floating-surface {
+  background-color: color-mix(in srgb, var(--color-surface) var(--float-opacity), transparent);
+  -webkit-backdrop-filter: var(--float-blur);
+  backdrop-filter: var(--float-blur);
 }
 
 body {
   @apply bg-paper text-ink antialiased;
-}
-
-/* The page glow: drawn on the page behind everything, fixed, so it never moves on scroll. */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-image: var(--page-glow);
 }
 
 /* One visible focus style everywhere, in the accent's ink (AA on every dark surface). */

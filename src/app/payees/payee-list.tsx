@@ -53,9 +53,8 @@ function sectionsOf(
  */
 export function PayeeList({ payees, totals, location, fmt }: PayeeListProps) {
   return (
-    // The glass card's backdrop-filter makes it a stacking context, which traps the "New
-    // Payee" menu's z-index inside it: lift the whole card while that menu is open, so the
-    // menu draws over the detail card that follows it.
+    // Lift the whole card while the "New Payee" menu is open, so the menu draws over the
+    // detail card that follows it.
     <nav
       aria-label="Payees"
       className={`${CARD_CLASS} relative flex flex-col gap-3 p-3 has-[details[open]]:z-20`}

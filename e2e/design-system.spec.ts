@@ -15,19 +15,20 @@ import {
 } from './support/contrast';
 import {
   applyNoBackdropFilterFallback,
+  blurringCount,
   emulateReducedTransparency,
   fillOf,
-  glassCount,
-  glassRegions,
-  pageGlow,
-} from './support/glass';
+  filledRegions,
+  isPageGlowDrawn,
+} from './support/surfaces';
 import { withServices } from './support/services';
 
 /*
- * The design system's colours (spec #239, ADR-0017), checked on the app's real pages as the
- * browser computes them: every page is dark whatever the system theme, its text passes AA on
- * what is behind it, and the focus outline passes on the page, a card and the Bulk edit dock.
- * Token values are never named here, so a retune is checked, not restated.
+ * The design system's colours and surfaces (spec #239, ADR-0017, ADR-0027), checked on the app's
+ * real pages as the browser computes them: every page is dark whatever the system theme, its
+ * text passes AA on what is behind it, containers are opaque in a hairline rule with no glow,
+ * only floating layers let the page through, and the focus outline passes on the page, a card
+ * and the Bulk edit dock. Token values are never named here, so a retune is checked, not restated.
  */
 
 /** An Account with two manual Transactions, so the list has rows to tick. Names are unique. */
@@ -140,24 +141,24 @@ function keyFigureTile(page: Page): Locator {
 }
 
 /**
- * One page the design system is checked on. Containers by kind: on a page of tiles every glass
- * region is a tile and glows (bar the cards named in `cards`); other containers are glass
- * without the glow; inputs and table rows are solid.
+ * One page the design system is checked on. Containers (cards, tiles) are opaque in a hairline
+ * rule, flat and without glow; floating layers let the blurred page through; inputs and table
+ * rows are solid.
  */
 interface DesignPage {
   name: string;
   open: (page: Page) => Promise<unknown>;
   /** A page of tiles, as Analytics is. */
   tiles?: {
-    /** Tiles that must be among them, and are checked opaque under the fallback. */
+    /** Tiles that must be among them. */
     expected: (page: Page) => Locator[];
     /** How many tiles there are at least. */
     atLeast: (page: Page) => Promise<number>;
-    /** Glass regions on the page that are cards, not tiles, each with why. */
-    cards?: Record<string, string>;
   };
-  /** Other containers, each found by something inside it: glass without the glow. */
+  /** Other containers, each found by something inside it. */
   containers?: (page: Page) => Locator[];
+  /** Floating layers open on the page (the Bulk edit dock), each found by something inside it. */
+  floating?: (page: Page) => Locator[];
   /** Inputs and table rows: opaque, with a fill of their own. */
   solid?: (page: Page) => Locator[];
   /** Text measured on a gradient's fill (the Net worth tile's), so it is known to be checked. */
@@ -180,8 +181,8 @@ const PAGES: DesignPage[] = [
     containers: (page) => [
       page.getByRole('table', { name: 'Transactions' }),
       page.getByRole('form', { name: 'Search Transactions' }),
-      page.getByRole('button', { name: 'Clear selection' }),
     ],
+    floating: (page) => [page.getByRole('button', { name: 'Clear selection' })],
     solid: (page) => [
       page.getByRole('table', { name: 'Transactions' }).locator('tbody tr').first(),
       page.getByRole('textbox', { name: 'Search' }),
@@ -199,8 +200,10 @@ const DEEP = 0.02;
 const LIGHT = 0.7;
 /** Enough text measured that a page which failed to draw would not pass unnoticed. */
 const MIN_TEXTS_MEASURED = 10;
-/** A glass container's fill: see-through, yet enough of it that the text on it reads. */
-const MIN_GLASS_ALPHA = 0.3;
+/** A floating layer's fill: see-through, yet enough of it that the text on it reads. */
+const MIN_FLOATING_ALPHA = 0.5;
+/** A container's edge: one hairline. */
+const HAIRLINE = '1px';
 
 /** Waits until nothing is still loading or animating in, so colours are the settled ones. */
 async function settle(page: Page): Promise<void> {
@@ -211,7 +214,17 @@ async function settle(page: Page): Promise<void> {
 
 test.beforeAll(seedFlow);
 
-for (const { name, open, tiles, containers, solid, textOverGradient } of PAGES) {
+/** A container: opaque, in a hairline edge, flat, with nothing blurred or glowing. */
+async function expectContainer(target: Locator, what: string): Promise<void> {
+  const fill = await fillOf(target);
+  expect(fill.alpha, `${what} is opaque`).toBe(1);
+  expect(fill.isBlurred, `${what} blurs nothing`).toBe(false);
+  expect(fill.hasInnerGlow, `${what} does not glow`).toBe(false);
+  expect(fill.hasShadow, `${what} casts no shadow`).toBe(false);
+  expect(fill.borderWidth, `${what} is edged in a hairline`).toBe(HAIRLINE);
+}
+
+for (const { name, open, tiles, containers, floating, solid, textOverGradient } of PAGES) {
   test(`${name} stays dark with a light system theme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' });
     await open(page);
@@ -233,51 +246,46 @@ for (const { name, open, tiles, containers, solid, textOverGradient } of PAGES) 
     if (textOverGradient) expect(overImage.join('\n')).toContain(textOverGradient);
   });
 
-  test(`containers on ${name} are glass over the page glow, inputs and rows solid`, async ({
+  test(`containers on ${name} are opaque and flat, only floating layers see through`, async ({
     page,
   }) => {
     await open(page);
     await settle(page);
 
     if (tiles) {
-      const regions = await glassRegions(page);
-      const named = regions.map((region) => region.name);
       for (const tile of tiles.expected(page)) {
-        for (const each of await tile.all()) {
-          const fill = await fillOf(each);
-          expect(fill.alpha, 'a tile is see-through').toBeLessThan(1);
-          expect(fill.alpha, 'a tile still has a fill').toBeGreaterThan(MIN_GLASS_ALPHA);
-          expect(fill.isBlurred, 'a tile blurs the page').toBe(true);
-          expect(fill.hasInnerGlow, 'a tile glows').toBe(true);
-        }
+        for (const each of await tile.all()) await expectContainer(each, 'a tile');
       }
-      const glowing = regions.filter((region) => !(region.name in (tiles.cards ?? {})));
-      expect(glowing.length, named.join(', ')).toBeGreaterThanOrEqual(await tiles.atLeast(page));
-      for (const region of glowing) expect(region.hasInnerGlow, `${region.name} glows`).toBe(true);
-      // A card beside the tiles (drawn only when it has something to say) stays without the glow.
-      for (const card of regions.filter((region) => region.name in (tiles.cards ?? {}))) {
-        expect(card.hasInnerGlow, card.name).toBe(false);
+      // No tile stands out by a glow or a shadow: hierarchy comes from type and space.
+      const regions = await filledRegions(page);
+      expect(
+        regions.length,
+        regions.map((region) => region.name).join(', '),
+      ).toBeGreaterThanOrEqual(await tiles.atLeast(page));
+      for (const region of regions) {
+        expect(region.isBlurred, `${region.name} blurs nothing`).toBe(false);
+        expect(region.hasShadow, `${region.name} is flat`).toBe(false);
       }
     }
-    for (const container of containers?.(page) ?? []) {
-      const fill = await fillOf(container);
-      expect(fill.alpha, 'a container is see-through').toBeLessThan(1);
-      expect(fill.alpha, 'a container still has a fill').toBeGreaterThan(MIN_GLASS_ALPHA);
-      expect(fill.isBlurred, 'a container blurs the page').toBe(true);
-      expect(fill.hasInnerGlow, 'only tiles glow').toBe(false);
+    for (const container of containers?.(page) ?? [])
+      await expectContainer(container, 'a container');
+    for (const layer of floating?.(page) ?? []) {
+      const fill = await fillOf(layer);
+      expect(fill.alpha, 'a floating layer is see-through').toBeLessThan(1);
+      expect(fill.alpha, 'a floating layer still has a fill').toBeGreaterThan(MIN_FLOATING_ALPHA);
+      expect(fill.isBlurred, 'a floating layer blurs the page').toBe(true);
     }
+    // Only the floating layers blur anything.
+    expect(await blurringCount(page)).toBe(floating?.(page).length ?? 0);
     for (const part of solid?.(page) ?? []) {
       const fill = await fillOf(part, { isOwn: true });
       expect(fill.alpha, 'inputs and rows are opaque').toBe(1);
       expect(fill.isBlurred).toBe(false);
     }
-    // Drawn on the page, fixed, so it stays put when the page scrolls.
-    expect(await pageGlow(page)).toEqual({ isDrawn: true, isFixed: true });
+    expect(await isPageGlowDrawn(page), 'no glow behind the page').toBe(false);
   });
 
-  test(`under reduced transparency, containers on ${name} are opaque with no page glow`, async ({
-    page,
-  }) => {
+  test(`under reduced transparency, floating layers on ${name} are opaque`, async ({ page }) => {
     await emulateReducedTransparency(page);
     await open(page);
     await settle(page);
@@ -285,13 +293,10 @@ for (const { name, open, tiles, containers, solid, textOverGradient } of PAGES) 
     expect(
       await page.evaluate(() => matchMedia('(prefers-reduced-transparency: reduce)').matches),
     ).toBe(true);
-    for (const container of [...(tiles?.expected(page) ?? []), ...(containers?.(page) ?? [])]) {
-      for (const each of await container.all()) {
-        expect((await fillOf(each)).alpha, 'a container is opaque').toBe(1);
-      }
+    for (const layer of floating?.(page) ?? []) {
+      expect((await fillOf(layer)).alpha, 'a floating layer is opaque').toBe(1);
     }
-    expect(await glassCount(page), 'nothing blurs the page').toBe(0);
-    expect((await pageGlow(page)).isDrawn).toBe(false);
+    expect(await blurringCount(page), 'nothing blurs the page').toBe(0);
   });
 
   test(`the text on ${name} passes AA on the opaque fallback surface`, async ({ page }) => {
@@ -381,12 +386,20 @@ async function openDrawer(page: Page): Promise<Locator> {
   return drawer;
 }
 
-test('the mobile drawer is glass', async ({ page }) => {
-  const fill = await fillOf(await openDrawer(page), { isOwn: true });
+/** The drawer's backdrop, which dims the page behind it. */
+function drawerBackdrop(page: Page): Locator {
+  return page.getByRole('button', { name: 'Close menu' });
+}
 
-  expect(fill.alpha, 'see-through').toBeLessThan(1);
-  expect(fill.alpha, 'still has a fill').toBeGreaterThan(MIN_GLASS_ALPHA);
-  expect(fill.isBlurred, 'blurs the page').toBe(true);
+test('the mobile drawer is opaque over a dimmed, blurred page', async ({ page }) => {
+  const drawer = await openDrawer(page);
+  const panel = await fillOf(drawer, { isOwn: true });
+  const backdrop = await fillOf(drawerBackdrop(page), { isOwn: true });
+
+  expect(panel.alpha, 'the panel is opaque').toBe(1);
+  expect(panel.isBlurred).toBe(false);
+  expect(backdrop.alpha, 'the backdrop dims the page').toBeLessThan(1);
+  expect(backdrop.isBlurred, 'the backdrop blurs the page').toBe(true);
   expect((await textContrastFailures(page)).failures).toEqual([]);
 });
 
@@ -397,14 +410,12 @@ test('under reduced transparency, the mobile drawer is opaque and nothing blurs'
   const fill = await fillOf(await openDrawer(page), { isOwn: true });
 
   expect(fill.alpha, 'opaque').toBe(1);
-  expect(await glassCount(page), 'nothing blurs the page').toBe(0);
+  expect(await blurringCount(page), 'nothing blurs the page').toBe(0);
   expect((await textContrastFailures(page)).failures).toEqual([]);
 });
 
-test('without backdrop-filter support, containers are opaque with no page glow', async ({
-  page,
-}) => {
-  await page.goto('/analytics');
+test('without backdrop-filter support, the Bulk edit dock is opaque', async ({ page }) => {
+  const dock = await openListWithDock(page);
   await settle(page);
 
   expect(
@@ -412,8 +423,6 @@ test('without backdrop-filter support, containers are opaque with no page glow',
     'the stylesheet has a fallback',
   ).toBeGreaterThan(0);
 
-  const tile = keyFigureTile(page);
-  expect((await fillOf(tile)).alpha).toBe(1);
-  expect(await glassCount(page)).toBe(0);
-  expect((await pageGlow(page)).isDrawn).toBe(false);
+  expect((await fillOf(dock.getByRole('button', { name: 'Clear selection' }))).alpha).toBe(1);
+  expect(await blurringCount(page)).toBe(0);
 });
