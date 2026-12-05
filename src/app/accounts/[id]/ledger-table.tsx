@@ -7,11 +7,12 @@ import type {
   Ledger,
   LedgerBalance,
   LedgerMonth,
-  LedgerRow,
+  LedgerMovementRow,
   LedgerTransactionRow,
 } from '@/server/services/accounts/ledger';
 import type { ChfValue } from '@/server/services/fx';
 import { ChfLine } from './ledger-chf';
+import { LedgerCheckRow } from './ledger-check-row';
 import { classificationClass, classificationText, showsMoneyInOut } from './ledger-display';
 import { LedgerSummary } from './ledger-summary';
 
@@ -68,9 +69,19 @@ export function LedgerTable({ ledger, fmt }: LedgerTableProps) {
                   fmt={fmt}
                   amount={amount}
                 />
-                {month.rows.map((row) => (
-                  <Row key={rowKey(row)} row={row} fmt={fmt} amount={amount} />
-                ))}
+                {month.rows.map((row, index) =>
+                  row.kind === 'statementBalance' || row.kind === 'gap' ? (
+                    <LedgerCheckRow
+                      key={`${row.kind}-${row.date}-${index}`}
+                      row={row}
+                      accountId={ledger.account.id}
+                      fmt={fmt}
+                      amount={amount}
+                    />
+                  ) : (
+                    <Row key={rowKey(row)} row={row} fmt={fmt} amount={amount} />
+                  ),
+                )}
               </Fragment>
             ))}
             {ledger.rows.length === 0 && (
@@ -96,11 +107,11 @@ export function LedgerTable({ ledger, fmt }: LedgerTableProps) {
   );
 }
 
-const rowKey = (row: LedgerRow): string =>
+const rowKey = (row: LedgerMovementRow): string =>
   row.kind === 'transaction' ? row.id : `${row.kind}-${row.date}`;
 
 interface RowProps {
-  row: LedgerRow;
+  row: LedgerMovementRow;
   fmt: Formatter;
   amount: (minor: number) => string;
 }
