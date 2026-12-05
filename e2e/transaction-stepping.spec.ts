@@ -266,6 +266,47 @@ test('unsaved classification edits are never lost or saved by stepping through t
   await expect(notes).toHaveValue('');
 });
 
+test('a note typed while the detail is still morphing in counts as unsaved', async ({ page }) => {
+  const accountName = await importUbsAccount(page, 'Morphing');
+  await page.setViewportSize(NARROW);
+  const rows = await listAccount(page, accountName);
+  const stepper = listStepper(page);
+  const notes = page.getByRole('form', { name: 'Classification' }).getByLabel('Notes');
+  await slowViewTransitions(page, 3000);
+
+  // React holds a page's effects back until its morph ends: typing before then is still an edit
+  await openFullPage(page, rows.nth(0));
+  await notes.fill('Typed during the morph');
+  await page.waitForFunction(() => document.getAnimations().length === 0);
+
+  const dismissed = nextDialog(page, 'dismiss');
+  await stepper.getByRole('link', { name: 'Next Transaction' }).click();
+  expect(await dismissed).toBe('Discard unsaved changes?');
+  await expect(notes).toHaveValue('Typed during the morph');
+});
+
+test('a saved note on several lines is not an unsaved edit once changed back', async ({ page }) => {
+  const accountName = await importUbsAccount(page, 'Multiline');
+  await page.setViewportSize(NARROW);
+  const rows = await listAccount(page, accountName);
+  const classification = page.getByRole('form', { name: 'Classification' });
+  const notes = classification.getByLabel('Notes');
+
+  await openFullPage(page, rows.nth(0));
+  await notes.fill('First line\nSecond line');
+  await classification.getByRole('button', { name: 'Save classification' }).click();
+  await expect(classification.getByText('Saved.')).toBeVisible();
+  await page.reload();
+  await expect(notes).toHaveValue('First line\nSecond line');
+
+  // Submitted with CRLF line breaks, read back by the textarea with LF: still the saved note
+  await notes.fill('Something else');
+  await notes.fill('First line\nSecond line');
+  const quiet = recordDialogs(page);
+  await stepTo(page, 'Next', '2 of 14');
+  expect(quiet).toEqual([]);
+});
+
 test('j, k, "← Transactions" and the browser ask before discarding a changed Category or Split, until it is saved', async ({
   page,
 }) => {
