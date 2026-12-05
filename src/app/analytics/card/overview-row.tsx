@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useFormatter } from '@/components/formatter-provider';
 import { INSIGHT_TILE_CLASS } from '@/components/surface';
-import { plural } from '@/lib/reporting/drill-summary';
+import { leftOutForFx } from '@/lib/reporting/drill-summary';
 import type { TimeAxis } from '@/server/services/reporting/query';
 import {
   barLabel,
@@ -17,9 +17,9 @@ import { FigureLink } from './figure-link';
 type Money = (minor: number) => string;
 
 /** What a card's figures leave out for want of an FX rate, when anything: as a Card says. */
-function Unconverted({ count, of, className }: { count: number; of: string; className: string }) {
+function Unconverted({ count, className }: { count: number; className: string }) {
   if (count <= 0) return null;
-  return <p className={`text-sm ${className}`}>{plural(count, of)} left out: no FX rate yet.</p>;
+  return <p className={`text-sm ${className}`}>{leftOutForFx(count, 'Transaction')}</p>;
 }
 
 interface SpendingChartProps {
@@ -117,7 +117,7 @@ export function InsightCard({
         </FigureLink>
         {after}
       </p>
-      <Unconverted count={unconvertedCount} of="Transaction" className="mt-2 text-on-ramp/80" />
+      <Unconverted count={unconvertedCount} className="mt-2 text-on-ramp/80" />
       <SpendingChart months={flow.months} period={flow.period} money={money} />
       {flow.latestHref && (
         <Link

@@ -44,6 +44,8 @@ test("pinning Spending by Category reads it over its own Period, which it keeps 
   await expect(section.getByTestId('ring')).toBeVisible();
   await expect(picker).toHaveValue('');
   await expect(cardPeriodMark(page, name)).toHaveCount(0);
+  await expect(picker).toHaveAccessibleDescription(/^Follows the page's Period/);
+  await expect(page.getByTestId('pinned-count')).toHaveCount(0);
 
   // Pinned by keyboard: read over Since last year, its preset marked; the rest of the page
   // still reads Last 90 days.
@@ -54,6 +56,11 @@ test("pinning Spending by Category reads it over its own Period, which it keeps 
     .toEqual({ period: 'rolling-90-days', 'spending-by-category': 'this-year-and-last-1' });
   // The header's mark names the pinned Period.
   await expect(cardPeriodMark(page, name)).toHaveText(`Pinned to Since ${LAST_YEAR}`);
+  // What a pin means, said by the chip and, for the page, by the Period control.
+  await expect(picker).toHaveAccessibleDescription(/keeps its own Period when the page's changes/);
+  await expect(page.getByTestId('pinned-count')).toHaveText(
+    '1 Card keeps its own Period when this one changes.',
+  );
   await expect(section.getByRole('link', { name: furniturePart(group) })).toBeVisible();
   await expect(
     region(page, 'Key figures')
@@ -89,6 +96,7 @@ test("pinning Spending by Category reads it over its own Period, which it keeps 
   await picker.selectOption({ value: '' });
   await expect.poll(() => searchOf(page)).toEqual({ period: 'year-to-date' });
   await expect(cardPeriodMark(page, name)).toHaveCount(0);
+  await expect(page.getByTestId('pinned-count')).toHaveCount(0);
   await expect(section.getByRole('link', { name: furniturePart(group) })).toBeVisible();
 });
 

@@ -32,6 +32,13 @@ interface CardPeriodProps {
 /** The dropdown's option for following the page's Period: the `null` choice. */
 const SAME_AS_PAGE = '';
 
+/** What pinning means, by state: the chip's tooltip and its dropdown's description. */
+const CARD_PERIOD_HINT = {
+  pinned:
+    "Pinned: this Card keeps its own Period when the page's changes. Pick Same as page to follow it again.",
+  following: "Follows the page's Period. Pick a preset to pin this Card to its own.",
+} as const;
+
 /**
  * A pinnable Card's Period (GLOSSARY: Card Period, ADR-0018): one chip naming what the Card reads,
  * its preset in the accent when pinned (the mark) or "Same as page" when it follows, with the
@@ -55,6 +62,8 @@ export function CardPeriod({ name, section, page, pinned, today }: CardPeriodPro
     form?.requestSubmit();
   };
 
+  const state = choice ? 'pinned' : 'following';
+
   return (
     <Form
       action="/analytics"
@@ -63,7 +72,7 @@ export function CardPeriod({ name, section, page, pinned, today }: CardPeriodPro
       data-testid="card-period"
     >
       <HiddenFields params={pageWithoutThisPin} />
-      <div className={CARD_PERIOD_PICKER_CLASS[choice ? 'pinned' : 'following']}>
+      <div className={CARD_PERIOD_PICKER_CLASS[state]} title={CARD_PERIOD_HINT[state]}>
         {choice ? (
           <span className="truncate" data-testid="card-period-mark">
             <span className="sr-only">Pinned to </span>
@@ -78,8 +87,12 @@ export function CardPeriod({ name, section, page, pinned, today }: CardPeriodPro
         <label htmlFor={`${id}-period`} className="sr-only">
           Period for {name}
         </label>
+        <span id={`${id}-hint`} className="sr-only">
+          {CARD_PERIOD_HINT[state]}
+        </span>
         <select
           id={`${id}-period`}
+          aria-describedby={`${id}-hint`}
           name={choice === null ? undefined : section}
           value={choice ?? SAME_AS_PAGE}
           onChange={onChange}

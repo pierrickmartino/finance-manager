@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { ReportQuery } from '@/server/services/reporting/query';
-import { changeWorking, drillFilterLine, drillHeadline, type DrillNumber } from './drill-summary';
+import {
+  changeWorking,
+  drillFilterLine,
+  drillHeadline,
+  leftOutForFx,
+  type DrillNumber,
+} from './drill-summary';
 import type { FilterChoices } from './query-filters';
 import { DEFAULT_REPORT_QUERY } from './report-params';
 
@@ -190,6 +196,20 @@ describe('drillFilterLine', () => {
   it('names a filter value it no longer knows as unknown', () => {
     expect(drillFilterLine(query({ filters: { payeeIds: ['gone'] } }), CHOICES, 'Q1 2025')[1]).toBe(
       'Payees: Unknown',
+    );
+  });
+});
+
+describe('leftOutForFx', () => {
+  it('says what a figure leaves out and why: no FX rate yet to bring it into CHF', () => {
+    expect(leftOutForFx(3, 'Transaction')).toBe(
+      '3 Transactions left out: no FX rate yet to convert them to CHF.',
+    );
+  });
+
+  it('speaks of one in the singular', () => {
+    expect(leftOutForFx(1, 'Account')).toBe(
+      '1 Account left out: no FX rate yet to convert it to CHF.',
     );
   });
 });

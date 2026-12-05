@@ -57,10 +57,23 @@ export function PeriodControl({
         <p className="text-xs text-muted tabular-nums" aria-live="polite">
           {dates}
         </p>
+        <PinnedCount cardPeriods={cardPeriods} />
       </div>
       <PeriodSegments action={action} label="Period" preset={preset} today={today} href={href}>
         <HiddenFields params={cardPeriodsToParams(cardPeriods)} />
       </PeriodSegments>
     </header>
+  );
+}
+
+/** How many Cards keep their own Period (GLOSSARY: Card Period) when this one changes, if any. */
+function PinnedCount({ cardPeriods }: { cardPeriods: CardPeriods }) {
+  const count = Object.keys(cardPeriods).length;
+  if (count === 0) return null;
+  return (
+    <p className="text-xs text-muted" data-testid="pinned-count">
+      {count === 1 ? '1 Card keeps its' : `${count} Cards keep their`} own Period when this one
+      changes.
+    </p>
   );
 }

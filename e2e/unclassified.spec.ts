@@ -63,7 +63,9 @@ test('classifies a whole group and selected Transactions from the Unclassified v
   await page.goto('/unclassified');
   const progress = page.getByRole('region', { name: 'Classification progress' });
   await expect(progress).toContainText(/\d+\.\d% of Transactions Unclassified/);
-  await expect(progress).toContainText('Target: 2.0% or less.');
+  await expect(progress).toContainText(
+    "Target: 2.0% or less, so Analytics' Category figures account for nearly every Transaction.",
+  );
 
   // Open the group (the deep link the group's row points to), select all of it, set a Category
   await page.goto(`/unclassified?group=${encodeURIComponent(`cafe rose ${suffix}`)}`);

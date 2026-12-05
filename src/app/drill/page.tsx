@@ -7,7 +7,7 @@ import {
   changeWorking,
   drillFilterLine,
   drillHeadline,
-  plural,
+  leftOutForFx,
 } from '@/lib/reporting/drill-summary';
 import { cellFromParams, queryFromParams, type UrlParams } from '@/lib/reporting/report-params';
 import { getServiceContext } from '@/server/app-context';
@@ -199,7 +199,7 @@ function DrillBody({ page, report, drill, cell, fmt }: DrillBodyProps) {
 function UnconvertedNotice({ count, href }: { count: number; href: string }) {
   return (
     <p role="alert" className={`${WARNING_NOTICE_CLASS} text-sm`}>
-      {plural(count, 'Transaction')} left out: no FX rate yet.{' '}
+      {leftOutForFx(count, 'Transaction')}{' '}
       <Link href={href} className="underline">
         See {count === 1 ? 'it' : 'them'} in Transactions
       </Link>
