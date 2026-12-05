@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
 import { seedTransactions } from '@test/support/transactions';
+import { seedEurRates } from '@test/support/fx';
 import { createBank } from '../banks';
 import { createCategory, createCategoryGroup } from '../categories';
 import { commitImport, previewImport } from '../imports';
@@ -317,5 +318,70 @@ describe('readLedger', () => {
     expect(endOfDay('2025-10-24')?.balanceAfterMinor).toBe(1_332_065);
     expect(ledger.rows.at(-1)?.balanceAfterMinor).toBe(1_290_305);
     expect(ledger.closing.balanceMinor).toBe(1_290_305);
+  });
+});
+
+describe('readLedger in CHF', () => {
+  async function eurAccount(): Promise<Account> {
+    const bank = await createBank(t.ctx, { name: 'Bank EUR' });
+    return createAccount(t.ctx, {
+      bankId: bank.id,
+      name: 'Euro current',
+      currency: 'EUR',
+      iban: null,
+      kind: 'current',
+      importFormat: null,
+      openingBalanceMinor: 100_000,
+      openingDate: '2025-01-01',
+    });
+  }
+
+  it("gives a non-CHF Account's opening and closing balances in CHF, with the rate used", async () => {
+    const eur = await eurAccount();
+    await createManualTransaction(t.ctx, {
+      accountId: eur.id,
+      bookingDate: '2025-10-10',
+      amountMinor: 100_000,
+      description: 'SALARY',
+    });
+    // No rate on the opening balance's date (1 October): the most recent earlier one counts.
+    await seedEurRates(t.ctx, [
+      ['2025-09-30', '0.93'],
+      ['2025-10-31', '0.94'],
+    ]);
+
+    const ledger = await lastThirtyDays(eur.id);
+
+    expect(ledger.opening.balanceMinor).toBe(100_000);
+    expect(ledger.closing.balanceMinor).toBe(200_000);
+    expect(ledger.chf).toEqual({
+      opening: {
+        amountMinor: 93_000,
+        rate: { currency: 'EUR', date: '2025-10-01', rateDate: '2025-09-30', rateToChf: '0.93' },
+      },
+      closing: {
+        amountMinor: 188_000,
+        rate: { currency: 'EUR', date: '2025-10-31', rateDate: '2025-10-31', rateToChf: '0.94' },
+      },
+    });
+  });
+
+  it('gives no CHF value, never zero, where no FX rate exists on or before the date', async () => {
+    const eur = await eurAccount();
+    await seedEurRates(t.ctx, [['2025-10-15', '0.94']]);
+
+    const ledger = await lastThirtyDays(eur.id);
+
+    expect(ledger.chf?.opening).toBeNull();
+    expect(ledger.chf?.closing).toMatchObject({ amountMinor: 94_000 });
+  });
+
+  it('gives no CHF duplicate for a CHF Account', async () => {
+    const current = await account();
+    await seedEurRates(t.ctx, [['2025-10-15', '0.94']]);
+
+    const ledger = await lastThirtyDays(current.id);
+
+    expect(ledger.chf).toBeNull();
   });
 });
