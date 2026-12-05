@@ -392,6 +392,45 @@ describe('readLedger', () => {
       expect(ledger.opening.balanceMinor).toBe(25_000);
       expect(ledger.closing.balanceMinor).toBe(25_000);
     });
+
+    it('opens a snapshot-only Ledger on All time from its first Balance snapshot', async () => {
+      const loan = await account('Loan', {
+        openingBalanceMinor: -500_000,
+        openingDate: '2025-01-01',
+      });
+      const oct10 = await recordBalanceSnapshot(t.ctx, {
+        accountId: loan.id,
+        date: '2025-10-10',
+        balanceMinor: -390_000,
+      });
+
+      const ledger = await readLedger(t.ctx, { accountId: loan.id, today: TODAY });
+
+      expect(ledger.mode).toBe('snapshots');
+      expect(ledger.preset).toBe('all-time');
+      expect(ledger.presets).not.toContain('rolling-30-days');
+      expect(ledger.period).toEqual({ from: '2025-10-10', to: TODAY });
+      expect(ledger.rows).toEqual([
+        {
+          kind: 'snapshot',
+          id: oct10.id,
+          date: '2025-10-10',
+          amountMinor: 110_000,
+          balanceAfterMinor: -390_000,
+        },
+      ]);
+    });
+
+    it('offers an empty Ledger All time alone', async () => {
+      const fresh = await account('Fresh');
+
+      const ledger = await readLedger(t.ctx, { accountId: fresh.id, today: TODAY });
+
+      expect(ledger.mode).toBe('empty');
+      expect(ledger.preset).toBe('all-time');
+      expect(ledger.presets).toEqual(['all-time']);
+      expect(ledger.rows).toEqual([]);
+    });
   });
 
   it('shows equal opening and closing balances over a quiet Period', async () => {
