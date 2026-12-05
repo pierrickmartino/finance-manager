@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useFormatter } from '@/components/formatter-provider';
-import { INSIGHT_TILE_CLASS } from '@/components/surface';
+import { INSIGHT_TILE_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import { leftOutForFx } from '@/lib/reporting/drill-summary';
 import type { TimeAxis } from '@/server/services/reporting/query';
 import {
@@ -104,7 +104,7 @@ export function InsightCard({
   const [before, change, after] = insight.detail;
   return (
     <section aria-labelledby="overview-insight" className={`${INSIGHT_TILE_CLASS} flex flex-col`}>
-      <h2 id="overview-insight" className="font-display text-lg leading-snug tracking-tight">
+      <h2 id="overview-insight" className={SECTION_TITLE_CLASS}>
         {insight.headline}
       </h2>
       <p className="mt-3 max-w-sm text-on-ramp/80">

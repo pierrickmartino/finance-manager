@@ -3,7 +3,7 @@ import { PRIMARY_BUTTON_CLASS } from './surface';
 
 /** A text input's look: solid `surface` in a control border. */
 export const INPUT_CLASS =
-  'rounded-md border border-rule-strong bg-surface px-3 py-1.5 text-sm placeholder:text-faint';
+  'rounded-md border border-rule-strong bg-surface px-3 py-1.5 text-sm placeholder:text-muted';
 
 /** A `<label>` that wraps its control: the label's words, then the field below them. */
 export const FIELD_LABEL_CLASS = 'flex flex-col gap-1 text-sm font-medium';

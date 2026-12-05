@@ -44,7 +44,7 @@ export function GroupDetail({
         <div className="flex flex-wrap items-center gap-3">
           <h2 className={SECTION_TITLE_CLASS}>{group.name}</h2>
           <TypeBadge type={group.type} />
-          <span className="text-sm text-faint">
+          <span className="text-sm text-muted">
             {total} Transaction{total === 1 ? '' : 's'}
           </span>
         </div>
@@ -127,7 +127,7 @@ export function GroupDetail({
         ))}
       </ul>
       {group.categories.length === 0 && (
-        <p className="px-4 py-6 text-center text-sm text-faint">
+        <p className="px-4 py-6 text-center text-sm text-muted">
           No Categories yet. An empty group can be deleted from Edit group.
         </p>
       )}

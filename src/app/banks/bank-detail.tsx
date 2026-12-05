@@ -1,7 +1,12 @@
 import Link from 'next/link';
 import { Logo } from '@/components/logo';
 import { logoUrl } from '@/lib/website';
-import { CARD_CLASS, HEADLINE_AMOUNT_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
+import {
+  CARD_CLASS,
+  GROUP_LABEL_CLASS,
+  HEADLINE_AMOUNT_CLASS,
+  SECTION_TITLE_CLASS,
+} from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import type { AccountBalance } from '@/server/services/accounts/balances';
 import { ACCOUNT_KIND_LABELS } from '@/server/services/accounts/input';
@@ -66,17 +71,17 @@ function AccountTable({ accounts, fmt }: { accounts: AccountBalance[]; fmt: Form
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
-        <thead className="text-left text-xs tracking-wide text-muted uppercase">
+        <thead className={`text-left ${GROUP_LABEL_CLASS}`}>
           <tr>
-            <th className="py-1 pr-4 font-semibold">Account</th>
-            <th className="py-1 pr-4 font-semibold">Kind</th>
-            <th className="py-1 pr-4 font-semibold">IBAN</th>
-            <th className="py-1 text-right font-semibold">Balance</th>
+            <th className="py-1 pr-4 font-medium">Account</th>
+            <th className="py-1 pr-4 font-medium">Kind</th>
+            <th className="py-1 pr-4 font-medium">IBAN</th>
+            <th className="py-1 text-right font-medium">Balance</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-rule">
           {accounts.map(({ account, balanceMinor }) => (
-            <tr key={account.id} className={account.archivedAt ? 'text-faint' : ''}>
+            <tr key={account.id} className={account.archivedAt ? 'text-muted' : ''}>
               <td className="py-2 pr-4">
                 <Link href={accountsHref({ account: account.id })} className="underline">
                   {account.name}

@@ -3,7 +3,12 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { INPUT_CLASS } from '@/components/named-list';
-import { CARD_CLASS, GHOST_BUTTON_CLASS } from '@/components/surface';
+import {
+  CARD_CLASS,
+  GHOST_BUTTON_CLASS,
+  SEGMENTED_CONTROL_CLASS,
+  SEGMENT_CLASS,
+} from '@/components/surface';
 import type { RuleOrder } from './use-rule-order';
 import { ruleHref, type RuleGroup, type RuleGroupBy } from './view';
 
@@ -151,7 +156,7 @@ export function RuleList({ groups, groupBy, total, selectedId, query, drag }: Ru
         })}
       </div>
       {groups.length === 0 ? (
-        <p className="px-2 text-sm text-faint">
+        <p className="px-2 text-sm text-muted">
           {total === 0 ? 'No Rules yet.' : `No Rule matches "${query}".`}
         </p>
       ) : (
@@ -176,20 +181,14 @@ function GroupByToggle({
   return (
     <div className="flex items-center justify-between gap-2 px-1 text-xs text-muted">
       <span id="rules-group-by">Group by</span>
-      <div
-        role="group"
-        aria-labelledby="rules-group-by"
-        className="flex rounded-lg bg-sunken p-0.5"
-      >
+      <div role="group" aria-labelledby="rules-group-by" className={SEGMENTED_CONTROL_CLASS}>
         {(Object.keys(GROUP_BY_LABELS) as RuleGroupBy[]).map((by) => (
           <Link
             key={by}
             href={ruleHref(selectedId, query, by)}
             scroll={false}
             aria-current={by === groupBy ? 'true' : undefined}
-            className={`rounded-md px-3 py-1 font-medium ${
-              by === groupBy ? 'bg-surface text-ink shadow-sm' : 'hover:text-ink'
-            }`}
+            className={SEGMENT_CLASS[by === groupBy ? 'on' : 'off']}
           >
             {GROUP_BY_LABELS[by].option}
           </Link>

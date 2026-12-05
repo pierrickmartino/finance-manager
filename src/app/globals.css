@@ -21,7 +21,7 @@
   --color-sunken: oklch(0.24 0.018 250); /* hover, selected rows, tracks, quiet fills */
   --color-rule: oklch(0.29 0.018 250); /* borders and dividers */
   --color-rule-strong: oklch(0.39 0.022 250); /* control borders */
-  --color-faint: oklch(0.5 0.02 250); /* placeholders, disabled, decorative marks (not body text) */
+  --color-faint: oklch(0.5 0.02 250); /* disabled controls and decorative marks (never words) */
   --color-muted: oklch(
     0.72 0.02 250
   ); /* secondary text: labels, hints, metadata (AA on paper, surface, sunken) */

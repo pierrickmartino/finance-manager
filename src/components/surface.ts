@@ -10,6 +10,13 @@
 export const PAGE_TITLE_CLASS = 'font-display text-2xl leading-tight tracking-tight text-pretty';
 /** A section within a page (h2), and the title of a detail panel: the display face, one step down. */
 export const SECTION_TITLE_CLASS = 'font-display text-lg leading-snug tracking-tight';
+/**
+ * A label heading a group inside a list, pane or table: the sidebar's groups, a Bank in the
+ * Accounts list, a Category type, a Payee initial, a detail pane's "Recent Transactions", a
+ * table's column heads. Small and `muted`, in sentence case: never letter-spaced capitals,
+ * never `faint` (too light for words).
+ */
+export const GROUP_LABEL_CLASS = 'text-xs font-medium text-muted';
 /** A number that is the point of its page (a balance, a total), in the display face. */
 export const HEADLINE_AMOUNT_CLASS = 'font-display text-3xl tracking-tight tabular-nums';
 /**

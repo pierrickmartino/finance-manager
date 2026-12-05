@@ -344,7 +344,7 @@ test('an Account failing the Completeness check has its line, linking to the Acc
       .getByRole('link', { name: new RegExp(`^${name} has no Import yet`) })
       .click();
 
-    await expect(page).toHaveURL(new RegExp(`/accounts/${accountId}$`));
+    await expect(page).toHaveURL(new RegExp(`/accounts/${accountId}\\?tab=manage$`));
   } finally {
     // Archived, it is no longer checked: later specs never see it.
     await withServices((ctx) => archiveAccount(ctx, accountId));

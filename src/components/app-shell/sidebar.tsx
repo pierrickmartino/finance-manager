@@ -7,12 +7,13 @@ import { logoutAction } from '@/app/login/actions';
 import { SIDEBAR_ICON_BUTTON_CLASS } from './bar-styles';
 import { Icon } from './icon';
 import { FOOTER_LINKS, NAV_GROUPS, isActive, type NavLink } from './navigation';
+import { GROUP_LABEL_CLASS } from '@/components/surface';
 
 const LINK_BASE = 'flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm transition-colors';
 const LINK_ACTIVE = 'bg-accent-tint font-medium text-accent-ink';
 const LINK_IDLE = 'text-ink-soft hover:bg-sunken hover:text-ink';
 const ICON = 'h-4 w-4 shrink-0';
-const GROUP_LABEL = 'px-3 pb-1 text-xs font-medium text-muted';
+const GROUP_LABEL = `px-3 pb-1 ${GROUP_LABEL_CLASS}`;
 
 /**
  * The brand's mark: an ink tile with an F over a rule, both in the page's colour. Monochrome: the

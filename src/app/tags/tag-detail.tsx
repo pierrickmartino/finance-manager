@@ -7,6 +7,8 @@ import {
   CARD_CLASS,
   DANGER_BUTTON_CLASS,
   GHOST_BUTTON_CLASS,
+  GROUP_LABEL_CLASS,
+  SECTION_TITLE_CLASS,
 } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { transactionCountLabel } from '@/lib/text';
@@ -25,8 +27,6 @@ interface TagDetailProps {
   fmt: Formatter;
 }
 
-const SECTION_HEADING = 'text-xs font-semibold tracking-wide text-faint uppercase';
-
 /** The detail pane: one Tag's header and edits, its totals, Categories and latest Transactions. */
 export function TagDetail({ tag, tags, activity, recent, fmt }: TagDetailProps) {
   const { id, name, transactionCount } = tag;
@@ -36,12 +36,12 @@ export function TagDetail({ tag, tags, activity, recent, fmt }: TagDetailProps) 
     <section aria-label={`Tag ${name}`} className={`${CARD_CLASS} flex min-w-0 flex-col`}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule p-4">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
-          <h2 className="truncate font-display text-lg tracking-tight">{name}</h2>
-          <Link href={transactionsHref} className="text-sm text-faint hover:underline">
+          <h2 className={`${SECTION_TITLE_CLASS} truncate`}>{name}</h2>
+          <Link href={transactionsHref} className="text-sm text-muted hover:underline">
             {transactionCountLabel(transactionCount)}
           </Link>
           {firstDate && lastDate && (
-            <span className="text-sm text-faint tabular-nums">
+            <span className="text-sm text-muted tabular-nums">
               {firstDate === lastDate
                 ? fmt.date(firstDate)
                 : `${fmt.date(firstDate)} – ${fmt.date(lastDate)}`}
@@ -56,7 +56,7 @@ export function TagDetail({ tag, tags, activity, recent, fmt }: TagDetailProps) 
 
       {activity.topCategories.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 border-b border-rule px-4 py-3">
-          <h3 className={SECTION_HEADING}>Mostly</h3>
+          <h3 className={GROUP_LABEL_CLASS}>Mostly</h3>
           <ul aria-label={`Top Categories of ${name}`} className="flex flex-wrap gap-2">
             {activity.topCategories.map((category) => (
               <li key={category.name} className="rounded-md bg-sunken px-2 py-0.5 text-xs">
@@ -67,9 +67,9 @@ export function TagDetail({ tag, tags, activity, recent, fmt }: TagDetailProps) 
         </div>
       )}
 
-      <h3 className={`${SECTION_HEADING} px-4 pt-3`}>Recent Transactions</h3>
+      <h3 className={`${GROUP_LABEL_CLASS} px-4 pt-3`}>Recent Transactions</h3>
       {recent.length === 0 ? (
-        <p className="px-4 py-6 text-center text-sm text-faint">
+        <p className="px-4 py-6 text-center text-sm text-muted">
           No Transactions carry this Tag yet. Add it from a Transaction or with a Rule.
         </p>
       ) : (
@@ -98,7 +98,7 @@ function Totals({ activity, fmt }: { activity: TagActivity; fmt: Formatter }) {
     <dl className="flex flex-wrap gap-x-10 gap-y-4 border-b border-rule p-4">
       {activity.totals.map(({ currency, outMinor, inMinor }) => (
         <div key={currency} className="flex flex-col gap-1">
-          <dt className={SECTION_HEADING}>Net {currency}</dt>
+          <dt className={GROUP_LABEL_CLASS}>Net {currency}</dt>
           <dd className="font-display text-2xl tracking-tight tabular-nums">
             {fmt.amount(outMinor + inMinor, { currency })}
           </dd>
@@ -123,7 +123,7 @@ function RecentRow({ transaction, fmt }: { transaction: TransactionListItem; fmt
         className="min-w-0 flex-1 truncate hover:underline"
       >
         {transaction.rawDescription || '(no description)'}
-        <span className="block truncate text-xs text-faint">
+        <span className="block truncate text-xs text-muted">
           {transaction.accountName} · {classification}
         </span>
       </Link>

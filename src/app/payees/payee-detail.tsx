@@ -8,6 +8,8 @@ import {
   CARD_CLASS,
   DANGER_BUTTON_CLASS,
   GHOST_BUTTON_CLASS,
+  GROUP_LABEL_CLASS,
+  SECTION_TITLE_CLASS,
 } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { logoUrl } from '@/lib/website';
@@ -59,7 +61,7 @@ export function PayeeDetail({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule p-4">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <Logo name={name} logoUrl={logoUrl(website)} />
-          <h2 className="truncate font-display text-lg tracking-tight">{name}</h2>
+          <h2 className={`${SECTION_TITLE_CLASS} truncate`}>{name}</h2>
           {transactionCount === 0 && <span className={BADGE_CLASS.warning}>Unused</span>}
         </div>
         <PayeeMenu payee={payee} payees={payees} location={location} />
@@ -72,14 +74,11 @@ export function PayeeDetail({
         </div>
       )}
 
-      <h3
-        data-pane-part="recent"
-        className="px-4 pt-3 text-xs font-semibold tracking-wide text-faint uppercase"
-      >
+      <h3 data-pane-part="recent" className={`px-4 pt-3 ${GROUP_LABEL_CLASS}`}>
         Recent Transactions
       </h3>
       {recent.length === 0 ? (
-        <p className="px-4 py-6 text-center text-sm text-faint">
+        <p className="px-4 py-6 text-center text-sm text-muted">
           No Transactions. An unused Payee can be deleted from Edit Payee.
         </p>
       ) : (
@@ -141,7 +140,7 @@ function RecentRow({ transaction, fmt }: { transaction: TransactionListItem; fmt
         className="min-w-0 flex-1 truncate hover:underline"
       >
         {transaction.rawDescription || '(no description)'}
-        <span className="block truncate text-xs text-faint">
+        <span className="block truncate text-xs text-muted">
           {transaction.accountName} · {classification}
         </span>
       </Link>

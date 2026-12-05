@@ -3,7 +3,12 @@ import { ActionForm } from '@/components/action-form';
 import { Logo } from '@/components/logo';
 import { Menu } from '@/components/menu';
 import { INPUT_CLASS } from '@/components/named-list';
-import { CARD_CLASS, GHOST_BUTTON_CLASS, PRIMARY_BUTTON_CLASS } from '@/components/surface';
+import {
+  CARD_CLASS,
+  GHOST_BUTTON_CLASS,
+  GROUP_LABEL_CLASS,
+  PRIMARY_BUTTON_CLASS,
+} from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { logoUrl } from '@/lib/website';
 import type { Payee, PayeeTotal } from '@/server/services/payees';
@@ -64,9 +69,7 @@ export function PayeeList({ payees, totals, location, fmt }: PayeeListProps) {
       <div className="flex max-h-[65vh] flex-col gap-3 overflow-y-auto">
         {sectionsOf(payees, location.sort).map(({ initial, payees: ofInitial }) => (
           <div key={initial ?? location.sort} className="flex flex-col gap-0.5">
-            {initial && (
-              <h2 className="px-2 text-xs font-semibold tracking-wide text-faint">{initial}</h2>
-            )}
+            {initial && <h2 className={`px-2 ${GROUP_LABEL_CLASS}`}>{initial}</h2>}
             <ul className="flex flex-col gap-2">
               {ofInitial.map((payee) => (
                 <li key={payee.id}>
@@ -82,7 +85,7 @@ export function PayeeList({ payees, totals, location, fmt }: PayeeListProps) {
           </div>
         ))}
         {payees.length === 0 && (
-          <p className="px-2 text-sm text-faint">
+          <p className="px-2 text-sm text-muted">
             {location.query ? `No Payee matches "${location.query}".` : 'No Payees yet.'}
           </p>
         )}
