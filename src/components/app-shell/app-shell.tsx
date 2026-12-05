@@ -60,7 +60,7 @@ interface AppShellProps {
 
 /**
  * The page layout, full width and dense: from `lg` a sidebar on the left holds every page in its
- * group, with the quick actions, the bell, History, Settings and sign out at its foot, and
+ * group, with the bell, History, Settings and sign out at its foot, and
  * collapses to icons; the page's content takes the rest. Below `lg` a slim bar carries the menu
  * button, the brand and the bell, and the drawer holds the sidebar's content.
  *

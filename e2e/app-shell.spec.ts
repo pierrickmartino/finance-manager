@@ -76,23 +76,18 @@ test('the sidebar collapses to icons, each page still named, and expands again',
 
   await sidebar.getByRole('link', { name: 'Payees' }).click();
   await expect(page).toHaveURL(/\/payees$/);
-  await sidebar.getByRole('link', { name: 'Review unclassified' }).click();
-  await expect(page).toHaveURL(/\/unclassified$/);
-
   await sidebar.getByRole('button', { name: 'Expand sidebar' }).click();
   await expect(sidebar.getByText('Payees')).toBeVisible();
 });
 
-test("the sidebar's actions lead to the Accounts to import into and the unclassified inbox", async ({
-  page,
-}) => {
+test("the sidebar's foot holds icons only, no quick-action buttons", async ({ page }) => {
   await page.goto('/categories');
+  const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
 
-  await page.getByRole('link', { name: 'Review unclassified' }).click();
+  await expect(sidebar.getByRole('link', { name: 'Review unclassified' })).toHaveCount(0);
+  await expect(sidebar.getByRole('link', { name: 'Import statement' })).toHaveCount(0);
+  await sidebar.getByRole('link', { name: 'Unclassified', exact: true }).click();
   await expect(page).toHaveURL(/\/unclassified$/);
-
-  await page.getByRole('link', { name: 'Import statement' }).click();
-  await expect(page).toHaveURL(/\/accounts$/);
 });
 
 test("the bell's popover opens from the sidebar's foot within the window", async ({ page }) => {
