@@ -14,7 +14,8 @@ import type {
 import type { ChfValue } from '@/server/services/fx';
 import { ChfLine } from './ledger-chf';
 import { LedgerCheckRow } from './ledger-check-row';
-import { classificationClass, classificationText, showsMoneyInOut } from './ledger-display';
+import { classificationKindClass } from '../../transactions/transaction-display';
+import { classificationText, monthNote, showsMoneyInOut } from './ledger-display';
 import { LedgerSummary } from './ledger-summary';
 
 const CELL = 'px-3 py-2 align-top';
@@ -157,7 +158,8 @@ function TransactionCell({ row, ledger }: { row: LedgerTransactionRow; ledger: L
         {row.name || '(no description)'}
       </Link>
       <div className="truncate text-xs text-muted">
-        <span className={classificationClass(row.classification)}>
+        {/* Coloured as in the Transactions list: Transfer and Unclassified stand out. */}
+        <span className={classificationKindClass(row.classification.kind)}>
           {classificationText(row.classification)}
         </span>
       </div>
@@ -175,14 +177,17 @@ interface MonthRowProps {
 
 /**
  * A calendar month's heading: its money in, money out and closing balance, counting only the
- * month's days within the Period (the first and last months may be partial). A snapshot-only
- * Ledger's month shows its closing balance alone.
+ * month's days within the Period. A partial first or last month is set apart beside its name,
+ * in `muted` ("from 12 Sep", "to date"). A snapshot-only Ledger's month shows its closing balance
+ * alone.
  */
 function MonthRow({ month, showsMoney, fmt, amount }: MonthRowProps) {
+  const note = monthNote(month);
   return (
     <tr className="bg-sunken font-semibold">
       <th scope="rowgroup" colSpan={2} className={`${CELL} text-left`}>
         {fmt.period(month.key)}
+        {note && <span className="font-normal text-muted"> · {note}</span>}
       </th>
       <td className={`${AMOUNT_CELL} text-positive`}>
         {showsMoney ? amount(month.moneyInMinor) : ''}

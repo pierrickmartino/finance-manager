@@ -417,7 +417,7 @@ export function periodCaption(period: Period, dates: DateSpan): string {
 }
 
 /** A day in words: "25 Aug", with its year when asked. */
-function dayInWords(iso: string, withYear: boolean): string {
+export function dayInWords(iso: string, withYear = false): string {
   const { year, month, day } = dateParts(iso);
   const words = `${day} ${MONTH_NAMES[month - 1]}`;
   return withYear ? `${words} ${year}` : words;
