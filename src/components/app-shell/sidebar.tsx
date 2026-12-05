@@ -15,12 +15,15 @@ const LINK_IDLE = 'text-ink-soft hover:bg-sunken hover:text-ink';
 const ICON = 'h-4 w-4 shrink-0';
 const GROUP_LABEL = 'px-3 pb-1 text-xs font-medium text-muted';
 
-/** The brand's mark: an ink tile with an F over an accent underline. */
+/**
+ * The brand's mark: an ink tile with an F over a rule, both in the page's colour. Monochrome: the
+ * accent marks selection, focus and a chart's point, never decoration (ADR-0028).
+ */
 function BrandMark() {
   return (
     <span
       aria-hidden="true"
-      className="relative grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-ink pb-0.5 font-display text-lg text-paper shadow-sm after:absolute after:right-2 after:bottom-1.5 after:left-2 after:h-0.5 after:rounded-full after:bg-accent"
+      className="relative grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-ink pb-0.5 font-display text-lg text-paper shadow-sm after:absolute after:right-2 after:bottom-1.5 after:left-2 after:h-0.5 after:rounded-full after:bg-paper"
     >
       F
     </span>

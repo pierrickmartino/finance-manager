@@ -107,7 +107,7 @@ describe('heatLevel', () => {
     expect(heatLevel(1)).toBe(HEAT_LEVELS.length - 1);
   });
 
-  it('puts navy text only on the brightest level, light text on the rest', () => {
+  it('puts dark text only on the brightest level, light text on the rest', () => {
     expect(HEAT_LEVELS.map((level) => level.text)).toEqual([
       'ink',
       'ink',

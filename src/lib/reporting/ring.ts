@@ -2,7 +2,7 @@ import { toDonutSlices, type ChartSource, type DonutOptions, type DonutSlice } f
 
 /**
  * The ring a Donut Card draws (ADR-0009): its parts as slices, largest first and
- * clockwise from the top, each a step of the ramp, `ramp-1` first (sky blue through violet);
+ * clockwise from the top, each a step of the ramp, `ramp-1` first (light through deep);
  * "Other" comes after them in a neutral grey, and what is still Unclassified, when the ring sets
  * it apart, last of all in the warning colour. Sized by magnitude, labelled with the signed value.
  */

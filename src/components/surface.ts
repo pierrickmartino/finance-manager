@@ -51,7 +51,7 @@ export const INFO_NOTICE_CLASS =
   'rounded-lg border border-rule bg-sunken px-3 py-2 text-sm text-ink-soft';
 /**
  * A floating toolbar over the page's bottom edge while something is selected (the Transactions
- * list's Bulk edit dock): ringed in cyan above a deep shadow, so it reads as a tool above the
+ * list's Bulk edit dock): ringed in the accent above a deep shadow, so it reads as a tool above the
  * page, not part of it.
  */
 export const DOCK_CLASS =
@@ -64,7 +64,7 @@ export const DOCK_BUTTON_CLASS =
   'flex items-center gap-2 rounded-md px-3 py-1.5 font-medium hover:bg-ink/10 aria-expanded:bg-ink/15 disabled:opacity-50';
 /**
  * A side drawer over the page (the Transaction drawer, ADR-0024): a modal `<dialog>` the full
- * height of the screen at its right, the whole width on a phone. Opaque paper edged in cyan,
+ * height of the screen at its right, the whole width on a phone. Opaque paper edged in the accent,
  * the page dimmed behind it; it slides in as it opens (`drawer-enter`, in `globals.css`).
  */
 export const DRAWER_CLASS =
@@ -80,7 +80,7 @@ export const TILE_CLASS = `rounded-3xl ${SURFACE_CLASS} p-5`;
  */
 export const CARD_TILE_CLASS = `${TILE_CLASS} @container`;
 /**
- * The insight tile (Analytics' spending insight): TILE_CLASS in the ramp's deep violet
+ * The insight tile (Analytics' spending insight): TILE_CLASS in a deep step of the ramp
  * (`insight`, opaque) instead of `surface`, under white `on-ramp` text.
  */
 export const INSIGHT_TILE_CLASS = 'rounded-3xl border border-rule bg-insight p-6 text-on-ramp';
@@ -129,7 +129,7 @@ export const CHOICE_PILL_CLASS = {
 /**
  * A segmented control: a few exclusive choices side by side in one thin `rule` frame (the Period
  * control's presets). `SEGMENT_CLASS` is one segment, by state: `on` (the chosen one,
- * `aria-current`) a solid ink segment under navy text, as a selected list item; `off` quiet until
+ * `aria-current`) a solid ink segment under dark `on-ink` text, as a selected list item; `off` quiet until
  * hovered. A segment that lays a native dropdown invisibly over itself shows its focus ring.
  */
 export const SEGMENTED_CONTROL_CLASS =
@@ -164,7 +164,7 @@ export const TITLE_ROW_CLASS = 'flex flex-wrap items-center justify-between gap-
 
 // Buttons --------------------------------------------------------------------------------------
 
-/** The page's main action, one per view where possible: a near-white ink fill under navy text. */
+/** The page's main action, one per view where possible: a near-white ink fill under dark `paper` text. */
 export const PRIMARY_BUTTON_CLASS =
   'rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-paper hover:bg-ink-hover disabled:opacity-50';
 /** Any other action; also links styled as buttons. */

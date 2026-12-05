@@ -14,6 +14,7 @@ import {
   AA_TEXT,
   composite,
   contrastRatio,
+  isInSrgbGamut,
   mixSrgb,
   parseColor,
   relativeLuminance,
@@ -27,18 +28,26 @@ import { type Deficiency, deltaE, simulate } from './vision';
 
 const css = readFileSync(path.join(import.meta.dirname, '../../app/globals.css'), 'utf8');
 
-/** A token's colour: its hex value, or the token it names (`var(--color-paper)`), resolved. */
+/**
+ * A token's colour: its `oklch()` or hex value, or the token it names (`var(--color-paper)`),
+ * resolved.
+ */
 function token(name: string): string {
   const match = new RegExp(`--color-${name}:\\s*([^;]+);`).exec(css);
   if (!match?.[1]) throw new Error(`No --color-${name} in globals.css`);
   const value = match[1].trim();
-  if (/^#[0-9a-fA-F]{3,6}$/.test(value)) return value;
+  if (/^#[0-9a-fA-F]{3,6}$/.test(value) || OKLCH_VALUE.test(value)) return value;
   const reference = /^var\(--color-([\w-]+)\)$/.exec(value);
   if (reference?.[1]) return token(reference[1]);
   const mix = MIX.exec(value);
   if (mix) return mixed(mix);
-  throw new Error(`--color-${name} is neither a hex value, a token nor a flat mix: ${value}`);
+  throw new Error(`--color-${name} is neither a colour, a token nor a flat mix: ${value}`);
 }
+
+const OKLCH_VALUE = /^oklch\([^)]*\)$/;
+
+/** Every `--color-*` token the stylesheet declares, by name. */
+const TOKEN_NAMES = [...css.matchAll(/--color-([\w-]+):/g)].map(([, name]) => name!);
 
 /** `color-mix(in srgb, var(--color-a) N%, var(--color-b))`: a flat mix of two tokens. */
 const MIX = /^color-mix\(in srgb, var\(--color-([\w-]+)\) (\d+)%, var\(--color-([\w-]+)\)\)$/;
@@ -56,6 +65,14 @@ function expectPair(text: string, background: string, minimum = AA_TEXT) {
   const ratio = contrastRatio(token(text), token(background));
   expect(ratio, `${text} on ${background}: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(minimum);
 }
+
+describe('the tokens are written to render as themselves', () => {
+  // Out of gamut, a browser maps the colour to one sRGB can show, which is not the one checked
+  // here: every OKLCH value must already be inside it.
+  for (const name of TOKEN_NAMES) {
+    it(`${name} is inside sRGB`, () => expect(isInSrgbGamut(token(name))).toBe(true));
+  }
+});
 
 describe('the tokens are dark', () => {
   it('has a deep page and light text', () => {
@@ -100,13 +117,13 @@ describe('text passes AA on the backgrounds it sits on', () => {
 });
 
 describe('buttons', () => {
-  it('the primary button: navy text on its near-white fill, and on its hover', () => {
+  it('the primary button: page-coloured text on its near-white fill, and on its hover', () => {
     expect(relativeLuminance(token('ink'))).toBeGreaterThan(LIGHT);
     expectPair('paper', 'ink');
     expectPair('paper', 'ink-hover');
   });
 
-  it('the accent button: navy text on its cyan fill', () => {
+  it('the accent button: page-coloured text on its accent fill', () => {
     expectPair('paper', 'accent-ink');
   });
 
@@ -203,15 +220,18 @@ function resolveVar(color: string): string {
   return token(reference[1]);
 }
 
-describe('the ramp is clearly not the accent', () => {
-  /** CIEDE2000 distance under which a ramp step could pass for the accent. */
-  const DISTINCT_FROM_ACCENT = 15;
+/**
+ * CIEDE2000 distance under which two colours with different jobs (the accent, a ramp step, a
+ * series) could pass for each other.
+ */
+const DISTINCT_ROLES = 15;
 
+describe('the ramp is clearly not the accent', () => {
   for (const step of ['ramp-1', 'ramp-2', 'ramp-3', 'ramp-4', 'ramp-5']) {
     for (const accent of ['accent', 'accent-ink']) {
       it(`${step} stands apart from ${accent}`, () => {
         const distance = deltaE(token(step), token(accent));
-        expect(distance, `ΔE ${distance.toFixed(1)}`).toBeGreaterThanOrEqual(DISTINCT_FROM_ACCENT);
+        expect(distance, `ΔE ${distance.toFixed(1)}`).toBeGreaterThanOrEqual(DISTINCT_ROLES);
       });
     }
   }
@@ -224,6 +244,10 @@ describe('the categorical chart palette', () => {
   // Neighbours are consecutive slots, and the last against the first: a Transaction's Split
   // lines repeat the order after the eighth.
   const neighbours = series.map((hue, slot) => [hue, series[(slot + 1) % series.length]!] as const);
+
+  it('writes every hue inside sRGB, so it renders as checked', () => {
+    for (const hue of series) expect(isInSrgbGamut(hue), hue).toBe(true);
+  });
 
   it('has eight hues, each different', () => {
     expect(new Set(series.map((hue) => hue.toLowerCase())).size).toBe(8);
@@ -245,6 +269,29 @@ describe('the categorical chart palette', () => {
     for (const hue of series) {
       const ratio = contrastRatio(hue, token('surface'));
       expect(ratio, `${hue} on surface: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(AA_NON_TEXT);
+    }
+  });
+
+  it('keeps every hue clearly apart from the accent, so no series reads as selected', () => {
+    for (const hue of series) {
+      for (const accent of ['accent', 'accent-ink']) {
+        const distance = deltaE(hue, token(accent));
+        expect(
+          distance,
+          `${hue} beside ${accent}: ΔE ${distance.toFixed(1)}`,
+        ).toBeGreaterThanOrEqual(DISTINCT_ROLES);
+      }
+    }
+  });
+
+  it("keeps every hue clearly apart from the ramp's steps, so the two orders never blur", () => {
+    for (const hue of series) {
+      for (const step of ['ramp-1', 'ramp-2', 'ramp-3', 'ramp-4', 'ramp-5']) {
+        const distance = deltaE(hue, token(step));
+        expect(distance, `${hue} beside ${step}: ΔE ${distance.toFixed(1)}`).toBeGreaterThanOrEqual(
+          DISTINCT_ROLES,
+        );
+      }
     }
   });
 

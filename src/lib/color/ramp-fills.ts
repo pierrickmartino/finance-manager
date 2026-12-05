@@ -1,5 +1,5 @@
 /**
- * The ramp's gradients (docs/design-system.md, "Charts"; ADR-0017): cyan → blue → violet, in
+ * The ramp's gradients (docs/design-system.md, "Charts"; ADR-0028): the teal slate, light → deep, in
  * fills only. They fill the sparklines, the trend cards' bars and a line flow's two areas.
  * Never text, a line, a stroke or an outline; never the heatmap (a stepped single hue). They
  * are atmosphere and never mark a state: hatching, dashes and outlines still say "partial", and
@@ -28,19 +28,19 @@ export interface RampFill {
 const stop = (token: RampStep, alpha: number, at: number): RampStop => ({ token, alpha, at });
 
 export const RAMP_FILLS = {
-  /** Under a sparkline's line: cyan at the line, fading through blue to violet at its foot. */
+  /** Under a sparkline's line: the light step at the line, fading through to the deep one at its foot. */
   sparkline: {
     direction: 'down',
     stops: [stop('ramp-1', 0.45, 0), stop('ramp-3', 0.25, 0.55), stop('ramp-5', 0.08, 1)],
   },
   /**
    * A line flow's two overlapping areas, each fading from its own line to nothing at its foot:
-   * income in sky blue, expense in blue-violet, three steps apart so where they overlap both
+   * income in the light step, expense in a deep one, three steps apart so where they overlap both
    * still read. The lines over them are flat steps (`ramp-1`, `ramp-4`), never a gradient.
    */
   incomeArea: { direction: 'down', stops: [stop('ramp-1', 0.4, 0), stop('ramp-1', 0, 1)] },
   expenseArea: { direction: 'down', stops: [stop('ramp-4', 0.4, 0), stop('ramp-4', 0, 1)] },
-  /** A trend card's bars (all but the hatched one): violet at the foot, cyan at the top. */
+  /** A trend card's bars (all but the hatched one): the deep step at the foot, the light one at the top. */
   trendBar: {
     direction: 'up',
     stops: [stop('ramp-5', 0.5, 0), stop('ramp-3', 0.6, 0.5), stop('ramp-1', 0.7, 1)],

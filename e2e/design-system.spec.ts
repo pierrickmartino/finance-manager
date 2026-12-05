@@ -195,7 +195,7 @@ const PAGES: DesignPage[] = [
   },
 ];
 
-/** Relative luminance under which the page reads as deep navy, and over which text reads light. */
+/** Relative luminance under which the page reads as deep, and over which text reads light. */
 const DEEP = 0.02;
 const LIGHT = 0.7;
 /** Enough text measured that a page which failed to draw would not pass unnoticed. */

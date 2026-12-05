@@ -16,13 +16,13 @@ export const HEAT_HUE = 'ramp-3' as const;
 /** The token of the running period's dashed outline, drawn just outside its cells. */
 export const HEAT_PARTIAL_OUTLINE = 'ramp-1' as const;
 
-/** The token a level's number is written in: near-white `ink`, or navy `paper`. */
+/** The token a level's number is written in: near-white `ink`, or the page's dark `paper`. */
 export type HeatText = 'ink' | 'paper';
 
 /**
  * The shades, quietest first: how much of `HEAT_HUE` is mixed into the dark card, so the
  * largest cell is the brightest. Stepped, not continuous, so the number on each shade passes
- * AA: `ink` on the first five (≥ 5.0:1), navy `paper` on the full hue (5.1:1). Between those
+ * AA: `ink` on the first five (≥ 4.7:1), dark `paper` on the full hue (5.8:1). Between those
  * two a continuous shade would fail both. Checked by src/lib/color/design-tokens.test.ts.
  */
 export const HEAT_LEVELS: readonly { mix: number; text: HeatText }[] = [
@@ -39,7 +39,7 @@ export const UNCLASSIFIED_HUE = 'warning' as const;
 
 /**
  * Unclassified's shades, quietest first, as HEAT_LEVELS but of `UNCLASSIFIED_HUE`: `ink` on the
- * first four (≥ 5.9:1), navy `paper` on the last two (≥ 5.8:1). The orange is light, so it
+ * first four (≥ 5.8:1), dark `paper` on the last two (≥ 6.1:1). The amber is light, so it
  * changes text sooner than the ramp. Checked by src/lib/color/design-tokens.test.ts.
  */
 export const UNCLASSIFIED_LEVELS: readonly { mix: number; text: HeatText }[] = [
