@@ -103,10 +103,7 @@ export function InsightCard({
   if (!insight) return null;
   const [before, change, after] = insight.detail;
   return (
-    <section
-      aria-labelledby="overview-insight"
-      className={`${INSIGHT_TILE_CLASS} flex flex-col lg:row-span-2 lg:self-stretch`}
-    >
+    <section aria-labelledby="overview-insight" className={`${INSIGHT_TILE_CLASS} flex flex-col`}>
       <h2 id="overview-insight" className="font-display text-lg leading-snug tracking-tight">
         {insight.headline}
       </h2>

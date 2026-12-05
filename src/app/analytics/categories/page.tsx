@@ -45,7 +45,7 @@ export default async function CategoriesPerIntervalPage({
       <StreamedSection
         name={CATEGORIES_PER_INTERVAL}
         retryHref={categoriesPerIntervalHref(period)}
-        isCard
+        frame="card"
       >
         <CategoriesTable table={table} />
       </StreamedSection>

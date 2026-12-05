@@ -1,10 +1,5 @@
 import Link from 'next/link';
-import {
-  PLACEHOLDER_CLASS,
-  TILE_AMOUNT_CLASS,
-  TILE_CLASS,
-  TITLE_ROW_CLASS,
-} from '@/components/surface';
+import { KEY_FIGURE_AMOUNT_CLASS, PLACEHOLDER_CLASS, TITLE_ROW_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { KEY_FIGURES, type AnalyticsKeyFigures, type KeyFigure } from '@/server/services/analytics';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
@@ -12,14 +7,27 @@ import { FigureSparklineMark } from './figure-sparkline-mark';
 import { ChangeLine } from './key-figure-change';
 import { UnconvertedNote } from './section';
 
-/** Four equal tiles: one row from `lg` up, a 2×2 grid below, tighter on phones. */
-const ROW_CLASS = 'grid min-w-0 grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4';
-/** One tile; its change line and sparkline stack under the amount. */
-const FIGURE_CLASS = `${TILE_CLASS} flex min-w-0 flex-col gap-1`;
+/**
+ * The four figures as one ruled row, like the head of a ledger: no tiles, a rule above and below,
+ * and a hairline between figures. One row from `lg` up; a 2×2 grid below, ruled across its middle.
+ */
+const ROW_CLASS = 'grid min-w-0 grid-cols-2 border-y border-rule lg:grid-cols-4';
+/**
+ * One figure: its change line and sparkline stack under the amount. The first column starts on
+ * the page's edge, flush with the statement below; the others sit a gutter in from their rule.
+ */
+const FIGURE_CLASS = [
+  'flex min-w-0 flex-col gap-1 border-rule px-3 py-4 sm:px-5',
+  // Counted by type: the row's hidden heading (or "Loading") is a sibling, but never a figure.
+  // Phones and tablets: two columns, the second ruled off, the second row ruled from the first.
+  'max-lg:nth-of-type-[odd]:pl-0 max-lg:nth-of-type-[even]:border-l max-lg:nth-of-type-[n+3]:border-t',
+  // Wide: four columns, each after the first ruled off.
+  'lg:first-of-type:pl-0 lg:not-first-of-type:border-l',
+].join(' ');
 
 const PLACEHOLDER_LABELS = ['Net worth', 'Income', 'Expense', 'Profit'] as const;
 
-/** Key figures while they load: the four tiles, each its label over a quiet block. */
+/** Key figures while they load: the ruled row, each figure its label over a quiet block. */
 export function KeyFiguresPlaceholder() {
   return (
     <section aria-label={KEY_FIGURES} aria-busy="true" className={ROW_CLASS}>
@@ -34,16 +42,16 @@ export function KeyFiguresPlaceholder() {
   );
 }
 
-interface FigureTileProps {
+interface FigureCellProps {
   figure: KeyFigure;
   fmt: Formatter;
 }
 
 /**
- * One figure's tile: its label with when it stands top right, then its amount opening what is
+ * One figure in the row: its label with when it stands top right, then its amount opening what is
  * behind it, its change as a %, and its smooth sparkline at the foot.
  */
-function FigureTile({ figure, fmt }: FigureTileProps) {
+function FigureCell({ figure, fmt }: FigureCellProps) {
   return (
     <section aria-label={figure.label} className={FIGURE_CLASS}>
       <div className={`${TITLE_ROW_CLASS} items-baseline`}>
@@ -56,7 +64,7 @@ function FigureTile({ figure, fmt }: FigureTileProps) {
         <>
           <Link
             href={figure.href}
-            className={`${TILE_AMOUNT_CLASS} mt-2 hover:underline ${figure.value < 0 ? 'text-negative' : ''}`}
+            className={`${KEY_FIGURE_AMOUNT_CLASS} mt-2 hover:underline ${figure.value < 0 ? 'text-negative' : ''}`}
           >
             {fmt.amount(figure.value, { currency: BASE_CURRENCY, isWhole: true })}
           </Link>
@@ -78,7 +86,7 @@ interface KeyFiguresSectionProps {
 
 /**
  * Analytics' Key figures, once they arrive: Net worth today, then Income, Expense and Profit
- * over the current interval to date, each a tile whose amount opens what is behind it.
+ * over the current interval to date, in one ruled row, each amount opening what is behind it.
  */
 export async function KeyFiguresSection({ keyFigures, fmt }: KeyFiguresSectionProps) {
   const { figures } = await keyFigures;
@@ -88,7 +96,7 @@ export async function KeyFiguresSection({ keyFigures, fmt }: KeyFiguresSectionPr
         {KEY_FIGURES}
       </h2>
       {figures.map((figure) => (
-        <FigureTile key={figure.id} figure={figure} fmt={fmt} />
+        <FigureCell key={figure.id} figure={figure} fmt={fmt} />
       ))}
     </section>
   );

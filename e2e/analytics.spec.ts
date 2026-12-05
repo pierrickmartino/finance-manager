@@ -238,7 +238,7 @@ test('on a phone the Period control stays at the top and the heatmap scrolls ins
   );
 });
 
-test("draws no Net worth card: Net worth is the Key figures' tile alone", async ({ page }) => {
+test("draws no Net worth card: Net worth is the Key figures' figure alone", async ({ page }) => {
   await seedSalary(Date.now());
   await page.goto('/analytics');
   await expect(region(page, 'Recent transactions')).toBeVisible();
@@ -248,7 +248,7 @@ test("draws no Net worth card: Net worth is the Key figures' tile alone", async 
   ).toBeVisible();
 });
 
-test('Key figures open Analytics with four tiles: one row on a wide screen, 2×2 on a narrow one', async ({
+test('Key figures open Analytics as one ruled row of four on a wide screen, 2×2 on a narrow one', async ({
   page,
 }) => {
   const suffix = Date.now();
@@ -272,7 +272,7 @@ test('Key figures open Analytics with four tiles: one row on a wide screen, 2×2
   for (const tile of tiles.slice(1)) {
     await expect(tile.getByText('Last 12 months', { exact: true })).toBeVisible();
   }
-  // Each tile reads when it stands top right, beside its label.
+  // Each figure reads when it stands top right, beside its label.
   const captionBeside = async (tile: (typeof tiles)[number], caption: string) => {
     const label = (await tile.getByRole('heading').boundingBox())!;
     const box = (await tile.getByText(caption, { exact: true }).boundingBox())!;
@@ -282,27 +282,36 @@ test('Key figures open Analytics with four tiles: one row on a wide screen, 2×2
   for (const tile of tiles.slice(1)) {
     expect(await captionBeside(tile, 'Last 12 months')).toBe(true);
   }
-  // Above the first row of cards, all four in one row of equal tiles.
+  // Above Profit and loss, all four in one row of equal figures, each ruled off from the one
+  // before it: they meet at a rule, with no tile around them and no gap between.
   const wide = await boxes();
-  const overview = (await region(page, 'Income vs. expense').boundingBox())!;
+  const statement = (await region(page, 'Profit and loss').boundingBox())!;
   for (const box of wide) {
     expect(box.y).toBe(wide[0]!.y);
     expect(Math.round(box.width)).toBe(Math.round(wide[0]!.width));
-    expect(box.y + box.height).toBeLessThan(overview.y);
+    expect(box.y + box.height).toBeLessThan(statement.y);
   }
   for (const [i, box] of wide.slice(1).entries()) {
-    expect(wide[i]!.x + wide[i]!.width).toBeLessThan(box.x);
+    expect(Math.round(wide[i]!.x + wide[i]!.width)).toBe(Math.round(box.x));
+    expect(await tiles[i + 1]!.evaluate((node) => getComputedStyle(node).borderLeftWidth)).toBe(
+      '1px',
+    );
+  }
+  for (const tile of tiles) {
+    expect(await tile.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(
+      'rgba(0, 0, 0, 0)',
+    );
   }
 
-  // A 2×2 grid on a phone: Net worth and Income, then Expense and Profit.
+  // A 2×2 grid on a phone: Net worth and Income, then Expense and Profit, ruled between.
   await page.setViewportSize({ width: 390, height: 900 });
   const [netWorth, income, expense, profit] = await boxes();
   expect(income!.y).toBe(netWorth!.y);
-  expect(netWorth!.x + netWorth!.width).toBeLessThan(income!.x);
+  expect(Math.round(netWorth!.x + netWorth!.width)).toBe(Math.round(income!.x));
   expect(expense!.x).toBe(netWorth!.x);
   expect(profit!.x).toBe(income!.x);
   expect(expense!.y).toBe(profit!.y);
-  expect(netWorth!.y + netWorth!.height).toBeLessThan(expense!.y);
+  expect(Math.round(netWorth!.y + netWorth!.height)).toBe(Math.round(expense!.y));
 
   // Income and Profit open their Drill-downs, with today's salary in both; Expense its own.
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -396,7 +405,7 @@ test("a Key figure's change line opens both stretches of days, and Net worth's t
   await expect(page).toHaveURL(new RegExp(`/accounts\\?date=${lastMonthEnd}$`));
 });
 
-test('each Key figure carries a sparkline, hidden from assistive technology, that fits its tile', async ({
+test('each Key figure carries a sparkline, hidden from assistive technology, that fits its figure', async ({
   page,
 }) => {
   const suffix = Date.now();
@@ -423,7 +432,7 @@ test('each Key figure carries a sparkline, hidden from assistive technology, tha
       const dashed = await sparkline.locator('path[stroke-dasharray]').getAttribute('d');
       expect(dashed, `${width}px`).toContain(' C');
       await expect(sparkline.locator('span.bg-surface')).toHaveCount(1);
-      // Inside its tile, dot and line included, and the tile not overflowing either.
+      // Inside its figure, dot and line included, and the figure not overflowing either.
       const box = (await tile.boundingBox())!;
       for (const part of [sparkline.locator('svg'), sparkline.locator('span')]) {
         const inner = (await part.boundingBox())!;
@@ -741,13 +750,13 @@ test("Income vs. expense draws the Period day by day as running totals, and a da
   // No lead under its title: its legend alone.
   await expect(card.getByTestId('card-lead')).toHaveCount(0);
 
-  // In the top row, on the left of Profit and loss.
+  // The first Card, under Profit and loss and flush with its left edge.
   const statement = region(page, 'Profit and loss');
   await expect(statement).not.toHaveAttribute('aria-busy', 'true');
   const cardBox = (await card.boundingBox())!;
   const statementBox = (await statement.boundingBox())!;
-  expect(cardBox.y).toBe(statementBox.y);
-  expect(cardBox.x + cardBox.width).toBeLessThan(statementBox.x);
+  expect(cardBox.x).toBe(statementBox.x);
+  expect(statementBox.y + statementBox.height).toBeLessThan(cardBox.y);
 
   // Hovering a day shows its running figures; clicking near the top of the plot, above the
   // lower line, opens the higher area's column through that day, which sums to its point. The
@@ -798,52 +807,76 @@ function section(page: Page, name: string): Locator {
     : region(page, name);
 }
 
-/** Analytics' rows of cards under Key figures, top to bottom, each left to right. */
-const ANALYTICS_ROWS = [
-  ['Income vs. expense', 'Profit and loss', 'Account balances in CHF'],
-  ['Spending by Category', 'Income and expense per interval', 'Recent transactions'],
-  ['Net cash flow', 'Profit per interval', 'Spending Insights'],
+/** The aside beside Profit and loss, top to bottom. */
+const ANALYTICS_ASIDE = ['Spending Insights', 'Recent transactions'];
+/** The Cards under Profit and loss, in pairs, each left to right. */
+const ANALYTICS_CARD_ROWS = [
+  ['Income vs. expense', 'Account balances in CHF'],
+  ['Spending by Category', 'Income and expense per interval'],
+  ['Net cash flow', 'Profit per interval'],
 ];
 
-test('on a wide screen the cards share rows of thirds; one column on a phone', async ({ page }) => {
+test('on a wide screen Profit and loss is the spine, two thirds wide, its aside in the last third and the Cards in pairs under it; one column on a phone', async ({
+  page,
+}) => {
   const suffix = Date.now();
   await seedSalary(suffix);
   await seedGrocery(suffix);
-  const names = ANALYTICS_ROWS.flat();
+  const names = ['Profit and loss', ...ANALYTICS_ASIDE, ...ANALYTICS_CARD_ROWS.flat()];
   const boxes = async () => {
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
-    return Promise.all(names.map(async (name) => (await section(page, name).boundingBox())!));
+    const all = await Promise.all(
+      names.map(async (name) => [name, (await section(page, name).boundingBox())!] as const),
+    );
+    return new Map(all);
   };
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/analytics');
   const wide = await boxes();
   const main = (await page.getByRole('main').boundingBox())!;
-  let index = 0;
-  let rowBottom = 0;
-  for (const row of ANALYTICS_ROWS) {
-    const cells = wide.slice(index, index + row.length);
-    index += row.length;
-    // Side by side on one line, of equal width and height, below the row above.
-    for (const [i, box] of cells.entries()) {
-      expect(box.y, row[i]).toBe(cells[0]!.y);
-      expect(Math.round(box.height), row[i]).toBe(Math.round(cells[0]!.height));
-      expect(Math.round(box.width), row[i]).toBe(Math.round(cells[0]!.width));
-      if (i > 0) expect(cells[i - 1]!.x + cells[i - 1]!.width, row[i]).toBeLessThan(box.x);
-    }
-    expect(cells[0]!.y, row[0]).toBeGreaterThan(rowBottom);
-    // Together they span the page's width: thirds.
-    expect(cells[0]!.width * row.length, row.join(' | ')).toBeLessThan(main.width + 1);
-    expect(cells[0]!.width * row.length, row.join(' | ')).toBeGreaterThan(main.width * 0.85);
-    rowBottom = Math.max(...cells.map((box) => box.y + box.height));
+  const statement = wide.get('Profit and loss')!;
+  const card = wide.get(ANALYTICS_CARD_ROWS[0]![0]!)!;
+  // The statement: on the page itself, no tile, about two thirds of the width.
+  expect(
+    await section(page, 'Profit and loss').evaluate(
+      (node) => getComputedStyle(node).backgroundColor,
+    ),
+  ).toBe('rgba(0, 0, 0, 0)');
+  expect(statement.width).toBeGreaterThan(main.width * 0.6);
+  expect(statement.width).toBeLessThan(main.width * 0.7);
+
+  // The aside: from the statement's top, stacked, in the last third, right of the statement.
+  const aside = ANALYTICS_ASIDE.map((name) => wide.get(name)!);
+  expect(aside[0]!.y).toBe(statement.y);
+  expect(aside[0]!.y + aside[0]!.height).toBeLessThan(aside[1]!.y);
+  for (const [i, box] of aside.entries()) {
+    expect(box.x, ANALYTICS_ASIDE[i]).toBeGreaterThan(statement.x + statement.width);
+    expect(Math.round(box.width), ANALYTICS_ASIDE[i]).toBe(Math.round(card.width));
   }
 
-  // One column on a phone, in the same order.
+  // The Cards: pairs under the statement, each a third of the page wide, as its aside is.
+  let rowBottom = statement.y + statement.height;
+  for (const row of ANALYTICS_CARD_ROWS) {
+    const [left, right] = row.map((name) => wide.get(name)!);
+    expect(left!.x, row[0]).toBe(statement.x);
+    expect(right!.y, row[1]).toBe(left!.y);
+    expect(Math.round(right!.height), row[1]).toBe(Math.round(left!.height));
+    expect(Math.round(right!.width), row[1]).toBe(Math.round(left!.width));
+    expect(left!.x + left!.width, row[1]).toBeLessThan(right!.x);
+    expect(right!.x + right!.width, row[1]).toBeLessThanOrEqual(statement.x + statement.width + 1);
+    expect(left!.y, row[0]).toBeGreaterThan(rowBottom);
+    rowBottom = left!.y + left!.height;
+  }
+
+  // One column on a phone: the statement, its aside, then the Cards.
   await page.setViewportSize({ width: 390, height: 900 });
   const narrow = await boxes();
-  for (const [i, box] of narrow.slice(1).entries()) {
-    expect(box.x, names[i + 1]).toBe(narrow[0]!.x);
-    expect(narrow[i]!.y + narrow[i]!.height, names[i + 1]).toBeLessThan(box.y);
+  for (const [i, name] of names.slice(1).entries()) {
+    const box = narrow.get(name)!;
+    const above = narrow.get(names[i]!)!;
+    expect(box.x, name).toBe(above.x);
+    expect(above.y + above.height, name).toBeLessThan(box.y);
   }
 });
 

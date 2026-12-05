@@ -133,11 +133,13 @@ async function openListWithDock(page: Page): Promise<Locator> {
   return dock;
 }
 
-/** Analytics' Net worth Key figure: a tile. */
-function keyFigureTile(page: Page): Locator {
-  return page
-    .getByRole('region', { name: 'Key figures' })
-    .getByRole('region', { name: 'Net worth', exact: true });
+/** Analytics' sections that stand on the page with no tile: the Key figures' row, the statement. */
+function unframedSections(page: Page): Locator[] {
+  return [
+    page.getByRole('region', { name: 'Key figures' }),
+    page.getByRole('region', { name: 'Key figures' }).getByRole('region', { name: 'Net worth' }),
+    page.getByRole('region', { name: 'Profit and loss', exact: true }),
+  ];
 }
 
 /**
@@ -155,6 +157,8 @@ interface DesignPage {
     /** How many tiles there are at least. */
     atLeast: (page: Page) => Promise<number>;
   };
+  /** Sections ruled on the page itself, with no fill of their own: no tile, no card. */
+  unframed?: (page: Page) => Locator[];
   /** Other containers, each found by something inside it. */
   containers?: (page: Page) => Locator[];
   /** Floating layers open on the page (the Bulk edit dock), each found by something inside it. */
@@ -170,10 +174,11 @@ const PAGES: DesignPage[] = [
     name: 'Analytics',
     open: openAnalytics,
     tiles: {
-      expected: (page) => [keyFigureTile(page), page.locator(OVERVIEW_TILES[1]!)],
-      // Four Key figures, the insight and Recent transactions, then a section per Card.
-      atLeast: async () => 6,
+      expected: (page) => [page.locator(OVERVIEW_TILES[1]!), page.locator(OVERVIEW_TILES[2]!)],
+      // The insight and Recent transactions, then a section per Card.
+      atLeast: async () => 8,
     },
+    unframed: unframedSections,
   },
   {
     name: 'the Transactions list with the Bulk edit dock open',
@@ -224,7 +229,16 @@ async function expectContainer(target: Locator, what: string): Promise<void> {
   expect(fill.borderWidth, `${what} is edged in a hairline`).toBe(HAIRLINE);
 }
 
-for (const { name, open, tiles, containers, floating, solid, textOverGradient } of PAGES) {
+for (const {
+  name,
+  open,
+  tiles,
+  unframed,
+  containers,
+  floating,
+  solid,
+  textOverGradient,
+} of PAGES) {
   test(`${name} stays dark with a light system theme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' });
     await open(page);
@@ -266,6 +280,11 @@ for (const { name, open, tiles, containers, floating, solid, textOverGradient } 
         expect(region.isBlurred, `${region.name} blurs nothing`).toBe(false);
         expect(region.hasShadow, `${region.name} is flat`).toBe(false);
       }
+    }
+    for (const section of unframed?.(page) ?? []) {
+      const fill = await fillOf(section, { isOwn: true });
+      expect(fill.alpha, 'an unframed section has no fill').toBe(0);
+      expect(fill.hasShadow, 'an unframed section is flat').toBe(false);
     }
     for (const container of containers?.(page) ?? [])
       await expectContainer(container, 'a container');

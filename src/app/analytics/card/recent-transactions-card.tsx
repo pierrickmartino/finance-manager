@@ -38,7 +38,7 @@ export function RecentTransactionsCard({ recent }: RecentTransactionsCardProps) 
   return (
     <section
       aria-labelledby="overview-recent"
-      className={`${CARD_TILE_CLASS} flex min-w-0 flex-col gap-4 lg:row-span-2`}
+      className={`${CARD_TILE_CLASS} flex min-w-0 flex-col gap-4`}
     >
       <h2 id="overview-recent" className="font-medium">
         {RECENT_TRANSACTIONS}
