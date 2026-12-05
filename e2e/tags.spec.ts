@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { accountDetail, openAccountPage, openNewAccountForm } from './support/accounts';
+import { accountDetail, openAccountManage, openNewAccountForm } from './support/accounts';
 import { addExpenseCategory } from './support/categories';
 import { addTag } from './support/tags';
 import { openMoreFilters, openTransaction } from './support/transactions';
@@ -35,7 +35,7 @@ test('manages Tags as master / detail, with each Tag’s totals and latest Trans
   await accountForm.getByLabel('Import format').selectOption({ label: 'UBS CSV' });
   await accountForm.getByRole('button', { name: 'Add Account' }).click();
   await expect(accountDetail(page, accountName)).toBeVisible();
-  await openAccountPage(page, accountName);
+  await openAccountManage(page, accountName);
   await page.getByLabel('Bank file (UBS CSV)').setInputFiles(UBS_OCTOBER);
   await page.getByRole('button', { name: 'Preview import' }).click();
   await page.getByRole('button', { name: 'Commit import (14 new)' }).click();

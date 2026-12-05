@@ -2,11 +2,14 @@ import type { ReactElement, ReactNode } from 'react';
 import { KEY_HINT_CLASS, STEP_LINK_CLASS, STEP_LINK_DISABLED_CLASS } from '@/components/surface';
 import { GuardedLink } from '@/components/unsaved-changes';
 import { LIST_STEP_KEYS } from '@/lib/list-step-keys';
-import type { TransactionPlace } from '@/server/services/transactions';
+import type { ListPlace } from './detail-list';
 import { ListStepKeys } from './list-step-keys';
 
 interface ListStepperProps {
-  place: TransactionPlace;
+  /** Its place in the list it steps through. */
+  place: Pick<ListPlace, 'matches' | 'position' | 'total'>;
+  /** The list's name, for its navigation landmark. */
+  listName?: string;
   /**
    * Where Previous and Next go, null at an end: the neighbours' details on the Transaction
    * detail (ADR-0013), the list with them open in the Transaction drawer (ADR-0024).
@@ -24,10 +27,15 @@ interface ListStepperProps {
  * neighbour is shown but is not a link, so the list never wraps round. The count is a polite
  * status, so a screen reader announces it as it changes (story 35).
  */
-export function ListStepper({ place, previousHref, nextHref }: ListStepperProps): ReactElement {
+export function ListStepper({
+  place,
+  listName = 'Transactions list',
+  previousHref,
+  nextHref,
+}: ListStepperProps): ReactElement {
   const position = place.position ?? '—';
   return (
-    <nav aria-label="Transactions list" className="flex flex-wrap items-center gap-3 text-sm">
+    <nav aria-label={listName} className="flex flex-wrap items-center gap-3 text-sm">
       <ListStepKeys previousHref={previousHref} nextHref={nextHref} />
       <Step href={previousHref} label="Previous Transaction" shortcut={LIST_STEP_KEYS.previous}>
         ‹ Previous

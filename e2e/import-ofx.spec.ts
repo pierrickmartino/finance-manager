@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { openAccountPage, openNewAccountForm } from './support/accounts';
+import { openAccountManage, openNewAccountForm } from './support/accounts';
 
 const CA_OCTOBER = path.join(
   import.meta.dirname,
@@ -26,7 +26,7 @@ test('imports a Crédit Agricole OFX and proposes the opening balance derived fr
   await form.getByLabel('Currency').selectOption('EUR');
   await form.getByLabel('Import format').selectOption({ label: 'Crédit Agricole OFX' });
   await form.getByRole('button', { name: 'Add Account' }).click();
-  await openAccountPage(page, accountName);
+  await openAccountManage(page, accountName);
   await expect(page.getByRole('heading', { name: accountName })).toBeVisible();
 
   await page.getByLabel('Bank file (Crédit Agricole OFX)').setInputFiles(CA_OCTOBER);

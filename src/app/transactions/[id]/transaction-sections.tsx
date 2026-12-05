@@ -10,7 +10,6 @@ import {
 } from '@/server/services/transactions';
 import { historyHref } from '../../history/history-table';
 import { HistoryTimeline } from '../../history/history-timeline';
-import type { SearchValues } from '../search';
 import {
   deleteTransactionFromDetailAction,
   editClassificationAction,
@@ -18,6 +17,7 @@ import {
 } from './actions';
 import { ClassificationForm } from './classification-form';
 import { DETAIL_PANEL_CLASS } from './detail-layout';
+import type { DetailListRef } from './detail-list';
 import { TransferSection } from './transfer-section';
 import type { TransactionView } from './transaction-view';
 
@@ -114,12 +114,18 @@ export function HistoryPanel({ view, fmt, isOpen }: HistoryPanelProps) {
 
 interface TransactionActionsProps {
   transaction: TransactionDetail;
-  /** The filters of the list it was opened from, which deleting it returns to; null for none. */
-  listFilters: SearchValues | null;
+  /** The list it was opened from, which deleting it returns to. */
+  list: DetailListRef;
 }
 
 /** Edit the details of a Manual transaction; delete any Transaction. */
-export function TransactionActions({ transaction, listFilters }: TransactionActionsProps) {
+export function TransactionActions({ transaction, list }: TransactionActionsProps) {
+  const deleteAction = deleteTransactionFromDetailAction.bind(
+    null,
+    transaction.id,
+    transaction.isManual,
+    list,
+  );
   return (
     <>
       {transaction.isManual && (
@@ -131,12 +137,7 @@ export function TransactionActions({ transaction, listFilters }: TransactionActi
         </Link>
       )}
       <ActionForm
-        action={deleteTransactionFromDetailAction.bind(
-          null,
-          transaction.id,
-          transaction.isManual,
-          listFilters,
-        )}
+        action={deleteAction}
         label="Delete Transaction"
         confirmMessage={
           transaction.isManual

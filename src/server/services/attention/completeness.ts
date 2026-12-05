@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { accountHref } from '@/lib/accounts/links';
 import { checkCompleteness, type CompletenessProblem } from '../completeness';
 import { attentionKind, type AttentionTone } from './kind';
 
@@ -14,7 +15,7 @@ export interface CompletenessAttentionItem {
   dataEnd: string | null;
   /** As the Completeness check lists them: worst first, never empty. */
   problems: CompletenessProblem[];
-  /** Accounts for a mismatch alone, the Account for any other problem (story 15). */
+  /** Accounts for a mismatch alone, the Account's Manage tab for any other problem (story 15). */
   href: '/accounts' | `/accounts/${string}`;
   tone: AttentionTone;
 }
@@ -96,11 +97,16 @@ function gotWorse(now: CompletenessForm, seen: CompletenessForm): boolean {
 
 /**
  * Where the Account's problems are fixed: a mismatch on Accounts, beside the FX rates; Stale,
- * never imported and Gaps on the Account itself, which wins when it has both.
+ * never imported and Gaps on the Account's Manage tab (Import a file, Manual transactions), which
+ * wins when it has both.
  */
-function hrefOf(accountId: string, problems: readonly CompletenessProblem[]) {
+function hrefOf(
+  accountId: string,
+  problems: readonly CompletenessProblem[],
+): CompletenessAttentionItem['href'] {
   const isMismatchOnly = problems.every((problem) => problem.kind === 'mismatch');
-  return isMismatchOnly ? ('/accounts' as const) : (`/accounts/${accountId}` as const);
+  if (isMismatchOnly) return '/accounts';
+  return accountHref(accountId, { tab: 'manage' });
 }
 
 /** From the Completeness check itself, in its severity order; Accounts that pass give none. */

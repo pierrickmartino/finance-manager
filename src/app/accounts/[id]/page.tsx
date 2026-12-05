@@ -1,30 +1,23 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { swissToday } from '@/server/services/fx/dates';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
-import { getAccount, IMPORT_FORMAT_LABELS, type Account } from '@/server/services/accounts';
+import { getAccount, type Account } from '@/server/services/accounts';
 import { listBalanceSnapshots } from '@/server/services/balance-snapshots';
-import { listBanks } from '@/server/services/banks';
 import { NotFoundError } from '@/server/services/errors';
-import { listImports } from '@/server/services/imports';
-import { listManualTransactions } from '@/server/services/transactions/manual';
-import { previewImportAction } from '../../imports/actions';
-import { ImportFileForm } from '../../imports/import-file-form';
-import { ImportsTable } from '../../imports/imports-table';
-import { AccountForm } from '../account-form';
-import { archiveAccountAction, updateAccountAction } from '../actions';
+import { accountTabOf, ledgerPresetOf } from '@/lib/accounts/links';
 import { SnapshotMismatches } from '../snapshot-mismatches';
-import { ArchiveAccountButton } from './archive-account-button';
-import { BalanceSnapshotsSection } from './balance-snapshots-section';
-import { ManualTransactionsSection } from './manual-transactions-section';
-import { PAGE_TITLE_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
+import { AccountTabs } from './account-tabs';
+import { LedgerTab } from './ledger-tab';
+import { ManageTab } from './manage-tab';
+import { PAGE_TITLE_CLASS } from '@/components/surface';
 
 export const metadata: Metadata = { title: 'Account · Finance Manager' };
 
 interface AccountPageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 async function loadAccount(id: string): Promise<Account> {
@@ -36,14 +29,17 @@ async function loadAccount(id: string): Promise<Account> {
   }
 }
 
-export default async function AccountPage({ params }: AccountPageProps) {
-  const { id } = await params;
+/**
+ * An Account's page: its header and snapshot mismatch notice, then two tabs kept in the URL,
+ * its Ledger (the default) and Manage.
+ */
+export default async function AccountPage({ params, searchParams }: AccountPageProps) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const tab = accountTabOf(query.tab);
+  const preset = ledgerPresetOf(query.period);
   const account = await loadAccount(id);
   const ctx = await getServiceContext();
-  const [banks, imports, manualTransactions, snapshots, fmt] = await Promise.all([
-    listBanks(ctx),
-    listImports(ctx, account.id),
-    listManualTransactions(ctx, account.id),
+  const [snapshots, fmt] = await Promise.all([
     listBalanceSnapshots(ctx, account.id),
     getFormatter(),
   ]);
@@ -74,44 +70,17 @@ export default async function AccountPage({ params }: AccountPageProps) {
 
       <SnapshotMismatches mismatches={mismatches} accounts={[account]} fmt={fmt} />
 
-      {account.importFormat && !account.archivedAt && (
-        <section aria-labelledby="import-file" className="flex flex-col gap-3">
-          <h2 id="import-file" className={SECTION_TITLE_CLASS}>
-            Import a file
-          </h2>
-          <ImportFileForm
-            formatLabel={IMPORT_FORMAT_LABELS[account.importFormat]}
-            action={previewImportAction.bind(null, account.id)}
-          />
-        </section>
-      )}
+      <AccountTabs accountId={account.id} tab={tab} period={preset} />
 
-      <section aria-labelledby="imports" className="flex flex-col gap-3">
-        <h2 id="imports" className={SECTION_TITLE_CLASS}>
-          Imports
-        </h2>
-        <ImportsTable imports={imports} fmt={fmt} />
-      </section>
-
-      <ManualTransactionsSection
-        account={account}
-        transactions={manualTransactions}
-        fmt={fmt}
-        today={swissToday()}
-      />
-
-      <BalanceSnapshotsSection account={account} snapshots={snapshots} fmt={fmt} />
-
-      <AccountForm
-        key={JSON.stringify(account)}
-        banks={banks}
-        account={account}
-        action={updateAccountAction.bind(null, account.id)}
-        submitLabel="Save"
-      />
-
-      {!account.archivedAt && (
-        <ArchiveAccountButton action={archiveAccountAction.bind(null, account.id)} />
+      {tab === 'ledger' ? (
+        <LedgerTab
+          account={account}
+          preset={preset}
+          selected={typeof query.selected === 'string' ? query.selected.trim() : ''}
+          fmt={fmt}
+        />
+      ) : (
+        <ManageTab account={account} snapshots={snapshots} fmt={fmt} />
       )}
     </section>
   );

@@ -2,7 +2,7 @@
 import path from 'node:path';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { breakpointPx } from '../../src/lib/breakpoints';
-import { openAccountPage, openNewAccountForm } from './accounts';
+import { openAccountManage, openNewAccountForm } from './accounts';
 
 const UBS_OCTOBER = path.join(
   import.meta.dirname,
@@ -70,7 +70,7 @@ export async function importUbsAccount(page: Page, label: string): Promise<strin
   await form.getByLabel('Account name').fill(accountName);
   await form.getByLabel('Import format').selectOption({ label: 'UBS CSV' });
   await form.getByRole('button', { name: 'Add Account' }).click();
-  await openAccountPage(page, accountName);
+  await openAccountManage(page, accountName);
   await page.getByLabel('Bank file (UBS CSV)').setInputFiles(UBS_OCTOBER);
   await page.getByRole('button', { name: 'Preview import' }).click();
   await page.getByRole('button', { name: 'Commit import (14 new)' }).click();

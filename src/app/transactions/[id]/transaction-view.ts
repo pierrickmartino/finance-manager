@@ -10,7 +10,6 @@ import {
   getTransaction,
   type Classification,
   type TransactionDetail,
-  type TransactionPlace,
 } from '@/server/services/transactions';
 import {
   getTransferCounterpart,
@@ -19,16 +18,15 @@ import {
   transactionSide,
   type TransferSideView,
 } from '@/server/services/transfers';
-import type { TransactionSearch } from '../search';
-import { locateInList } from './locate-in-list';
+import type { DetailList, ListPlace } from './detail-list';
 import type { LineTransfers } from './split-section';
 
 /**
  * Everything a Transaction detail shows, on its page or in the Transaction drawer: the
  * Transaction, its classification, Split lines and Transfer, its History, the choices its forms
- * offer, and its place in the Transactions list it was opened from (null without one).
+ * offer, and its place in the list it was opened from (null without one).
  */
-export interface TransactionView {
+export interface TransactionView<Place extends ListPlace = ListPlace> {
   transaction: TransactionDetail;
   classification: Classification;
   history: HistoryEntry[];
@@ -40,7 +38,8 @@ export interface TransactionView {
   groups: CategoryGroup[];
   payees: Payee[];
   tags: Tag[];
-  place: TransactionPlace | null;
+  /** Its place in the list it was opened from: the Transactions list or a Ledger. */
+  place: Place | null;
 }
 
 /** Each Split line's other side when it is a Transfer side, else what it may be linked with. */
@@ -60,14 +59,14 @@ async function loadLineTransfers(
 }
 
 /**
- * Loads the Transaction `id` with what its detail shows, placed in `listSearch` (the list it was
- * opened from, if any). Null when there is no such Transaction.
+ * Loads the Transaction `id` with what its detail shows, placed in `list` (the Transactions list
+ * or the Ledger it was opened from). Null when there is no such Transaction.
  */
-export async function loadTransactionView(
+export async function loadTransactionView<Place extends ListPlace>(
   ctx: ServiceContext,
   id: string,
-  listSearch: TransactionSearch | null,
-): Promise<TransactionView | null> {
+  list: DetailList<Place>,
+): Promise<TransactionView<Place> | null> {
   let transaction: TransactionDetail;
   try {
     transaction = await getTransaction(ctx, id);
@@ -79,7 +78,7 @@ export async function loadTransactionView(
   const [history, place, classification, groups, payees, tags, counterpart, lineTransfers] =
     await Promise.all([
       listHistory(ctx, { entityType: 'transaction', entityId: id }),
-      locateInList(ctx, listSearch, id),
+      list.locate(ctx, id),
       getClassification(ctx, id),
       listCategoryGroups(ctx),
       listPayees(ctx),

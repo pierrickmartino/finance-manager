@@ -2,14 +2,9 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
-import { BackToTransactions } from '../back-to-list';
-import {
-  readDetailList,
-  transactionDetailHref,
-  transactionsBackHref,
-  type SearchValues,
-} from '../search';
+import { BackToList } from '../back-to-list';
 import { BankDetails } from './bank-details';
+import { readDetailListOf, type DetailList } from './detail-list';
 import { DETAIL_COLUMNS_CLASS, DETAIL_PANEL_CLASS, DETAIL_TOP_LINE_CLASS } from './detail-layout';
 import { ListStepper } from './list-stepper';
 import { SplitSection } from './split-section';
@@ -35,7 +30,7 @@ const EDITS_COLUMN =
 
 interface TransactionPageProps {
   params: Promise<{ id: string }>;
-  /** The Transactions list it was opened from, if any (ADR-0013). */
+  /** The list it was opened from, if any: the Transactions list or a Ledger (ADR-0013). */
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
@@ -49,24 +44,24 @@ interface TransactionPageProps {
 export default async function TransactionPage({ params, searchParams }: TransactionPageProps) {
   const { id } = await params;
   const fmt = await getFormatter();
-  const listSearch = readDetailList(await searchParams, fmt.settings.numberFormat);
-  const listFilters = listSearch?.values ?? null;
-  const view = await loadTransactionView(await getServiceContext(), id, listSearch);
+  const query = await searchParams;
+  const list = readDetailListOf(query, fmt.settings.numberFormat);
+  const view = await loadTransactionView(await getServiceContext(), id, list);
   if (!view) notFound();
   const { transaction, place } = view;
   // A Transfer's other side opens within the same list, if any (spec #152, story 23).
-  const counterpartHref = (counterpartId: string) =>
-    transactionDetailHref(counterpartId, listFilters);
+  const counterpartHref = (counterpartId: string) => list.detailHref(counterpartId);
 
   return (
     <section className="flex flex-col gap-5">
       <div className={DETAIL_TOP_LINE_CLASS}>
-        <BackToTransactions href={transactionsBackHref(listFilters, place, transaction.id)} />
-        {listFilters && place && (
+        <BackToList href={list.backHref(transaction.id, place)} label={list.backLabel} />
+        {place && (
           <ListStepper
             place={place}
-            previousHref={neighbourHref(place.previousId, listFilters)}
-            nextHref={neighbourHref(place.nextId, listFilters)}
+            listName={list.name}
+            previousHref={neighbourHref(place.previousId, list)}
+            nextHref={neighbourHref(place.nextId, list)}
           />
         )}
       </div>
@@ -74,7 +69,7 @@ export default async function TransactionPage({ params, searchParams }: Transact
         transaction={transaction}
         badges={transactionBadges(transaction, view.classification)}
         fmt={fmt}
-        actions={<TransactionActions transaction={transaction} listFilters={listFilters} />}
+        actions={<TransactionActions transaction={transaction} list={list.ref} />}
         morphPart="detail"
       />
       <SplitSection
@@ -101,6 +96,6 @@ export default async function TransactionPage({ params, searchParams }: Transact
 }
 
 /** A neighbour's Transaction detail, within the same list; null past an end. */
-function neighbourHref(id: string | null, listFilters: SearchValues): string | null {
-  return id ? transactionDetailHref(id, listFilters) : null;
+function neighbourHref(id: string | null, list: DetailList): string | null {
+  return id ? list.detailHref(id) : null;
 }

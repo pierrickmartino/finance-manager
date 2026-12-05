@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { accountHref } from '@/lib/accounts/links';
 import { redirect } from 'next/navigation';
 import { formText, runAction, type ActionResult } from '@/server/actions';
 import { getServiceContext } from '@/server/app-context';
@@ -51,7 +52,7 @@ export async function commitImportAction(
   );
   if (!result.ok) return result;
   revalidatePath('/accounts', 'layout');
-  redirect(`/accounts/${result.data.accountId}`);
+  redirect(accountHref(result.data.accountId, { tab: 'manage' }));
 }
 
 export async function discardImportAction(
@@ -61,7 +62,7 @@ export async function discardImportAction(
 ): Promise<ActionResult> {
   const result = await runAction(async () => discardImport(await getServiceContext(), previewId));
   if (!result.ok) return result;
-  redirect(`/accounts/${accountId}`);
+  redirect(accountHref(accountId, { tab: 'manage' }));
 }
 
 /** Undoes a whole Import: its Transactions are deleted and it is marked undone. */

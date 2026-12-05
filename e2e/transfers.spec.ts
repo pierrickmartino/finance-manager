@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { openFullPage, openTransaction } from './support/transactions';
-import { openAccountPage, openNewAccountForm } from './support/accounts';
+import { openAccountManage, openNewAccountForm } from './support/accounts';
 import { addCategory, addCategoryGroup } from './support/categories';
 
 const FIXTURES = path.join(import.meta.dirname, '../test/fixtures/import');
@@ -20,7 +20,7 @@ async function createAccount(page: Page, name: string, format: string): Promise<
   await form.getByLabel('Account name').fill(name);
   await form.getByLabel('Import format').selectOption({ label: format });
   await form.getByRole('button', { name: 'Add Account' }).click();
-  await openAccountPage(page, name);
+  await openAccountManage(page, name);
   await expect(page.getByRole('heading', { name })).toBeVisible();
 }
 
@@ -117,7 +117,7 @@ async function manualAccountWith(
   await form.getByLabel('Opening balance').fill('0');
   await form.getByLabel('Opening date').fill('2025-01-01');
   await form.getByRole('button', { name: 'Add Account' }).click();
-  await openAccountPage(page, name);
+  await openAccountManage(page, name);
 
   const entry = page.getByRole('region', { name: 'Manual transactions' });
   await entry.getByLabel('Date').fill('2025-10-10');

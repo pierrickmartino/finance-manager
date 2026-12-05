@@ -68,7 +68,8 @@ export function isPartlyTransfer({ splitLines }: WithSplitLines): boolean {
   return splitLines.some((line) => line.transferId !== null);
 }
 
-type ClassificationKind = 'transfer' | 'split' | 'category' | 'unclassified';
+/** How a Transaction is classified, first match wins: Transfer, Split, Category, else none. */
+export type ClassificationKind = 'transfer' | 'split' | 'category' | 'unclassified';
 
 function classificationKind(transaction: Classified): ClassificationKind {
   if (transaction.transferId) return 'transfer';
@@ -97,11 +98,19 @@ const KIND_CLASS: Partial<Record<ClassificationKind, string>> = {
 };
 
 /**
+ * The colour of a classification's words, in the Transactions list and the Ledger alike:
+ * Transfer and Unclassified stand out; other kinds stay plain ('').
+ */
+export function classificationKindClass(kind: ClassificationKind): string {
+  return KIND_CLASS[kind] ?? '';
+}
+
+/**
  * "Groceries", "Transfer", "Split (n)" or "Unclassified", coloured so Transfer and Unclassified
  * stand out, with a "Partly Transfer" badge on a split Transaction with a Transfer line.
  */
 export function CategoryLabel({ transaction }: { transaction: TransactionListItem }) {
-  const className = KIND_CLASS[classificationKind(transaction)];
+  const className = classificationKindClass(classificationKind(transaction));
   const text = categoryText(transaction);
   const label = className ? <span className={className}>{text}</span> : <>{text}</>;
   if (!isPartlyTransfer(transaction)) return label;

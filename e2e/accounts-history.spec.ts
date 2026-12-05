@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   accountDetail,
   accountListEntry,
+  openAccountManage,
   openAccountPage,
   openNewAccountForm,
 } from './support/accounts';
@@ -46,7 +47,7 @@ test('creates, edits and archives an Account, then finds each change in History'
   await expect(accountListEntry(page, accountName)).toHaveAttribute('aria-current', 'true');
 
   // A rejected edit keeps what was typed and explains why
-  await openAccountPage(page, accountName);
+  await openAccountManage(page, accountName);
   await expect(page.getByRole('heading', { name: accountName })).toBeVisible();
   await page.getByLabel('Opening balance').fill('12x');
   await page.getByRole('button', { name: 'Save' }).click();

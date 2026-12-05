@@ -14,6 +14,7 @@ import {
   type TransactionQuery,
 } from '@/server/services/transactions';
 import { bulkFilterOf, readTransactionSearch, transactionsHref, type SearchValues } from './search';
+import { transactionsDetailList } from './[id]/detail-list';
 import { loadTransactionView } from './[id]/transaction-view';
 import { TransactionDrawerPanel } from './transaction-drawer-panel';
 import { isAccountNameShown } from './transaction-display';
@@ -56,7 +57,9 @@ export default async function TransactionsPage({ searchParams }: TransactionsPag
     listCategoryGroups(ctx),
     listPayees(ctx),
     listTags(ctx),
-    search.selected ? loadTransactionView(ctx, search.selected, search) : null,
+    search.selected
+      ? loadTransactionView(ctx, search.selected, transactionsDetailList(search))
+      : null,
   ]);
   const error = search.error ?? queryError;
 

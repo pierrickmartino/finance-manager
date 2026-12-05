@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { openAccountPage, openNewAccountForm } from './support/accounts';
+import { openAccountManage, openNewAccountForm } from './support/accounts';
 
 const UBS_DIR = path.join(import.meta.dirname, '../test/fixtures/import/ubs');
 const UBS_OCTOBER = path.join(UBS_DIR, 'ubs-chf-2025-10.csv');
@@ -25,7 +25,7 @@ test('uploads a UBS CSV, previews it, commits it, and skips it when uploaded aga
   await form.getByLabel('Account name').fill(accountName);
   await form.getByLabel('Import format').selectOption({ label: 'UBS CSV' });
   await form.getByRole('button', { name: 'Add Account' }).click();
-  await openAccountPage(page, accountName);
+  await openAccountManage(page, accountName);
   await expect(page.getByRole('heading', { name: accountName })).toBeVisible();
   await expect(page.getByText('No Imports yet.')).toBeVisible();
 

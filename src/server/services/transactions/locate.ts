@@ -91,3 +91,70 @@ export async function locateTransaction(
     nextPage: row.nextId ? pageOf(nextPosition) : null,
   };
 }
+
+/** Where a Transaction sits in an Account's Ledger, for stepping through it (ADR-0013). */
+export type LedgerPlace = Pick<
+  TransactionPlace,
+  'matches' | 'position' | 'total' | 'previousId' | 'nextId'
+>;
+
+/** A Ledger as a list: one Account's Transactions booked within a Period (GLOSSARY: Ledger). */
+export interface LedgerListQuery {
+  accountId: string;
+  from: string;
+  to: string;
+}
+
+const ledgerListInput = z.object({
+  accountId: z.uuid(),
+  from: z.iso.date(),
+  to: z.iso.date(),
+});
+
+/**
+ * Locates a Transaction in an Account's Ledger over a Period. Ledger order (booking date, then
+ * the Bank's order, ascending) is the Transactions list's order reversed, so the previous
+ * Transaction is the nearest older one and the next the nearest newer. Compared on that key, a
+ * Transaction outside the Ledger still has its place (ADR-0013's live list).
+ */
+export async function locateInLedger(
+  ctx: ServiceContext,
+  query: LedgerListQuery,
+  id: string,
+): Promise<LedgerPlace> {
+  const notFound = new NotFoundError('Transaction not found');
+  if (!transactionId.safeParse(id).success) throw notFound;
+  const ledger = parseInput(ledgerListInput, query);
+  /** The Ledger's Transactions that also meet `condition`. */
+  const ledgerRowsWhere = (condition: string): string =>
+    `FROM "transaction" t
+     WHERE t.account_id = $1 AND t.booking_date BETWEEN $2 AND $3 AND ${condition}`;
+
+  const result = await ctx.db.query<{
+    total: number;
+    olderCount: number;
+    matches: boolean;
+    previousId: string | null;
+    nextId: string | null;
+  }>(
+    `SELECT
+       (SELECT count(*)::int ${ledgerRowsWhere('TRUE')}) AS total,
+       (SELECT count(*)::int ${ledgerRowsWhere(OLDER_THAN_LOCATED)}) AS "olderCount",
+       EXISTS (SELECT 1 ${ledgerRowsWhere('t.id = located.id')}) AS matches,
+       (SELECT t.id ${ledgerRowsWhere(OLDER_THAN_LOCATED)}
+          ORDER BY t.booking_date DESC, t.entry_order DESC LIMIT 1) AS "previousId",
+       (SELECT t.id ${ledgerRowsWhere(NEWER_THAN_LOCATED)}
+          ORDER BY t.booking_date, t.entry_order LIMIT 1) AS "nextId"
+     FROM "transaction" located WHERE located.id = $4::uuid`,
+    [ledger.accountId, ledger.from, ledger.to, id],
+  );
+  const row = result.rows[0];
+  if (!row) throw notFound;
+  return {
+    matches: row.matches,
+    position: row.matches ? row.olderCount + 1 : null,
+    total: row.total,
+    previousId: row.previousId,
+    nextId: row.nextId,
+  };
+}

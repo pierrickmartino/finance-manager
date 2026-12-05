@@ -1,0 +1,141 @@
+import { describe, expect, test } from 'vitest';
+import {
+  accountHref,
+  accountTabOf,
+  ledgerAfterDeleteHref,
+  ledgerDetailHref,
+  ledgerPresetOf,
+  ledgerTransactionsHref,
+  readLedgerList,
+} from './links';
+
+describe('accountTabOf', () => {
+  test('opens the Ledger by default', () => {
+    expect(accountTabOf(undefined)).toBe('ledger');
+  });
+
+  test('reads the Manage tab', () => {
+    expect(accountTabOf('manage')).toBe('manage');
+  });
+
+  test('falls back to the Ledger for a tab it does not know, or a repeated one', () => {
+    expect(accountTabOf('settings')).toBe('ledger');
+    expect(accountTabOf(['manage', 'ledger'])).toBe('ledger');
+  });
+});
+
+describe('accountHref', () => {
+  test('is the bare Account page for the Ledger', () => {
+    expect(accountHref('a1')).toBe('/accounts/a1');
+    expect(accountHref('a1', { tab: 'ledger' })).toBe('/accounts/a1');
+  });
+
+  test('names the Manage tab', () => {
+    expect(accountHref('a1', { tab: 'manage' })).toBe('/accounts/a1?tab=manage');
+  });
+});
+
+describe('ledgerPresetOf', () => {
+  test('reads a Period preset', () => {
+    expect(ledgerPresetOf('rolling-90-days')).toBe('rolling-90-days');
+  });
+
+  test('reads none for a missing, unknown or repeated value, so the Ledger opens on its default', () => {
+    expect(ledgerPresetOf(undefined)).toBeUndefined();
+    expect(ledgerPresetOf('last-week')).toBeUndefined();
+    expect(ledgerPresetOf(['all-time', 'rolling-30-days'])).toBeUndefined();
+  });
+});
+
+describe('accountHref with a Period', () => {
+  test('keeps the Ledger Period in its own parameter', () => {
+    expect(accountHref('a1', { period: 'year-to-date' })).toBe('/accounts/a1?period=year-to-date');
+  });
+
+  test('carries the Period on the Manage tab, so returning to the Ledger keeps it', () => {
+    expect(accountHref('a1', { tab: 'manage', period: 'all-time' })).toBe(
+      '/accounts/a1?tab=manage&period=all-time',
+    );
+  });
+
+  test('opens no Transaction drawer on the Manage tab', () => {
+    expect(accountHref('a1', { tab: 'manage', selected: 't1' })).toBe('/accounts/a1?tab=manage');
+  });
+});
+
+describe('accountHref with a selected Transaction', () => {
+  test('opens it in the Transaction drawer over the Ledger, keeping the Period', () => {
+    expect(accountHref('a1', { period: 'all-time', selected: 't1' })).toBe(
+      '/accounts/a1?period=all-time&selected=t1',
+    );
+    expect(accountHref('a1', { selected: 't1' })).toBe('/accounts/a1?selected=t1');
+  });
+});
+
+describe('ledgerDetailHref', () => {
+  test('opens the Transaction detail carrying the Ledger as its list: the Account and the Period', () => {
+    expect(ledgerDetailHref('t1', { accountId: 'a1', preset: 'year-to-date' })).toBe(
+      '/transactions/t1?ledger=a1&period=year-to-date',
+    );
+  });
+});
+
+describe('readLedgerList', () => {
+  test('reads the Ledger a Transaction detail was opened from', () => {
+    expect(readLedgerList({ ledger: 'a1', period: 'rolling-90-days', list: '1' })).toEqual({
+      accountId: 'a1',
+      preset: 'rolling-90-days',
+    });
+  });
+
+  test("reads no Period for an unknown one, so the Ledger's default applies", () => {
+    expect(readLedgerList({ ledger: 'a1', period: 'last-week' })).toEqual({
+      accountId: 'a1',
+      preset: undefined,
+    });
+  });
+
+  test('reads none without a single Ledger Account', () => {
+    expect(readLedgerList({ list: '1' })).toBeNull();
+    expect(readLedgerList({ ledger: '' })).toBeNull();
+    expect(readLedgerList({ ledger: ['a1', 'a2'] })).toBeNull();
+  });
+
+  test('reads back what ledgerDetailHref writes', () => {
+    const list = { accountId: 'a1', preset: 'all-time' } as const;
+    const params = Object.fromEntries(
+      new URL(ledgerDetailHref('t1', list), 'http://x').searchParams,
+    );
+
+    expect(readLedgerList(params)).toEqual(list);
+  });
+});
+
+describe('ledgerAfterDeleteHref', () => {
+  const list = { accountId: 'a1', preset: 'all-time' } as const;
+  const place = { matches: true, position: 2, total: 3 };
+
+  test("returns to the Ledger with the deleted Transaction's next neighbour open", () => {
+    expect(ledgerAfterDeleteHref(list, { ...place, previousId: 't1', nextId: 't3' })).toBe(
+      '/accounts/a1?period=all-time&selected=t3',
+    );
+  });
+
+  test('opens the previous one after the last, and none once the Ledger is empty', () => {
+    expect(ledgerAfterDeleteHref(list, { ...place, previousId: 't1', nextId: null })).toBe(
+      '/accounts/a1?period=all-time&selected=t1',
+    );
+    expect(ledgerAfterDeleteHref(list, { ...place, previousId: null, nextId: null })).toBe(
+      '/accounts/a1?period=all-time',
+    );
+    expect(ledgerAfterDeleteHref(list, null)).toBe('/accounts/a1?period=all-time');
+  });
+});
+
+describe('ledgerTransactionsHref', () => {
+  test("opens the Transactions list filtered to the Account and the Period's dates", () => {
+    expect(ledgerTransactionsHref('a1', { from: '2025-10-02', to: '2025-10-31' })).toBe(
+      '/transactions?from=2025-10-02&to=2025-10-31&accountId=a1',
+    );
+  });
+});

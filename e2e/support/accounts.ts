@@ -23,3 +23,16 @@ export async function openAccountPage(page: Page, name: string): Promise<void> {
   await accountDetail(page, name).getByRole('link', { name: 'Open Account' }).click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 }
+
+/**
+ * On /accounts: opens the Account's own page, then its Manage tab (Imports, Manual transactions,
+ * Balance snapshots, settings); the page opens on its Ledger.
+ */
+export async function openAccountManage(page: Page, name: string): Promise<void> {
+  await openAccountPage(page, name);
+  await page
+    .getByRole('navigation', { name: 'Account', exact: true })
+    .getByRole('link', { name: 'Manage' })
+    .click();
+  await expect(page).toHaveURL(/\?tab=manage$/);
+}

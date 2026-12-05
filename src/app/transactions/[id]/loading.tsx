@@ -3,6 +3,7 @@
 import type { ReactElement } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { PLACEHOLDER_CLASS } from '@/components/surface';
+import { LEDGER_LIST_PARAM } from '@/lib/accounts/links';
 import { DETAIL_LIST_MARKER } from '../search';
 import { TransactionMorph } from '../transaction-morph';
 import {
@@ -23,8 +24,9 @@ import {
  */
 export default function Loading(): ReactElement {
   const { id } = useParams<{ id: string }>();
-  // Opened from the Transactions list: its Previous / Next will sit at the line's right.
-  const hasList = useSearchParams().has(DETAIL_LIST_MARKER);
+  // Opened from the Transactions list or a Ledger: its Previous / Next will sit at the line's right.
+  const params = useSearchParams();
+  const hasList = params.has(DETAIL_LIST_MARKER) || params.has(LEDGER_LIST_PARAM);
   return (
     <section aria-label="Loading the Transaction" aria-busy="true" className="flex flex-col gap-5">
       <span className="sr-only">Loading</span>

@@ -11,7 +11,7 @@ import { seedLogo } from './support/logos';
 import { withServices } from './support/services';
 import { addPayee } from './support/payees';
 import { openMoreFilters, openTransaction } from './support/transactions';
-import { openAccountPage, openNewAccountForm } from './support/accounts';
+import { openAccountManage, openNewAccountForm } from './support/accounts';
 
 const UBS_OCTOBER = path.join(
   import.meta.dirname,
@@ -40,7 +40,7 @@ test('manages Payees as master / detail, with each Payee’s latest Transactions
   await accountForm.getByLabel('Account name').fill(accountName);
   await accountForm.getByLabel('Import format').selectOption({ label: 'UBS CSV' });
   await accountForm.getByRole('button', { name: 'Add Account' }).click();
-  await openAccountPage(page, accountName);
+  await openAccountManage(page, accountName);
   await page.getByLabel('Bank file (UBS CSV)').setInputFiles(UBS_OCTOBER);
   await page.getByRole('button', { name: 'Preview import' }).click();
   await page.getByRole('button', { name: 'Commit import (14 new)' }).click();
