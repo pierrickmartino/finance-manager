@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { listStepFor, type ListStepKeyEvent } from './list-step-keys';
+import {
+  isApplyAndNextKey,
+  isPlainKeyPress,
+  listStepFor,
+  type ListStepKeyEvent,
+} from './list-step-keys';
 
 const press = (key: string, overrides: Partial<ListStepKeyEvent> = {}): ListStepKeyEvent => ({
   key,
@@ -50,5 +55,35 @@ describe('listStepFor', () => {
 
   it('does nothing for a key already handled, such as during IME composition', () => {
     expect(listStepFor(press('j', { isComposing: true }))).toBeNull();
+  });
+});
+
+describe('isPlainKeyPress', () => {
+  it('is a shortcut on a ticked checkbox or radio, never in a text input', () => {
+    const on = (type: string) => press('c', { target: { tagName: 'INPUT', type } });
+    expect(isPlainKeyPress(on('checkbox'))).toBe(true);
+    expect(isPlainKeyPress(on('radio'))).toBe(true);
+    expect(isPlainKeyPress(on('text'))).toBe(false);
+    expect(isPlainKeyPress(press('c', { target: { tagName: 'INPUT' } }))).toBe(false);
+  });
+
+  it('is no shortcut with a modifier held', () => {
+    expect(isPlainKeyPress(press('c'))).toBe(true);
+    expect(isPlainKeyPress(press('c', { metaKey: true }))).toBe(false);
+  });
+});
+
+describe('isApplyAndNextKey', () => {
+  it('is Cmd+Enter or Ctrl+Enter, even from inside a select', () => {
+    const select = { target: { tagName: 'SELECT' } };
+    expect(isApplyAndNextKey(press('Enter', { metaKey: true, ...select }))).toBe(true);
+    expect(isApplyAndNextKey(press('Enter', { ctrlKey: true, ...select }))).toBe(true);
+  });
+
+  it('is not plain Enter, nor with Shift or Alt also held, nor while composing', () => {
+    expect(isApplyAndNextKey(press('Enter'))).toBe(false);
+    expect(isApplyAndNextKey(press('Enter', { metaKey: true, shiftKey: true }))).toBe(false);
+    expect(isApplyAndNextKey(press('Enter', { ctrlKey: true, altKey: true }))).toBe(false);
+    expect(isApplyAndNextKey(press('Enter', { metaKey: true, isComposing: true }))).toBe(false);
   });
 });

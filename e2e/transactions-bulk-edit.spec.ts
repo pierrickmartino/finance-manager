@@ -250,6 +250,18 @@ test('selects every Transaction the filter matches, across pages, and bulk edits
   const categories = bar.getByRole('dialog', { name: 'Set Category' });
   await categories.getByLabel('Find a Category').fill(groceriesName);
   await categories.getByRole('button', { name: groceriesName }).click();
+  // An edit of the whole filter names its count and waits to be confirmed
+  const confirm = bar.getByRole('alertdialog', { name: 'Confirm Bulk edit' });
+  await expect(confirm).toContainText(
+    `Set ${groceriesName} on all ${SEEDED} Transactions matching this filter?`,
+  );
+  await page.keyboard.press('Escape');
+  await expect(confirm).toBeHidden();
+  await expect(bar).toContainText(`${SEEDED} selected`);
+  await bar.getByRole('button', { name: 'Category' }).click();
+  await categories.getByLabel('Find a Category').fill(groceriesName);
+  await categories.getByRole('button', { name: groceriesName }).click();
+  await confirm.getByRole('button', { name: `Apply to ${SEEDED} Transactions` }).click();
   await expect(page.getByRole('status')).toHaveText(
     `Set ${groceriesName}: ${SEEDED - 1} Transactions changed · 1 split or Transfer left out.`,
   );

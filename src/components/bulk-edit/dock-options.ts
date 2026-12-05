@@ -86,3 +86,8 @@ export function bulkResultMessage(label: string, { count, leftOut }: BulkEditRes
   const leftOutPart = leftOut > 0 ? ` · ${leftOut} split or Transfer left out` : '';
   return `${label}: ${transactionCountLabel(count)} changed${leftOutPart}.`;
 }
+
+/** What an undone edit reports, e.g. "Undone: 3 Transactions put back." */
+export function undoResultMessage(count: number): string {
+  return `Undone: ${transactionCountLabel(count)} put back.`;
+}

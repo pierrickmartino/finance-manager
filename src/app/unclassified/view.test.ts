@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { groupFacts, selectedGroupKey, unclassifiedHref, type FactsTransaction } from './view';
+import {
+  groupFacts,
+  groupNeighbours,
+  selectedGroupKey,
+  unclassifiedHref,
+  type FactsTransaction,
+} from './view';
 
 function transaction(extra: Partial<FactsTransaction> = {}): FactsTransaction {
   return {
@@ -86,5 +92,40 @@ describe('groupFacts', () => {
       lastDate: undefined,
       counterparties: [],
     });
+  });
+});
+
+describe('groupNeighbours', () => {
+  const groups = [{ key: 'migros' }, { key: 'sbb' }, { key: 'coop' }];
+  const onePage = { page: 1, pageCount: 1 };
+
+  test('links the groups either side of the selected one', () => {
+    expect(groupNeighbours(groups, 'sbb', onePage)).toEqual({
+      previous: '/unclassified?group=migros',
+      next: '/unclassified?group=coop',
+    });
+  });
+
+  test('stops at both ends of the only page', () => {
+    expect(groupNeighbours(groups, 'migros', onePage).previous).toBeNull();
+    expect(groupNeighbours(groups, 'coop', onePage).next).toBeNull();
+  });
+
+  test('crosses into the neighbouring pages at the ends of a page', () => {
+    const middle = { page: 2, pageCount: 3 };
+    expect(groupNeighbours(groups, 'migros', middle).previous).toBe('/unclassified');
+    expect(groupNeighbours(groups, 'coop', middle).next).toBe('/unclassified?page=3');
+    expect(groupNeighbours(groups, 'sbb', middle).next).toBe('/unclassified?page=2&group=coop');
+  });
+
+  test('goes to the front of the queue from a group no longer listed', () => {
+    expect(groupNeighbours(groups, 'emptied', onePage)).toEqual({
+      previous: null,
+      next: '/unclassified?group=migros',
+    });
+    expect(groupNeighbours([], 'emptied', { page: 1, pageCount: 2 }).next).toBe(
+      '/unclassified?page=2',
+    );
+    expect(groupNeighbours([], 'emptied', onePage).next).toBeNull();
   });
 });

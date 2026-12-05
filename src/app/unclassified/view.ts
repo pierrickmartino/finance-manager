@@ -20,6 +20,37 @@ export function selectedGroupKey(
   return groupParam ?? groups[0]?.key;
 }
 
+/** Where `k` and `j` go from the selected group: null at an end of the whole list. */
+export interface GroupNeighbours {
+  previous: string | null;
+  next: string | null;
+}
+
+/**
+ * The groups before and after the selected one, as links, for `k` / `j` and "Apply and go to
+ * next group". Across a page boundary they open the neighbouring page, whose largest group is
+ * then selected. A selected group this page doesn't list (just emptied, so gone from the list)
+ * has the largest group listed as its next: the queue's front.
+ */
+export function groupNeighbours(
+  groups: readonly { key: string }[],
+  selectedKey: string | undefined,
+  { page, pageCount }: { page: number; pageCount: number },
+): GroupNeighbours {
+  const index = groups.findIndex((group) => group.key === selectedKey);
+  const at = (i: number): string | null => {
+    const group = groups[i];
+    return group ? unclassifiedHref({ page, group: group.key }) : null;
+  };
+  const nextPage = page < pageCount ? unclassifiedHref({ page: page + 1 }) : null;
+  const previousPage = page > 1 ? unclassifiedHref({ page: page - 1 }) : null;
+  if (index === -1) return { previous: null, next: at(0) ?? nextPage };
+  return {
+    previous: index > 0 ? at(index - 1) : previousPage,
+    next: index < groups.length - 1 ? at(index + 1) : nextPage,
+  };
+}
+
 /** The fields of a Transaction the group's key facts read. */
 export interface FactsTransaction {
   bookingDate: string;

@@ -1,21 +1,21 @@
 'use client';
 
-import { useId, useState, useTransition, type FormEvent, type ReactNode } from 'react';
-import { FIELD_LABEL_CLASS, FieldError } from '@/components/form';
-import { INPUT_CLASS } from '@/components/named-list';
+import { useRouter } from 'next/navigation';
+import { useEffect, useId, useRef, useState } from 'react';
+import { FieldError } from '@/components/form';
 import {
   CARD_CLASS,
   GHOST_BUTTON_CLASS,
-  PRIMARY_BUTTON_CLASS,
+  KEY_HINT_CLASS,
+  LINK_BUTTON_CLASS,
   SMALL_BUTTON_CLASS,
 } from '@/components/surface';
+import { isPlainKeyPress, keyPressOf } from '@/lib/list-step-keys';
 import type { CategoryGroup } from '@/server/services/categories';
-import { MAX_PAYEE_NAME_LENGTH } from '@/server/services/payees/model';
 import type { Tag } from '@/server/services/tags';
-import type { BulkChanges } from '@/server/services/transactions/bulk-edit';
-import { bulkEditAction } from './actions';
-import { bulkResultMessage } from './dock-options';
+import { ActionPanel, type ActionKind } from './bar-panels';
 import type { BulkScope } from './scope';
+import { useSharedBulkEditRun, type BulkEdit, type BulkEditRun } from './use-bulk-edit-run';
 
 /** What the bar's pickers offer, as the page loads it. */
 export interface BulkEditLists {
@@ -32,90 +32,122 @@ export interface BulkActionBarProps extends BulkEditLists {
   scope: BulkScope;
   /** How many Transactions the scope holds ("n selected"); the bar hides at 0. */
   count: number;
+  /**
+   * Whether the scope is a whole group, not ticked rows: its count is then sent with the edit,
+   * which is refused if the group holds another number by the time it applies.
+   */
+  isWholeScope: boolean;
   /** The Tags Remove Tag offers: those on the selected Transactions. */
   removableTags: BulkEditLists['tags'];
   /** Empties the selection: on Clear selection, and after an edit succeeds. */
   onClear: () => void;
+  /** Selects the whole scope: the `c` key with nothing selected does it first. */
+  onSelectAll: () => void;
+  /** Where "Apply and go to next group" goes; null for the last group. */
+  nextHref: string | null;
 }
 
-type ActionKind = 'category' | 'payee' | 'addTag' | 'removeTag';
+/** The `c` key opens Set Category, selecting the whole group first if nothing is selected. */
+export const CATEGORY_KEY = 'c';
 
-const ACTIONS: { kind: ActionKind; label: string }[] = [
-  { kind: 'category', label: 'Set Category' },
+const ACTIONS: { kind: ActionKind; label: string; key?: string }[] = [
+  { kind: 'category', label: 'Set Category', key: CATEGORY_KEY },
   { kind: 'payee', label: 'Set Payee' },
   { kind: 'addTag', label: 'Add Tag' },
   { kind: 'removeTag', label: 'Remove Tag' },
 ];
 
-/** One action, ready to send: the change, and what the result message calls it. */
-interface Edit {
-  changes: BulkChanges;
-  /** The action in words, e.g. "Set Groceries". */
-  label: string;
-}
-
 /**
  * The Bulk edit action bar: while Transactions are selected, "n selected", Set Category,
- * Set Payee, Add Tag, Remove Tag and Clear selection. Each action applies at once as one Bulk
- * edit, reports what it changed (and what it left out), then clears the selection. Above the
- * list from `lg` up; below, it sticks to the bottom of the screen. Its parent is a flex column.
+ * Set Payee, Add Tag, Remove Tag and Clear selection. Each action applies as one Bulk edit once
+ * its Apply, which names the count, is pressed; it reports what it changed (and what it left
+ * out) with an Undo, then clears the selection. Under a `BulkEditRunProvider` the report and its
+ * Undo outlive the bar, so they stay after "Apply and go to next group". Above the list from
+ * `lg` up; below, it sticks to the bottom of the screen. Its parent is a flex column.
  */
 export function BulkActionBar({
   scope,
   count,
+  isWholeScope,
   groups,
   payeeNames,
   tags,
   removableTags,
   onClear,
+  onSelectAll,
+  nextHref,
 }: BulkActionBarProps) {
   const panelId = useId();
+  const router = useRouter();
+  const run = useSharedBulkEditRun();
   const [open, setOpen] = useState<ActionKind | null>(null);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-  const [isPending, startTransition] = useTransition();
+  const [focusRequest, setFocusRequest] = useState(0);
+  const triggers = useRef<Partial<Record<ActionKind, HTMLButtonElement | null>>>({});
 
-  const apply = (edit: Edit): void => {
-    setError('');
-    startTransition(async () => {
-      const result = await bulkEditAction(scope, edit.changes);
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      setMessage(bulkResultMessage(edit.label, result.data));
-      setOpen(null);
-      onClear();
+  const apply = (edit: BulkEdit, andNext: boolean): void => {
+    run.apply(scope, edit, {
+      expectedCount: isWholeScope ? count : undefined,
+      onApplied: () => {
+        setOpen(null);
+        onClear();
+        if (andNext && nextHref) router.push(nextHref);
+      },
     });
+  };
+
+  const close = (): void => {
+    if (open) triggers.current[open]?.focus();
+    setOpen(null);
   };
 
   const clear = (): void => {
     setOpen(null);
-    setMessage('');
-    setError('');
     onClear();
   };
 
-  const isShown = count > 0 || message !== '' || error !== '';
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.defaultPrevented || run.isPending || event.key !== CATEGORY_KEY) return;
+      if (!isPlainKeyPress(keyPressOf(event))) return;
+      event.preventDefault();
+      if (count === 0) onSelectAll();
+      setOpen('category');
+      setFocusRequest((request) => request + 1);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [count, onSelectAll, run.isPending]);
+
+  const isShown = count > 0 || run.message !== '' || run.error !== '';
 
   return (
     <section
       aria-label="Bulk edit"
+      aria-busy={run.isPending}
       className={`${CARD_CLASS} sticky bottom-0 z-10 order-last flex-col gap-3 p-3 lg:static lg:order-first ${isShown ? 'flex' : 'hidden'}`}
     >
       {count > 0 ? (
         <div className="flex flex-wrap items-center gap-2">
           <span className="mr-2 text-sm font-medium tabular-nums">{count} selected</span>
-          {ACTIONS.map(({ kind, label }) => (
+          {ACTIONS.map(({ kind, label, key }) => (
             <button
               key={kind}
+              ref={(element) => {
+                triggers.current[kind] = element;
+              }}
               type="button"
               aria-expanded={open === kind}
               aria-controls={open === kind ? panelId : undefined}
+              aria-keyshortcuts={key}
               onClick={() => setOpen(open === kind ? null : kind)}
-              className={`${SMALL_BUTTON_CLASS} ${open === kind ? 'bg-accent-tint' : ''}`}
+              className={`${SMALL_BUTTON_CLASS} inline-flex items-center gap-1.5 ${open === kind ? 'bg-accent-tint' : ''}`}
             >
               {label}
+              {key && (
+                <kbd aria-hidden="true" className={KEY_HINT_CLASS}>
+                  {key}
+                </kbd>
+              )}
             </button>
           ))}
           <button type="button" onClick={clear} className={`${GHOST_BUTTON_CLASS} ml-auto`}>
@@ -124,212 +156,55 @@ export function BulkActionBar({
         </div>
       ) : (
         <div className="flex items-center justify-end">
-          <button type="button" onClick={clear} className={GHOST_BUTTON_CLASS}>
+          <button type="button" onClick={run.dismiss} className={GHOST_BUTTON_CLASS}>
             Dismiss
           </button>
         </div>
       )}
       {count > 0 && open && (
-        <div id={panelId}>
+        <div
+          id={panelId}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              close();
+            }
+          }}
+        >
           <ActionPanel
             kind={open}
+            count={count}
             groups={groups}
             payeeNames={payeeNames}
             tags={tags}
             removableTags={removableTags}
-            isPending={isPending}
+            isPending={run.isPending}
+            hasNext={nextHref !== null}
+            focusRequest={focusRequest}
             onApply={apply}
           />
         </div>
       )}
-      <p role="status" className="text-sm text-muted empty:hidden">
-        {message}
-      </p>
-      {error && <FieldError message={error} />}
+      <BulkEditResult run={run} />
     </section>
   );
 }
 
-interface ActionPanelProps extends Pick<
-  BulkActionBarProps,
-  'groups' | 'payeeNames' | 'tags' | 'removableTags'
-> {
-  kind: ActionKind;
-  isPending: boolean;
-  onApply: (edit: Edit) => void;
-}
-
-/** The open action's picker and its Apply button; each opens blank. */
-function ActionPanel({ kind, ...props }: ActionPanelProps) {
-  switch (kind) {
-    case 'category':
-      return <CategoryPanel {...props} />;
-    case 'payee':
-      return <PayeePanel {...props} />;
-    case 'addTag':
-      return <AddTagPanel {...props} />;
-    case 'removeTag':
-      return <RemoveTagPanel {...props} />;
-  }
-}
-
-type PanelProps = Omit<ActionPanelProps, 'kind'>;
-
-interface PanelFormProps {
-  isPending: boolean;
-  /** The Edit to apply, or null while nothing is picked. */
-  edit: Edit | null;
-  onApply: (edit: Edit) => void;
-  children: ReactNode;
-}
-
-function PanelForm({ isPending, edit, onApply, children }: PanelFormProps) {
-  const onSubmit = (event: FormEvent<HTMLFormElement>): void => {
-    event.preventDefault();
-    if (edit) onApply(edit);
-  };
+/** The last edit's report with its Undo, and any error. */
+function BulkEditResult({ run }: { run: BulkEditRun }) {
   return (
-    <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-2">
-      {children}
-      <button type="submit" disabled={isPending || !edit} className={PRIMARY_BUTTON_CLASS}>
-        Apply
-      </button>
-    </form>
-  );
-}
-
-function CategoryPanel({ groups, isPending, onApply }: PanelProps) {
-  const [categoryId, setCategoryId] = useState('');
-  const category = groups.flatMap((group) => group.categories).find((c) => c.id === categoryId);
-  const edit: Edit | null = category
-    ? {
-        changes: { categoryId: category.id },
-        label: `Set ${category.name}`,
-      }
-    : null;
-  return (
-    <PanelForm isPending={isPending} edit={edit} onApply={onApply}>
-      <label className={FIELD_LABEL_CLASS}>
-        Category
-        <select
-          autoFocus
-          value={categoryId}
-          onChange={(event) => setCategoryId(event.target.value)}
-          className={INPUT_CLASS}
-        >
-          <option value="">Choose a Category</option>
-          {groups.map((group) => (
-            <optgroup key={group.id} label={group.name}>
-              {group.categories.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.name}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-      </label>
-    </PanelForm>
-  );
-}
-
-function PayeePanel({ payeeNames, isPending, onApply }: PanelProps) {
-  const listId = useId();
-  const [name, setName] = useState('');
-  const payeeName = name.trim();
-  const edit: Edit | null = payeeName
-    ? {
-        changes: { payeeName },
-        label: `Set ${payeeName}`,
-      }
-    : null;
-  return (
-    <PanelForm isPending={isPending} edit={edit} onApply={onApply}>
-      <label className={FIELD_LABEL_CLASS}>
-        Payee
-        <input
-          autoFocus
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          list={listId}
-          maxLength={MAX_PAYEE_NAME_LENGTH}
-          autoComplete="off"
-          placeholder="Pick or type a new name"
-          className={INPUT_CLASS}
-        />
-        <datalist id={listId}>
-          {payeeNames.map((option) => (
-            <option key={option} value={option} />
-          ))}
-        </datalist>
-      </label>
-    </PanelForm>
-  );
-}
-
-function AddTagPanel({ tags, isPending, onApply }: PanelProps) {
-  const listId = useId();
-  const [name, setName] = useState('');
-  const tagName = name.trim();
-  const edit: Edit | null = tagName
-    ? {
-        changes: { addTagNames: [tagName] },
-        label: `Added ${tagName}`,
-      }
-    : null;
-  return (
-    <PanelForm isPending={isPending} edit={edit} onApply={onApply}>
-      <label className={FIELD_LABEL_CLASS}>
-        Tag
-        <input
-          autoFocus
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          list={listId}
-          autoComplete="off"
-          placeholder="Pick or type a new Tag"
-          className={INPUT_CLASS}
-        />
-        <datalist id={listId}>
-          {tags.map((tag) => (
-            <option key={tag.id} value={tag.name} />
-          ))}
-        </datalist>
-      </label>
-    </PanelForm>
-  );
-}
-
-function RemoveTagPanel({ removableTags, isPending, onApply }: PanelProps) {
-  const [tagId, setTagId] = useState(removableTags[0]?.id ?? '');
-  if (removableTags.length === 0) {
-    return <p className="text-sm text-muted">The selected Transactions have no Tags.</p>;
-  }
-  // The selection can change while the panel is open: then the first Tag is the one shown.
-  const tag = removableTags.find((option) => option.id === tagId) ?? removableTags[0];
-  const edit: Edit | null = tag
-    ? {
-        changes: { removeTagIds: [tag.id] },
-        label: `Removed ${tag.name}`,
-      }
-    : null;
-  return (
-    <PanelForm isPending={isPending} edit={edit} onApply={onApply}>
-      <label className={FIELD_LABEL_CLASS}>
-        Tag
-        <select
-          autoFocus
-          value={tag?.id}
-          onChange={(event) => setTagId(event.target.value)}
-          className={INPUT_CLASS}
-        >
-          {removableTags.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.name}
-            </option>
-          ))}
-        </select>
-      </label>
-    </PanelForm>
+    <>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 empty:hidden">
+        <p role="status" className="text-sm text-muted empty:hidden">
+          {run.isPending ? 'Applying…' : run.message}
+        </p>
+        {run.canUndo && !run.isPending && (
+          <button type="button" onClick={run.undo} className={`${LINK_BUTTON_CLASS} text-sm`}>
+            Undo
+          </button>
+        )}
+      </div>
+      {run.error && <FieldError message={run.error} />}
+    </>
   );
 }

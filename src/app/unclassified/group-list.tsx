@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CARD_CLASS } from '@/components/surface';
+import { CARD_CLASS, KEY_HINT_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import type { UnclassifiedGroupPage } from '@/server/services/transactions/unclassified';
 import { unclassifiedHref } from './view';
@@ -73,6 +73,32 @@ export function GroupList({ groupPage, selectedKey, fmt }: GroupListProps) {
           )}
         </div>
       )}
+      <KeyLegend />
     </nav>
+  );
+}
+
+/**
+ * The page's keys, at the list's foot: the groups have no step controls to carry `j` and `k`.
+ * Hidden below `md`, where there is rarely a keyboard; the controls name their keys themselves.
+ */
+function KeyLegend() {
+  const keys: { caps: string[]; label: string }[] = [
+    { caps: ['k', 'j'], label: 'previous / next group' },
+    { caps: ['c'], label: 'Category' },
+  ];
+  return (
+    <p className="hidden flex-wrap items-center gap-x-3 gap-y-1 border-t border-rule px-4 py-2 text-xs text-muted md:flex">
+      {keys.map(({ caps, label }) => (
+        <span key={label} className="inline-flex items-center gap-1">
+          {caps.map((cap) => (
+            <kbd key={cap} className={KEY_HINT_CLASS}>
+              {cap}
+            </kbd>
+          ))}
+          {label}
+        </span>
+      ))}
+    </p>
   );
 }

@@ -11,10 +11,12 @@ import { groupFacts } from './view';
 interface GroupDetailProps {
   groupKey: string;
   fmt: Formatter;
+  /** The next group, for "Apply and go to next group"; null for the last one. */
+  nextHref: string | null;
 }
 
 /** The detail pane: the selected group's key facts, its Transactions and the Bulk edit bar. */
-export async function GroupDetail({ groupKey, fmt }: GroupDetailProps) {
+export async function GroupDetail({ groupKey, fmt, nextHref }: GroupDetailProps) {
   const ctx = await getServiceContext();
   const [members, categoryGroups, payees, tags] = await Promise.all([
     listUnclassifiedGroupTransactions(ctx, groupKey),
@@ -36,6 +38,7 @@ export async function GroupDetail({ groupKey, fmt }: GroupDetailProps) {
         description={description}
         transactions={members.transactions}
         groupCount={members.total}
+        nextHref={nextHref}
         lists={{ groups: categoryGroups, payeeNames: payees.map((payee) => payee.name), tags }}
       />
     </article>

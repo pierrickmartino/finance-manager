@@ -14,6 +14,7 @@ import {
   UNCLASSIFIED_CONDITION,
   type TransactionQuery,
 } from './query';
+import { saveBulkEditUndo } from './bulk-edit-undo';
 import { IS_SPLIT } from './split-guard';
 
 /**
@@ -95,6 +96,12 @@ const bulkEditInput = z.object({
    * Its page and page size, if given, are ignored.
    */
   filter: transactionQueryInput.optional(),
+  /**
+   * How many Transactions the user was shown before committing ("Apply to 120"). When given, an
+   * edit whose scope now holds another number is refused before any write, so a group or filter
+   * that grew or shrank since never changes more (or fewer) than the user agreed to.
+   */
+  expectedCount: z.number().int().nonnegative().optional(),
   changes: bulkChanges,
 });
 
@@ -337,6 +344,14 @@ async function writeTags(tx: Queryable, ids: string[], values: BulkValues): Prom
   );
 }
 
+/** Refuses an edit whose scope no longer holds the count the user confirmed. */
+function refuseCountChange(expected: number | undefined, actual: number): void {
+  if (expected === undefined || expected === actual) return;
+  throw new ValidationError(
+    `This now applies to ${transactionCountLabel(actual)}, not ${formatCount(expected)}: check the selection and apply again`,
+  );
+}
+
 /**
  * Sets the given Payee, Category and Tags on every selected Transaction and locks those fields
  * against the Rules. All or nothing: one failing Transaction rolls the whole edit back.
@@ -349,7 +364,9 @@ export async function bulkEditClassification(
   return mutate(ctx, async (scope) => {
     const ids = await resolveSelectedIds(scope, values);
     if (ids.length === 0) throw new ValidationError('Select at least one Transaction');
+    refuseCountChange(values.expectedCount, ids.length);
     await lockSelected(scope, ids);
+    await saveBulkEditUndo(scope.tx, scope.history.batchId, ids);
     const { changes, summary } = await resolveChanges(scope, values.changes);
     const leftOut =
       changes.categoryId === undefined ? new Set<string>() : await leftOutOfCategory(scope.tx, ids);
