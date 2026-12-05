@@ -68,9 +68,7 @@ function FigureCell({ figure, fmt }: FigureCellProps) {
           >
             {fmt.amount(figure.value, { currency: BASE_CURRENCY, isWhole: true })}
           </Link>
-          {figure.change && (
-            <ChangeLine change={figure.change} fmt={fmt} isLabelHidden />
-          )}
+          {figure.change && <ChangeLine change={figure.change} fmt={fmt} isLabelHidden />}
         </>
       )}
       {!figure.isEmpty && <FigureSparklineMark points={figure.sparkline} />}

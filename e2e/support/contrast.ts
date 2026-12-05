@@ -179,11 +179,16 @@ export async function focusOutline(
 export async function pageColours(
   page: Page,
 ): Promise<{ background: number; text: number; colorScheme: string }> {
-  const computed = await page.evaluate(() => ({
-    background: getComputedStyle(document.body).backgroundColor,
-    text: getComputedStyle(document.body).color,
-    colorScheme: getComputedStyle(document.documentElement).colorScheme,
-  }));
+  // Read through the canvas: the browser may compute a colour as `lab()` or `oklch()`.
+  const reader = await colourReader(page);
+  const computed = await page.evaluate(
+    (reader) => ({
+      background: reader.rgba(getComputedStyle(document.body).backgroundColor),
+      text: reader.rgba(getComputedStyle(document.body).color),
+      colorScheme: getComputedStyle(document.documentElement).colorScheme,
+    }),
+    reader,
+  );
   return {
     background: relativeLuminance(computed.background),
     text: relativeLuminance(computed.text),
