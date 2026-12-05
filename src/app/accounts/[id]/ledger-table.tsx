@@ -8,6 +8,7 @@ import type {
   LedgerMovementRow,
   LedgerTransactionRow,
 } from '@/server/services/accounts/ledger';
+import type { ChfValue } from '@/server/services/fx';
 import { classificationClass, classificationText } from './ledger-display';
 import { LedgerCheckRow } from './ledger-check-row';
 
@@ -51,6 +52,7 @@ export function LedgerTable({ ledger, fmt }: LedgerTableProps) {
             <BalanceRow
               label="Opening balance"
               balance={ledger.opening}
+              chf={ledger.chf ? ledger.chf.opening : undefined}
               fmt={fmt}
               amount={amount}
             />
@@ -70,13 +72,16 @@ export function LedgerTable({ ledger, fmt }: LedgerTableProps) {
             {ledger.rows.length === 0 && (
               <tr className={ROW_CLASS}>
                 <td colSpan={5} className={`${CELL} text-muted`}>
-                  No Transactions in this Period.
+                  {ledger.mode === 'snapshots'
+                    ? 'No Balance snapshots in this Period.'
+                    : 'No Transactions in this Period.'}
                 </td>
               </tr>
             )}
             <BalanceRow
               label="Closing balance"
               balance={ledger.closing}
+              chf={ledger.chf ? ledger.chf.closing : undefined}
               fmt={fmt}
               amount={amount}
             />
@@ -103,6 +108,8 @@ function Row({ row, fmt, amount }: RowProps) {
       <td className={`${CELL} max-w-0 w-full`}>
         {row.kind === 'transaction' ? (
           <TransactionCell row={row} />
+        ) : row.kind === 'snapshot' ? (
+          <span className="text-ink-soft">Balance snapshot</span>
         ) : (
           <span className="text-ink-soft">The Account&apos;s opening balance</span>
         )}
@@ -136,12 +143,14 @@ function TransactionCell({ row }: { row: LedgerTransactionRow }) {
 interface BalanceRowProps {
   label: string;
   balance: LedgerBalance;
+  /** Its CHF value (null: no FX rate); left out for a CHF Account. */
+  chf?: ChfValue | null;
   fmt: Formatter;
   amount: (minor: number) => string;
 }
 
 /** The opening or closing balance: the computed balance at the end of its day (ADR-0014). */
-function BalanceRow({ label, balance, fmt, amount }: BalanceRowProps) {
+function BalanceRow({ label, balance, chf, fmt, amount }: BalanceRowProps) {
   return (
     <tr className={`${ROW_CLASS} font-semibold`}>
       <td className={`${CELL} whitespace-nowrap font-normal text-muted tabular-nums`}>
@@ -150,7 +159,21 @@ function BalanceRow({ label, balance, fmt, amount }: BalanceRowProps) {
       <th scope="row" colSpan={3} className={`${CELL} text-left`}>
         {label}
       </th>
-      <td className={AMOUNT_CELL}>{amount(balance.balanceMinor)}</td>
+      <td className={AMOUNT_CELL}>
+        {amount(balance.balanceMinor)}
+        {chf !== undefined && <ChfLine chf={chf} fmt={fmt} />}
+      </td>
     </tr>
+  );
+}
+
+/** A balance's CHF value with the rate used, or "No FX rate", never a zero. */
+function ChfLine({ chf, fmt }: { chf: ChfValue | null; fmt: Formatter }) {
+  if (!chf) return <div className="text-xs font-normal text-muted">No FX rate</div>;
+  const { amountMinor, rate } = chf;
+  return (
+    <div className="text-xs font-normal text-muted">
+      {fmt.amount(amountMinor, { currency: 'CHF' })} at {rate.rateToChf} ({fmt.date(rate.rateDate)})
+    </div>
   );
 }

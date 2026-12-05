@@ -3,6 +3,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
 import { seedTransactions } from '@test/support/transactions';
+import { seedEurRates } from '@test/support/fx';
+import { recordBalanceSnapshot } from '../balance-snapshots';
 import { createBank } from '../banks';
 import { createCategory, createCategoryGroup } from '../categories';
 import { commitImport, previewImport } from '../imports';
@@ -13,7 +15,6 @@ import { linkTransfer, splitLineSide, transactionSide } from '../transfers';
 import { createAccount, type Account } from '.';
 import { listAccountBalances } from './balances';
 import { readLedger, type Ledger, type LedgerTransactionRow } from './ledger';
-import { recordBalanceSnapshot } from '../balance-snapshots';
 import type { UploadedFile } from '../imports';
 import { archiveAccount } from '.';
 import type { LedgerStatementBalanceRow } from './ledger';
@@ -291,6 +292,130 @@ describe('readLedger', () => {
     });
   });
 
+  describe('an Account with no Transactions', () => {
+    it('lists its Balance snapshots in the Period, each with the change since the one before', async () => {
+      const loan = await account('Loan', {
+        openingBalanceMinor: -500_000,
+        openingDate: '2025-01-01',
+      });
+      await recordBalanceSnapshot(t.ctx, {
+        accountId: loan.id,
+        date: '2025-09-30',
+        balanceMinor: -400_000,
+      });
+      const oct10 = await recordBalanceSnapshot(t.ctx, {
+        accountId: loan.id,
+        date: '2025-10-10',
+        balanceMinor: -390_000,
+      });
+      const oct25 = await recordBalanceSnapshot(t.ctx, {
+        accountId: loan.id,
+        date: '2025-10-25',
+        balanceMinor: -395_000,
+      });
+      await recordBalanceSnapshot(t.ctx, {
+        accountId: loan.id,
+        date: '2025-11-05',
+        balanceMinor: -380_000,
+      });
+
+      const ledger = await lastThirtyDays(loan.id);
+
+      expect(ledger.mode).toBe('snapshots');
+      expect(ledger.opening).toEqual({ date: '2025-10-01', balanceMinor: -400_000 });
+      expect(ledger.rows).toEqual([
+        {
+          kind: 'snapshot',
+          id: oct10.id,
+          date: '2025-10-10',
+          amountMinor: 10_000,
+          balanceAfterMinor: -390_000,
+        },
+        {
+          kind: 'snapshot',
+          id: oct25.id,
+          date: '2025-10-25',
+          amountMinor: -5_000,
+          balanceAfterMinor: -395_000,
+        },
+      ]);
+      expect(ledger.closing).toEqual({ date: '2025-10-31', balanceMinor: -395_000 });
+    });
+
+    it('opens on its opening balance when no Balance snapshot comes before the Period', async () => {
+      const loan = await account('Loan', {
+        openingBalanceMinor: -500_000,
+        openingDate: '2025-01-01',
+      });
+      const oct10 = await recordBalanceSnapshot(t.ctx, {
+        accountId: loan.id,
+        date: '2025-10-10',
+        balanceMinor: -490_000,
+      });
+
+      const ledger = await lastThirtyDays(loan.id);
+
+      expect(ledger.opening.balanceMinor).toBe(-500_000);
+      expect(ledger.rows).toEqual([
+        expect.objectContaining({ kind: 'snapshot', id: oct10.id, amountMinor: 10_000 }),
+      ]);
+      expect(ledger.closing.balanceMinor).toBe(-490_000);
+    });
+
+    it('lists its opening balance before its first Balance snapshot when it opened in the Period', async () => {
+      const loan = await account('Loan', {
+        openingBalanceMinor: -500_000,
+        openingDate: '2025-10-05',
+      });
+      await recordBalanceSnapshot(t.ctx, {
+        accountId: loan.id,
+        date: '2025-10-20',
+        balanceMinor: -495_000,
+      });
+
+      const ledger = await lastThirtyDays(loan.id);
+
+      expect(ledger.opening.balanceMinor).toBe(0);
+      expect(
+        ledger.rows.map((row) =>
+          'amountMinor' in row ? [row.kind, row.amountMinor, row.balanceAfterMinor] : [row.kind],
+        ),
+      ).toEqual([
+        ['accountOpening', -500_000, -500_000],
+        ['snapshot', 5_000, -495_000],
+      ]);
+    });
+
+    it('is empty without Balance snapshots either, keeping its opening balance', async () => {
+      const fresh = await account('Fresh', {
+        openingBalanceMinor: 25_000,
+        openingDate: '2025-01-01',
+      });
+
+      const ledger = await lastThirtyDays(fresh.id);
+
+      expect(ledger.mode).toBe('empty');
+      expect(ledger.rows).toEqual([]);
+      expect(ledger.opening.balanceMinor).toBe(25_000);
+      expect(ledger.closing.balanceMinor).toBe(25_000);
+    });
+  });
+
+  it('shows equal opening and closing balances over a quiet Period', async () => {
+    const current = await account();
+    await seedTransactions(t.ctx.db, current, [
+      { bookingDate: '2025-09-15', amountMinor: -10_000, rawDescription: 'BEFORE' },
+      { bookingDate: '2025-11-02', amountMinor: -1_000, rawDescription: 'AFTER' },
+    ]);
+
+    const ledger = await lastThirtyDays(current.id);
+
+    expect(ledger.mode).toBe('transactions');
+    expect(ledger.rows).toEqual([]);
+    expect(ledger.opening.balanceMinor).toBe(90_000);
+    expect(ledger.closing.balanceMinor).toBe(90_000);
+  });
+
   it("follows the Bank's running balance of an imported statement, between the computed balances", async () => {
     const bank = await createBank(t.ctx, { name: 'UBS' });
     const ubs = await createAccount(t.ctx, {
@@ -491,5 +616,89 @@ describe('readLedger: Statement balances and Gaps', () => {
     expect(ledger.rows.filter((row) => row.kind === 'gap')).toEqual([
       { kind: 'gap', date: '2025-11-01', from: '2025-11-01', to: '2025-11-04' },
     ]);
+  });
+});
+
+describe('readLedger in CHF', () => {
+  async function eurAccount(): Promise<Account> {
+    const bank = await createBank(t.ctx, { name: 'Bank EUR' });
+    return createAccount(t.ctx, {
+      bankId: bank.id,
+      name: 'Euro current',
+      currency: 'EUR',
+      iban: null,
+      kind: 'current',
+      importFormat: null,
+      openingBalanceMinor: 100_000,
+      openingDate: '2025-01-01',
+    });
+  }
+
+  it("gives a non-CHF Account's opening and closing balances in CHF, with the rate used", async () => {
+    const eur = await eurAccount();
+    await createManualTransaction(t.ctx, {
+      accountId: eur.id,
+      bookingDate: '2025-10-10',
+      amountMinor: 100_000,
+      description: 'SALARY',
+    });
+    // No rate on the opening balance's date (1 October): the most recent earlier one counts.
+    await seedEurRates(t.ctx, [
+      ['2025-09-30', '0.93'],
+      ['2025-10-31', '0.94'],
+    ]);
+
+    const ledger = await lastThirtyDays(eur.id);
+
+    expect(ledger.opening.balanceMinor).toBe(100_000);
+    expect(ledger.closing.balanceMinor).toBe(200_000);
+    expect(ledger.chf).toEqual({
+      opening: {
+        amountMinor: 93_000,
+        rate: { currency: 'EUR', date: '2025-10-01', rateDate: '2025-09-30', rateToChf: '0.93' },
+      },
+      closing: {
+        amountMinor: 188_000,
+        rate: { currency: 'EUR', date: '2025-10-31', rateDate: '2025-10-31', rateToChf: '0.94' },
+      },
+    });
+  });
+
+  it('gives no CHF value, never zero, where no FX rate exists on or before the date', async () => {
+    const eur = await eurAccount();
+    await seedEurRates(t.ctx, [['2025-10-15', '0.94']]);
+
+    const ledger = await lastThirtyDays(eur.id);
+
+    expect(ledger.chf?.opening).toBeNull();
+    expect(ledger.chf?.closing).toMatchObject({ amountMinor: 94_000 });
+  });
+
+  it("values a snapshot-only Account's balances in CHF too", async () => {
+    const eur = await eurAccount();
+    await recordBalanceSnapshot(t.ctx, {
+      accountId: eur.id,
+      date: '2025-10-20',
+      balanceMinor: 300_000,
+    });
+    await seedEurRates(t.ctx, [
+      ['2025-09-30', '0.93'],
+      ['2025-10-31', '0.94'],
+    ]);
+
+    const ledger = await lastThirtyDays(eur.id);
+
+    expect(ledger.mode).toBe('snapshots');
+    expect(ledger.chf?.opening).toMatchObject({ amountMinor: 93_000 });
+    expect(ledger.chf?.closing).toMatchObject({ amountMinor: 282_000 });
+  });
+
+  it('gives no CHF duplicate for a CHF Account', async () => {
+    const current = await account();
+    await seedEurRates(t.ctx, [['2025-10-15', '0.94']]);
+
+    const ledger = await lastThirtyDays(current.id);
+
+    expect(ledger.chf).toBeNull();
   });
 });

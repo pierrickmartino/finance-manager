@@ -8,11 +8,12 @@ import {
 import type { Queryable } from '@/server/db/client';
 import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
+import { BASE_CURRENCY, loadRateTable, type ChfValue } from '../fx';
 import { addDays, swissToday } from '../fx/dates';
 import type { DateSpan } from '../reporting/periods';
 import { nativeBalancesAt } from './balances';
 import { loadLedgerChecks, withChecks, type LedgerCheckRow } from './ledger-checks';
-import { getAccount, type Account } from '.';
+import { getAccount, hasTransactions, type Account } from '.';
 
 /**
  * The Ledger of an Account (GLOSSARY: Ledger): its Transactions over one Period, oldest first,
@@ -69,24 +70,56 @@ export interface LedgerAccountOpeningRow {
   balanceAfterMinor: number;
 }
 
+/**
+ * A Balance snapshot's row, in the Ledger of an Account with no Transactions: the balance the
+ * bank stated at the end of its day, and the change since the balance before it.
+ */
+export interface LedgerSnapshotRow {
+  kind: 'snapshot';
+  id: string;
+  date: string;
+  /** The change since the row before (or the opening balance). */
+  amountMinor: number;
+  /** The snapshot's balance. */
+  balanceAfterMinor: number;
+}
+
 /** A row that moves the balance, with the balance after it. */
-export type LedgerMovementRow = LedgerTransactionRow | LedgerAccountOpeningRow;
+export type LedgerMovementRow = LedgerTransactionRow | LedgerAccountOpeningRow | LedgerSnapshotRow;
 
 /** One row of the Ledger, in Ledger order. */
 export type LedgerRow = LedgerMovementRow | LedgerCheckRow;
 
 export type { LedgerGapRow, LedgerStatementBalanceRow } from './ledger-checks';
 
+/**
+ * What the Ledger is made of: Transactions; Balance snapshots for an Account that has none
+ * (such as a loan); or nothing yet, for an Account with neither.
+ */
+export type LedgerMode = 'transactions' | 'snapshots' | 'empty';
+
 export interface Ledger {
   account: Account;
   preset: PeriodPreset;
+  mode: LedgerMode;
   /** The Period's first and last day, both included. */
   period: DateSpan;
   /** The balance at the end of the day before the Period. */
   opening: LedgerBalance;
   /** The balance at the end of the Period's last day. */
   closing: LedgerBalance;
+  /** The opening and closing balances in CHF, for a non-CHF Account only (else null). */
+  chf: LedgerChf | null;
   rows: LedgerRow[];
+}
+
+/**
+ * The opening and closing balances valued in the Base currency at their date's FX rate (or the
+ * most recent earlier one), each with the rate used: null where no rate exists, never zero.
+ */
+export interface LedgerChf {
+  opening: ChfValue | null;
+  closing: ChfValue | null;
 }
 
 const ledgerInput = z.object({
@@ -140,6 +173,27 @@ async function transactionsIn(
      WHERE t.account_id = $1 AND t.booking_date BETWEEN $2 AND $3
      ORDER BY t.booking_date, t.entry_order`,
     [accountId, from, to],
+  );
+  return result.rows;
+}
+
+/** A Balance snapshot as read. */
+interface SnapshotRecord {
+  id: string;
+  date: string;
+  balanceMinor: number;
+}
+
+/** The Account's Balance snapshots up to `to`, oldest first. */
+async function snapshotsUpTo(
+  db: Queryable,
+  accountId: string,
+  to: string,
+): Promise<SnapshotRecord[]> {
+  const result = await db.query<SnapshotRecord>(
+    `SELECT id, date, balance_minor AS "balanceMinor" FROM balance_snapshot
+     WHERE account_id = $1 AND date <= $2 ORDER BY date`,
+    [accountId, to],
   );
   return result.rows;
 }
@@ -199,6 +253,66 @@ function withRunningBalance(
   });
 }
 
+/** The opening and closing balances in CHF, or null for a CHF Account (no duplicate). */
+async function chfOf(
+  ctx: ServiceContext,
+  currency: string,
+  opening: LedgerBalance,
+  closing: LedgerBalance,
+): Promise<LedgerChf | null> {
+  if (currency === BASE_CURRENCY) return null;
+  const rates = await loadRateTable(ctx, {
+    currencies: [currency],
+    from: opening.date,
+    to: closing.date,
+  });
+  const valueOf = ({ balanceMinor, date }: LedgerBalance) =>
+    rates.toChf(balanceMinor, currency, date);
+  return { opening: valueOf(opening), closing: valueOf(closing) };
+}
+
+/**
+ * The rows of an Account with no Transactions: its Balance snapshots in the Period, each with
+ * the change since the balance before. Its opening balance counts from its opening date only
+ * while no snapshot stands on or before that date, as in the computed balance (ADR-0014).
+ */
+function snapshotRows(
+  account: Account,
+  period: DateSpan,
+  snapshots: readonly SnapshotRecord[],
+  openingMinor: number,
+): LedgerMovementRow[] {
+  const { openingDate } = account;
+  const opensInPeriod =
+    openingDate !== null &&
+    openingDate >= period.from &&
+    openingDate <= period.to &&
+    !snapshots.some((snapshot) => snapshot.date <= openingDate);
+  const inPeriod = snapshots.filter((snapshot) => snapshot.date >= period.from);
+  const rows: LedgerMovementRow[] = [];
+  let balanceMinor = openingMinor;
+  if (opensInPeriod) {
+    balanceMinor += account.openingBalanceMinor;
+    rows.push({
+      kind: 'accountOpening',
+      date: openingDate,
+      amountMinor: account.openingBalanceMinor,
+      balanceAfterMinor: balanceMinor,
+    });
+  }
+  for (const { id, date, balanceMinor: stated } of inPeriod) {
+    rows.push({
+      kind: 'snapshot',
+      id,
+      date,
+      amountMinor: stated - balanceMinor,
+      balanceAfterMinor: stated,
+    });
+    balanceMinor = stated;
+  }
+  return rows;
+}
+
 /** The Ledger of one Account over the Period a preset gives on `today` (default: Swiss today). */
 export async function readLedger(ctx: ServiceContext, options: LedgerInput): Promise<Ledger> {
   const input = parseInput(ledgerInput, options);
@@ -206,24 +320,38 @@ export async function readLedger(ctx: ServiceContext, options: LedgerInput): Pro
   const today = input.today ?? swissToday();
   const period = { from: periodStart(presetPeriod(input.preset), today), to: today };
   const dayBefore = addDays(period.from, -1);
-  const [[openingMinor, closingMinor], records, checks] = await Promise.all([
-    nativeBalancesAt(ctx.db, [
-      { account, date: dayBefore },
-      { account, date: period.to },
-    ]),
-    transactionsIn(ctx.db, account.id, period),
-    loadLedgerChecks(ctx, account, period),
-  ]);
-  const movements = withRunningBalance(
-    movementsOf(account, period, records.map(lineOf)),
-    openingMinor!,
-  );
+  const [[openingMinor, closingMinor], records, anyTransaction, snapshots, checks] =
+    await Promise.all([
+      nativeBalancesAt(ctx.db, [
+        { account, date: dayBefore },
+        { account, date: period.to },
+      ]),
+      transactionsIn(ctx.db, account.id, period),
+      hasTransactions(ctx.db, account.id),
+      snapshotsUpTo(ctx.db, account.id, period.to),
+      loadLedgerChecks(ctx, account, period),
+    ]);
+  const opening = { date: dayBefore, balanceMinor: openingMinor! };
+  const closing = { date: period.to, balanceMinor: closingMinor! };
+  const mode: LedgerMode = anyTransaction
+    ? 'transactions'
+    : account.balanceSnapshotDate !== null
+      ? 'snapshots'
+      : 'empty';
   return {
     account,
     preset: input.preset,
+    mode,
     period,
-    opening: { date: dayBefore, balanceMinor: openingMinor! },
-    closing: { date: period.to, balanceMinor: closingMinor! },
-    rows: withChecks(movements, openingMinor!, checks),
+    opening,
+    closing,
+    chf: await chfOf(ctx, account.currency, opening, closing),
+    rows: withChecks(
+      mode === 'snapshots'
+        ? snapshotRows(account, period, snapshots, openingMinor!)
+        : withRunningBalance(movementsOf(account, period, records.map(lineOf)), openingMinor!),
+      openingMinor!,
+      checks,
+    ),
   };
 }
