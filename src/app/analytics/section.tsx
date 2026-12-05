@@ -1,7 +1,7 @@
 import { Suspense, type ReactNode } from 'react';
 import { PLACEHOLDER_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import { TitleRow } from '@/components/title-row';
-import { plural } from '@/lib/reporting/drill-summary';
+import { leftOutForFx } from '@/lib/reporting/drill-summary';
 import { SectionErrorBoundary } from './section-error-boundary';
 import { sectionFrameClass, type SectionFrame } from './section-frame';
 
@@ -14,7 +14,7 @@ export interface Unconverted {
 
 /** The note a section shows when its figures leave something out, as a Card does. */
 export function UnconvertedNote({ count, counted = 'Transaction' }: Unconverted) {
-  return <p className="text-sm text-warning">{plural(count, counted)} left out: no FX rate yet.</p>;
+  return <p className="text-sm text-warning">{leftOutForFx(count, counted)}</p>;
 }
 
 interface SectionCardProps {

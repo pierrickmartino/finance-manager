@@ -4,6 +4,7 @@ import {
   UNCLASSIFIED_LABEL,
   type ReportQuery,
 } from '@/server/services/reporting/query';
+import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import { divideRounded } from './average';
 import { includesCapital } from './capital';
 import { changeOverAverage } from './overview';
@@ -25,6 +26,13 @@ const sum = (values: number[]): number => values.reduce((total, value) => total 
 /** "1 Transaction", "14 Transactions". */
 export const plural = (count: number, word: string): string =>
   `${count} ${word}${count === 1 ? '' : 's'}`;
+
+/**
+ * What a figure in the Base currency leaves out for want of an FX rate, and why, wherever a
+ * figure does: "3 Transactions left out: no FX rate yet to convert them to CHF."
+ */
+export const leftOutForFx = (count: number, counted: 'Transaction' | 'Account'): string =>
+  `${plural(count, counted)} left out: no FX rate yet to convert ${count === 1 ? 'it' : 'them'} to ${BASE_CURRENCY}.`;
 
 /**
  * The number clicked, worked out from the Transactions listed: "14 Transactions, total CHF

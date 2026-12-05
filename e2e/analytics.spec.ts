@@ -374,13 +374,12 @@ test("a Key figure's change line opens both stretches of days, and Net worth's t
   for (const name of ['Net worth', 'Income', 'Expense', 'Profit']) {
     await expect(changeOf(name)).toBeVisible();
   }
-  // Each change shows its % alone, still saying both; with no % (Income had none before,
-  // Profit lost money) it falls back to the amount.
-  await expect(changeOf('Expense')).toContainText('%');
+  // Each change shows its amount, then its % when there is one (Income had none before,
+  // Profit lost money), and says the same.
+  await expect(changeOf('Expense')).toContainText(/CHF .* · .*%/);
   await expect(changeOf('Expense')).toHaveAccessibleName(/CHF .*%/);
   for (const name of ['Net worth', 'Income', 'Expense', 'Profit']) {
-    const text = (await changeOf(name).textContent())!;
-    expect(text.includes('%') !== text.includes('CHF'), `${name}: ${text}`).toBe(true);
+    await expect(changeOf(name)).toContainText('CHF');
   }
   // The 365 days before the Period, which end last year.
   await expect(changeOf('Income')).toHaveAccessibleName(
@@ -912,10 +911,12 @@ test('every section with figures left out for want of an FX rate says so', async
   await seedOldPurchase(suffix);
   await seedUnconverted(suffix);
   await page.goto('/analytics');
-  const notes = page.getByText(/left out: no FX rate yet\./);
+  const notes = page.getByText(/left out: no FX rate yet to convert (it|them) to CHF\./);
   const keyFigures = region(page, 'Key figures');
   const keyFigureNote = (name: string) =>
-    keyFigures.getByRole('region', { name, exact: true }).getByText(/left out: no FX rate yet\./);
+    keyFigures
+      .getByRole('region', { name, exact: true })
+      .getByText(/left out: no FX rate yet to convert (it|them) to CHF\./);
   // The left-out Account weighs on Net worth, its expense on Expense and Profit; Income is whole.
   for (const name of ['Net worth', 'Expense', 'Profit']) {
     await expect(keyFigureNote(name)).toBeVisible();
@@ -929,7 +930,9 @@ test('every section with figures left out for want of an FX rate says so', async
     'Spending by Category',
     'Profit per interval',
   ]) {
-    await expect(region(page, name).getByText(/left out: no FX rate yet\./)).toBeVisible();
+    await expect(
+      region(page, name).getByText(/left out: no FX rate yet to convert (it|them) to CHF\./),
+    ).toBeVisible();
   }
   // Profit and loss flags the rows it weighs on: Expense, Profit and Net cash flow.
   const statement = region(page, 'Profit and loss');
@@ -937,7 +940,7 @@ test('every section with figures left out for want of an FX rate says so', async
     await expect(
       statement
         .getByRole('rowheader', { name: new RegExp(`^${row}`) })
-        .getByText(/left out: no FX rate yet\./),
+        .getByText(/left out: no FX rate yet to convert (it|them) to CHF\./),
     ).toBeVisible();
   }
   // Spending Insights too, whether it draws its insight or says why it can't yet.

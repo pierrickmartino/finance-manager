@@ -10,6 +10,7 @@ import {
 import { BulkEditRunProvider } from '@/components/bulk-edit/use-bulk-edit-run';
 import { ListStepKeys } from '@/components/list-step-keys';
 import { BADGE_CLASS, PAGE_TITLE_CLASS } from '@/components/surface';
+import { plural } from '@/lib/reporting/drill-summary';
 import { GroupDetail } from './group-detail';
 import { GroupList } from './group-list';
 import { groupNeighbours, selectedGroupKey } from './view';
@@ -33,7 +34,8 @@ function pageNumber(value: string | undefined): number {
  * The classification work queue (spec 60-62, 68) as master / detail: the Unclassified
  * Transactions grouped by normalised description, largest first, on the left; the selected
  * group (`?group=`, else the largest) with its bulk edit on the right. The header says how much
- * is left against the 2% target.
+ * is left against the 2% target, and why 2%. Once no group is left, the list's place reports the
+ * final figure; a just-emptied group's pane stays beside it, keeping the last edit's Undo.
  *
  * Keyboard: `j` / `k` move between groups, `c` opens Set Category (selecting the whole group if
  * nothing is), and Cmd/Ctrl+Enter applies and goes to the next group. The last edit's report
@@ -65,26 +67,24 @@ export default async function UnclassifiedPage({ searchParams }: UnclassifiedPag
         <TargetBadge isTargetMet={progress.isTargetMet} />
       </header>
 
-      {selectedKey === undefined ? (
-        <p className="text-sm text-muted">Nothing left to classify.</p>
-      ) : (
-        <BulkEditRunProvider>
-          <ListStepKeys previousHref={neighbours.previous} nextHref={neighbours.next} />
-          <div className="grid items-start gap-6 md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)]">
-            {groupPage.totalGroups > 0 ? (
-              <GroupList groupPage={groupPage} selectedKey={selectedKey} fmt={fmt} />
-            ) : (
-              <p className="text-sm text-muted">Nothing left to classify.</p>
-            )}
+      <BulkEditRunProvider>
+        <ListStepKeys previousHref={neighbours.previous} nextHref={neighbours.next} />
+        <div className="grid items-start gap-6 md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)]">
+          {groupPage.totalGroups > 0 ? (
+            <GroupList groupPage={groupPage} selectedKey={selectedKey} fmt={fmt} />
+          ) : (
+            <QueueDone total={progress.total} />
+          )}
+          {selectedKey !== undefined && (
             <GroupDetail
               key={selectedKey}
               groupKey={selectedKey}
               fmt={fmt}
               nextHref={neighbours.next}
             />
-          </div>
-        </BulkEditRunProvider>
-      )}
+          )}
+        </div>
+      </BulkEditRunProvider>
     </section>
   );
 }
@@ -105,9 +105,28 @@ function Progress({ progress, groupCount, fmt }: ProgressProps) {
         <span className="tabular-nums">
           ({unclassified} of {total}, in {groupCount} group{groupCount === 1 ? '' : 's'})
         </span>
-        . Target: {fmt.percent(target)} or less.
+        . Target: {fmt.percent(target)} or less, so Analytics&apos; Category figures account for
+        nearly every Transaction.
       </p>
     </section>
+  );
+}
+
+/** The queue once no group is left: the final figure, or that there is nothing to classify yet. */
+function QueueDone({ total }: { total: number }) {
+  return (
+    <p className="text-sm text-muted">
+      {total === 0 ? (
+        'No Transactions yet: import a statement to an Account.'
+      ) : (
+        <>
+          <span className="font-semibold text-ink tabular-nums">
+            {total} of {plural(total, 'Transaction')}
+          </span>{' '}
+          classified.
+        </>
+      )}
+    </p>
   );
 }
 
