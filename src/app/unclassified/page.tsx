@@ -7,10 +7,12 @@ import {
   listUnclassifiedGroups,
   type ClassificationProgress,
 } from '@/server/services/transactions/unclassified';
+import { BulkEditRunProvider } from '@/components/bulk-edit/use-bulk-edit-run';
+import { ListStepKeys } from '@/components/list-step-keys';
+import { BADGE_CLASS, PAGE_TITLE_CLASS } from '@/components/surface';
 import { GroupDetail } from './group-detail';
 import { GroupList } from './group-list';
-import { selectedGroupKey } from './view';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
+import { groupNeighbours, selectedGroupKey } from './view';
 
 export const metadata: Metadata = { title: 'Unclassified · Finance Manager' };
 
@@ -32,6 +34,11 @@ function pageNumber(value: string | undefined): number {
  * Transactions grouped by normalised description, largest first, on the left; the selected
  * group (`?group=`, else the largest) with its bulk edit on the right. The header says how much
  * is left against the 2% target.
+ *
+ * Keyboard: `j` / `k` move between groups, `c` opens Set Category (selecting the whole group if
+ * nothing is), and Cmd/Ctrl+Enter applies and goes to the next group. The last edit's report
+ * and its Undo live above the detail pane (`BulkEditRunProvider`), so they stay as the next
+ * group opens.
  */
 export default async function UnclassifiedPage({ searchParams }: UnclassifiedPageProps) {
   const params = await searchParams;
@@ -43,6 +50,10 @@ export default async function UnclassifiedPage({ searchParams }: UnclassifiedPag
     getFormatter(),
   ]);
   const selectedKey = selectedGroupKey(groupPage.groups, single(params.group));
+  const neighbours = groupNeighbours(groupPage.groups, selectedKey, {
+    page,
+    pageCount: groupPage.pageCount,
+  });
 
   return (
     <section className="flex flex-col gap-6">
@@ -57,14 +68,22 @@ export default async function UnclassifiedPage({ searchParams }: UnclassifiedPag
       {selectedKey === undefined ? (
         <p className="text-sm text-muted">Nothing left to classify.</p>
       ) : (
-        <div className="grid items-start gap-6 md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)]">
-          {groupPage.totalGroups > 0 ? (
-            <GroupList groupPage={groupPage} selectedKey={selectedKey} fmt={fmt} />
-          ) : (
-            <p className="text-sm text-muted">Nothing left to classify.</p>
-          )}
-          <GroupDetail key={selectedKey} groupKey={selectedKey} fmt={fmt} />
-        </div>
+        <BulkEditRunProvider>
+          <ListStepKeys previousHref={neighbours.previous} nextHref={neighbours.next} />
+          <div className="grid items-start gap-6 md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)]">
+            {groupPage.totalGroups > 0 ? (
+              <GroupList groupPage={groupPage} selectedKey={selectedKey} fmt={fmt} />
+            ) : (
+              <p className="text-sm text-muted">Nothing left to classify.</p>
+            )}
+            <GroupDetail
+              key={selectedKey}
+              groupKey={selectedKey}
+              fmt={fmt}
+              nextHref={neighbours.next}
+            />
+          </div>
+        </BulkEditRunProvider>
       )}
     </section>
   );
@@ -92,14 +111,11 @@ function Progress({ progress, groupCount, fmt }: ProgressProps) {
   );
 }
 
+/** Where the queue stands against the target: a status, announced when it changes. */
 function TargetBadge({ isTargetMet }: { isTargetMet: boolean }) {
   return (
-    <span
-      className={`rounded-md px-3 py-1 text-xs font-medium ${
-        isTargetMet ? 'bg-positive-tint text-positive' : 'bg-warning-tint text-warning'
-      }`}
-    >
+    <p role="status" className={BADGE_CLASS[isTargetMet ? 'positive' : 'warning']}>
       {isTargetMet ? 'Target met' : 'Above target · classify the largest groups first'}
-    </span>
+    </p>
   );
 }

@@ -79,7 +79,7 @@ test('classifies a whole group and selected Transactions from the Unclassified v
   await expect(cafe.getByRole('table').getByRole('checkbox', { checked: true })).toHaveCount(3);
   await bar.getByRole('button', { name: 'Set Category' }).click();
   await bar.getByLabel('Category').selectOption({ label: categoryName });
-  await bar.getByRole('button', { name: 'Apply' }).click();
+  await bar.getByRole('button', { name: 'Apply to 2 Transactions' }).click();
   await expect(bar.getByRole('status')).toHaveText(`Set ${categoryName}: 2 Transactions changed.`);
   await expect(page.getByText('This group has no Unclassified Transactions left.')).toBeVisible();
 
@@ -109,7 +109,7 @@ test('classifies a whole group and selected Transactions from the Unclassified v
   await expect(bar).toContainText('1 selected');
   await bar.getByRole('button', { name: 'Add Tag' }).click();
   await bar.getByLabel('Tag', { exact: true }).fill(snacks);
-  await bar.getByRole('button', { name: 'Apply' }).click();
+  await bar.getByRole('button', { name: 'Apply to 1 Transaction', exact: true }).click();
   await expect(bar.getByRole('status')).toHaveText(`Added ${snacks}: 1 Transaction changed.`);
   await expect(tick(0)).not.toBeChecked();
 
@@ -123,7 +123,7 @@ test('classifies a whole group and selected Transactions from the Unclassified v
   await expect(header).toBeChecked({ indeterminate: true });
   await bar.getByRole('button', { name: 'Add Tag' }).click();
   await bar.getByLabel('Tag', { exact: true }).fill(treats);
-  await bar.getByRole('button', { name: 'Apply' }).click();
+  await bar.getByRole('button', { name: 'Apply to 2 Transactions' }).click();
   await expect(bar.getByRole('status')).toHaveText(`Added ${treats}: 2 Transactions changed.`);
   await expect(kioskRows).toHaveCount(3);
 
@@ -188,11 +188,101 @@ test('a group Category edit leaves a split member out and says so', async ({ pag
   await ordre.getByRole('button', { name: 'Select all 2' }).click();
   await bar.getByRole('button', { name: 'Set Category' }).click();
   await bar.getByLabel('Category').selectOption({ label: rentName });
-  await bar.getByRole('button', { name: 'Apply' }).click();
+  await bar.getByRole('button', { name: 'Apply to 2 Transactions' }).click();
 
   await expect(bar.getByRole('status')).toHaveText(
     `Set ${rentName}: 1 Transaction changed · 1 split or Transfer left out.`,
   );
   // The split member stays in the group: only its lines can take a Category.
   await expect(ordre.getByRole('table').locator('tbody tr')).toHaveCount(1);
+});
+
+/** Two groups of one-off debits, "Alpha <suffix>" (two) and "Beta <suffix>" (one). */
+async function seedTwoGroups(suffix: number) {
+  return withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Keys bank ${suffix}` });
+    const account = await createAccount(ctx, {
+      bankId: bank.id,
+      kind: 'current',
+      importFormat: null,
+      name: `Keys account ${suffix}`,
+      currency: 'CHF',
+      openingBalanceMinor: 0,
+      openingDate: '2021-01-01',
+    });
+    const group = await createCategoryGroup(ctx, { name: `Keys ${suffix}`, type: 'expense' });
+    const category = await createCategory(ctx, { groupId: group.id, name: `Fuel ${suffix}` });
+    for (const description of [`Alpha ${suffix}`, `Alpha ${suffix}`, `Beta ${suffix}`]) {
+      await createManualTransaction(ctx, {
+        accountId: account.id,
+        bookingDate: '2025-04-02',
+        amountMinor: -10_00,
+        description,
+      });
+    }
+    return { categoryName: category.name };
+  });
+}
+
+test('classifies a group from the keyboard, moves on, and undoes it', async ({ page }) => {
+  const suffix = Date.now();
+  const { categoryName } = await seedTwoGroups(suffix);
+  const alpha = `alpha ${suffix}`;
+
+  await page.goto(`/unclassified?group=${encodeURIComponent(alpha)}`);
+  const article = page.getByRole('article', { name: `Group Alpha ${suffix}` });
+  await expect(article.getByRole('table').locator('tbody tr')).toHaveCount(2);
+  await page.waitForLoadState('networkidle');
+  const bar = page.getByRole('region', { name: 'Bulk edit' });
+
+  // c selects the whole group and focuses the Category picker
+  await page.keyboard.press('c');
+  await expect(bar).toContainText('2 selected');
+  const picker = bar.getByLabel('Category');
+  await expect(picker).toBeFocused();
+  await picker.selectOption({ label: categoryName });
+
+  // Cmd/Ctrl+Enter applies to the count shown, then opens the next group
+  await expect(bar.getByRole('button', { name: 'Apply to 2 Transactions' })).toBeVisible();
+  await picker.press('ControlOrMeta+Enter');
+  await expect(page).not.toHaveURL(new RegExp(`group=${encodeURIComponent(alpha)}`));
+  await expect(
+    page.getByRole('article', { name: new RegExp(`^Group (?!Alpha ${suffix})`) }),
+  ).toBeVisible();
+  const status = bar.getByRole('status');
+  await expect(status).toHaveText(`Set ${categoryName}: 2 Transactions changed.`);
+
+  // The report outlives the group change, and Undo puts the group back
+  await bar.getByRole('button', { name: 'Undo' }).click();
+  await expect(status).toHaveText('Undone: 2 Transactions put back.');
+  await expect(bar.getByRole('button', { name: 'Undo' })).toBeHidden();
+  await page.goto(`/unclassified?group=${encodeURIComponent(alpha)}`);
+  await expect(article.getByRole('table').locator('tbody tr')).toHaveCount(2);
+});
+
+test('j and k move between the groups listed', async ({ page }) => {
+  // Two groups at least, whatever else the shared E2E database holds.
+  await seedTwoGroups(Date.now());
+
+  await page.goto('/unclassified');
+  await page.waitForLoadState('networkidle');
+  const links = page.getByRole('navigation', { name: 'Unclassified groups' }).getByRole('link');
+  const [first, second] = [links.nth(0), links.nth(1)];
+  const secondHref = (await second.getAttribute('href'))!;
+
+  await page.keyboard.press('j');
+  await expect(page).toHaveURL(secondHref);
+  await expect(second).toHaveAttribute('aria-current', 'true');
+  await page.keyboard.press('k');
+  await expect(page).toHaveURL(/\/unclassified\?group=/);
+  await expect(first).toHaveAttribute('aria-current', 'true');
+});
+
+test('the target badge is a status', async ({ page }) => {
+  await page.goto('/unclassified');
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: /^(Target met|Above target · classify the largest groups first)$/ }),
+  ).toBeVisible();
 });

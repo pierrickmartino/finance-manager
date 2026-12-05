@@ -1,12 +1,18 @@
 'use client';
 
-import { useEffect, useRef, useState, useTransition } from 'react';
-import { DOCK_BUTTON_CLASS, DOCK_CLASS, POPOVER_CLASS } from '@/components/surface';
-import { bulkEditAction } from './actions';
+import { useEffect, useRef, useState } from 'react';
+import {
+  DOCK_BUTTON_CLASS,
+  DOCK_CLASS,
+  POPOVER_CLASS,
+  PRIMARY_BUTTON_CLASS,
+  GHOST_BUTTON_CLASS,
+} from '@/components/surface';
+import { transactionCountLabel } from '@/lib/text';
 import type { BulkEditLists } from './bulk-action-bar';
-import { bulkResultMessage } from './dock-options';
 import { CategoryPicker, PayeePicker, TagPicker, type DockEdit } from './dock-pickers';
 import type { BulkScope } from './scope';
+import { useBulkEditRun } from './use-bulk-edit-run';
 
 type PickerKind = 'category' | 'payee' | 'tags';
 
@@ -50,9 +56,11 @@ function isTyping(target: EventTarget | null): boolean {
  * The Bulk edit dock: while Transactions are selected, a dark toolbar floats over the bottom of
  * the screen with "n selected", Select all N matching this filter, Category, Payee and Tags.
  * Each action opens a searchable picker above the dock that applies on one click, as one Bulk
- * edit, then clears the selection and reports what changed. Keys: c, p and t open the pickers;
- * Escape closes a picker, or else clears the selection. Its result stays until dismissed or the
- * next selection.
+ * edit, then clears the selection and reports what changed, with an Undo. An edit of every
+ * Transaction the filter matches first asks to confirm, naming how many it changes, and is
+ * refused if the filter matches another number by then. Keys: c, p and t open the pickers;
+ * Escape closes a picker or the confirmation, or else clears the selection. Its result stays
+ * until dismissed or the next selection.
  */
 export function BulkActionDock({
   scope,
@@ -65,9 +73,12 @@ export function BulkActionDock({
   onClear,
 }: BulkActionDockProps) {
   const [open, setOpen] = useState<PickerKind | null>(null);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-  const [isPending, startTransition] = useTransition();
+  const [toConfirm, setToConfirm] = useState<DockEdit | null>(null);
+  const run = useBulkEditRun();
+  const { isPending, message, error } = run;
+  const isWholeFilter = 'filter' in scope;
+  // Only an edit of the whole filter asks first; narrowing the selection drops the question.
+  const confirming = isWholeFilter ? toConfirm : null;
   const dockRef = useRef<HTMLDivElement>(null);
   const triggers = useRef<Partial<Record<PickerKind, HTMLButtonElement | null>>>({});
   const isSelecting = count > 0;
@@ -79,30 +90,30 @@ export function BulkActionDock({
 
   const clear = (): void => {
     setOpen(null);
-    setMessage('');
-    setError('');
+    setToConfirm(null);
+    run.dismiss();
     onClear();
+  };
+
+  const commit = (edit: DockEdit): void => {
+    setToConfirm(null);
+    run.apply(scope, edit, {
+      expectedCount: isWholeFilter ? count : undefined,
+      onApplied: onClear,
+    });
   };
 
   const apply = (edit: DockEdit): void => {
     setOpen(null);
-    setError('');
-    startTransition(async () => {
-      const result = await bulkEditAction(scope, edit.changes);
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      setMessage(bulkResultMessage(edit.label, result.data));
-      onClear();
-    });
+    if (isWholeFilter) setToConfirm(edit);
+    else commit(edit);
   };
 
   // A new selection replaces the last result (adjusted while rendering, not in an effect).
   const [wasSelecting, setWasSelecting] = useState(isSelecting);
   if (isSelecting !== wasSelecting) {
     setWasSelecting(isSelecting);
-    if (isSelecting) setMessage('');
+    if (isSelecting) run.dismiss();
   }
 
   useEffect(() => {
@@ -111,12 +122,13 @@ export function BulkActionDock({
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key === 'Escape') {
         event.preventDefault();
-        if (open) close();
+        if (confirming) setToConfirm(null);
+        else if (open) close();
         else if (!isTyping(event.target)) clear();
         return;
       }
       const action = ACTIONS.find(({ key }) => key === event.key);
-      if (!action || isTyping(event.target) || isPending) return;
+      if (!action || isTyping(event.target) || isPending || confirming) return;
       event.preventDefault();
       setOpen(action.kind);
     };
@@ -149,9 +161,18 @@ export function BulkActionDock({
         className={`${DOCK_CLASS} pointer-events-auto items-center gap-3 px-3 ${message && !isSelecting ? 'flex' : 'hidden'}`}
       >
         <p role="status">{message}</p>
+        {run.canUndo && (
+          <button
+            type="button"
+            onClick={run.undo}
+            className={`${DOCK_BUTTON_CLASS} px-2 text-accent-ink underline hover:no-underline`}
+          >
+            Undo
+          </button>
+        )}
         <button
           type="button"
-          onClick={() => setMessage('')}
+          onClick={run.dismiss}
           aria-label="Dismiss"
           className={DOCK_BUTTON_CLASS}
         >
@@ -160,6 +181,14 @@ export function BulkActionDock({
       </div>
       {isSelecting && (
         <div ref={dockRef} className="pointer-events-auto relative max-w-full">
+          {confirming && (
+            <ConfirmAll
+              edit={confirming}
+              count={count}
+              onConfirm={() => commit(confirming)}
+              onCancel={() => setToConfirm(null)}
+            />
+          )}
           {openAction && (
             <div
               id={`bulk-dock-${openAction.kind}`}
@@ -228,5 +257,39 @@ export function BulkActionDock({
         </div>
       )}
     </section>
+  );
+}
+
+interface ConfirmAllProps {
+  edit: DockEdit;
+  count: number;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+/**
+ * The question an edit of every Transaction the filter matches asks before it commits, naming
+ * the count, e.g. "Set Groceries on all 120 Transactions matching this filter?".
+ */
+function ConfirmAll({ edit, count, onConfirm, onCancel }: ConfirmAllProps) {
+  return (
+    <div
+      role="alertdialog"
+      aria-label="Confirm Bulk edit"
+      aria-describedby="bulk-dock-confirm-text"
+      className={`${POPOVER_CLASS} absolute bottom-full left-1/2 mb-2 flex w-[min(22rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-3`}
+    >
+      <p id="bulk-dock-confirm-text" className="text-sm">
+        {edit.label} on all {transactionCountLabel(count)} matching this filter?
+      </p>
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={onCancel} className={GHOST_BUTTON_CLASS}>
+          Cancel
+        </button>
+        <button type="button" autoFocus onClick={onConfirm} className={PRIMARY_BUTTON_CLASS}>
+          Apply to {transactionCountLabel(count)}
+        </button>
+      </div>
+    </div>
   );
 }

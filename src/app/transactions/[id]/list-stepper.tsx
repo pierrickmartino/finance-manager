@@ -3,7 +3,7 @@ import { KEY_HINT_CLASS, STEP_LINK_CLASS, STEP_LINK_DISABLED_CLASS } from '@/com
 import { GuardedLink } from '@/components/unsaved-changes';
 import { LIST_STEP_KEYS } from '@/lib/list-step-keys';
 import type { ListPlace } from './detail-list';
-import { ListStepKeys } from './list-step-keys';
+import { ListStepKeys } from '@/components/list-step-keys';
 
 interface ListStepperProps {
   /** Its place in the list it steps through. */

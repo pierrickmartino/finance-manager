@@ -6,6 +6,7 @@ import {
   matchesQuery,
   nameChoices,
   tagOptions,
+  undoResultMessage,
 } from './dock-options';
 
 const group = (id: string, name: string, categories: string[]): CategoryGroup =>
@@ -91,5 +92,12 @@ describe('bulkResultMessage', () => {
     expect(bulkResultMessage('Set Groceries', { batchId: 'b', count: 3, leftOut: 1 })).toBe(
       'Set Groceries: 3 Transactions changed · 1 split or Transfer left out.',
     );
+  });
+});
+
+describe('undoResultMessage', () => {
+  test('reports the Transactions put back', () => {
+    expect(undoResultMessage(1)).toBe('Undone: 1 Transaction put back.');
+    expect(undoResultMessage(12)).toBe('Undone: 12 Transactions put back.');
   });
 });

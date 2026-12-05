@@ -95,9 +95,11 @@ export const PLACEHOLDER_CLASS = 'rounded-md bg-rule motion-safe:animate-pulse';
 const BADGE_BASE = 'rounded-md px-2 py-0.5 text-xs font-medium';
 /**
  * A short label beside a row's name (Missed, New), by tone: `warning` asks for attention,
- * `info` is neutral status, `neutral` is a plain fact. Tones carry meaning, never decoration.
+ * `positive` says a goal is met (Target met), `info` is neutral status, `neutral` is a plain
+ * fact. Tones carry meaning, never decoration.
  */
 export const BADGE_CLASS = {
+  positive: `${BADGE_BASE} bg-positive-tint text-positive`,
   warning: `${BADGE_BASE} bg-warning-tint text-warning ring-1 ring-warning-rule ring-inset`,
   info: `${BADGE_BASE} bg-info-tint text-info`,
   neutral: `${BADGE_BASE} bg-sunken text-ink-soft`,

@@ -2,18 +2,19 @@
 
 import { useLayoutEffect } from 'react';
 import { useGuardedPush } from '@/components/unsaved-changes';
-import { listStepFor } from '@/lib/list-step-keys';
+import { keyPressOf, listStepFor } from '@/lib/list-step-keys';
 
 interface ListStepKeysProps {
-  /** The previous Transaction's detail, or null at the start of the list. */
+  /** The previous item (a Transaction's detail, an Unclassified group), or null at the start. */
   previousHref: string | null;
-  /** The next Transaction's detail, or null at the end of the list. */
+  /** The next item, or null at the end of the list. */
   nextHref: string | null;
 }
 
 /**
- * `j` opens the next Transaction and `k` the previous one, unless typing or at an end. Like the
- * Previous / Next links, they ask before discarding unsaved edits (spec #152, story 27).
+ * `j` opens the next item of a list and `k` the previous one, unless typing or at an end: a
+ * Transaction from its detail, a group on the Unclassified page. Like the Previous / Next
+ * links, they ask before discarding unsaved edits (spec #152, story 27).
  */
 export function ListStepKeys({ previousHref, nextHref }: ListStepKeysProps): null {
   const stepTo = useGuardedPush();
@@ -23,8 +24,7 @@ export function ListStepKeys({ previousHref, nextHref }: ListStepKeysProps): nul
   useLayoutEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented) return;
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      const step = listStepFor({ ...pickKeys(event), target });
+      const step = listStepFor(keyPressOf(event));
       const href = step === 'next' ? nextHref : step === 'previous' ? previousHref : null;
       if (!href) return;
       event.preventDefault();
@@ -35,9 +35,4 @@ export function ListStepKeys({ previousHref, nextHref }: ListStepKeysProps): nul
   }, [previousHref, nextHref, stepTo]);
 
   return null;
-}
-
-function pickKeys(event: KeyboardEvent) {
-  const { key, ctrlKey, metaKey, altKey, shiftKey, isComposing } = event;
-  return { key, ctrlKey, metaKey, altKey, shiftKey, isComposing };
 }

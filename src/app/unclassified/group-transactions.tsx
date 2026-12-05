@@ -27,6 +27,8 @@ interface GroupTransactionsProps {
   groupCount: number;
   /** What the Bulk edit bar offers. */
   lists: BulkEditLists;
+  /** The next group, for "Apply and go to next group"; null for the last one. */
+  nextHref: string | null;
 }
 
 /**
@@ -42,6 +44,7 @@ export function GroupTransactions({
   transactions,
   groupCount,
   lists,
+  nextHref,
 }: GroupTransactionsProps) {
   const fmt = useFormatter();
   const {
@@ -63,6 +66,9 @@ export function GroupTransactions({
       <BulkActionBar
         scope={scope}
         count={isWholeGroup ? groupCount : selected.length}
+        isWholeScope={isWholeGroup}
+        onSelectAll={() => setWholeScope(true)}
+        nextHref={nextHref}
         groups={lists.groups}
         payeeNames={lists.payeeNames}
         tags={lists.tags}
