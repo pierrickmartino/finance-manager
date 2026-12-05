@@ -176,13 +176,6 @@ function withAlpha(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-/** How much of a glass container's fill shows (`--glass-opacity` in globals.css), 0–1. */
-const GLASS_OPACITY = (() => {
-  const match = /--glass-opacity:\s*(\d+)%;/.exec(css);
-  if (!match?.[1]) throw new Error('No --glass-opacity in globals.css');
-  return Number(match[1]) / 100;
-})();
-
 describe('white text on the deep steps of the ramp', () => {
   const cases = [
     ['the insight tile', () => token('insight'), 0.6], // its faintest words: its bars' labels
@@ -194,13 +187,6 @@ describe('white text on the deep steps of the ramp', () => {
       expect(ratio, `${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(AA_TEXT);
     });
   }
-
-  it('on-ramp/60 on the insight tile as glass over the page', () => {
-    // The glass lets the page through: the tile seen is its fill composited onto `paper`.
-    const glass = composite(withAlpha(token('insight'), GLASS_OPACITY), token('paper'));
-    const ratio = contrastRatio(composite(withAlpha(token('on-ramp'), 0.6), glass), glass);
-    expect(ratio, `${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(AA_TEXT);
-  });
 });
 
 describe('the focus outline', () => {

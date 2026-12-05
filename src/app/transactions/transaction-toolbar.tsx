@@ -57,8 +57,8 @@ export function TransactionToolbar({ values, lists, fmt }: TransactionToolbarPro
       method="get"
       action="/transactions"
       aria-label="Search Transactions"
-      // Above the list, so the "More filters" panel opens over it: the glass card is a
-      // stacking context of its own, which the panel's z-index can't leave.
+      // Above the list, so the "More filters" panel opens over it: the toolbar is a stacking
+      // context of its own, which the panel's z-index can't leave.
       className={`${CARD_CLASS} relative z-20 flex flex-col gap-3 p-3`}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -77,8 +77,6 @@ export function TransactionToolbar({ values, lists, fmt }: TransactionToolbarPro
         <Menu
           trigger={moreCount > 0 ? `More filters · ${moreCount}` : 'More filters'}
           triggerClassName={SECONDARY_BUTTON_CLASS}
-          // It opens over the list, beyond the toolbar's glass.
-          isSolid
         >
           <MoreFilters values={values} lists={lists} />
         </Menu>

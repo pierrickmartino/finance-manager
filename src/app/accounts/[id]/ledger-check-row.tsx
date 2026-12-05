@@ -4,7 +4,7 @@ import { accountHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
 import type { LedgerGapRow, LedgerStatementBalanceRow } from '@/server/services/accounts/ledger';
 
-/** The Ledger table's cells, as its Transaction rows lay them out (solid rows on the glass card). */
+/** The Ledger table's cells, as its Transaction rows lay them out (solid rows on the card). */
 const CELL = 'px-3 py-2 align-top';
 const AMOUNT_CELL = `${CELL} text-right whitespace-nowrap tabular-nums`;
 const ROW_CLASS = 'bg-surface';

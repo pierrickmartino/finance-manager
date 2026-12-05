@@ -22,41 +22,40 @@ export const TILE_AMOUNT_CLASS =
 // Surfaces -------------------------------------------------------------------------------------
 
 /**
- * Glass, for containers only (ADR-0017): a translucent `surface` fill that blurs the page and
- * its glow behind it, inside a thin luminous border. The card, tile, popover, dock and notice
- * primitives use it; inputs, table rows, badges and buttons stay solid. Under reduced
- * transparency, or without backdrop-filter, the fill is opaque (one rule in globals.css).
+ * A container's surface (ADR-0027): an opaque `surface` fill inside a hairline `rule` border,
+ * with no shadow and no glow. Cards, tiles and notices take this shape. Only floating layers
+ * let the page through (FLOATING_CLASS).
  */
-export const GLASS_CLASS = 'border border-ink/12 glass-surface';
-/** GLASS_CLASS's thin luminous border alone, for glass of another fill (the insight tile). */
-const GLASS_BORDER_CLASS = 'border border-ink/12';
+export const SURFACE_CLASS = 'border border-rule bg-surface';
 /**
- * The soft cyan inner glow of Analytics' tiles (with their small shadow),
- * so the cards read for insight stand out from working lists. Tiles only: TILE_CLASS has it.
+ * A floating layer above the page (a popover, a menu panel): `surface` that lets the blurred page
+ * through (`floating-surface`), inside a firmer `rule-strong` edge. Pair it with a shadow. Under
+ * reduced transparency, or without backdrop-filter, it is opaque (one rule in globals.css).
  */
-export const TILE_GLOW_CLASS = 'tile-glow';
+export const FLOATING_CLASS = 'border border-rule-strong floating-surface';
 
 /** A separate object on the page: a list, a detail panel. Use by role, not for every block. */
-export const CARD_CLASS = `rounded-xl ${GLASS_CLASS} shadow-sm`;
+export const CARD_CLASS = `rounded-xl ${SURFACE_CLASS}`;
 /**
  * A notice that asks for attention (stale FX rates, a Balance snapshot mismatch): warning text
- * on warning-tint glass, inside a warning rule. Give the element `role="alert"`.
+ * on the warning tint, inside a warning rule. Give the element `role="alert"`.
  */
 export const WARNING_NOTICE_CLASS =
-  'rounded-md border border-warning-rule glass-warning-tint px-3 py-2 text-warning';
+  'rounded-md border border-warning-rule bg-warning-tint px-3 py-2 text-warning';
 /**
  * A quiet notice about the view's own state, which asks for nothing (all N on this page are
- * selected): soft ink on sunken glass. Not an alert: attention takes WARNING_NOTICE_CLASS.
+ * selected): soft ink on `sunken`, in a hairline rule. Not an alert: attention takes
+ * WARNING_NOTICE_CLASS.
  */
 export const INFO_NOTICE_CLASS =
-  'rounded-lg border border-ink/12 glass-sunken px-3 py-2 text-sm text-ink-soft';
+  'rounded-lg border border-rule bg-sunken px-3 py-2 text-sm text-ink-soft';
 /**
- * A glass toolbar floating over the page's bottom edge while something is selected (the
- * Transactions list's Bulk edit dock): ringed in cyan above a deep shadow, so it reads as a
- * tool above the page, not part of it.
+ * A floating toolbar over the page's bottom edge while something is selected (the Transactions
+ * list's Bulk edit dock): ringed in cyan above a deep shadow, so it reads as a tool above the
+ * page, not part of it.
  */
 export const DOCK_CLASS =
-  'rounded-xl border border-accent/60 glass-surface p-1.5 text-sm text-ink shadow-2xl';
+  'rounded-xl border border-accent/60 floating-surface p-1.5 text-sm text-ink shadow-2xl';
 /**
  * An action on DOCK_CLASS: ink text, a translucent ink fill on hover or while its popover is
  * open (`aria-expanded`), and the global accent-ink focus ring, which passes on the dock.
@@ -71,9 +70,9 @@ export const DOCK_BUTTON_CLASS =
 export const DRAWER_CLASS =
   'drawer-enter fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-[46rem] border-l border-accent/50 bg-paper p-0 text-ink shadow-2xl backdrop:bg-paper/60';
 /** A popover over the page: a menu or picker opened from a toolbar or the dock. */
-export const POPOVER_CLASS = `rounded-xl ${GLASS_CLASS} p-2 text-ink shadow-xl`;
+export const POPOVER_CLASS = `rounded-xl ${FLOATING_CLASS} p-2 text-ink shadow-xl`;
 /** A tile of Analytics (its sections and Key figures): a little rounder and roomier than CARD_CLASS. */
-export const TILE_CLASS = `rounded-3xl ${GLASS_CLASS} ${TILE_GLOW_CLASS} p-5`;
+export const TILE_CLASS = `rounded-3xl ${SURFACE_CLASS} p-5`;
 /**
  * A Card (loaded, loading or failed): TILE_CLASS that is also an inline-size container, so
  * what's inside lays out from the Card's own width (`@md:` etc.), not the window's. Only for
@@ -81,10 +80,10 @@ export const TILE_CLASS = `rounded-3xl ${GLASS_CLASS} ${TILE_GLOW_CLASS} p-5`;
  */
 export const CARD_TILE_CLASS = `${TILE_CLASS} @container`;
 /**
- * The insight tile (Analytics' spending insight): TILE_CLASS in the ramp's
- * deep violet (`insight`) instead of `surface`, glass with the glow, under white `on-ramp` text.
+ * The insight tile (Analytics' spending insight): TILE_CLASS in the ramp's deep violet
+ * (`insight`, opaque) instead of `surface`, under white `on-ramp` text.
  */
-export const INSIGHT_TILE_CLASS = `rounded-3xl ${GLASS_BORDER_CLASS} glass-insight ${TILE_GLOW_CLASS} p-6 text-on-ramp`;
+export const INSIGHT_TILE_CLASS = 'rounded-3xl border border-rule bg-insight p-6 text-on-ramp';
 
 /**
  * A quiet block standing in for content still loading (a card's chart, a line of text): a

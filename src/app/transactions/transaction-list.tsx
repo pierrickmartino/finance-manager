@@ -139,7 +139,7 @@ function Row({ transaction, openHref, isOpen, isAccountShown, isTicked, onTick }
   const fmt = useFormatter();
   const name = transactionName(transaction);
   const description = rowDescription(transaction);
-  // Rows stay solid on the glass card, so a dense list stays crisp.
+  // Rows carry their own solid fill, so a dense list stays crisp.
   const rowClass = isTicked ? 'bg-accent-tint' : isOpen ? 'bg-sunken' : 'bg-surface hover:bg-paper';
   return (
     <tr className={rowClass}>
