@@ -1,15 +1,19 @@
 import Link from 'next/link';
+import { Fragment } from 'react';
 import { CARD_CLASS } from '@/components/surface';
 import { periodDates, presetLabel } from '@/lib/analytics/period';
 import type { Formatter } from '@/lib/format';
 import type {
   Ledger,
   LedgerBalance,
+  LedgerMonth,
   LedgerRow,
   LedgerTransactionRow,
 } from '@/server/services/accounts/ledger';
 import type { ChfValue } from '@/server/services/fx';
-import { classificationClass, classificationText } from './ledger-display';
+import { ChfLine } from './ledger-chf';
+import { classificationClass, classificationText, showsMoneyInOut } from './ledger-display';
+import { LedgerSummary } from './ledger-summary';
 
 const CELL = 'px-3 py-2 align-top';
 const AMOUNT_CELL = `${CELL} text-right whitespace-nowrap tabular-nums`;
@@ -36,6 +40,7 @@ export function LedgerTable({ ledger, fmt }: LedgerTableProps) {
         </span>{' '}
         · {periodDates(ledger.period)}
       </p>
+      <LedgerSummary ledger={ledger} fmt={fmt} />
       <div className={`${CARD_CLASS} overflow-x-auto`}>
         <table aria-label="Ledger" className="w-full text-sm">
           <thead className="border-b border-rule text-xs text-muted">
@@ -55,8 +60,18 @@ export function LedgerTable({ ledger, fmt }: LedgerTableProps) {
               fmt={fmt}
               amount={amount}
             />
-            {ledger.rows.map((row) => (
-              <Row key={rowKey(row)} row={row} fmt={fmt} amount={amount} />
+            {ledger.months.map((month) => (
+              <Fragment key={month.key}>
+                <MonthRow
+                  month={month}
+                  showsMoney={showsMoneyInOut(ledger.mode)}
+                  fmt={fmt}
+                  amount={amount}
+                />
+                {month.rows.map((row) => (
+                  <Row key={rowKey(row)} row={row} fmt={fmt} amount={amount} />
+                ))}
+              </Fragment>
             ))}
             {ledger.rows.length === 0 && (
               <tr className={ROW_CLASS}>
@@ -129,6 +144,34 @@ function TransactionCell({ row }: { row: LedgerTransactionRow }) {
   );
 }
 
+interface MonthRowProps {
+  month: LedgerMonth;
+  /** False for a snapshot-only Ledger: its months have balances, not money in or out. */
+  showsMoney: boolean;
+  fmt: Formatter;
+  amount: (minor: number) => string;
+}
+
+/**
+ * A calendar month's heading: its money in, money out and closing balance, counting only the
+ * month's days within the Period (the first and last months may be partial). A snapshot-only
+ * Ledger's month shows its closing balance alone.
+ */
+function MonthRow({ month, showsMoney, fmt, amount }: MonthRowProps) {
+  return (
+    <tr className="bg-sunken font-semibold">
+      <th scope="rowgroup" colSpan={2} className={`${CELL} text-left`}>
+        {fmt.period(month.key)}
+      </th>
+      <td className={`${AMOUNT_CELL} text-positive`}>
+        {showsMoney ? amount(month.moneyInMinor) : ''}
+      </td>
+      <td className={AMOUNT_CELL}>{showsMoney ? amount(month.moneyOutMinor) : ''}</td>
+      <td className={AMOUNT_CELL}>{amount(month.closing.balanceMinor)}</td>
+    </tr>
+  );
+}
+
 interface BalanceRowProps {
   label: string;
   balance: LedgerBalance;
@@ -153,16 +196,5 @@ function BalanceRow({ label, balance, chf, fmt, amount }: BalanceRowProps) {
         {chf !== undefined && <ChfLine chf={chf} fmt={fmt} />}
       </td>
     </tr>
-  );
-}
-
-/** A balance's CHF value with the rate used, or "No FX rate", never a zero. */
-function ChfLine({ chf, fmt }: { chf: ChfValue | null; fmt: Formatter }) {
-  if (!chf) return <div className="text-xs font-normal text-muted">No FX rate</div>;
-  const { amountMinor, rate } = chf;
-  return (
-    <div className="text-xs font-normal text-muted">
-      {fmt.amount(amountMinor, { currency: 'CHF' })} at {rate.rateToChf} ({fmt.date(rate.rateDate)})
-    </div>
   );
 }
