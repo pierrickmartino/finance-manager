@@ -5,6 +5,7 @@ import type { Formatter } from '@/lib/format';
 import { getServiceContext } from '@/server/app-context';
 import type { Account } from '@/server/services/accounts';
 import { readLedger } from '@/server/services/accounts/ledger';
+import { ledgerDetailList } from '../../transactions/[id]/detail-list';
 import { loadTransactionView } from '../../transactions/[id]/transaction-view';
 import { LedgerDrawerPanel } from './ledger-drawer-panel';
 import { LedgerEmpty } from './ledger-empty';
@@ -25,8 +26,8 @@ export async function LedgerTab({ account, preset, selected, fmt }: LedgerTabPro
   const ctx = await getServiceContext();
   const ledger = await readLedger(ctx, { accountId: account.id, preset });
   if (ledger.mode === 'empty') return <LedgerEmpty account={account} />;
-  const list = { accountId: account.id, period: ledger.preset };
-  const opened = selected ? await loadTransactionView(ctx, selected, list) : null;
+  const list = { accountId: account.id, preset: ledger.preset };
+  const opened = selected ? await loadTransactionView(ctx, selected, ledgerDetailList(list)) : null;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">

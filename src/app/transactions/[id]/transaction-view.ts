@@ -9,9 +9,7 @@ import {
   getClassification,
   getTransaction,
   type Classification,
-  type LedgerPlace,
   type TransactionDetail,
-  type TransactionPlace,
 } from '@/server/services/transactions';
 import {
   getTransferCounterpart,
@@ -20,17 +18,15 @@ import {
   transactionSide,
   type TransferSideView,
 } from '@/server/services/transfers';
-import type { LedgerList } from '@/lib/accounts/links';
-import type { TransactionSearch } from '../search';
-import { locateInLedgerList, locateInList } from './locate-in-list';
+import type { DetailList, ListPlace } from './detail-list';
 import type { LineTransfers } from './split-section';
 
 /**
  * Everything a Transaction detail shows, on its page or in the Transaction drawer: the
  * Transaction, its classification, Split lines and Transfer, its History, the choices its forms
- * offer, and its place in the Transactions list it was opened from (null without one).
+ * offer, and its place in the list it was opened from (null without one).
  */
-export interface TransactionView {
+export interface TransactionView<Place extends ListPlace = ListPlace> {
   transaction: TransactionDetail;
   classification: Classification;
   history: HistoryEntry[];
@@ -42,16 +38,8 @@ export interface TransactionView {
   groups: CategoryGroup[];
   payees: Payee[];
   tags: Tag[];
-  place: TransactionPlace | null;
-  /** Its place in the Ledger it was opened from (null without one). */
-  ledgerPlace: LedgerPlace | null;
-}
-
-/** The list a Transaction detail was opened from: the Transactions list or a Ledger. */
-export type DetailList = TransactionSearch | LedgerList;
-
-function isLedgerList(list: DetailList | null): list is LedgerList {
-  return list !== null && 'accountId' in list;
+  /** Its place in the list it was opened from: the Transactions list or a Ledger. */
+  place: Place | null;
 }
 
 /** Each Split line's other side when it is a Transfer side, else what it may be linked with. */
@@ -72,13 +60,13 @@ async function loadLineTransfers(
 
 /**
  * Loads the Transaction `id` with what its detail shows, placed in `list` (the Transactions list
- * or the Ledger it was opened from, if any). Null when there is no such Transaction.
+ * or the Ledger it was opened from). Null when there is no such Transaction.
  */
-export async function loadTransactionView(
+export async function loadTransactionView<Place extends ListPlace>(
   ctx: ServiceContext,
   id: string,
-  list: DetailList | null,
-): Promise<TransactionView | null> {
+  list: DetailList<Place>,
+): Promise<TransactionView<Place> | null> {
   let transaction: TransactionDetail;
   try {
     transaction = await getTransaction(ctx, id);
@@ -87,29 +75,17 @@ export async function loadTransactionView(
     throw error;
   }
   const side = transactionSide(id);
-  const ledger = isLedgerList(list) ? list : null;
-  const listSearch = isLedgerList(list) ? null : list;
-  const [
-    history,
-    place,
-    ledgerPlace,
-    classification,
-    groups,
-    payees,
-    tags,
-    counterpart,
-    lineTransfers,
-  ] = await Promise.all([
-    listHistory(ctx, { entityType: 'transaction', entityId: id }),
-    locateInList(ctx, listSearch, id),
-    locateInLedgerList(ctx, ledger, id),
-    getClassification(ctx, id),
-    listCategoryGroups(ctx),
-    listPayees(ctx),
-    listTags(ctx),
-    getTransferCounterpart(ctx, side),
-    loadLineTransfers(ctx, transaction),
-  ]);
+  const [history, place, classification, groups, payees, tags, counterpart, lineTransfers] =
+    await Promise.all([
+      listHistory(ctx, { entityType: 'transaction', entityId: id }),
+      list.locate(ctx, id),
+      getClassification(ctx, id),
+      listCategoryGroups(ctx),
+      listPayees(ctx),
+      listTags(ctx),
+      getTransferCounterpart(ctx, side),
+      loadLineTransfers(ctx, transaction),
+    ]);
   const canLinkWhole = !counterpart && transaction.splitLines.length === 0;
   return {
     transaction,
@@ -122,6 +98,5 @@ export async function loadTransactionView(
     payees,
     tags,
     place,
-    ledgerPlace,
   };
 }

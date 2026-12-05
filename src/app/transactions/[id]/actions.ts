@@ -3,7 +3,6 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { ledgerAfterDeleteHref, type LedgerList } from '@/lib/accounts/links';
 import { parseAmount } from '@/lib/format/parse-amount';
 import { formText, runAction, type ActionResult } from '@/server/actions';
 import { getServiceContext } from '@/server/app-context';
@@ -29,8 +28,7 @@ import {
   type ClassificationChanges,
   type ClassificationField,
 } from '@/server/services/transactions';
-import { readTransactionSearch, transactionsAfterDeleteHref, type SearchValues } from '../search';
-import { locateInLedgerList, locateInList } from './locate-in-list';
+import { detailListOf, type DetailListRef } from './detail-list';
 import type { SplitLineDraft } from './split-lines';
 
 const sameText = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
@@ -210,45 +208,23 @@ export async function unlinkTransferAction(
 }
 
 /**
- * Deletes a Transaction (the detail page is gone) and goes back to the Transactions list it was
- * opened from (`listFilters`, ADR-0013): at the page holding its neighbour, the next one, else
- * the previous, open in the Transaction drawer. With no list, the bare list.
+ * Deletes a Transaction (the detail page is gone) and goes back to the list it was opened from
+ * (`list`, ADR-0013), the Transactions list or a Ledger, with its neighbour open in the
+ * Transaction drawer: the next one, else the previous. With no list, the bare Transactions list.
  */
 export async function deleteTransactionFromDetailAction(
   id: string,
   isManual: boolean,
-  listFilters: SearchValues | null,
+  list: DetailListRef,
   _previous: ActionResult<unknown> | null,
 ): Promise<ActionResult<unknown>> {
   const result = await runAction(async () => {
     const ctx = await getServiceContext();
     const { numberFormat } = await getRequestDisplaySettings();
-    const listSearch = listFilters ? readTransactionSearch(listFilters, numberFormat) : null;
-    const before = await locateInList(ctx, listSearch, id);
+    const detailList = detailListOf(list, numberFormat);
+    const before = await detailList.locate(ctx, id);
     await (isManual ? deleteManualTransaction(ctx, id) : deleteImportedTransaction(ctx, id));
-    return transactionsAfterDeleteHref(listFilters, before);
-  });
-  if (!result.ok) return result;
-  revalidatePath('/transactions');
-  revalidatePath('/accounts', 'layout');
-  redirect(result.data);
-}
-
-/**
- * Deletes a Transaction opened from a Ledger and goes back to that Ledger (`ledger`, ADR-0013),
- * with its neighbour open in the Transaction drawer: the next one, else the previous.
- */
-export async function deleteTransactionFromLedgerAction(
-  id: string,
-  isManual: boolean,
-  ledger: LedgerList,
-  _previous: ActionResult<unknown> | null,
-): Promise<ActionResult<unknown>> {
-  const result = await runAction(async () => {
-    const ctx = await getServiceContext();
-    const before = await locateInLedgerList(ctx, ledger, id);
-    await (isManual ? deleteManualTransaction(ctx, id) : deleteImportedTransaction(ctx, id));
-    return ledgerAfterDeleteHref(ledger, before);
+    return detailList.afterDeleteHref(before);
   });
   if (!result.ok) return result;
   revalidatePath('/transactions');

@@ -2,12 +2,12 @@ import type { ReactElement, ReactNode } from 'react';
 import { KEY_HINT_CLASS, STEP_LINK_CLASS, STEP_LINK_DISABLED_CLASS } from '@/components/surface';
 import { GuardedLink } from '@/components/unsaved-changes';
 import { LIST_STEP_KEYS } from '@/lib/list-step-keys';
-import type { TransactionPlace } from '@/server/services/transactions';
+import type { ListPlace } from './detail-list';
 import { ListStepKeys } from './list-step-keys';
 
 interface ListStepperProps {
-  /** Its place in the Transactions list or a Ledger. */
-  place: Pick<TransactionPlace, 'matches' | 'position' | 'total'>;
+  /** Its place in the list it steps through. */
+  place: Pick<ListPlace, 'matches' | 'position' | 'total'>;
   /** The list's name, for its navigation landmark. */
   listName?: string;
   /**

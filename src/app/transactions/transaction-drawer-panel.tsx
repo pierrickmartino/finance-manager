@@ -15,6 +15,7 @@ import {
   TransferPanel,
 } from './[id]/transaction-sections';
 import type { TransactionView } from './[id]/transaction-view';
+import type { TransactionPlace } from '@/server/services/transactions';
 import {
   transactionDetailHref,
   transactionsHref,
@@ -25,7 +26,7 @@ import { transactionName } from './transaction-display';
 import { TransactionDrawer } from './transaction-drawer';
 
 interface TransactionDrawerPanelProps {
-  view: TransactionView;
+  view: TransactionView<TransactionPlace>;
   fmt: Formatter;
   /** The Transactions list's filters, which the drawer steps through. */
   values: SearchValues;
@@ -61,7 +62,9 @@ export function TransactionDrawerPanel({
       fullPageHref={transactionDetailHref(transaction.id, values)}
       // A Transfer's other side opens in the drawer too, over the same list.
       counterpartHref={(id) => transactionsHref(values, 1, id)}
-      actions={<TransactionActions transaction={transaction} listFilters={values} />}
+      actions={
+        <TransactionActions transaction={transaction} list={{ kind: 'transactions', values }} />
+      }
     />
   );
 }
