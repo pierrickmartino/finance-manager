@@ -26,7 +26,7 @@ interface LogoProps {
 /**
  * A Bank's or Payee's logo (docs/design-system.md, "Logo"): its website's own icon, fetched by
  * the app and served from its own origin (ADR-0026), on a near-white plate, so a dark mark still
- * reads on the navy; or its monogram in `sunken` when it has no website or the logo fails to load
+ * reads on the dark page; or its monogram in `sunken` when it has no website or the logo fails to load
  * (the app answers 404 when it has none). Decorative: the name is always beside it.
  */
 export function Logo({ name, logoUrl, size = 'md' }: LogoProps) {

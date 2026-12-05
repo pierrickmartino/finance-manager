@@ -14,7 +14,7 @@ import {
 
 /**
  * A Donut Card's mark on its card (docs/design-system.md, "Charts"): a ring of its parts in
- * the ramp (sky blue through violet), what is still Unclassified last in `warning-tint` edged in
+ * the ramp (light through deep), what is still Unclassified last in `warning-tint` edged in
  * `warning`, the total in the hole, and below or beside it (by the
  * Card's width) a list of every part with its amount and share. Pointing at a slice or a row,
  * or focusing a row, shows that part in the hole.
@@ -30,7 +30,7 @@ const SLICE_GAP = 0.012;
 const WHOLE = 0.999;
 
 /**
- * The ramp, `ramp-1` (sky blue) for the largest part through violet, then violet's translucent
+ * The ramp, `ramp-1` (the lightest) for the largest part through the deepest, then its translucent
  * steps (`RING_TONES` long); full class names for Tailwind.
  */
 const FILLS = [

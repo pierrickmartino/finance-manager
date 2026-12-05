@@ -63,7 +63,7 @@ const UNCLASSIFIED_SCALE: HeatScaleSpec = { hue: UNCLASSIFIED_HUE, levels: UNCLA
 const shade = (scale: HeatScaleSpec, mix: number) =>
   `color-mix(in srgb, var(--color-${scale.hue}) ${mix}%, var(--color-surface))`;
 
-/** A level's number: light on the quiet shades, navy on the brightest (HEAT_LEVELS). */
+/** A level's number: light on the quiet shades, dark on the brightest (HEAT_LEVELS). */
 const TEXT_CLASS: Record<HeatText, string> = { ink: 'text-ink', paper: 'text-paper' };
 
 /** `HEAT_PARTIAL_OUTLINE`'s dashed edge, by its utility in globals.css. */
