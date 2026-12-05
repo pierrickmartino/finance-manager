@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useActionState, useEffect, useRef, useState } from 'react';
+import { startTransition, useActionState, useState } from 'react';
 import { FieldError, SubmitButton } from '@/components/form';
 import { useUnsavedDraft } from '@/components/unsaved-changes';
 import { MAX_NOTES_LENGTH } from '@/lib/classification';
@@ -37,6 +37,16 @@ function draftOf(form: HTMLFormElement): string {
   );
 }
 
+/** The saved classification as `draftOf` reads it from fields showing it: their default values. */
+function savedDraftOf(classification: Classification): string {
+  return JSON.stringify([
+    classification.payee?.name ?? '',
+    classification.category?.id ?? '',
+    classification.tags.map((tag) => tag.name).join(', '),
+    classification.notes ?? '',
+  ]);
+}
+
 const LOCKED = <span className="text-xs font-normal text-warning">locked</span>;
 
 /** Payee, Category, Tags and notes of one Transaction (spec 63). Saving locks what changed. */
@@ -47,13 +57,13 @@ export function ClassificationForm({
   tagNames,
   action,
 }: ClassificationFormProps) {
-  const formRef = useRef<HTMLFormElement>(null);
   const [state, formAction, isPending] = useActionState(action, null);
-  /** What the form holds, read from its fields once mounted and on every change. */
-  const [draft, setDraft] = useState<string | null>(null);
-  useEffect(() => {
-    if (formRef.current) setDraft(draftOf(formRef.current));
-  }, []);
+  /**
+   * What the form holds: its saved values at first, then its fields as read on every change.
+   * Not read from the fields after mounting: React holds effects back while the detail's morph
+   * runs, and a note typed meanwhile would then count as saved.
+   */
+  const [draft, setDraft] = useState(() => savedDraftOf(classification));
   const markSubmitted = useUnsavedDraft('classification', draft, state);
   const locked = new Set(classification.lockedFields);
   const isLocked = (field: Classification['lockedFields'][number]) => locked.has(field) && LOCKED;
@@ -61,7 +71,6 @@ export function ClassificationForm({
 
   return (
     <form
-      ref={formRef}
       aria-label="Classification"
       onChange={(event) => setDraft(draftOf(event.currentTarget))}
       // Submitted by hand so a rejected form keeps what was typed (React resets action forms).
