@@ -9,7 +9,7 @@ import type { Queryable } from '@/server/db/client';
 import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
 import { addDays, swissToday } from '../fx/dates';
-import type { DateSpan } from '../reporting/periods';
+import { intersect, periodSpan, periodsIn, type DateSpan } from '../reporting/periods';
 import { nativeBalancesAt } from './balances';
 import { getAccount, type Account } from '.';
 
@@ -80,7 +80,75 @@ export interface Ledger {
   opening: LedgerBalance;
   /** The balance at the end of the Period's last day. */
   closing: LedgerBalance;
+  /** The Period's money in: its Transactions above zero, summed. */
+  moneyInMinor: number;
+  /** The Period's money out: its Transactions below zero, summed (zero or below). */
+  moneyOutMinor: number;
+  /** The Period's calendar months, oldest first: together they hold every row, unpaged. */
+  months: LedgerMonth[];
   rows: LedgerRow[];
+}
+
+/** Money in and money out of some rows. */
+interface LedgerMoney {
+  moneyInMinor: number;
+  moneyOutMinor: number;
+}
+
+/**
+ * A calendar month of the Ledger's Period. The first and last may be partial: their span, totals
+ * and rows only cover the days within the Period.
+ */
+export interface LedgerMonth extends LedgerMoney {
+  /** The month, as `YYYY-MM`. */
+  key: string;
+  /** The month's days within the Period, both included. */
+  period: DateSpan;
+  /** The computed balance at the end of the month's last day within the Period. */
+  closing: LedgerBalance;
+  /** The month's rows, in Ledger order. */
+  rows: LedgerRow[];
+}
+
+/** The Period's calendar months, each clipped to the Period. */
+function monthSpansOf(period: DateSpan): { key: string; period: DateSpan }[] {
+  return periodsIn(period, 'month').map((key) => ({
+    key,
+    period: intersect(periodSpan(key, 'month'), period)!,
+  }));
+}
+
+/** The rows grouped under their months, with each month's totals and closing balance. */
+function monthsOf(
+  spans: readonly { key: string; period: DateSpan }[],
+  closingsMinor: readonly number[],
+  rows: readonly LedgerRow[],
+): LedgerMonth[] {
+  return spans.map(({ key, period }, index) => {
+    const monthRows = rows.filter((row) => row.date >= period.from && row.date <= period.to);
+    return {
+      key,
+      period,
+      ...moneyOf(monthRows),
+      closing: { date: period.to, balanceMinor: closingsMinor[index]! },
+      rows: monthRows,
+    };
+  });
+}
+
+/**
+ * The money in and out of the Transaction rows among `rows`. Only Transactions move money: the
+ * Account's opening balance (and any other row kind) counts in the balance, not as money in.
+ */
+function moneyOf(rows: readonly LedgerRow[]): LedgerMoney {
+  let moneyInMinor = 0;
+  let moneyOutMinor = 0;
+  for (const row of rows) {
+    if (row.kind !== 'transaction') continue;
+    if (row.amountMinor > 0) moneyInMinor += row.amountMinor;
+    else moneyOutMinor += row.amountMinor;
+  }
+  return { moneyInMinor, moneyOutMinor };
 }
 
 const ledgerInput = z.object({
@@ -197,19 +265,24 @@ export async function readLedger(ctx: ServiceContext, options: LedgerInput): Pro
   const today = input.today ?? swissToday();
   const period = { from: periodStart(presetPeriod(input.preset), today), to: today };
   const dayBefore = addDays(period.from, -1);
-  const [[openingMinor, closingMinor], records] = await Promise.all([
+  const monthSpans = monthSpansOf(period);
+  const [[openingMinor, closingMinor, ...monthClosingsMinor], records] = await Promise.all([
     nativeBalancesAt(ctx.db, [
       { account, date: dayBefore },
       { account, date: period.to },
+      ...monthSpans.map((month) => ({ account, date: month.period.to })),
     ]),
     transactionsIn(ctx.db, account.id, period),
   ]);
+  const rows = withRunningBalance(movementsOf(account, period, records.map(lineOf)), openingMinor!);
   return {
     account,
     preset: input.preset,
     period,
     opening: { date: dayBefore, balanceMinor: openingMinor! },
     closing: { date: period.to, balanceMinor: closingMinor! },
-    rows: withRunningBalance(movementsOf(account, period, records.map(lineOf)), openingMinor!),
+    ...moneyOf(rows),
+    months: monthsOf(monthSpans, monthClosingsMinor, rows),
+    rows,
   };
 }

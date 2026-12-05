@@ -1,14 +1,17 @@
 import Link from 'next/link';
+import { Fragment } from 'react';
 import { CARD_CLASS } from '@/components/surface';
 import { periodDates, presetLabel } from '@/lib/analytics/period';
 import type { Formatter } from '@/lib/format';
 import type {
   Ledger,
   LedgerBalance,
+  LedgerMonth,
   LedgerRow,
   LedgerTransactionRow,
 } from '@/server/services/accounts/ledger';
 import { classificationClass, classificationText } from './ledger-display';
+import { LedgerSummary } from './ledger-summary';
 
 const CELL = 'px-3 py-2 align-top';
 const AMOUNT_CELL = `${CELL} text-right whitespace-nowrap tabular-nums`;
@@ -35,6 +38,7 @@ export function LedgerTable({ ledger, fmt }: LedgerTableProps) {
         </span>{' '}
         · {periodDates(ledger.period)}
       </p>
+      <LedgerSummary ledger={ledger} fmt={fmt} />
       <div className={`${CARD_CLASS} overflow-x-auto`}>
         <table aria-label="Ledger" className="w-full text-sm">
           <thead className="border-b border-rule text-xs text-muted">
@@ -53,8 +57,13 @@ export function LedgerTable({ ledger, fmt }: LedgerTableProps) {
               fmt={fmt}
               amount={amount}
             />
-            {ledger.rows.map((row) => (
-              <Row key={rowKey(row)} row={row} fmt={fmt} amount={amount} />
+            {ledger.months.map((month) => (
+              <Fragment key={month.key}>
+                <MonthRow month={month} fmt={fmt} amount={amount} />
+                {month.rows.map((row) => (
+                  <Row key={rowKey(row)} row={row} fmt={fmt} amount={amount} />
+                ))}
+              </Fragment>
             ))}
             {ledger.rows.length === 0 && (
               <tr className={ROW_CLASS}>
@@ -119,6 +128,29 @@ function TransactionCell({ row }: { row: LedgerTransactionRow }) {
         </span>
       </div>
     </>
+  );
+}
+
+interface MonthRowProps {
+  month: LedgerMonth;
+  fmt: Formatter;
+  amount: (minor: number) => string;
+}
+
+/**
+ * A calendar month's heading: its money in, money out and closing balance, counting only the
+ * month's days within the Period (the first and last months may be partial).
+ */
+function MonthRow({ month, fmt, amount }: MonthRowProps) {
+  return (
+    <tr className="bg-sunken font-semibold">
+      <th scope="rowgroup" colSpan={2} className={`${CELL} text-left`}>
+        {fmt.period(month.key)}
+      </th>
+      <td className={`${AMOUNT_CELL} text-positive`}>{amount(month.moneyInMinor)}</td>
+      <td className={AMOUNT_CELL}>{amount(month.moneyOutMinor)}</td>
+      <td className={AMOUNT_CELL}>{amount(month.closing.balanceMinor)}</td>
+    </tr>
   );
 }
 
