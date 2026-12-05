@@ -6,6 +6,7 @@ import {
   DANGER_BUTTON_CLASS,
   GHOST_BUTTON_CLASS,
   PRIMARY_BUTTON_CLASS,
+  SECTION_TITLE_CLASS,
 } from '@/components/surface';
 import type { ActionResult } from '@/server/actions';
 import type { RuleActionPart, RuleSummary } from './view';
@@ -43,10 +44,10 @@ export function RuleDetail({ rule, position, total, isPending, moveBy }: RuleDet
     <article aria-label={rule.name} className={`${CARD_CLASS} flex flex-col gap-5 p-5`}>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted">
+          <h2 className={`${SECTION_TITLE_CLASS} break-words`}>{rule.name}</h2>
+          <p className="text-xs text-muted tabular-nums">
             Rule {position + 1} of {total}
           </p>
-          <h2 className="break-words font-display text-lg tracking-tight">{rule.name}</h2>
         </div>
         <EnabledSwitch rule={rule} />
       </header>

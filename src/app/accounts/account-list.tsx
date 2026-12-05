@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CARD_CLASS } from '@/components/surface';
+import { CARD_CLASS, GROUP_LABEL_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import type { AccountBalance } from '@/server/services/accounts/balances';
 import type { AccountKind } from '@/server/services/accounts/input';
@@ -33,7 +33,7 @@ export function AccountList({
     <nav aria-label="Account list" className={`${CARD_CLASS} flex flex-col p-2`}>
       {groupByBank(balances).map(({ bankName, rows }) => (
         <section key={bankName} aria-label={bankName} className="flex flex-col">
-          <h2 className="flex justify-between gap-3 px-2 pt-3 pb-1 text-xs font-semibold tracking-wide text-muted uppercase">
+          <h2 className={`flex justify-between gap-3 px-2 pt-3 pb-1 ${GROUP_LABEL_CLASS}`}>
             <span className="truncate">{bankName}</span>
             <span className="tabular-nums">
               {fmt.amount(totalChfMinor(rows).amountMinor, { currency: 'CHF' })}
@@ -50,7 +50,7 @@ export function AccountList({
                     aria-current={isSelected ? 'true' : undefined}
                     className={`flex items-center justify-between gap-3 rounded-md px-2 py-2 text-sm ${
                       isSelected ? 'bg-sunken font-medium' : 'hover:bg-paper'
-                    } ${account.archivedAt ? 'text-faint' : ''}`}
+                    } ${account.archivedAt ? 'text-muted' : ''}`}
                   >
                     <span className="flex min-w-0 items-center gap-1.5">
                       {mismatchedAccounts.has(account.id) && (

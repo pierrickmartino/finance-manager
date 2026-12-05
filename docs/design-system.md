@@ -19,8 +19,8 @@ Style with tokens and primitives, so a change to the look is a one-place edit. W
 | `rule` / `rule-strong` | Dividers and card borders / control borders. |
 | `ink` | Text (near-white), and the primary button's fill. `ink-hover` is the primary button's hover. |
 | `ink-soft` | Tertiary headings and quiet controls. |
-| `muted` | Secondary text: labels, hints, metadata. The lightest colour for words. |
-| `faint` | Placeholders, disabled and decorative marks only (too light for words). |
+| `muted` | Secondary text: labels, hints, metadata, input placeholders. The lightest colour for words. |
+| `faint` | Disabled controls and decorative marks only (too light for words: 3:1 on `surface`). An empty list's sentence, a count, a date, an archived row or an input's placeholder is words, so it takes `muted`. |
 | `accent` | The accent's fill (a desaturated blue, `oklch(0.72 0.12 250)`): chart points and the accent button's hover. Never decoration: the brand mark is monochrome. |
 | `accent-ink` | The accent for text, links, the focus ring and controls such as an on toggle, and the accent button's fill; AA on `paper`, `surface`, `sunken` and `accent-tint`. |
 | `accent-tint` | Selected navigation (the sidebar's and the drawer's current link), highlighted rows. |
@@ -45,6 +45,7 @@ Breakpoints: the **page** lays out by the window, with Tailwind's screen breakpo
 | `SECTION_TITLE_CLASS` | Each section's `h2`, and the title of a detail panel. |
 | `HEADLINE_AMOUNT_CLASS` | The number a page is about: an Account's balance, a Bank's total, the selected Transaction's amount. |
 | `KEY_FIGURE_AMOUNT_CLASS` | The amount of one of Analytics' Key figures, in their ruled row: `HEADLINE_AMOUNT_CLASS` from `sm` up, a step smaller on phones, wrapping after its Currency rather than being cut. |
+| `GROUP_LABEL_CLASS` | A label heading a group inside a list, pane or table: the sidebar's groups, a Bank in the Accounts list, a Category type, a Payee's initial, a detail pane's "Recent Transactions", a table's column heads. Small, `font-medium`, `muted`, in sentence case: never letter-spaced capitals and never `faint`, which is too light for words. |
 | `SURFACE_CLASS` | A container's surface (ADR-0027): an opaque `surface` fill inside a hairline (1px) `rule` border, with no shadow and no glow. The card and tile primitives use it. |
 | `FLOATING_CLASS` | A floating layer above the page (ADR-0027): `surface` at `--float-opacity` that blurs the page behind it (the `floating-surface` utility), inside a firmer `rule-strong` edge, paired with a shadow. The popover primitive and `Menu`'s panel use it, and the dock uses the same fill. Floating layers only, never a container, input, row, badge or button. |
 | `CARD_CLASS` | A separate object: a list, a detail panel. Not every block. `SURFACE_CLASS`, flat. |

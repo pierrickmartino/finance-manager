@@ -36,7 +36,7 @@ export function HistoryTimeline({ entries, fmt, label }: HistoryTimelineProps) {
                 <span className="text-muted">{entry.field}</span>{' '}
                 {entry.before !== null && (
                   <>
-                    <del className="text-faint">{renderValue(entry.field, entry.before, fmt)}</del>{' '}
+                    <del className="text-muted">{renderValue(entry.field, entry.before, fmt)}</del>{' '}
                     →{' '}
                   </>
                 )}

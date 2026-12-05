@@ -46,7 +46,7 @@ export function TagList({ tags, selectedId, query }: TagListProps) {
           </li>
         ))}
         {tags.length === 0 && (
-          <li className="px-2 text-sm text-faint">
+          <li className="px-2 text-sm text-muted">
             {query ? `No Tag matches "${query}".` : 'No Tags yet.'}
           </li>
         )}
@@ -85,7 +85,7 @@ function TagLink({ tag, isActive, query }: { tag: Tag; isActive: boolean; query:
         </span>
         {tag.name}
       </span>
-      <span className={`text-xs tabular-nums ${isActive ? 'opacity-70' : 'text-faint'}`}>
+      <span className={`text-xs tabular-nums ${isActive ? 'opacity-70' : 'text-muted'}`}>
         {tag.transactionCount}
       </span>
     </Link>

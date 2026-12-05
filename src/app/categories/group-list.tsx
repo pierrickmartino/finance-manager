@@ -4,7 +4,12 @@ import { INPUT_CLASS } from '@/components/named-list';
 import { CATEGORY_GROUP_TYPE_LABELS, type CategoryGroup } from '@/server/services/categories';
 import { createGroupAction } from './actions';
 import { Menu } from '@/components/menu';
-import { CARD_CLASS, GHOST_BUTTON_CLASS, PRIMARY_BUTTON_CLASS } from '@/components/surface';
+import {
+  CARD_CLASS,
+  GHOST_BUTTON_CLASS,
+  GROUP_LABEL_CLASS,
+  PRIMARY_BUTTON_CLASS,
+} from '@/components/surface';
 import { TypeDot, TypeSelect } from './styles';
 import { groupsByType } from './view';
 
@@ -19,7 +24,7 @@ export function GroupList({ groups, selectedId }: GroupListProps) {
     <nav aria-label="Category groups" className={`${CARD_CLASS} flex flex-col gap-4 p-3`}>
       {groupsByType(groups).map(({ type, groups: ofType }) => (
         <div key={type} className="flex flex-col gap-1">
-          <h2 className="flex items-center gap-2 px-2 text-xs font-semibold tracking-wide text-faint uppercase">
+          <h2 className={`flex items-center gap-2 px-2 ${GROUP_LABEL_CLASS}`}>
             <TypeDot type={type} />
             {CATEGORY_GROUP_TYPE_LABELS[type]}
           </h2>
@@ -66,7 +71,7 @@ function GroupLink({ group, isActive }: { group: CategoryGroup; isActive: boolea
       }`}
     >
       <span className="truncate">{group.name}</span>
-      <span className={`text-xs tabular-nums ${isActive ? 'opacity-70' : 'text-faint'}`}>
+      <span className={`text-xs tabular-nums ${isActive ? 'opacity-70' : 'text-muted'}`}>
         {count}
       </span>
     </Link>

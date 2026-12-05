@@ -118,7 +118,7 @@ function ChfValue({ balance, fmt }: { balance: AccountBalance; fmt: Formatter })
 }
 
 function Change({ minor, money }: { minor: number; money: (minor: number) => string }) {
-  if (minor === 0) return <span className="text-faint">±0</span>;
+  if (minor === 0) return <span className="text-muted">±0</span>;
   const tone = minor > 0 ? 'text-positive' : 'text-negative';
   return (
     <span className={tone}>
