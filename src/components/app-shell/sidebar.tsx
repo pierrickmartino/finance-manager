@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Fragment, useId, type ReactNode } from 'react';
 import { logoutAction } from '@/app/login/actions';
-import { PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from '@/components/surface';
 import { SIDEBAR_ICON_BUTTON_CLASS } from './bar-styles';
 import { Icon } from './icon';
 import { FOOTER_LINKS, NAV_GROUPS, isActive, type NavLink } from './navigation';
@@ -55,9 +54,9 @@ interface SidebarProps {
 }
 
 /**
- * Brand, every page in its group, then at the foot the quick actions and a row of icons: the
- * bell, History, Settings and sign out (docs/design-system.md, "The app shell"). The sidebar
- * from `lg`, and the drawer's content below it.
+ * Brand, every page in its group, then at the foot one row of icons: the bell, History,
+ * Settings, sign out and the collapse control (docs/design-system.md, "The app shell"). The
+ * sidebar from `lg`, and the drawer's content below it.
  */
 export function Sidebar({ bell, isCollapsed = false, onToggleCollapse, onNavigate }: SidebarProps) {
   const pathname = usePathname();
@@ -119,8 +118,7 @@ export function Sidebar({ bell, isCollapsed = false, onToggleCollapse, onNavigat
         })}
       </nav>
 
-      <div className="flex shrink-0 flex-col gap-2 border-t border-rule p-3">
-        <QuickActions isCollapsed={isCollapsed} onNavigate={onNavigate} />
+      <div className="shrink-0 border-t border-rule p-3">
         <div className={`flex items-center gap-1 ${isCollapsed ? 'flex-col' : ''}`}>
           {bell}
           {FOOTER_LINKS.map((link) => (
@@ -149,61 +147,6 @@ export function Sidebar({ bell, isCollapsed = false, onToggleCollapse, onNavigat
           )}
         </div>
       </div>
-    </div>
-  );
-}
-
-/**
- * Review unclassified, the app's main action, and Import statement (the Account to import into
- * is picked on Accounts): full-width buttons, or icon buttons when collapsed.
- */
-function QuickActions({
-  isCollapsed,
-  onNavigate,
-}: {
-  isCollapsed: boolean;
-  onNavigate?: () => void;
-}) {
-  if (isCollapsed) {
-    return (
-      <div className="flex flex-col items-center gap-1">
-        <Link
-          href="/unclassified"
-          onClick={onNavigate}
-          aria-label="Review unclassified"
-          title="Review unclassified"
-          className={`${SIDEBAR_ICON_BUTTON_CLASS} bg-ink text-paper hover:bg-ink-hover`}
-        >
-          <Icon name="inbox" className={ICON} />
-        </Link>
-        <Link
-          href="/accounts"
-          onClick={onNavigate}
-          aria-label="Import statement"
-          title="Import statement"
-          className={`${SIDEBAR_ICON_BUTTON_CLASS} text-ink ring-1 ring-rule-strong hover:bg-sunken`}
-        >
-          <Icon name="import" className={ICON} />
-        </Link>
-      </div>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Link
-        href="/unclassified"
-        onClick={onNavigate}
-        className={`${PRIMARY_BUTTON_CLASS} text-center`}
-      >
-        Review unclassified
-      </Link>
-      <Link
-        href="/accounts"
-        onClick={onNavigate}
-        className={`${SECONDARY_BUTTON_CLASS} text-center`}
-      >
-        Import statement
-      </Link>
     </div>
   );
 }
