@@ -8,6 +8,7 @@ import {
 import type { Queryable } from '@/server/db/client';
 import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
+import { BASE_CURRENCY, loadRateTable, type ChfValue } from '../fx';
 import { addDays, swissToday } from '../fx/dates';
 import type { DateSpan } from '../reporting/periods';
 import { nativeBalancesAt } from './balances';
@@ -80,7 +81,18 @@ export interface Ledger {
   opening: LedgerBalance;
   /** The balance at the end of the Period's last day. */
   closing: LedgerBalance;
+  /** The opening and closing balances in CHF, for a non-CHF Account only (else null). */
+  chf: LedgerChf | null;
   rows: LedgerRow[];
+}
+
+/**
+ * The opening and closing balances valued in the Base currency at their date's FX rate (or the
+ * most recent earlier one), each with the rate used: null where no rate exists, never zero.
+ */
+export interface LedgerChf {
+  opening: ChfValue | null;
+  closing: ChfValue | null;
 }
 
 const ledgerInput = z.object({
@@ -190,6 +202,24 @@ function withRunningBalance(movements: readonly Movement[], openingMinor: number
   });
 }
 
+/** The opening and closing balances in CHF, or null for a CHF Account (no duplicate). */
+async function chfOf(
+  ctx: ServiceContext,
+  currency: string,
+  opening: LedgerBalance,
+  closing: LedgerBalance,
+): Promise<LedgerChf | null> {
+  if (currency === BASE_CURRENCY) return null;
+  const rates = await loadRateTable(ctx, {
+    currencies: [currency],
+    from: opening.date,
+    to: closing.date,
+  });
+  const valueOf = ({ balanceMinor, date }: LedgerBalance) =>
+    rates.toChf(balanceMinor, currency, date);
+  return { opening: valueOf(opening), closing: valueOf(closing) };
+}
+
 /** The Ledger of one Account over the Period a preset gives on `today` (default: Swiss today). */
 export async function readLedger(ctx: ServiceContext, options: LedgerInput): Promise<Ledger> {
   const input = parseInput(ledgerInput, options);
@@ -204,12 +234,15 @@ export async function readLedger(ctx: ServiceContext, options: LedgerInput): Pro
     ]),
     transactionsIn(ctx.db, account.id, period),
   ]);
+  const opening = { date: dayBefore, balanceMinor: openingMinor! };
+  const closing = { date: period.to, balanceMinor: closingMinor! };
   return {
     account,
     preset: input.preset,
     period,
-    opening: { date: dayBefore, balanceMinor: openingMinor! },
-    closing: { date: period.to, balanceMinor: closingMinor! },
+    opening,
+    closing,
+    chf: await chfOf(ctx, account.currency, opening, closing),
     rows: withRunningBalance(movementsOf(account, period, records.map(lineOf)), openingMinor!),
   };
 }
