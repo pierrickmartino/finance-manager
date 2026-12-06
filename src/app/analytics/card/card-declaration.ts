@@ -12,9 +12,10 @@ export interface CardProps<Card extends AnalyticsCard> {
 /** Everything Analytics needs to draw one Card, declared beside its component. */
 export interface CardDeclaration<Card extends AnalyticsCard> {
   /**
-   * What is missing when nothing it reports falls in its Period ("no expense"): the quiet line
-   * says it of "this Period", or of a pinned Card's own Period by name.
+   * Its quiet line when nothing it reports falls in its Period, a sentence of its own so no two
+   * Cards say the same: `when` is "in this Period", or a pinned Card's own Period by name ("in
+   * the year to date"); a Card that reads no Period (Account balances) has it blank.
    */
-  empty: string;
+  empty: (when: string) => string;
   draw: (props: CardProps<Card>) => ReactNode;
 }

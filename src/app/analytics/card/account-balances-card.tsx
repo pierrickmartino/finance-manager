@@ -14,6 +14,6 @@ export function AccountBalancesCard({ card, className }: CardProps<Card>) {
 
 /** AccountBalances's declaration: its empty line and how it is drawn. */
 export const ACCOUNT_BALANCES_CARD: CardDeclaration<Card> = {
-  empty: 'no Accounts',
+  empty: () => 'No Accounts yet. Add one to see where your money stands.',
   draw: (props) => <AccountBalancesCard {...props} />,
 };

@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from 'react';
 import { PLACEHOLDER_CLASS } from '@/components/surface';
+import type { SectionTransactions } from '@/lib/analytics/section-transactions';
 import { TitleRow } from '@/components/title-row';
 import { leftOutForFx } from '@/lib/reporting/drill-summary';
 import { SectionErrorBoundary } from './section-error-boundary';
@@ -81,8 +82,8 @@ function SectionPlaceholder({ name, className = '', frame }: SectionPlaceholderP
 
 interface StreamedSectionProps {
   name: string;
-  /** Analytics over the same Period, for a failed section's "Try again". */
-  retryHref: string;
+  /** The Transactions its figures are read from, which a failed section links to. */
+  transactions: SectionTransactions;
   /** Grid placement, shared by the placeholder and the loaded card. */
   className?: string;
   /** Stands in while the figures load; by default the section's title over a quiet block. */
@@ -98,18 +99,19 @@ interface StreamedSectionProps {
 
 /**
  * One section of Analytics streamed in on its own: a placeholder until its figures arrive, and
- * its own error boundary, so one slow or failed section holds up nothing else.
+ * its own error boundary, so one slow or failed section holds up nothing else: a failed one names
+ * itself, tries again in place, and links to its Transactions meanwhile.
  */
 export function StreamedSection({
   name,
-  retryHref,
+  transactions,
   className,
   placeholder,
   frame = 'tile',
   children,
 }: StreamedSectionProps) {
   return (
-    <SectionErrorBoundary name={name} retryHref={retryHref} frame={frame}>
+    <SectionErrorBoundary name={name} transactions={transactions} frame={frame}>
       <Suspense
         fallback={
           placeholder ?? <SectionPlaceholder name={name} className={className} frame={frame} />

@@ -17,6 +17,6 @@ export function SpendingByCategoryCard({ card, className, titleAside }: CardProp
 
 /** SpendingByCategory's declaration: its empty line and how it is drawn. */
 export const SPENDING_BY_CATEGORY_CARD: CardDeclaration<Card> = {
-  empty: 'no expense',
+  empty: (when) => `No spending ${when} to break down by Category.`,
   draw: (props) => <SpendingByCategoryCard {...props} />,
 };

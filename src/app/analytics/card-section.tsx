@@ -1,4 +1,8 @@
-import { analyticsHref, presetNameInSentence, type PinnableSection } from '@/lib/analytics/period';
+import {
+  analyticsHref,
+  sectionPeriodInSentence,
+  type PinnableSection,
+} from '@/lib/analytics/period';
 import type { AnalyticsCard, CardId } from '@/lib/analytics/cards';
 import type { Pinnable, SectionReading } from '@/server/services/analytics';
 import { ACCOUNT_BALANCES_CARD } from './card/account-balances-card';
@@ -67,8 +71,7 @@ export async function CardSection({ card, section, className = '' }: CardSection
         }}
       >
         <SectionEmpty>
-          Nothing to show yet: {declaration.empty}
-          {section && ` ${periodName ? presetNameInSentence(periodName) : 'in this Period'}`}.
+          {declaration.empty(section ? sectionPeriodInSentence(periodName) : '')}
         </SectionEmpty>
       </SectionCard>
     );

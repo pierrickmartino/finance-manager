@@ -22,7 +22,7 @@ export async function SpendingInsightsSection({
       <SectionCard name={SPENDING_INSIGHTS} unconverted={{ count: unconvertedCount }}>
         <SectionEmpty>
           {isEmpty
-            ? 'Nothing to show yet: no income or expense.'
+            ? 'No income or expense yet, so no month to compare.'
             : 'Not enough complete months yet to compare: the insight needs two.'}
         </SectionEmpty>
       </SectionCard>

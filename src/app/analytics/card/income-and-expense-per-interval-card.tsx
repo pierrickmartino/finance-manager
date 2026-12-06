@@ -17,6 +17,6 @@ export function IncomeAndExpensePerIntervalCard({ card, className, titleAside }:
 
 /** IncomeAndExpensePerInterval's declaration: its empty line and how it is drawn. */
 export const INCOME_AND_EXPENSE_PER_INTERVAL_CARD: CardDeclaration<Card> = {
-  empty: 'no income or expense',
+  empty: (when) => `No income or expense ${when} to split by interval.`,
   draw: (props) => <IncomeAndExpensePerIntervalCard {...props} />,
 };
