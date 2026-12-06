@@ -18,6 +18,7 @@ import {
   periodGrain,
   periodDates,
   periodStart,
+  unknownPeriod,
   unpinnedPage,
   type AnalyticsPage,
   type Period,
@@ -167,6 +168,14 @@ describe('the Period in the URL', () => {
     );
     for (const params of [{}, { period: 'rolling-7-days' }, { period: '' }]) {
       expect(periodFromParams(params)).toEqual(preset('rolling-12-months'));
+    }
+  });
+
+  it("names an unknown `period` it fell back from, so the page can say so; nothing for a known or missing one", () => {
+    expect(unknownPeriod({ period: 'rolling-7-days' })).toBe('rolling-7-days');
+    expect(unknownPeriod({ period: ['30d', 'year-to-date'] })).toBe('30d');
+    for (const params of [{}, { period: '' }, { period: 'year-to-date' }, { from: '2024-03-01' }]) {
+      expect(unknownPeriod(params)).toBeNull();
     }
   });
 

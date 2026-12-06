@@ -65,6 +65,14 @@ describe('toHeatmap', () => {
     ]);
   });
 
+  it('adds the year to a month whose short name comes twice, so two Decembers read apart', () => {
+    const months = ['Dec 2025', 'Jan 2026', 'Nov 2026', 'Dec 2026'].map((label) => header(label));
+
+    const map = toHeatmap(source(['Rent'], months, [[1, 2, 3, 4]]));
+
+    expect(map.columns.map((column) => column.label)).toEqual(['Dec ’25', 'Jan', 'Nov', 'Dec ’26']);
+  });
+
   it('keeps labels that are not months as they are', () => {
     const map = toHeatmap(source(['Cash'], [header('Total')], [[100_00]]));
 

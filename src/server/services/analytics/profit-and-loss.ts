@@ -16,6 +16,7 @@ import { flowFigures } from './flow-figures';
 import {
   bothStretchesQuery,
   EVERY_FLOW,
+  flowsComparisonNote,
   periodChange,
   type Comparison,
   type GoodDirection,
@@ -74,6 +75,8 @@ export interface ProfitAndLossRow {
 export interface AnalyticsProfitAndLoss {
   /** The statement's rows, in order; Net cash flow last. */
   rows: ProfitAndLossRow[];
+  /** Why no row has a change, where the reader should be told (`flowsComparisonNote`); else null. */
+  comparisonNote: string | null;
 }
 
 /** The Period's totals by Category group type, Expense shown positive, and Profit. */
@@ -236,6 +239,7 @@ export async function profitAndLoss(
     };
   };
   return {
+    comparisonNote: flowsComparisonNote(comparison),
     rows: ROWS.flatMap((definition, index) =>
       // Unclassified shows when the Period has any, counted or not, even if they net to zero.
       definition.isUnclassified && !hasTransactions(counts[index]!)

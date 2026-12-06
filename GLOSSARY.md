@@ -232,5 +232,5 @@ The statement of a Period on Analytics: its Income, Expense, Profit, Capital, Un
 _Avoid_: P&L, income statement, statement, summary
 
 **Comparison period**:
-The stretch a Period's figures are compared with. For a Period to date of a calendar quarter, year, or years, it is the same stretch of the previous one, a short month compared up to its last day; for any other Period, the stretch of the same number of days just before it.
+The stretch a Period's figures are compared with. For a Period to date of a calendar quarter, year, or years, it is the same stretch of the previous one, a short month compared up to its last day; for any other Period, the stretch of the same number of days just before it. Flows are compared with it only when the Transactions cover at least nine tenths of it; otherwise the figure says it is not compared, and why.
 _Avoid_: Comparison span, baseline, previous period, last period

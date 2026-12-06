@@ -8,6 +8,7 @@ import {
   legacyPeriod,
   periodDates,
   periodFromParams,
+  unknownPeriod,
   unpinnedPage,
   type PinnableSection,
 } from '@/lib/analytics/period';
@@ -111,6 +112,7 @@ export default async function AnalyticsPage({
         dates={periodDates(reading)}
         today={today}
         cardPeriods={cardPeriods}
+        unknownPeriod={unknownPeriod(params)}
       />
       <div className={PARTS_CLASS}>
         {/* Key figures: Net worth and Net cash flow, one ruled row at every width. */}

@@ -5,6 +5,7 @@ import type { ServiceContext } from '../context';
 import { runReportQuery, type ReportTable } from '../reporting';
 import type { SharedSections } from './figures';
 import {
+  flowsComparisonNote,
   netCashFlowChange,
   netWorthChange,
   type Comparison,
@@ -54,6 +55,8 @@ export interface KeyFigure {
   unconverted: KeyFigureUnconverted;
   /** Against the figure's earlier value; null when there is none to compare with. */
   change: KeyFigureChange | null;
+  /** Why there is no change, where the reader should be told (`flowsComparisonNote`); else null. */
+  changeNote: string | null;
   /** Its recent trend, a point per interval of the Period; the current one partial. */
   sparkline: SparklinePoint[];
 }
@@ -107,6 +110,7 @@ export async function keyFigures(
         href: accountsHref({ date: today }),
         unconverted: { count: balances.unconvertedCount, counted: 'Account' },
         change: netWorthChange(comparison, trend, netWorthValue),
+        changeNote: null,
         sparkline: netWorthSparkline(trend),
       },
       {
@@ -118,6 +122,7 @@ export async function keyFigures(
         href: analyticsDrillUrl(reading.page, flow.query, {}),
         unconverted: { count: flow.unconvertedCount, counted: 'Transaction' },
         change: netCashFlowChange(comparison, netCashFlowValue),
+        changeNote: flowsComparisonNote(comparison),
         sparkline: netCashFlowSparkline(flow, reading),
       },
     ],

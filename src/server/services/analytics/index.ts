@@ -146,7 +146,7 @@ function loadPinnableSections(
       profitAndLoss(
         ctx,
         reading,
-        isPinned ? loadComparison(ctx, reading, dataStart.accountData) : shared.comparison,
+        isPinned ? loadComparison(ctx, reading, dataStart) : shared.comparison,
       ),
     ),
     profitPerInterval: pinnable(readingFor('profit-per-interval'), ({ reading }) =>
@@ -188,7 +188,7 @@ export async function loadAnalytics(
     balances,
     trend: netWorthTrend(ctx, reading),
   };
-  const comparison = loadComparison(ctx, reading, dataStart.accountData);
+  const comparison = loadComparison(ctx, reading, dataStart);
   const readingFor = sectionReadings(reading, dataStart.firstTransaction);
   return {
     today,

@@ -4,6 +4,7 @@ import {
   CATEGORIES_PER_INTERVAL_PATH,
   NO_PINS,
   periodFromParams,
+  unknownPeriod,
   periodDates,
 } from '@/lib/analytics/period';
 import { periodTransactions } from '@/lib/analytics/section-transactions';
@@ -28,7 +29,8 @@ export default async function CategoriesPerIntervalPage({
 }: {
   searchParams: Promise<{ period?: string | string[] }>;
 }) {
-  const period = periodFromParams(await searchParams);
+  const params = await searchParams;
+  const period = periodFromParams(params);
   const ctx = await getServiceContext();
   const { reading, today, table } = await loadCategoriesPerInterval(ctx, period);
 
@@ -42,6 +44,7 @@ export default async function CategoriesPerIntervalPage({
         today={today}
         cardPeriods={NO_PINS}
         action={CATEGORIES_PER_INTERVAL_PATH}
+        unknownPeriod={unknownPeriod(params)}
       />
       <StreamedSection
         name={CATEGORIES_PER_INTERVAL}

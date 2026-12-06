@@ -131,8 +131,11 @@ describe('a preset Period', () => {
     // Its figures are captioned with the clamped start, not the preset's.
     const netCashFlow = sections.keyFigures.figures.find((figure) => figure.id === 'netCashFlow')!;
     expect(netCashFlow.caption).toBe('10 Sep 2024 – today');
-    // Read from a later start than its preset gives: compared with as many days just before.
-    expect(netCashFlow.change?.label).toBe('vs 2 Mar – 9 Sep 2024');
+    // Read from a later start than its preset gives, it would be compared with as many days just
+    // before (2 Mar – 9 Sep 2024): the Account was open then, but no Transaction falls in them, so
+    // there is nothing to compare its flows with, and it says so (ADR-0032).
+    expect(netCashFlow.change).toBeNull();
+    expect(netCashFlow.changeNote).toBe('Not compared: Transactions start 10 Sep 2024');
   });
 
   it('is read as named when it starts on or after the first Transaction', async () => {

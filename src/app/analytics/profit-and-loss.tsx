@@ -151,6 +151,8 @@ interface StatementHeadlineProps {
   /** The statement's subtotal: Profit. */
   row: ProfitAndLossRow;
   fmt: Formatter;
+  /** Why there is no change line, in its place; null when there is one or nothing to say. */
+  comparisonNote: string | null;
 }
 
 /**
@@ -159,7 +161,7 @@ interface StatementHeadlineProps {
  * just below names. Net cash flow already leads the page as a Key figure, so the statement leads
  * with its own subject; its double-ruled foot row still closes the ledger on Net cash flow.
  */
-function StatementHeadline({ row, fmt }: StatementHeadlineProps) {
+function StatementHeadline({ row, fmt, comparisonNote }: StatementHeadlineProps) {
   const amount = fmt.amount(row.value, { currency: BASE_CURRENCY, isWhole: true });
   return (
     <div className="flex min-w-0 flex-col gap-2 pb-6">
@@ -175,6 +177,7 @@ function StatementHeadline({ row, fmt }: StatementHeadlineProps) {
         <ToDateMark className="text-sm" />
       </p>
       {row.change && <ChangeLine change={row.change} fmt={fmt} isLabelHidden />}
+      {!row.change && comparisonNote && <p className="text-sm text-muted">{comparisonNote}</p>}
     </div>
   );
 }
@@ -196,7 +199,7 @@ interface ProfitAndLossSectionProps {
  * the statement reads over its own preset and compares with that preset's Comparison period.
  */
 export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLossSectionProps) {
-  const { rows, reading, isPinned } = await profitAndLoss;
+  const { rows, comparisonNote, reading, isPinned } = await profitAndLoss;
   const hasComparison = rows.some((row) => row.change !== null);
   const dates = { from: reading.from, to: reading.to };
   const periodWords = periodDates(dates);
@@ -218,7 +221,7 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
         />
       }
     >
-      {headline && <StatementHeadline row={headline} fmt={fmt} />}
+      {headline && <StatementHeadline row={headline} fmt={fmt} comparisonNote={comparisonNote} />}
       {/* Large amounts and changes don't wrap: on a phone the statement scrolls on its own, not the page. */}
       <div className="min-w-0 overflow-x-auto">
         <table className="w-full border-collapse text-sm">

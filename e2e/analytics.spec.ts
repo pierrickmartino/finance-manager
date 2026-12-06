@@ -55,6 +55,25 @@ test('/ lands on Analytics over Last 12 months, its dates in words', async ({ pa
   ).toBeVisible();
 });
 
+test('a `period` that names no preset reads as Last 12 months, and the header says so', async ({
+  page,
+}) => {
+  const header = page.getByTestId('period-control');
+  const notice = 'Unknown Period “30d”: showing Last 12 months.';
+
+  await page.goto('/analytics?period=30d');
+  await expectPeriod(page, 'rolling-12-months');
+  await expect(header.getByRole('status')).toHaveText(notice);
+
+  // A known Period says nothing of the kind.
+  await page.goto('/analytics?period=rolling-90-days');
+  await expect(header.getByRole('status')).toHaveCount(0);
+
+  // Categories per interval reads its Period the same way.
+  await page.goto('/analytics/categories?period=30d');
+  await expect(header.getByRole('status')).toHaveText(notice);
+});
+
 test('the Cards read over the Period stand under one heading, their titles a level below; Account balances, beside the statement, titles itself', async ({
   page,
 }) => {
@@ -110,8 +129,14 @@ test('picking a Period preset reads every section over it, and a Drill-down retu
   await expect(heatmap(page, name)).toBeVisible();
   let headers = await columns(page, name);
   expect(headers).toHaveLength(ROLLING_MONTHS + 1);
-  expect(headers.slice(-2)).toEqual([`${CURRENT_MONTH.split(' ')[0]}*`, 'Total']);
+  // Over 13 months the first and last share a month's name, so both carry their year.
+  const [month, year] = CURRENT_MONTH.split(' ');
+  const running = ROLLING_MONTHS === 13 ? `${month} ’${year!.slice(2)}` : month;
+  expect(headers.slice(-2)).toEqual([`${running}*`, 'Total']);
   expect(headers[0]!.endsWith('*')).toBe(ROLLING_MONTHS === 13);
+  if (ROLLING_MONTHS === 13) {
+    expect(headers[0]).toBe(`${month} ’${String(Number(year) - 1).slice(2)}*`);
+  }
   // Capital's row shows only when something in the Period is booked to Capital.
   for (const row of ['Income', 'Expense', 'Profit', 'Net cash flow']) {
     await expect(

@@ -258,6 +258,16 @@ export function periodFromParams(params: PeriodParams): PresetPeriod {
   return isPeriodPreset(slug) ? presetPeriod(slug) : DEFAULT_PERIOD;
 }
 
+/**
+ * The `period` the URL gave that names no preset, which the page fell back from to Last 12
+ * months, so it can say so; null when it names one, or gives none (a bare visit, an empty value).
+ * A former Period view's (`month`, `quarter`, `year`) never reaches the page: it is redirected.
+ */
+export function unknownPeriod(params: PeriodParams): string | null {
+  const slug = first(params.period);
+  return slug && !isPeriodPreset(slug) ? slug : null;
+}
+
 /** The nearest preset of each former Period view (`?period=month`), which the page redirects to. */
 const LEGACY_PRESETS: ReadonlyMap<string | undefined, PeriodPreset> = new Map([
   ['month', 'rolling-12-months'],

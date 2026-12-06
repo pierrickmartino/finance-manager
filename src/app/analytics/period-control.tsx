@@ -4,7 +4,9 @@ import { PeriodSegments } from '@/components/period-segments';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
 import {
   cardPeriodsToParams,
+  DEFAULT_PERIOD,
   periodPageHref,
+  presetLabel,
   presetPeriod,
   type CardPeriods,
   type PeriodPreset,
@@ -25,6 +27,11 @@ interface PeriodControlProps {
   cardPeriods: CardPeriods;
   /** The page it reads over its Period: Analytics by default, or Categories per interval. */
   action?: string;
+  /**
+   * The URL's `period` that names no preset, which the page fell back from (`unknownPeriod`): the
+   * header says so, so a mistyped or outdated link is not read as the Period it meant.
+   */
+  unknownPeriod?: string | null;
 }
 
 /**
@@ -44,6 +51,7 @@ export function PeriodControl({
   today,
   cardPeriods,
   action = '/analytics',
+  unknownPeriod = null,
 }: PeriodControlProps) {
   const href = (value: PeriodPreset) =>
     periodPageHref(action, { period: presetPeriod(value), cardPeriods });
@@ -56,6 +64,11 @@ export function PeriodControl({
           {dates}
         </p>
         <PinnedCount cardPeriods={cardPeriods} />
+        {unknownPeriod && (
+          <p role="status" className="max-w-full truncate text-xs text-warning">
+            Unknown Period “{unknownPeriod}”: showing {presetLabel(DEFAULT_PERIOD.preset, today)}.
+          </p>
+        )}
       </div>
       <PeriodSegments action={action} label="Period" preset={preset} today={today} href={href}>
         <HiddenFields params={cardPeriodsToParams(cardPeriods)} />

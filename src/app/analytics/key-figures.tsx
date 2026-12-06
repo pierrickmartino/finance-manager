@@ -66,6 +66,10 @@ function FigureCell({ figure, fmt }: FigureCellProps) {
             {fmt.amount(figure.value, { currency: BASE_CURRENCY, isWhole: true })}
           </Link>
           {figure.change && <ChangeLine change={figure.change} fmt={fmt} isLabelHidden />}
+          {/* Where its change line would stand: why there is none (ADR-0032). */}
+          {!figure.change && figure.changeNote && (
+            <p className="text-sm text-muted">{figure.changeNote}</p>
+          )}
           {figure.change && figure.id === 'netWorth' && (
             // Net worth moves with FX rates even when no money moves (GLOSSARY: Net worth).
             <p className="text-sm text-muted">Includes currency moves.</p>
