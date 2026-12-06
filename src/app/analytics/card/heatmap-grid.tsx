@@ -1,8 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { useId } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
 import { useScrollFade } from '@/components/scroll-fade';
+import { useRovingLinks } from '@/components/use-roving-links';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import {
   compactValue,
@@ -185,7 +187,8 @@ function RowTotal({ row, text, className }: { row: HeatmapRow; text: Text; class
           href={row.totalHref}
           aria-label={`${row.label}, Total: ${text.full(row.total)}`}
           title={text.full(row.total)}
-          className="hover:underline"
+          // Rows stand close: on a touch screen it grows to clear 24px without reaching the next.
+          className="hover:underline pointer-coarse:inline-block pointer-coarse:py-2"
         >
           {text.whole(row.total)}
         </Link>
@@ -216,7 +219,7 @@ function RowAverage({
           href={row.averageHref}
           aria-label={`${row.label}, average per complete Interval: ${text.full(row.average)}`}
           title={text.full(row.average)}
-          className="hover:underline"
+          className="hover:underline pointer-coarse:inline-block pointer-coarse:py-2"
         >
           {text.whole(row.average)}
         </Link>
@@ -247,9 +250,21 @@ export function RankedHeatmapGrid({ map }: { map: Heatmap }) {
   const text = useText(map.isSigned);
   // Cut at the Card's edge on a narrow screen: the hidden side fades, so it reads as scrolling.
   const [fadeRef, fadeStyle] = useScrollFade<HTMLElement>();
+  // One Tab stop for the whole table, its cells walked with the arrow keys.
+  const [rovingRef, roving] = useRovingLinks(map);
+  const hintId = useId();
   return (
     <figure ref={fadeRef} style={fadeStyle} className="min-h-0 overflow-x-auto">
-      <table aria-label="Heatmap" className="w-full border-separate border-spacing-1 text-xs">
+      <p id={hintId} className="sr-only">
+        Use the arrow keys to move between figures.
+      </p>
+      <table
+        ref={rovingRef}
+        {...roving}
+        aria-label="Heatmap"
+        aria-describedby={hintId}
+        className="w-full border-separate border-spacing-1 text-xs"
+      >
         <ColumnHeads columns={map.columns} hasTotal={map.hasTotal} />
         <tbody>
           {map.rows.map((row) => (

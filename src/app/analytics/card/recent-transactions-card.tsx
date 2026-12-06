@@ -57,7 +57,7 @@ export function RecentTransactionsCard({ recent }: RecentTransactionsCardProps) 
       )}
       <Link
         href="/transactions"
-        className="mt-auto flex items-baseline justify-between gap-3 border-t border-rule-strong pt-2 font-semibold hover:underline"
+        className="mt-auto flex items-baseline justify-between gap-3 border-t border-rule-strong pt-2 font-semibold hover:underline pointer-coarse:py-3"
       >
         <span>View all</span>
         <span aria-hidden className="text-muted">

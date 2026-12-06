@@ -71,7 +71,7 @@ export function BankStrip({ mark }: { mark: BankStripMark }) {
           <li key={item.key}>
             <Link
               href={item.href}
-              className="flex items-center gap-2 rounded-md py-1 text-sm hover:bg-sunken"
+              className="flex items-center gap-2 rounded-md py-1 text-sm hover:bg-sunken pointer-coarse:py-1.5"
             >
               <span aria-hidden className={`h-6 w-1 shrink-0 rounded-full ${toneOf(item, rank)}`} />
               <Logo name={item.name} logoUrl={item.logoUrl} />
@@ -88,7 +88,7 @@ export function BankStrip({ mark }: { mark: BankStripMark }) {
       </ul>
       <Link
         href={mark.totalHref}
-        className="flex items-baseline justify-between gap-3 border-t border-rule-strong pt-2 font-semibold hover:underline"
+        className="flex items-baseline justify-between gap-3 border-t border-rule-strong pt-2 font-semibold hover:underline pointer-coarse:py-3"
       >
         <span>
           Total{' '}

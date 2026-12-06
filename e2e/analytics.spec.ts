@@ -957,3 +957,73 @@ test('every section with figures left out for want of an FX rate says so', async
   // And the two Key figures and three Profit and loss rows it weighs on.
   await expect(notes).toHaveCount(5 + 2 + 3);
 });
+
+test("Profit per interval's table is one Tab stop, its figures walked with the arrow keys", async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  // Since 2021: every month of the Period is a column, and a Total follows them.
+  await seedOldPurchase(suffix);
+  const table = heatmap(page, 'Profit per interval');
+  const focused = page.locator(':focus');
+
+  await page.goto('/analytics');
+  await expect(table).toBeVisible();
+  // One of its links takes Tab; every other waits for the arrows.
+  await expect(table.locator('a[tabindex="0"]')).toHaveCount(1);
+  await table.locator('a[tabindex="0"]').focus();
+  const row = (await focused.getAttribute('aria-label'))!.split(',')[0]!;
+
+  // End and Home: the row's Total, then its first figure.
+  await page.keyboard.press('End');
+  await expect(focused).toHaveAttribute('aria-label', new RegExp(`^${row}, Total: `));
+  await page.keyboard.press('Home');
+  await expect(focused).toHaveAttribute('aria-label', new RegExp(`^${row}, `));
+  await expect(focused).not.toHaveAttribute('aria-label', /, Total: /);
+  // Down a row, in the same column.
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowDown');
+  await expect(focused).toHaveAttribute('aria-label', /, Total: /);
+  await expect(focused).not.toHaveAttribute('aria-label', new RegExp(`^${row}, `));
+  // The last focused figure is where Tab comes back to.
+  await expect(table.locator('a[tabindex="0"]')).toHaveAttribute('aria-label', /, Total: /);
+
+  // Tab leaves the table for the next control.
+  await page.keyboard.press('Tab');
+  await expect(table.locator(':focus')).toHaveCount(0);
+});
+
+test.describe('on a touch screen', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("the page's controls offer a 44px target, the table's figures at least 24px", async ({
+    page,
+  }) => {
+    await seedSalary(Date.now());
+    await page.goto('/analytics');
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+
+    // What a finger hits: the control's box, or its larger invisible hit area (`touch-target`).
+    const targets = await page.evaluate(() =>
+      [...document.querySelectorAll('main a[href], main button, main select')]
+        .filter((element) => element.getClientRects().length > 0)
+        .map((element) => {
+          const box = element.getBoundingClientRect();
+          const after = getComputedStyle(element, '::after');
+          const hasArea = after.content !== 'none' && after.position === 'absolute';
+          return {
+            name: (element.getAttribute('aria-label') ?? element.textContent ?? '').trim(),
+            isInTable: element.closest('table') !== null,
+            width: Math.max(box.width, hasArea ? parseFloat(after.width) : 0),
+            height: Math.max(box.height, hasArea ? parseFloat(after.height) : 0),
+          };
+        }),
+    );
+    for (const target of targets) {
+      const least = target.isInTable ? 24 : 44;
+      expect(Math.round(target.width), target.name).toBeGreaterThanOrEqual(least);
+      expect(Math.round(target.height), target.name).toBeGreaterThanOrEqual(least);
+    }
+  });
+});

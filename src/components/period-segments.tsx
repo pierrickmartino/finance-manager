@@ -61,7 +61,7 @@ export function PeriodSegments({
           aria-current={value === preset ? 'true' : undefined}
           title={labels[value]}
           aria-label={`${presetShortLabel(value)}, ${labels[value]}`}
-          className={SEGMENT_CLASS[value === preset ? 'on' : 'off']}
+          className={`touch-target ${SEGMENT_CLASS[value === preset ? 'on' : 'off']}`}
         >
           {presetShortLabel(value)}
         </Link>
@@ -78,7 +78,7 @@ export function PeriodSegments({
             defaultValue={isMoreChosen ? preset : ''}
             onChange={onChange}
             aria-label="More Periods"
-            className="absolute inset-0 w-full cursor-pointer appearance-none opacity-0"
+            className="absolute inset-0 w-full cursor-pointer appearance-none opacity-0 pointer-coarse:-inset-y-2.5"
           >
             <option value="" disabled>
               More Periods

@@ -118,7 +118,7 @@ export function CardPeriod({ name, section, page, pinned, today }: CardPeriodPro
           name={choice === null ? undefined : section}
           value={choice ?? SAME_AS_PAGE}
           onChange={onChange}
-          className="absolute inset-0 w-full cursor-pointer appearance-none opacity-0"
+          className="absolute inset-0 w-full cursor-pointer appearance-none opacity-0 pointer-coarse:-inset-2 pointer-coarse:w-auto"
         >
           <option value={SAME_AS_PAGE}>Same as page ({periodLabel(page.period, today)})</option>
           {PERIOD_PRESETS.map((preset) => (

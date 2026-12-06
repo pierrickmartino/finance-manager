@@ -30,7 +30,7 @@ function wordsOf(change: KeyFigureChange, fmt: Formatter): ChangeWords {
 }
 
 const CHANGE_LINK_CLASS =
-  'inline-flex flex-wrap items-baseline gap-x-1 text-sm tabular-nums hover:underline';
+  'touch-target inline-flex flex-wrap items-baseline gap-x-1 text-sm tabular-nums hover:underline';
 
 interface ChangeLinkProps {
   change: KeyFigureChange;

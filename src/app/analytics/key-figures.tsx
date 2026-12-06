@@ -61,7 +61,7 @@ function FigureCell({ figure, fmt }: FigureCellProps) {
         <>
           <Link
             href={figure.href}
-            className={`${KEY_FIGURE_AMOUNT_CLASS} mt-2 hover:underline ${figure.value < 0 ? 'text-negative' : ''}`}
+            className={`${KEY_FIGURE_AMOUNT_CLASS} touch-target mt-2 hover:underline ${figure.value < 0 ? 'text-negative' : ''}`}
           >
             {fmt.amount(figure.value, { currency: BASE_CURRENCY, isWhole: true })}
           </Link>
