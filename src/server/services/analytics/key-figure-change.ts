@@ -200,8 +200,10 @@ export function flowsComparisonNote(comparison: ComparisonWindow): string | null
 
 /**
  * A flow's change against its value over the Comparison period, opening `href` (the Transactions
- * of both stretches); null when the Account data doesn't reach back to the Comparison period, or
- * the Transactions cover too little of it (`flowsComparisonNote` says which).
+ * of both stretches); null when the Transactions cover too little of it (`flowsComparisonNote`
+ * says so). Only the Transactions decide: flows are theirs, and an Account opened a few days into
+ * the Comparison period with its first statement still compares, as ADR-0032 allows. Net worth,
+ * which compares balances, keeps the Account data's rule (`netWorthChange`).
  */
 export function periodChange(
   window: ComparisonWindow,
@@ -209,7 +211,7 @@ export function periodChange(
   options: { goodDirection: GoodDirection; percentBase?: PercentBase; href: string },
 ): KeyFigureChange | null {
   const { reading, period } = window;
-  if (!reachesBack(window, period.from) || !flowsCover(window)) return null;
+  if (!flowsCover(window)) return null;
   return changeOf(values, { ...options, period, today: reading.to });
 }
 

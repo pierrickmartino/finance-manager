@@ -64,8 +64,9 @@ export function useScrollFade<Element extends HTMLElement>(): [
     measure();
     const resize = new ResizeObserver(measure);
     resize.observe(box);
-    // Its content widening or narrowing (new figures) moves the edges as much as a resize does.
-    if (box.firstElementChild) resize.observe(box.firstElementChild);
+    // Its content widening or narrowing (new figures) moves the edges as much as a resize does:
+    // every child, as the content may not come first (a heatmap's screen-reader hint does).
+    for (const child of box.children) resize.observe(child);
     box.addEventListener('scroll', measure, { passive: true });
     return () => {
       resize.disconnect();

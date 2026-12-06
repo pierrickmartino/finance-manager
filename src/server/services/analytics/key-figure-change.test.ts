@@ -486,6 +486,23 @@ describe("a figure's change", () => {
     expect(statement.comparisonNote).toBeNull();
   });
 
+  it('compares flows when the Account is opened as late as its first Transaction, still within the allowance', async () => {
+    fixToday('2025-05-20');
+    const { salary } = await categories();
+    // Opened on 12 April, its first statement the same day: 19 of 11–30 April's 20 days.
+    const account = await openedEarly('2025-04-12');
+    await seedClassified(t.ctx, account, [
+      { bookingDate: '2025-04-12', amountMinor: 1_000, classify: salary },
+      { bookingDate: '2025-05-15', amountMinor: 3_000, classify: salary },
+    ]);
+
+    const figures = await figuresAt(SINCE_MAY);
+    const statement = await loadSection(t.ctx, SINCE_MAY, 'profitAndLoss');
+
+    expect(figures.income.change).toMatchObject({ amount: 2_000, label: 'vs 11–30 Apr' });
+    expect(statement.comparisonNote).toBeNull();
+  });
+
   it('over All time, says there is nothing earlier to compare with', async () => {
     fixToday('2025-05-20');
     const { salary } = await categories();
