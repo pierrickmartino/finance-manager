@@ -1,7 +1,7 @@
 # App image, for the web service and the `fx-rates` cron service (same image, different start
 # command). Railway builds a root Dockerfile automatically. Build context: repo root.
 # Deployment steps: README.md, "Deployment (Railway, EU)".
-FROM node:22-bookworm-slim AS base
+FROM node:24-bookworm-slim AS base
 ENV NEXT_TELEMETRY_DISABLED=1
 # pnpm installed at build time: the scripts call it at runtime, and Corepack would download it
 # on first use.

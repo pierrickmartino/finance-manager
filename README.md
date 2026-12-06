@@ -6,7 +6,7 @@ Stack: Next.js (App Router, TypeScript), Tailwind CSS, PostgreSQL 16, Vitest, Pl
 
 ## Local setup
 
-Requirements: Node 22, pnpm 10, PostgreSQL 16.
+Requirements: Node 24, pnpm 10, PostgreSQL 16.
 
 ```sh
 pnpm install
