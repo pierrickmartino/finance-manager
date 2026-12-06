@@ -1,7 +1,7 @@
 # Backup service image (see docs/runbooks/backup-and-restore.md). Build context: repo root.
 # Node runs scripts/backup/server.ts directly (type stripping, Node built-ins only), next to
 # pg_dump and age. PG_MAJOR must equal the Railway Postgres major version (or be newer).
-FROM node:22-bookworm-slim
+FROM node:24-bookworm-slim
 
 ARG PG_MAJOR=16
 
@@ -23,4 +23,4 @@ COPY scripts/backup/server.ts ./server.ts
 USER node
 ENV PORT=8080
 EXPOSE 8080
-CMD ["node", "--experimental-strip-types", "--disable-warning=ExperimentalWarning", "server.ts"]
+CMD ["node", "server.ts"]
