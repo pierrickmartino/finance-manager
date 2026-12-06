@@ -44,7 +44,8 @@ interface FigureCellProps {
 
 /**
  * One figure in the row: its label with when it stands top right, then its amount opening what is
- * behind it, its change in CHF and as a %, and its smooth sparkline at the foot.
+ * behind it, its change in CHF and as a % (Net worth's noted as including currency moves), and
+ * its smooth sparkline at the foot.
  */
 function FigureCell({ figure, fmt }: FigureCellProps) {
   return (
@@ -65,6 +66,10 @@ function FigureCell({ figure, fmt }: FigureCellProps) {
             {fmt.amount(figure.value, { currency: BASE_CURRENCY, isWhole: true })}
           </Link>
           {figure.change && <ChangeLine change={figure.change} fmt={fmt} isLabelHidden />}
+          {figure.change && figure.id === 'netWorth' && (
+            // Net worth moves with FX rates even when no money moves (GLOSSARY: Net worth).
+            <p className="text-sm text-muted">Includes currency moves.</p>
+          )}
         </>
       )}
       {!figure.isEmpty && <FigureSparklineMark points={figure.sparkline} />}

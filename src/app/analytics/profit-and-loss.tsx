@@ -13,7 +13,7 @@ import { comparisonPeriod } from '@/server/services/analytics/comparison-period'
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import { SectionCardPeriod } from './card-section';
 import { FigureSparklineMark } from './figure-sparkline-mark';
-import { ChangeLine } from './key-figure-change';
+import { ChangeLine, ChangePercent } from './key-figure-change';
 import { SectionCard, UnconvertedNote } from './section';
 
 /** How a row reads: its rules and its weight. */
@@ -55,6 +55,21 @@ const FIGURE_CELL_CLASS = 'py-2.5 pl-6 text-right align-top whitespace-nowrap ta
  */
 const SPARKLINE_COLUMN_CLASS = 'hidden pl-6 sm:table-cell';
 
+/** Every amount runs to today, so it is set apart as a partial Period is (ADR-0015, ADR-0016). */
+const TO_DATE = 'to date';
+
+/** The muted "to date" after an amount over the Period. */
+function ToDateMark({ className = '' }: { className?: string }) {
+  return (
+    <span aria-hidden className={`ml-1.5 font-normal text-muted ${className}`}>
+      {TO_DATE}
+    </span>
+  );
+}
+
+/** A row's amount as it is spoken: "Income: CHF 42,100 to date". */
+const spokenAmount = (label: string, amount: string): string => `${label}: ${amount} ${TO_DATE}`;
+
 interface StatementRowProps {
   row: ProfitAndLossRow;
   fmt: Formatter;
@@ -63,23 +78,33 @@ interface StatementRowProps {
 }
 
 /**
- * A row's change against the Comparison period: its % alone (the amount when there is no %),
- * without the dates the column header already names; a muted "—" for a row without one.
+ * A row against the Comparison period, in two cells under the one header naming its dates: its
+ * amount then, and its change as a % (the amount when there is no %), which opens the
+ * Transactions of both stretches; a muted "—" across both for a row without one.
  */
-function ComparisonCell({ row, fmt }: Omit<StatementRowProps, 'hasComparison'>) {
+function ComparisonCells({ row, fmt }: Omit<StatementRowProps, 'hasComparison'>) {
   if (row.earlier === null || row.change === null) {
-    return <td className={`${FIGURE_CELL_CLASS} text-muted`}>—</td>;
+    return (
+      <td colSpan={2} className={`${FIGURE_CELL_CLASS} text-muted`}>
+        —
+      </td>
+    );
   }
   return (
-    <td className={FIGURE_CELL_CLASS}>
-      <ChangeLine change={row.change} fmt={fmt} isPercentOnly isLabelHidden />
-    </td>
+    <>
+      <td className={`${FIGURE_CELL_CLASS} ${row.earlier < 0 ? 'text-negative' : 'text-ink-soft'}`}>
+        {fmt.amount(row.earlier, { currency: BASE_CURRENCY, isWhole: true })}
+      </td>
+      <td className={`${FIGURE_CELL_CLASS} pl-3`}>
+        <ChangePercent change={row.change} fmt={fmt} />
+      </td>
+    </>
   );
 }
 
 /**
- * One row: its label (and what it leaves out), its amount opening what is behind it, then its
- * change against the Comparison period. The label's column takes the width the figures leave.
+ * One row: its label (and what it leaves out), its amount to date opening what is behind it, then
+ * its amount over the Comparison period and the change. The label's column takes the width the figures leave.
  */
 function StatementRow({ row, fmt, hasComparison }: StatementRowProps) {
   const amount = fmt.amount(row.value, { currency: BASE_CURRENCY, isWhole: true });
@@ -100,13 +125,14 @@ function StatementRow({ row, fmt, hasComparison }: StatementRowProps) {
       <td className={`${FIGURE_CELL_CLASS} ${weight}`}>
         <Link
           href={row.href}
-          aria-label={`${row.label}: ${amount}`}
+          aria-label={spokenAmount(row.label, amount)}
           className={`hover:underline ${row.value < 0 ? 'text-negative' : ''}`}
         >
           {amount}
         </Link>
+        <ToDateMark />
       </td>
-      {hasComparison && <ComparisonCell row={row} fmt={fmt} />}
+      {hasComparison && <ComparisonCells row={row} fmt={fmt} />}
     </tr>
   );
 }
@@ -118,23 +144,27 @@ interface StatementHeadlineProps {
 }
 
 /**
- * What the statement comes to, set above it at display size: Net cash flow, opening its
- * Transactions, then its change against the Comparison period with the dates it is compared with.
- * The double-ruled foot row below still closes the ledger; this is the figure to read first.
+ * What the statement comes to, set above it at display size: Net cash flow to date, opening its
+ * Transactions, then its change against the Comparison period, whose dates the statement's header
+ * just below names. The double-ruled foot row still closes the ledger; this is the figure to read
+ * first.
  */
 function StatementHeadline({ row, fmt }: StatementHeadlineProps) {
   const amount = fmt.amount(row.value, { currency: BASE_CURRENCY, isWhole: true });
   return (
     <div className="flex min-w-0 flex-col gap-2 pb-6">
       <p className="text-sm font-medium text-ink-soft">{row.label}</p>
-      <Link
-        href={row.href}
-        aria-label={`${row.label}: ${amount}`}
-        className={`${STATEMENT_HEADLINE_CLASS} self-start hover:underline ${row.value < 0 ? 'text-negative' : ''}`}
-      >
-        {amount}
-      </Link>
-      {row.change && <ChangeLine change={row.change} fmt={fmt} />}
+      <p className="flex flex-wrap items-baseline">
+        <Link
+          href={row.href}
+          aria-label={spokenAmount(row.label, amount)}
+          className={`${STATEMENT_HEADLINE_CLASS} hover:underline ${row.value < 0 ? 'text-negative' : ''}`}
+        >
+          {amount}
+        </Link>
+        <ToDateMark className="text-sm" />
+      </p>
+      {row.change && <ChangeLine change={row.change} fmt={fmt} isLabelHidden />}
     </div>
   );
 }
@@ -148,9 +178,11 @@ interface ProfitAndLossSectionProps {
  * Analytics' Profit and loss, once it arrives (GLOSSARY: Profit and loss): the page's spine, its
  * Net cash flow at display size over the Period's statement, ruled as a ledger with no tile around
  * it, a row per figure from Income down to Net cash flow, double-ruled at its foot, each with its
- * sparkline across the Period's intervals from `sm` up. Expense reads positive; each amount opens the Transactions behind it. Beside it, when the Account data
- * reaches back that far, each row's % change against the Comparison period, which opens the
- * Transactions of both stretches. Its header holds its Card Period (GLOSSARY): pinned,
+ * sparkline across the Period's intervals from `sm` up. Expense reads positive; each amount, marked
+ * "to date" as the Period runs to today, opens the Transactions behind it. Beside it, when the
+ * Account data reaches back that far, each row's amount over the Comparison period and its %
+ * change, under one header naming the Comparison period's dates. A note under it says why Capital
+ * and Unclassified sit between Profit and Net cash flow. Its header holds its Card Period (GLOSSARY): pinned,
  * the statement reads over its own preset and compares with that preset's Comparison period.
  */
 export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLossSectionProps) {
@@ -159,6 +191,9 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
   const dates = { from: reading.from, to: reading.to };
   const periodWords = periodDates(dates);
   const foot = rows.find((row) => row.id === 'netCashFlow');
+  const between = rows.some((row) => row.id === 'unclassified')
+    ? 'Capital and Unclassified sit between Profit and Net cash flow: neither counts as Income or Expense, but both are money in or out.'
+    : 'Capital sits between Profit and Net cash flow: it counts as neither Income nor Expense, but it is money in or out.';
   return (
     <SectionCard
       name={PROFIT_AND_LOSS}
@@ -187,9 +222,12 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
                 <th scope="col" className="pb-1.5 pl-6 text-right font-normal sm:whitespace-nowrap">
                   {periodWords}
                 </th>
-                <th scope="col" className="pb-1.5 pl-6 text-right font-normal sm:whitespace-nowrap">
-                  <span className="sr-only">Compared with </span>
-                  {periodDates(comparisonPeriod(reading.period, dates))}
+                <th
+                  scope="colgroup"
+                  colSpan={2}
+                  className="pb-1.5 pl-6 text-right font-normal sm:whitespace-nowrap"
+                >
+                  vs {periodDates(comparisonPeriod(reading.period, dates))}
                 </th>
               </tr>
             </thead>
@@ -201,6 +239,7 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
           </tbody>
         </table>
       </div>
+      <p className="pt-3 text-sm text-muted">{between}</p>
     </SectionCard>
   );
 }
