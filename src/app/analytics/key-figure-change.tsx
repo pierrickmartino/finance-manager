@@ -10,48 +10,93 @@ function toneOf(isGood: boolean | null): string {
   return isGood ? 'text-positive' : 'text-negative';
 }
 
-interface ChangeLineProps {
-  change: KeyFigureChange;
-  fmt: Formatter;
-  /** Show the % alone, without the absolute change (the amount when there is no %). */
-  isPercentOnly?: boolean;
-  /** Leave out the dates it is compared with, when a column header already names them. */
-  isLabelHidden?: boolean;
+/** A change in words: its arrow, its signed amount and %, and the whole line as it is spoken. */
+interface ChangeWords {
+  arrow: string;
+  amount: string;
+  percent: string | null;
+  /** Both figures and the dates it is compared with, for assistive technology and the tooltip. */
+  spoken: string;
 }
 
-/**
- * A Key figure's change line under its amount: the arrow, the absolute change, the % when there
- * is one, and the dates it is compared with ("↗ +CHF 500 · +25.0% vs 1–22 Oct"). It opens the
- * Transactions of both stretches, or for Net worth the Accounts it is compared with.
- */
-export function ChangeLine({
-  change,
-  fmt,
-  isPercentOnly = false,
-  isLabelHidden = false,
-}: ChangeLineProps) {
+function wordsOf(change: KeyFigureChange, fmt: Formatter): ChangeWords {
   const { arrow, sign, word } = directionOf(change.amount);
   const amount = `${sign}${fmt.amount(Math.abs(change.amount), { currency: BASE_CURRENCY, isWhole: true })}`;
   const percent =
     change.percent === null ? null : `${sign}${fmt.percent(Math.abs(change.percent))}`;
   const allFigures = [amount, percent].filter(Boolean).join(' · ');
-  const figures = isPercentOnly && percent ? percent : allFigures;
-  // The whole line in words, both figures always, for assistive technology and the tooltip.
   const spoken = `${word[0]!.toUpperCase()}${word.slice(1)} ${allFigures} ${change.label}`;
+  return { arrow, amount, percent, spoken };
+}
+
+const CHANGE_LINK_CLASS =
+  'inline-flex flex-wrap items-baseline gap-x-1 text-sm tabular-nums hover:underline';
+
+interface ChangeLinkProps {
+  change: KeyFigureChange;
+  words: ChangeWords;
+  /** What it shows after its arrow, in the change's tone. */
+  figures: string;
+  /** The dates it is compared with, when nothing nearby already names them. */
+  isLabelShown: boolean;
+}
+
+/** A change opening the Transactions of both stretches (for Net worth, the Accounts then). */
+function ChangeLink({ change, words, figures, isLabelShown }: ChangeLinkProps) {
   return (
     <Link
       href={change.href}
-      aria-label={spoken}
-      title={spoken}
-      className="inline-flex flex-wrap items-baseline gap-x-1 text-sm tabular-nums hover:underline"
+      aria-label={words.spoken}
+      title={words.spoken}
+      className={CHANGE_LINK_CLASS}
     >
       <span className={toneOf(change.isGood)}>
         <span aria-hidden className="mr-0.5">
-          {arrow}
+          {words.arrow}
         </span>
         {figures}
       </span>
-      {!isLabelHidden && <span className="text-muted">{change.label}</span>}
+      {isLabelShown && <span className="text-muted">{change.label}</span>}
     </Link>
+  );
+}
+
+interface ChangeLineProps {
+  change: KeyFigureChange;
+  fmt: Formatter;
+  /** Leave out the dates it is compared with, when a header nearby already names them. */
+  isLabelHidden?: boolean;
+}
+
+/**
+ * A figure's change line under its amount: the arrow, the absolute change, the % when there is
+ * one, and the dates it is compared with ("↗ +CHF 500 · +25.0% vs 1–22 Oct").
+ */
+export function ChangeLine({ change, fmt, isLabelHidden = false }: ChangeLineProps) {
+  const words = wordsOf(change, fmt);
+  const figures = [words.amount, words.percent].filter(Boolean).join(' · ');
+  return (
+    <ChangeLink change={change} words={words} figures={figures} isLabelShown={!isLabelHidden} />
+  );
+}
+
+interface ChangePercentProps {
+  change: KeyFigureChange;
+  fmt: Formatter;
+}
+
+/**
+ * A change as its % alone (its amount when there is no %), for a table whose column already
+ * shows the earlier amount and names the dates; its accessible name still says the whole line.
+ */
+export function ChangePercent({ change, fmt }: ChangePercentProps) {
+  const words = wordsOf(change, fmt);
+  return (
+    <ChangeLink
+      change={change}
+      words={words}
+      figures={words.percent ?? words.amount}
+      isLabelShown={false}
+    />
   );
 }
