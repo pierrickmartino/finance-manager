@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
  * their own `Link` (the Profit and loss statement), so every drill-down figure reads the same.
  */
 export const FIGURE_LINK_CLASS =
-  'underline decoration-dotted decoration-ink-soft underline-offset-4 hover:decoration-solid hover:decoration-current';
+  'touch-target underline decoration-dotted decoration-ink-soft underline-offset-4 hover:decoration-solid hover:decoration-current';
 
 interface FigureLinkProps {
   /** The figure's Drill-down; without one the figure is plain text. */

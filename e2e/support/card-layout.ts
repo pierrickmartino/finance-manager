@@ -1,6 +1,6 @@
 /**
  * Helpers for how a Card lays out from its own width (spec #93): finding a Card in each of its
- * states, measuring its ring and lead, and holding Analytics on its placeholders (or failing its
+ * states, measuring its ring, and holding Analytics on its placeholders (or failing its
  * queries) with a lock on the Split lines.
  */
 import type { Locator, Page } from '@playwright/test';
@@ -35,11 +35,6 @@ export async function ringListPlacement(of: Locator): Promise<Placement> {
   if (list.y >= ring.y + ring.height) return 'below';
   if (list.x >= ring.x + ring.width) return 'beside';
   throw new Error('The list overlaps the ring');
-}
-
-/** The computed font size of a Card's lead figure. */
-export async function leadFontSize(of: Locator): Promise<string> {
-  return of.getByTestId('card-lead').evaluate((el) => getComputedStyle(el).fontSize);
 }
 
 /** The container type a Card sets up for what's inside it. */

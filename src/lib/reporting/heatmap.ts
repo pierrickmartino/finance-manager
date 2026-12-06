@@ -87,17 +87,32 @@ export interface Heatmap {
   isSigned: boolean;
 }
 
-const MONTH_LABEL = /^([A-Z][a-z]{2}) \d{4}$/;
+const MONTH_LABEL = /^([A-Z][a-z]{2}) \d{2}(\d{2})$/;
 
-function column(header: ReportHeader): HeatmapColumn {
-  const fullLabel = intervalLabel(header);
-  const month = MONTH_LABEL.exec(header.label);
-  return {
-    key: header.key,
-    label: month ? month[1]! : header.label,
-    fullLabel,
-    isPartial: header.isPartial,
-  };
+/**
+ * A column per header, a month's label shortened to its name ("Oct"), or to its name and year
+ * ("Dec ’25") where the name comes twice: a Period of 13 months starts and ends in the same month.
+ */
+function columns(headers: readonly ReportHeader[]): HeatmapColumn[] {
+  const months = headers.map((header) => MONTH_LABEL.exec(header.label));
+  const count = new Map<string, number>();
+  for (const month of months) {
+    if (month) count.set(month[1]!, (count.get(month[1]!) ?? 0) + 1);
+  }
+  return headers.map((header, h) => {
+    const month = months[h];
+    const label = !month
+      ? header.label
+      : count.get(month[1]!)! > 1
+        ? `${month[1]} ’${month[2]}`
+        : month[1]!;
+    return {
+      key: header.key,
+      label,
+      fullLabel: intervalLabel(header),
+      isPartial: header.isPartial,
+    };
+  });
 }
 
 /** The heat level for a size from 0 (none) to 1 (the largest cell). */
@@ -140,7 +155,7 @@ export function toHeatmap(data: ChartSource): Heatmap {
     (a, b) => Math.abs(data.rowTotals[b] ?? 0) - Math.abs(data.rowTotals[a] ?? 0),
   );
   return {
-    columns: data.columns.map(column),
+    columns: columns(data.columns),
     rows: order.map((r) => heatRow(data, r, largest)),
     hasTotal: data.columns.length > 1,
     isSigned: isSignedSource(data),
@@ -274,7 +289,7 @@ export function toTreeHeatmap(data: ChartSource, tree: RowTree): TreeHeatmap {
     };
   });
   return {
-    columns: data.columns.map(column),
+    columns: columns(data.columns),
     sections,
     unclassified: unclassifiedOf(data, tree.unclassified),
     hasTotal: data.columns.length > 1,
@@ -288,5 +303,6 @@ export function compactValue(value: number, measure: Measure, isSigned: boolean)
   const units = Math.abs(measure === 'count' ? value : value / 100);
   const text =
     units >= 1000 ? `${(Math.round(units / 100) / 10).toFixed(1)}k` : String(Math.round(units));
-  return isSigned && value < 0 ? `−${text}` : text;
+  // The hyphen-minus the formatter writes, so a cell and its row's Total sign alike.
+  return isSigned && value < 0 ? `-${text}` : text;
 }

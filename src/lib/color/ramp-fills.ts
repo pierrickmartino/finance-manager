@@ -40,11 +40,6 @@ export const RAMP_FILLS = {
    */
   incomeArea: { direction: 'down', stops: [stop('ramp-1', 0.4, 0), stop('ramp-1', 0, 1)] },
   expenseArea: { direction: 'down', stops: [stop('ramp-4', 0.4, 0), stop('ramp-4', 0, 1)] },
-  /** A trend card's bars (all but the hatched one): the deep step at the foot, the light one at the top. */
-  trendBar: {
-    direction: 'up',
-    stops: [stop('ramp-5', 0.5, 0), stop('ramp-3', 0.6, 0.5), stop('ramp-1', 0.7, 1)],
-  },
 } as const satisfies Record<string, RampFill>;
 
 /** Where a gradient runs, across its mark's box: as a CSS direction and as an SVG vector. */

@@ -11,6 +11,8 @@ import {
 import { MONTHLY, QUARTERLY } from '@test/support/periods';
 import { setupTestDatabase } from '@test/support/db';
 import { presetPeriod, type Period } from '@/lib/analytics/period';
+import { createAccount } from '../accounts';
+import { createBank } from '../banks';
 import { createCategory, createCategoryGroup, type Category } from '../categories';
 import type { CellTransactionPage } from '../reporting';
 import type { KeyFigure, KeyFigureId } from './key-figures';
@@ -425,6 +427,96 @@ describe("a figure's change", () => {
       null,
     ]);
     expect(month.netWorth.change).toMatchObject({ amount: 1_000, label: 'vs 30 Apr' });
+  });
+
+  /** An Account opened (with a balance) on `openingDate`, before any of its Transactions. */
+  async function openedEarly(openingDate: string) {
+    const bank = await createBank(t.ctx, { name: 'Bank PostFinance' });
+    return createAccount(t.ctx, {
+      bankId: bank.id,
+      kind: 'current',
+      importFormat: null,
+      name: 'PostFinance',
+      currency: 'CHF',
+      openingBalanceMinor: 5_000_00,
+      openingDate,
+    });
+  }
+
+  it("has no flows' change when the Transactions start well into the Comparison period, and says so on the flows alone", async () => {
+    fixToday('2025-05-20');
+    const { salary } = await categories();
+    const account = await openedEarly('2024-01-01');
+    // Since May is compared with 11–30 April: Transactions from 15 April cover 16 of its 20 days.
+    await seedClassified(t.ctx, account, [
+      { bookingDate: '2025-04-15', amountMinor: 1_000, classify: salary },
+      { bookingDate: '2025-05-15', amountMinor: 3_000, classify: salary },
+    ]);
+
+    const figures = await figuresAt(SINCE_MAY);
+    const keyFigures = await loadSection(t.ctx, SINCE_MAY, 'keyFigures');
+    const statement = await loadSection(t.ctx, SINCE_MAY, 'profitAndLoss');
+
+    for (const id of ['income', 'expense', 'profit', 'netCashFlow'] as const) {
+      expect(figures[id].change, id).toBeNull();
+    }
+    expect(statement.rows.every((row) => row.change === null)).toBe(true);
+    const note = 'Not compared: Transactions start 15 Apr 2025';
+    expect(statement.comparisonNote).toBe(note);
+    const [netWorth, netCashFlow] = keyFigures.figures;
+    expect(netCashFlow!.changeNote).toBe(note);
+    // Net worth compares balances, not flows: no note of this kind.
+    expect(netWorth!.changeNote).toBeNull();
+  });
+
+  it('compares flows when the Transactions cover at least nine tenths of the Comparison period', async () => {
+    fixToday('2025-05-20');
+    const { salary } = await categories();
+    const account = await openedEarly('2024-01-01');
+    // From 12 April: 19 of the 20 days.
+    await seedClassified(t.ctx, account, [
+      { bookingDate: '2025-04-12', amountMinor: 1_000, classify: salary },
+      { bookingDate: '2025-05-15', amountMinor: 3_000, classify: salary },
+    ]);
+
+    const figures = await figuresAt(SINCE_MAY);
+    const statement = await loadSection(t.ctx, SINCE_MAY, 'profitAndLoss');
+
+    expect(figures.income.change).toMatchObject({ amount: 2_000, label: 'vs 11–30 Apr' });
+    expect(statement.comparisonNote).toBeNull();
+  });
+
+  it('compares flows when the Account is opened as late as its first Transaction, still within the allowance', async () => {
+    fixToday('2025-05-20');
+    const { salary } = await categories();
+    // Opened on 12 April, its first statement the same day: 19 of 11–30 April's 20 days.
+    const account = await openedEarly('2025-04-12');
+    await seedClassified(t.ctx, account, [
+      { bookingDate: '2025-04-12', amountMinor: 1_000, classify: salary },
+      { bookingDate: '2025-05-15', amountMinor: 3_000, classify: salary },
+    ]);
+
+    const figures = await figuresAt(SINCE_MAY);
+    const statement = await loadSection(t.ctx, SINCE_MAY, 'profitAndLoss');
+
+    expect(figures.income.change).toMatchObject({ amount: 2_000, label: 'vs 11–30 Apr' });
+    expect(statement.comparisonNote).toBeNull();
+  });
+
+  it('over All time, says there is nothing earlier to compare with', async () => {
+    fixToday('2025-05-20');
+    const { salary } = await categories();
+    const ubs = await seedAccount(t.ctx, 'UBS');
+    await seedClassified(t.ctx, ubs, [
+      { bookingDate: '2024-03-02', amountMinor: 1_000, classify: salary },
+    ]);
+
+    const keyFigures = await loadSection(t.ctx, presetPeriod('all-time'), 'keyFigures');
+    const statement = await loadSection(t.ctx, presetPeriod('all-time'), 'profitAndLoss');
+
+    expect(keyFigures.figures[1]!.change).toBeNull();
+    expect(keyFigures.figures[1]!.changeNote).toBe('Not compared: Transactions start 2 Mar 2024');
+    expect(statement.comparisonNote).toBe('Not compared: Transactions start 2 Mar 2024');
   });
 
   it('has no Net worth change when the data starts in the current interval', async () => {

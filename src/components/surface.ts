@@ -192,7 +192,7 @@ export const GHOST_BUTTON_CLASS =
  * underlined on hover. Its `_DISABLED` twin is the same step at an end, not a link: faint.
  */
 export const STEP_LINK_CLASS =
-  'inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft hover:underline';
+  'touch-target inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft hover:underline';
 export const STEP_LINK_DISABLED_CLASS =
   'inline-flex items-center gap-1.5 text-sm font-medium text-faint';
 /** A keyboard shortcut's hint beside the control it triggers (`j`, `k`): a small key cap. */

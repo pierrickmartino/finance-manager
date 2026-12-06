@@ -187,13 +187,25 @@ html:has(dialog.drawer-enter[open]) {
   background-repeat: no-repeat;
 }
 
-/* The period a Card points out (the latest full month): hatched in the ramp. */
-@utility bg-hatch {
-  background: repeating-linear-gradient(
-    135deg,
-    var(--color-ramp-1) 0 3px,
-    var(--color-ramp-4) 3px 6px
-  );
+/*
+ * A small control's hit area on a touch screen (ADR-0034): at least 44px square, centred on it,
+ * drawn by an invisible ::after so the dense layout a mouse reads does not move. Only for links
+ * and buttons that draw nothing after themselves; a native select laid over a trigger grows its
+ * own inset instead (`pointer-coarse:-inset-*`), as a pseudo-element can't take its taps.
+ */
+@utility touch-target {
+  @media (pointer: coarse) {
+    position: relative;
+    &::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 2.75rem);
+      height: max(100%, 2.75rem);
+      transform: translate(-50%, -50%);
+    }
+  }
 }
 
 /*

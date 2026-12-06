@@ -30,18 +30,10 @@ const SLICE_GAP = 0.012;
 const WHOLE = 0.999;
 
 /**
- * The ramp, `ramp-1` (the lightest) for the largest part through the deepest, then its translucent
- * steps (`RING_TONES` long); full class names for Tailwind.
+ * The ramp, `ramp-1` (the lightest) for the largest part through `ramp-5`, one flat step per
+ * named part (`RING_TONES` long); full class names for Tailwind.
  */
-const FILLS = [
-  'fill-ramp-1',
-  'fill-ramp-2',
-  'fill-ramp-3',
-  'fill-ramp-4',
-  'fill-ramp-4/60',
-  'fill-ramp-5',
-  'fill-ramp-5/60',
-];
+const FILLS = ['fill-ramp-1', 'fill-ramp-2', 'fill-ramp-3', 'fill-ramp-4', 'fill-ramp-5'];
 
 /** The width of a part's edge, on the ring and on its swatch, in SVG units. */
 const EDGE_WIDTH = 1.5;
@@ -129,9 +121,17 @@ interface DonutRingProps {
   money: Money;
   /** Half the Card's width, its list by own names and shares alone. */
   isLarge?: boolean;
+  /** What the hole names its total: "Total" unless said ("Spent"). */
+  totalLabel?: string;
 }
 
-export function DonutRing({ slices, total, money, isLarge = false }: DonutRingProps) {
+export function DonutRing({
+  slices,
+  total,
+  money,
+  isLarge = false,
+  totalLabel = 'Total',
+}: DonutRingProps) {
   const [active, setActive] = useState<number | null>(null);
   const holeId = useId();
   const shown = active === null ? null : slices[active];
@@ -180,7 +180,7 @@ export function DonutRing({ slices, total, money, isLarge = false }: DonutRingPr
               href={total.href}
               className="pointer-events-auto flex flex-col items-center rounded-md px-2 hover:underline"
             >
-              <span className="text-xs text-muted">Total</span>
+              <span className="text-xs text-muted">{totalLabel}</span>
               <span
                 className={`font-display tracking-tight tabular-nums ${isLarge ? 'text-2xl' : 'text-lg'}`}
               >
@@ -231,7 +231,7 @@ function LegendRow({ slice, money, isActive, isPlain, onFocus }: LegendRowProps)
     <span
       title={isPlain ? slice.label : undefined}
       aria-label={slice.href ? undefined : fullName}
-      className={`grid ${isPlain ? 'grid-cols-[auto_1fr_auto]' : 'grid-cols-[auto_1fr_auto_auto]'} items-center gap-2 rounded-md px-2 py-1.5 text-sm ${isActive ? 'bg-sunken' : ''}`}
+      className={`grid ${isPlain ? 'grid-cols-[auto_1fr_auto]' : 'grid-cols-[auto_1fr_auto_auto]'} items-center gap-2 rounded-md px-2 py-1.5 text-sm pointer-coarse:py-3 ${isActive ? 'bg-sunken' : ''}`}
     >
       {/* An SVG dot, so it takes the slice's own fill class (some are translucent ramp steps). */}
       <svg viewBox="0 0 10 10" className="h-2.5 w-2.5" aria-hidden>

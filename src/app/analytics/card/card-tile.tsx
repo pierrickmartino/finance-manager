@@ -3,7 +3,7 @@ import { CARD_TILE_CLASS } from '@/components/surface';
 import { TitleRow } from '@/components/title-row';
 import type { CardBase, CardId } from '@/lib/analytics/cards';
 import { UnconvertedNote } from '../section';
-import { SectionTitle } from '../section-title';
+import { SectionTitle, type SectionTitleLevel } from '../section-title';
 
 interface CardTileProps {
   id: CardId;
@@ -11,6 +11,8 @@ interface CardTileProps {
   className?: string;
   /** Drawn beside the title: a pinnable Card's Period mark and dropdown. */
   titleAside?: ReactNode;
+  /** Its title's level: h3 under its group's heading unless said. */
+  heading?: SectionTitleLevel;
   /** Under the title: a Card's legend or its lead. */
   header?: ReactNode;
   /** What its figures leave out for want of an FX rate: Transactions unless said. */
@@ -28,6 +30,7 @@ export function CardTile({
   card,
   className = '',
   titleAside,
+  heading = 'h3',
   header,
   counted = 'Transaction',
   children,
@@ -40,7 +43,7 @@ export function CardTile({
     >
       <div>
         <TitleRow aside={titleAside}>
-          <SectionTitle level="h3" id={titleId}>
+          <SectionTitle level={heading} id={titleId}>
             {card.name}
           </SectionTitle>
         </TitleRow>

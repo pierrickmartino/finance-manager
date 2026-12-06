@@ -134,18 +134,19 @@ describe('Profit and loss', () => {
     ]);
   });
 
-  it('has Net cash flow equal to the Net cash flow section over the same Period', async () => {
+  it("has Net cash flow equal to Profit per interval's Net cash flow over the same Period", async () => {
     fixToday('2025-05-20');
     await dataset();
 
     for (const period of [SINCE_MID_FEBRUARY, presetPeriod('quarter-to-date')]) {
       const { rows } = await loadSection(t.ctx, period, 'profitAndLoss');
-      const section = await loadSection(t.ctx, period, 'netCashFlow');
+      const table = await loadSection(t.ctx, period, 'profitPerInterval');
+      const tableNet = table.heatmap.rows.find((row) => row.key === 'netCashFlow')?.total;
       const [profit, capital, unclassified, net] = (
         ['profit', 'capital', 'unclassified', 'netCashFlow'] as const
       ).map((id) => rowOf(rows, id)?.value ?? 0);
 
-      expect(net).toBe(section.periods.reduce((sum, period) => sum + period.value, 0));
+      expect(net).toBe(tableNet);
       expect(net).toBe(profit! + capital! + unclassified!);
     }
   });
@@ -205,7 +206,7 @@ describe('Profit and loss', () => {
       { bookingDate: '2025-05-12', amountMinor: -30_000, classify: groceries },
     ]);
 
-    const { rows } = await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss');
+    const { rows, toClassify } = await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss');
 
     expect(amounts(rows)).toEqual([
       ['Income', 120_000],
@@ -214,6 +215,7 @@ describe('Profit and loss', () => {
       ['Capital', 0],
       ['Net cash flow', 90_000],
     ]);
+    expect(toClassify).toBe(0);
   });
 
   it('shows the Unclassified row when its Transactions net to zero', async () => {
@@ -227,7 +229,7 @@ describe('Profit and loss', () => {
       { bookingDate: '2025-05-12', amountMinor: 4_000 },
     ]);
 
-    const { rows } = await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss');
+    const { rows, toClassify } = await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss');
 
     expect(amounts(rows)).toEqual([
       ['Income', 120_000],
@@ -237,6 +239,8 @@ describe('Profit and loss', () => {
       ['Unclassified', 0],
       ['Net cash flow', 120_000],
     ]);
+    // Both are still to classify, though they net to nothing.
+    expect(toClassify).toBe(2);
   });
 
   it('counts a first interval cut short only from the Period start', async () => {

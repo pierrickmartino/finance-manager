@@ -56,6 +56,12 @@ const FIGURE_CELL_CLASS = 'py-2.5 pl-6 text-right align-top whitespace-nowrap ta
  */
 const SPARKLINE_COLUMN_CLASS = 'hidden pl-6 sm:table-cell';
 
+/**
+ * The Comparison period's amount: from `sm` up only. On a phone the change stays in view instead,
+ * its spoken name carrying the amount it compares with (F29 of the Analytics critique).
+ */
+const EARLIER_COLUMN_CLASS = 'hidden sm:table-cell';
+
 /** Every amount runs to today, so it is set apart as a partial Period is (ADR-0015, ADR-0016). */
 const TO_DATE = 'to date';
 
@@ -76,24 +82,32 @@ interface StatementRowProps {
   fmt: Formatter;
   /** Whether the statement has a Comparison period column: the data reaches back to it. */
   hasComparison: boolean;
+  /** The Period's Transactions still Unclassified, which the Unclassified row offers to classify. */
+  toClassify?: number;
 }
+
+/** The Unclassified page, where what is still Unclassified is classified (GLOSSARY: Unclassified). */
+const UNCLASSIFIED_PAGE = '/unclassified';
 
 /**
  * A row against the Comparison period, in two cells under the one header naming its dates: its
- * amount then, and its change as a % (the amount when there is no %), which opens the
- * Transactions of both stretches; a muted "—" across both for a row without one.
+ * amount then (from `sm` up), and its change as a % (the amount when there is no %), which opens
+ * the Transactions of both stretches; a muted "—" for a row without one.
  */
 function ComparisonCells({ row, fmt }: Omit<StatementRowProps, 'hasComparison'>) {
   if (row.earlier === null || row.change === null) {
     return (
-      <td colSpan={2} className={`${FIGURE_CELL_CLASS} text-muted`}>
-        —
-      </td>
+      <>
+        <td aria-hidden className={`${FIGURE_CELL_CLASS} ${EARLIER_COLUMN_CLASS}`} />
+        <td className={`${FIGURE_CELL_CLASS} pl-3 text-muted`}>—</td>
+      </>
     );
   }
   return (
     <>
-      <td className={`${FIGURE_CELL_CLASS} ${row.earlier < 0 ? 'text-negative' : 'text-ink-soft'}`}>
+      <td
+        className={`${FIGURE_CELL_CLASS} ${EARLIER_COLUMN_CLASS} ${row.earlier < 0 ? 'text-negative' : 'text-ink-soft'}`}
+      >
         {fmt.amount(row.earlier, { currency: BASE_CURRENCY, isWhole: true })}
       </td>
       <td className={`${FIGURE_CELL_CLASS} pl-3`}>
@@ -107,7 +121,7 @@ function ComparisonCells({ row, fmt }: Omit<StatementRowProps, 'hasComparison'>)
  * One row: its label (and what it leaves out), its amount to date opening what is behind it, then
  * its amount over the Comparison period and the change. The label's column takes the width the figures leave.
  */
-function StatementRow({ row, fmt, hasComparison }: StatementRowProps) {
+function StatementRow({ row, fmt, hasComparison, toClassify = 0 }: StatementRowProps) {
   const amount = fmt.amount(row.value, { currency: BASE_CURRENCY, isWhole: true });
   const { row: look, weight } = LOOKS[row.id];
   return (
@@ -117,6 +131,20 @@ function StatementRow({ row, fmt, hasComparison }: StatementRowProps) {
         {row.unconverted > 0 && (
           <div className="font-normal">
             <UnconvertedNote count={row.unconverted} />
+          </div>
+        )}
+        {/* What the row counts can be acted on: the way to classify it. */}
+        {row.id === 'unclassified' && toClassify > 0 && (
+          <div className="font-normal">
+            <Link
+              href={UNCLASSIFIED_PAGE}
+              className="touch-target inline-flex items-center gap-1 text-xs text-ink-soft hover:underline"
+            >
+              {toClassify === 1 ? '1 Transaction' : `${toClassify} Transactions`} to classify
+              <span aria-hidden className="text-muted">
+                →
+              </span>
+            </Link>
           </div>
         )}
       </th>
@@ -139,18 +167,20 @@ function StatementRow({ row, fmt, hasComparison }: StatementRowProps) {
 }
 
 interface StatementHeadlineProps {
-  /** The statement's foot: Net cash flow. */
+  /** The statement's subtotal: Profit. */
   row: ProfitAndLossRow;
   fmt: Formatter;
+  /** Why there is no change line, in its place; null when there is one or nothing to say. */
+  comparisonNote: string | null;
 }
 
 /**
- * What the statement comes to, set above it at display size: Net cash flow to date, opening its
+ * What the statement is about, set above it at display size: Profit to date, opening its
  * Transactions, then its change against the Comparison period, whose dates the statement's header
- * just below names. The double-ruled foot row still closes the ledger; this is the figure to read
- * first.
+ * just below names. Net cash flow already leads the page as a Key figure, so the statement leads
+ * with its own subject; its double-ruled foot row still closes the ledger on Net cash flow.
  */
-function StatementHeadline({ row, fmt }: StatementHeadlineProps) {
+function StatementHeadline({ row, fmt, comparisonNote }: StatementHeadlineProps) {
   const amount = fmt.amount(row.value, { currency: BASE_CURRENCY, isWhole: true });
   return (
     <div className="flex min-w-0 flex-col gap-2 pb-6">
@@ -166,6 +196,7 @@ function StatementHeadline({ row, fmt }: StatementHeadlineProps) {
         <ToDateMark className="text-sm" />
       </p>
       {row.change && <ChangeLine change={row.change} fmt={fmt} isLabelHidden />}
+      {!row.change && comparisonNote && <p className="text-sm text-muted">{comparisonNote}</p>}
     </div>
   );
 }
@@ -177,7 +208,7 @@ interface ProfitAndLossSectionProps {
 
 /**
  * Analytics' Profit and loss, once it arrives (GLOSSARY: Profit and loss): the page's spine, its
- * Net cash flow at display size over the Period's statement, ruled as a ledger with no tile around
+ * Profit at display size over the Period's statement, ruled as a ledger with no tile around
  * it, a row per figure from Income down to Net cash flow, double-ruled at its foot, each with its
  * sparkline across the Period's intervals from `sm` up. Expense reads positive; each amount, marked
  * "to date" as the Period runs to today, opens the Transactions behind it. Beside it, when the
@@ -187,11 +218,12 @@ interface ProfitAndLossSectionProps {
  * the statement reads over its own preset and compares with that preset's Comparison period.
  */
 export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLossSectionProps) {
-  const { rows, reading, isPinned } = await profitAndLoss;
+  const { rows, comparisonNote, toClassify, reading, isPinned } = await profitAndLoss;
   const hasComparison = rows.some((row) => row.change !== null);
   const dates = { from: reading.from, to: reading.to };
   const periodWords = periodDates(dates);
-  const foot = rows.find((row) => row.id === 'netCashFlow');
+  const comparisonWords = `vs ${periodDates(comparisonPeriod(reading.period, dates))}`;
+  const headline = rows.find((row) => row.id === 'profit');
   const between = rows.some((row) => row.id === 'unclassified')
     ? 'Capital and Unclassified sit between Profit and Net cash flow: neither counts as Income or Expense, but both are money in or out.'
     : 'Capital sits between Profit and Net cash flow: it counts as neither Income nor Expense, but it is money in or out.';
@@ -208,7 +240,7 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
         />
       }
     >
-      {foot && <StatementHeadline row={foot} fmt={fmt} />}
+      {headline && <StatementHeadline row={headline} fmt={fmt} comparisonNote={comparisonNote} />}
       {/* Large amounts and changes don't wrap: on a phone the statement scrolls on its own, not the page. */}
       <div className="min-w-0 overflow-x-auto">
         <table className="w-full border-collapse text-sm">
@@ -223,19 +255,29 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
                 <th scope="col" className="pb-1.5 pl-6 text-right font-normal sm:whitespace-nowrap">
                   {periodWords}
                 </th>
+                {/* Over both comparison columns from `sm` up; over the change alone on a phone. */}
                 <th
                   scope="colgroup"
                   colSpan={2}
-                  className="pb-1.5 pl-6 text-right font-normal sm:whitespace-nowrap"
+                  className={`${EARLIER_COLUMN_CLASS} pb-1.5 pl-6 text-right font-normal sm:whitespace-nowrap`}
                 >
-                  vs {periodDates(comparisonPeriod(reading.period, dates))}
+                  {comparisonWords}
+                </th>
+                <th scope="col" className="pb-1.5 pl-6 text-right font-normal sm:hidden">
+                  {comparisonWords}
                 </th>
               </tr>
             </thead>
           )}
           <tbody>
             {rows.map((row) => (
-              <StatementRow key={row.id} row={row} fmt={fmt} hasComparison={hasComparison} />
+              <StatementRow
+                key={row.id}
+                row={row}
+                fmt={fmt}
+                hasComparison={hasComparison}
+                toClassify={toClassify}
+              />
             ))}
           </tbody>
         </table>

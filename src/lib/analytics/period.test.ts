@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { ListStepKeyEvent } from '@/lib/list-step-keys';
 import {
   analyticsHref,
   cardPeriodsFromParams,
@@ -18,6 +19,8 @@ import {
   periodGrain,
   periodDates,
   periodStart,
+  quickPresetForKey,
+  unknownPeriod,
   unpinnedPage,
   type AnalyticsPage,
   type Period,
@@ -170,6 +173,14 @@ describe('the Period in the URL', () => {
     }
   });
 
+  it('names an unknown `period` it fell back from, so the page can say so; nothing for a known or missing one', () => {
+    expect(unknownPeriod({ period: 'rolling-7-days' })).toBe('rolling-7-days');
+    expect(unknownPeriod({ period: ['30d', 'year-to-date'] })).toBe('30d');
+    for (const params of [{}, { period: '' }, { period: 'year-to-date' }, { from: '2024-03-01' }]) {
+      expect(unknownPeriod(params)).toBeNull();
+    }
+  });
+
   it('reads `from` as nothing: a start date is no longer typed in', () => {
     // The page's whole search parameters, as it passes them.
     const read = (params: Record<string, string>) => periodFromParams(params);
@@ -223,8 +234,6 @@ describe('the Card Periods in the URL', () => {
       'income-vs-expense',
       'spending-by-category',
       'profit-and-loss',
-      'income-and-expense-per-interval',
-      'net-cash-flow',
       'profit-per-interval',
     ]);
   });
@@ -233,9 +242,19 @@ describe('the Card Periods in the URL', () => {
     expect(
       cardPeriodsFromParams({
         'categories-per-interval': 'year-to-date',
-        'net-cash-flow': 'rolling-90-days',
+        'profit-per-interval': 'rolling-90-days',
       }),
-    ).toEqual({ 'net-cash-flow': 'rolling-90-days' });
+    ).toEqual({ 'profit-per-interval': 'rolling-90-days' });
+  });
+
+  it('drops a former Net cash flow or Income and expense per interval pin: both Cards are gone', () => {
+    expect(
+      cardPeriodsFromParams({
+        'net-cash-flow': 'rolling-90-days',
+        'income-and-expense-per-interval': 'year-to-date',
+        'profit-per-interval': 'all-time',
+      }),
+    ).toEqual({ 'profit-per-interval': 'all-time' });
   });
 
   it('pins Income vs. expense under income-vs-expense, apart from Profit per interval', () => {
@@ -249,8 +268,11 @@ describe('the Card Periods in the URL', () => {
 
   it('pins a Card to Last 6 months or All time', () => {
     expect(
-      cardPeriodsFromParams({ 'net-cash-flow': 'all-time', 'profit-and-loss': 'rolling-6-months' }),
-    ).toEqual({ 'net-cash-flow': 'all-time', 'profit-and-loss': 'rolling-6-months' });
+      cardPeriodsFromParams({
+        'profit-per-interval': 'all-time',
+        'profit-and-loss': 'rolling-6-months',
+      }),
+    ).toEqual({ 'profit-per-interval': 'all-time', 'profit-and-loss': 'rolling-6-months' });
   });
 
   it('round-trips the page Period and its pins through an Analytics link', () => {
@@ -295,7 +317,7 @@ describe('the Card Periods in the URL', () => {
         'spending-insights': 'year-to-date',
         nonsense: 'year-to-date',
         'net-worth': 'week',
-        'net-cash-flow': '',
+        'profit-per-interval': '',
         'profit-and-loss': ['quarter-to-date', 'year-to-date'],
         'spending-by-category': 'custom',
       }),
@@ -340,11 +362,40 @@ describe("the Period control's presets", () => {
   it("links a preset on any page read over a Period, keeping the Cards' pins", () => {
     const page: AnalyticsPage = {
       period: preset('rolling-90-days'),
-      cardPeriods: { 'net-cash-flow': 'all-time' },
+      cardPeriods: { 'profit-per-interval': 'all-time' },
     };
     expect(periodPageHref('/analytics', page)).toBe(analyticsHref(page));
     expect(periodPageHref('/analytics/categories', unpinnedPage(preset('year-to-date')))).toBe(
       '/analytics/categories?period=year-to-date',
     );
+  });
+});
+
+describe('the Period shortcuts', () => {
+  const press = (key: string, extra: Partial<ListStepKeyEvent> = {}): ListStepKeyEvent => ({
+    key,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    target: { tagName: 'BODY' },
+    ...extra,
+  });
+
+  it('picks the quick presets with 1 to 5, in the order they stand', () => {
+    expect(['1', '2', '3', '4', '5'].map((key) => quickPresetForKey(press(key)))).toEqual([
+      ...QUICK_PERIOD_PRESETS,
+    ]);
+  });
+
+  it('leaves any other key, a modifier, or typing in a field to the page', () => {
+    expect(quickPresetForKey(press('6'))).toBeNull();
+    expect(quickPresetForKey(press('0'))).toBeNull();
+    expect(quickPresetForKey(press('1', { ctrlKey: true }))).toBeNull();
+    expect(quickPresetForKey(press('1', { shiftKey: true }))).toBeNull();
+    expect(
+      quickPresetForKey(press('1', { target: { tagName: 'INPUT', type: 'text' } })),
+    ).toBeNull();
+    expect(quickPresetForKey(press('1', { target: { tagName: 'SELECT' } }))).toBeNull();
   });
 });

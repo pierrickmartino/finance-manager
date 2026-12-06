@@ -19,18 +19,43 @@ export const PARTS_CLASS = 'flex min-w-0 flex-col gap-10';
 
 /**
  * The body under the Key figures, from `lg` up: three equal columns. Profit and loss, the spine,
- * takes the first two, the quiet spending insight under it; the aside (Recent transactions) the
- * third, down two rows; the Cards' two groups stand under the spine, their Cards paired, so each
- * is one column wide. Below `lg`, one column in the DOM's order: the statement and the insight,
- * the aside, then the groups. Generous between those parts, tighter within them.
+ * takes the first two, the quiet spending insight under it; the aside the third: what stands
+ * today whatever the Period, Recent transactions then Account balances. Under both, across the
+ * whole page, the Cards read over the Period (ADR-0031). Below `lg`, one column in the DOM's
+ * order: the statement and the insight, the aside, then the Cards. Generous between those parts,
+ * tighter within them.
  */
 export const BODY_CLASS = 'grid min-w-0 grid-cols-1 gap-x-5 gap-y-10 lg:grid-cols-3';
 export const SPINE_CLASS = 'flex min-w-0 flex-col gap-8 lg:col-span-2';
-export const ASIDE_CLASS =
-  'flex min-w-0 flex-col gap-5 lg:col-start-3 lg:row-span-2 lg:row-start-1';
-/** The Cards' two groups, under the spine, spaced as the page's parts are. */
-export const CARD_GROUPS_CLASS = 'flex min-w-0 flex-col gap-10 lg:col-span-2';
+export const ASIDE_CLASS = 'flex min-w-0 flex-col gap-5 lg:col-start-3 lg:row-start-1';
+/** The Cards, under the spine and the aside, the page's full width. */
+export const CARD_GROUPS_CLASS = 'flex min-w-0 flex-col gap-10 lg:col-span-3';
+/**
+ * Two Cards abreast from `md` up, each as tall as the taller (Spending by Category, Income vs.
+ * expense); one column below.
+ */
+export const CARD_PAIR_CLASS = 'grid min-w-0 grid-cols-1 gap-5 md:grid-cols-2';
 
-/** The Cards' two groups' headings (GLOSSARY: Analytics). */
-export const BALANCES_GROUP = 'Balances and categories';
-export const PER_INTERVAL_GROUP = 'Per interval';
+/**
+ * How tall each section's placeholder block stands, so the section it holds the place of arrives
+ * at about its own height and nothing under it moves (measured loaded at 1440px and 390px wide:
+ * the block is the section less its title and frame). A Card's block follows the Card's own width
+ * as its content does (Spending by Category's list goes beside its ring, Profit per interval's
+ * facts into one row, from `@md`); the other sections', the window's.
+ */
+export const PLACEHOLDER_BLOCK_CLASS = {
+  /** Its headline, the comparison header and six ruled rows, then its note (wrapping on a phone). */
+  profitAndLoss: 'h-132 sm:h-120',
+  /** Its headline, a sentence and twelve bars (the sentence wrapping on a phone). */
+  spendingInsights: 'h-70 sm:h-64',
+  /** Six rows and View all. */
+  recentTransactions: 'h-78',
+  /** The Banks' strip, two Banks and the total. */
+  accountBalances: 'h-36',
+  spendingByCategory: 'h-135 @md:h-66',
+  /** Five rows of cells, the key and the facts under them, stacked on a narrow Card. */
+  profitPerInterval: 'h-102 @md:h-72',
+} as const;
+
+/** The Cards' group heading (GLOSSARY: Analytics). */
+export const PERIOD_GROUP = 'Over the Period';

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { AnalyticsCard } from '@/lib/analytics/cards';
+import type { SectionTitleLevel } from '../section-title';
 
 /** What a Card's component is drawn with: its Card, its place, and its Period beside its title. */
 export interface CardProps<Card extends AnalyticsCard> {
@@ -7,6 +8,8 @@ export interface CardProps<Card extends AnalyticsCard> {
   className?: string;
   /** Drawn beside the title: a pinnable Card's Period mark and dropdown. */
   titleAside?: ReactNode;
+  /** Its title's level: h3 under its group's heading unless said. */
+  heading?: SectionTitleLevel;
 }
 
 /** Everything Analytics needs to draw one Card, declared beside its component. */

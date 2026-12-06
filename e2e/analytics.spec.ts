@@ -7,7 +7,6 @@ import { createCategory, createCategoryGroup } from '../src/server/services/cate
 import { addDays, swissToday } from '../src/server/services/fx/dates';
 import { editClassification } from '../src/server/services/transactions';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
-import { leadFontSize } from './support/card-layout';
 import { expectDirections, seedDirections } from './support/recent-transactions';
 import { withServices } from './support/services';
 import {
@@ -25,7 +24,6 @@ import {
   region,
   ROLLING_MONTHS,
   ROLLING_START,
-  STARTS,
   seedGrocery,
   seedOldPurchase,
   seedPurchase,
@@ -36,8 +34,8 @@ import {
 
 /**
  * Analytics (spec #170, #204): the Period control, and each section drawn as its own
- * card: Spending insights, Recent transactions, Income vs. expense, Account balances in CHF, Spending by Category, Income and expense per
- * interval, Net cash flow, and the Profit per interval heatmap.
+ * card: Spending insights, Recent transactions, Income vs. expense, Account balances in CHF,
+ * Spending by Category, and the Profit per interval heatmap.
  * Each Card's own Period is card-period.spec.ts; Categories per interval, a page of its own now,
  * is categories-per-interval.spec.ts.
  */
@@ -57,18 +55,31 @@ test('/ lands on Analytics over Last 12 months, its dates in words', async ({ pa
   ).toBeVisible();
 });
 
-test("the six Cards stand in two groups, each under its heading, the Cards' titles a level below", async ({
+test('a `period` that names no preset reads as Last 12 months, and the header says so', async ({
+  page,
+}) => {
+  const header = page.getByTestId('period-control');
+  const notice = 'Unknown Period “30d”: showing Last 12 months.';
+
+  await page.goto('/analytics?period=30d');
+  await expectPeriod(page, 'rolling-12-months');
+  await expect(header.getByRole('status')).toHaveText(notice);
+
+  // A known Period says nothing of the kind.
+  await page.goto('/analytics?period=rolling-90-days');
+  await expect(header.getByRole('status')).toHaveCount(0);
+
+  // Categories per interval reads its Period the same way.
+  await page.goto('/analytics/categories?period=30d');
+  await expect(header.getByRole('status')).toHaveText(notice);
+});
+
+test('the Cards read over the Period stand under one heading, their titles a level below; Account balances, beside the statement, titles itself', async ({
   page,
 }) => {
   await seedPurchase(Date.now());
   const groups = {
-    'Balances and categories': ['Account balances in CHF', 'Spending by Category'],
-    'Per interval': [
-      'Income vs. expense',
-      'Income and expense per interval',
-      'Net cash flow',
-      'Profit per interval',
-    ],
+    'Over the Period': ['Spending by Category', 'Income vs. expense', 'Profit per interval'],
   };
 
   await page.goto('/analytics');
@@ -83,11 +94,31 @@ test("the six Cards stand in two groups, each under its heading, the Cards' titl
       ).toBeVisible();
     }
   }
+  // Account balances stands in the aside, under no group's heading: a section of the page.
+  await expect(
+    page
+      .getByRole('complementary')
+      .getByRole('heading', { level: 2, name: 'Account balances in CHF', exact: true }),
+  ).toBeVisible();
+  for (const gone of ['Balances and categories', 'Per interval']) {
+    await expect(page.getByRole('heading', { name: gone, exact: true })).toHaveCount(0);
+  }
   // A Card that follows the page shows its Period as an icon, its name kept for the dropdown.
   const spending = region(page, 'Spending by Category');
   await expect(spending.getByTestId('card-period-mark')).toHaveCount(0);
   await expect(spending.getByLabel('Period for Spending by Category')).toHaveValue('');
   await expect(spending.getByText('Same as page', { exact: true })).toHaveCount(0);
+  // Its hint, a hover title, also shows as a plate while the dropdown has keyboard focus.
+  const hint = spending
+    .getByText("Follows the page's Period. Pick a preset to pin this Card to its own.", {
+      exact: true,
+    })
+    .last();
+  await expect(hint).toBeHidden();
+  await spending.getByLabel('Period for Spending by Category').focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(hint).toBeVisible();
 });
 
 test('picking a Period preset reads every section over it, and a Drill-down returns to it', async ({
@@ -109,9 +140,16 @@ test('picking a Period preset reads every section over it, and a Drill-down retu
   await expect(heatmap(page, name)).toBeVisible();
   let headers = await columns(page, name);
   expect(headers).toHaveLength(ROLLING_MONTHS + 1);
-  expect(headers.slice(-2)).toEqual([`${CURRENT_MONTH.split(' ')[0]}*`, 'Total']);
+  // Over 13 months the first and last share a month's name, so both carry their year.
+  const [month, year] = CURRENT_MONTH.split(' ');
+  const running = ROLLING_MONTHS === 13 ? `${month} ’${year!.slice(2)}` : month;
+  expect(headers.slice(-2)).toEqual([`${running}*`, 'Total']);
   expect(headers[0]!.endsWith('*')).toBe(ROLLING_MONTHS === 13);
-  for (const row of ['Income', 'Expense', 'Capital', 'Profit', 'Net cash flow']) {
+  if (ROLLING_MONTHS === 13) {
+    expect(headers[0]).toBe(`${month} ’${String(Number(year) - 1).slice(2)}*`);
+  }
+  // Capital's row shows only when something in the Period is booked to Capital.
+  for (const row of ['Income', 'Expense', 'Profit', 'Net cash flow']) {
     await expect(
       heatmap(page, name).getByRole('rowheader', { name: row, exact: true }),
     ).toBeVisible();
@@ -145,8 +183,8 @@ test('picking a Period preset reads every section over it, and a Drill-down retu
   expect(headers[0]).toBe(String(Number(YEAR) - 4));
   await expect(figureCaption(`Since ${Number(YEAR) - 4}`)).toBeVisible();
   await expect(
-    region(page, 'Net cash flow').getByRole('link', {
-      name: new RegExp(`^${YEAR} to date: `),
+    heatmap(page, name).getByRole('link', {
+      name: new RegExp(`^Net cash flow, ${YEAR} to date: `),
     }),
   ).toBeVisible();
 
@@ -305,12 +343,13 @@ test('Key figures open Analytics as one ruled row of two, Net worth and Net cash
   await page.goto('/analytics');
   for (const index of [0, 1]) await expect(amountOf(index)).toBeVisible();
   await expect(keyFigures.getByRole('group')).toHaveCount(2);
-  await expect(tiles[0]!.getByText('Today', { exact: true })).toBeVisible();
+  await expect(tiles[0]!.getByText('Today', { exact: true }).first()).toBeVisible();
   await expect(tiles[1]!.getByText('Last 12 months', { exact: true })).toBeVisible();
   // Each figure reads when it stands top right, beside its label.
   const captionBeside = async (tile: (typeof tiles)[number], caption: string) => {
     const label = (await tile.getByRole('heading').boundingBox())!;
-    const box = (await tile.getByText(caption, { exact: true }).boundingBox())!;
+    // The caption, first: a sparkline's end under it may say the same ("Today").
+    const box = (await tile.getByText(caption, { exact: true }).first().boundingBox())!;
     return box.x > label.x + label.width && box.y < label.y + label.height;
   };
   expect(await captionBeside(tiles[0]!, 'Today')).toBe(true);
@@ -348,7 +387,7 @@ test('Key figures open Analytics as one ruled row of two, Net worth and Net cash
 
   // Net worth stays today's whatever the Period, and opens the Accounts as of today.
   await page.goto('/analytics?period=this-year-and-last-4');
-  await expect(tiles[0]!.getByText('Today', { exact: true })).toBeVisible();
+  await expect(tiles[0]!.getByText('Today', { exact: true }).first()).toBeVisible();
   await expect(tiles[1]!.getByText(`Since ${Number(YEAR) - 4}`, { exact: true })).toBeVisible();
   await amountOf(0).click();
   await expect(page).toHaveURL(new RegExp(`/accounts\\?date=${swissToday()}$`));
@@ -359,6 +398,8 @@ test("a Key figure's change line opens both stretches of days, and Net worth's t
 }) => {
   const suffix = Date.now();
   const { description } = await seedSalary(suffix);
+  // Transactions since 2021, so the Comparison period is covered and flows compare (ADR-0032).
+  await seedOldPurchase(suffix);
   // The day before Last 12 months starts: the last day of its Comparison period.
   const beforePeriod = addDays(ROLLING_START, -1);
   const earlier = `Analytics earlier groceries ${suffix}`;
@@ -392,6 +433,9 @@ test("a Key figure's change line opens both stretches of days, and Net worth's t
     await expect(changeOf(name)).toContainText('CHF');
     await expect(changeOf(name)).toHaveAccessibleName(/CHF/);
   }
+  // Net worth's caption says "Today", so its line shows the day it is compared with.
+  await expect(changeOf('Net worth')).toContainText(/vs \d{1,2} [A-Z][a-z]{2}/);
+  await expect(changeOf('Net cash flow')).not.toContainText(' vs ');
   // The 365 days before the Period, which end last year.
   await expect(changeOf('Net cash flow')).toHaveAccessibleName(
     new RegExp(
@@ -442,9 +486,11 @@ test('each Key figure carries a sparkline, hidden from assistive technology, tha
       const dashed = await sparkline.locator('path[stroke-dasharray]').getAttribute('d');
       expect(dashed, `${width}px`).toContain(' C');
       await expect(sparkline.locator('span.bg-surface')).toHaveCount(1);
-      // Inside its figure, dot and line included, and the figure not overflowing either.
+      // Its first and last interval named under it.
+      await expect(sparkline.locator('span:not(.bg-surface)')).toHaveCount(2);
+      // Inside its figure, dot, line and ends included, and the figure not overflowing either.
       const box = (await tile.boundingBox())!;
-      for (const part of [sparkline.locator('svg'), sparkline.locator('span')]) {
+      for (const part of [sparkline.locator('svg'), ...(await sparkline.locator('span').all())]) {
         const inner = (await part.boundingBox())!;
         expect(inner.x, `${width}px`).toBeGreaterThanOrEqual(box.x);
         expect(inner.x + inner.width, `${width}px`).toBeLessThanOrEqual(box.x + box.width);
@@ -482,6 +528,18 @@ test('each Profit and loss row carries a sparkline from sm up, and none on a pho
 
   await page.setViewportSize({ width: 390, height: 900 });
   for (const sparkline of await sparklines.all()) await expect(sparkline).toBeHidden();
+  // Nor the Comparison period's amounts: each row's change stays inside the screen instead,
+  // and the statement needs no sideways scroll.
+  const income = statement
+    .getByRole('row')
+    .filter({ has: page.getByRole('rowheader', { name: /^Income/ }) });
+  // The row's last cell: its change when the data reaches the Comparison period, else its amount.
+  await expect(income.getByRole('cell').last()).toBeInViewport({ ratio: 1 });
+  expect(
+    await statement
+      .locator('.overflow-x-auto')
+      .evaluate((box) => box.scrollWidth <= box.clientWidth),
+  ).toBe(true);
 });
 
 test('Recent transactions and Account balances by Bank stay the same whatever the Period and open their pages', async ({
@@ -532,11 +590,11 @@ test('Spending by Category is a ring with its total in the hole, each Category l
   const section = region(page, 'Spending by Category');
   const ring = section.getByTestId('ring');
   await expect(ring).toBeVisible();
-  // The total in the hole, opening all spending in the Period.
-  await expect(ring.getByRole('link', { name: /^Total/ })).toHaveAttribute(
-    'href',
-    /^\/drill\?.*origin=analytics/,
-  );
+  // The total in the hole, named Spent and read positive as the statement's Expense is, opening
+  // all spending in the Period.
+  const spent = ring.getByRole('link', { name: /^Spent/ });
+  await expect(spent).toHaveAttribute('href', /^\/drill\?.*origin=analytics/);
+  await expect(spent).toHaveText(/^SpentCHF [\d']+$/);
   // No more ranking facts over the Period's intervals.
   await expect(section.getByText(/^(Heaviest|Lightest) quarter: |^Quarterly average$/)).toHaveCount(
     0,
@@ -560,173 +618,74 @@ test('Spending by Category is a ring with its total in the hole, each Category l
   await expect(page).toHaveURL(/\/analytics\?period=this-year-and-last-1$/);
 });
 
-test('Net cash flow has a bar per interval, the current one to date, each opening its Drill-down', async ({
-  page,
-}) => {
-  const suffix = Date.now();
-  const { description } = await seedSalary(suffix);
-  await seedOldPurchase(suffix);
-  const flow = region(page, 'Net cash flow');
-  const running = (label: string) =>
-    flow.getByRole('link', { name: new RegExp(`^${label} to date: `) });
-
-  await page.goto('/analytics?period=this-year-and-last-1');
-  await expect(running(formatPeriod(QUARTER))).toBeVisible();
-  // Its best and weakest quarters, or heaviest and lightest when every quarter loses money.
-  await expect(flow.getByText(/^(Weakest|Lightest) quarter: /)).toBeVisible();
-
-  await page.goto('/analytics?period=this-year-and-last-4');
-  await expect(running(YEAR)).toBeVisible();
-  // At most one bar per interval: the Period's 5 years.
-  expect(await flow.getByRole('link', { name: /^\d{4}( to date)?: / }).count()).toBe(5);
-
-  // On a wide screen it opens the last row, left of Profit per interval.
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/analytics');
-  // Both stream in after the page: measure them once drawn.
-  await expect(running(CURRENT_MONTH)).toBeVisible();
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
-  const flowBox = (await flow.boundingBox())!;
-  const profitBox = (await region(page, 'Profit per interval').boundingBox())!;
-  expect(flowBox.y).toBe(profitBox.y);
-  expect(flowBox.x + flowBox.width).toBeLessThan(profitBox.x);
-
-  await running(CURRENT_MONTH).click();
-  await expect(page).toHaveURL(/\/drill\?.*origin=analytics/);
-  await expect(
-    page.getByRole('table', { name: 'Drill-down Transactions' }).getByText(description),
-  ).toBeVisible();
-  await page.getByRole('link', { name: 'Back to Analytics' }).click();
-  await expect(page).toHaveURL(/\/analytics\?period=rolling-12-months$/);
-});
-
-test("Net cash flow's bars show a plate naming the Interval in full, by the page's Period or the Card's own", async ({
-  page,
-}) => {
-  const suffix = Date.now();
-  await seedSalary(suffix);
-  await seedOldPurchase(suffix);
-  const flow = region(page, 'Net cash flow');
-  const plate = flow.getByTestId('trend-bar-plate');
-  const quarter = `Q${QUARTER.slice(-1)} ${YEAR}`;
-  const amountOf = async (bar: Locator) =>
-    (await bar.getAttribute('aria-label'))!.split(': ').at(-1)!;
-
-  // By month over Last 90 days: the first month cut short at the Period's start is "(partial)".
-  await page.goto('/analytics?period=rolling-90-days');
-  const first = flow.getByRole('figure').getByRole('link').first();
-  await expect(first).toBeVisible();
-  await first.hover();
-  const start = STARTS['rolling-90-days'];
-  const firstMonth = new Date(`${start}T12:00:00Z`).toLocaleString('en-GB', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-  await expect(plate.locator('p').first()).toHaveText(
-    start.endsWith('-01') ? firstMonth : `${firstMonth} (partial)`,
-  );
-  await expect(plate.locator('p').last()).toHaveText(await amountOf(first));
-
-  // Pinned to Since last year, the Card reads quarters: the running one "to date".
-  await page.goto('/analytics?period=rolling-90-days&net-cash-flow=this-year-and-last-1');
-  const running = flow.getByRole('link', {
-    name: new RegExp(`^${formatPeriod(QUARTER)} to date: `),
-  });
-  await running.hover();
-  await expect(plate.locator('p').first()).toHaveText(`${quarter} to date`);
-  await expect(plate.locator('p').last()).toHaveText(await amountOf(running));
-});
-
-/**
- * An expense on seedSalary's Account on the first day of Last 12 months, so the Period's first
- * month, cut short when it starts after the 1st, has a bar to hatch.
- */
-async function seedFirstDayExpense(suffix: number): Promise<void> {
+/** A classified expense on seedSalary's Account in 2022, after seedOldPurchase's 2021. */
+async function seedClassifiedOldExpense(suffix: number): Promise<void> {
   await withServices(async (ctx) => {
     const account = (await listAccounts(ctx)).find(
       (item) => item.name === `Analytics account ${suffix}`,
     );
-    const group = await createCategoryGroup(ctx, { name: `Early ${suffix}`, type: 'expense' });
+    const group = await createCategoryGroup(ctx, { name: `Old ${suffix}`, type: 'expense' });
     const rent = await createCategory(ctx, { groupId: group.id, name: 'Rent' });
     const transaction = await createManualTransaction(ctx, {
       accountId: account!.id,
-      bookingDate: ROLLING_START,
-      amountMinor: -500_00,
-      description: `Analytics first day ${suffix}`,
+      bookingDate: '2022-03-01',
+      amountMinor: -300_00,
+      description: `Analytics old rent ${suffix}`,
     });
     await editClassification(ctx, transaction.id, { categoryId: rent.id });
   });
 }
 
-test('Income and expense per interval sits beside Spending by Category, a bar pair per interval, the partial ones hatched, each bar opening its Drill-down', async ({
+test('Profit per interval stands across the page under Income vs. expense, its table whole, its Profit read across the complete intervals under it', async ({
   page,
 }) => {
   const suffix = Date.now();
-  const { description } = await seedSalary(suffix);
-  await seedGrocery(suffix);
+  await seedSalary(suffix);
+  // The first Transaction in 2021, so All time's 2022 is a complete year.
   await seedOldPurchase(suffix);
-  await seedFirstDayExpense(suffix);
-  const card = region(page, 'Income and expense per interval');
-  // The running month "to date", one cut short at the Period's start "(partial)".
-  const bar = (label: string, side: 'Income' | 'Expense', suffix: string) =>
-    card.getByRole('link', { name: new RegExp(`^${label} ${suffix}, ${side}: `) });
-  const running = bar(CURRENT_MONTH, 'Income', 'to date');
+  await seedClassifiedOldExpense(suffix);
+  const card = region(page, 'Profit per interval');
+  const facts = card.getByRole('definition');
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/analytics');
-  await expect(running).toBeVisible();
-  // No sentence over its lead figure.
-  await expect(card.getByText(/^Income beat expense in /)).toHaveCount(0);
-  // A pair for every month of the Period, Income and Expense named in its legend.
-  await expect(card.getByRole('link', { name: /, Income: / })).toHaveCount(ROLLING_MONTHS);
-  await expect(card.getByRole('link', { name: /, Expense: / })).toHaveCount(ROLLING_MONTHS);
-  await expect(card.getByRole('figure').getByText('Income', { exact: true })).toBeVisible();
-  // The running month is hatched, and so is the first when the Period cuts it short.
-  await expect(running.locator('.bg-hatch')).toBeAttached();
-  if (ROLLING_MONTHS === 13) {
-    await expect(
-      bar(formatPeriod(ROLLING_START.slice(0, 7)), 'Expense', '\\(partial\\)').locator('.bg-hatch'),
-    ).toBeAttached();
-  }
-  await expect(card.getByRole('link', { name: / to date, Income: / })).toHaveCount(1);
-  await expect(card.getByRole('link', { name: /\(partial\), Income: / })).toHaveCount(
-    ROLLING_MONTHS === 13 ? 1 : 0,
-  );
+  await expect(heatmap(page, 'Profit per interval')).toBeVisible();
+  // The best and weakest complete month and their average; the running month is never ranked.
+  await expect(card.getByText(/^Best month: /)).toBeVisible();
+  await expect(card.getByText(/^Weakest month: /)).toBeVisible();
+  await expect(card.getByText('Monthly average', { exact: true })).toBeVisible();
+  await expect(card.getByText(new RegExp(`month: ${CURRENT_MONTH}$`))).toHaveCount(0);
+  await expect(facts).toHaveCount(3);
 
-  // Just after Spending by Category, on its right in the same row.
-  const spending = region(page, 'Spending by Category');
-  await expect(spending.getByTestId('ring')).toBeVisible();
-  // Neither Card has a lead under its title.
-  await expect(spending.getByTestId('card-lead')).toHaveCount(0);
-  await expect(card.getByTestId('card-lead')).toHaveCount(0);
-  // The average profit is a line across the bars, named in the legend, with no facts under it.
-  await expect(card.getByTestId('average-profit-line')).toBeAttached();
-  await expect(card.getByText('Average profit')).toBeVisible();
-  await expect(card.getByText(/^Kept per /)).toHaveCount(0);
+  // Under Income vs. expense, as wide as the Key figures: the page's whole width, so Last 12
+  // months' table shows every month without scrolling.
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  const flowBox = (await region(page, 'Income vs. expense').boundingBox())!;
   const cardBox = (await card.boundingBox())!;
-  const spendingBox = (await spending.boundingBox())!;
-  expect(cardBox.y).toBe(spendingBox.y);
-  expect(spendingBox.x + spendingBox.width).toBeLessThan(cardBox.x);
-
-  await running.click();
-  await expect(page).toHaveURL(/\/drill\?.*origin=analytics/);
+  const pageBox = (await region(page, 'Key figures').boundingBox())!;
+  expect(cardBox.y).toBeGreaterThan(flowBox.y + flowBox.height);
+  expect(cardBox.x).toBe(pageBox.x);
+  expect(Math.round(cardBox.width)).toBe(Math.round(pageBox.width));
+  const table = heatmap(page, 'Profit per interval').locator('xpath=..');
+  expect(await table.evaluate((figure) => figure.scrollWidth <= figure.clientWidth)).toBe(true);
+  // A Period with nothing booked to Capital has no Capital row.
   await expect(
-    page.getByRole('table', { name: 'Drill-down Transactions' }).getByText(description),
-  ).toBeVisible();
-  await page.getByRole('link', { name: 'Back to Analytics' }).click();
-  await expect(page).toHaveURL(/\/analytics\?period=rolling-12-months$/);
+    heatmap(page, 'Profit per interval').getByRole('rowheader', { name: 'Capital', exact: true }),
+  ).toHaveCount(0);
 
-  // At phone width every pair stays, with no horizontal page scroll.
-  await page.setViewportSize({ width: 390, height: 900 });
-  await page.goto('/analytics');
-  await expect(running).toBeVisible();
-  await expect(card.getByRole('link', { name: /, Income: / })).toHaveCount(ROLLING_MONTHS);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
-    ),
-  ).toBe(false);
+  // By quarter, it speaks of quarters.
+  await page.goto('/analytics?period=this-year-and-last-1');
+  await expect(card.getByText(/^Best quarter: /)).toBeVisible();
+  await expect(card.getByText('Quarterly average', { exact: true })).toBeVisible();
+
+  // Over All time, by year: 2022, complete, holds the old rent, so a ranked year opens its
+  // Drill-down, back to the Period (a year with nothing booked counts as zero, with no link).
+  await page.goto('/analytics?period=all-time');
+  await expect(card.getByText('Yearly average', { exact: true })).toBeVisible();
+  await facts.getByRole('link').first().click();
+  await expect(page).toHaveURL(/\/drill\?.*origin=analytics/);
+  await page.getByRole('link', { name: 'Back to Analytics' }).click();
+  await expect(page).toHaveURL(/\/analytics\?period=all-time$/);
 });
 
 /** An amount as the page writes it ("CHF 4'234", "CHF -87.00") as a number of francs. */
@@ -762,7 +721,8 @@ test("Income vs. expense draws the Period day by day as running totals, and a da
   // No sentence over its lead figure, only the legend.
   await expect(card.getByText('Profit', { exact: true })).toHaveCount(0);
   // Each area and each line curves smoothly through its points: no straight segments.
-  const marks = card.locator('svg path');
+  // The plot's own paths, not the Card Period's calendar icon beside the title.
+  const marks = card.getByRole('figure').locator('svg path');
   expect(await marks.count()).toBeGreaterThanOrEqual(4);
   for (const d of await marks.evaluateAll((paths) => paths.map((p) => p.getAttribute('d')!))) {
     expect(d).toMatch(/^M[^L]* C/);
@@ -783,12 +743,15 @@ test("Income vs. expense draws the Period day by day as running totals, and a da
   // No lead under its title: its legend alone.
   await expect(card.getByTestId('card-lead')).toHaveCount(0);
 
-  // The first Card, under Profit and loss and flush with its left edge.
+  // Under Profit and loss, beside Spending by Category on its right, in the same row.
   const statement = region(page, 'Profit and loss');
   await expect(statement).not.toHaveAttribute('aria-busy', 'true');
   const cardBox = (await card.boundingBox())!;
   const statementBox = (await statement.boundingBox())!;
-  expect(cardBox.x).toBe(statementBox.x);
+  const spendingBox = (await region(page, 'Spending by Category').boundingBox())!;
+  expect(spendingBox.x).toBe(statementBox.x);
+  expect(cardBox.y).toBe(spendingBox.y);
+  expect(spendingBox.x + spendingBox.width).toBeLessThan(cardBox.x);
   expect(statementBox.y + statementBox.height).toBeLessThan(cardBox.y);
 
   // Hovering a day shows its running figures; clicking near the top of the plot, above the
@@ -842,22 +805,25 @@ function section(page: Page, name: string): Locator {
 
 /** The spine: Profit and loss, then the quiet insight under it. */
 const ANALYTICS_SPINE = ['Profit and loss', 'Spending insights'];
-/** The aside beside the spine. */
-const ANALYTICS_ASIDE = ['Recent transactions'];
-/** The Cards under Profit and loss, in pairs, each left to right. */
-const ANALYTICS_CARD_ROWS = [
-  ['Income vs. expense', 'Account balances in CHF'],
-  ['Spending by Category', 'Income and expense per interval'],
-  ['Net cash flow', 'Profit per interval'],
-];
+/** The aside beside the spine: what stands today, whatever the Period. */
+const ANALYTICS_ASIDE = ['Recent transactions', 'Account balances in CHF'];
+/** Under both, the page's full width: a pair of Cards, left to right. */
+const ANALYTICS_CARD_ROWS = [['Spending by Category', 'Income vs. expense']];
+/** Then the Cards across the whole page, one above the other. */
+const ANALYTICS_STACKED_CARDS = ['Profit per interval'];
 
-test('on a wide screen Profit and loss is the spine, two thirds wide with the insight under it, its aside in the last third and the Cards in pairs under it; one column on a phone', async ({
+test('on a wide screen Profit and loss is the spine, two thirds wide with the insight under it, what stands today in the last third beside it, and the Cards across the page under both; one column on a phone', async ({
   page,
 }) => {
   const suffix = Date.now();
   await seedSalary(suffix);
   await seedGrocery(suffix);
-  const names = [...ANALYTICS_SPINE, ...ANALYTICS_ASIDE, ...ANALYTICS_CARD_ROWS.flat()];
+  const names = [
+    ...ANALYTICS_SPINE,
+    ...ANALYTICS_ASIDE,
+    ...ANALYTICS_CARD_ROWS.flat(),
+    ...ANALYTICS_STACKED_CARDS,
+  ];
   const boxes = async () => {
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
     const all = await Promise.all(
@@ -871,7 +837,6 @@ test('on a wide screen Profit and loss is the spine, two thirds wide with the in
   const wide = await boxes();
   const main = (await page.getByRole('main').boundingBox())!;
   const statement = wide.get('Profit and loss')!;
-  const card = wide.get(ANALYTICS_CARD_ROWS[0]![0]!)!;
   // The statement: on the page itself, no tile, about two thirds of the width.
   expect(
     await section(page, 'Profit and loss').evaluate(
@@ -887,14 +852,19 @@ test('on a wide screen Profit and loss is the spine, two thirds wide with the in
   expect(Math.round(insight.width)).toBe(Math.round(statement.width));
   expect(insight.y).toBeGreaterThan(statement.y + statement.height);
 
-  // The aside: from the statement's top, in the last third, right of the statement.
+  // The aside: from the statement's top, in the last third, right of the statement: Recent
+  // transactions, then Account balances under it, as wide.
   const recent = wide.get('Recent transactions')!;
+  const balances = wide.get('Account balances in CHF')!;
   expect(recent.y).toBe(statement.y);
   expect(recent.x).toBeGreaterThan(statement.x + statement.width);
-  expect(Math.round(recent.width)).toBe(Math.round(card.width));
+  expect(balances.x).toBe(recent.x);
+  expect(Math.round(balances.width)).toBe(Math.round(recent.width));
+  expect(balances.y).toBeGreaterThan(recent.y + recent.height);
+  const pageRight = recent.x + recent.width;
 
-  // The Cards: pairs under the spine, each a third of the page wide, as its aside is.
-  let rowBottom = insight.y + insight.height;
+  // The Cards: under both columns, across the whole page, a pair then the rest.
+  let rowBottom = Math.max(insight.y + insight.height, balances.y + balances.height);
   for (const row of ANALYTICS_CARD_ROWS) {
     const [left, right] = row.map((name) => wide.get(name)!);
     expect(left!.x, row[0]).toBe(statement.x);
@@ -902,9 +872,16 @@ test('on a wide screen Profit and loss is the spine, two thirds wide with the in
     expect(Math.round(right!.height), row[1]).toBe(Math.round(left!.height));
     expect(Math.round(right!.width), row[1]).toBe(Math.round(left!.width));
     expect(left!.x + left!.width, row[1]).toBeLessThan(right!.x);
-    expect(right!.x + right!.width, row[1]).toBeLessThanOrEqual(statement.x + statement.width + 1);
+    expect(Math.round(right!.x + right!.width), row[1]).toBe(Math.round(pageRight));
     expect(left!.y, row[0]).toBeGreaterThan(rowBottom);
     rowBottom = left!.y + left!.height;
+  }
+  for (const name of ANALYTICS_STACKED_CARDS) {
+    const box = wide.get(name)!;
+    expect(box.x, name).toBe(statement.x);
+    expect(Math.round(box.x + box.width), name).toBe(Math.round(pageRight));
+    expect(box.y, name).toBeGreaterThan(rowBottom);
+    rowBottom = box.y + box.height;
   }
 
   // One column on a phone: the statement, the insight, the aside, then the Cards.
@@ -962,8 +939,6 @@ test('every section with figures left out for want of an FX rate says so', async
   }
   for (const name of [
     'Income vs. expense',
-    'Income and expense per interval',
-    'Net cash flow',
     'Account balances in CHF',
     'Spending by Category',
     'Profit per interval',
@@ -983,23 +958,139 @@ test('every section with figures left out for want of an FX rate says so', async
   }
   // Spending insights too, whether it draws its insight or says why it can't yet.
   // And the two Key figures and three Profit and loss rows it weighs on.
-  await expect(notes).toHaveCount(7 + 2 + 3);
+  await expect(notes).toHaveCount(5 + 2 + 3);
 });
 
-test('on a wide screen the third-width sections draw their lead a size down, from their own width', async ({
+test("Profit per interval's table is one Tab stop, its figures walked with the arrow keys", async ({
   page,
 }) => {
   const suffix = Date.now();
   await seedSalary(suffix);
-  await seedGrocery(suffix);
+  // Since 2021: every month of the Period is a column, and a Total follows them.
+  await seedOldPurchase(suffix);
+  const table = heatmap(page, 'Profit per interval');
+  const focused = page.locator(':focus');
 
-  await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/analytics');
-  // Measured once every section has streamed in: a placeholder draws a lead of its own.
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
-  // About 355px inside at 1280, under the Card's lead threshold (28rem): the smaller size.
-  await expect(region(page, 'Net cash flow').getByTestId('card-lead')).toBeVisible();
-  expect(await leadFontSize(region(page, 'Net cash flow'))).toBe('20px');
-  // Account balances has no lead: its Banks' amounts and total row say it all.
-  await expect(region(page, 'Account balances in CHF').getByTestId('card-lead')).toHaveCount(0);
+  await expect(table).toBeVisible();
+  // One of its links takes Tab; every other waits for the arrows.
+  await expect(table.locator('a[tabindex="0"]')).toHaveCount(1);
+  await table.locator('a[tabindex="0"]').focus();
+  const row = (await focused.getAttribute('aria-label'))!.split(',')[0]!;
+
+  // End and Home: the row's Total, then its first figure.
+  await page.keyboard.press('End');
+  await expect(focused).toHaveAttribute('aria-label', new RegExp(`^${row}, Total: `));
+  await page.keyboard.press('Home');
+  await expect(focused).toHaveAttribute('aria-label', new RegExp(`^${row}, `));
+  await expect(focused).not.toHaveAttribute('aria-label', /, Total: /);
+  // Down a row, in the same column.
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowDown');
+  await expect(focused).toHaveAttribute('aria-label', /, Total: /);
+  await expect(focused).not.toHaveAttribute('aria-label', new RegExp(`^${row}, `));
+  // The last focused figure is where Tab comes back to.
+  await expect(table.locator('a[tabindex="0"]')).toHaveAttribute('aria-label', /, Total: /);
+
+  // Tab leaves the table for the next control.
+  await page.keyboard.press('Tab');
+  await expect(table.locator(':focus')).toHaveCount(0);
+});
+
+test.describe('on a touch screen', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("the page's controls offer a 44px target, the table's figures at least 24px", async ({
+    page,
+  }) => {
+    await seedSalary(Date.now());
+    await page.goto('/analytics');
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+
+    // What a finger hits: the control's box, or its larger invisible hit area (`touch-target`).
+    const targets = await page.evaluate(() =>
+      [...document.querySelectorAll('main a[href], main button, main select')]
+        .filter((element) => element.getClientRects().length > 0)
+        .map((element) => {
+          const box = element.getBoundingClientRect();
+          const after = getComputedStyle(element, '::after');
+          const hasArea = after.content !== 'none' && after.position === 'absolute';
+          return {
+            name: (element.getAttribute('aria-label') ?? element.textContent ?? '').trim(),
+            isInTable: element.closest('table') !== null,
+            width: Math.max(box.width, hasArea ? parseFloat(after.width) : 0),
+            height: Math.max(box.height, hasArea ? parseFloat(after.height) : 0),
+          };
+        }),
+    );
+    for (const target of targets) {
+      const least = target.isInTable ? 24 : 44;
+      expect(Math.round(target.width), target.name).toBeGreaterThanOrEqual(least);
+      expect(Math.round(target.height), target.name).toBeGreaterThanOrEqual(least);
+    }
+  });
+});
+
+test('picking a Period shows it chosen at once and holds the page as pending until the new Period arrives', async ({
+  page,
+}) => {
+  await seedSalary(Date.now());
+  await page.goto('/analytics');
+  const region = page.getByTestId('period-region');
+  await expect(region).not.toHaveAttribute('aria-busy', 'true');
+
+  // Hold the new Period's page until the pending state has been seen.
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/analytics\?period=rolling-90-days/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const ninety = periodControl(page).getByRole('link', { name: /^90D, / });
+  await ninety.click();
+
+  await expect(ninety).toHaveAttribute('aria-current', 'true');
+  await expect(ninety).toHaveAttribute('aria-busy', 'true');
+  await expect(region).toHaveAttribute('aria-busy', 'true');
+  release();
+
+  await expect(page).toHaveURL(/\/analytics\?period=rolling-90-days$/);
+  await expect(region).not.toHaveAttribute('aria-busy', 'true');
+  await expect(ninety).not.toHaveAttribute('aria-busy', 'true');
+  await expectPeriod(page, 'rolling-90-days');
+});
+
+test('the keys 1 to 5 pick the quick Periods, named in each segment', async ({ page }) => {
+  await seedSalary(Date.now());
+  await page.goto('/analytics');
+  await expect(page.getByTestId('period-region')).toBeVisible();
+  await expect(periodControl(page).getByRole('link', { name: /^90D, / })).toHaveAttribute(
+    'aria-keyshortcuts',
+    '2',
+  );
+
+  await page.keyboard.press('2');
+  await expect(page).toHaveURL(/\/analytics\?period=rolling-90-days$/);
+  await page.keyboard.press('5');
+  await expect(page).toHaveURL(/\/analytics\?period=all-time$/);
+  // With a modifier the key is the browser's.
+  await page.keyboard.press('Shift+1');
+  await expect(page).toHaveURL(/\/analytics\?period=all-time$/);
+});
+
+test('the Unclassified row says how many Transactions are left to classify and opens the Unclassified page', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  // An Unclassified purchase in 2021: All time reaches it.
+  await seedOldPurchase(suffix);
+
+  await page.goto('/analytics?period=all-time');
+  const classify = region(page, 'Profit and loss').getByRole('link', {
+    name: /^\d+ Transactions? to classify/,
+  });
+  await expect(classify).toBeVisible();
+  await classify.click();
+  await expect(page).toHaveURL(/\/unclassified$/);
 });

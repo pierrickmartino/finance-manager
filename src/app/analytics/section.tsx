@@ -63,19 +63,43 @@ interface SectionPlaceholderProps {
   name: string;
   className?: string;
   frame: SectionFrame;
+  /** Its title's level, as the loaded section's: its frame's unless said. */
+  heading?: SectionTitleLevel;
+  /** The quiet block's height: about the loaded section's figures', so nothing moves. */
+  blockClassName?: string;
+  /**
+   * The title drawn as a quiet bar, its name kept for assistive technology: for a section whose
+   * loaded title is its own headline (the spending insight's "Spending is easing."), so no word
+   * is swapped for another under the reader.
+   */
+  isTitleQuiet?: boolean;
 }
 
 /** A section while its figures load: its title over a quiet block. */
-export function SectionPlaceholder({ name, className = '', frame }: SectionPlaceholderProps) {
+export function SectionPlaceholder({
+  name,
+  className = '',
+  frame,
+  heading = sectionHeading(frame),
+  blockClassName = 'h-48',
+  isTitleQuiet = false,
+}: SectionPlaceholderProps) {
   return (
     <section
       aria-label={name}
       aria-busy="true"
       className={`${sectionFrameClass(frame)} ${className}`}
     >
-      <SectionTitle level={sectionHeading(frame)}>{name}</SectionTitle>
+      {isTitleQuiet ? (
+        <SectionTitle level={heading}>
+          <span className="sr-only">{name}</span>
+          <span aria-hidden className={`${PLACEHOLDER_CLASS} block h-5 w-48 max-w-full`} />
+        </SectionTitle>
+      ) : (
+        <SectionTitle level={heading}>{name}</SectionTitle>
+      )}
       <span className="sr-only">Loading</span>
-      <div className={`${PLACEHOLDER_CLASS} h-48`} />
+      <div className={`${PLACEHOLDER_CLASS} ${blockClassName}`} />
     </section>
   );
 }
@@ -88,11 +112,20 @@ interface StreamedSectionProps {
   className?: string;
   /** Stands in while the figures load; by default the section's title over a quiet block. */
   placeholder?: ReactNode;
+  /** The default placeholder's block height (`PLACEHOLDER_BLOCK_CLASS`, ./page-grid). */
+  placeholderBlock?: string;
+  /** The default placeholder's title as a quiet bar (`SectionPlaceholder`'s `isTitleQuiet`). */
+  isPlaceholderTitleQuiet?: boolean;
   /**
    * How the loaded section is framed, so its placeholder and error boundary match: `card` for
    * one drawn as a Card (a `CardSection`), `ledger` for Profit and loss; a plain tile by default.
    */
   frame?: SectionFrame;
+  /**
+   * Its title's level, for the placeholder and error boundary: its frame's unless said (a Card
+   * standing on its own, outside a group, titles itself h2).
+   */
+  heading?: SectionTitleLevel;
   /** An async component awaiting the section's figures, rendering a `SectionCard`. */
   children: ReactNode;
 }
@@ -108,13 +141,25 @@ export function StreamedSection({
   className,
   placeholder,
   frame = 'tile',
+  heading,
+  placeholderBlock,
+  isPlaceholderTitleQuiet,
   children,
 }: StreamedSectionProps) {
   return (
-    <SectionErrorBoundary name={name} transactions={transactions} frame={frame}>
+    <SectionErrorBoundary name={name} transactions={transactions} frame={frame} heading={heading}>
       <Suspense
         fallback={
-          placeholder ?? <SectionPlaceholder name={name} className={className} frame={frame} />
+          placeholder ?? (
+            <SectionPlaceholder
+              name={name}
+              className={className}
+              frame={frame}
+              heading={heading}
+              blockClassName={placeholderBlock}
+              isTitleQuiet={isPlaceholderTitleQuiet}
+            />
+          )
         }
       >
         {children}

@@ -4,12 +4,14 @@ import {
   CATEGORIES_PER_INTERVAL_PATH,
   NO_PINS,
   periodFromParams,
+  unknownPeriod,
   periodDates,
 } from '@/lib/analytics/period';
 import { periodTransactions } from '@/lib/analytics/section-transactions';
 import { getServiceContext } from '@/server/app-context';
 import { CATEGORIES_PER_INTERVAL, loadCategoriesPerInterval } from '@/server/services/analytics';
 import { PeriodControl } from '../period-control';
+import { PeriodPendingProvider, PeriodPendingRegion } from '../period-pending';
 import { StreamedSection } from '../section';
 import { CategoriesTable } from './categories-table';
 
@@ -28,28 +30,34 @@ export default async function CategoriesPerIntervalPage({
 }: {
   searchParams: Promise<{ period?: string | string[] }>;
 }) {
-  const period = periodFromParams(await searchParams);
+  const params = await searchParams;
+  const period = periodFromParams(params);
   const ctx = await getServiceContext();
   const { reading, today, table } = await loadCategoriesPerInterval(ctx, period);
 
   return (
-    <section className="flex flex-col gap-5">
-      <PeriodControl
-        key={categoriesPerIntervalHref(period)}
-        title={CATEGORIES_PER_INTERVAL}
-        preset={period.preset}
-        dates={periodDates(reading)}
-        today={today}
-        cardPeriods={NO_PINS}
-        action={CATEGORIES_PER_INTERVAL_PATH}
-      />
-      <StreamedSection
-        name={CATEGORIES_PER_INTERVAL}
-        transactions={periodTransactions(reading)}
-        frame="card"
-      >
-        <CategoriesTable table={table} />
-      </StreamedSection>
-    </section>
+    <PeriodPendingProvider>
+      <section className="flex flex-col gap-5">
+        <PeriodControl
+          key={categoriesPerIntervalHref(period)}
+          title={CATEGORIES_PER_INTERVAL}
+          preset={period.preset}
+          dates={periodDates(reading)}
+          today={today}
+          cardPeriods={NO_PINS}
+          action={CATEGORIES_PER_INTERVAL_PATH}
+          unknownPeriod={unknownPeriod(params)}
+        />
+        <PeriodPendingRegion>
+          <StreamedSection
+            name={CATEGORIES_PER_INTERVAL}
+            transactions={periodTransactions(reading)}
+            frame="card"
+          >
+            <CategoriesTable table={table} />
+          </StreamedSection>
+        </PeriodPendingRegion>
+      </section>
+    </PeriodPendingProvider>
   );
 }

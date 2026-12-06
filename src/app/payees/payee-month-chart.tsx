@@ -13,7 +13,7 @@ import { payeeMonthBars, type PayeeMonthBar } from './month-bars';
  * A Payee's net by month over its Payee total's window (docs/design-system.md, "Charts"): one
  * bar per month in neutral ink over a `rule-strong` zero line, money out up and a month with a
  * positive net below; a partial month (the first, cut short, or the running one "to date") is
- * hatched, as a partial Interval on an Analytics Card. Hovering, focusing or tapping a bar shows
+ * hatched, as a partial Interval. Hovering, focusing or tapping a bar shows
  * its month and amount on a plate; each bar opens the month's Transactions of the Payee (on a
  * touch screen, the first tap shows the plate and the second opens it).
  */
@@ -111,8 +111,8 @@ function MonthLabels({ months }: { months: readonly PayeeTotalMonth[] }) {
 }
 
 /**
- * A partial month's fill: the same neutral ink, hatched, inside an outline of it (the ramp's
- * `bg-hatch` is Analytics' own, and the Payees page stays out of the ramp).
+ * A partial month's fill: the same neutral ink, hatched, inside an outline of it (the Payees page
+ * stays out of the ramp).
  */
 const PARTIAL_STYLE = {
   backgroundImage:

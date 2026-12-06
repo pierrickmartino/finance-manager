@@ -1,7 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { useId } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
+import { useScrollFade } from '@/components/scroll-fade';
+import { useRovingLinks } from '@/components/use-roving-links';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import {
   compactValue,
@@ -36,6 +39,11 @@ import {
 interface Text {
   /** Every digit, for names and tooltips. */
   full: (value: number) => string;
+  /**
+   * Whole francs, for the totals and averages the table shows, as every other figure on Analytics
+   * is: the cents stay in their tooltip and accessible name.
+   */
+  whole: (value: number) => string;
   /** Whole francs, in thousands from 1000, for the narrow cells. */
   compact: (value: number) => string;
 }
@@ -45,6 +53,7 @@ function useText(isSigned: boolean): Text {
   const fmt = useFormatter();
   return {
     full: (value) => fmt.amount(value, { currency: BASE_CURRENCY }),
+    whole: (value) => fmt.amount(value, { currency: BASE_CURRENCY, isWhole: true }),
     compact: (value) => compactValue(value, 'sum', isSigned),
   };
 }
@@ -114,7 +123,8 @@ function ColumnHeads({
             key={column.fullLabel}
             scope="col"
             title={column.fullLabel}
-            className={`px-1 text-center font-normal text-muted ${sticky}`}
+            // "Dec ’25*" stays one line: a wrapped head would stand taller than its cells' row.
+            className={`px-1 text-center font-normal whitespace-nowrap text-muted ${sticky}`}
           >
             {column.isPartial ? `${column.label}*` : column.label}
           </th>
@@ -174,8 +184,14 @@ function RowTotal({ row, text, className }: { row: HeatmapRow; text: Text; class
       {row.total === null ? (
         <span className="text-muted">—</span>
       ) : (
-        <Link href={row.totalHref} className="hover:underline">
-          {text.full(row.total)}
+        <Link
+          href={row.totalHref}
+          aria-label={`${row.label}, Total: ${text.full(row.total)}`}
+          title={text.full(row.total)}
+          // Rows stand close: on a touch screen it grows to clear 24px without reaching the next.
+          className="hover:underline pointer-coarse:inline-block pointer-coarse:py-2"
+        >
+          {text.whole(row.total)}
         </Link>
       )}
     </td>
@@ -203,9 +219,10 @@ function RowAverage({
         <Link
           href={row.averageHref}
           aria-label={`${row.label}, average per complete Interval: ${text.full(row.average)}`}
-          className="hover:underline"
+          title={text.full(row.average)}
+          className="hover:underline pointer-coarse:inline-block pointer-coarse:py-2"
         >
-          {text.full(row.average)}
+          {text.whole(row.average)}
         </Link>
       )}
     </td>
@@ -232,9 +249,23 @@ const partialNote = (columns: HeatmapColumn[]) =>
 /** Rows ranked by their total, largest first, every cell shaded against the largest. */
 export function RankedHeatmapGrid({ map }: { map: Heatmap }) {
   const text = useText(map.isSigned);
+  // Cut at the Card's edge on a narrow screen: the hidden side fades, so it reads as scrolling.
+  const [fadeRef, fadeStyle] = useScrollFade<HTMLElement>();
+  // One Tab stop for the whole table, its cells walked with the arrow keys.
+  const [rovingRef, roving] = useRovingLinks(map);
+  const hintId = useId();
   return (
-    <figure className="min-h-0 overflow-x-auto">
-      <table aria-label="Heatmap" className="w-full border-separate border-spacing-1 text-xs">
+    <figure ref={fadeRef} style={fadeStyle} className="min-h-0 overflow-x-auto">
+      <p id={hintId} className="sr-only">
+        Use the arrow keys to move between figures.
+      </p>
+      <table
+        ref={rovingRef}
+        {...roving}
+        aria-label="Heatmap"
+        aria-describedby={hintId}
+        className="w-full border-separate border-spacing-1 text-xs"
+      >
         <ColumnHeads columns={map.columns} hasTotal={map.hasTotal} />
         <tbody>
           {map.rows.map((row) => (

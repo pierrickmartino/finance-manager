@@ -7,8 +7,11 @@ import { toDonutSlices, type ChartSource, type DonutOptions, type DonutSlice } f
  * it apart, last of all in the warning colour. Sized by magnitude, labelled with the signed value.
  */
 
-/** How many tones the ring draws from the ramp: one per named part (seven plus "Other", see MAX_SERIES). */
-export const RING_TONES = 7;
+/**
+ * How many parts the ring names, one flat step of the ramp each (ADR-0036): the ramp has five, so
+ * no two named parts share a step or a translucent repeat of one; the rest fold into "Other".
+ */
+export const RING_TONES = 5;
 
 export interface RingSlice {
   label: string;
@@ -66,7 +69,7 @@ export function shareParts(data: ChartSource, options: DonutOptions = {}): RingP
 }
 
 export function ringSlices(data: ChartSource, options: DonutOptions = {}): RingSlice[] {
-  const ordered = shareParts(data, options);
+  const ordered = shareParts(data, { namedParts: RING_TONES, ...options });
   const wholeSign = Math.sign(data.total ?? ordered.reduce((sum, part) => sum + part.value, 0));
   const starts = ordered.map((_, i) =>
     ordered.slice(0, i).reduce((angle, part) => angle + part.share * TURN, 0),

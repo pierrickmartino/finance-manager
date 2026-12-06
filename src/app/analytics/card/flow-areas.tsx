@@ -225,7 +225,7 @@ function PointTooltip({ point, index, scale, money, isTappable }: PointTooltipPr
         {pointFigures(point, money).map((figure) => (
           <div key={figure.label} className="contents">
             <dt className="text-muted">{figure.label}</dt>
-            <dd className="text-right text-ink tabular-nums">
+            <dd className="text-right whitespace-nowrap text-ink tabular-nums">
               {figure.href ? (
                 <Link
                   href={figure.href}
@@ -245,14 +245,19 @@ function PointTooltip({ point, index, scale, money, isTappable }: PointTooltipPr
   );
 }
 
-/** A swatch per series, naming each area. */
-export function FlowSwatches({ className = '' }: { className?: string }) {
+/**
+ * A swatch per series, naming each area; given the last point, each with where its line ends,
+ * the stretch's total ("Income CHF 94'370"), so the totals read without hovering.
+ */
+export function FlowSwatches({ className = '', last }: { className?: string; last?: FlowPoint }) {
+  const money = useMoney();
   return (
     <span className={`flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted ${className}`}>
       {SERIES_ORDER.map((series) => (
         <span key={series} className="flex items-center gap-1.5">
           <span className={`h-2 w-2 rounded-sm ${SERIES[series].swatch}`} aria-hidden />
-          {SERIES[series].label}
+          <span>{SERIES[series].label}</span>
+          {last && <span className="text-ink tabular-nums">{money(last[series])}</span>}
         </span>
       ))}
     </span>

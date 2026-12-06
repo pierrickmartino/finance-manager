@@ -24,7 +24,7 @@ describe('spendingInsight', () => {
       detail: [
         'Mar came in ',
         '60% below',
-        ' your monthly average, and you kept 49% of everything that came in.',
+        ' your monthly average. Over these 3 months you kept 49% of what came in.',
       ],
     });
   });

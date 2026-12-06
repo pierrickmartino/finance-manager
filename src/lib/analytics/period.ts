@@ -1,3 +1,4 @@
+import { isPlainKeyPress, type ListStepKeyEvent } from '@/lib/list-step-keys';
 import { addDays, dateParts, isoDate, monthIndex, monthsEarlier, monthStart } from '@/lib/dates';
 import { MONTH_NAMES } from '@/lib/format';
 import type { DateSpan } from '@/server/services/reporting/periods';
@@ -258,6 +259,16 @@ export function periodFromParams(params: PeriodParams): PresetPeriod {
   return isPeriodPreset(slug) ? presetPeriod(slug) : DEFAULT_PERIOD;
 }
 
+/**
+ * The `period` the URL gave that names no preset, which the page fell back from to Last 12
+ * months, so it can say so; null when it names one, or gives none (a bare visit, an empty value).
+ * A former Period view's (`month`, `quarter`, `year`) never reaches the page: it is redirected.
+ */
+export function unknownPeriod(params: PeriodParams): string | null {
+  const slug = first(params.period);
+  return slug && !isPeriodPreset(slug) ? slug : null;
+}
+
 /** The nearest preset of each former Period view (`?period=month`), which the page redirects to. */
 const LEGACY_PRESETS: ReadonlyMap<string | undefined, PeriodPreset> = new Map([
   ['month', 'rolling-12-months'],
@@ -296,14 +307,14 @@ export function legacyPeriod({ period, span, from }: LegacyPeriodParams): Period
  * ADR-0018), in the page's order, each by the search parameter its pin travels in. The Key
  * figures, the spending insight, the most recent Transactions and the Account balances have none.
  * Categories per interval moved to a page of its own, read over that page's Period, so a former
- * `categories-per-interval` pin is dropped like any unknown parameter.
+ * `categories-per-interval` pin is dropped like any unknown parameter. So are a former
+ * `income-and-expense-per-interval` or `net-cash-flow` pin: those Cards were folded into Profit
+ * per interval (ADR-0030).
  */
 export const PINNABLE_SECTIONS = [
   'income-vs-expense',
   'spending-by-category',
   'profit-and-loss',
-  'income-and-expense-per-interval',
-  'net-cash-flow',
   'profit-per-interval',
 ] as const;
 
@@ -435,4 +446,20 @@ export function dayInWords(iso: string, withYear = false): string {
 export function periodDates({ from, to }: DateSpan): string {
   if (from === to) return dayInWords(to, true);
   return `${dayInWords(from, from.slice(0, 4) !== to.slice(0, 4))} – ${dayInWords(to, true)}`;
+}
+
+/**
+ * The quick preset a key picks (ADR-0035): 1 to 5 for 30D, 90D, YTD, 12M and All, in the order
+ * the Period control shows them; null for any other key, with a modifier held, or while typing
+ * in a field (`isPlainKeyPress`), so a browser shortcut or a typed digit is never taken.
+ */
+export function quickPresetForKey(event: ListStepKeyEvent): PeriodPreset | null {
+  if (!isPlainKeyPress(event) || !/^[1-9]$/.test(event.key)) return null;
+  return QUICK_PERIOD_PRESETS[Number(event.key) - 1] ?? null;
+}
+
+/** The key that picks a quick preset, for its hint ("2" for Last 90 days); null for the others. */
+export function shortcutForPreset(preset: PeriodPreset): string | null {
+  const index = (QUICK_PERIOD_PRESETS as readonly PeriodPreset[]).indexOf(preset);
+  return index < 0 ? null : String(index + 1);
 }

@@ -1,5 +1,7 @@
 import { accountsHref } from '@/lib/accounts/links';
 import { analyticsDrillUrl } from '@/lib/analytics/links';
+import { periodDates } from '@/lib/analytics/period';
+import { daysBetween } from '@/lib/dates';
 import type { ServiceContext } from '../context';
 import { addDays } from '../fx/dates';
 import { runReportQuery, type ReportTable } from '../reporting';
@@ -7,14 +9,24 @@ import { periodKey, periodOf, type DateSpan } from '../reporting/periods';
 import { reportQueryInput, type ReportQueryInput } from '../reporting/query';
 import { byGroupType } from './by-group-type';
 import { comparisonLabel, comparisonPeriod } from './comparison-period';
+import type { DataStart } from './data-start';
 import type { AnalyticsReading } from './reading';
 
 /**
  * A figure's change line (spec #225, #204): Net cash flow and the Profit and loss rows over the
  * Period against the same figure over its Comparison period (GLOSSARY), Net worth against its
  * value at the end of the previous interval. There is no change when the Account data doesn't reach back to what it is
- * compared with: the Comparison period's start, or for Net worth the previous interval's end.
+ * compared with: the Comparison period's start, or for Net worth the previous interval's end. A
+ * flow's change also needs Transactions over nearly all of the Comparison period
+ * (`MIN_FLOWS_COVERAGE`, ADR-0032): an Account opened with a balance long before its first
+ * Transaction holds no flows for those days, so comparing with them would read as growth.
  */
+
+/**
+ * The share of the Comparison period the Transactions must cover for a flow to be compared with
+ * it: nine tenths, so a few days' gap at its start (an Account's first statement) still compares.
+ */
+export const MIN_FLOWS_COVERAGE = 0.9;
 
 export type ChangeDirection = 'up' | 'down' | 'flat';
 
@@ -65,6 +77,8 @@ export interface Comparison {
   period: DateSpan;
   /** The first day any Account holds data; null when none does. */
   dataStart: string | null;
+  /** The first Transaction's booking date: where flows start; null when there is none. */
+  flowsStart: string | null;
   /**
    * Every flow of the Comparison period, a row per Category group type (`byGroupType`): all of
    * them for Net cash flow, each one for the Profit and loss's rows.
@@ -110,7 +124,7 @@ function changeOf(
 }
 
 /** What any change against the Comparison period is read over. */
-export type ComparisonWindow = Pick<Comparison, 'reading' | 'period' | 'dataStart'>;
+export type ComparisonWindow = Pick<Comparison, 'reading' | 'period' | 'dataStart' | 'flowsStart'>;
 
 /** Which flows a both-stretches query reads: a Category group type filter, Capital or not. */
 export type BothStretchesFlows = Pick<ReportQueryInput, 'filters' | 'includeCapital'>;
@@ -140,34 +154,64 @@ export function bothStretchesQuery(
 
 /**
  * Starts reading what the Key figures' and the Profit and loss's changes compare with, over a
- * reading, given the first day any Account holds data (`DataStart.accountData`).
+ * reading, given where the data starts: any Account's (`DataStart.accountData`) and the flows'
+ * (`DataStart.firstTransaction`).
  */
 export async function loadComparison(
   ctx: ServiceContext,
   reading: AnalyticsReading,
-  dataStart: string | null,
+  dataStart: DataStart,
 ): Promise<Comparison> {
   const period = comparisonPeriod(reading.period, { from: reading.from, to: reading.to });
   const earlier = await runReportQuery(
     ctx,
     byGroupType({ kind: 'fixed', from: period.from, to: period.to }),
   );
-  return { reading, period, dataStart, earlier };
+  return {
+    reading,
+    period,
+    dataStart: dataStart.accountData,
+    flowsStart: dataStart.firstTransaction,
+    earlier,
+  };
 }
 
 const reachesBack = ({ dataStart }: Pick<Comparison, 'dataStart'>, date: string) =>
   dataStart !== null && dataStart <= date;
 
+/** Whether the Transactions cover enough of the Comparison period to compare flows with it. */
+function flowsCover({ period, flowsStart }: Pick<Comparison, 'period' | 'flowsStart'>): boolean {
+  if (flowsStart === null || flowsStart > period.to) return false;
+  if (flowsStart <= period.from) return true;
+  const covered = daysBetween(flowsStart, period.to) + 1;
+  return covered / (daysBetween(period.from, period.to) + 1) >= MIN_FLOWS_COVERAGE;
+}
+
 /**
- * A figure's change against its value over the Comparison period, opening `href` (the Transactions
- * of both stretches); null when the Account data doesn't reach back to the Comparison period.
+ * Why the flows have no change, where the reader should be told (the Net cash flow Key figure,
+ * the Profit and loss): the Transactions start too late into the Comparison period, or after it
+ * (All time, which has nothing before it). Null when they compare, or there are no Transactions.
+ */
+export function flowsComparisonNote(comparison: ComparisonWindow): string | null {
+  const { flowsStart } = comparison;
+  if (flowsStart === null || flowsCover(comparison)) return null;
+  return `Not compared: Transactions start ${periodDates({ from: flowsStart, to: flowsStart })}`;
+}
+
+/**
+ * A flow's change against its value over the Comparison period, opening `href` (the Transactions
+ * of both stretches); null when the Transactions cover too little of it (`flowsComparisonNote`
+ * says so). Only the Transactions decide: flows are theirs, and an Account opened a few days into
+ * the Comparison period with its first statement still compares, as ADR-0032 allows. Net worth,
+ * which compares balances, keeps the Account data's rule (`netWorthChange`).
  */
 export function periodChange(
-  { reading, period, dataStart }: ComparisonWindow,
+  window: ComparisonWindow,
   values: readonly [value: number, earlier: number],
   options: { goodDirection: GoodDirection; percentBase?: PercentBase; href: string },
 ): KeyFigureChange | null {
-  if (!reachesBack({ dataStart }, period.from)) return null;
+  const { reading, period } = window;
+  if (!flowsCover(window)) return null;
   return changeOf(values, { ...options, period, today: reading.to });
 }
 

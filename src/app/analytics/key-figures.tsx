@@ -61,18 +61,35 @@ function FigureCell({ figure, fmt }: FigureCellProps) {
         <>
           <Link
             href={figure.href}
-            className={`${KEY_FIGURE_AMOUNT_CLASS} mt-2 hover:underline ${figure.value < 0 ? 'text-negative' : ''}`}
+            className={`${KEY_FIGURE_AMOUNT_CLASS} touch-target mt-2 hover:underline ${figure.value < 0 ? 'text-negative' : ''}`}
           >
             {fmt.amount(figure.value, { currency: BASE_CURRENCY, isWhole: true })}
           </Link>
-          {figure.change && <ChangeLine change={figure.change} fmt={fmt} isLabelHidden />}
+          {/* Net worth's caption says "Today", so its line names the day it is compared with. */}
+          {figure.change && (
+            <ChangeLine change={figure.change} fmt={fmt} isLabelHidden={figure.id !== 'netWorth'} />
+          )}
+          {/* Where its change line would stand: why there is none (ADR-0032). */}
+          {!figure.change && figure.changeNote && (
+            <p className="text-sm text-muted">{figure.changeNote}</p>
+          )}
           {figure.change && figure.id === 'netWorth' && (
             // Net worth moves with FX rates even when no money moves (GLOSSARY: Net worth).
             <p className="text-sm text-muted">Includes currency moves.</p>
           )}
         </>
       )}
-      {!figure.isEmpty && <FigureSparklineMark points={figure.sparkline} />}
+      {!figure.isEmpty && (
+        <FigureSparklineMark
+          points={figure.sparkline}
+          // Net worth's points are balances at moments: from the Period's start to today.
+          ends={
+            figure.id === 'netWorth' && figure.sparkline[0]
+              ? [figure.sparkline[0].label, 'Today']
+              : undefined
+          }
+        />
+      )}
       {figure.unconverted.count > 0 && <UnconvertedNote {...figure.unconverted} />}
     </div>
   );

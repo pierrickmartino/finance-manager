@@ -14,18 +14,14 @@ import { categoriesPerInterval, type CategoriesPerIntervalTable } from './catego
 import { loadDataStart, type DataStart } from './data-start';
 import type {
   AccountBalancesCard,
-  IncomeAndExpensePerIntervalCard,
   IncomeVsExpenseCard,
-  NetCashFlowCard,
   ProfitPerIntervalCard,
   SpendingByCategoryCard,
 } from '@/lib/analytics/cards';
 import type { SharedSections } from './figures';
 import { profitPerInterval } from './profit-per-interval';
-import { incomeAndExpensePerInterval } from './income-and-expense-per-interval';
 import { incomeVsExpense } from './income-vs-expense';
 import { loadComparison, type Comparison } from './key-figure-change';
-import { netCashFlow } from './net-cash-flow';
 import { keyFigures, type AnalyticsKeyFigures } from './key-figures';
 import { netWorthTrend } from './net-worth';
 import { profitAndLoss, type AnalyticsProfitAndLoss } from './profit-and-loss';
@@ -71,8 +67,6 @@ export interface AnalyticsSections {
   spendingInsights: Promise<SpendingInsights>;
   recentTransactions: Promise<RecentTransactions>;
   incomeVsExpense: Promise<Pinnable<IncomeVsExpenseCard>>;
-  incomeAndExpensePerInterval: Promise<Pinnable<IncomeAndExpensePerIntervalCard>>;
-  netCashFlow: Promise<Pinnable<NetCashFlowCard>>;
   accountBalances: Promise<AccountBalancesCard>;
   spendingByCategory: Promise<Pinnable<SpendingByCategoryCard>>;
   profitAndLoss: Promise<Pinnable<AnalyticsProfitAndLoss>>;
@@ -123,12 +117,7 @@ async function pinnable<Result>(
 /** The pinnable sections' promises. */
 type PinnableSections = Pick<
   AnalyticsSections,
-  | 'incomeVsExpense'
-  | 'incomeAndExpensePerInterval'
-  | 'netCashFlow'
-  | 'spendingByCategory'
-  | 'profitAndLoss'
-  | 'profitPerInterval'
+  'incomeVsExpense' | 'spendingByCategory' | 'profitAndLoss' | 'profitPerInterval'
 >;
 
 /** What the pinnable sections share with the Key figures while they follow the page. */
@@ -150,11 +139,6 @@ function loadPinnableSections(
     incomeVsExpense: pinnable(readingFor('income-vs-expense'), ({ reading }) =>
       incomeVsExpense(ctx, reading),
     ),
-    incomeAndExpensePerInterval: pinnable(
-      readingFor('income-and-expense-per-interval'),
-      ({ reading }) => incomeAndExpensePerInterval(ctx, reading),
-    ),
-    netCashFlow: pinnable(readingFor('net-cash-flow'), ({ reading }) => netCashFlow(ctx, reading)),
     spendingByCategory: pinnable(readingFor('spending-by-category'), ({ reading }) =>
       spendingByCategory(ctx, reading),
     ),
@@ -162,7 +146,7 @@ function loadPinnableSections(
       profitAndLoss(
         ctx,
         reading,
-        isPinned ? loadComparison(ctx, reading, dataStart.accountData) : shared.comparison,
+        isPinned ? loadComparison(ctx, reading, dataStart) : shared.comparison,
       ),
     ),
     profitPerInterval: pinnable(readingFor('profit-per-interval'), ({ reading }) =>
@@ -204,7 +188,7 @@ export async function loadAnalytics(
     balances,
     trend: netWorthTrend(ctx, reading),
   };
-  const comparison = loadComparison(ctx, reading, dataStart.accountData);
+  const comparison = loadComparison(ctx, reading, dataStart);
   const readingFor = sectionReadings(reading, dataStart.firstTransaction);
   return {
     today,
@@ -263,10 +247,8 @@ export {
   CATEGORIES_PER_INTERVAL,
   type CategoriesPerIntervalTable,
 } from './categories-per-interval';
-export { INCOME_AND_EXPENSE_PER_INTERVAL } from './income-and-expense-per-interval';
 export { INCOME_VS_EXPENSE } from './income-vs-expense';
 export { KEY_FIGURES } from './key-figures';
-export { NET_CASH_FLOW } from './net-cash-flow';
 export { PROFIT_AND_LOSS } from './profit-and-loss';
 export { PROFIT_PER_INTERVAL } from './profit-per-interval';
 export { SPENDING_BY_CATEGORY } from './spending-by-category';

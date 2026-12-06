@@ -138,7 +138,7 @@ async function opensEachLink(
 }
 
 describe('Spending by Category', () => {
-  it('is a ring of the Expense Categories over the whole Period, the 7 largest named and the rest in Other', async () => {
+  it('is a ring of the Expense Categories over the whole Period, the 5 largest named and the rest in Other', async () => {
     fixToday('2025-03-20');
     await dataset();
 
@@ -146,17 +146,15 @@ describe('Spending by Category', () => {
 
     expect(card.name).toBe('Spending by Category');
     expect(card.isEmpty).toBe(false);
-    // All spending: -5'650.00. Books (-300.00 net of its refund), Gifts and Hobbies fold into
-    // Other, drawn last.
+    // All spending: -5'650.00. Dining, Phone, Books (-300.00 net of its refund), Gifts and Hobbies
+    // fold into Other, drawn last: five named parts, one step of the ramp each (ADR-0036).
     expect(parts(card)).toEqual([
       { label: 'Living › Rent', value: -100_000, share: 100_000 / 565_000 },
       { label: 'Living › Groceries', value: -90_000, share: 90_000 / 565_000 },
       { label: 'Living › Travel', value: -80_000, share: 80_000 / 565_000 },
       { label: 'Living › Health', value: -70_000, share: 70_000 / 565_000 },
       { label: 'Living › Insurance', value: -60_000, share: 60_000 / 565_000 },
-      { label: 'Living › Dining', value: -50_000, share: 50_000 / 565_000 },
-      { label: 'Living › Phone', value: -40_000, share: 40_000 / 565_000 },
-      { label: 'Other', value: -75_000, share: 75_000 / 565_000 },
+      { label: 'Other', value: -165_000, share: 165_000 / 565_000 },
     ]);
     expect(card.total.value).toBe(-565_000);
   });
@@ -167,9 +165,10 @@ describe('Spending by Category', () => {
 
     const card = await loadSection(t.ctx, MONTHLY, 'spendingByCategory');
 
-    // The total, the seven named Categories and Other (Books, Gifts and Hobbies: -750.00).
+    // The total, the five named Categories and Other (Dining, Phone, Books, Gifts and Hobbies:
+    // -1'650.00).
     expect(await opensEachLink(card, {})).toEqual([
-      -565_000, -100_000, -90_000, -80_000, -70_000, -60_000, -50_000, -40_000, -75_000,
+      -565_000, -100_000, -90_000, -80_000, -70_000, -60_000, -165_000,
     ]);
   });
 
@@ -254,26 +253,26 @@ describe('Spending by Category', () => {
       expect(await opensEachLink(card, {})).toEqual([-220_000, -100_000, -90_000, -30_000]);
     });
 
-    it('keeps it out of Other, last, in one of the 8 places, however small', async () => {
+    it('keeps it out of Other, last, after the five named Categories, however small', async () => {
       fixToday('2025-03-20');
       const { ubs } = await dataset();
       await seedUnclassified(ubs, [['2025-02-05', -10_000]]);
 
       const card = await loadSection(t.ctx, MONTHLY, 'spendingByCategory');
 
-      // Six Categories, then Other (Phone, Books, Gifts, Hobbies: -1'150.00), then Unclassified.
+      // Five Categories, then Other (Dining, Phone, Books, Gifts, Hobbies: -1'650.00), then
+      // Unclassified.
       expect(parts(card)).toEqual([
         { label: 'Living › Rent', value: -100_000, share: 100_000 / 575_000 },
         { label: 'Living › Groceries', value: -90_000, share: 90_000 / 575_000 },
         { label: 'Living › Travel', value: -80_000, share: 80_000 / 575_000 },
         { label: 'Living › Health', value: -70_000, share: 70_000 / 575_000 },
         { label: 'Living › Insurance', value: -60_000, share: 60_000 / 575_000 },
-        { label: 'Living › Dining', value: -50_000, share: 50_000 / 575_000 },
-        { label: 'Other', value: -115_000, share: 115_000 / 575_000 },
+        { label: 'Other', value: -165_000, share: 165_000 / 575_000 },
         { label: 'Unclassified', value: -10_000, share: 10_000 / 575_000 },
       ]);
       expect(await opensEachLink(card, {})).toEqual([
-        -575_000, -100_000, -90_000, -80_000, -70_000, -60_000, -50_000, -115_000, -10_000,
+        -575_000, -100_000, -90_000, -80_000, -70_000, -60_000, -165_000, -10_000,
       ]);
     });
 

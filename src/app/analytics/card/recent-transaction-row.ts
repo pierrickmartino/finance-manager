@@ -2,7 +2,12 @@ import { daysBetween } from '@/lib/dates';
 import { directionOf, type Direction } from '@/lib/reporting/recent-transactions';
 import { logoUrl } from '@/lib/website';
 import type { RecentTransaction } from '@/server/services/analytics';
-import { categoryText, transactionName } from '@/app/transactions/transaction-display';
+import {
+  categoryText,
+  classificationKind,
+  transactionName,
+  type ClassificationKind,
+} from '@/app/transactions/transaction-display';
 
 /** A Transaction as Recent transactions lists it. */
 export interface RecentTransactionRow {
@@ -11,6 +16,8 @@ export interface RecentTransactionRow {
   /** Its Payee's logo, from the Payee's website; null with none (its monogram shows). */
   logoUrl: string | null;
   category: string;
+  /** What its Category's words are: a Transfer and Unclassified stand out, as in the list. */
+  kind: ClassificationKind;
   bookingDate: string;
   /** Calendar days since the booking date, from the Swiss date: 0 is today. */
   daysAgo: number;
@@ -34,6 +41,7 @@ export function recentTransactionRow(
     name: transactionName(transaction),
     logoUrl: logoUrl(transaction.payeeWebsite),
     category: categoryText(transaction),
+    kind: classificationKind(transaction),
     bookingDate: transaction.bookingDate,
     daysAgo: daysBetween(transaction.bookingDate, today),
     amountMinor: transaction.amountMinor,

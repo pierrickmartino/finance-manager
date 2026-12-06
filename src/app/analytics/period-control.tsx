@@ -1,15 +1,20 @@
 'use client';
 
+import Link from 'next/link';
 import { PeriodSegments } from '@/components/period-segments';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
 import {
   cardPeriodsToParams,
+  DEFAULT_PERIOD,
+  NO_PINS,
   periodPageHref,
+  presetLabel,
   presetPeriod,
   type CardPeriods,
   type PeriodPreset,
 } from '@/lib/analytics/period';
 import { HiddenFields } from './hidden-fields';
+import { usePeriodPending } from './period-pending';
 import { PERIOD_HEADER_CLASS } from './page-grid';
 
 interface PeriodControlProps {
@@ -25,6 +30,11 @@ interface PeriodControlProps {
   cardPeriods: CardPeriods;
   /** The page it reads over its Period: Analytics by default, or Categories per interval. */
   action?: string;
+  /**
+   * The URL's `period` that names no preset, which the page fell back from (`unknownPeriod`): the
+   * header says so, so a mistyped or outdated link is not read as the Period it meant.
+   */
+  unknownPeriod?: string | null;
 }
 
 /**
@@ -44,9 +54,11 @@ export function PeriodControl({
   today,
   cardPeriods,
   action = '/analytics',
+  unknownPeriod = null,
 }: PeriodControlProps) {
-  const href = (value: PeriodPreset) =>
-    periodPageHref(action, { period: presetPeriod(value), cardPeriods });
+  const pending = usePeriodPending();
+  const href = (value: PeriodPreset, pins: CardPeriods = cardPeriods) =>
+    periodPageHref(action, { period: presetPeriod(value), cardPeriods: pins });
 
   return (
     <header data-testid="period-control" className={PERIOD_HEADER_CLASS}>
@@ -55,23 +67,48 @@ export function PeriodControl({
         <p className="text-xs text-muted tabular-nums" aria-live="polite">
           {dates}
         </p>
-        <PinnedCount cardPeriods={cardPeriods} />
+        <PinnedCount cardPeriods={cardPeriods} unpinnedHref={href(preset, NO_PINS)} />
+        {unknownPeriod && (
+          <p role="status" className="max-w-full truncate text-xs text-warning">
+            Unknown Period “{unknownPeriod}”: showing {presetLabel(DEFAULT_PERIOD.preset, today)}.
+          </p>
+        )}
       </div>
-      <PeriodSegments action={action} label="Period" preset={preset} today={today} href={href}>
+      <PeriodSegments
+        action={action}
+        label="Period"
+        preset={preset}
+        today={today}
+        href={href}
+        onNavigate={pending?.go}
+        pendingPreset={pending?.pendingPreset}
+      >
         <HiddenFields params={cardPeriodsToParams(cardPeriods)} />
       </PeriodSegments>
     </header>
   );
 }
 
-/** How many Cards keep their own Period (GLOSSARY: Card Period) when this one changes, if any. */
-function PinnedCount({ cardPeriods }: { cardPeriods: CardPeriods }) {
+/**
+ * How many Cards keep their own Period (GLOSSARY: Card Period) when this one changes, if any,
+ * and a way to set every one back to the page's at once (`unpinnedHref`: this page, no pins).
+ */
+function PinnedCount({
+  cardPeriods,
+  unpinnedHref,
+}: {
+  cardPeriods: CardPeriods;
+  unpinnedHref: string;
+}) {
   const count = Object.keys(cardPeriods).length;
   if (count === 0) return null;
   return (
     <p className="text-xs text-muted" data-testid="pinned-count">
       {count === 1 ? '1 Card keeps its' : `${count} Cards keep their`} own Period when this one
-      changes.
+      changes.{' '}
+      <Link href={unpinnedHref} scroll={false} className="touch-target text-ink-soft underline">
+        Unpin {count === 1 ? 'it' : 'all'}
+      </Link>
     </p>
   );
 }

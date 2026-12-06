@@ -39,7 +39,9 @@ function SpendingChart({ months, period, money }: SpendingChartProps) {
   const chart = spendingBars(months);
   if (!chart) return null;
   const { bars, average, averageShare } = chart;
-  const caption = `Spent per ${period}`;
+  // The months are the last complete ones whatever the page's Period, so the caption says which.
+  const count = bars.length;
+  const caption = `Spent per ${period}, last ${count} complete ${period}${count === 1 ? '' : 's'}`;
   const label = `${caption}: ${bars.map((bar) => `${bar.label} ${money(bar.expense)}`).join(', ')}. Average ${money(Math.round(average))}.`;
   return (
     <figure className="mt-5 flex flex-col">

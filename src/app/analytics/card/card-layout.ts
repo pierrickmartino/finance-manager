@@ -21,9 +21,3 @@ export const RING_LAYOUT_CLASS = 'flex flex-col items-center gap-6 @md:flex-row'
 
 /** A ring's list: the Card's width below the ring, the rest of the row beside it. */
 export const RING_LIST_CLASS = 'flex w-full flex-col @md:w-auto @md:flex-1';
-
-/**
- * The lead figure's size: a size down on a narrow Card (Analytics' thirds, small board cells),
- * full from `@md`.
- */
-export const CARD_LEAD_SIZE_CLASS = 'text-xl @md:text-3xl';
