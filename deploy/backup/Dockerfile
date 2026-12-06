@@ -23,4 +23,4 @@ COPY scripts/backup/server.ts ./server.ts
 USER node
 ENV PORT=8080
 EXPOSE 8080
-CMD ["node", "--experimental-strip-types", "--disable-warning=ExperimentalWarning", "server.ts"]
+CMD ["node", "server.ts"]

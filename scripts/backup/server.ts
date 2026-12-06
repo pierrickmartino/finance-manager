@@ -7,8 +7,8 @@
  * can carry a length and a SHA-256 and a failed dump becomes a 500 instead of a truncated
  * 200) and it is deleted once sent. The private key never exists on Railway.
  *
- * Node built-ins only, and erasable TypeScript only, so the container runs it with
- * `node --experimental-strip-types` and no install step. See docs/runbooks/backup-and-restore.md.
+ * Node built-ins only, and erasable TypeScript only, so the container runs it with plain
+ * `node server.ts` (Node 24 strips the types) and no install step. See docs/runbooks/backup-and-restore.md.
  */
 import { spawn } from 'node:child_process';
 import { createHash, timingSafeEqual } from 'node:crypto';
