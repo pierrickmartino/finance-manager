@@ -12,6 +12,7 @@ import {
 import { comparisonPeriod } from '@/server/services/analytics/comparison-period';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import { SectionCardPeriod } from './card-section';
+import { FIGURE_LINK_CLASS } from './card/figure-link';
 import { FigureSparklineMark } from './figure-sparkline-mark';
 import { ChangeLine, ChangePercent } from './key-figure-change';
 import { SectionCard, UnconvertedNote } from './section';
@@ -126,7 +127,7 @@ function StatementRow({ row, fmt, hasComparison }: StatementRowProps) {
         <Link
           href={row.href}
           aria-label={spokenAmount(row.label, amount)}
-          className={`hover:underline ${row.value < 0 ? 'text-negative' : ''}`}
+          className={`${FIGURE_LINK_CLASS} ${row.value < 0 ? 'text-negative' : ''}`}
         >
           {amount}
         </Link>
@@ -158,7 +159,7 @@ function StatementHeadline({ row, fmt }: StatementHeadlineProps) {
         <Link
           href={row.href}
           aria-label={spokenAmount(row.label, amount)}
-          className={`${STATEMENT_HEADLINE_CLASS} hover:underline ${row.value < 0 ? 'text-negative' : ''}`}
+          className={`${STATEMENT_HEADLINE_CLASS} ${FIGURE_LINK_CLASS} ${row.value < 0 ? 'text-negative' : ''}`}
         >
           {amount}
         </Link>
