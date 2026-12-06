@@ -1,13 +1,11 @@
-import { divideRounded } from './average';
 import type { ChartSource } from './chart-data';
 import { isRunningInterval } from './interval-label';
 import type { FlowSlots } from './flow-source';
 import { asExpense } from './line-flow';
 
 /**
- * A bars flow (GLOSSARY: Card; ADR-0022): a bars Card whose two columns are its income and
- * its expense, drawn as grouped bars, an Income bar and an Expense bar per Interval on one
- * shared scale. Amounts are minor units.
+ * Each Interval's income and expense, read from a source whose two columns are its income and
+ * its expense. Amounts are minor units.
  */
 
 /**
@@ -33,8 +31,7 @@ export interface IntervalPair {
 }
 
 /**
- * Each row's income and expense, read once: what the grouped bars draw, the sentence tells and
- * the card's flow sums.
+ * Each row's income and expense, read once.
  */
 export function intervalPairsOf(
   data: ChartSource,
@@ -50,16 +47,4 @@ export function intervalPairsOf(
     incomeHref: data.hrefs.cells[r]?.[incomeSlot] ?? data.hrefs.total,
     expenseHref: data.hrefs.cells[r]?.[expenseSlot] ?? data.hrefs.total,
   }));
-}
-
-/**
- * The average Profit (income minus expense) of the complete Intervals, rounded as the engine
- * rounds: what the grouped bars draw as their average line. A partial Interval is left out, as
- * it would drag the average down; with no complete Interval there is none (null).
- */
-export function averageProfitOf(intervals: readonly IntervalPair[]): number | null {
-  const complete = intervals.filter((pair) => !pair.isPartial);
-  if (complete.length === 0) return null;
-  const profit = complete.reduce((sum, pair) => sum + pair.income - pair.expense, 0);
-  return divideRounded(profit, complete.length);
 }

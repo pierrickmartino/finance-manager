@@ -1,5 +1,6 @@
 import type { ProfitPerIntervalCard } from '@/lib/analytics/cards';
 import { toHeatmap } from '@/lib/reporting/heatmap';
+import { intervalFacts } from '@/lib/reporting/interval-facts';
 import type { ServiceContext } from '../context';
 import { runReportQuery } from '../reporting';
 import type { AxisSelector } from '../reporting/cell-ref';
@@ -20,7 +21,8 @@ import type { AnalyticsReading } from './reading';
  * Signed CHF amounts, as booked: expense is negative and a refund nets within it. Figures go
  * by Category group type; Transfers (whole Transactions and Split-line sides) are left out and
  * Split lines count by their own Category (the reporting engine's base rows). Net cash flow is
- * every flow the report holds, as the Net cash flow section reads it.
+ * every flow the report holds. Under it, Profit across the complete intervals: the best, the
+ * weakest and their average (`intervalFacts`; ADR-0030).
  */
 
 export const PROFIT_PER_INTERVAL = 'Profit per interval';
@@ -69,10 +71,12 @@ export async function profitPerInterval(
       valueAt: (interval) => sumOf(types.map((type) => cell(type, interval))),
     }),
   );
+  const heatmap = toHeatmap(intervalRowsSource(reading, rows, report));
   return {
     id: 'profit-per-interval',
     name: PROFIT_PER_INTERVAL,
     ...statusOf(report),
-    heatmap: toHeatmap(intervalRowsSource(reading, rows, report)),
+    heatmap,
+    facts: intervalFacts(heatmap, 'profit'),
   };
 }

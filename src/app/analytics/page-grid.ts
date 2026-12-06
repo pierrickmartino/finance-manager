@@ -20,8 +20,8 @@ export const PARTS_CLASS = 'flex min-w-0 flex-col gap-10';
 /**
  * The body under the Key figures, from `lg` up: three equal columns. Profit and loss, the spine,
  * takes the first two, the quiet spending insight under it; the aside (Recent transactions) the
- * third, down two rows; the Cards' two groups stand under the spine, their Cards paired, so each
- * is one column wide. Below `lg`, one column in the DOM's order: the statement and the insight,
+ * third, down two rows; the Cards' two groups stand under the spine: Balances and categories
+ * paired, each Card one column wide, then Per interval's two Cards each the spine's width. Below `lg`, one column in the DOM's order: the statement and the insight,
  * the aside, then the groups. Generous between those parts, tighter within them.
  */
 export const BODY_CLASS = 'grid min-w-0 grid-cols-1 gap-x-5 gap-y-10 lg:grid-cols-3';

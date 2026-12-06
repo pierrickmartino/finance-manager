@@ -134,18 +134,19 @@ describe('Profit and loss', () => {
     ]);
   });
 
-  it('has Net cash flow equal to the Net cash flow section over the same Period', async () => {
+  it("has Net cash flow equal to Profit per interval's Net cash flow over the same Period", async () => {
     fixToday('2025-05-20');
     await dataset();
 
     for (const period of [SINCE_MID_FEBRUARY, presetPeriod('quarter-to-date')]) {
       const { rows } = await loadSection(t.ctx, period, 'profitAndLoss');
-      const section = await loadSection(t.ctx, period, 'netCashFlow');
+      const table = await loadSection(t.ctx, period, 'profitPerInterval');
+      const tableNet = table.heatmap.rows.find((row) => row.key === 'netCashFlow')?.total;
       const [profit, capital, unclassified, net] = (
         ['profit', 'capital', 'unclassified', 'netCashFlow'] as const
       ).map((id) => rowOf(rows, id)?.value ?? 0);
 
-      expect(net).toBe(section.periods.reduce((sum, period) => sum + period.value, 0));
+      expect(net).toBe(tableNet);
       expect(net).toBe(profit! + capital! + unclassified!);
     }
   });

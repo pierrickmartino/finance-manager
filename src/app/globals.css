@@ -187,15 +187,6 @@ html:has(dialog.drawer-enter[open]) {
   background-repeat: no-repeat;
 }
 
-/* The period a Card points out (the latest full month): hatched in the ramp. */
-@utility bg-hatch {
-  background: repeating-linear-gradient(
-    135deg,
-    var(--color-ramp-1) 0 3px,
-    var(--color-ramp-4) 3px 6px
-  );
-}
-
 /*
  * A floating layer's fill (FLOATING_CLASS: the Bulk edit dock, popovers, menu panels): `surface`
  * that lets the blurred page show through. Opaque under the fallback above. Containers, inputs,

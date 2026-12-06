@@ -1,5 +1,5 @@
 ---
-status: accepted (supersedes ADR-0009's "dots in and out for income vs. expense", and ADR-0020's "A bars flow keeps its dots"; amended: the Card's sentence is no longer shown, its bars on a value axis with the average Profit saying what it would)
+status: superseded by ADR-0030 (Analytics no longer has an Income and expense per interval Card, and nothing draws grouped bars; it had superseded ADR-0009's "dots in and out for income vs. expense", and ADR-0020's "A bars flow keeps its dots")
 ---
 
 # A bars flow is drawn as grouped bars, and Analytics gains one

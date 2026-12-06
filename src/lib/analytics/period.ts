@@ -296,14 +296,14 @@ export function legacyPeriod({ period, span, from }: LegacyPeriodParams): Period
  * ADR-0018), in the page's order, each by the search parameter its pin travels in. The Key
  * figures, the spending insight, the most recent Transactions and the Account balances have none.
  * Categories per interval moved to a page of its own, read over that page's Period, so a former
- * `categories-per-interval` pin is dropped like any unknown parameter.
+ * `categories-per-interval` pin is dropped like any unknown parameter. So are a former
+ * `income-and-expense-per-interval` or `net-cash-flow` pin: those Cards were folded into Profit
+ * per interval (ADR-0030).
  */
 export const PINNABLE_SECTIONS = [
   'income-vs-expense',
   'spending-by-category',
   'profit-and-loss',
-  'income-and-expense-per-interval',
-  'net-cash-flow',
   'profit-per-interval',
 ] as const;
 

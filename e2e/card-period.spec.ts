@@ -138,7 +138,7 @@ test('a hand-edited pin on a Card without a dropdown, or an invalid one, is igno
   await expect(region(page, 'Key figures').getByLabel(/^Period for /)).toHaveCount(0);
 });
 
-test('pinning Net cash flow and Profit per interval reads them by quarter while the page reads months, each keeping the other pin through a Drill-down and back', async ({
+test('pinning Income vs. expense and Profit per interval reads them over Since last year while the page reads months, each keeping the other pin through a Drill-down and back', async ({
   page,
 }) => {
   const suffix = Date.now();
@@ -147,7 +147,7 @@ test('pinning Net cash flow and Profit per interval reads them by quarter while 
   const name = 'Profit per interval';
   const bothPinned = {
     period: 'rolling-90-days',
-    'net-cash-flow': 'this-year-and-last-1',
+    'income-vs-expense': 'this-year-and-last-1',
     'profit-per-interval': 'this-year-and-last-1',
   };
 
@@ -155,16 +155,19 @@ test('pinning Net cash flow and Profit per interval reads them by quarter while 
   await page.goto('/analytics?period=rolling-90-days');
   expect((await columns(page, name)).length).toBeLessThanOrEqual(5);
 
-  await cardPeriod(page, 'Net cash flow').selectOption('this-year-and-last-1');
+  await cardPeriod(page, 'Income vs. expense').selectOption('this-year-and-last-1');
   await expect
     .poll(() => searchOf(page))
-    .toEqual({ period: 'rolling-90-days', 'net-cash-flow': 'this-year-and-last-1' });
-  await expect(cardPeriodMark(page, 'Net cash flow')).toHaveText(`Pinned to Since ${LAST_YEAR}`);
-  await expect(region(page, 'Net cash flow').getByText(/^Quarterly average$/)).toBeVisible();
+    .toEqual({ period: 'rolling-90-days', 'income-vs-expense': 'this-year-and-last-1' });
+  await expect(cardPeriodMark(page, 'Income vs. expense')).toHaveText(
+    `Pinned to Since ${LAST_YEAR}`,
+  );
   await cardPeriod(page, name).selectOption('this-year-and-last-1');
   await expect.poll(() => searchOf(page)).toEqual(bothPinned);
   await expect(cardPeriodMark(page, name)).toBeVisible();
   await expect.poll(async () => (await columns(page, name)).length).toBe(QUARTERS + 1);
+  // Its Profit under the table reads quarters too.
+  await expect(region(page, name).getByText(/^Quarterly average$/)).toBeVisible();
 
   // A figure opens its Transactions, and the way back keeps both pins.
   await region(page, name).getByRole('link').first().click();
@@ -181,19 +184,26 @@ test('pinning Net cash flow and Profit per interval reads them by quarter while 
   await expect.poll(async () => (await columns(page, name)).length).toBeLessThanOrEqual(5);
 });
 
-test('a former Categories per interval pin is ignored: Analytics reads as usual, keeping the other pins', async ({
+test('a former Categories per interval, Net cash flow or Income and expense per interval pin is ignored: Analytics reads as usual, keeping the other pins', async ({
   page,
 }) => {
   const suffix = Date.now();
   await seedSalary(suffix);
 
   await page.goto(
-    '/analytics?period=rolling-90-days&categories-per-interval=this-year-and-last-4&net-cash-flow=this-year-and-last-1',
+    '/analytics?period=rolling-90-days&categories-per-interval=this-year-and-last-4&net-cash-flow=all-time&income-and-expense-per-interval=all-time&profit-per-interval=this-year-and-last-1',
   );
 
-  await expect(cardPeriodMark(page, 'Net cash flow')).toHaveText(`Pinned to Since ${LAST_YEAR}`);
-  await expect(page.getByRole('region', { name: 'Categories per interval' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Categories per interval' })).toHaveCount(0);
+  await expect(cardPeriodMark(page, 'Profit per interval')).toHaveText(
+    `Pinned to Since ${LAST_YEAR}`,
+  );
+  for (const gone of [
+    'Categories per interval',
+    'Net cash flow',
+    'Income and expense per interval',
+  ]) {
+    await expect(page.getByRole('heading', { level: 3, name: gone, exact: true })).toHaveCount(0);
+  }
 });
 
 test("pinning Profit and loss compares it with its own Comparison period, the Key figures' changes unmoved, through a Drill-down and back, until Same as page", async ({

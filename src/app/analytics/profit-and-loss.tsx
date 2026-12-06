@@ -139,16 +139,16 @@ function StatementRow({ row, fmt, hasComparison }: StatementRowProps) {
 }
 
 interface StatementHeadlineProps {
-  /** The statement's foot: Net cash flow. */
+  /** The statement's subtotal: Profit. */
   row: ProfitAndLossRow;
   fmt: Formatter;
 }
 
 /**
- * What the statement comes to, set above it at display size: Net cash flow to date, opening its
+ * What the statement is about, set above it at display size: Profit to date, opening its
  * Transactions, then its change against the Comparison period, whose dates the statement's header
- * just below names. The double-ruled foot row still closes the ledger; this is the figure to read
- * first.
+ * just below names. Net cash flow already leads the page as a Key figure, so the statement leads
+ * with its own subject; its double-ruled foot row still closes the ledger on Net cash flow.
  */
 function StatementHeadline({ row, fmt }: StatementHeadlineProps) {
   const amount = fmt.amount(row.value, { currency: BASE_CURRENCY, isWhole: true });
@@ -177,7 +177,7 @@ interface ProfitAndLossSectionProps {
 
 /**
  * Analytics' Profit and loss, once it arrives (GLOSSARY: Profit and loss): the page's spine, its
- * Net cash flow at display size over the Period's statement, ruled as a ledger with no tile around
+ * Profit at display size over the Period's statement, ruled as a ledger with no tile around
  * it, a row per figure from Income down to Net cash flow, double-ruled at its foot, each with its
  * sparkline across the Period's intervals from `sm` up. Expense reads positive; each amount, marked
  * "to date" as the Period runs to today, opens the Transactions behind it. Beside it, when the
@@ -191,7 +191,7 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
   const hasComparison = rows.some((row) => row.change !== null);
   const dates = { from: reading.from, to: reading.to };
   const periodWords = periodDates(dates);
-  const foot = rows.find((row) => row.id === 'netCashFlow');
+  const headline = rows.find((row) => row.id === 'profit');
   const between = rows.some((row) => row.id === 'unclassified')
     ? 'Capital and Unclassified sit between Profit and Net cash flow: neither counts as Income or Expense, but both are money in or out.'
     : 'Capital sits between Profit and Net cash flow: it counts as neither Income nor Expense, but it is money in or out.';
@@ -208,7 +208,7 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
         />
       }
     >
-      {foot && <StatementHeadline row={foot} fmt={fmt} />}
+      {headline && <StatementHeadline row={headline} fmt={fmt} />}
       {/* Large amounts and changes don't wrap: on a phone the statement scrolls on its own, not the page. */}
       <div className="min-w-0 overflow-x-auto">
         <table className="w-full border-collapse text-sm">

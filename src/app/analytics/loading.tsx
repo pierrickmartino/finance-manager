@@ -3,9 +3,7 @@ import { PAGE_TITLE_CLASS, PLACEHOLDER_CLASS } from '@/components/surface';
 import { RECENT_TRANSACTIONS } from '@/lib/reporting/recent-transactions';
 import {
   ACCOUNT_BALANCES,
-  INCOME_AND_EXPENSE_PER_INTERVAL,
   INCOME_VS_EXPENSE,
-  NET_CASH_FLOW,
   PROFIT_AND_LOSS,
   PROFIT_PER_INTERVAL,
   SPENDING_BY_CATEGORY,
@@ -26,9 +24,6 @@ import {
   SPINE_CLASS,
 } from './page-grid';
 import { SectionPlaceholder } from './section';
-
-/** The Per interval group's Cards after Income vs. expense, which has a placeholder of its own. */
-const PER_INTERVAL_CARDS = [INCOME_AND_EXPENSE_PER_INTERVAL, NET_CASH_FLOW, PROFIT_PER_INTERVAL];
 
 /**
  * Shown the moment Analytics is opened, until its shell renders: the page's own grid
@@ -61,11 +56,9 @@ export default function Loading(): ReactElement {
               <SectionPlaceholder name={ACCOUNT_BALANCES} frame="card" />
               <SectionPlaceholder name={SPENDING_BY_CATEGORY} frame="card" />
             </CardGroup>
-            <CardGroup title={PER_INTERVAL_GROUP}>
+            <CardGroup title={PER_INTERVAL_GROUP} layout="stacked">
               <IncomeVsExpensePlaceholder name={INCOME_VS_EXPENSE} />
-              {PER_INTERVAL_CARDS.map((name) => (
-                <SectionPlaceholder key={name} name={name} frame="card" />
-              ))}
+              <SectionPlaceholder name={PROFIT_PER_INTERVAL} frame="card" />
             </CardGroup>
           </div>
         </div>

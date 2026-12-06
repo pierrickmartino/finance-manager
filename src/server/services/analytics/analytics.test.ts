@@ -14,7 +14,7 @@ import { loadAnalytics, type AnalyticsSections, type AnalyticsView } from '.';
 
 /** The page as a whole: the reading (the Period resolved once) every section reads. */
 
-/** Net cash flow over its whole Period: its bars added up. */
+/** Net cash flow over its whole Period: its intervals added up. */
 const netOf = (periods: readonly { value: number }[]) =>
   periods.reduce((sum, period) => sum + period.value, 0);
 
@@ -35,6 +35,16 @@ async function settled(
 }
 
 type Loaded = { [Name in keyof AnalyticsSections]: Awaited<AnalyticsSections[Name]> };
+
+/** Net cash flow per interval: Profit per interval's Net cash flow row, an empty cell as zero. */
+function netCashFlowOf(card: Loaded['profitPerInterval']) {
+  const row = card.heatmap.rows.find((candidate) => candidate.key === 'netCashFlow')!;
+  return card.heatmap.columns.map((column, c) => ({
+    key: column.key,
+    value: row.cells[c]?.value ?? 0,
+    href: row.cells[c]?.href ?? null,
+  }));
+}
 
 const keys = (intervals: { key: string | null }[]) => intervals.map((interval) => interval.key);
 const custom = (from: string): Period => ({ kind: 'custom', from });
@@ -70,8 +80,8 @@ describe('a custom Period', () => {
       ...['2024-09', '2024-10', '2024-11', '2024-12', '2025-01', '2025-02', '2025-03'],
     ]);
     // Every section reads the clamped Period.
-    expect(keys(sections.netCashFlow.periods)).toEqual(keys(reading.intervals));
-    expect(netOf(sections.netCashFlow.periods)).toBe(2_000);
+    expect(keys(netCashFlowOf(sections.profitPerInterval))).toEqual(keys(reading.intervals));
+    expect(netOf(netCashFlowOf(sections.profitPerInterval))).toBe(2_000);
   });
 
   it('is left as typed when it starts on or after the first Transaction, or there is none', async () => {
@@ -171,15 +181,11 @@ describe('the reading', () => {
       isPartial: false,
     });
     expect(intervals.slice(1, -1).every((p) => !p.isPartial && !p.isToDate)).toBe(true);
-    // Every per-interval card covers the Period at its grain, both ends set apart. Spending by
+    // The per-interval table covers the Period at its grain, both ends set apart. Spending by
     // Category is not one: its ring reads the whole Period as one part per Category.
     const columns = sections.profitPerInterval.heatmap.columns;
-    const rows = sections.netCashFlow.periods;
     expect(keys(columns)).toEqual(keys(intervals));
-    expect(keys(rows)).toEqual(keys(intervals));
-    for (const headers of [columns, rows]) {
-      expect(flags(headers)).toEqual([true, ...Array<boolean>(11).fill(false), true]);
-    }
+    expect(flags(columns)).toEqual([true, ...Array<boolean>(11).fill(false), true]);
   });
 
   it('is split by quarter up to 24 months and by year beyond', async () => {
@@ -222,12 +228,12 @@ describe('the reading', () => {
     ]);
 
     const { sections } = await settled(await loadAnalytics(t.ctx, DEFAULT_PERIOD));
-    const { periods } = sections.netCashFlow;
+    const periods = netCashFlowOf(sections.profitPerInterval);
 
     expect(periods[0]!.value).toBe(-10_000);
     expect(netOf(periods)).toBe(43_000);
     // The first interval's Drill-down lists the Period's days of it only.
-    const page = await openDrill(t.ctx, periods[0]!.href);
+    const page = await openDrill(t.ctx, periods[0]!.href!);
     expect(page.span).toEqual({ from: '2024-03-21', to: '2024-03-31' });
     expect(page.value).toBe(-10_000);
     expect(page.transactions.map((row) => row.chfMinor)).toEqual([-10_000]);
@@ -257,9 +263,9 @@ describe('a Card Period', () => {
     });
     // The others, and the Key figures, read the page's Period.
     const pageIntervals = ['2025-01', '2025-02', '2025-03'];
-    expect(keys(sections.netCashFlow.periods)).toEqual(pageIntervals);
+    expect(keys(netCashFlowOf(sections.profitPerInterval))).toEqual(pageIntervals);
     expect(keys(sections.profitPerInterval.heatmap.columns)).toEqual(pageIntervals);
-    expect(netOf(sections.netCashFlow.periods)).toBe(-6_000);
+    expect(netOf(netCashFlowOf(sections.profitPerInterval))).toBe(-6_000);
     expect(sections.keyFigures.figures.find((figure) => figure.id === 'netCashFlow')).toMatchObject(
       {
         caption: 'Year to date',
@@ -304,6 +310,6 @@ describe('a Card Period', () => {
     // Both bookings, from the first Transaction on: one part, over the whole clamped Period.
     expect(spending.slices.map((slice) => slice.label)).toEqual(['Living › Rent']);
     expect(spending.total.value).toBe(-10_000);
-    expect(keys(sections.netCashFlow.periods)).toEqual(['2025-02', '2025-03']);
+    expect(keys(netCashFlowOf(sections.profitPerInterval))).toEqual(['2025-02', '2025-03']);
   });
 });

@@ -40,15 +40,15 @@ test("Analytics' Card sections wait and fail in Card frames; its other sections 
 
   await whileCardQueriesWait(async (cancelWaiting) => {
     await page.goto('/analytics', { waitUntil: 'commit' });
-    const waiting = section('Net cash flow').and(page.locator('[aria-busy="true"]'));
+    const waiting = section('Profit per interval').and(page.locator('[aria-busy="true"]'));
     await expect(waiting).toBeVisible();
     expect(await containerType(waiting)).toBe('inline-size');
     expect(await containerType(section('Key figures'))).toBe('normal');
 
     await expect(async () => {
       await cancelWaiting();
-      await expect(failedCard(page, 'Net cash flow')).toBeVisible({ timeout: 500 });
+      await expect(failedCard(page, 'Profit per interval')).toBeVisible({ timeout: 500 });
     }).toPass();
-    expect(await containerType(failedCard(page, 'Net cash flow'))).toBe('inline-size');
+    expect(await containerType(failedCard(page, 'Profit per interval'))).toBe('inline-size');
   });
 });

@@ -134,6 +134,25 @@ describe('Profit per interval', () => {
     expect(data.rows.map((row) => row.key)).not.toContain('unclassified');
   });
 
+  it('reads its Profit across the complete intervals: the best, the weakest and their average', async () => {
+    fixToday('2025-03-20');
+    await dataset();
+
+    const card = await loadSection(t.ctx, MONTHLY, 'profitPerInterval');
+
+    // March 2024 (cut short) and March 2025 (to date) are left out; April to December 2024 had
+    // nothing booked, so each counts as zero. Average: (580_600 + 580_000) / 11, rounded.
+    expect(card.facts.map(({ label, value }) => [label, value])).toEqual([
+      ['Best month: Jan 2025', 580_600],
+      ['Weakest month: Apr 2024', 0],
+      ['Monthly average', 105_509],
+    ]);
+    const [best, weakest, average] = card.facts;
+    expect((await openDrill(t.ctx, best!.href!)).value).toBe(580_600);
+    expect(weakest!.href).toBeNull();
+    expect(average!.href).toBeNull();
+  });
+
   it('adds an Unclassified row after Profit, and Net cash flow takes it in', async () => {
     fixToday('2025-03-20');
     await dataset();
@@ -171,10 +190,11 @@ describe('Profit per interval', () => {
       ['Unclassified', [...empty, -7_000, null, 21_500], 14_500],
       ['Net cash flow', [...empty, 573_600, 60_000, 316_500], 950_100],
     ]);
-    // Net cash flow per interval is the Net cash flow section's.
-    const flow = await loadSection(t.ctx, MONTHLY, 'netCashFlow');
+    // Net cash flow per interval adds up the rows above it.
     expect(data.cells.at(-1)!.map((value) => value ?? 0)).toEqual(
-      flow.periods.map((period) => period.value),
+      data.cells[3]!.map(
+        (profit, c) => (profit ?? 0) + (data.cells[2]![c] ?? 0) + (data.cells[4]![c] ?? 0),
+      ),
     );
     // Its Unclassified and Net cash flow values open the Transactions behind them.
     for (const { value, href } of data.linked) {
@@ -309,7 +329,7 @@ describe('Profit per interval', () => {
     await dataset();
 
     const card = await loadSection(t.ctx, YEARLY, 'profitPerInterval', {
-      'net-cash-flow': 'rolling-90-days',
+      'income-vs-expense': 'rolling-90-days',
     });
 
     expect(card.isPinned).toBe(false);
