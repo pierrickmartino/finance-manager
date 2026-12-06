@@ -44,7 +44,7 @@ interface FigureCellProps {
 
 /**
  * One figure in the row: its label with when it stands top right, then its amount opening what is
- * behind it, its change in CHF and as a % (Net worth's noted as including currency moves), and
+ * behind it, its change in the Base currency and as a % (Net worth's noted as including currency moves), and
  * its smooth sparkline at the foot.
  */
 function FigureCell({ figure, fmt }: FigureCellProps) {

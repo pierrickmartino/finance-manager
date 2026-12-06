@@ -1,3 +1,4 @@
+import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { FieldError } from '@/components/form';
@@ -171,7 +172,7 @@ interface DrillBodyProps {
 
 /** The number worked out, what it leaves out, and its Transactions, page by page. */
 function DrillBody({ page, report, drill, cell, fmt }: DrillBodyProps) {
-  const chf: Chf = (minor) => fmt.amount(minor, { currency: 'CHF' });
+  const chf: Chf = (minor) => fmt.amount(minor, { currency: BASE_CURRENCY });
   const change = changeLine(page, report, chf);
   return (
     <>
@@ -230,7 +231,7 @@ function countedColumn(fmt: Formatter): DrillTableColumn<CellTransaction> {
     heading: 'Counted (CHF)',
     cell: (transaction) => (
       <>
-        {fmt.amount(transaction.chfMinor, { currency: 'CHF' })}
+        {fmt.amount(transaction.chfMinor, { currency: BASE_CURRENCY })}
         {transaction.countedLineCount !== null && (
           <span className="block text-xs text-muted">
             {transaction.countedLineCount} of {transaction.splitLines.length} lines

@@ -1,3 +1,4 @@
+import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import type { Formatter } from '@/lib/format';
 import type { ChfValue } from '@/server/services/fx';
 
@@ -7,7 +8,8 @@ export function ChfLine({ chf, fmt }: { chf: ChfValue | null; fmt: Formatter }) 
   const { amountMinor, rate } = chf;
   return (
     <div className="text-xs font-normal text-muted">
-      {fmt.amount(amountMinor, { currency: 'CHF' })} at {rate.rateToChf} ({fmt.date(rate.rateDate)})
+      {fmt.amount(amountMinor, { currency: BASE_CURRENCY })} at {rate.rateToChf} (
+      {fmt.date(rate.rateDate)})
     </div>
   );
 }

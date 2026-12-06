@@ -1,5 +1,6 @@
 'use client';
 
+import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import Link from 'next/link';
 import { useFormatter } from '@/components/formatter-provider';
 import { cssGradient, RAMP_FILLS } from '@/lib/color/ramp-fills';
@@ -17,7 +18,7 @@ import { useTapToShow } from './use-plot-pointer';
 /** Amounts in minor units, shown as whole CHF. */
 export function useMoney(): (minor: number) => string {
   const fmt = useFormatter();
-  return (minor) => fmt.amount(minor, { currency: 'CHF', isWhole: true });
+  return (minor) => fmt.amount(minor, { currency: BASE_CURRENCY, isWhole: true });
 }
 
 /** "Oct 2026" → "Oct", "Q1 2025" → "Q1": axis labels keep only their first word. */
@@ -96,7 +97,7 @@ export function MonthBars({ periods }: { periods: TrendBarPeriod[] }) {
                 </span>
               )}
               <span
-                className={`w-full rounded-xl group-hover:opacity-80 ${tone.className}`}
+                className={`w-full rounded-sm group-hover:opacity-80 ${tone.className}`}
                 style={{
                   height: `${Math.max(4, (Math.abs(period.value) / max) * 100)}%`,
                   backgroundImage: tone.image,

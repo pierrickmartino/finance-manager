@@ -36,7 +36,7 @@ import {
 
 /**
  * Analytics (spec #170, #204): the Period control, and each section drawn as its own
- * card: Spending Insights, Recent transactions, Income vs. expense, Account balances in CHF, Spending by Category, Income and expense per
+ * card: Spending insights, Recent transactions, Income vs. expense, Account balances in CHF, Spending by Category, Income and expense per
  * interval, Net cash flow, and the Profit per interval heatmap.
  * Each Card's own Period is card-period.spec.ts; Categories per interval, a page of its own now,
  * is categories-per-interval.spec.ts.
@@ -195,7 +195,7 @@ test('a former Span link redirects to the same Period preset', async ({ page }) 
   await expectPeriod(page, 'year-to-date');
 });
 
-test('Spending Insights judges the last complete month whatever the Period and opens its Transactions', async ({
+test('Spending insights judges the last complete month whatever the Period and opens its Transactions', async ({
   page,
 }) => {
   const suffix = Date.now();
@@ -831,17 +831,17 @@ test("Income vs. expense draws the Period day by day as running totals, and a da
 });
 
 /**
- * An Analytics section by its name; Spending Insights, once it has an insight, is named by its
+ * An Analytics section by its name; Spending insights, once it has an insight, is named by its
  * headline instead.
  */
 function section(page: Page, name: string): Locator {
-  return name === 'Spending Insights'
+  return name === 'Spending insights'
     ? region(page, name).or(page.locator('section[aria-labelledby="overview-insight"]'))
     : region(page, name);
 }
 
 /** The spine: Profit and loss, then the quiet insight under it. */
-const ANALYTICS_SPINE = ['Profit and loss', 'Spending Insights'];
+const ANALYTICS_SPINE = ['Profit and loss', 'Spending insights'];
 /** The aside beside the spine. */
 const ANALYTICS_ASIDE = ['Recent transactions'];
 /** The Cards under Profit and loss, in pairs, each left to right. */
@@ -882,7 +882,7 @@ test('on a wide screen Profit and loss is the spine, two thirds wide with the in
   expect(statement.width).toBeLessThan(main.width * 0.7);
 
   // The insight: under the statement, as wide as it, a tile on the spine.
-  const insight = wide.get('Spending Insights')!;
+  const insight = wide.get('Spending insights')!;
   expect(insight.x).toBe(statement.x);
   expect(Math.round(insight.width)).toBe(Math.round(statement.width));
   expect(insight.y).toBeGreaterThan(statement.y + statement.height);
@@ -981,7 +981,7 @@ test('every section with figures left out for want of an FX rate says so', async
         .getByText(/left out: no FX rate yet to convert (it|them) to CHF\./),
     ).toBeVisible();
   }
-  // Spending Insights too, whether it draws its insight or says why it can't yet.
+  // Spending insights too, whether it draws its insight or says why it can't yet.
   // And the two Key figures and three Profit and loss rows it weighs on.
   await expect(notes).toHaveCount(7 + 2 + 3);
 });

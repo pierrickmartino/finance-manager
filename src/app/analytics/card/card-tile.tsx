@@ -3,6 +3,7 @@ import { CARD_TILE_CLASS } from '@/components/surface';
 import { TitleRow } from '@/components/title-row';
 import type { CardBase, CardId } from '@/lib/analytics/cards';
 import { UnconvertedNote } from '../section';
+import { SectionTitle } from '../section-title';
 
 interface CardTileProps {
   id: CardId;
@@ -39,9 +40,9 @@ export function CardTile({
     >
       <div>
         <TitleRow aside={titleAside}>
-          <h3 id={titleId} className="font-medium">
+          <SectionTitle level="h3" id={titleId}>
             {card.name}
-          </h3>
+          </SectionTitle>
         </TitleRow>
         {header}
       </div>

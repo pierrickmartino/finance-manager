@@ -1,5 +1,6 @@
 'use client';
 
+import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import { useActionState, useId, useState, type ReactNode } from 'react';
 import { FieldError } from '@/components/form';
 import { useFormatter } from '@/components/formatter-provider';
@@ -29,9 +30,11 @@ function Summary() {
   return (
     <section aria-label="Summary" className="text-sm text-muted">
       Amounts look like{' '}
-      <strong className={strong}>{fmt.amount(SAMPLE_AMOUNT_MINOR, { currency: 'CHF' })}</strong> and
-      dates like <strong className={strong}>{fmt.date(SAMPLE_DATE)}</strong>. A choice saves as soon
-      as you pick it.
+      <strong className={strong}>
+        {fmt.amount(SAMPLE_AMOUNT_MINOR, { currency: BASE_CURRENCY })}
+      </strong>{' '}
+      and dates like <strong className={strong}>{fmt.date(SAMPLE_DATE)}</strong>. A choice saves as
+      soon as you pick it.
     </section>
   );
 }

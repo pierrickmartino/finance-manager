@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { useFormatter } from '@/components/formatter-provider';
-import { SECTION_TITLE_CLASS, STEP_LINK_CLASS, TILE_CLASS } from '@/components/surface';
+import { STEP_LINK_CLASS, TILE_CLASS } from '@/components/surface';
 import { leftOutForFx } from '@/lib/reporting/drill-summary';
+import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import type { TimeAxis } from '@/server/services/reporting/query';
 import {
   barLabel,
@@ -12,6 +13,7 @@ import {
   type InsightFlow,
   type MonthFlow,
 } from '@/lib/reporting/overview';
+import { SectionTitle } from '../section-title';
 import { FigureLink } from './figure-link';
 
 type Money = (minor: number) => string;
@@ -63,7 +65,7 @@ function SpendingChart({ months, period, money }: SpendingChartProps) {
         ))}
       </div>
       {/* Contained, so many labels (a day's each) truncate rather than widen the card. */}
-      <div aria-hidden className="mt-1.5 flex gap-1.5 text-[10px] text-muted contain-inline-size">
+      <div aria-hidden className="mt-1.5 flex gap-1.5 text-xs text-muted contain-inline-size">
         {bars.map((bar) => (
           <span
             key={bar.label}
@@ -90,15 +92,15 @@ export function InsightCard({
   unconvertedCount?: number;
 }) {
   const fmt = useFormatter();
-  const money: Money = (minor) => fmt.amount(minor, { currency: 'CHF', isWhole: true });
+  const money: Money = (minor) => fmt.amount(minor, { currency: BASE_CURRENCY, isWhole: true });
   const insight = spendingInsight(flow.months, flow.period);
   if (!insight) return null;
   const [before, change, after] = insight.detail;
   return (
     <section aria-labelledby="overview-insight" className={`${TILE_CLASS} flex flex-col`}>
-      <h2 id="overview-insight" className={SECTION_TITLE_CLASS}>
+      <SectionTitle level="h2" id="overview-insight">
         {insight.headline}
-      </h2>
+      </SectionTitle>
       <p className="mt-2 max-w-prose text-ink-soft">
         {before}
         <FigureLink href={flow.changeHref}>{change}</FigureLink>

@@ -7,7 +7,7 @@ import { reportSource, statusOf, type SectionStatus } from './figures';
 import { readingOf, type AnalyticsReading } from './reading';
 
 /**
- * Spending Insights (`lastCompleteMonthInsights`) does not follow the Period (ADR-0016): it sets
+ * Spending insights (`lastCompleteMonthInsights`) does not follow the Period (ADR-0016): it sets
  * the last complete month's spending against the months before it, from each month's income and
  * expense (`incomeAndExpenseByInterval`).
  *
@@ -15,7 +15,7 @@ import { readingOf, type AnalyticsReading } from './reading';
  * judgement, but an empty interval after it counts as spending nothing.
  */
 
-export const SPENDING_INSIGHTS = 'Spending Insights';
+export const SPENDING_INSIGHTS = 'Spending insights';
 
 /** The report from its first interval with income or expense on; all of it when none has any. */
 function fromFirstData(report: ReportTable): ReportTable {
@@ -62,12 +62,12 @@ export function incomeAndExpenseByInterval(
   });
 }
 
-/** Spending Insights' figures: its months' income and expense, null with nothing in them. */
+/** Spending insights' figures: its months' income and expense, null with nothing in them. */
 export interface SpendingInsights extends SectionStatus {
   flow: InsightFlow | null;
 }
 
-/** Spending Insights: the last complete month against the months before it, whatever the Period. */
+/** Spending insights: the last complete month against the months before it, whatever the Period. */
 export async function lastCompleteMonthInsights(
   ctx: ServiceContext,
   reading: AnalyticsReading,

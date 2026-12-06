@@ -4,9 +4,10 @@ import { PLACEHOLDER_CLASS, TILE_CLASS } from './surface';
 const BOARD_BLOCKS = ['lg:col-span-8', 'lg:col-span-4', 'lg:col-span-4', 'lg:col-span-8'];
 
 /**
- * A generic page skeleton, shown the moment Analytics is opened, until the page's own shell
- * renders: a title bar, an overview row and a few cards. It
- * can't know the real tabs or card sizes; the page takes over with placeholders that do.
+ * A generic page skeleton, shown the moment a page without one of its own is opened (Categories
+ * per interval), until the page's own shell renders: a title bar, an overview row and a few
+ * cards. It can't know the page's real grid; the page takes over with placeholders that do.
+ * Analytics draws its own (src/app/analytics/loading.tsx).
  */
 export function PageSkeleton({ label }: { label: string }) {
   return (

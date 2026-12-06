@@ -15,7 +15,7 @@ import { setupTestDatabase } from '@test/support/db';
 import { createCategory, createCategoryGroup } from '../categories';
 
 /**
- * Analytics' Spending Insights (spec #170, user stories 18-22; ticket #176; spec #204, ticket
+ * Analytics' Spending insights (spec #170, user stories 18-22; ticket #176; spec #204, ticket
  * #236).
  */
 
@@ -76,7 +76,7 @@ async function insightAt(view: Period) {
   return { card, flow, insight: flow && spendingInsight(flow.months, flow.period) };
 }
 
-describe('Spending Insights', () => {
+describe('Spending insights', () => {
   it('by month, sets the latest complete month against the complete months before it', async () => {
     fixToday('2025-03-20');
     await seed(DATASET);

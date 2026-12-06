@@ -1,3 +1,4 @@
+import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { FieldError } from '@/components/form';
@@ -157,7 +158,7 @@ function Total({ balances, fmt }: { balances: AccountBalance[]; fmt: Formatter }
     <p className="text-sm text-muted">
       Total{' '}
       <span className="font-semibold text-ink tabular-nums">
-        {fmt.amount(amountMinor, { currency: 'CHF' })}
+        {fmt.amount(amountMinor, { currency: BASE_CURRENCY })}
       </span>
       {missingRates > 0 &&
         ` · ${missingRates} Account${missingRates === 1 ? '' : 's'} without an FX rate left out`}

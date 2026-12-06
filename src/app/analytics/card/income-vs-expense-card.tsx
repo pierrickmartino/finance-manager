@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { CARD_TILE_CLASS, PLACEHOLDER_CLASS } from '@/components/surface';
 import type { IncomeVsExpenseCard as Card } from '@/lib/analytics/cards';
 import type { CardDeclaration, CardProps } from './card-declaration';
+import { SectionTitle } from '../section-title';
 import { CardTile } from './card-tile';
 import { FlowAreas, FlowSwatches } from './flow-areas';
 
@@ -51,7 +52,7 @@ export function IncomeVsExpensePlaceholder({ name }: { name: string }) {
       style={{ '--placeholder-height': `${PLACEHOLDER_HEIGHT_PX}px` } as CSSProperties}
     >
       <div>
-        <h3 className="font-medium">{name}</h3>
+        <SectionTitle level="h3">{name}</SectionTitle>
         <div className={`${PLACEHOLDER_CLASS} mt-1.5 mb-0.5 ml-auto h-4 w-1/3`} />
         <span className="sr-only">Loading</span>
       </div>
