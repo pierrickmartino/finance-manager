@@ -14,6 +14,6 @@ export function ProfitPerIntervalCard({ card, className, titleAside }: CardProps
 
 /** ProfitPerInterval's declaration: its empty line and how it is drawn. */
 export const PROFIT_PER_INTERVAL_CARD: CardDeclaration<Card> = {
-  empty: 'no income, expense or Capital',
+  empty: (when) => `No income, expense or Capital ${when}, so no profit to chart.`,
   draw: (props) => <ProfitPerIntervalCard {...props} />,
 };

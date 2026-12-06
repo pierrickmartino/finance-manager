@@ -6,6 +6,7 @@ import {
   PRIMARY_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
 } from '@/components/surface';
+import { digestOf } from '@/lib/error-digest';
 
 interface ErrorPageProps {
   /** What was thrown: an `Error` from a Server Component, possibly anything from a client one. */
@@ -14,16 +15,10 @@ interface ErrorPageProps {
   retry: () => void;
 }
 
-/** The server log's identifier for an error from a Server Component, if it has one. */
-function digestOf(error: unknown): string | undefined {
-  if (!(error instanceof Error) || !('digest' in error)) return undefined;
-  return typeof error.digest === 'string' ? error.digest : undefined;
-}
-
 /**
  * A page's unexpected failure, inside the app shell so the navigation still works: it says the
  * page couldn't load, gives the server log's reference when there is one, and offers to try
- * again. Worded like an Analytics section's own failure (`SectionErrorBoundary`).
+ * again. Worded like an Analytics section's own failure (`SectionErrorBoundary`), which names its section.
  */
 export default function ErrorPage({ error, retry }: ErrorPageProps) {
   const digest = digestOf(error);

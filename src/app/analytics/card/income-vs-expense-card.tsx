@@ -70,6 +70,6 @@ export function IncomeVsExpensePlaceholder({ name }: { name: string }) {
 
 /** IncomeVsExpense's declaration: its empty line and how it is drawn. */
 export const INCOME_VS_EXPENSE_CARD: CardDeclaration<Card> = {
-  empty: 'no income or expense',
+  empty: (when) => `No income or expense ${when} to compare.`,
   draw: (props) => <IncomeVsExpenseCard {...props} />,
 };

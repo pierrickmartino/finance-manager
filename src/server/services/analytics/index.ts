@@ -87,6 +87,8 @@ export interface AnalyticsView {
    * on the page with its Cards' pins.
    */
   reading: AnalyticsReading;
+  /** Each pinnable section's reading: its Card Period's when pinned, the page's otherwise. */
+  readingFor: (section: PinnableSection) => SectionReading;
   sections: AnalyticsSections;
 }
 
@@ -207,6 +209,7 @@ export async function loadAnalytics(
   return {
     today,
     reading,
+    readingFor,
     sections: {
       keyFigures: keyFigures(ctx, reading, sections, comparison),
       spendingInsights: lastCompleteMonthInsights(ctx, reading),

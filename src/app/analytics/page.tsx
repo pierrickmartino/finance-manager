@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { RECENT_TRANSACTIONS } from '@/lib/reporting/recent-transactions';
+import { ALL_TRANSACTIONS, periodTransactions } from '@/lib/analytics/section-transactions';
 import {
   analyticsHref,
   cardPeriodsFromParams,
@@ -8,6 +9,7 @@ import {
   periodDates,
   periodFromParams,
   unpinnedPage,
+  type PinnableSection,
 } from '@/lib/analytics/period';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
@@ -86,10 +88,15 @@ export default async function AnalyticsPage({
   const fmt = await getFormatter();
   const chosen = periodFromParams(params);
   // Started now, and awaited by the section that shows each (nothing is awaited in between).
-  const { sections, today, reading } = await loadAnalytics(ctx, chosen, cardPeriods);
+  const { sections, today, reading, readingFor } = await loadAnalytics(ctx, chosen, cardPeriods);
   // The Period is read from no earlier than the first Transaction; the phrase gives those dates.
   const { period } = reading;
-  const retryHref = analyticsHref(reading.page);
+  // What a failed section links to meanwhile: the Transactions over the days it reads.
+  const pageTransactions = periodTransactions(reading);
+  const pinnableTransactions = (section: PinnableSection) => {
+    const { reading: read, periodName } = readingFor(section);
+    return periodTransactions(read, periodName);
+  };
 
   return (
     <section className="flex flex-col gap-5">
@@ -105,7 +112,7 @@ export default async function AnalyticsPage({
         {/* Key figures: Net worth and Net cash flow, one ruled row at every width. */}
         <StreamedSection
           name={KEY_FIGURES}
-          retryHref={retryHref}
+          transactions={pageTransactions}
           placeholder={<KeyFiguresPlaceholder />}
         >
           <KeyFiguresSection keyFigures={sections.keyFigures} fmt={fmt} />
@@ -113,33 +120,41 @@ export default async function AnalyticsPage({
         <div className={BODY_CLASS}>
           {/* The spine: the whole Period's statement, ruled as a ledger, then the insight on it. */}
           <div className={SPINE_CLASS}>
-            <StreamedSection name={PROFIT_AND_LOSS} retryHref={retryHref} frame="ledger">
+            <StreamedSection
+              name={PROFIT_AND_LOSS}
+              transactions={pinnableTransactions('profit-and-loss')}
+              frame="ledger"
+            >
               <ProfitAndLossSection profitAndLoss={sections.profitAndLoss} fmt={fmt} />
             </StreamedSection>
-            <StreamedSection name={SPENDING_INSIGHTS} retryHref={retryHref}>
+            <StreamedSection name={SPENDING_INSIGHTS} transactions={pageTransactions}>
               <SpendingInsightsSection insights={sections.spendingInsights} />
             </StreamedSection>
           </div>
           {/* Beside it: the latest Transactions. */}
           <aside className={ASIDE_CLASS}>
-            <StreamedSection name={RECENT_TRANSACTIONS} retryHref={retryHref}>
+            <StreamedSection name={RECENT_TRANSACTIONS} transactions={ALL_TRANSACTIONS}>
               <RecentTransactionsSection recent={sections.recentTransactions} today={today} />
             </StreamedSection>
           </aside>
           {/* The Cards, in two groups: where money stands and went, then each read per Interval. */}
           <div className={CARD_GROUPS_CLASS}>
             <CardGroup title="Balances and categories">
-              <StreamedSection name={ACCOUNT_BALANCES} retryHref={retryHref} frame="card">
+              <StreamedSection name={ACCOUNT_BALANCES} transactions={ALL_TRANSACTIONS} frame="card">
                 <CardSection card={sections.accountBalances} />
               </StreamedSection>
-              <StreamedSection name={SPENDING_BY_CATEGORY} retryHref={retryHref} frame="card">
+              <StreamedSection
+                name={SPENDING_BY_CATEGORY}
+                transactions={pinnableTransactions('spending-by-category')}
+                frame="card"
+              >
                 <CardSection card={sections.spendingByCategory} section="spending-by-category" />
               </StreamedSection>
             </CardGroup>
             <CardGroup title="Per interval">
               <StreamedSection
                 name={INCOME_VS_EXPENSE}
-                retryHref={retryHref}
+                transactions={pinnableTransactions('income-vs-expense')}
                 frame="card"
                 placeholder={<IncomeVsExpensePlaceholder name={INCOME_VS_EXPENSE} />}
               >
@@ -147,7 +162,7 @@ export default async function AnalyticsPage({
               </StreamedSection>
               <StreamedSection
                 name={INCOME_AND_EXPENSE_PER_INTERVAL}
-                retryHref={retryHref}
+                transactions={pinnableTransactions('income-and-expense-per-interval')}
                 frame="card"
               >
                 <CardSection
@@ -155,10 +170,18 @@ export default async function AnalyticsPage({
                   section="income-and-expense-per-interval"
                 />
               </StreamedSection>
-              <StreamedSection name={NET_CASH_FLOW} retryHref={retryHref} frame="card">
+              <StreamedSection
+                name={NET_CASH_FLOW}
+                transactions={pinnableTransactions('net-cash-flow')}
+                frame="card"
+              >
                 <CardSection card={sections.netCashFlow} section="net-cash-flow" />
               </StreamedSection>
-              <StreamedSection name={PROFIT_PER_INTERVAL} retryHref={retryHref} frame="card">
+              <StreamedSection
+                name={PROFIT_PER_INTERVAL}
+                transactions={pinnableTransactions('profit-per-interval')}
+                frame="card"
+              >
                 <CardSection card={sections.profitPerInterval} section="profit-per-interval" />
               </StreamedSection>
             </CardGroup>

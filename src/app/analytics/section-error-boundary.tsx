@@ -1,47 +1,69 @@
 'use client';
 
-import { Component, type ReactNode } from 'react';
-import { SMALL_BUTTON_CLASS } from '@/components/surface';
+import Link from 'next/link';
+import { catchError, type ErrorInfo } from 'next/error';
+import { useTransition } from 'react';
+import { LINK_BUTTON_CLASS, SMALL_BUTTON_CLASS } from '@/components/surface';
+import type { SectionTransactions } from '@/lib/analytics/section-transactions';
+import { digestOf } from '@/lib/error-digest';
 import { sectionFrameClass, sectionHeading, type SectionFrame } from './section-frame';
 import { SectionTitle } from './section-title';
 
 interface SectionErrorBoundaryProps {
-  /** The section's name, so the failed section still says which it is. */
+  /** The section's name, so the failed section, and its alert, say which it is. */
   name: string;
-  /** Analytics over the same Period, to load again. */
-  retryHref: string;
+  /** The Transactions its figures are read from, to read meanwhile. */
+  transactions: SectionTransactions;
   /** The loaded section's frame, which it fails in too. */
   frame: SectionFrame;
-  children: ReactNode;
+}
+
+interface SectionFailureProps extends SectionErrorBoundaryProps {
+  error: unknown;
+  retry: () => void;
 }
 
 /**
- * Keeps one Analytics section's unexpected failure inside its own card: it says it couldn't
- * load, with a way to try again, and the rest of the page keeps working.
+ * One section's failure, in its own frame: which section couldn't load, the server log's
+ * reference when there is one, a way to try again in place, and its Transactions in the list.
+ * While it tries again its button says so and can't be pressed twice.
  */
-export class SectionErrorBoundary extends Component<
-  SectionErrorBoundaryProps,
-  { hasFailed: boolean }
-> {
-  state = { hasFailed: false };
-
-  static getDerivedStateFromError(): { hasFailed: boolean } {
-    return { hasFailed: true };
-  }
-
-  render(): ReactNode {
-    if (!this.state.hasFailed) return this.props.children;
-    return (
-      <section aria-label={this.props.name} className={sectionFrameClass(this.props.frame)}>
-        <SectionTitle level={sectionHeading(this.props.frame)}>{this.props.name}</SectionTitle>
+function SectionFailure({ name, transactions, frame, error, retry }: SectionFailureProps) {
+  const [isRetrying, startRetry] = useTransition();
+  const digest = digestOf(error);
+  return (
+    <section aria-label={name} aria-busy={isRetrying} className={sectionFrameClass(frame)}>
+      <SectionTitle level={sectionHeading(frame)}>{name}</SectionTitle>
+      <div className="flex flex-col gap-1">
         <p role="alert" className="text-sm text-negative">
-          Couldn&apos;t load this section.
+          Couldn&apos;t load {name}.
         </p>
-        {/* A plain <a>, not client navigation: the whole page loads again. */}
-        <a href={this.props.retryHref} className={`${SMALL_BUTTON_CLASS} self-start`}>
-          Try again
-        </a>
-      </section>
-    );
-  }
+        {digest && <p className="text-xs text-muted tabular-nums">Reference {digest}</p>}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        <button
+          type="button"
+          onClick={() => startRetry(retry)}
+          disabled={isRetrying}
+          className={SMALL_BUTTON_CLASS}
+        >
+          {isRetrying ? 'Trying again…' : 'Try again'}
+        </button>
+        <Link href={transactions.href} className={LINK_BUTTON_CLASS}>
+          {transactions.label}
+        </Link>
+      </div>
+    </section>
+  );
 }
+
+/**
+ * Keeps one Analytics section's unexpected failure inside its own frame (`catchError`): it says
+ * which section couldn't load and tries again in place, fetching the page's figures anew without
+ * reloading it, so every other section, and any open dropdown, stays as it is.
+ */
+export const SectionErrorBoundary = catchError(
+  (props: SectionErrorBoundaryProps, { error, retry }: ErrorInfo) => (
+    <SectionFailure {...props} error={error} retry={retry} />
+  ),
+);

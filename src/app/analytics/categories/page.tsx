@@ -6,6 +6,7 @@ import {
   periodFromParams,
   periodDates,
 } from '@/lib/analytics/period';
+import { periodTransactions } from '@/lib/analytics/section-transactions';
 import { getServiceContext } from '@/server/app-context';
 import { CATEGORIES_PER_INTERVAL, loadCategoriesPerInterval } from '@/server/services/analytics';
 import { PeriodControl } from '../period-control';
@@ -44,7 +45,7 @@ export default async function CategoriesPerIntervalPage({
       />
       <StreamedSection
         name={CATEGORIES_PER_INTERVAL}
-        retryHref={categoriesPerIntervalHref(period)}
+        transactions={periodTransactions(reading)}
         frame="card"
       >
         <CategoriesTable table={table} />

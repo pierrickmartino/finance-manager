@@ -400,6 +400,14 @@ export function presetNameInSentence(name: string): string {
   return lower.startsWith('since ') ? lower : `in the ${lower}`;
 }
 
+/**
+ * When a section reads, in a sentence: a pinned Card Period by its preset's name
+ * (`presetNameInSentence`), "in this Period" while it follows the page's (no name).
+ */
+export function sectionPeriodInSentence(periodName: string | null | undefined): string {
+  return periodName ? presetNameInSentence(periodName) : 'in this Period';
+}
+
 /** How a Period was chosen, in words on `today`: its preset's name, or Custom. */
 export function periodLabel(period: Period, today: string): string {
   return period.kind === 'preset' ? presetLabel(period.preset, today) : 'Custom';

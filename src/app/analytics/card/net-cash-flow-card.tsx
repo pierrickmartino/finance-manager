@@ -50,6 +50,6 @@ export function NetCashFlowCard({ card, className, titleAside }: CardProps<Card>
 
 /** NetCashFlow's declaration: its empty line and how it is drawn. */
 export const NET_CASH_FLOW_CARD: CardDeclaration<Card> = {
-  empty: 'no Transactions',
+  empty: (when) => `No money came in or went out ${when}.`,
   draw: (props) => <NetCashFlowCard {...props} />,
 };

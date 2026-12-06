@@ -56,7 +56,7 @@ function FigureCell({ figure, fmt }: FigureCellProps) {
         {!figure.isEmpty && <p className="text-sm text-muted">{figure.caption}</p>}
       </div>
       {figure.isEmpty ? (
-        <p className="mt-2 text-sm text-muted">Nothing to show yet: no Account holds money.</p>
+        <p className="mt-2 text-sm text-muted">No Account holds money yet.</p>
       ) : (
         <>
           <Link
