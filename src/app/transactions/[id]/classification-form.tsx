@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useActionState, useEffect, useRef, useState } from 'react';
+import { startTransition, useActionState, useState } from 'react';
 import { FieldError, SubmitButton } from '@/components/form';
 import { useUnsavedDraft } from '@/components/unsaved-changes';
 import { MAX_NOTES_LENGTH } from '@/lib/classification';
@@ -24,17 +24,35 @@ interface ClassificationFormProps {
 /** The fields a save writes; the rest of the form only describes them. */
 const FIELDS = ['payee', 'categoryId', 'tags', 'notes'] as const;
 
+type FieldValues = Record<(typeof FIELDS)[number], string>;
+
+/**
+ * The saved classification as its fields show it: their default values. Notes are saved as a
+ * form submits them, with CRLF line breaks, which a textarea's value reads as LF.
+ */
+function savedValuesOf(classification: Classification): FieldValues {
+  return {
+    payee: classification.payee?.name ?? '',
+    categoryId: classification.category?.id ?? '',
+    tags: classification.tags.map((tag) => tag.name).join(', '),
+    notes: (classification.notes ?? '').replace(/\r\n?/g, '\n'),
+  };
+}
+
 /**
  * What the form holds now, read from its fields (disabled ones too, so a Category that a Split
  * disables still compares), to tell whether it differs from what was last saved.
  */
 function draftOf(form: HTMLFormElement): string {
-  return JSON.stringify(
-    FIELDS.map((name) => {
-      const field = form.elements.namedItem(name);
-      return field && 'value' in field ? field.value : '';
-    }),
-  );
+  return serialise((name) => {
+    const field = form.elements.namedItem(name);
+    return field && 'value' in field ? field.value : '';
+  });
+}
+
+/** The fields' values in `FIELDS` order, as one comparable string. */
+function serialise(valueOf: (name: (typeof FIELDS)[number]) => string): string {
+  return JSON.stringify(FIELDS.map(valueOf));
 }
 
 const LOCKED = <span className="text-xs font-normal text-warning">locked</span>;
@@ -47,13 +65,14 @@ export function ClassificationForm({
   tagNames,
   action,
 }: ClassificationFormProps) {
-  const formRef = useRef<HTMLFormElement>(null);
   const [state, formAction, isPending] = useActionState(action, null);
-  /** What the form holds, read from its fields once mounted and on every change. */
-  const [draft, setDraft] = useState<string | null>(null);
-  useEffect(() => {
-    if (formRef.current) setDraft(draftOf(formRef.current));
-  }, []);
+  const saved = savedValuesOf(classification);
+  /**
+   * What the form holds: its saved values at first, then its fields as read on every change.
+   * Not read from the fields after mounting: React holds effects back while the detail's morph
+   * runs, and a note typed meanwhile would then count as saved.
+   */
+  const [draft, setDraft] = useState(() => serialise((name) => saved[name]));
   const markSubmitted = useUnsavedDraft('classification', draft, state);
   const locked = new Set(classification.lockedFields);
   const isLocked = (field: Classification['lockedFields'][number]) => locked.has(field) && LOCKED;
@@ -61,7 +80,6 @@ export function ClassificationForm({
 
   return (
     <form
-      ref={formRef}
       aria-label="Classification"
       onChange={(event) => setDraft(draftOf(event.currentTarget))}
       // Submitted by hand so a rejected form keeps what was typed (React resets action forms).
@@ -78,7 +96,7 @@ export function ClassificationForm({
         <input
           name="payee"
           list="payee-names"
-          defaultValue={classification.payee?.name ?? ''}
+          defaultValue={saved.payee}
           maxLength={100}
           autoComplete="off"
           className={INPUT}
@@ -93,7 +111,7 @@ export function ClassificationForm({
         <span>Category {isLocked('category')}</span>
         <select
           name="categoryId"
-          defaultValue={classification.category?.id ?? ''}
+          defaultValue={saved.categoryId}
           // A split Transaction's Split lines hold its Categories (ADR-0004); a disabled field
           // is not submitted, so saving leaves the Category alone.
           disabled={splitCount > 0}
@@ -120,7 +138,7 @@ export function ClassificationForm({
         <span>Tags {isLocked('tags')}</span>
         <input
           name="tags"
-          defaultValue={classification.tags.map((tag) => tag.name).join(', ')}
+          defaultValue={saved.tags}
           placeholder={tagNames.slice(0, 3).join(', ') || 'Vacation 2024, Family'}
           autoComplete="off"
           className={INPUT}
@@ -133,7 +151,7 @@ export function ClassificationForm({
           name="notes"
           rows={3}
           maxLength={MAX_NOTES_LENGTH}
-          defaultValue={classification.notes ?? ''}
+          defaultValue={saved.notes}
           className={INPUT}
         />
       </label>
