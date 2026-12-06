@@ -8,8 +8,8 @@ import { byGroupType, cellCount, hasTransactions, typeTotal } from './by-group-t
 import { flowFigures } from './flow-figures';
 import {
   bothStretchesQuery,
+  EVERY_FLOW,
   periodChange,
-  type BothStretchesFlows,
   type Comparison,
   type GoodDirection,
   type KeyFigureChange,
@@ -140,9 +140,6 @@ const ROWS: readonly RowDefinition[] = [
   },
 ];
 
-/** The Net cash flow section's flows: every non-Transfer flow, Capital included. */
-const EVERY_FLOW: BothStretchesFlows = { includeCapital: true };
-
 /** A report's totals by Category group type. */
 function totalsOf(report: ReportTable): GroupTotals {
   const flows = flowFigures(typeTotal(report, 'income'), typeTotal(report, 'expense'));
@@ -161,7 +158,8 @@ const bothCell = ({ selector }: RowDefinition): CellRef => ({
 
 /**
  * The statement over the reading, each row against the Comparison period the Key figures read
- * (`loadComparison`, shared).
+ * (`loadComparison`, shared). Its Net cash flow is the Net cash flow Key figure's, over the same
+ * Period.
  */
 export async function profitAndLoss(
   ctx: ServiceContext,

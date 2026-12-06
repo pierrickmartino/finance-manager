@@ -3,36 +3,34 @@ import { analyticsDrillUrl } from '@/lib/analytics/links';
 import { periodCaption } from '@/lib/analytics/period';
 import type { ServiceContext } from '../context';
 import { runReportQuery, type ReportTable } from '../reporting';
-import type { CellRef } from '../reporting/cell-ref';
-import type { DateSpan } from '../reporting/periods';
-import { typeTotal } from './by-group-type';
 import type { SharedSections } from './figures';
-import { flowFigures } from './flow-figures';
 import {
-  flowChange,
+  netCashFlowChange,
   netWorthChange,
   type Comparison,
-  type FlowFigureId,
   type KeyFigureChange,
 } from './key-figure-change';
-import { flowSparklines, netWorthSparkline, type SparklinePoint } from './key-figure-sparklines';
+import {
+  netCashFlowSparkline,
+  netWorthSparkline,
+  type SparklinePoint,
+} from './key-figure-sparklines';
 import type { AnalyticsReading } from './reading';
 
 /**
- * Analytics' Key figures (spec #225, #204): the four tiles that open the page. Net worth today,
- * loans counting against it, whatever the Period; then the whole Period, captioned with it:
- * Income, Expense and Profit (GLOSSARY: Profit). Income and Expense count only the Income and
- * Expense Category groups, signed so a refund nets within Expense; Capital, Transfers and
- * Unclassified Transactions are left out, as in Spending Insights, so the tiles agree with the
- * cards below.
+ * Analytics' Key figures (spec #225, #204): the two figures that open the page. Net worth today,
+ * loans counting against it, whatever the Period; then Net cash flow over the whole Period,
+ * captioned with it: every flow in or out of the household, Capital and Unclassified Transactions
+ * included, Transfers left out, as the Net cash flow Card and the Profit and loss's foot read it.
+ * Income, Expense and Profit are the statement's rows below, not figures of their own.
  *
- * Each figure is one tile: its label and amount, its link and what it leaves out. A figure is
- * the place a tile's change and sparkline join it.
+ * Each figure is one cell of the row: its label and amount, its link and what it leaves out, its
+ * change and its sparkline.
  */
 
 export const KEY_FIGURES = 'Key figures';
 
-export type KeyFigureId = 'netWorth' | 'income' | 'expense' | 'profit';
+export type KeyFigureId = 'netWorth' | 'netCashFlow';
 
 /** What a figure leaves out for want of an FX rate: Transactions, or Accounts for Net worth. */
 export interface KeyFigureUnconverted {
@@ -47,7 +45,7 @@ export interface KeyFigure {
   label: string;
   /** When the figure stands: "Today", or the Period ("Last 90 days", "1 Jan 2024 – today"). */
   caption: string;
-  /** CHF minor units. Expense is what went out, net of refunds, as a positive amount. */
+  /** CHF minor units, signed: a Net cash flow below zero is money out. */
   value: number;
   /** Nothing to show: Net worth without an Account holding money. */
   isEmpty: boolean;
@@ -61,7 +59,7 @@ export interface KeyFigure {
 }
 
 export interface AnalyticsKeyFigures {
-  /** Net worth, Income, Expense, Profit: the tiles in order. */
+  /** Net worth, then Net cash flow: the row in order. */
   figures: KeyFigure[];
 }
 
@@ -70,22 +68,16 @@ function netWorthToday(trend: ReportTable): number {
   return trend.rowTotals.at(-1) ?? 0;
 }
 
-type FlowType = 'income' | 'expense';
-
 /**
- * Income and expense of a stretch of days, by Category group type, as Spending Insights reads
- * them; or one of them alone.
+ * Every flow of the Period, a row per interval: Net cash flow's total, its sparkline and its
+ * Drill-down. The Net cash flow Card's query.
  */
-function runFlow(
-  ctx: ServiceContext,
-  period: DateSpan,
-  types: readonly FlowType[] = ['income', 'expense'],
-): Promise<ReportTable> {
+function runNetCashFlow(ctx: ServiceContext, reading: AnalyticsReading): Promise<ReportTable> {
   return runReportQuery(ctx, {
-    filters: { categoryGroupTypes: [...types] },
-    dateRange: { kind: 'fixed', from: period.from, to: period.to },
-    rows: 'categoryGroupType',
+    dateRange: reading.range,
+    rows: reading.grain,
     columns: null,
+    includeCapital: true,
   });
 }
 
@@ -96,39 +88,14 @@ export async function keyFigures(
   comparisonLoad: Promise<Comparison>,
 ): Promise<AnalyticsKeyFigures> {
   const { from, to: today } = reading;
-  const period = { from, to: today };
-  // Each type alone too, for what it leaves out: an unconverted expense is no Income's concern.
-  const [flow, incomeOnly, expenseOnly, comparison, balances, trend, perInterval] =
-    await Promise.all([
-      runFlow(ctx, period),
-      runFlow(ctx, period, ['income']),
-      runFlow(ctx, period, ['expense']),
-      comparisonLoad,
-      sections.balances,
-      sections.trend,
-      sections.perInterval,
-    ]);
-  const sparklines = flowSparklines(perInterval, reading);
-  const caption = periodCaption(reading.period, period);
-  const drill = (cell: CellRef) => analyticsDrillUrl(reading.page, flow.query, cell);
-  const values = flowFigures(typeTotal(flow, 'income'), typeTotal(flow, 'expense'));
-  const leftOut: Record<FlowFigureId, number> = {
-    income: incomeOnly.unconvertedCount,
-    expense: expenseOnly.unconvertedCount,
-    profit: flow.unconvertedCount,
-  };
-  const flowFigure = (id: FlowFigureId, label: string, cell: CellRef): KeyFigure => ({
-    id,
-    label,
-    caption,
-    value: values[id],
-    isEmpty: false,
-    href: drill(cell),
-    unconverted: { count: leftOut[id], counted: 'Transaction' },
-    change: flowChange(comparison, id, values[id]),
-    sparkline: sparklines[id],
-  });
+  const [flow, comparison, balances, trend] = await Promise.all([
+    runNetCashFlow(ctx, reading),
+    comparisonLoad,
+    sections.balances,
+    sections.trend,
+  ]);
   const netWorthValue = netWorthToday(trend);
+  const netCashFlowValue = flow.total ?? 0;
   return {
     figures: [
       {
@@ -142,10 +109,17 @@ export async function keyFigures(
         change: netWorthChange(comparison, trend, netWorthValue),
         sparkline: netWorthSparkline(trend),
       },
-      flowFigure('income', 'Income', { row: 'income' }),
-      flowFigure('expense', 'Expense', { row: 'expense' }),
-      // The report holds only Income and Expense groups: its total is both of them.
-      flowFigure('profit', 'Profit', {}),
+      {
+        id: 'netCashFlow',
+        label: 'Net cash flow',
+        caption: periodCaption(reading.period, { from, to: today }),
+        value: netCashFlowValue,
+        isEmpty: false,
+        href: analyticsDrillUrl(reading.page, flow.query, {}),
+        unconverted: { count: flow.unconvertedCount, counted: 'Transaction' },
+        change: netCashFlowChange(comparison, netCashFlowValue),
+        sparkline: netCashFlowSparkline(flow, reading),
+      },
     ],
   };
 }

@@ -36,13 +36,13 @@ export const metadata: Metadata = { title: 'Analytics · Finance Manager' };
 
 /**
  * The page under its Key figures, from `lg` up: three equal columns. Profit and loss, the spine,
- * takes the first two; the aside (the insight, Recent transactions) the third, down two rows; the
- * Cards pair up under the statement, so each is one column wide. Below `lg`, one column in the
- * DOM's order: the statement, the aside, then the Cards. Generous between those parts, tighter
- * within them.
+ * takes the first two, the quiet spending insight under it; the aside (Recent transactions) the
+ * third, down two rows; the Cards pair up under the spine, so each is one column wide. Below `lg`,
+ * one column in the DOM's order: the statement and the insight, the aside, then the Cards.
+ * Generous between those parts, tighter within them.
  */
 const BODY_CLASS = 'grid min-w-0 grid-cols-1 gap-x-5 gap-y-10 lg:grid-cols-3';
-const SPINE_CLASS = 'min-w-0 lg:col-span-2';
+const SPINE_CLASS = 'flex min-w-0 flex-col gap-8 lg:col-span-2';
 const ASIDE_CLASS = 'flex min-w-0 flex-col gap-5 lg:col-start-3 lg:row-span-2 lg:row-start-1';
 /** The Cards, two abreast from `md` up; the order pairs the per-interval Cards at the foot. */
 const CARDS_CLASS = 'grid min-w-0 grid-cols-1 gap-5 md:grid-cols-2 lg:col-span-2';
@@ -100,7 +100,7 @@ export default async function AnalyticsPage({
         cardPeriods={cardPeriods}
       />
       <div className="flex min-w-0 flex-col gap-10">
-        {/* Key figures: one ruled row of four on wide screens, 2×2 below. */}
+        {/* Key figures: Net worth and Net cash flow, one ruled row at every width. */}
         <StreamedSection
           name={KEY_FIGURES}
           retryHref={retryHref}
@@ -109,17 +109,17 @@ export default async function AnalyticsPage({
           <KeyFiguresSection keyFigures={sections.keyFigures} fmt={fmt} />
         </StreamedSection>
         <div className={BODY_CLASS}>
-          {/* The spine: the whole Period's statement, ruled as a ledger. */}
+          {/* The spine: the whole Period's statement, ruled as a ledger, then the insight on it. */}
           <div className={SPINE_CLASS}>
             <StreamedSection name={PROFIT_AND_LOSS} retryHref={retryHref} frame="ledger">
               <ProfitAndLossSection profitAndLoss={sections.profitAndLoss} fmt={fmt} />
             </StreamedSection>
-          </div>
-          {/* Beside it: the spending insight, then the latest Transactions. */}
-          <aside className={ASIDE_CLASS}>
             <StreamedSection name={SPENDING_INSIGHTS} retryHref={retryHref}>
               <SpendingInsightsSection insights={sections.spendingInsights} />
             </StreamedSection>
+          </div>
+          {/* Beside it: the latest Transactions. */}
+          <aside className={ASIDE_CLASS}>
             <StreamedSection name={RECENT_TRANSACTIONS} retryHref={retryHref}>
               <RecentTransactionsSection recent={sections.recentTransactions} today={today} />
             </StreamedSection>

@@ -85,72 +85,57 @@ async function drilled(figure: KeyFigure): Promise<number> {
   return page.sumChfMinor ?? 0;
 }
 
+const figuresOf = async (period: Period) =>
+  (await loadSection(t.ctx, period, 'keyFigures')).figures as [KeyFigure, KeyFigure];
+
 describe('Key figures', () => {
-  it('gives Net worth today and the whole Period: income, expense and profit, captioned with it', async () => {
+  it('gives Net worth today and Net cash flow over the whole Period, captioned with it', async () => {
     fixToday('2025-05-20');
     await dataset();
 
     const section = await loadSection(t.ctx, MONTHLY, 'keyFigures');
 
-    // 21 May 2024 – today: 3,500.00 in; 900.00 of groceries less the 50.00 refund out. The
-    // property purchase, the Unclassified payment and the Transfer count in neither.
+    // 21 May 2024 – today: 3,500.00 in, 850.00 out on groceries, the 2,000.00 property purchase
+    // and the 70.00 Unclassified payment. The Transfer counts in neither.
     expect(amounts(section.figures)).toEqual([
       ['Net worth', NET_WORTH_TODAY],
-      ['Income', 350_000],
-      ['Expense', 85_000],
-      ['Profit', 265_000],
+      ['Net cash flow', 350_000 - 85_000 - 200_000 - 7_000],
     ]);
-    expect(section.figures.map((figure) => figure.caption)).toEqual([
-      'Today',
-      'Last 12 months',
-      'Last 12 months',
-      'Last 12 months',
-    ]);
+    expect(section.figures.map((figure) => figure.caption)).toEqual(['Today', 'Last 12 months']);
   });
 
-  it("sums Income, Expense and Profit of the Period's intervals, its first cut short", async () => {
+  it("sums Net cash flow of the Period's intervals, its first cut short", async () => {
     fixToday('2025-05-20');
     await dataset();
 
     // 15 Feb – today: the February groceries (on the 11th) fall before the Period.
-    const period: Period = { kind: 'custom', from: '2025-02-15' };
-    const section = await loadSection(t.ctx, period, 'keyFigures');
-    const [, income, expense, profit] = section.figures as [KeyFigure, ...KeyFigure[]];
+    const [, netCashFlow] = await figuresOf({ kind: 'custom', from: '2025-02-15' });
 
-    expect(amounts(section.figures).slice(1)).toEqual([
-      ['Income', 270_000],
-      ['Expense', 45_000],
-      ['Profit', 225_000],
+    expect(netCashFlow.value).toBe(18_000);
+    expect(netCashFlow.sparkline.map((point) => [point.label, point.value])).toEqual([
+      ['Feb 2025', 50_000],
+      ['Mar 2025', 0],
+      ['Apr 2025', 80_000],
+      ['May 2025', -112_000],
     ]);
-    for (const figure of [income, expense, profit]) {
-      const sum = figure!.sparkline.reduce((total, point) => total + point.value, 0);
-      expect(sum, figure!.label).toBe(figure!.value);
-    }
-    expect(income!.sparkline.map((point) => point.label)).toEqual([
-      'Feb 2025',
-      'Mar 2025',
-      'Apr 2025',
-      'May 2025',
+    expect(netCashFlow.sparkline.map((point) => point.isPartial)).toEqual([
+      true,
+      false,
+      false,
+      true,
     ]);
-    expect(income!.caption).toBe('15 Feb 2025 – today');
+    expect(netCashFlow.caption).toBe('15 Feb 2025 – today');
   });
 
-  it('opens the Transactions behind each flow figure, and the Accounts as of today for Net worth', async () => {
+  it('opens the Transactions behind Net cash flow, and the Accounts as of today for Net worth', async () => {
     fixToday('2025-05-20');
     await dataset();
 
-    const [netWorth, income, expense, profit] = (await loadSection(t.ctx, MONTHLY, 'keyFigures'))
-      .figures as [KeyFigure, KeyFigure, KeyFigure, KeyFigure];
+    const [netWorth, netCashFlow] = await figuresOf(MONTHLY);
 
     expect(netWorth.href).toBe('/accounts?date=2025-05-20');
-    expect(await drilled(income)).toBe(350_000);
-    // Expense is shown as what went out: its Transactions are booked negative.
-    expect(await drilled(expense)).toBe(-85_000);
-    // Profit opens both: the four salaries, the groceries and the refund.
-    const both = await openDrill(t.ctx, profit.href);
-    expect(both.sumChfMinor).toBe(265_000);
-    expect(both.total).toBe(8);
-    expect(originOf(profit.href)).toEqual({
+    expect(await drilled(netCashFlow)).toBe(58_000);
+    expect(originOf(netCashFlow.href)).toEqual({
       kind: 'analytics',
       page: { period: MONTHLY, cardPeriods: {} },
     });
@@ -166,15 +151,11 @@ describe('Key figures', () => {
     // Q2: April and May. 2025: February too; December 2024 is in neither.
     expect(amounts(quarter.figures)).toEqual([
       ['Net worth', NET_WORTH_TODAY],
-      ['Income', 220_000],
-      ['Expense', 45_000],
-      ['Profit', 175_000],
+      ['Net cash flow', -32_000],
     ]);
     expect(amounts(year.figures)).toEqual([
       ['Net worth', NET_WORTH_TODAY],
-      ['Income', 270_000],
-      ['Expense', 85_000],
-      ['Profit', 185_000],
+      ['Net cash flow', -22_000],
     ]);
     expect(quarter.figures[1]!.caption).toBe('Quarter to date');
     expect(year.figures[1]!.caption).toBe('Year to date');
@@ -182,19 +163,29 @@ describe('Key figures', () => {
       [QUARTER_TO_DATE, quarter],
       [YEAR_TO_DATE, year],
     ] as const) {
-      for (const figure of section.figures.slice(1)) {
-        const sign = figure.id === 'expense' ? -1 : 1;
-        expect(await drilled(figure), figure.label).toBe(sign * figure.value);
-        expect(originOf(figure.href)).toEqual({
-          kind: 'analytics',
-          page: { period, cardPeriods: {} },
-        });
-      }
-      expect(section.figures[0]!.href).toBe('/accounts?date=2025-05-20');
+      const [netWorth, netCashFlow] = section.figures as [KeyFigure, KeyFigure];
+      expect(await drilled(netCashFlow)).toBe(netCashFlow.value);
+      expect(originOf(netCashFlow.href)).toEqual({
+        kind: 'analytics',
+        page: { period, cardPeriods: {} },
+      });
+      expect(netWorth.href).toBe('/accounts?date=2025-05-20');
     }
   });
 
-  it('shows CHF 0 for a Period with no income, and a negative Profit', async () => {
+  it("agrees with the Profit and loss statement's Net cash flow over the same Period", async () => {
+    fixToday('2025-05-20');
+    await dataset();
+
+    for (const period of [MONTHLY, QUARTER_TO_DATE, SINCE_MAY]) {
+      const [, netCashFlow] = await figuresOf(period);
+      const { rows } = await loadSection(t.ctx, period, 'profitAndLoss');
+
+      expect(netCashFlow.value).toBe(rows.find((row) => row.id === 'netCashFlow')!.value);
+    }
+  });
+
+  it('shows a negative Net cash flow for a Period that only spent', async () => {
     fixToday('2025-05-20');
     const { salary, groceries } = await categories();
     const ubs = await seedAccount(t.ctx, 'UBS');
@@ -203,29 +194,24 @@ describe('Key figures', () => {
       { bookingDate: '2025-05-05', amountMinor: -30_000, classify: groceries },
     ]);
 
-    const [, income, expense, profit] = (await loadSection(t.ctx, SINCE_MAY, 'keyFigures'))
-      .figures as [KeyFigure, KeyFigure, KeyFigure, KeyFigure];
+    const [, netCashFlow] = await figuresOf(SINCE_MAY);
 
-    expect([income.value, expense.value, profit.value]).toEqual([0, 30_000, -30_000]);
-    expect(profit.label).toBe('Profit');
-    expect(await drilled(income)).toBe(0);
-    expect(await drilled(profit)).toBe(-30_000);
+    expect(netCashFlow.value).toBe(-30_000);
+    expect(await drilled(netCashFlow)).toBe(-30_000);
   });
 
-  it('with no Accounts, has no Net worth to show and CHF 0 for the interval', async () => {
+  it('with no Accounts, has no Net worth to show and CHF 0 for the Period', async () => {
     fixToday('2025-05-20');
 
     const section = await loadSection(t.ctx, MONTHLY, 'keyFigures');
 
     expect(section.figures.map((figure) => [figure.label, figure.value, figure.isEmpty])).toEqual([
       ['Net worth', 0, true],
-      ['Income', 0, false],
-      ['Expense', 0, false],
-      ['Profit', 0, false],
+      ['Net cash flow', 0, false],
     ]);
   });
 
-  it('flags an unconverted expense on Expense and Profit, not Income', async () => {
+  it('flags an unconverted Transaction on Net cash flow, and an unconverted Account on Net worth', async () => {
     fixToday('2025-05-20');
     const { salary, groceries } = await categories();
     const ubs = await seedAccount(t.ctx, 'UBS');
@@ -238,35 +224,11 @@ describe('Key figures', () => {
       { bookingDate: '2025-05-12', amountMinor: -5_000, classify: groceries },
     ]);
 
-    const [netWorth, income, expense, profit] = (await loadSection(t.ctx, MONTHLY, 'keyFigures'))
-      .figures as [KeyFigure, KeyFigure, KeyFigure, KeyFigure];
+    const [netWorth, netCashFlow] = await figuresOf(MONTHLY);
 
     expect(netWorth.unconverted).toEqual({ count: 1, counted: 'Account' });
     expect(netWorth.value).toBe(120_000);
-    expect(expense.value).toBe(0);
-    expect(income.unconverted).toEqual({ count: 0, counted: 'Transaction' });
-    expect(expense.unconverted).toEqual({ count: 1, counted: 'Transaction' });
-    expect(profit.unconverted).toEqual({ count: 1, counted: 'Transaction' });
-  });
-
-  it('flags an unconverted income on Income and Profit, not Expense', async () => {
-    fixToday('2025-05-20');
-    const { salary, groceries } = await categories();
-    const ubs = await seedAccount(t.ctx, 'UBS');
-    const ca = await seedAccount(t.ctx, 'CA', 'EUR');
-    await seedClassified(t.ctx, ubs, [
-      { bookingDate: '2025-05-10', amountMinor: -30_000, classify: groceries },
-    ]);
-    await seedClassified(t.ctx, ca, [
-      { bookingDate: '2025-05-12', amountMinor: 50_000, classify: salary },
-    ]);
-
-    const [, income, expense, profit] = (await loadSection(t.ctx, MONTHLY, 'keyFigures'))
-      .figures as [KeyFigure, KeyFigure, KeyFigure, KeyFigure];
-
-    expect(income.value).toBe(0);
-    expect(income.unconverted.count).toBe(1);
-    expect(expense.unconverted.count).toBe(0);
-    expect(profit.unconverted.count).toBe(1);
+    expect(netCashFlow.value).toBe(120_000);
+    expect(netCashFlow.unconverted).toEqual({ count: 1, counted: 'Transaction' });
   });
 });

@@ -119,10 +119,10 @@ describe('a preset Period', () => {
     });
     expect(keys(reading.intervals)[0]).toBe('2024-09');
     // Its figures are captioned with the clamped start, not the preset's.
-    const income = sections.keyFigures.figures.find((figure) => figure.id === 'income')!;
-    expect(income.caption).toBe('10 Sep 2024 – today');
+    const netCashFlow = sections.keyFigures.figures.find((figure) => figure.id === 'netCashFlow')!;
+    expect(netCashFlow.caption).toBe('10 Sep 2024 – today');
     // Read from a later start than its preset gives: compared with as many days just before.
-    expect(income.change?.label).toBe('vs 2 Mar – 9 Sep 2024');
+    expect(netCashFlow.change?.label).toBe('vs 2 Mar – 9 Sep 2024');
   });
 
   it('is read as named when it starts on or after the first Transaction', async () => {
@@ -135,9 +135,9 @@ describe('a preset Period', () => {
     );
 
     expect(reading.from).toBe('2025-01-01');
-    const income = sections.keyFigures.figures.find((figure) => figure.id === 'income')!;
-    expect(income.caption).toBe('Year to date');
-    expect(income.change?.label).toBe('vs 1 Jan – 20 Mar 2024');
+    const netCashFlow = sections.keyFigures.figures.find((figure) => figure.id === 'netCashFlow')!;
+    expect(netCashFlow.caption).toBe('Year to date');
+    expect(netCashFlow.change?.label).toBe('vs 1 Jan – 20 Mar 2024');
   });
 });
 
@@ -260,9 +260,11 @@ describe('a Card Period', () => {
     expect(keys(sections.netCashFlow.periods)).toEqual(pageIntervals);
     expect(keys(sections.profitPerInterval.heatmap.columns)).toEqual(pageIntervals);
     expect(netOf(sections.netCashFlow.periods)).toBe(-6_000);
-    expect(sections.keyFigures.figures.find((figure) => figure.id === 'expense')).toMatchObject({
-      caption: 'Year to date',
-    });
+    expect(sections.keyFigures.figures.find((figure) => figure.id === 'netCashFlow')).toMatchObject(
+      {
+        caption: 'Year to date',
+      },
+    );
   });
 
   it('ignores a former Categories per interval pin: that table has its own page now', async () => {

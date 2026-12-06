@@ -49,9 +49,6 @@
   --color-ramp-5: oklch(0.43 0.05 228);
   --color-on-ramp: #ffffff; /* the bar's text and translucent fills; text on the dark ramp shades */
   --color-on-ink: var(--color-paper); /* text on an ink fill: selected list items */
-  /* The insight tile: a deep, flat step of the ramp, so white text and its translucent marks
-     pass AA on it (on-ramp/60 ≥ 4.5:1). */
-  --color-insight: color-mix(in srgb, var(--color-ramp-4) 40%, var(--color-surface));
 
   /* Meaning, kept apart from the accent: never use these for decoration. Readable, not
      fluorescent: chroma 0.08–0.13 at a lightness that clears AA on every dark fill. positive a

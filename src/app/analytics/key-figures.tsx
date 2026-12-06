@@ -8,24 +8,19 @@ import { ChangeLine } from './key-figure-change';
 import { UnconvertedNote } from './section';
 
 /**
- * The four figures as one ruled row, like the head of a ledger: no tiles, a rule above and below,
- * and a hairline between figures. One row from `lg` up; a 2×2 grid below, ruled across its middle.
+ * The two figures as one ruled row, like the head of a ledger: no tiles, a rule above and below,
+ * and a hairline between them, side by side at every width.
  */
-const ROW_CLASS = 'grid min-w-0 grid-cols-2 border-y border-rule lg:grid-cols-4';
+const ROW_CLASS = 'grid min-w-0 grid-cols-2 border-y border-rule';
 /**
- * One figure: its change line and sparkline stack under the amount. The first column starts on
- * the page's edge, flush with the statement below; the others sit a gutter in from their rule.
+ * One figure: its change line and sparkline stack under the amount. The first starts on the page's
+ * edge, flush with the statement below; the second sits a gutter in from its rule. Counted by
+ * type: the row's hidden heading (or "Loading") is a sibling, but never a figure.
  */
-const FIGURE_CLASS = [
-  'flex min-w-0 flex-col gap-1 border-rule px-3 py-4 sm:px-5',
-  // Counted by type: the row's hidden heading (or "Loading") is a sibling, but never a figure.
-  // Phones and tablets: two columns, the second ruled off, the second row ruled from the first.
-  'max-lg:nth-of-type-[odd]:pl-0 max-lg:nth-of-type-[even]:border-l max-lg:nth-of-type-[n+3]:border-t',
-  // Wide: four columns, each after the first ruled off.
-  'lg:first-of-type:pl-0 lg:not-first-of-type:border-l',
-].join(' ');
+const FIGURE_CLASS =
+  'flex min-w-0 flex-col gap-1 border-rule px-3 py-4 first-of-type:pl-0 not-first-of-type:border-l sm:px-5';
 
-const PLACEHOLDER_LABELS = ['Net worth', 'Income', 'Expense', 'Profit'] as const;
+const PLACEHOLDER_LABELS = ['Net worth', 'Net cash flow'] as const;
 
 /** Key figures while they load: the ruled row, each figure its label over a quiet block. */
 export function KeyFiguresPlaceholder() {
@@ -53,7 +48,8 @@ interface FigureCellProps {
  */
 function FigureCell({ figure, fmt }: FigureCellProps) {
   return (
-    <section aria-label={figure.label} className={FIGURE_CLASS}>
+    // A group, not a landmark: the Net cash flow Card below is the region of that name.
+    <div role="group" aria-label={figure.label} className={FIGURE_CLASS}>
       <div className={`${TITLE_ROW_CLASS} items-baseline`}>
         <h3 className="font-medium">{figure.label}</h3>
         {!figure.isEmpty && <p className="text-sm text-muted">{figure.caption}</p>}
@@ -68,14 +64,12 @@ function FigureCell({ figure, fmt }: FigureCellProps) {
           >
             {fmt.amount(figure.value, { currency: BASE_CURRENCY, isWhole: true })}
           </Link>
-          {figure.change && (
-            <ChangeLine change={figure.change} fmt={fmt} isLabelHidden />
-          )}
+          {figure.change && <ChangeLine change={figure.change} fmt={fmt} isLabelHidden />}
         </>
       )}
       {!figure.isEmpty && <FigureSparklineMark points={figure.sparkline} />}
       {figure.unconverted.count > 0 && <UnconvertedNote {...figure.unconverted} />}
-    </section>
+    </div>
   );
 }
 
@@ -85,8 +79,9 @@ interface KeyFiguresSectionProps {
 }
 
 /**
- * Analytics' Key figures, once they arrive: Net worth today, then Income, Expense and Profit
- * over the current interval to date, in one ruled row, each amount opening what is behind it.
+ * Analytics' Key figures, once they arrive: Net worth today, then Net cash flow over the Period,
+ * in one ruled row, each amount opening what is behind it. Income, Expense and Profit are the
+ * statement's rows below.
  */
 export async function KeyFiguresSection({ keyFigures, fmt }: KeyFiguresSectionProps) {
   const { figures } = await keyFigures;

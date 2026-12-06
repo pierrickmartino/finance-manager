@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useFormatter } from '@/components/formatter-provider';
-import { INSIGHT_TILE_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
+import { SECTION_TITLE_CLASS, STEP_LINK_CLASS, TILE_CLASS } from '@/components/surface';
 import { leftOutForFx } from '@/lib/reporting/drill-summary';
 import type { TimeAxis } from '@/server/services/reporting/query';
 import {
@@ -30,8 +30,8 @@ interface SpendingChartProps {
 }
 
 /**
- * Each full period's spending as a bar against the dashed average line, the latest lit. It fills
- * the card's height from `lg` up; below, the card has no set height, so the bars get one.
+ * Each full period's spending as a bar against the dashed average line, the latest lit in the
+ * ramp's light step, the others a deeper one.
  */
 function SpendingChart({ months, period, money }: SpendingChartProps) {
   const chart = spendingBars(months);
@@ -40,41 +40,34 @@ function SpendingChart({ months, period, money }: SpendingChartProps) {
   const caption = `Spent per ${period}`;
   const label = `${caption}: ${bars.map((bar) => `${bar.label} ${money(bar.expense)}`).join(', ')}. Average ${money(Math.round(average))}.`;
   return (
-    <figure className="mt-6 flex min-h-40 flex-1 flex-col">
-      <figcaption className="flex items-baseline justify-between text-xs text-on-ramp/70">
+    <figure className="mt-5 flex flex-col">
+      <figcaption className="flex items-baseline justify-between text-xs text-muted">
         <span>{caption}</span>
         <span>
           Average <span className="tabular-nums">{money(Math.round(average))}</span>
         </span>
       </figcaption>
-      <div
-        role="img"
-        aria-label={label}
-        className="relative mt-2 flex h-32 items-end gap-1.5 lg:h-auto lg:flex-1"
-      >
+      <div role="img" aria-label={label} className="relative mt-2 flex h-28 items-end gap-1.5">
         <div
           aria-hidden
-          className="absolute inset-x-0 border-t border-dashed border-on-ramp/50"
+          className="absolute inset-x-0 border-t border-dashed border-faint"
           style={{ bottom: `${averageShare * 100}%` }}
         />
         {bars.map((bar) => (
           <div
             key={bar.label}
             title={`${bar.label}: ${money(bar.expense)}`}
-            className={`flex-1 rounded-t-md ${bar.isLatest ? 'bg-on-ramp' : 'bg-on-ramp/25'}`}
+            className={`flex-1 rounded-t-sm ${bar.isLatest ? 'bg-ramp-2' : 'bg-ramp-4'}`}
             style={{ height: `${Math.max(2, bar.share * 100)}%` }}
           />
         ))}
       </div>
       {/* Contained, so many labels (a day's each) truncate rather than widen the card. */}
-      <div
-        aria-hidden
-        className="mt-1.5 flex gap-1.5 text-[10px] text-on-ramp/60 contain-inline-size"
-      >
+      <div aria-hidden className="mt-1.5 flex gap-1.5 text-[10px] text-muted contain-inline-size">
         {bars.map((bar) => (
           <span
             key={bar.label}
-            className={`flex-1 truncate text-center ${bar.isLatest ? 'font-medium text-on-ramp' : ''}`}
+            className={`flex-1 truncate text-center ${bar.isLatest ? 'font-medium text-ink' : ''}`}
           >
             {barLabel(bar.label, period)}
           </span>
@@ -85,9 +78,8 @@ function SpendingChart({ months, period, money }: SpendingChartProps) {
 }
 
 /**
- * How the latest full month compares, on a deep step of the ramp: one sentence, then each full month's
- * spending against the average. As tall as Recent transactions (both span the overview row's two
- * rows from `lg` up).
+ * How the latest full month compares, as a quiet tile under the statement: one sentence, each full
+ * month's spending against the average, then a plain link to that month's Transactions.
  */
 export function InsightCard({
   flow,
@@ -103,11 +95,11 @@ export function InsightCard({
   if (!insight) return null;
   const [before, change, after] = insight.detail;
   return (
-    <section aria-labelledby="overview-insight" className={`${INSIGHT_TILE_CLASS} flex flex-col`}>
+    <section aria-labelledby="overview-insight" className={`${TILE_CLASS} flex flex-col`}>
       <h2 id="overview-insight" className={SECTION_TITLE_CLASS}>
         {insight.headline}
       </h2>
-      <p className="mt-3 max-w-sm text-on-ramp/80">
+      <p className="mt-2 max-w-prose text-ink-soft">
         {before}
         <FigureLink
           href={flow.changeHref}
@@ -117,14 +109,14 @@ export function InsightCard({
         </FigureLink>
         {after}
       </p>
-      <Unconverted count={unconvertedCount} className="mt-2 text-on-ramp/80" />
+      <Unconverted count={unconvertedCount} className="mt-2 text-warning" />
       <SpendingChart months={flow.months} period={flow.period} money={money} />
       {flow.latestHref && (
-        <Link
-          href={flow.latestHref}
-          className="mt-6 self-start rounded-lg bg-on-ramp px-5 py-2.5 text-sm font-medium text-paper hover:bg-on-ramp/90"
-        >
+        <Link href={flow.latestHref} className={`${STEP_LINK_CLASS} mt-4 self-start`}>
           See the Transactions
+          <span aria-hidden className="text-muted">
+            →
+          </span>
         </Link>
       )}
     </section>

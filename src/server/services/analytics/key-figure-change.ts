@@ -3,25 +3,24 @@ import { analyticsDrillUrl } from '@/lib/analytics/links';
 import type { ServiceContext } from '../context';
 import { addDays } from '../fx/dates';
 import { runReportQuery, type ReportTable } from '../reporting';
-import type { CellRef } from '../reporting/cell-ref';
 import { periodKey, periodOf, type DateSpan } from '../reporting/periods';
-import type { ReportQueryInput } from '../reporting/query';
-import { byGroupType, typeTotal } from './by-group-type';
+import { reportQueryInput, type ReportQueryInput } from '../reporting/query';
+import { byGroupType } from './by-group-type';
 import { comparisonLabel, comparisonPeriod } from './comparison-period';
-import { flowFigures, type FlowFigureId } from './flow-figures';
 import type { AnalyticsReading } from './reading';
 
 /**
- * A Key figure's change line (spec #225, #204): Income, Expense and Profit over the Period against
- * the same figure over its Comparison period (GLOSSARY), Net worth against its value at the end of
- * the previous interval. There is no change when the Account data doesn't reach back to what it is
+ * A figure's change line (spec #225, #204): Net cash flow and the Profit and loss rows over the
+ * Period against the same figure over its Comparison period (GLOSSARY), Net worth against its
+ * value at the end of the previous interval. There is no change when the Account data doesn't reach back to what it is
  * compared with: the Comparison period's start, or for Net worth the previous interval's end.
  */
 
 export type ChangeDirection = 'up' | 'down' | 'flat';
 
 /**
- * Which direction of change is good: up for Income, Profit and Net worth, down for Expense;
+ * Which direction of change is good: up for Income, Profit, Net cash flow and Net worth, down for
+ * Expense;
  * neither for a figure whose moves are neither good nor bad (the Profit and loss's Capital and
  * Unclassified).
  */
@@ -56,34 +55,8 @@ export interface KeyFigureChange {
   href: string;
 }
 
-export type { FlowFigureId } from './flow-figures';
-
-/** The cell of the comparison report each flow figure is. */
-const FLOW_CELLS: Record<FlowFigureId, CellRef> = {
-  income: { column: 'income', withPeriodSubtotals: true },
-  expense: { column: 'expense', withPeriodSubtotals: true },
-  // The report holds only Income and Expense groups: its total is both of them.
-  profit: { withPeriodSubtotals: true },
-};
-
-/** The Key figures' flows: only the Income and Expense Category groups. */
-const INCOME_AND_EXPENSE: BothStretchesFlows = {
-  filters: { categoryGroupTypes: ['income', 'expense'] },
-};
-
-/** Which way each flow figure is good: more spending is never good. */
-const FLOW_GOOD_DIRECTIONS: Record<FlowFigureId, GoodDirection> = {
-  income: 'up',
-  expense: 'down',
-  profit: 'up',
-};
-
-/** What each flow figure's % is a share of: Profit is often a loss before. */
-const FLOW_PERCENT_BASES: Record<FlowFigureId, PercentBase> = {
-  income: 'positive',
-  expense: 'positive',
-  profit: 'size',
-};
+/** Net cash flow's flows: every non-Transfer flow, Capital included. */
+export const EVERY_FLOW: BothStretchesFlows = { includeCapital: true };
 
 /** What a Key figure's change is read from, over a reading. */
 export interface Comparison {
@@ -92,11 +65,9 @@ export interface Comparison {
   period: DateSpan;
   /** The first day any Account holds data; null when none does. */
   dataStart: string | null;
-  /** Income and expense of both stretches, a row per interval: what a change line opens. */
-  report: ReportTable;
   /**
-   * Every flow of the Comparison period, a row per Category group type (`byGroupType`): Income and
-   * Expense for the Key figures, and Capital and Unclassified too for the Profit and loss.
+   * Every flow of the Comparison period, a row per Category group type (`byGroupType`): all of
+   * them for Net cash flow, each one for the Profit and loss's rows.
    */
   earlier: ReportTable;
 }
@@ -177,12 +148,11 @@ export async function loadComparison(
   dataStart: string | null,
 ): Promise<Comparison> {
   const period = comparisonPeriod(reading.period, { from: reading.from, to: reading.to });
-  const window = { reading, period, dataStart };
-  const [report, earlier] = await Promise.all([
-    runReportQuery(ctx, bothStretchesQuery(window, INCOME_AND_EXPENSE)),
-    runReportQuery(ctx, byGroupType({ kind: 'fixed', from: period.from, to: period.to })),
-  ]);
-  return { ...window, report, earlier };
+  const earlier = await runReportQuery(
+    ctx,
+    byGroupType({ kind: 'fixed', from: period.from, to: period.to }),
+  );
+  return { reading, period, dataStart, earlier };
 }
 
 const reachesBack = ({ dataStart }: Pick<Comparison, 'dataStart'>, date: string) =>
@@ -201,19 +171,15 @@ export function periodChange(
   return changeOf(values, { ...options, period, today: reading.to });
 }
 
-/** A flow figure's change against the Comparison period; null when the data doesn't reach back. */
-export function flowChange(
-  comparison: Comparison,
-  id: FlowFigureId,
-  value: number,
-): KeyFigureChange | null {
-  const { earlier: before } = comparison;
-  const earlier = flowFigures(typeTotal(before, 'income'), typeTotal(before, 'expense'))[id];
-  const { reading, report } = comparison;
-  return periodChange(comparison, [value, earlier], {
-    goodDirection: FLOW_GOOD_DIRECTIONS[id],
-    percentBase: FLOW_PERCENT_BASES[id],
-    href: analyticsDrillUrl(reading.page, report.query, FLOW_CELLS[id]),
+/**
+ * Net cash flow's change against the Comparison period, opening every flow of both stretches;
+ * null when the data doesn't reach back. The Profit and loss's Net cash flow row reads the same.
+ */
+export function netCashFlowChange(comparison: Comparison, value: number): KeyFigureChange | null {
+  const both = reportQueryInput.parse(bothStretchesQuery(comparison, EVERY_FLOW));
+  return periodChange(comparison, [value, comparison.earlier.total ?? 0], {
+    goodDirection: 'up',
+    href: analyticsDrillUrl(comparison.reading.page, both, { withPeriodSubtotals: true }),
   });
 }
 

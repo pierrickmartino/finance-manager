@@ -26,6 +26,12 @@ export const HEADLINE_AMOUNT_CLASS = 'font-display text-3xl tracking-tight tabul
  */
 export const KEY_FIGURE_AMOUNT_CLASS =
   'font-display text-xl leading-tight tracking-tight tabular-nums sm:text-3xl';
+/**
+ * The figure a statement comes to, set above it at display size (Profit and loss's Net cash flow):
+ * the page's largest number, so the spine reads first. Narrowed display face, tight leading.
+ */
+export const STATEMENT_HEADLINE_CLASS =
+  'font-display text-4xl leading-none tracking-tight tabular-nums sm:text-6xl';
 
 // Surfaces -------------------------------------------------------------------------------------
 
@@ -79,7 +85,10 @@ export const DRAWER_CLASS =
   'drawer-enter fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-[46rem] border-l border-accent/50 bg-paper p-0 text-ink shadow-2xl backdrop:bg-paper/60';
 /** A popover over the page: a menu or picker opened from a toolbar or the dock. */
 export const POPOVER_CLASS = `rounded-xl ${FLOATING_CLASS} p-2 text-ink shadow-xl`;
-/** A tile of Analytics (its Cards and the aside's sections): a little rounder and roomier than CARD_CLASS. */
+/**
+ * A tile of Analytics (its Cards, the insight and Recent transactions): a little rounder and
+ * roomier than CARD_CLASS.
+ */
 export const TILE_CLASS = `rounded-3xl ${SURFACE_CLASS} p-5`;
 /**
  * A Card (loaded, loading or failed): TILE_CLASS that is also an inline-size container, so
@@ -87,11 +96,6 @@ export const TILE_CLASS = `rounded-3xl ${SURFACE_CLASS} p-5`;
  * Cards: containment changes how an element sizes itself, so TILE_CLASS stays plain.
  */
 export const CARD_TILE_CLASS = `${TILE_CLASS} @container`;
-/**
- * The insight tile (Analytics' spending insight): TILE_CLASS in a deep step of the ramp
- * (`insight`, opaque) instead of `surface`, under white `on-ramp` text.
- */
-export const INSIGHT_TILE_CLASS = 'rounded-3xl border border-rule bg-insight p-6 text-on-ramp';
 
 /**
  * A quiet block standing in for content still loading (a card's chart, a line of text): a

@@ -137,7 +137,7 @@ async function openListWithDock(page: Page): Promise<Locator> {
 function unframedSections(page: Page): Locator[] {
   return [
     page.getByRole('region', { name: 'Key figures' }),
-    page.getByRole('region', { name: 'Key figures' }).getByRole('region', { name: 'Net worth' }),
+    page.getByRole('region', { name: 'Key figures' }).getByRole('group', { name: 'Net worth' }),
     page.getByRole('region', { name: 'Profit and loss', exact: true }),
   ];
 }
