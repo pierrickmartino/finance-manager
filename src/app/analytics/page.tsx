@@ -23,6 +23,7 @@ import {
   SPENDING_BY_CATEGORY,
   SPENDING_INSIGHTS,
 } from '@/server/services/analytics';
+import { CardGroup } from './card-group';
 import { CardSection } from './card-section';
 import { KeyFiguresPlaceholder, KeyFiguresSection } from './key-figures';
 import { ProfitAndLossSection } from './profit-and-loss';
@@ -37,15 +38,16 @@ export const metadata: Metadata = { title: 'Analytics · Finance Manager' };
 /**
  * The page under its Key figures, from `lg` up: three equal columns. Profit and loss, the spine,
  * takes the first two, the quiet spending insight under it; the aside (Recent transactions) the
- * third, down two rows; the Cards pair up under the spine, so each is one column wide. Below `lg`,
- * one column in the DOM's order: the statement and the insight, the aside, then the Cards.
+ * third, down two rows; the Cards' two groups stand under the spine, their Cards paired, so each
+ * is one column wide. Below `lg`, one column in the DOM's order: the statement and the insight,
+ * the aside, then the groups.
  * Generous between those parts, tighter within them.
  */
 const BODY_CLASS = 'grid min-w-0 grid-cols-1 gap-x-5 gap-y-10 lg:grid-cols-3';
 const SPINE_CLASS = 'flex min-w-0 flex-col gap-8 lg:col-span-2';
 const ASIDE_CLASS = 'flex min-w-0 flex-col gap-5 lg:col-start-3 lg:row-span-2 lg:row-start-1';
-/** The Cards, two abreast from `md` up; the order pairs the per-interval Cards at the foot. */
-const CARDS_CLASS = 'grid min-w-0 grid-cols-1 gap-5 md:grid-cols-2 lg:col-span-2';
+/** The Cards' two groups, under the spine, spaced as the page's parts are. */
+const CARD_GROUPS_CLASS = 'flex min-w-0 flex-col gap-10 lg:col-span-2';
 
 /**
  * Analytics (GLOSSARY, ADR-0016, ADR-0021): one fixed page of reports read over the Period preset
@@ -124,38 +126,42 @@ export default async function AnalyticsPage({
               <RecentTransactionsSection recent={sections.recentTransactions} today={today} />
             </StreamedSection>
           </aside>
-          {/* The Cards: totals, where it went, then the per-interval reads. */}
-          <div className={CARDS_CLASS}>
-            <StreamedSection
-              name={INCOME_VS_EXPENSE}
-              retryHref={retryHref}
-              frame="card"
-              placeholder={<IncomeVsExpensePlaceholder name={INCOME_VS_EXPENSE} />}
-            >
-              <CardSection card={sections.incomeVsExpense} section="income-vs-expense" />
-            </StreamedSection>
-            <StreamedSection name={ACCOUNT_BALANCES} retryHref={retryHref} frame="card">
-              <CardSection card={sections.accountBalances} />
-            </StreamedSection>
-            <StreamedSection name={SPENDING_BY_CATEGORY} retryHref={retryHref} frame="card">
-              <CardSection card={sections.spendingByCategory} section="spending-by-category" />
-            </StreamedSection>
-            <StreamedSection
-              name={INCOME_AND_EXPENSE_PER_INTERVAL}
-              retryHref={retryHref}
-              frame="card"
-            >
-              <CardSection
-                card={sections.incomeAndExpensePerInterval}
-                section="income-and-expense-per-interval"
-              />
-            </StreamedSection>
-            <StreamedSection name={NET_CASH_FLOW} retryHref={retryHref} frame="card">
-              <CardSection card={sections.netCashFlow} section="net-cash-flow" />
-            </StreamedSection>
-            <StreamedSection name={PROFIT_PER_INTERVAL} retryHref={retryHref} frame="card">
-              <CardSection card={sections.profitPerInterval} section="profit-per-interval" />
-            </StreamedSection>
+          {/* The Cards, in two groups: where money stands and went, then each read per Interval. */}
+          <div className={CARD_GROUPS_CLASS}>
+            <CardGroup title="Balances and categories">
+              <StreamedSection name={ACCOUNT_BALANCES} retryHref={retryHref} frame="card">
+                <CardSection card={sections.accountBalances} />
+              </StreamedSection>
+              <StreamedSection name={SPENDING_BY_CATEGORY} retryHref={retryHref} frame="card">
+                <CardSection card={sections.spendingByCategory} section="spending-by-category" />
+              </StreamedSection>
+            </CardGroup>
+            <CardGroup title="Per interval">
+              <StreamedSection
+                name={INCOME_VS_EXPENSE}
+                retryHref={retryHref}
+                frame="card"
+                placeholder={<IncomeVsExpensePlaceholder name={INCOME_VS_EXPENSE} />}
+              >
+                <CardSection card={sections.incomeVsExpense} section="income-vs-expense" />
+              </StreamedSection>
+              <StreamedSection
+                name={INCOME_AND_EXPENSE_PER_INTERVAL}
+                retryHref={retryHref}
+                frame="card"
+              >
+                <CardSection
+                  card={sections.incomeAndExpensePerInterval}
+                  section="income-and-expense-per-interval"
+                />
+              </StreamedSection>
+              <StreamedSection name={NET_CASH_FLOW} retryHref={retryHref} frame="card">
+                <CardSection card={sections.netCashFlow} section="net-cash-flow" />
+              </StreamedSection>
+              <StreamedSection name={PROFIT_PER_INTERVAL} retryHref={retryHref} frame="card">
+                <CardSection card={sections.profitPerInterval} section="profit-per-interval" />
+              </StreamedSection>
+            </CardGroup>
           </div>
         </div>
       </div>

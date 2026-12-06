@@ -39,9 +39,9 @@ export function CardTile({
     >
       <div>
         <TitleRow aside={titleAside}>
-          <h2 id={titleId} className="font-medium">
+          <h3 id={titleId} className="font-medium">
             {card.name}
-          </h2>
+          </h3>
         </TitleRow>
         {header}
       </div>

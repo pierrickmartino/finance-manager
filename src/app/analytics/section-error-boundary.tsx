@@ -1,8 +1,9 @@
 'use client';
 
 import { Component, type ReactNode } from 'react';
-import { SECTION_TITLE_CLASS, SMALL_BUTTON_CLASS } from '@/components/surface';
-import { sectionFrameClass, type SectionFrame } from './section-frame';
+import { SMALL_BUTTON_CLASS } from '@/components/surface';
+import { sectionFrameClass, sectionHeading, type SectionFrame } from './section-frame';
+import { SectionTitle } from './section-title';
 
 interface SectionErrorBoundaryProps {
   /** The section's name, so the failed section still says which it is. */
@@ -32,7 +33,7 @@ export class SectionErrorBoundary extends Component<
     if (!this.state.hasFailed) return this.props.children;
     return (
       <section aria-label={this.props.name} className={sectionFrameClass(this.props.frame)}>
-        <h2 className={SECTION_TITLE_CLASS}>{this.props.name}</h2>
+        <SectionTitle level={sectionHeading(this.props.frame)}>{this.props.name}</SectionTitle>
         <p role="alert" className="text-sm text-negative">
           Couldn&apos;t load this section.
         </p>

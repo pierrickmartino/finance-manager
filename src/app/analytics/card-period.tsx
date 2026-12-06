@@ -3,6 +3,7 @@
 import Form from 'next/form';
 import { useId, useState, type ChangeEvent } from 'react';
 import { flushSync } from 'react-dom';
+import { Icon } from '@/components/app-shell/icon';
 import { CARD_PERIOD_PICKER_CLASS } from '@/components/surface';
 import {
   isPeriodPreset,
@@ -40,11 +41,11 @@ const CARD_PERIOD_HINT = {
 } as const;
 
 /**
- * A pinnable Card's Period (GLOSSARY: Card Period, ADR-0018): one chip naming what the Card reads,
- * its preset in the accent when pinned (the mark) or "Same as page" when it follows, with the
- * dropdown of "Same as page (the page's Period)" and the Period presets laid invisibly over it, so
- * the name shows once. Picking reads Analytics again with this Card's parameter set, or removed
- * for "Same as page", keeping the page's Period and every other pin: a GET form of hidden fields,
+ * A pinnable Card's Period (GLOSSARY: Card Period, ADR-0018): a compact trigger beside its title,
+ * a chip naming its preset in the accent when pinned (the mark), a quiet calendar icon when it
+ * follows the page, with the dropdown of "Same as page (the page's Period)" and the Period
+ * presets laid invisibly over it. Picking reads Analytics again with this Card's parameter set,
+ * or removed for "Same as page", keeping the page's Period and every other pin: a GET form of hidden fields,
  * as the Period control is.
  */
 export function CardPeriod({ name, section, page, pinned, today }: CardPeriodProps) {
@@ -74,16 +75,23 @@ export function CardPeriod({ name, section, page, pinned, today }: CardPeriodPro
       <HiddenFields params={pageWithoutThisPin} />
       <div className={CARD_PERIOD_PICKER_CLASS[state]} title={CARD_PERIOD_HINT[state]}>
         {choice ? (
-          <span className="truncate" data-testid="card-period-mark">
-            <span className="sr-only">Pinned to </span>
-            {labels[choice]}
-          </span>
+          <>
+            <span className="truncate" data-testid="card-period-mark">
+              <span className="sr-only">Pinned to </span>
+              {labels[choice]}
+            </span>
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-3 shrink-0">
+              <path
+                d="M4 6l4 4 4-4"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </svg>
+          </>
         ) : (
-          <span className="truncate" aria-hidden="true">
-            Same as page
-          </span>
+          <Icon name="calendar" className="size-4" />
         )}
-        <span aria-hidden="true">▾</span>
         <label htmlFor={`${id}-period`} className="sr-only">
           Period for {name}
         </label>
