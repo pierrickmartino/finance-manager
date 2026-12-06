@@ -101,12 +101,7 @@ export function InsightCard({
       </h2>
       <p className="mt-2 max-w-prose text-ink-soft">
         {before}
-        <FigureLink
-          href={flow.changeHref}
-          className={flow.changeHref ? 'underline underline-offset-4' : ''}
-        >
-          {change}
-        </FigureLink>
+        <FigureLink href={flow.changeHref}>{change}</FigureLink>
         {after}
       </p>
       <Unconverted count={unconvertedCount} className="mt-2 text-warning" />
