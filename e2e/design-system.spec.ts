@@ -175,8 +175,8 @@ const PAGES: DesignPage[] = [
     open: openAnalytics,
     tiles: {
       expected: (page) => [page.locator(OVERVIEW_TILES[1]!), page.locator(OVERVIEW_TILES[2]!)],
-      // The insight and Recent transactions, then a section per Card.
-      atLeast: async () => 8,
+      // The insight and Recent transactions, then a section per Card (four, ADR-0030).
+      atLeast: async () => 6,
     },
     unframed: unframedSections,
   },
