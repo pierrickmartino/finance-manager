@@ -10,7 +10,8 @@ describe('scrollEdges', () => {
   });
 
   it('has more after at the start, more on both sides in the middle, more before at the end', () => {
-    const at = (scrollLeft: number) => scrollEdges({ scrollLeft, scrollWidth: 900, clientWidth: 600 });
+    const at = (scrollLeft: number) =>
+      scrollEdges({ scrollLeft, scrollWidth: 900, clientWidth: 600 });
 
     expect(at(0)).toEqual({ before: false, after: true });
     expect(at(150)).toEqual({ before: true, after: true });
@@ -18,7 +19,9 @@ describe('scrollEdges', () => {
   });
 
   it('treats the last pixel as the end: zoom leaves fractional scroll positions', () => {
-    expect(scrollEdges({ scrollLeft: 299.4, scrollWidth: 900, clientWidth: 600 }).after).toBe(false);
+    expect(scrollEdges({ scrollLeft: 299.4, scrollWidth: 900, clientWidth: 600 }).after).toBe(
+      false,
+    );
   });
 });
 

@@ -171,7 +171,7 @@ describe('the Period in the URL', () => {
     }
   });
 
-  it("names an unknown `period` it fell back from, so the page can say so; nothing for a known or missing one", () => {
+  it('names an unknown `period` it fell back from, so the page can say so; nothing for a known or missing one', () => {
     expect(unknownPeriod({ period: 'rolling-7-days' })).toBe('rolling-7-days');
     expect(unknownPeriod({ period: ['30d', 'year-to-date'] })).toBe('30d');
     for (const params of [{}, { period: '' }, { period: 'year-to-date' }, { from: '2024-03-01' }]) {
