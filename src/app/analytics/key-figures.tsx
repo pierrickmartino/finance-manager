@@ -79,7 +79,17 @@ function FigureCell({ figure, fmt }: FigureCellProps) {
           )}
         </>
       )}
-      {!figure.isEmpty && <FigureSparklineMark points={figure.sparkline} />}
+      {!figure.isEmpty && (
+        <FigureSparklineMark
+          points={figure.sparkline}
+          // Net worth's points are balances at moments: from the Period's start to today.
+          ends={
+            figure.id === 'netWorth' && figure.sparkline[0]
+              ? [figure.sparkline[0].label, 'Today']
+              : undefined
+          }
+        />
+      )}
       {figure.unconverted.count > 0 && <UnconvertedNote {...figure.unconverted} />}
     </div>
   );

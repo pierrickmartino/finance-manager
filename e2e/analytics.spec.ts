@@ -343,12 +343,13 @@ test('Key figures open Analytics as one ruled row of two, Net worth and Net cash
   await page.goto('/analytics');
   for (const index of [0, 1]) await expect(amountOf(index)).toBeVisible();
   await expect(keyFigures.getByRole('group')).toHaveCount(2);
-  await expect(tiles[0]!.getByText('Today', { exact: true })).toBeVisible();
+  await expect(tiles[0]!.getByText('Today', { exact: true }).first()).toBeVisible();
   await expect(tiles[1]!.getByText('Last 12 months', { exact: true })).toBeVisible();
   // Each figure reads when it stands top right, beside its label.
   const captionBeside = async (tile: (typeof tiles)[number], caption: string) => {
     const label = (await tile.getByRole('heading').boundingBox())!;
-    const box = (await tile.getByText(caption, { exact: true }).boundingBox())!;
+    // The caption, first: a sparkline's end under it may say the same ("Today").
+    const box = (await tile.getByText(caption, { exact: true }).first().boundingBox())!;
     return box.x > label.x + label.width && box.y < label.y + label.height;
   };
   expect(await captionBeside(tiles[0]!, 'Today')).toBe(true);
@@ -386,7 +387,7 @@ test('Key figures open Analytics as one ruled row of two, Net worth and Net cash
 
   // Net worth stays today's whatever the Period, and opens the Accounts as of today.
   await page.goto('/analytics?period=this-year-and-last-4');
-  await expect(tiles[0]!.getByText('Today', { exact: true })).toBeVisible();
+  await expect(tiles[0]!.getByText('Today', { exact: true }).first()).toBeVisible();
   await expect(tiles[1]!.getByText(`Since ${Number(YEAR) - 4}`, { exact: true })).toBeVisible();
   await amountOf(0).click();
   await expect(page).toHaveURL(new RegExp(`/accounts\\?date=${swissToday()}$`));
@@ -485,9 +486,11 @@ test('each Key figure carries a sparkline, hidden from assistive technology, tha
       const dashed = await sparkline.locator('path[stroke-dasharray]').getAttribute('d');
       expect(dashed, `${width}px`).toContain(' C');
       await expect(sparkline.locator('span.bg-surface')).toHaveCount(1);
-      // Inside its figure, dot and line included, and the figure not overflowing either.
+      // Its first and last interval named under it.
+      await expect(sparkline.locator('span:not(.bg-surface)')).toHaveCount(2);
+      // Inside its figure, dot, line and ends included, and the figure not overflowing either.
       const box = (await tile.boundingBox())!;
-      for (const part of [sparkline.locator('svg'), sparkline.locator('span')]) {
+      for (const part of [sparkline.locator('svg'), ...(await sparkline.locator('span').all())]) {
         const inner = (await part.boundingBox())!;
         expect(inner.x, `${width}px`).toBeGreaterThanOrEqual(box.x);
         expect(inner.x + inner.width, `${width}px`).toBeLessThanOrEqual(box.x + box.width);

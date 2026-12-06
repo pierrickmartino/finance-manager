@@ -123,7 +123,8 @@ function ColumnHeads({
             key={column.fullLabel}
             scope="col"
             title={column.fullLabel}
-            className={`px-1 text-center font-normal text-muted ${sticky}`}
+            // "Dec ’25*" stays one line: a wrapped head would stand taller than its cells' row.
+            className={`px-1 text-center font-normal whitespace-nowrap text-muted ${sticky}`}
           >
             {column.isPartial ? `${column.label}*` : column.label}
           </th>

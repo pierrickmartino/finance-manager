@@ -8,7 +8,7 @@ import { FlowAreas, FlowSwatches } from './flow-areas';
 
 /**
  * Income vs. expense (ADR-0020): its two areas alone, its legend at the right under its Period,
- * with no lead or facts: its title and chart say what it shows.
+ * each series with its total over the stretch (where its line ends), with no lead or facts.
  */
 export function IncomeVsExpenseCard({ card, className, titleAside }: CardProps<Card>) {
   return (
@@ -17,7 +17,7 @@ export function IncomeVsExpenseCard({ card, className, titleAside }: CardProps<C
       card={card}
       className={className}
       titleAside={titleAside}
-      header={<FlowSwatches className="mt-1 justify-end" />}
+      header={<FlowSwatches className="mt-1 justify-end" last={card.points.at(-1)} />}
     >
       <FlowAreas points={card.points} hasLegendElsewhere />
     </CardTile>
