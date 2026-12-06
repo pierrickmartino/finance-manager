@@ -13,4 +13,7 @@ tools
 *.md
 .agents
 .claude
+.github/skills
+# Impeccable's local state (critiques, hook cache), never committed.
+.impeccable
 skills-lock.json
