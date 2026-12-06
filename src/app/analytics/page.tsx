@@ -31,6 +31,16 @@ import { KeyFiguresPlaceholder, KeyFiguresSection } from './key-figures';
 import { ProfitAndLossSection } from './profit-and-loss';
 import { RecentTransactionsSection } from './recent-transactions';
 import { StreamedSection } from './section';
+import {
+  ASIDE_CLASS,
+  BALANCES_GROUP,
+  BODY_CLASS,
+  CARD_GROUPS_CLASS,
+  PAGE_CLASS,
+  PARTS_CLASS,
+  PER_INTERVAL_GROUP,
+  SPINE_CLASS,
+} from './page-grid';
 import { PeriodControl } from './period-control';
 import { SpendingInsightsSection } from './spending-insights';
 import { IncomeVsExpensePlaceholder } from './card/income-vs-expense-card';
@@ -38,37 +48,31 @@ import { IncomeVsExpensePlaceholder } from './card/income-vs-expense-card';
 export const metadata: Metadata = { title: 'Analytics · Finance Manager' };
 
 /**
- * The page under its Key figures, from `lg` up: three equal columns. Profit and loss, the spine,
- * takes the first two, the quiet spending insight under it; the aside (Recent transactions) the
- * third, down two rows; the Cards' two groups stand under the spine, their Cards paired, so each
- * is one column wide. Below `lg`, one column in the DOM's order: the statement and the insight,
- * the aside, then the groups.
- * Generous between those parts, tighter within them.
- */
-const BODY_CLASS = 'grid min-w-0 grid-cols-1 gap-x-5 gap-y-10 lg:grid-cols-3';
-const SPINE_CLASS = 'flex min-w-0 flex-col gap-8 lg:col-span-2';
-const ASIDE_CLASS = 'flex min-w-0 flex-col gap-5 lg:col-start-3 lg:row-span-2 lg:row-start-1';
-/** The Cards' two groups, under the spine, spaced as the page's parts are. */
-const CARD_GROUPS_CLASS = 'flex min-w-0 flex-col gap-10 lg:col-span-2';
-
-/**
- * Analytics (GLOSSARY, ADR-0016, ADR-0021): one fixed page of reports read over the Period preset
- * in the URL's `period` (Last 12 months when missing or unknown); a former Period view's `period`
- * link, a former Span's `span` link, or a former custom start date's `from` link, redirects to its
- * nearest Period, keeping any pins. Some Cards may be pinned to their own Card Period (GLOSSARY, ADR-0018), one
- * parameter each beside the Period (`income-vs-expense=<slug>`,
- * `spending-by-category=<slug>`, `profit-and-loss=<slug>`,
- * `income-and-expense-per-interval=<slug>`, `net-cash-flow=<slug>`,
- * `profit-per-interval=<slug>`); a bare visit has none, and a former link carries none. A former
- * `categories-per-interval=<slug>` pin is dropped: that table is a page of its own now
- * (./categories, GLOSSARY: Categories per interval). The
- * shell and its header (the title beside the Period control) render at once; each section streams in behind its own placeholder and error boundary
- * (./section), and is drawn by Analytics' Cards (GLOSSARY: Card).
+ * Analytics (GLOSSARY, ADR-0016, ADR-0021): one fixed page of reports, read over the Period preset
+ * in the URL's `period` (Last 12 months when missing or unknown).
  *
- * Adding a section: its service module (src/server/services/analytics), and a `StreamedSection`
- * below drawing it. One drawn as a Card also adds its variant to the Card union
- * (src/lib/analytics/cards.ts) and its component with its declaration (./card), listed in
- * `CardSection`.
+ * Its URL: some Cards may be pinned to their own Card Period (GLOSSARY, ADR-0018), one parameter
+ * each beside the Period: `income-vs-expense`, `spending-by-category`, `profit-and-loss`,
+ * `income-and-expense-per-interval`, `net-cash-flow` and `profit-per-interval`, each `=<slug>`. A
+ * bare visit has none. A former link redirects to its nearest Period, keeping any pins: a Period
+ * view's `period`, a Span's `span`, or a custom start date's `from`. A former
+ * `categories-per-interval` pin is dropped: that table is a page of its own (./categories,
+ * GLOSSARY: Categories per interval).
+ *
+ * Its layout (./page-grid): the header (the title beside the Period control), then the Key
+ * figures as one ruled row; under them, Profit and loss ruled as a ledger with the spending
+ * insight under it, Recent transactions beside them, and the Cards (GLOSSARY: Card) in two
+ * groups, Balances and categories then Per interval, under the statement.
+ *
+ * Its loading: the skeleton (./loading.tsx) draws that grid from the same classes and the
+ * sections' own placeholders, until the shell renders at once; then each section streams in on
+ * its own, behind its placeholder and its own error boundary (./section), so a slow or failed
+ * section holds up nothing else.
+ *
+ * Adding a section: its service module (src/server/services/analytics), a `StreamedSection` below
+ * drawing it, and its placeholder in the skeleton. One drawn as a Card also adds its variant to
+ * the Card union (src/lib/analytics/cards.ts) and its component with its declaration (./card),
+ * listed in `CardSection`.
  */
 export default async function AnalyticsPage({
   searchParams,
@@ -99,7 +103,7 @@ export default async function AnalyticsPage({
   };
 
   return (
-    <section className="flex flex-col gap-5">
+    <section className={PAGE_CLASS}>
       <PeriodControl
         key={analyticsHref(unpinnedPage(period))}
         title="Analytics"
@@ -108,7 +112,7 @@ export default async function AnalyticsPage({
         today={today}
         cardPeriods={cardPeriods}
       />
-      <div className="flex min-w-0 flex-col gap-10">
+      <div className={PARTS_CLASS}>
         {/* Key figures: Net worth and Net cash flow, one ruled row at every width. */}
         <StreamedSection
           name={KEY_FIGURES}
@@ -139,7 +143,7 @@ export default async function AnalyticsPage({
           </aside>
           {/* The Cards, in two groups: where money stands and went, then each read per Interval. */}
           <div className={CARD_GROUPS_CLASS}>
-            <CardGroup title="Balances and categories">
+            <CardGroup title={BALANCES_GROUP}>
               <StreamedSection name={ACCOUNT_BALANCES} transactions={ALL_TRANSACTIONS} frame="card">
                 <CardSection card={sections.accountBalances} />
               </StreamedSection>
@@ -151,7 +155,7 @@ export default async function AnalyticsPage({
                 <CardSection card={sections.spendingByCategory} section="spending-by-category" />
               </StreamedSection>
             </CardGroup>
-            <CardGroup title="Per interval">
+            <CardGroup title={PER_INTERVAL_GROUP}>
               <StreamedSection
                 name={INCOME_VS_EXPENSE}
                 transactions={pinnableTransactions('income-vs-expense')}

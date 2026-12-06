@@ -9,10 +9,11 @@ import {
   relativeDay,
   type Direction,
 } from '@/lib/reporting/recent-transactions';
+import { SectionTitle } from '../section-title';
 import type { RecentTransactionRow } from './recent-transaction-row';
 
 /**
- * Analytics' Recent transactions, drawn as Account balances in CHF's key is (`bank-strip.tsx`): a
+ * Analytics' Recent transactions, drawn as Account balances' key is (`bank-strip.tsx`): a
  * row per Transaction, newest first (a tick in its direction's colour, its Payee's logo, its name
  * over its Category and how long ago it was booked, and its signed amount), each opening its
  * Transaction; and at the foot, under a `rule-strong` line, View all opening the Transactions.
@@ -40,13 +41,13 @@ export function RecentTransactionsCard({ recent }: RecentTransactionsCardProps) 
       aria-labelledby="overview-recent"
       className={`${CARD_TILE_CLASS} flex min-w-0 flex-col gap-4`}
     >
-      <h2 id="overview-recent" className="font-medium">
+      <SectionTitle level="h2" id="overview-recent">
         {RECENT_TRANSACTIONS}
-      </h2>
+      </SectionTitle>
       {recent.length === 0 ? (
         <p className="text-sm text-muted">No Transactions yet.</p>
       ) : (
-        <ol aria-label="Recent Transactions, newest first" className="flex flex-col">
+        <ol aria-label="Recent transactions, newest first" className="flex flex-col">
           {recent.map((transaction) => (
             <li key={transaction.id}>
               <RecentTransactionLink transaction={transaction} />

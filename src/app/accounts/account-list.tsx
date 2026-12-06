@@ -1,3 +1,4 @@
+import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import Link from 'next/link';
 import { CARD_CLASS, GROUP_LABEL_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
@@ -36,7 +37,7 @@ export function AccountList({
           <h2 className={`flex justify-between gap-3 px-2 pt-3 pb-1 ${GROUP_LABEL_CLASS}`}>
             <span className="truncate">{bankName}</span>
             <span className="tabular-nums">
-              {fmt.amount(totalChfMinor(rows).amountMinor, { currency: 'CHF' })}
+              {fmt.amount(totalChfMinor(rows).amountMinor, { currency: BASE_CURRENCY })}
             </span>
           </h2>
           <ul className="flex flex-col">

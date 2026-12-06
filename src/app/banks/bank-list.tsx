@@ -1,3 +1,4 @@
+import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import Link from 'next/link';
 import { CARD_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
@@ -40,7 +41,9 @@ export function BankList({ summaries, selected, fmt }: BankListProps) {
                     {activeCount} Account{activeCount === 1 ? '' : 's'}
                   </span>
                 </span>
-                <span className="tabular-nums">{fmt.amount(chfMinor, { currency: 'CHF' })}</span>
+                <span className="tabular-nums">
+                  {fmt.amount(chfMinor, { currency: BASE_CURRENCY })}
+                </span>
               </Link>
             </li>
           );

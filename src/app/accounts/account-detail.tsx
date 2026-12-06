@@ -1,3 +1,4 @@
+import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import Link from 'next/link';
 import {
   CARD_CLASS,
@@ -108,11 +109,12 @@ export function AccountDetail({ balance, earlier, fmt }: AccountDetailProps) {
 
 function ChfValue({ balance, fmt }: { balance: AccountBalance; fmt: Formatter }) {
   if (!balance.chf) return <p className="text-sm text-muted">No FX rate</p>;
-  if (balance.account.currency === 'CHF') return null;
+  if (balance.account.currency === BASE_CURRENCY) return null;
   const { amountMinor, rate } = balance.chf;
   return (
     <p className="text-sm text-muted tabular-nums">
-      {fmt.amount(amountMinor, { currency: 'CHF' })} at {rate.rateToChf} ({fmt.date(rate.rateDate)})
+      {fmt.amount(amountMinor, { currency: BASE_CURRENCY })} at {rate.rateToChf} (
+      {fmt.date(rate.rateDate)})
     </p>
   );
 }

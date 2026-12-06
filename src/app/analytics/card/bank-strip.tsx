@@ -40,7 +40,7 @@ function AccountDots({ count }: { count: number }) {
         <span key={i} aria-hidden className="size-1.5 rounded-full bg-ink-soft" />
       ))}
       {count > shown && (
-        <span aria-hidden className="ml-0.5 text-[10px] text-muted tabular-nums">
+        <span aria-hidden className="ml-0.5 text-xs text-muted tabular-nums">
           +{count - shown}
         </span>
       )}

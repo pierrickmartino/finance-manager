@@ -5,6 +5,7 @@ import { BANK_BALANCE_LINKS, toChartSource } from '@/lib/reporting/pivot-source'
 import { listAccountBalances, type AccountBalance } from '../accounts/balances';
 import { listBanks, type Bank } from '../banks';
 import type { ServiceContext } from '../context';
+import { BASE_CURRENCY } from '../fx/constants';
 import { BALANCE_COLUMN, isShown } from '../reporting/balances';
 import type { ReportTable } from '../reporting/engine';
 import { reportQueryInput, type ReportQuery } from '../reporting/query';
@@ -17,7 +18,7 @@ import { reportQueryInput, type ReportQuery } from '../reporting/query';
  * Accounts left out of the totals for want of an FX rate.
  */
 
-export const ACCOUNT_BALANCES = 'Account balances in CHF';
+export const ACCOUNT_BALANCES = `Account balances in ${BASE_CURRENCY}`;
 
 /** One row per Account and no time axis: the balances at the end of `date`. */
 const balancesQuery = (date: string): ReportQuery =>

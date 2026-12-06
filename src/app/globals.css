@@ -72,14 +72,15 @@
   --font-display: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
   --font-display--font-variation-settings: 'wdth' 87.5;
 
-  /* Corners: small. Cards top out at 10px; buttons and pills at 8px (rounded-lg). Keep
-     rounded-full for things that are round by nature: dots, toggles, progress tracks. */
+  /* Corners: one small scale, and only these four steps (Tailwind's others are cleared), each
+     with its role: sm a chart's marks and swatches; md controls, badges, rows and cells; lg
+     floating layers and cards; xl tiles. Keep rounded-full for things that are round by
+     nature: dots, toggles, progress tracks. */
+  --radius-*: initial;
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
-  --radius-xl: 8px;
-  --radius-2xl: 8px;
-  --radius-3xl: 10px;
+  --radius-xl: 10px;
 }
 
 :root {

@@ -49,7 +49,7 @@ export const SURFACE_CLASS = 'border border-rule bg-surface';
 export const FLOATING_CLASS = 'border border-rule-strong floating-surface';
 
 /** A separate object on the page: a list, a detail panel. Use by role, not for every block. */
-export const CARD_CLASS = `rounded-xl ${SURFACE_CLASS}`;
+export const CARD_CLASS = `rounded-lg ${SURFACE_CLASS}`;
 /** Every notice's shape, whatever its tone: one corner, one edge, one inset. */
 const NOTICE_BASE = 'rounded-lg border px-3 py-2';
 /**
@@ -69,7 +69,7 @@ export const INFO_NOTICE_CLASS = `${NOTICE_BASE} border-rule bg-sunken text-sm t
  * page, not part of it.
  */
 export const DOCK_CLASS =
-  'rounded-xl border border-accent/60 floating-surface p-1.5 text-sm text-ink shadow-2xl';
+  'rounded-lg border border-accent/60 floating-surface p-1.5 text-sm text-ink shadow-2xl';
 /**
  * An action on DOCK_CLASS: ink text, a translucent ink fill on hover or while its popover is
  * open (`aria-expanded`), and the global accent-ink focus ring, which passes on the dock.
@@ -84,12 +84,12 @@ export const DOCK_BUTTON_CLASS =
 export const DRAWER_CLASS =
   'drawer-enter fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-[46rem] border-l border-accent/50 bg-paper p-0 text-ink shadow-2xl backdrop:bg-paper/60';
 /** A popover over the page: a menu or picker opened from a toolbar or the dock. */
-export const POPOVER_CLASS = `rounded-xl ${FLOATING_CLASS} p-2 text-ink shadow-xl`;
+export const POPOVER_CLASS = `rounded-lg ${FLOATING_CLASS} p-2 text-ink shadow-xl`;
 /**
  * A tile of Analytics (its Cards, the insight and Recent transactions): a little rounder and
  * roomier than CARD_CLASS.
  */
-export const TILE_CLASS = `rounded-3xl ${SURFACE_CLASS} p-5`;
+export const TILE_CLASS = `rounded-xl ${SURFACE_CLASS} p-5`;
 /**
  * A Card (loaded, loading or failed): TILE_CLASS that is also an inline-size container, so
  * what's inside lays out from the Card's own width (`@md:` etc.), not the window's. Only for

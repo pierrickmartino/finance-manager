@@ -1,5 +1,6 @@
 'use client';
 
+import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import { useActionState, useRef, startTransition, type FormEvent } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
 import { FieldError, SelectField, SubmitButton, TextField } from '@/components/form';
@@ -13,7 +14,7 @@ import {
 import type { Account } from '@/server/services/accounts';
 import type { Bank } from '@/server/services/banks';
 
-const OFFERED_CURRENCIES = ['CHF', 'EUR'];
+const OFFERED_CURRENCIES = [BASE_CURRENCY, 'EUR'];
 
 const KIND_OPTIONS = ACCOUNT_KINDS.map((kind) => ({
   value: kind,
@@ -58,7 +59,7 @@ export function AccountForm({ banks, action, submitLabel, account }: AccountForm
     startTransition(() => formAction(formData));
   };
 
-  const currencies = [...new Set([...OFFERED_CURRENCIES, account?.currency ?? 'CHF'])];
+  const currencies = [...new Set([...OFFERED_CURRENCIES, account?.currency ?? BASE_CURRENCY])];
 
   return (
     <form ref={formRef} onSubmit={onSubmit} className="flex flex-col gap-3">
@@ -80,7 +81,7 @@ export function AccountForm({ banks, action, submitLabel, account }: AccountForm
         <SelectField
           label="Currency"
           name="currency"
-          defaultValue={account?.currency ?? 'CHF'}
+          defaultValue={account?.currency ?? BASE_CURRENCY}
           options={currencies.map((code) => ({ value: code, label: code }))}
         />
         <SelectField label="Kind" name="kind" defaultValue={account?.kind} options={KIND_OPTIONS} />

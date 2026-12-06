@@ -41,7 +41,7 @@ export function Menu({ trigger, label, triggerClassName, children }: MenuProps) 
         {trigger}
       </summary>
       <div
-        className={`absolute right-0 z-10 mt-1 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-3 rounded-xl ${FLOATING_CLASS} p-3 shadow-xl`}
+        className={`absolute right-0 z-10 mt-1 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-3 rounded-lg ${FLOATING_CLASS} p-3 shadow-xl`}
       >
         {children}
       </div>

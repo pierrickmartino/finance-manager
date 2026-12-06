@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useFormatter } from '@/components/formatter-provider';
+import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import {
   compactValue,
   HEAT_HUE,
@@ -39,11 +40,11 @@ interface Text {
   compact: (value: number) => string;
 }
 
-/** A heatmap's amounts: CHF sums, signed only when the table mixes in and out. */
+/** A heatmap's amounts: sums in the Base currency, signed only when the table mixes in and out. */
 function useText(isSigned: boolean): Text {
   const fmt = useFormatter();
   return {
-    full: (value) => fmt.amount(value, { currency: 'CHF' }),
+    full: (value) => fmt.amount(value, { currency: BASE_CURRENCY }),
     compact: (value) => compactValue(value, 'sum', isSigned),
   };
 }

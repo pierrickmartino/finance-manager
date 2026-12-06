@@ -231,7 +231,7 @@ function LegendRow({ slice, money, isActive, isPlain, onFocus }: LegendRowProps)
     <span
       title={isPlain ? slice.label : undefined}
       aria-label={slice.href ? undefined : fullName}
-      className={`grid ${isPlain ? 'grid-cols-[auto_1fr_auto]' : 'grid-cols-[auto_1fr_auto_auto]'} items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${isActive ? 'bg-sunken' : ''}`}
+      className={`grid ${isPlain ? 'grid-cols-[auto_1fr_auto]' : 'grid-cols-[auto_1fr_auto_auto]'} items-center gap-2 rounded-md px-2 py-1.5 text-sm ${isActive ? 'bg-sunken' : ''}`}
     >
       {/* An SVG dot, so it takes the slice's own fill class (some are translucent ramp steps). */}
       <svg viewBox="0 0 10 10" className="h-2.5 w-2.5" aria-hidden>

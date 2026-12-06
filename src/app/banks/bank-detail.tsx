@@ -1,3 +1,4 @@
+import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import Link from 'next/link';
 import { Logo } from '@/components/logo';
 import { logoUrl } from '@/lib/website';
@@ -30,7 +31,9 @@ export function BankDetail({ summary, fmt }: BankDetailProps) {
           <h2 className={SECTION_TITLE_CLASS}>{bank.name}</h2>
         </div>
         <div className="text-right">
-          <p className={HEADLINE_AMOUNT_CLASS}>{fmt.amount(chfMinor, { currency: 'CHF' })}</p>
+          <p className={HEADLINE_AMOUNT_CLASS}>
+            {fmt.amount(chfMinor, { currency: BASE_CURRENCY })}
+          </p>
           {missingRates > 0 && (
             <p className="text-xs text-warning">
               {missingRates} Account{missingRates === 1 ? '' : 's'} without an FX rate left out

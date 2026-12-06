@@ -13,7 +13,6 @@ const PLATE_CLASS: Record<LogoSize, string> = {
 
 const MARK_CLASS: Record<LogoSize, string> = { sm: 'size-4', md: 'size-5' };
 const MARK_PX: Record<LogoSize, number> = { sm: 16, md: 20 };
-const MONOGRAM_TEXT_CLASS: Record<LogoSize, string> = { sm: 'text-[10px]', md: 'text-xs' };
 
 interface LogoProps {
   /** The Bank's or Payee's name: its monogram, when there is no logo to show. */
@@ -37,7 +36,7 @@ export function Logo({ name, logoUrl, size = 'md' }: LogoProps) {
       <span
         aria-hidden
         data-testid="logo-monogram"
-        className={`${plate} bg-sunken font-semibold text-ink-soft ${MONOGRAM_TEXT_CLASS[size]}`}
+        className={`${plate} bg-sunken text-xs font-semibold text-ink-soft`}
       >
         {monogram(name)}
       </span>

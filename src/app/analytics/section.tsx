@@ -66,7 +66,7 @@ interface SectionPlaceholderProps {
 }
 
 /** A section while its figures load: its title over a quiet block. */
-function SectionPlaceholder({ name, className = '', frame }: SectionPlaceholderProps) {
+export function SectionPlaceholder({ name, className = '', frame }: SectionPlaceholderProps) {
   return (
     <section
       aria-label={name}

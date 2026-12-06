@@ -21,7 +21,7 @@ import { PLOT_FIGURES_ATTRIBUTE, usePlotPointer } from './use-plot-pointer';
  * them is the Profit. Each series is one path, whatever the number of points; only the hovered or focused
  * point draws more: a crosshair, its dots and its figures, Income and Expense each a link to
  * its column's Drill-down. A segment reaching a partial point is dashed and that point's dots
- * are hollow. Amounts in minor units, shown in CHF.
+ * are hollow. Amounts in minor units, shown in the Base currency.
  */
 
 type Money = (minor: number) => string;

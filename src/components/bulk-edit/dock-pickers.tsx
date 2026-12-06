@@ -295,7 +295,7 @@ function CheckMark({ state }: { state: keyof typeof ARIA_CHECKED }) {
   return (
     <span
       aria-hidden
-      className={`grid size-4 shrink-0 place-items-center rounded border text-[10px] leading-none ${isFilled ? 'border-accent-ink bg-accent-ink text-paper' : 'border-rule-strong'}`}
+      className={`grid size-4 shrink-0 place-items-center rounded border text-xs leading-none ${isFilled ? 'border-accent-ink bg-accent-ink text-paper' : 'border-rule-strong'}`}
     >
       {state === 'all' ? '✓' : state === 'some' ? '–' : ''}
     </span>

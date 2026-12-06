@@ -7,7 +7,7 @@ import { intervalPairsOf } from './bars-flow';
 import { periodWords } from './period-words';
 
 /**
- * Spending Insights on Analytics (GLOSSARY: Analytics): the last complete month's spending against
+ * Spending insights on Analytics (GLOSSARY: Analytics): the last complete month's spending against
  * the months before it, worked out from their income and expense. Amounts in minor units.
  */
 
