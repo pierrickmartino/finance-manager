@@ -553,12 +553,32 @@ test('Spending by Category is a ring with its total in the hole, each Category l
   await expect(page).toHaveURL(/\/analytics\?period=this-year-and-last-1$/);
 });
 
+/** A classified expense on seedSalary's Account in 2022, after seedOldPurchase's 2021. */
+async function seedClassifiedOldExpense(suffix: number): Promise<void> {
+  await withServices(async (ctx) => {
+    const account = (await listAccounts(ctx)).find(
+      (item) => item.name === `Analytics account ${suffix}`,
+    );
+    const group = await createCategoryGroup(ctx, { name: `Old ${suffix}`, type: 'expense' });
+    const rent = await createCategory(ctx, { groupId: group.id, name: 'Rent' });
+    const transaction = await createManualTransaction(ctx, {
+      accountId: account!.id,
+      bookingDate: '2022-03-01',
+      amountMinor: -300_00,
+      description: `Analytics old rent ${suffix}`,
+    });
+    await editClassification(ctx, transaction.id, { categoryId: rent.id });
+  });
+}
+
 test("Profit per interval stands under Income vs. expense, each the spine's width, its Profit read across the complete intervals under its table", async ({
   page,
 }) => {
   const suffix = Date.now();
   await seedSalary(suffix);
+  // The first Transaction in 2021, so All time's 2022 is a complete year.
   await seedOldPurchase(suffix);
+  await seedClassifiedOldExpense(suffix);
   const card = region(page, 'Profit per interval');
   const facts = card.getByRole('definition');
 
@@ -587,11 +607,14 @@ test("Profit per interval stands under Income vs. expense, each the spine's widt
   await expect(card.getByText(/^Best quarter: /)).toBeVisible();
   await expect(card.getByText('Quarterly average', { exact: true })).toBeVisible();
 
-  // The best quarter opens its Drill-down, back to the Period.
-  await facts.first().getByRole('link').click();
+  // Over All time, by year: 2022, complete, holds the old rent, so a ranked year opens its
+  // Drill-down, back to the Period (a year with nothing booked counts as zero, with no link).
+  await page.goto('/analytics?period=all-time');
+  await expect(card.getByText('Yearly average', { exact: true })).toBeVisible();
+  await facts.getByRole('link').first().click();
   await expect(page).toHaveURL(/\/drill\?.*origin=analytics/);
   await page.getByRole('link', { name: 'Back to Analytics' }).click();
-  await expect(page).toHaveURL(/\/analytics\?period=this-year-and-last-1$/);
+  await expect(page).toHaveURL(/\/analytics\?period=all-time$/);
 });
 
 /** An amount as the page writes it ("CHF 4'234", "CHF -87.00") as a number of francs. */
@@ -627,7 +650,8 @@ test("Income vs. expense draws the Period day by day as running totals, and a da
   // No sentence over its lead figure, only the legend.
   await expect(card.getByText('Profit', { exact: true })).toHaveCount(0);
   // Each area and each line curves smoothly through its points: no straight segments.
-  const marks = card.locator('svg path');
+  // The plot's own paths, not the Card Period's calendar icon beside the title.
+  const marks = card.getByRole('figure').locator('svg path');
   expect(await marks.count()).toBeGreaterThanOrEqual(4);
   for (const d of await marks.evaluateAll((paths) => paths.map((p) => p.getAttribute('d')!))) {
     expect(d).toMatch(/^M[^L]* C/);

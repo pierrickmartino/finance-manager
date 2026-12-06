@@ -202,7 +202,8 @@ test('a former Categories per interval, Net cash flow or Income and expense per 
     'Net cash flow',
     'Income and expense per interval',
   ]) {
-    await expect(page.getByRole('heading', { level: 3, name: gone, exact: true })).toHaveCount(0);
+    // No Card of that name; Net cash flow is still a Key figure, a group, not a region.
+    await expect(page.getByRole('region', { name: gone, exact: true })).toHaveCount(0);
   }
 });
 
