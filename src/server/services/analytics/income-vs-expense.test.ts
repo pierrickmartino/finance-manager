@@ -119,20 +119,17 @@ describe('Income vs. expense', () => {
     expect(at('2025-03-20')).toEqual(['2025-03-20', 600_000, 44_400]);
   });
 
-  it("ends on the Period's Profit, Income and Expense as the Key figures and Profit and loss give them", async () => {
+  it("ends on the Period's Profit, Income and Expense as Profit and loss gives them", async () => {
     fixToday('2025-03-20');
     await dataset();
 
     const card = await loadSection(t.ctx, ROLLING_30, 'incomeVsExpense');
-    const keyFigures = await loadSection(t.ctx, ROLLING_30, 'keyFigures');
     const statement = await loadSection(t.ctx, ROLLING_30, 'profitAndLoss');
     const last = card.points.at(-1)!;
 
-    const keyFigure = (id: string) => keyFigures.figures.find((figure) => figure.id === id)!.value;
+    // Income, Expense and Profit are the statement's rows, no longer Key figures of their own.
     const row = (id: string) => statement.rows.find((item) => item.id === id)!.value;
-    expect(last.income - last.expense).toBe(keyFigure('profit'));
     expect(last.income - last.expense).toBe(row('profit'));
-    expect([last.income, last.expense]).toEqual([keyFigure('income'), keyFigure('expense')]);
     expect([last.income, last.expense]).toEqual([row('income'), row('expense')]);
   });
 
