@@ -428,6 +428,29 @@ test('each Key figure carries a sparkline, hidden from assistive technology, tha
   expect(tree).not.toMatch(/img|graphics|svg/i);
 });
 
+test('each Profit and loss row carries a sparkline from sm up, and none on a phone, where the statement adds no width for it', async ({
+  page,
+}) => {
+  await seedSalary(Date.now());
+  const statement = region(page, 'Profit and loss');
+  const sparklines = statement.locator('tbody [data-sparkline]');
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/analytics');
+  await expect(statement).not.toHaveAttribute('aria-busy');
+  const rowCount = await statement.locator('tbody tr').count();
+  await expect(sparklines).toHaveCount(rowCount);
+  for (const sparkline of await sparklines.all()) {
+    await expect(sparkline).toBeVisible();
+    await expect(sparkline).toHaveAttribute('aria-hidden', 'true');
+    // The current interval runs: a dashed segment into it.
+    await expect(sparkline.locator('path[stroke-dasharray]')).toHaveCount(1);
+  }
+
+  await page.setViewportSize({ width: 390, height: 900 });
+  for (const sparkline of await sparklines.all()) await expect(sparkline).toBeHidden();
+});
+
 test('Recent transactions and Account balances by Bank stay the same whatever the Period and open their pages', async ({
   page,
 }) => {

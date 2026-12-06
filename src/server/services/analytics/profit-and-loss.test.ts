@@ -267,6 +267,34 @@ describe('Profit and loss', () => {
     ]);
   });
 
+  it('traces each row per interval of the Period, its incomplete first and last intervals partial', async () => {
+    fixToday('2025-05-20');
+    await dataset();
+
+    const { rows } = await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss');
+
+    // February cut short at the 15th and May to date are partial. Expense reads positive, as the
+    // row does; each line adds up to its row's amount.
+    expect(rows.map((row) => [row.id, row.sparkline.map((point) => point.value)])).toEqual([
+      ['income', [50_000, 0, 100_000, 0]],
+      ['expense', [0, 20_000, 20_000, 25_000]],
+      ['profit', [50_000, -20_000, 80_000, -25_000]],
+      ['capital', [0, -200_000, 80_000, 0]],
+      ['unclassified', [0, 0, 0, -7_000]],
+      ['netCashFlow', [50_000, -220_000, 160_000, -32_000]],
+    ]);
+    for (const row of rows) {
+      expect(
+        row.sparkline.map((point) => point.isPartial),
+        row.id,
+      ).toEqual([true, false, false, true]);
+      expect(
+        row.sparkline.reduce((sum, point) => sum + point.value, 0),
+        row.id,
+      ).toBe(row.value);
+    }
+  });
+
   it('shows CHF 0 rows for a Period with no Transactions', async () => {
     fixToday('2025-05-20');
 

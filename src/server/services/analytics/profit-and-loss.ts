@@ -4,7 +4,14 @@ import type { ServiceContext } from '../context';
 import { runReportQuery, type ReportTable } from '../reporting';
 import type { AxisSelector, CellRef } from '../reporting/cell-ref';
 import { reportQueryInput } from '../reporting/query';
-import { byGroupType, cellCount, hasTransactions, typeTotal } from './by-group-type';
+import {
+  byGroupType,
+  cellCount,
+  hasTransactions,
+  typeTotal,
+  type GroupTypeKey,
+} from './by-group-type';
+import { cellOf } from './figures';
 import { flowFigures } from './flow-figures';
 import {
   bothStretchesQuery,
@@ -15,7 +22,8 @@ import {
   type KeyFigureChange,
   type PercentBase,
 } from './key-figure-change';
-import type { AnalyticsReading } from './reading';
+import type { SparklinePoint } from './key-figure-sparklines';
+import { isIncomplete, type AnalyticsReading } from './reading';
 
 /**
  * Analytics' Profit and loss (GLOSSARY: Profit and loss; spec #247): a short statement of the
@@ -56,6 +64,11 @@ export interface ProfitAndLossRow {
    * when the Account data doesn't reach back to the Comparison period.
    */
   change: KeyFigureChange | null;
+  /**
+   * The row per interval of the Period, as `value` is read (Expense positive): its incomplete
+   * first and last intervals partial (ADR-0016). Its points add up to `value`.
+   */
+  sparkline: SparklinePoint[];
 }
 
 export interface AnalyticsProfitAndLoss {
@@ -140,10 +153,28 @@ const ROWS: readonly RowDefinition[] = [
   },
 ];
 
+/** Group totals from each Category group type's amount as booked. */
+function groupTotals(booked: (type: GroupTypeKey) => number): GroupTotals {
+  const flows = flowFigures(booked('income'), booked('expense'));
+  return { ...flows, capital: booked('capital'), unclassified: booked(null) };
+}
+
 /** A report's totals by Category group type. */
-function totalsOf(report: ReportTable): GroupTotals {
-  const flows = flowFigures(typeTotal(report, 'income'), typeTotal(report, 'expense'));
-  return { ...flows, capital: typeTotal(report, 'capital'), unclassified: typeTotal(report, null) };
+const totalsOf = (report: ReportTable): GroupTotals =>
+  groupTotals((type) => typeTotal(report, type));
+
+/** Each interval's totals by Category group type, from the report with a column per interval. */
+function totalsPerInterval(
+  report: ReportTable,
+  reading: AnalyticsReading,
+): { label: string; isPartial: boolean; totals: GroupTotals }[] {
+  const cell = cellOf(report);
+  return reading.intervals.map((interval) => ({
+    label: interval.label,
+    isPartial: isIncomplete(interval),
+    // An interval with nothing of a type booked nets nothing.
+    totals: groupTotals((type) => cell(type, interval.key) ?? 0),
+  }));
 }
 
 /** The row's cell of the Period's report, a row per Category group type. */
@@ -166,10 +197,12 @@ export async function profitAndLoss(
   reading: AnalyticsReading,
   comparisonLoad: Promise<Comparison>,
 ): Promise<AnalyticsProfitAndLoss> {
-  const [report, comparison] = await Promise.all([
+  const [report, perInterval, comparison] = await Promise.all([
     runReportQuery(ctx, byGroupType(reading.range)),
+    runReportQuery(ctx, byGroupType(reading.range, reading.grain)),
     comparisonLoad,
   ]);
+  const intervals = totalsPerInterval(perInterval, reading);
   const counts = await Promise.all(ROWS.map((row) => cellCount(ctx, report, periodCell(row))));
   const totals = totalsOf(report);
   const earlierTotals = totalsOf(comparison.earlier);
@@ -195,6 +228,11 @@ export async function profitAndLoss(
       unconverted: counts[index]?.unconverted ?? 0,
       earlier: change === null ? null : earlier,
       change,
+      sparkline: intervals.map(({ label, isPartial, totals: atInterval }) => ({
+        label,
+        value: valueOf(atInterval),
+        isPartial,
+      })),
     };
   };
   return {
