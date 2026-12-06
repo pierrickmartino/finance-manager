@@ -1,9 +1,10 @@
 import { Suspense, type ReactNode } from 'react';
-import { PLACEHOLDER_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
+import { PLACEHOLDER_CLASS } from '@/components/surface';
 import { TitleRow } from '@/components/title-row';
 import { leftOutForFx } from '@/lib/reporting/drill-summary';
 import { SectionErrorBoundary } from './section-error-boundary';
-import { sectionFrameClass, type SectionFrame } from './section-frame';
+import { sectionFrameClass, sectionHeading, type SectionFrame } from './section-frame';
+import { SectionTitle, type SectionTitleLevel } from './section-title';
 
 /** What a section's figures leave out for want of an FX rate: Transactions, or Accounts. */
 export interface Unconverted {
@@ -26,6 +27,8 @@ interface SectionCardProps {
   titleAside?: ReactNode;
   /** Its frame: a tile unless said (`ledger` for Profit and loss). */
   frame?: Exclude<SectionFrame, 'card'>;
+  /** Its title's level: h2 unless said; h3 for a Card's, under its group's heading. */
+  heading?: SectionTitleLevel;
   children: ReactNode;
 }
 
@@ -36,12 +39,13 @@ export function SectionCard({
   unconverted,
   titleAside,
   frame = 'tile',
+  heading = 'h2',
   children,
 }: SectionCardProps) {
   return (
     <section aria-label={name} className={`${sectionFrameClass(frame)} ${className}`}>
       <TitleRow aside={titleAside}>
-        <h2 className={SECTION_TITLE_CLASS}>{name}</h2>
+        <SectionTitle level={heading}>{name}</SectionTitle>
       </TitleRow>
       {unconverted && unconverted.count > 0 && <UnconvertedNote {...unconverted} />}
       {children}
@@ -68,7 +72,7 @@ function SectionPlaceholder({ name, className = '', frame }: SectionPlaceholderP
       aria-busy="true"
       className={`${sectionFrameClass(frame)} ${className}`}
     >
-      <h2 className={SECTION_TITLE_CLASS}>{name}</h2>
+      <SectionTitle level={sectionHeading(frame)}>{name}</SectionTitle>
       <span className="sr-only">Loading</span>
       <div className={`${PLACEHOLDER_CLASS} h-48`} />
     </section>

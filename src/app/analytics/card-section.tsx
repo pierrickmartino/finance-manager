@@ -59,6 +59,7 @@ export async function CardSection({ card, section, className = '' }: CardSection
       <SectionCard
         name={loaded.name}
         className={className}
+        heading="h3"
         titleAside={titleAside}
         unconverted={{
           count: loaded.unconvertedCount,

@@ -57,6 +57,39 @@ test('/ lands on Analytics over Last 12 months, its dates in words', async ({ pa
   ).toBeVisible();
 });
 
+test("the six Cards stand in two groups, each under its heading, the Cards' titles a level below", async ({
+  page,
+}) => {
+  await seedPurchase(Date.now());
+  const groups = {
+    'Balances and categories': ['Account balances in CHF', 'Spending by Category'],
+    'Per interval': [
+      'Income vs. expense',
+      'Income and expense per interval',
+      'Net cash flow',
+      'Profit per interval',
+    ],
+  };
+
+  await page.goto('/analytics');
+  for (const [group, cards] of Object.entries(groups)) {
+    const section = region(page, group);
+    await expect(
+      section.getByRole('heading', { level: 2, name: group, exact: true }),
+    ).toBeVisible();
+    for (const card of cards) {
+      await expect(
+        section.getByRole('heading', { level: 3, name: card, exact: true }),
+      ).toBeVisible();
+    }
+  }
+  // A Card that follows the page shows its Period as an icon, its name kept for the dropdown.
+  const spending = region(page, 'Spending by Category');
+  await expect(spending.getByTestId('card-period-mark')).toHaveCount(0);
+  await expect(spending.getByLabel('Period for Spending by Category')).toHaveValue('');
+  await expect(spending.getByText('Same as page', { exact: true })).toHaveCount(0);
+});
+
 test('picking a Period preset reads every section over it, and a Drill-down returns to it', async ({
   page,
 }) => {

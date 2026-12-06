@@ -117,19 +117,16 @@ export const BADGE_CLASS = {
 } as const;
 export type BadgeTone = keyof typeof BADGE_CLASS;
 /**
- * The mark of a Card pinned to its own Card Period on Analytics (GLOSSARY: Card Period): its
- * preset's name in the accent, beside the Card's title. Only a pinned Card shows it.
+ * An Analytics Card's Period picker (GLOSSARY: Card Period), its native dropdown laid invisibly
+ * over it, by state: `pinned` a badge-shaped chip naming the preset in the accent (the mark),
+ * `following` a quiet calendar icon only, since following the page says nothing new. Both show
+ * the dropdown's focus ring.
  */
-export const CARD_PERIOD_MARK_CLASS = `${BADGE_BASE} bg-accent-tint text-accent-ink`;
-/**
- * An Analytics Card's Period picker (GLOSSARY: Card Period): one badge-shaped chip naming what the
- * Card reads, its native dropdown laid invisibly over it, by state: `pinned` in the accent (the
- * mark), `following` quiet, as a plain fact. The chip shows the dropdown's focus ring.
- */
-const CARD_PERIOD_PICKER_BASE = `${BADGE_BASE} relative inline-flex max-w-full items-center gap-1 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-ink`;
+const CARD_PERIOD_PICKER_BASE =
+  'relative inline-flex max-w-full items-center has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-ink';
 export const CARD_PERIOD_PICKER_CLASS = {
-  pinned: `${CARD_PERIOD_PICKER_BASE} bg-accent-tint text-accent-ink`,
-  following: `${CARD_PERIOD_PICKER_BASE} bg-sunken text-ink-soft hover:text-ink`,
+  pinned: `${CARD_PERIOD_PICKER_BASE} ${BADGE_BASE} gap-1 bg-accent-tint text-accent-ink`,
+  following: `${CARD_PERIOD_PICKER_BASE} size-7 shrink-0 justify-center rounded-md text-muted hover:bg-sunken hover:text-ink`,
 } as const;
 /**
  * A quick choice among several in a row of pills (the Transactions toolbar's date presets), by
