@@ -30,18 +30,10 @@ const SLICE_GAP = 0.012;
 const WHOLE = 0.999;
 
 /**
- * The ramp, `ramp-1` (the lightest) for the largest part through the deepest, then its translucent
- * steps (`RING_TONES` long); full class names for Tailwind.
+ * The ramp, `ramp-1` (the lightest) for the largest part through `ramp-5`, one flat step per
+ * named part (`RING_TONES` long); full class names for Tailwind.
  */
-const FILLS = [
-  'fill-ramp-1',
-  'fill-ramp-2',
-  'fill-ramp-3',
-  'fill-ramp-4',
-  'fill-ramp-4/60',
-  'fill-ramp-5',
-  'fill-ramp-5/60',
-];
+const FILLS = ['fill-ramp-1', 'fill-ramp-2', 'fill-ramp-3', 'fill-ramp-4', 'fill-ramp-5'];
 
 /** The width of a part's edge, on the ring and on its swatch, in SVG units. */
 const EDGE_WIDTH = 1.5;

@@ -10,24 +10,23 @@ import {
   type Direction,
 } from '@/lib/reporting/recent-transactions';
 import { SectionTitle } from '../section-title';
+import { amountClass, classificationKindClass } from '@/app/transactions/transaction-display';
 import type { RecentTransactionRow } from './recent-transaction-row';
 
 /**
  * Analytics' Recent transactions, drawn as Account balances' key is (`bank-strip.tsx`): a
- * row per Transaction, newest first (a tick in its direction's colour, its Payee's logo, its name
- * over its Category and how long ago it was booked, and its signed amount), each opening its
- * Transaction; and at the foot, under a `rule-strong` line, View all opening the Transactions.
+ * row per Transaction, newest first (its Payee's logo, its name over its Category and when it was
+ * booked, and its signed amount), each opening its Transaction; and at the foot, under a
+ * `rule-strong` line, View all opening the Transactions. It colours as the Transactions list does
+ * (ADR-0036): money in stands out in `positive`, money out stays in ink, as most rows are, and a
+ * Transfer's and Unclassified's Category words stand out (`info`, `warning`).
  */
 
-/**
- * How a row shows its direction: the word a screen reader says before its name, the colour of its
- * tick, and the colour of its signed amount. A Transfer side is neither income nor
- * expense, so it stays quiet: a `rule-strong` tick and its amount in plain ink.
- */
-const DIRECTION_LOOK: Record<Direction, { label: string; tone: string; amount: string }> = {
-  received: { label: 'Received', tone: 'bg-positive/70', amount: 'text-positive' },
-  paid: { label: 'Paid', tone: 'bg-negative/70', amount: 'text-negative' },
-  transfer: { label: 'Transfer', tone: 'bg-rule-strong', amount: 'text-ink' },
+/** The word a screen reader says before a row's name: which way its money moved. */
+const DIRECTION_LABEL: Record<Direction, string> = {
+  received: 'Received',
+  paid: 'Paid',
+  transfer: 'Transfer',
 };
 
 interface RecentTransactionsCardProps {
@@ -69,12 +68,11 @@ export function RecentTransactionsCard({ recent }: RecentTransactionsCardProps) 
 }
 
 /**
- * One row, opening its Transaction: its direction (a tick, said as a word), its Payee's logo, its
- * name over its Category and how long ago it was booked, and its signed amount.
+ * One row, opening its Transaction: its direction (said as a word; seen in its amount's sign), its
+ * Payee's logo, its name over its Category and when it was booked, and its signed amount.
  */
 function RecentTransactionLink({ transaction }: { transaction: RecentTransactionRow }) {
   const fmt = useFormatter();
-  const look = DIRECTION_LOOK[transaction.direction];
   const sign = transaction.amountMinor > 0 ? '+' : '';
   const when = relativeDay(transaction.daysAgo) ?? fmt.date(transaction.bookingDate);
   return (
@@ -82,14 +80,18 @@ function RecentTransactionLink({ transaction }: { transaction: RecentTransaction
       href={`/transactions/${transaction.id}`}
       className="flex items-center gap-2 rounded-md py-1 text-sm hover:bg-sunken"
     >
-      <span aria-hidden className={`h-8 w-1 shrink-0 rounded-full ${look.tone}`} />
-      <span className="sr-only">{`${look.label} `}</span>
+      <span className="sr-only">{`${DIRECTION_LABEL[transaction.direction]} `}</span>
       <Logo name={transaction.name} logoUrl={transaction.logoUrl} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate">{transaction.name}</span>
-        <span className="truncate text-xs text-muted">{`${transaction.category} · ${when}`}</span>
+        <span className="truncate text-xs text-muted">
+          <span className={classificationKindClass(transaction.kind)}>{transaction.category}</span>
+          {` · ${when}`}
+        </span>
       </span>
-      <span className={`shrink-0 text-right whitespace-nowrap tabular-nums ${look.amount}`}>
+      <span
+        className={`shrink-0 text-right whitespace-nowrap tabular-nums ${amountClass(transaction.amountMinor)}`}
+      >
         {`${sign}${fmt.amount(transaction.amountMinor, { currency: transaction.currency })}`}
       </span>
     </Link>

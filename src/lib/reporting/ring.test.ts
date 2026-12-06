@@ -101,7 +101,7 @@ describe('ringSlices', () => {
     ]);
   });
 
-  it('puts "Other" last, whatever its size, and gives it no tone of the ramp', () => {
+  it('names the five largest parts, each its own step of the ramp, then folds the rest into "Other", last whatever its size', () => {
     const entries: [string, number][] = [
       ['A', 100],
       ['B', 90],
@@ -116,12 +116,21 @@ describe('ringSlices', () => {
 
     const slices = ringSlices(parts(entries));
 
-    expect(slices).toHaveLength(8);
+    expect(slices.map((slice) => slice.label)).toEqual(['H', 'I', 'A', 'B', 'C', 'Other']);
     const last = slices.at(-1)!;
     expect(last).toMatchObject({ label: 'Other', isOther: true, href: null });
     expect(slices.slice(0, -1).every((slice) => !slice.isOther)).toBe(true);
-    expect(slices.slice(0, -1).map((slice) => slice.tone)).toEqual([0, 1, 2, 3, 4, 5, 6]);
-    expect(Math.max(...slices.map((slice) => slice.tone))).toBeLessThan(RING_TONES);
+    // One flat step each: the ramp has five, so no two named parts share or nearly share one.
+    expect(RING_TONES).toBe(5);
+    expect(slices.slice(0, -1).map((slice) => slice.tone)).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('folds six parts too: a sixth would need a step the ramp does not have', () => {
+    const entries = 'ABCDEF'.split('').map((label, i): [string, number] => [label, 60 - i]);
+
+    const slices = ringSlices(parts(entries));
+
+    expect(slices.map((slice) => slice.label)).toEqual(['A', 'B', 'C', 'D', 'E', 'Other']);
   });
 
   it('ranks a part merely named "Other" by its size, as any part, when nothing is folded', () => {
@@ -162,8 +171,7 @@ describe('ringSlices', () => {
         ['C', 0.08, false, false],
         ['D', 0.08, false, false],
         ['E', 0.08, false, false],
-        ['F', 0.08, false, false],
-        ['Other', 0.24, true, false],
+        ['Other', 0.32, true, false],
         ['Unclassified', 0.28, false, true],
       ]);
       expect(slices.at(-1)).toMatchObject({

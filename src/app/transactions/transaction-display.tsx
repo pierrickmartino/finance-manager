@@ -71,7 +71,7 @@ export function isPartlyTransfer({ splitLines }: WithSplitLines): boolean {
 /** How a Transaction is classified, first match wins: Transfer, Split, Category, else none. */
 export type ClassificationKind = 'transfer' | 'split' | 'category' | 'unclassified';
 
-function classificationKind(transaction: Classified): ClassificationKind {
+export function classificationKind(transaction: Classified): ClassificationKind {
   if (transaction.transferId) return 'transfer';
   if (transaction.splitLines.length > 0) return 'split';
   return transaction.category ? 'category' : 'unclassified';

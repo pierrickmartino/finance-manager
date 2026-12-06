@@ -124,6 +124,11 @@ export interface DonutOptions {
    * comes last whatever its size and takes one of the `MAX_SERIES` places.
    */
   includeUnclassified?: boolean;
+  /**
+   * How many parts are named at most, the rest folding into "Other" (Unclassified apart): by
+   * default as many as `MAX_SERIES` allows. The ring names five, one per step of the ramp.
+   */
+  namedParts?: number;
 }
 
 /** The largest parts by magnitude, in their order, and the rest. */
@@ -138,7 +143,7 @@ function largestOf<T extends { signedValue: number }>(parts: T[], count: number)
  * Donut: the parts of the total along one axis: the rows, or the columns when the report has
  * a single row. Empty and zero parts are left out. Past eight parts, the largest stay in their
  * order and the rest fold into "Other": seven, or six when Unclassified is set apart, which
- * comes last, after "Other".
+ * comes last, after "Other". With `namedParts`, past that many the largest stay and the rest fold.
  */
 export function toDonutSlices(data: ChartSource, options: DonutOptions = {}): DonutSlice[] {
   const byRows = data.rows.length > 1 || data.columns.length <= 1;
@@ -157,9 +162,12 @@ export function toDonutSlices(data: ChartSource, options: DonutOptions = {}): Do
   const unclassifiedParts = all.filter((part) => part.isUnclassified);
   const parts = all.filter((part) => !part.isUnclassified);
 
+  // By default every place but Unclassified's may hold a part, "Other" taking the last when it
+  // is needed; with `namedParts`, no more than that many are ever named.
   const places = MAX_SERIES - unclassifiedParts.length;
-  const [shown, rest] =
-    parts.length > places ? largestOf(parts, places - 1) : [parts, [] as typeof parts];
+  const named = options.namedParts ?? places - 1;
+  const fitsWithoutOther = parts.length <= (options.namedParts ?? places);
+  const [shown, rest] = fitsWithoutOther ? [parts, [] as typeof parts] : largestOf(parts, named);
   const slice = (
     { label, signedValue, href, isUnclassified }: Omit<DonutSlice, 'value' | 'slot' | 'isOther'>,
     slot: number,

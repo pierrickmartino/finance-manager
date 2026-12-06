@@ -184,8 +184,14 @@ export async function seedPurchase(
       openingDate: '2021-01-01',
     });
     const group = await createCategoryGroup(ctx, { name: groupName, type: 'expense' });
+    // Each test's Furniture a cent larger than every one seeded before it, so the newest ranks
+    // first among them and stays named on the ring, which names five (ADR-0036).
+    const seeded = await ctx.db.query<{ count: string }>(
+      `SELECT count(*) AS count FROM category WHERE name = 'Furniture'`,
+    );
+    const furniture = -(987_654_32 + Number(seeded.rows[0]?.count ?? 0));
     for (const [name, amountMinor, label] of [
-      ['Furniture', -987_654_32, description],
+      ['Furniture', furniture, description],
       ['Lamps', -300_00, `${description} lamp`],
       ['Rugs', -200_00, `${description} rug`],
     ] as const) {
