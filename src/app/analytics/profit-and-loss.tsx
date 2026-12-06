@@ -12,6 +12,7 @@ import {
 import { comparisonPeriod } from '@/server/services/analytics/comparison-period';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import { SectionCardPeriod } from './card-section';
+import { FigureSparklineMark } from './figure-sparkline-mark';
 import { ChangeLine } from './key-figure-change';
 import { SectionCard, UnconvertedNote } from './section';
 
@@ -47,6 +48,12 @@ const LOOKS: Record<ProfitAndLossRowId, RowLook> = {
  * inset at the right, so the last column ends flush with the rules.
  */
 const FIGURE_CELL_CLASS = 'py-2.5 pl-6 text-right align-top whitespace-nowrap tabular-nums';
+
+/**
+ * The sparkline's column, between a row's label and its amount: from `sm` up only, so on a phone,
+ * where the statement already scrolls sideways, it adds no width. The amounts say what it draws.
+ */
+const SPARKLINE_COLUMN_CLASS = 'hidden pl-6 sm:table-cell';
 
 interface StatementRowProps {
   row: ProfitAndLossRow;
@@ -87,6 +94,9 @@ function StatementRow({ row, fmt, hasComparison }: StatementRowProps) {
           </div>
         )}
       </th>
+      <td className={`${SPARKLINE_COLUMN_CLASS} py-2.5 align-top`}>
+        <FigureSparklineMark points={row.sparkline} size="row" />
+      </td>
       <td className={`${FIGURE_CELL_CLASS} ${weight}`}>
         <Link
           href={row.href}
@@ -137,8 +147,8 @@ interface ProfitAndLossSectionProps {
 /**
  * Analytics' Profit and loss, once it arrives (GLOSSARY: Profit and loss): the page's spine, its
  * Net cash flow at display size over the Period's statement, ruled as a ledger with no tile around
- * it, a row per figure from Income down to Net cash flow, double-ruled at its foot. Expense reads
- * positive; each amount opens the Transactions behind it. Beside it, when the Account data
+ * it, a row per figure from Income down to Net cash flow, double-ruled at its foot, each with its
+ * sparkline across the Period's intervals from `sm` up. Expense reads positive; each amount opens the Transactions behind it. Beside it, when the Account data
  * reaches back that far, each row's % change against the Comparison period, which opens the
  * Transactions of both stretches. Its header holds its Card Period (GLOSSARY): pinned,
  * the statement reads over its own preset and compares with that preset's Comparison period.
@@ -173,6 +183,7 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
             <thead>
               <tr className="text-muted">
                 <td />
+                <td className={SPARKLINE_COLUMN_CLASS} />
                 <th scope="col" className="pb-1.5 pl-6 text-right font-normal sm:whitespace-nowrap">
                   {periodWords}
                 </th>
