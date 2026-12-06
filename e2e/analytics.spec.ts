@@ -1027,3 +1027,67 @@ test.describe('on a touch screen', () => {
     }
   });
 });
+
+test('picking a Period shows it chosen at once and holds the page as pending until the new Period arrives', async ({
+  page,
+}) => {
+  await seedSalary(Date.now());
+  await page.goto('/analytics');
+  const region = page.getByTestId('period-region');
+  await expect(region).not.toHaveAttribute('aria-busy', 'true');
+
+  // Hold the new Period's page until the pending state has been seen.
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/analytics\?period=rolling-90-days/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const ninety = periodControl(page).getByRole('link', { name: /^90D, / });
+  await ninety.click();
+
+  await expect(ninety).toHaveAttribute('aria-current', 'true');
+  await expect(ninety).toHaveAttribute('aria-busy', 'true');
+  await expect(region).toHaveAttribute('aria-busy', 'true');
+  release();
+
+  await expect(page).toHaveURL(/\/analytics\?period=rolling-90-days$/);
+  await expect(region).not.toHaveAttribute('aria-busy', 'true');
+  await expect(ninety).not.toHaveAttribute('aria-busy', 'true');
+  await expectPeriod(page, 'rolling-90-days');
+});
+
+test('the keys 1 to 5 pick the quick Periods, named in each segment', async ({ page }) => {
+  await seedSalary(Date.now());
+  await page.goto('/analytics');
+  await expect(page.getByTestId('period-region')).toBeVisible();
+  await expect(periodControl(page).getByRole('link', { name: /^90D, / })).toHaveAttribute(
+    'aria-keyshortcuts',
+    '2',
+  );
+
+  await page.keyboard.press('2');
+  await expect(page).toHaveURL(/\/analytics\?period=rolling-90-days$/);
+  await page.keyboard.press('5');
+  await expect(page).toHaveURL(/\/analytics\?period=all-time$/);
+  // With a modifier the key is the browser's.
+  await page.keyboard.press('Shift+1');
+  await expect(page).toHaveURL(/\/analytics\?period=all-time$/);
+});
+
+test('the Unclassified row says how many Transactions are left to classify and opens the Unclassified page', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  // An Unclassified purchase in 2021: All time reaches it.
+  await seedOldPurchase(suffix);
+
+  await page.goto('/analytics?period=all-time');
+  const classify = region(page, 'Profit and loss').getByRole('link', {
+    name: /^\d+ Transactions? to classify/,
+  });
+  await expect(classify).toBeVisible();
+  await classify.click();
+  await expect(page).toHaveURL(/\/unclassified$/);
+});

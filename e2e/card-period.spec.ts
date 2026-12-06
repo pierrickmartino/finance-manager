@@ -59,7 +59,7 @@ test("pinning Spending by Category reads it over its own Period, which it keeps 
   // What a pin means, said by the chip and, for the page, by the Period control.
   await expect(picker).toHaveAccessibleDescription(/keeps its own Period when the page's changes/);
   await expect(page.getByTestId('pinned-count')).toHaveText(
-    '1 Card keeps its own Period when this one changes.',
+    '1 Card keeps its own Period when this one changes. Unpin it',
   );
   await expect(section.getByRole('link', { name: furniturePart(group) })).toBeVisible();
   await expect(
@@ -289,4 +289,21 @@ test("pinning Profit and loss compares it with its own Comparison period, the Ke
   await expect(statementChange('Net cash flow')).toHaveAccessibleName(
     await nameOf(keyFigureChange('Net cash flow')),
   );
+});
+
+test("the pinned Cards' note sets every one back to the page's Period at once, keeping it", async ({
+  page,
+}) => {
+  await seedSalary(Date.now());
+  await page.goto(
+    '/analytics?period=rolling-90-days&spending-by-category=all-time&profit-per-interval=year-to-date',
+  );
+  const note = page.getByTestId('pinned-count');
+  await expect(note).toContainText('2 Cards keep their own Period when this one changes.');
+
+  await note.getByRole('link', { name: 'Unpin all' }).click();
+
+  await expect.poll(() => searchOf(page)).toEqual({ period: 'rolling-90-days' });
+  await expect(note).toHaveCount(0);
+  await expect(cardPeriodMark(page, 'Spending by Category')).toHaveCount(0);
 });

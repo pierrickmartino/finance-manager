@@ -206,7 +206,7 @@ describe('Profit and loss', () => {
       { bookingDate: '2025-05-12', amountMinor: -30_000, classify: groceries },
     ]);
 
-    const { rows } = await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss');
+    const { rows, toClassify } = await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss');
 
     expect(amounts(rows)).toEqual([
       ['Income', 120_000],
@@ -215,6 +215,7 @@ describe('Profit and loss', () => {
       ['Capital', 0],
       ['Net cash flow', 90_000],
     ]);
+    expect(toClassify).toBe(0);
   });
 
   it('shows the Unclassified row when its Transactions net to zero', async () => {
@@ -228,7 +229,7 @@ describe('Profit and loss', () => {
       { bookingDate: '2025-05-12', amountMinor: 4_000 },
     ]);
 
-    const { rows } = await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss');
+    const { rows, toClassify } = await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss');
 
     expect(amounts(rows)).toEqual([
       ['Income', 120_000],
@@ -238,6 +239,8 @@ describe('Profit and loss', () => {
       ['Unclassified', 0],
       ['Net cash flow', 120_000],
     ]);
+    // Both are still to classify, though they net to nothing.
+    expect(toClassify).toBe(2);
   });
 
   it('counts a first interval cut short only from the Period start', async () => {

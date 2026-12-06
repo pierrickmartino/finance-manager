@@ -2,13 +2,23 @@
 
 import Form from 'next/form';
 import Link from 'next/link';
-import type { ChangeEvent, ReactElement, ReactNode } from 'react';
+import {
+  useEffect,
+  type ChangeEvent,
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { keyPressOf } from '@/lib/list-step-keys';
 import { SEGMENT_CLASS, SEGMENTED_CONTROL_CLASS } from '@/components/surface';
 import {
   PERIOD_PRESETS,
+  isPeriodPreset,
   isQuickPeriodPreset,
   presetLabels,
   presetShortLabel,
+  quickPresetForKey,
+  shortcutForPreset,
   type PeriodPreset,
 } from '@/lib/analytics/period';
 
@@ -27,7 +37,18 @@ interface PeriodSegmentsProps {
   href: (preset: PeriodPreset) => string;
   /** Hidden fields the dropdown sends along, so a choice there keeps what the links keep. */
   children?: ReactNode;
+  /**
+   * Reads the page over a picked preset in place of a plain navigation, so the page can show
+   * itself pending meanwhile (Analytics' `PeriodPendingProvider`); absent, the segments are links.
+   */
+  onNavigate?: (href: string, preset: PeriodPreset) => void;
+  /** The preset being read, shown as chosen until it arrives; null when none is. */
+  pendingPreset?: PeriodPreset | null;
 }
+
+/** A click the page may take over: the main button, with no key that asks for a new tab. */
+const isPlainClick = (event: MouseEvent) =>
+  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 /**
  * The Period control (ADR-0021, ADR-0025): the offered common presets as segment links (30D,
@@ -43,13 +64,47 @@ export function PeriodSegments({
   today,
   href,
   children,
+  onNavigate,
+  pendingPreset = null,
 }: PeriodSegmentsProps): ReactElement {
   const labels = presetLabels(today);
   const quick = presets.filter(isQuickPeriodPreset);
   const more = presets.filter((value) => !isQuickPeriodPreset(value));
-  const isMoreChosen = !isQuickPeriodPreset(preset);
-  const onChange = (event: ChangeEvent<HTMLSelectElement>) =>
-    event.currentTarget.form?.requestSubmit();
+  // The picked preset shows as chosen at once, while the page is read over it.
+  const chosen = pendingPreset ?? preset;
+  const isMoreChosen = !isQuickPeriodPreset(chosen);
+  const onChange = (event: ChangeEvent<HTMLSelectElement>) => {
+    const { form, value } = event.currentTarget;
+    if (!form) return;
+    if (!onNavigate || !isPeriodPreset(value)) {
+      form.requestSubmit();
+      return;
+    }
+    // What the form would send: the preset and its hidden fields (the Cards' pins).
+    const params = new URLSearchParams();
+    for (const [name, field] of new FormData(form)) params.append(name, String(field));
+    onNavigate(`${action}?${params}`, value);
+  };
+  const onClick = (value: PeriodPreset) => (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!onNavigate || !isPlainClick(event)) return;
+    event.preventDefault();
+    if (value !== chosen) onNavigate(href(value), value);
+  };
+
+  // Where the page reads a pick itself (`onNavigate`), 1 to 5 pick the quick presets (ADR-0035).
+  useEffect(() => {
+    if (!onNavigate) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented) return;
+      const value = quickPresetForKey(keyPressOf(event));
+      if (!value || !presets.includes(value)) return;
+      event.preventDefault();
+      if (value !== chosen) onNavigate?.(href(value), value);
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onNavigate, presets, chosen, href]);
+  const shortcutOf = (value: PeriodPreset) => (onNavigate ? shortcutForPreset(value) : null);
 
   return (
     <Form action={action} scroll={false} aria-label={label} className={SEGMENTED_CONTROL_CLASS}>
@@ -58,10 +113,13 @@ export function PeriodSegments({
           key={value}
           href={href(value)}
           scroll={false}
-          aria-current={value === preset ? 'true' : undefined}
-          title={labels[value]}
+          onClick={onClick(value)}
+          aria-current={value === chosen ? 'true' : undefined}
+          aria-busy={value === pendingPreset || undefined}
+          title={shortcutOf(value) ? `${labels[value]} (${shortcutOf(value)})` : labels[value]}
+          aria-keyshortcuts={shortcutOf(value) ?? undefined}
           aria-label={`${presetShortLabel(value)}, ${labels[value]}`}
-          className={`touch-target ${SEGMENT_CLASS[value === preset ? 'on' : 'off']}`}
+          className={`touch-target ${SEGMENT_CLASS[value === chosen ? 'on' : 'off']}`}
         >
           {presetShortLabel(value)}
         </Link>
@@ -69,13 +127,13 @@ export function PeriodSegments({
       {more.length > 0 && (
         // One segment: its words and chevron, the native dropdown laid invisibly over them.
         <label className={SEGMENT_CLASS[isMoreChosen ? 'on' : 'off']}>
-          <span aria-hidden>{isMoreChosen ? labels[preset] : 'More'}</span>
+          <span aria-hidden>{isMoreChosen ? labels[chosen] : 'More'}</span>
           <svg viewBox="0 0 16 16" fill="none" aria-hidden className="size-3">
             <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
           <select
             name="period"
-            defaultValue={isMoreChosen ? preset : ''}
+            value={isMoreChosen ? chosen : ''}
             onChange={onChange}
             aria-label="More Periods"
             className="absolute inset-0 w-full cursor-pointer appearance-none opacity-0 pointer-coarse:-inset-y-2.5"

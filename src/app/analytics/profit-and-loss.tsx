@@ -82,7 +82,12 @@ interface StatementRowProps {
   fmt: Formatter;
   /** Whether the statement has a Comparison period column: the data reaches back to it. */
   hasComparison: boolean;
+  /** The Period's Transactions still Unclassified, which the Unclassified row offers to classify. */
+  toClassify?: number;
 }
+
+/** The Unclassified page, where what is still Unclassified is classified (GLOSSARY: Unclassified). */
+const UNCLASSIFIED_PAGE = '/unclassified';
 
 /**
  * A row against the Comparison period, in two cells under the one header naming its dates: its
@@ -116,7 +121,7 @@ function ComparisonCells({ row, fmt }: Omit<StatementRowProps, 'hasComparison'>)
  * One row: its label (and what it leaves out), its amount to date opening what is behind it, then
  * its amount over the Comparison period and the change. The label's column takes the width the figures leave.
  */
-function StatementRow({ row, fmt, hasComparison }: StatementRowProps) {
+function StatementRow({ row, fmt, hasComparison, toClassify = 0 }: StatementRowProps) {
   const amount = fmt.amount(row.value, { currency: BASE_CURRENCY, isWhole: true });
   const { row: look, weight } = LOOKS[row.id];
   return (
@@ -126,6 +131,20 @@ function StatementRow({ row, fmt, hasComparison }: StatementRowProps) {
         {row.unconverted > 0 && (
           <div className="font-normal">
             <UnconvertedNote count={row.unconverted} />
+          </div>
+        )}
+        {/* What the row counts can be acted on: the way to classify it. */}
+        {row.id === 'unclassified' && toClassify > 0 && (
+          <div className="font-normal">
+            <Link
+              href={UNCLASSIFIED_PAGE}
+              className="touch-target inline-flex items-center gap-1 text-xs text-ink-soft hover:underline"
+            >
+              {toClassify === 1 ? '1 Transaction' : `${toClassify} Transactions`} to classify
+              <span aria-hidden className="text-muted">
+                →
+              </span>
+            </Link>
           </div>
         )}
       </th>
@@ -199,7 +218,7 @@ interface ProfitAndLossSectionProps {
  * the statement reads over its own preset and compares with that preset's Comparison period.
  */
 export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLossSectionProps) {
-  const { rows, comparisonNote, reading, isPinned } = await profitAndLoss;
+  const { rows, comparisonNote, toClassify, reading, isPinned } = await profitAndLoss;
   const hasComparison = rows.some((row) => row.change !== null);
   const dates = { from: reading.from, to: reading.to };
   const periodWords = periodDates(dates);
@@ -252,7 +271,13 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
           )}
           <tbody>
             {rows.map((row) => (
-              <StatementRow key={row.id} row={row} fmt={fmt} hasComparison={hasComparison} />
+              <StatementRow
+                key={row.id}
+                row={row}
+                fmt={fmt}
+                hasComparison={hasComparison}
+                toClassify={toClassify}
+              />
             ))}
           </tbody>
         </table>

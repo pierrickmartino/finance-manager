@@ -77,6 +77,11 @@ export interface AnalyticsProfitAndLoss {
   rows: ProfitAndLossRow[];
   /** Why no row has a change, where the reader should be told (`flowsComparisonNote`); else null. */
   comparisonNote: string | null;
+  /**
+   * How many of the Period's Transactions are still Unclassified, counted or not for want of an
+   * FX rate: what the Unclassified row's way to the Unclassified page says. Zero with none.
+   */
+  toClassify: number;
 }
 
 /** The Period's totals by Category group type, Expense shown positive, and Profit. */
@@ -238,8 +243,10 @@ export async function profitAndLoss(
       })),
     };
   };
+  const unclassified = counts[ROWS.findIndex((definition) => definition.isUnclassified)];
   return {
     comparisonNote: flowsComparisonNote(comparison),
+    toClassify: unclassified ? unclassified.counted + unclassified.unconverted : 0,
     rows: ROWS.flatMap((definition, index) =>
       // Unclassified shows when the Period has any, counted or not, even if they net to zero.
       definition.isUnclassified && !hasTransactions(counts[index]!)

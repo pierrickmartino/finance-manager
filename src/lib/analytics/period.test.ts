@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { ListStepKeyEvent } from '@/lib/list-step-keys';
 import {
   analyticsHref,
   cardPeriodsFromParams,
@@ -18,6 +19,7 @@ import {
   periodGrain,
   periodDates,
   periodStart,
+  quickPresetForKey,
   unknownPeriod,
   unpinnedPage,
   type AnalyticsPage,
@@ -366,5 +368,34 @@ describe("the Period control's presets", () => {
     expect(periodPageHref('/analytics/categories', unpinnedPage(preset('year-to-date')))).toBe(
       '/analytics/categories?period=year-to-date',
     );
+  });
+});
+
+describe('the Period shortcuts', () => {
+  const press = (key: string, extra: Partial<ListStepKeyEvent> = {}): ListStepKeyEvent => ({
+    key,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    target: { tagName: 'BODY' },
+    ...extra,
+  });
+
+  it('picks the quick presets with 1 to 5, in the order they stand', () => {
+    expect(['1', '2', '3', '4', '5'].map((key) => quickPresetForKey(press(key)))).toEqual([
+      ...QUICK_PERIOD_PRESETS,
+    ]);
+  });
+
+  it('leaves any other key, a modifier, or typing in a field to the page', () => {
+    expect(quickPresetForKey(press('6'))).toBeNull();
+    expect(quickPresetForKey(press('0'))).toBeNull();
+    expect(quickPresetForKey(press('1', { ctrlKey: true }))).toBeNull();
+    expect(quickPresetForKey(press('1', { shiftKey: true }))).toBeNull();
+    expect(
+      quickPresetForKey(press('1', { target: { tagName: 'INPUT', type: 'text' } })),
+    ).toBeNull();
+    expect(quickPresetForKey(press('1', { target: { tagName: 'SELECT' } }))).toBeNull();
   });
 });

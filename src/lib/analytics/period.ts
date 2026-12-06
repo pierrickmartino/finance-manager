@@ -1,3 +1,4 @@
+import { isPlainKeyPress, type ListStepKeyEvent } from '@/lib/list-step-keys';
 import { addDays, dateParts, isoDate, monthIndex, monthsEarlier, monthStart } from '@/lib/dates';
 import { MONTH_NAMES } from '@/lib/format';
 import type { DateSpan } from '@/server/services/reporting/periods';
@@ -445,4 +446,20 @@ export function dayInWords(iso: string, withYear = false): string {
 export function periodDates({ from, to }: DateSpan): string {
   if (from === to) return dayInWords(to, true);
   return `${dayInWords(from, from.slice(0, 4) !== to.slice(0, 4))} – ${dayInWords(to, true)}`;
+}
+
+/**
+ * The quick preset a key picks (ADR-0035): 1 to 5 for 30D, 90D, YTD, 12M and All, in the order
+ * the Period control shows them; null for any other key, with a modifier held, or while typing
+ * in a field (`isPlainKeyPress`), so a browser shortcut or a typed digit is never taken.
+ */
+export function quickPresetForKey(event: ListStepKeyEvent): PeriodPreset | null {
+  if (!isPlainKeyPress(event) || !/^[1-9]$/.test(event.key)) return null;
+  return QUICK_PERIOD_PRESETS[Number(event.key) - 1] ?? null;
+}
+
+/** The key that picks a quick preset, for its hint ("2" for Last 90 days); null for the others. */
+export function shortcutForPreset(preset: PeriodPreset): string | null {
+  const index = (QUICK_PERIOD_PRESETS as readonly PeriodPreset[]).indexOf(preset);
+  return index < 0 ? null : String(index + 1);
 }
