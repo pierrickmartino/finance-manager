@@ -1,12 +1,11 @@
 import type { ReportTable } from '../reporting';
-import { flowFigures, type FlowFigures } from './flow-figures';
 import { isIncomplete, type AnalyticsReading } from './reading';
 
 /**
- * The sparklines of Analytics' Key figures (spec #225, ticket #230): Income, Expense and Profit
- * a point per interval of the Period, read off its income and expense per interval;
- * Net worth the points of the Net worth trend, each interval end of the Period then today. The
- * Period's incomplete intervals are partial (ADR-0016): drawn set apart, never read as a drop.
+ * The sparklines of Analytics' Key figures (spec #225, ticket #230): Net cash flow a point per
+ * interval of the Period, read off its every flow per interval; Net worth the points of the Net
+ * worth trend, each interval end of the Period then today. The Period's incomplete intervals are
+ * partial (ADR-0016): drawn set apart, never read as a drop.
  */
 
 /** One point of a sparkline: CHF minor units. */
@@ -17,42 +16,20 @@ export interface SparklinePoint {
   isPartial: boolean;
 }
 
-export type FlowSparklines = Record<keyof FlowFigures, SparklinePoint[]>;
-
-/** The Period's income and expense, intervals down and Category group types across. */
-type PerInterval = Pick<ReportTable, 'rows' | 'columns' | 'cells'>;
-
-/** A report's value at a row and column key; 0 where nothing falls. */
-function valueAt(data: PerInterval | null, rowKey: string, columnKey: string): number {
-  if (!data) return 0;
-  const r = data.rows.findIndex((row) => row.key === rowKey);
-  const c = data.columns.findIndex((column) => column.key === columnKey);
-  return r < 0 || c < 0 ? 0 : (data.cells[r]?.[c] ?? 0);
-}
-
 /**
- * Income, Expense and Profit in each interval of the Period, from its income and expense per
- * interval (intervals down, Category group types across). An interval with none spent and
- * earned nothing. Expense is what went out, as a positive amount.
+ * Net cash flow in each interval of the Period, from its every flow per interval (an interval a
+ * row, its total the interval's net). An interval with nothing booked nets nothing.
  */
-export function flowSparklines(
-  flow: PerInterval | null,
+export function netCashFlowSparkline(
+  flow: Pick<ReportTable, 'rows' | 'rowTotals'>,
   reading: AnalyticsReading,
-): FlowSparklines {
-  const intervals = reading.intervals.map((interval) => ({
-    interval,
-    figures: flowFigures(
-      valueAt(flow, interval.key, 'income'),
-      valueAt(flow, interval.key, 'expense'),
-    ),
+): SparklinePoint[] {
+  const net = new Map(flow.rows.map((row, r) => [row.key, flow.rowTotals[r] ?? 0]));
+  return reading.intervals.map((interval) => ({
+    label: interval.label,
+    value: net.get(interval.key) ?? 0,
+    isPartial: isIncomplete(interval),
   }));
-  const line = (id: keyof FlowFigures): SparklinePoint[] =>
-    intervals.map(({ interval, figures }) => ({
-      label: interval.label,
-      value: figures[id],
-      isPartial: isIncomplete(interval),
-    }));
-  return { income: line('income'), expense: line('expense'), profit: line('profit') };
 }
 
 /** Net worth's points: the Net worth trend's, the Period's start, each interval end, then today. */

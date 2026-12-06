@@ -39,7 +39,7 @@ async function categories() {
 /**
  * Today is 20 May 2025. Salaries of 800.00 in December 2024, 500.00 in February, 1,000.00 in
  * April and 1,200.00 in May; groceries of 400.00 in February, 200.00 in April, and 300.00 in May
- * with a 50.00 refund; a property purchase (Capital) in April, which is neither.
+ * with a 50.00 refund; a property purchase (Capital) in April, which Net cash flow counts.
  */
 async function dataset(): Promise<void> {
   const { salary, groceries, property } = await categories();
@@ -68,16 +68,14 @@ const values = (figure: KeyFigure) => figure.sparkline.map((point) => point.valu
 const partials = (figure: KeyFigure) => figure.sparkline.map((point) => point.isPartial);
 
 describe('Key figures sparklines', () => {
-  it('by month, give Income, Expense and Profit a point per month of the Period, both Mays partial', async () => {
+  it('by month, give Net cash flow a point per month of the Period, both Mays partial', async () => {
     fixToday('2025-05-20');
     await dataset();
 
-    const { income, expense, profit } = byId(
-      (await loadSection(t.ctx, MONTHLY, 'keyFigures')).figures,
-    );
+    const { netCashFlow } = byId((await loadSection(t.ctx, MONTHLY, 'keyFigures')).figures);
 
     // 21 May 2024 to today.
-    expect(income.sparkline.map((point) => point.label)).toEqual([
+    expect(netCashFlow.sparkline.map((point) => point.label)).toEqual([
       'May 2024',
       'Jun 2024',
       'Jul 2024',
@@ -92,16 +90,11 @@ describe('Key figures sparklines', () => {
       'Apr 2025',
       'May 2025',
     ]);
-    expect(values(income)).toEqual([0, 0, 0, 0, 0, 0, 0, 80_000, 0, 50_000, 0, 100_000, 120_000]);
-    expect(values(expense)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 40_000, 0, 20_000, 25_000]);
-    expect(values(profit)).toEqual([0, 0, 0, 0, 0, 0, 0, 80_000, 0, 10_000, 0, 80_000, 95_000]);
-    for (const figure of [income, expense, profit]) {
-      expect(partials(figure), figure.label).toEqual([
-        true,
-        ...Array<boolean>(11).fill(false),
-        true,
-      ]);
-    }
+    // April's property purchase (Capital) counts: it is money out of the household.
+    expect(values(netCashFlow)).toEqual([
+      0, 0, 0, 0, 0, 0, 0, 80_000, 0, 10_000, 0, 20_000, 95_000,
+    ]);
+    expect(partials(netCashFlow)).toEqual([true, ...Array<boolean>(11).fill(false), true]);
   });
 
   it('by quarter and by year, give a point per quarter (6) and per year (5), the current one partial', async () => {
@@ -112,7 +105,7 @@ describe('Key figures sparklines', () => {
     const year = byId((await loadSection(t.ctx, YEARLY, 'keyFigures')).figures);
 
     // Q1 2024 to Q2 2025: December in Q4 2024, February in Q1 2025, April and May in Q2.
-    expect(quarter.income.sparkline.map((point) => point.label)).toEqual([
+    expect(quarter.netCashFlow.sparkline.map((point) => point.label)).toEqual([
       'Q1 2024',
       'Q2 2024',
       'Q3 2024',
@@ -120,22 +113,18 @@ describe('Key figures sparklines', () => {
       'Q1 2025',
       'Q2 2025',
     ]);
-    expect(values(quarter.income)).toEqual([0, 0, 0, 80_000, 50_000, 220_000]);
-    expect(values(quarter.expense)).toEqual([0, 0, 0, 0, 40_000, 45_000]);
-    expect(values(quarter.profit)).toEqual([0, 0, 0, 80_000, 10_000, 175_000]);
-    expect(partials(quarter.profit)).toEqual([...Array<boolean>(5).fill(false), true]);
+    expect(values(quarter.netCashFlow)).toEqual([0, 0, 0, 80_000, 10_000, 115_000]);
+    expect(partials(quarter.netCashFlow)).toEqual([...Array<boolean>(5).fill(false), true]);
     // 2021 to 2025.
-    expect(year.income.sparkline.map((point) => point.label)).toEqual([
+    expect(year.netCashFlow.sparkline.map((point) => point.label)).toEqual([
       '2021',
       '2022',
       '2023',
       '2024',
       '2025',
     ]);
-    expect(values(year.income)).toEqual([0, 0, 0, 80_000, 270_000]);
-    expect(values(year.expense)).toEqual([0, 0, 0, 0, 85_000]);
-    expect(values(year.profit)).toEqual([0, 0, 0, 80_000, 185_000]);
-    expect(partials(year.income)).toEqual([false, false, false, false, true]);
+    expect(values(year.netCashFlow)).toEqual([0, 0, 0, 80_000, 125_000]);
+    expect(partials(year.netCashFlow)).toEqual([false, false, false, false, true]);
   });
 
   it("gives Net worth the Net worth trend's points: the Period's start, each interval end, then today", async () => {
@@ -161,7 +150,7 @@ describe('Key figures sparklines', () => {
     ]);
   });
 
-  it('draws a Profit falling below zero: the points keep their sign', async () => {
+  it('draws a Net cash flow falling below zero: the points keep their sign', async () => {
     fixToday('2025-05-20');
     const { salary, groceries } = await categories();
     const ubs = await seedAccount(t.ctx, 'UBS');
@@ -171,8 +160,8 @@ describe('Key figures sparklines', () => {
       { bookingDate: '2025-05-05', amountMinor: -30_000, classify: groceries },
     ]);
 
-    const { profit } = byId((await loadSection(t.ctx, MONTHLY, 'keyFigures')).figures);
+    const { netCashFlow } = byId((await loadSection(t.ctx, MONTHLY, 'keyFigures')).figures);
 
-    expect(values(profit).slice(-3)).toEqual([-20_000, 100_000, -30_000]);
+    expect(values(netCashFlow).slice(-3)).toEqual([-20_000, 100_000, -30_000]);
   });
 });

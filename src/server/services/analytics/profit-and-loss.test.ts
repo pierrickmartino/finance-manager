@@ -439,13 +439,13 @@ async function quarters(): Promise<void> {
   ]);
 }
 
-/** Profit and loss and the Key figures' Income, read together on one page with its Card Periods. */
+/** Profit and loss and the Key figures' Net cash flow, read together on one page with its Card Periods. */
 async function pageWith(period: Period, pins: CardPeriods = NO_PINS) {
   const { sections } = await loadAnalytics(t.ctx, period, pins);
   await Promise.allSettled(Object.values(sections));
   const { figures } = await sections.keyFigures;
-  const income = figures.find((figure) => figure.id === 'income')!;
-  return { profitAndLoss: await sections.profitAndLoss, income };
+  const netCashFlow = figures.find((figure) => figure.id === 'netCashFlow')!;
+  return { profitAndLoss: await sections.profitAndLoss, netCashFlow };
 }
 
 describe('Profit and loss pinned to its own Card Period', () => {
@@ -455,7 +455,7 @@ describe('Profit and loss pinned to its own Card Period', () => {
     fixToday('2025-05-20');
     await quarters();
 
-    const { profitAndLoss, income } = await pageWith(SINCE_MID_FEBRUARY, QUARTER_TO_DATE);
+    const { profitAndLoss, netCashFlow } = await pageWith(SINCE_MID_FEBRUARY, QUARTER_TO_DATE);
 
     expect(profitAndLoss.isPinned).toBe(true);
     expect(profitAndLoss.reading).toMatchObject({
@@ -488,8 +488,11 @@ describe('Profit and loss pinned to its own Card Period', () => {
     );
 
     // The Key figures still compare 15 Feb – 20 May with the 95 days before.
-    expect(income.value).toBe(190_000);
-    expect(income.change).toMatchObject({ amount: 180_000, label: 'vs 12 Nov 2024 – 14 Feb' });
+    expect(netCashFlow.value).toBe(170_000);
+    expect(netCashFlow.change).toMatchObject({
+      amount: 240_000,
+      label: 'vs 12 Nov 2024 – 14 Feb',
+    });
   });
 
   it('opens each row and each change line over its own Period, leading back to the page with its pin', async () => {
@@ -534,7 +537,7 @@ describe('Profit and loss pinned to its own Card Period', () => {
     fixToday('2025-05-20');
     await quarters();
 
-    const { profitAndLoss, income } = await pageWith(presetPeriod('quarter-to-date'), {
+    const { profitAndLoss, netCashFlow } = await pageWith(presetPeriod('quarter-to-date'), {
       'profit-and-loss': 'rolling-30-days',
     });
 
@@ -554,7 +557,7 @@ describe('Profit and loss pinned to its own Card Period', () => {
       ['netCashFlow', 60_000],
     ]);
     // The Key figures compare the page's Quarter to date with 1 Jan – 19 Feb.
-    expect(income.change).toMatchObject({ amount: 90_000, label: 'vs 1 Jan – 19 Feb' });
+    expect(netCashFlow.change).toMatchObject({ amount: 213_000, label: 'vs 1 Jan – 19 Feb' });
   });
 
   it("leaves the comparison out when the Account data doesn't reach back to the pin's Comparison period, though it reaches back to the page's", async () => {
@@ -568,7 +571,7 @@ describe('Profit and loss pinned to its own Card Period', () => {
       { bookingDate: '2025-05-10', amountMinor: -20_000, classify: groceries },
     ]);
 
-    const { profitAndLoss, income } = await pageWith(presetPeriod('rolling-30-days'), {
+    const { profitAndLoss, netCashFlow } = await pageWith(presetPeriod('rolling-30-days'), {
       'profit-and-loss': 'year-to-date',
     });
 
@@ -584,14 +587,14 @@ describe('Profit and loss pinned to its own Card Period', () => {
       true,
     );
     // Last 30 days, 21 Apr – 20 May, against 22 Mar – 20 Apr: the data reaches back.
-    expect(income.change).toMatchObject({ amount: -100_000, label: 'vs 22 Mar – 20 Apr' });
+    expect(netCashFlow.change).toMatchObject({ amount: -120_000, label: 'vs 22 Mar – 20 Apr' });
   });
 
   it("unpinned, reads the page Period and shares the Key figures' comparison", async () => {
     fixToday('2025-05-20');
     await quarters();
 
-    const { profitAndLoss, income } = await pageWith(presetPeriod('quarter-to-date'), {
+    const { profitAndLoss, netCashFlow } = await pageWith(presetPeriod('quarter-to-date'), {
       'spending-by-category': 'rolling-30-days',
     });
 
@@ -602,7 +605,10 @@ describe('Profit and loss pinned to its own Card Period', () => {
     });
     const incomeRow = rowOf(profitAndLoss.rows, 'income');
     expect(incomeRow.change).toMatchObject({ amount: 90_000, label: 'vs 1 Jan – 19 Feb' });
-    expect(income.change).toMatchObject({ amount: 90_000, label: 'vs 1 Jan – 19 Feb' });
+    // The statement's foot and the Key figure are one figure, compared alike.
+    const footRow = rowOf(profitAndLoss.rows, 'netCashFlow');
+    expect(netCashFlow.value).toBe(footRow.value);
+    expect(netCashFlow.change).toEqual(footRow.change);
     expect(originOf(incomeRow.href)).toEqual({
       kind: 'analytics',
       page: {

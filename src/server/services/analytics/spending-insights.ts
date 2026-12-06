@@ -9,8 +9,7 @@ import { readingOf, type AnalyticsReading } from './reading';
 /**
  * Spending Insights (`lastCompleteMonthInsights`) does not follow the Period (ADR-0016): it sets
  * the last complete month's spending against the months before it, from each month's income and
- * expense (`incomeAndExpenseByInterval`), which the Key figures' sparklines also read over the
- * Period.
+ * expense (`incomeAndExpenseByInterval`).
  *
  * Intervals before the first one with income or expense are left out: they are no basis for a
  * judgement, but an empty interval after it counts as spending nothing.

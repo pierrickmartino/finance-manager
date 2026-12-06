@@ -64,7 +64,7 @@ test("pinning Spending by Category reads it over its own Period, which it keeps 
   await expect(section.getByRole('link', { name: furniturePart(group) })).toBeVisible();
   await expect(
     region(page, 'Key figures')
-      .getByRole('region', { name: 'Income', exact: true })
+      .getByRole('group', { name: 'Net cash flow', exact: true })
       .getByText('Last 90 days', { exact: true }),
   ).toBeVisible();
   expect((await columns(page, 'Profit per interval')).length).toBeLessThanOrEqual(5);
@@ -212,7 +212,7 @@ test("pinning Profit and loss compares it with its own Comparison period, the Ke
   const statementChange = (row: string) => statementRow(row).getByRole('link', { name: / vs / });
   const keyFigureChange = (figure: string) =>
     region(page, 'Key figures')
-      .getByRole('region', { name: figure, exact: true })
+      .getByRole('group', { name: figure, exact: true })
       .getByRole('link', { name: / vs / });
   const nameOf = async (link: ReturnType<Page['getByRole']>) =>
     (await link.getAttribute('aria-label'))!;
@@ -222,11 +222,11 @@ test("pinning Profit and loss compares it with its own Comparison period, the Ke
   await expect(statementChange('Income')).toBeVisible();
   await expect(picker).toHaveValue('');
   await expect(cardPeriodMark(page, name)).toHaveCount(0);
-  const unpinned = await nameOf(statementChange('Income'));
+  const unpinned = await nameOf(statementChange('Net cash flow'));
   const keyFigures = await Promise.all(
-    ['Income', 'Expense', 'Profit'].map(keyFigureChange).map(nameOf),
+    ['Net worth', 'Net cash flow'].map(keyFigureChange).map(nameOf),
   );
-  expect(unpinned).toBe(keyFigures[0]);
+  expect(unpinned).toBe(keyFigures[1]);
 
   // Pinned to Year to date: compared with the same stretch of last year, the Key figures still
   // compared over Last 90 days.
@@ -242,7 +242,7 @@ test("pinning Profit and loss compares it with its own Comparison period, the Ke
     );
   }
   expect(
-    await Promise.all(['Income', 'Expense', 'Profit'].map(keyFigureChange).map(nameOf)),
+    await Promise.all(['Net worth', 'Net cash flow'].map(keyFigureChange).map(nameOf)),
   ).toEqual(keyFigures);
 
   // The page's Period moving leaves the pin be.
@@ -275,7 +275,7 @@ test("pinning Profit and loss compares it with its own Comparison period, the Ke
   await picker.selectOption({ value: '' });
   await expect.poll(() => searchOf(page)).toEqual({ period: 'rolling-30-days' });
   await expect(cardPeriodMark(page, name)).toHaveCount(0);
-  await expect(statementChange('Income')).toHaveAccessibleName(
-    await nameOf(keyFigureChange('Income')),
+  await expect(statementChange('Net cash flow')).toHaveAccessibleName(
+    await nameOf(keyFigureChange('Net cash flow')),
   );
 });

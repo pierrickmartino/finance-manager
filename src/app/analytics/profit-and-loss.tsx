@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { STATEMENT_HEADLINE_CLASS } from '@/components/surface';
 import { periodDates } from '@/lib/analytics/period';
 import type { Formatter } from '@/lib/format';
 import {
@@ -100,15 +101,43 @@ function StatementRow({ row, fmt, hasComparison }: StatementRowProps) {
   );
 }
 
+interface StatementHeadlineProps {
+  /** The statement's foot: Net cash flow. */
+  row: ProfitAndLossRow;
+  fmt: Formatter;
+}
+
+/**
+ * What the statement comes to, set above it at display size: Net cash flow, opening its
+ * Transactions, then its change against the Comparison period with the dates it is compared with.
+ * The double-ruled foot row below still closes the ledger; this is the figure to read first.
+ */
+function StatementHeadline({ row, fmt }: StatementHeadlineProps) {
+  const amount = fmt.amount(row.value, { currency: BASE_CURRENCY, isWhole: true });
+  return (
+    <div className="flex min-w-0 flex-col gap-2 pb-6">
+      <p className="text-sm font-medium text-ink-soft">{row.label}</p>
+      <Link
+        href={row.href}
+        aria-label={`${row.label}: ${amount}`}
+        className={`${STATEMENT_HEADLINE_CLASS} self-start hover:underline ${row.value < 0 ? 'text-negative' : ''}`}
+      >
+        {amount}
+      </Link>
+      {row.change && <ChangeLine change={row.change} fmt={fmt} />}
+    </div>
+  );
+}
+
 interface ProfitAndLossSectionProps {
   profitAndLoss: Promise<Pinnable<AnalyticsProfitAndLoss>>;
   fmt: Formatter;
 }
 
 /**
- * Analytics' Profit and loss, once it arrives (GLOSSARY: Profit and loss): the page's spine, the
- * Period's statement ruled as a ledger with no tile around it, a row per figure from Income down
- * to Net cash flow, double-ruled at its foot. Expense reads
+ * Analytics' Profit and loss, once it arrives (GLOSSARY: Profit and loss): the page's spine, its
+ * Net cash flow at display size over the Period's statement, ruled as a ledger with no tile around
+ * it, a row per figure from Income down to Net cash flow, double-ruled at its foot. Expense reads
  * positive; each amount opens the Transactions behind it. Beside it, when the Account data
  * reaches back that far, each row's % change against the Comparison period, which opens the
  * Transactions of both stretches. Its header holds its Card Period (GLOSSARY): pinned,
@@ -119,6 +148,7 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
   const hasComparison = rows.some((row) => row.change !== null);
   const dates = { from: reading.from, to: reading.to };
   const periodWords = periodDates(dates);
+  const foot = rows.find((row) => row.id === 'netCashFlow');
   return (
     <SectionCard
       name={PROFIT_AND_LOSS}
@@ -132,6 +162,7 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
         />
       }
     >
+      {foot && <StatementHeadline row={foot} fmt={fmt} />}
       {/* Large amounts and changes don't wrap: on a phone the statement scrolls on its own, not the page. */}
       <div className="min-w-0 overflow-x-auto">
         <table className="w-full border-collapse text-sm">

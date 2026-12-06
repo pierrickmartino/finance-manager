@@ -64,8 +64,11 @@ test('picking a Period preset reads every section over it, and a Drill-down retu
   const { description } = await seedSalary(suffix);
   await seedOldPurchase(suffix);
   const name = 'Profit per interval';
-  const income = region(page, 'Key figures').getByRole('region', { name: 'Income', exact: true });
-  const incomeCaption = (period: string) => income.getByText(period, { exact: true });
+  const netCashFlowFigure = region(page, 'Key figures').getByRole('group', {
+    name: 'Net cash flow',
+    exact: true,
+  });
+  const figureCaption = (period: string) => netCashFlowFigure.getByText(period, { exact: true });
 
   // Last 12 months: a month each, the first cut short (unless it starts on the 1st) and the
   // current one starred as running, then Total.
@@ -98,7 +101,7 @@ test('picking a Period preset reads every section over it, and a Drill-down retu
   ).toHaveText(`${formatPeriod(QUARTER)}*`);
   headers = await columns(page, name);
   expect(headers).toHaveLength(QUARTERS + 1);
-  await expect(incomeCaption(`Since ${LAST_YEAR}`)).toBeVisible();
+  await expect(figureCaption(`Since ${LAST_YEAR}`)).toBeVisible();
 
   // Since four years ago: by year, the first four years before this one.
   await pickPeriod(page, 'this-year-and-last-4');
@@ -107,7 +110,7 @@ test('picking a Period preset reads every section over it, and a Drill-down retu
   headers = await columns(page, name);
   expect(headers).toHaveLength(5 + 1);
   expect(headers[0]).toBe(String(Number(YEAR) - 4));
-  await expect(incomeCaption(`Since ${Number(YEAR) - 4}`)).toBeVisible();
+  await expect(figureCaption(`Since ${Number(YEAR) - 4}`)).toBeVisible();
   await expect(
     region(page, 'Net cash flow').getByRole('link', {
       name: new RegExp(`^${YEAR} to date: `),
@@ -244,11 +247,11 @@ test("draws no Net worth card: Net worth is the Key figures' figure alone", asyn
   await expect(region(page, 'Recent transactions')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Your net worth today' })).toHaveCount(0);
   await expect(
-    region(page, 'Key figures').getByRole('region', { name: 'Net worth', exact: true }),
+    region(page, 'Key figures').getByRole('group', { name: 'Net worth', exact: true }),
   ).toBeVisible();
 });
 
-test('Key figures open Analytics as one ruled row of four on a wide screen, 2×2 on a narrow one', async ({
+test('Key figures open Analytics as one ruled row of two, Net worth and Net cash flow, at every width', async ({
   page,
 }) => {
   const suffix = Date.now();
@@ -256,10 +259,10 @@ test('Key figures open Analytics as one ruled row of four on a wide screen, 2×2
   const grocery = await seedGrocery(suffix);
   await seedOldPurchase(suffix);
   const keyFigures = region(page, 'Key figures');
-  const tiles = ['Net worth', 'Income', 'Expense', 'Profit'].map((name) =>
-    keyFigures.getByRole('region', { name, exact: true }),
+  const tiles = ['Net worth', 'Net cash flow'].map((name) =>
+    keyFigures.getByRole('group', { name, exact: true }),
   );
-  const amountOf = (index: number) => tiles[index]!.getByRole('link', { name: /^CHF / });
+  const amountOf = (index: number) => tiles[index]!.getByRole('link', { name: /^-?CHF / });
   const boxes = async () => {
     await expect(keyFigures).not.toHaveAttribute('aria-busy');
     return Promise.all(tiles.map(async (tile) => (await tile.boundingBox())!));
@@ -267,11 +270,10 @@ test('Key figures open Analytics as one ruled row of four on a wide screen, 2×2
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/analytics');
-  for (const index of [0, 1, 2, 3]) await expect(amountOf(index)).toBeVisible();
+  for (const index of [0, 1]) await expect(amountOf(index)).toBeVisible();
+  await expect(keyFigures.getByRole('group')).toHaveCount(2);
   await expect(tiles[0]!.getByText('Today', { exact: true })).toBeVisible();
-  for (const tile of tiles.slice(1)) {
-    await expect(tile.getByText('Last 12 months', { exact: true })).toBeVisible();
-  }
+  await expect(tiles[1]!.getByText('Last 12 months', { exact: true })).toBeVisible();
   // Each figure reads when it stands top right, beside its label.
   const captionBeside = async (tile: (typeof tiles)[number], caption: string) => {
     const label = (await tile.getByRole('heading').boundingBox())!;
@@ -279,57 +281,37 @@ test('Key figures open Analytics as one ruled row of four on a wide screen, 2×2
     return box.x > label.x + label.width && box.y < label.y + label.height;
   };
   expect(await captionBeside(tiles[0]!, 'Today')).toBe(true);
-  for (const tile of tiles.slice(1)) {
-    expect(await captionBeside(tile, 'Last 12 months')).toBe(true);
-  }
-  // Above Profit and loss, all four in one row of equal figures, each ruled off from the one
-  // before it: they meet at a rule, with no tile around them and no gap between.
-  const wide = await boxes();
-  const statement = (await region(page, 'Profit and loss').boundingBox())!;
-  for (const box of wide) {
-    expect(box.y).toBe(wide[0]!.y);
-    expect(Math.round(box.width)).toBe(Math.round(wide[0]!.width));
-    expect(box.y + box.height).toBeLessThan(statement.y);
-  }
-  for (const [i, box] of wide.slice(1).entries()) {
-    expect(Math.round(wide[i]!.x + wide[i]!.width)).toBe(Math.round(box.x));
-    expect(await tiles[i + 1]!.evaluate((node) => getComputedStyle(node).borderLeftWidth)).toBe(
-      '1px',
+  expect(await captionBeside(tiles[1]!, 'Last 12 months')).toBe(true);
+
+  // Above Profit and loss, both in one row of equal figures, the second ruled off from the
+  // first: they meet at a rule, with no tile around them and no gap between. A phone too.
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [netWorth, netCashFlow] = await boxes();
+    const statement = (await region(page, 'Profit and loss').boundingBox())!;
+    expect(netCashFlow!.y, `${width}px`).toBe(netWorth!.y);
+    expect(Math.round(netCashFlow!.width), `${width}px`).toBe(Math.round(netWorth!.width));
+    expect(Math.round(netWorth!.x + netWorth!.width), `${width}px`).toBe(
+      Math.round(netCashFlow!.x),
     );
+    expect(netWorth!.y + netWorth!.height, `${width}px`).toBeLessThan(statement.y);
   }
+  expect(await tiles[1]!.evaluate((node) => getComputedStyle(node).borderLeftWidth)).toBe('1px');
   for (const tile of tiles) {
     expect(await tile.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(
       'rgba(0, 0, 0, 0)',
     );
   }
 
-  // A 2×2 grid on a phone: Net worth and Income, then Expense and Profit, ruled between.
-  await page.setViewportSize({ width: 390, height: 900 });
-  const [netWorth, income, expense, profit] = await boxes();
-  expect(income!.y).toBe(netWorth!.y);
-  expect(Math.round(netWorth!.x + netWorth!.width)).toBe(Math.round(income!.x));
-  expect(expense!.x).toBe(netWorth!.x);
-  expect(profit!.x).toBe(income!.x);
-  expect(expense!.y).toBe(profit!.y);
-  expect(Math.round(netWorth!.y + netWorth!.height)).toBe(Math.round(expense!.y));
-
-  // Income and Profit open their Drill-downs, with today's salary in both; Expense its own.
+  // Net cash flow opens its Drill-down: today's salary and today's groceries, every flow.
   await page.setViewportSize({ width: 1280, height: 900 });
-  for (const index of [1, 3]) {
-    await amountOf(index).click();
-    await expect(page).toHaveURL(/\/drill\?.*origin=analytics/);
-    await expect(
-      page.getByRole('table', { name: 'Drill-down Transactions' }).getByText(description),
-    ).toBeVisible();
-    await page.getByRole('link', { name: 'Back to Analytics' }).click();
-    await expect(page).toHaveURL(/\/analytics\?period=rolling-12-months$/);
-  }
-  await amountOf(2).click();
+  await amountOf(1).click();
   await expect(page).toHaveURL(/\/drill\?.*origin=analytics/);
-  // Expense lists what went out today, and not the salary that came in.
   const drilled = page.getByRole('table', { name: 'Drill-down Transactions' });
+  await expect(drilled.getByText(description)).toBeVisible();
   await expect(drilled.getByText(grocery)).toBeVisible();
-  await expect(drilled.getByText(description)).toHaveCount(0);
+  await page.getByRole('link', { name: 'Back to Analytics' }).click();
+  await expect(page).toHaveURL(/\/analytics\?period=rolling-12-months$/);
 
   // Net worth stays today's whatever the Period, and opens the Accounts as of today.
   await page.goto('/analytics?period=this-year-and-last-4');
@@ -368,28 +350,24 @@ test("a Key figure's change line opens both stretches of days, and Net worth's t
   });
   const keyFigures = region(page, 'Key figures');
   const changeOf = (name: string) =>
-    keyFigures.getByRole('region', { name, exact: true }).getByRole('link', { name: / vs / });
+    keyFigures.getByRole('group', { name, exact: true }).getByRole('link', { name: / vs / });
 
   await page.goto('/analytics');
-  for (const name of ['Net worth', 'Income', 'Expense', 'Profit']) {
+  // Each change shows its amount, and says it.
+  for (const name of ['Net worth', 'Net cash flow']) {
     await expect(changeOf(name)).toBeVisible();
-  }
-  // Each change shows its amount, then its % when there is one (Income had none before,
-  // Profit lost money), and says the same.
-  await expect(changeOf('Expense')).toContainText(/CHF .* · .*%/);
-  await expect(changeOf('Expense')).toHaveAccessibleName(/CHF .*%/);
-  for (const name of ['Net worth', 'Income', 'Expense', 'Profit']) {
     await expect(changeOf(name)).toContainText('CHF');
+    await expect(changeOf(name)).toHaveAccessibleName(/CHF/);
   }
   // The 365 days before the Period, which end last year.
-  await expect(changeOf('Income')).toHaveAccessibleName(
+  await expect(changeOf('Net cash flow')).toHaveAccessibleName(
     new RegExp(
       `^(Up|Down|Unchanged) .*vs \\d+ \\w+( \\d{4})? – \\d+ \\w+ ${beforePeriod.slice(0, 4)}`,
     ),
   );
 
-  // Profit's change opens both stretches of both: today's salary and the earlier groceries.
-  await changeOf('Profit').click();
+  // Net cash flow's change opens both stretches: today's salary and the earlier groceries.
+  await changeOf('Net cash flow').click();
   await expect(page).toHaveURL(/\/drill\?.*origin=analytics/);
   const table = page.getByRole('table', { name: 'Drill-down Transactions' });
   await expect(table.getByText(description)).toBeVisible();
@@ -411,8 +389,8 @@ test('each Key figure carries a sparkline, hidden from assistive technology, tha
   await seedSalary(suffix);
   await seedOldPurchase(suffix);
   const keyFigures = region(page, 'Key figures');
-  const tiles = ['Net worth', 'Income', 'Expense', 'Profit'].map((name) =>
-    keyFigures.getByRole('region', { name, exact: true }),
+  const tiles = ['Net worth', 'Net cash flow'].map((name) =>
+    keyFigures.getByRole('group', { name, exact: true }),
   );
   const sparklines = keyFigures.locator('[data-sparkline]');
 
@@ -420,7 +398,7 @@ test('each Key figure carries a sparkline, hidden from assistive technology, tha
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/analytics');
     await expect(keyFigures).not.toHaveAttribute('aria-busy');
-    await expect(sparklines).toHaveCount(4);
+    await expect(sparklines).toHaveCount(2);
     for (const tile of tiles) {
       const sparkline = tile.locator('[data-sparkline]');
       await expect(sparkline).toBeVisible();
@@ -806,8 +784,10 @@ function section(page: Page, name: string): Locator {
     : region(page, name);
 }
 
-/** The aside beside Profit and loss, top to bottom. */
-const ANALYTICS_ASIDE = ['Spending Insights', 'Recent transactions'];
+/** The spine: Profit and loss, then the quiet insight under it. */
+const ANALYTICS_SPINE = ['Profit and loss', 'Spending Insights'];
+/** The aside beside the spine. */
+const ANALYTICS_ASIDE = ['Recent transactions'];
 /** The Cards under Profit and loss, in pairs, each left to right. */
 const ANALYTICS_CARD_ROWS = [
   ['Income vs. expense', 'Account balances in CHF'],
@@ -815,13 +795,13 @@ const ANALYTICS_CARD_ROWS = [
   ['Net cash flow', 'Profit per interval'],
 ];
 
-test('on a wide screen Profit and loss is the spine, two thirds wide, its aside in the last third and the Cards in pairs under it; one column on a phone', async ({
+test('on a wide screen Profit and loss is the spine, two thirds wide with the insight under it, its aside in the last third and the Cards in pairs under it; one column on a phone', async ({
   page,
 }) => {
   const suffix = Date.now();
   await seedSalary(suffix);
   await seedGrocery(suffix);
-  const names = ['Profit and loss', ...ANALYTICS_ASIDE, ...ANALYTICS_CARD_ROWS.flat()];
+  const names = [...ANALYTICS_SPINE, ...ANALYTICS_ASIDE, ...ANALYTICS_CARD_ROWS.flat()];
   const boxes = async () => {
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
     const all = await Promise.all(
@@ -845,17 +825,20 @@ test('on a wide screen Profit and loss is the spine, two thirds wide, its aside 
   expect(statement.width).toBeGreaterThan(main.width * 0.6);
   expect(statement.width).toBeLessThan(main.width * 0.7);
 
-  // The aside: from the statement's top, stacked, in the last third, right of the statement.
-  const aside = ANALYTICS_ASIDE.map((name) => wide.get(name)!);
-  expect(aside[0]!.y).toBe(statement.y);
-  expect(aside[0]!.y + aside[0]!.height).toBeLessThan(aside[1]!.y);
-  for (const [i, box] of aside.entries()) {
-    expect(box.x, ANALYTICS_ASIDE[i]).toBeGreaterThan(statement.x + statement.width);
-    expect(Math.round(box.width), ANALYTICS_ASIDE[i]).toBe(Math.round(card.width));
-  }
+  // The insight: under the statement, as wide as it, a tile on the spine.
+  const insight = wide.get('Spending Insights')!;
+  expect(insight.x).toBe(statement.x);
+  expect(Math.round(insight.width)).toBe(Math.round(statement.width));
+  expect(insight.y).toBeGreaterThan(statement.y + statement.height);
 
-  // The Cards: pairs under the statement, each a third of the page wide, as its aside is.
-  let rowBottom = statement.y + statement.height;
+  // The aside: from the statement's top, in the last third, right of the statement.
+  const recent = wide.get('Recent transactions')!;
+  expect(recent.y).toBe(statement.y);
+  expect(recent.x).toBeGreaterThan(statement.x + statement.width);
+  expect(Math.round(recent.width)).toBe(Math.round(card.width));
+
+  // The Cards: pairs under the spine, each a third of the page wide, as its aside is.
+  let rowBottom = insight.y + insight.height;
   for (const row of ANALYTICS_CARD_ROWS) {
     const [left, right] = row.map((name) => wide.get(name)!);
     expect(left!.x, row[0]).toBe(statement.x);
@@ -868,7 +851,7 @@ test('on a wide screen Profit and loss is the spine, two thirds wide, its aside 
     rowBottom = left!.y + left!.height;
   }
 
-  // One column on a phone: the statement, its aside, then the Cards.
+  // One column on a phone: the statement, the insight, the aside, then the Cards.
   await page.setViewportSize({ width: 390, height: 900 });
   const narrow = await boxes();
   for (const [i, name] of names.slice(1).entries()) {
@@ -915,13 +898,12 @@ test('every section with figures left out for want of an FX rate says so', async
   const keyFigures = region(page, 'Key figures');
   const keyFigureNote = (name: string) =>
     keyFigures
-      .getByRole('region', { name, exact: true })
+      .getByRole('group', { name, exact: true })
       .getByText(/left out: no FX rate yet to convert (it|them) to CHF\./);
-  // The left-out Account weighs on Net worth, its expense on Expense and Profit; Income is whole.
-  for (const name of ['Net worth', 'Expense', 'Profit']) {
+  // The left-out Account weighs on Net worth, its expense on Net cash flow.
+  for (const name of ['Net worth', 'Net cash flow']) {
     await expect(keyFigureNote(name)).toBeVisible();
   }
-  await expect(keyFigureNote('Income')).toHaveCount(0);
   for (const name of [
     'Income vs. expense',
     'Income and expense per interval',
@@ -944,8 +926,8 @@ test('every section with figures left out for want of an FX rate says so', async
     ).toBeVisible();
   }
   // Spending Insights too, whether it draws its insight or says why it can't yet.
-  // And the three Key figures and three Profit and loss rows it weighs on.
-  await expect(notes).toHaveCount(7 + 3 + 3);
+  // And the two Key figures and three Profit and loss rows it weighs on.
+  await expect(notes).toHaveCount(7 + 2 + 3);
 });
 
 test('on a wide screen the third-width sections draw their lead a size down, from their own width', async ({

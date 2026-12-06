@@ -40,13 +40,11 @@ export function statusOf(report: ReportTable): SectionStatus {
 
 /**
  * What the Key figures read from elsewhere, sharing their promises rather than run them again:
- * the Account balances' status, Net worth's trend and the Period's income and expense per
- * interval.
+ * the Account balances' status and Net worth's trend.
  */
 export interface SharedSections {
   balances: Promise<SectionStatus>;
   trend: Promise<ReportTable>;
-  perInterval: Promise<ReportTable>;
 }
 
 /**

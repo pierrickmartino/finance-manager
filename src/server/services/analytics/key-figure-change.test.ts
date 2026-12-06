@@ -14,10 +14,12 @@ import { presetPeriod, type Period } from '@/lib/analytics/period';
 import { createCategory, createCategoryGroup, type Category } from '../categories';
 import type { CellTransactionPage } from '../reporting';
 import type { KeyFigure, KeyFigureId } from './key-figures';
+import type { ProfitAndLossRow, ProfitAndLossRowId } from './profit-and-loss';
 
 /**
- * Key figures' change line against the Period's Comparison period (spec #225 stories 12-23, 31-32;
- * #229; spec #204 stories 27-29, ticket #235).
+ * A figure's change against the Period's Comparison period (spec #225 stories 12-23, 31-32; #229;
+ * spec #204 stories 27-29, ticket #235): the Key figures', and the Profit and loss rows' that
+ * follow the same rule (Income, Expense and Profit, once Key figures of their own).
  */
 
 const t = setupTestDatabase();
@@ -29,10 +31,12 @@ afterEach(() => {
 async function categories() {
   const pay = await createCategoryGroup(t.ctx, { name: 'Income', type: 'income' });
   const living = await createCategoryGroup(t.ctx, { name: 'Living', type: 'expense' });
+  const wealth = await createCategoryGroup(t.ctx, { name: 'Wealth', type: 'capital' });
   const as = (category: Category) => ({ categoryId: category.id });
   return {
     salary: as(await createCategory(t.ctx, { groupId: pay.id, name: 'Salary' })),
     groceries: as(await createCategory(t.ctx, { groupId: living.id, name: 'Groceries' })),
+    property: as(await createCategory(t.ctx, { groupId: wealth.id, name: 'Property' })),
   };
 }
 
@@ -45,11 +49,18 @@ const SINCE_MAY: Period = { kind: 'custom', from: '2025-05-01' };
 /** An Unclassified booking in March: the Account's data reaches back before April. */
 const SINCE_MARCH = { bookingDate: '2025-03-01', amountMinor: 1_000 };
 
-async function figuresAt(period: Period): Promise<Record<KeyFigureId, KeyFigure>> {
-  const section = await loadSection(t.ctx, period, 'keyFigures');
-  return Object.fromEntries(section.figures.map((figure) => [figure.id, figure])) as Record<
-    KeyFigureId,
-    KeyFigure
+type Figure = KeyFigure | ProfitAndLossRow;
+
+/** The Key figures and the Profit and loss rows over a Period, by id. */
+async function figuresAt(
+  period: Period,
+): Promise<Record<KeyFigureId | Exclude<ProfitAndLossRowId, 'netCashFlow'>, Figure>> {
+  const { figures } = await loadSection(t.ctx, period, 'keyFigures');
+  const { rows } = await loadSection(t.ctx, period, 'profitAndLoss');
+  const all: Figure[] = [...rows.filter((row) => row.id !== 'netCashFlow'), ...figures];
+  return Object.fromEntries(all.map((figure) => [figure.id, figure])) as Record<
+    KeyFigureId | Exclude<ProfitAndLossRowId, 'netCashFlow'>,
+    Figure
   >;
 }
 
@@ -57,7 +68,7 @@ async function figuresAt(period: Period): Promise<Record<KeyFigureId, KeyFigure>
 const booked = (page: CellTransactionPage) =>
   (page.subtotals ?? []).filter((subtotal) => subtotal.sumChfMinor !== 0);
 
-describe('Key figures change', () => {
+describe("a figure's change", () => {
   it('compares Quarter to date with as many days into the previous quarter', async () => {
     // The 50th day of Q2 (1 April is the first); the 50th of Q1 is 19 February.
     fixToday('2025-05-20');
@@ -350,6 +361,33 @@ describe('Key figures change', () => {
     });
   });
 
+  it('compares Net cash flow, Capital and Unclassified counted, and opens every flow of both stretches', async () => {
+    fixToday('2025-05-20');
+    const { salary, property } = await categories();
+    const ubs = await seedAccount(t.ctx, 'UBS');
+    await seedClassified(t.ctx, ubs, [
+      SINCE_MARCH,
+      { bookingDate: '2025-04-15', amountMinor: 100_000, classify: salary },
+      { bookingDate: '2025-04-16', amountMinor: -60_000, classify: property },
+      { bookingDate: '2025-05-10', amountMinor: 120_000, classify: salary },
+      { bookingDate: '2025-05-11', amountMinor: -10_000 },
+    ]);
+
+    const { netCashFlow } = await figuresAt(SINCE_MAY);
+
+    // 11–30 April: CHF 400 in all; 1–20 May: CHF 1,100.
+    expect(netCashFlow.change).toMatchObject({
+      amount: 70_000,
+      percent: 1.75,
+      direction: 'up',
+      isGood: true,
+      label: 'vs 11–30 Apr',
+    });
+    const both = await openDrill(t.ctx, netCashFlow.change?.href);
+    expect(both.sumChfMinor).toBe(150_000);
+    expect(both.total).toBe(4);
+  });
+
   it('over Year to date, opens both stretches a year apart', async () => {
     fixToday('2025-05-20');
     const { salary } = await categories();
@@ -405,6 +443,6 @@ describe('Key figures change', () => {
 
     const section = await loadSection(t.ctx, MONTHLY, 'keyFigures');
 
-    expect(section.figures.map((figure) => figure.change)).toEqual([null, null, null, null]);
+    expect(section.figures.map((figure) => figure.change)).toEqual([null, null]);
   });
 });

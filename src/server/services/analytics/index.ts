@@ -31,11 +31,7 @@ import { netWorthTrend } from './net-worth';
 import { profitAndLoss, type AnalyticsProfitAndLoss } from './profit-and-loss';
 import { recentTransactions, type RecentTransactions } from './recent-transactions';
 import { spendingByCategory } from './spending-by-category';
-import {
-  incomeAndExpenseByInterval,
-  lastCompleteMonthInsights,
-  type SpendingInsights,
-} from './spending-insights';
+import { lastCompleteMonthInsights, type SpendingInsights } from './spending-insights';
 import { cardReading, readingOf, type AnalyticsReading } from './reading';
 
 /**
@@ -178,7 +174,7 @@ function loadPinnableSections(
  * custom, starts before the first Transaction (`readingOf`; a custom Period's date moves, a preset
  * keeps its name, and the reading carries the effective Period). The sections' promises are not
  * awaited here: the page awaits each where it shows it. Key figures read the Account balances, Net
- * worth's trend and the Period's income and expense, the Account balances shared with their own
+ * worth's trend and the Period's every flow, the Account balances shared with their own
  * section rather than run again; Key figures and Profit and loss share what their changes compare
  * with (`loadComparison`). Spending
  * Insights reads its own months: the last complete one and those before it, whatever the Period.
@@ -205,7 +201,6 @@ export async function loadAnalytics(
   const sections: SharedSections = {
     balances,
     trend: netWorthTrend(ctx, reading),
-    perInterval: incomeAndExpenseByInterval(ctx, reading),
   };
   const comparison = loadComparison(ctx, reading, dataStart.accountData);
   const readingFor = sectionReadings(reading, dataStart.firstTransaction);

@@ -12,11 +12,9 @@ import {
 import {
   AA_NON_TEXT,
   AA_TEXT,
-  composite,
   contrastRatio,
   isInSrgbGamut,
   mixSrgb,
-  parseColor,
   relativeLuminance,
 } from './contrast';
 import { type Deficiency, deltaE, simulate } from './vision';
@@ -187,23 +185,9 @@ describe("the ring's Unclassified part (warning-tint, edged in warning)", () => 
     expectPair('negative', 'warning-tint', AA_NON_TEXT));
 });
 
-/** A hex colour at `alpha` opacity, as `rgba()`. */
-function withAlpha(hex: string, alpha: number): string {
-  const { r, g, b } = parseColor(hex);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
-describe('white text on the deep steps of the ramp', () => {
-  const cases = [
-    ['the insight tile', () => token('insight'), 0.6], // its faintest words: its bars' labels
-  ] as const;
-  for (const [name, background, alpha] of cases) {
-    it(`on-ramp/${alpha * 100} on ${name}`, () => {
-      const text = composite(withAlpha(token('on-ramp'), alpha), background());
-      const ratio = contrastRatio(text, background());
-      expect(ratio, `${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(AA_TEXT);
-    });
-  }
+describe("the insight's bars on its surface tile", () => {
+  it('the latest month, lit', () => expectPair('ramp-2', 'surface', AA_NON_TEXT));
+  it('the months before it', () => expectPair('ramp-4', 'surface', AA_NON_TEXT));
 });
 
 describe('the focus outline', () => {
