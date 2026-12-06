@@ -37,6 +37,11 @@ import {
 interface Text {
   /** Every digit, for names and tooltips. */
   full: (value: number) => string;
+  /**
+   * Whole francs, for the totals and averages the table shows, as every other figure on Analytics
+   * is: the cents stay in their tooltip and accessible name.
+   */
+  whole: (value: number) => string;
   /** Whole francs, in thousands from 1000, for the narrow cells. */
   compact: (value: number) => string;
 }
@@ -46,6 +51,7 @@ function useText(isSigned: boolean): Text {
   const fmt = useFormatter();
   return {
     full: (value) => fmt.amount(value, { currency: BASE_CURRENCY }),
+    whole: (value) => fmt.amount(value, { currency: BASE_CURRENCY, isWhole: true }),
     compact: (value) => compactValue(value, 'sum', isSigned),
   };
 }
@@ -175,8 +181,13 @@ function RowTotal({ row, text, className }: { row: HeatmapRow; text: Text; class
       {row.total === null ? (
         <span className="text-muted">—</span>
       ) : (
-        <Link href={row.totalHref} className="hover:underline">
-          {text.full(row.total)}
+        <Link
+          href={row.totalHref}
+          aria-label={`${row.label}, Total: ${text.full(row.total)}`}
+          title={text.full(row.total)}
+          className="hover:underline"
+        >
+          {text.whole(row.total)}
         </Link>
       )}
     </td>
@@ -204,9 +215,10 @@ function RowAverage({
         <Link
           href={row.averageHref}
           aria-label={`${row.label}, average per complete Interval: ${text.full(row.average)}`}
+          title={text.full(row.average)}
           className="hover:underline"
         >
-          {text.full(row.average)}
+          {text.whole(row.average)}
         </Link>
       )}
     </td>

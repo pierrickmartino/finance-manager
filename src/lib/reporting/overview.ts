@@ -100,7 +100,8 @@ export function periodCount(count: number, period: TimeAxis): string {
 
 /**
  * The insight callout: how the latest full month's spending compares with the full months
- * before it, and the share of income kept over them all (left out with no income). Null without
+ * before it, and the share of income kept over them all, named by their count (left out with no
+ * income). Null without
  * two full months. Its
  * detail comes in three parts, the change in the middle, so the change can link on its own.
  */
@@ -120,10 +121,12 @@ export function spendingInsight(
   const isEasing = change <= 0;
   const average = ` your ${ADJECTIVES[period]} average`;
   // With nothing come in, no share of it was kept: the comparison stands alone.
+  // The share kept is over every full month drawn, so it names them.
+  const kept = percent((income - sum(full.map((month) => month.expense))) / income);
   const after =
     income <= 0
       ? `${average}.`
-      : `${average}, and you kept ${percent((income - sum(full.map((month) => month.expense))) / income)} of everything that came in.`;
+      : `${average}. Over these ${periodCount(full.length, period)} you kept ${kept} of what came in.`;
   return {
     headline: isEasing ? 'Spending is easing.' : 'Spending is running high.',
     detail: [

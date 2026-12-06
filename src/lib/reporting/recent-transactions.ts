@@ -27,15 +27,13 @@ export function directionOf({ transferId, amountMinor }: DirectionSource): Direc
 }
 
 /** From this many days back, a booking date reads better as the date itself. */
-const RELATIVE_DAY_LIMIT = 7;
-
 /**
- * How long ago a booking date was, in words ("Today", "3 days ago"), or null when it is a week
- * or more back, or in the future: the caller shows the date instead.
+ * A recent booking date in words, "Today" or "Yesterday"; null from two days back, or in the
+ * future: the caller shows the date, in the format of Settings, so one list never mixes "5 days
+ * ago" with "27.11.2026".
  */
 export function relativeDay(daysAgo: number): string | null {
-  if (daysAgo < 0 || daysAgo >= RELATIVE_DAY_LIMIT) return null;
   if (daysAgo === 0) return 'Today';
   if (daysAgo === 1) return 'Yesterday';
-  return `${daysAgo} days ago`;
+  return null;
 }

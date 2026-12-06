@@ -138,6 +138,7 @@ export default async function AnalyticsPage({
               name={SPENDING_INSIGHTS}
               transactions={pageTransactions}
               placeholderBlock={PLACEHOLDER_BLOCK_CLASS.spendingInsights}
+              isPlaceholderTitleQuiet
             >
               <SpendingInsightsSection insights={sections.spendingInsights} />
             </StreamedSection>

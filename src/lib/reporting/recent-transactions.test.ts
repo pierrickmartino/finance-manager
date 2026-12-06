@@ -37,14 +37,8 @@ describe('relativeDay', () => {
     expect(relativeDay(1)).toBe('Yesterday');
   });
 
-  it('counts the days within the past week', () => {
-    expect(relativeDay(2)).toBe('2 days ago');
-    expect(relativeDay(6)).toBe('6 days ago');
-  });
-
-  it('gives up from a week on, so the caller shows the date', () => {
-    expect(relativeDay(7)).toBeNull();
-    expect(relativeDay(40)).toBeNull();
+  it('gives up from two days back, so the caller shows the date in the format of Settings', () => {
+    for (const daysAgo of [2, 6, 7, 40]) expect(relativeDay(daysAgo)).toBeNull();
   });
 
   it('gives up on a booking date in the future', () => {

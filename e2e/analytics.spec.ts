@@ -108,6 +108,17 @@ test('the Cards read over the Period stand under one heading, their titles a lev
   await expect(spending.getByTestId('card-period-mark')).toHaveCount(0);
   await expect(spending.getByLabel('Period for Spending by Category')).toHaveValue('');
   await expect(spending.getByText('Same as page', { exact: true })).toHaveCount(0);
+  // Its hint, a hover title, also shows as a plate while the dropdown has keyboard focus.
+  const hint = spending
+    .getByText("Follows the page's Period. Pick a preset to pin this Card to its own.", {
+      exact: true,
+    })
+    .last();
+  await expect(hint).toBeHidden();
+  await spending.getByLabel('Period for Spending by Category').focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(hint).toBeVisible();
 });
 
 test('picking a Period preset reads every section over it, and a Drill-down returns to it', async ({
@@ -386,6 +397,8 @@ test("a Key figure's change line opens both stretches of days, and Net worth's t
 }) => {
   const suffix = Date.now();
   const { description } = await seedSalary(suffix);
+  // Transactions since 2021, so the Comparison period is covered and flows compare (ADR-0032).
+  await seedOldPurchase(suffix);
   // The day before Last 12 months starts: the last day of its Comparison period.
   const beforePeriod = addDays(ROLLING_START, -1);
   const earlier = `Analytics earlier groceries ${suffix}`;
@@ -419,6 +432,9 @@ test("a Key figure's change line opens both stretches of days, and Net worth's t
     await expect(changeOf(name)).toContainText('CHF');
     await expect(changeOf(name)).toHaveAccessibleName(/CHF/);
   }
+  // Net worth's caption says "Today", so its line shows the day it is compared with.
+  await expect(changeOf('Net worth')).toContainText(/vs \d{1,2} [A-Z][a-z]{2}/);
+  await expect(changeOf('Net cash flow')).not.toContainText(' vs ');
   // The 365 days before the Period, which end last year.
   await expect(changeOf('Net cash flow')).toHaveAccessibleName(
     new RegExp(
@@ -571,11 +587,11 @@ test('Spending by Category is a ring with its total in the hole, each Category l
   const section = region(page, 'Spending by Category');
   const ring = section.getByTestId('ring');
   await expect(ring).toBeVisible();
-  // The total in the hole, opening all spending in the Period.
-  await expect(ring.getByRole('link', { name: /^Total/ })).toHaveAttribute(
-    'href',
-    /^\/drill\?.*origin=analytics/,
-  );
+  // The total in the hole, named Spent and read positive as the statement's Expense is, opening
+  // all spending in the Period.
+  const spent = ring.getByRole('link', { name: /^Spent/ });
+  await expect(spent).toHaveAttribute('href', /^\/drill\?.*origin=analytics/);
+  await expect(spent).toHaveText(/^SpentCHF [\d']+$/);
   // No more ranking facts over the Period's intervals.
   await expect(section.getByText(/^(Heaviest|Lightest) quarter: |^Quarterly average$/)).toHaveCount(
     0,

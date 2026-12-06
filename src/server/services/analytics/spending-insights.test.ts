@@ -92,7 +92,7 @@ describe('Spending insights', () => {
       detail: [
         'Feb 2025 came in ',
         '300% above',
-        ' your monthly average, and you kept 60% of everything that came in.',
+        ' your monthly average. Over these 7 months you kept 60% of what came in.',
       ],
     });
   });

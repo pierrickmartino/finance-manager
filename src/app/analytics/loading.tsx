@@ -56,6 +56,7 @@ export default function Loading(): ReactElement {
               name={SPENDING_INSIGHTS}
               frame="tile"
               blockClassName={PLACEHOLDER_BLOCK_CLASS.spendingInsights}
+              isTitleQuiet
             />
           </div>
           <aside className={ASIDE_CLASS}>

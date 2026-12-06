@@ -44,7 +44,8 @@ const CARD_PERIOD_HINT = {
  * A pinnable Card's Period (GLOSSARY: Card Period, ADR-0018): a compact trigger beside its title,
  * a chip naming its preset in the accent when pinned (the mark), a quiet calendar icon when it
  * follows the page, with the dropdown of "Same as page (the page's Period)" and the Period
- * presets laid invisibly over it. Picking reads Analytics again with this Card's parameter set,
+ * presets laid invisibly over it; its hint shows on hover (its title) and, as a plate under it,
+ * on keyboard focus. Picking reads Analytics again with this Card's parameter set,
  * or removed for "Same as page", keeping the page's Period and every other pin: a GET form of hidden fields,
  * as the Period control is.
  */
@@ -73,7 +74,10 @@ export function CardPeriod({ name, section, page, pinned, today }: CardPeriodPro
       data-testid="card-period"
     >
       <HiddenFields params={pageWithoutThisPin} />
-      <div className={CARD_PERIOD_PICKER_CLASS[state]} title={CARD_PERIOD_HINT[state]}>
+      <div
+        className={`${CARD_PERIOD_PICKER_CLASS[state]} group/period`}
+        title={CARD_PERIOD_HINT[state]}
+      >
         {choice ? (
           <>
             <span className="truncate" data-testid="card-period-mark">
@@ -96,6 +100,16 @@ export function CardPeriod({ name, section, page, pinned, today }: CardPeriodPro
           Period for {name}
         </label>
         <span id={`${id}-hint`} className="sr-only">
+          {CARD_PERIOD_HINT[state]}
+        </span>
+        {/*
+          The same hint for a sighted keyboard user, who gets no hover title: shown while the
+          dropdown has keyboard focus, under the trigger, so the quiet icon explains itself.
+        */}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute top-full right-0 z-20 mt-2 hidden w-60 rounded-lg border border-rule bg-surface px-3 py-2 text-left text-xs font-normal whitespace-normal text-ink-soft shadow-lg group-has-focus-visible/period:block"
+        >
           {CARD_PERIOD_HINT[state]}
         </span>
         <select

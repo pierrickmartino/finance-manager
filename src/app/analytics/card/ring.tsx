@@ -129,9 +129,17 @@ interface DonutRingProps {
   money: Money;
   /** Half the Card's width, its list by own names and shares alone. */
   isLarge?: boolean;
+  /** What the hole names its total: "Total" unless said ("Spent"). */
+  totalLabel?: string;
 }
 
-export function DonutRing({ slices, total, money, isLarge = false }: DonutRingProps) {
+export function DonutRing({
+  slices,
+  total,
+  money,
+  isLarge = false,
+  totalLabel = 'Total',
+}: DonutRingProps) {
   const [active, setActive] = useState<number | null>(null);
   const holeId = useId();
   const shown = active === null ? null : slices[active];
@@ -180,7 +188,7 @@ export function DonutRing({ slices, total, money, isLarge = false }: DonutRingPr
               href={total.href}
               className="pointer-events-auto flex flex-col items-center rounded-md px-2 hover:underline"
             >
-              <span className="text-xs text-muted">Total</span>
+              <span className="text-xs text-muted">{totalLabel}</span>
               <span
                 className={`font-display tracking-tight tabular-nums ${isLarge ? 'text-2xl' : 'text-lg'}`}
               >

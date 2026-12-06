@@ -135,7 +135,8 @@ describe('compactValue', () => {
 
   it('drops the sign unless asked to keep it', () => {
     expect(compactValue(-2150_00, 'sum', false)).toBe('2.2k');
-    expect(compactValue(-2150_00, 'sum', true)).toBe('−2.2k');
+    // The hyphen-minus of the amounts beside it (its Total, every figure the formatter writes).
+    expect(compactValue(-2150_00, 'sum', true)).toBe('-2.2k');
   });
 
   it('counts Transactions, not minor units', () => {

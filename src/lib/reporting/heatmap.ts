@@ -303,5 +303,6 @@ export function compactValue(value: number, measure: Measure, isSigned: boolean)
   const units = Math.abs(measure === 'count' ? value : value / 100);
   const text =
     units >= 1000 ? `${(Math.round(units / 100) / 10).toFixed(1)}k` : String(Math.round(units));
-  return isSigned && value < 0 ? `−${text}` : text;
+  // The hyphen-minus the formatter writes, so a cell and its row's Total sign alike.
+  return isSigned && value < 0 ? `-${text}` : text;
 }
