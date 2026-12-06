@@ -4,9 +4,9 @@ import { BankStrip } from './bank-strip';
 import { CardTile } from './card-tile';
 
 /** Account balances today by Bank: its strip says it all, amounts and total row, no headline. */
-export function AccountBalancesCard({ card, className }: CardProps<Card>) {
+export function AccountBalancesCard({ card, className, heading }: CardProps<Card>) {
   return (
-    <CardTile id={card.id} card={card} className={className} counted="Account">
+    <CardTile id={card.id} card={card} className={className} heading={heading} counted="Account">
       <BankStrip mark={card.strip} />
     </CardTile>
   );

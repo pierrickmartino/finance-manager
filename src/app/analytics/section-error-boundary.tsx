@@ -7,7 +7,7 @@ import { LINK_BUTTON_CLASS, SMALL_BUTTON_CLASS } from '@/components/surface';
 import type { SectionTransactions } from '@/lib/analytics/section-transactions';
 import { digestOf } from '@/lib/error-digest';
 import { sectionFrameClass, sectionHeading, type SectionFrame } from './section-frame';
-import { SectionTitle } from './section-title';
+import { SectionTitle, type SectionTitleLevel } from './section-title';
 
 interface SectionErrorBoundaryProps {
   /** The section's name, so the failed section, and its alert, say which it is. */
@@ -16,6 +16,8 @@ interface SectionErrorBoundaryProps {
   transactions: SectionTransactions;
   /** The loaded section's frame, which it fails in too. */
   frame: SectionFrame;
+  /** Its title's level, as the loaded section's: its frame's unless said. */
+  heading?: SectionTitleLevel;
 }
 
 interface SectionFailureProps extends SectionErrorBoundaryProps {
@@ -28,12 +30,19 @@ interface SectionFailureProps extends SectionErrorBoundaryProps {
  * reference when there is one, a way to try again in place, and its Transactions in the list.
  * While it tries again its button says so and can't be pressed twice.
  */
-function SectionFailure({ name, transactions, frame, error, retry }: SectionFailureProps) {
+function SectionFailure({
+  name,
+  transactions,
+  frame,
+  heading = sectionHeading(frame),
+  error,
+  retry,
+}: SectionFailureProps) {
   const [isRetrying, startRetry] = useTransition();
   const digest = digestOf(error);
   return (
     <section aria-label={name} aria-busy={isRetrying} className={sectionFrameClass(frame)}>
-      <SectionTitle level={sectionHeading(frame)}>{name}</SectionTitle>
+      <SectionTitle level={heading}>{name}</SectionTitle>
       <div className="flex flex-col gap-1">
         <p role="alert" className="text-sm text-negative">
           Couldn&apos;t load {name}.

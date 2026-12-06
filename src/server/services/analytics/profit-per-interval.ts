@@ -16,8 +16,8 @@ import type { AnalyticsReading } from './reading';
 
 /**
  * Analytics' Profit per interval, drawn as a heatmap: Income, Expense and
- * Capital per interval of the Period, then Profit (Income − Expense), Unclassified (only when the
- * Period has any) and Net cash flow (Profit + Capital + Unclassified), each with its Total.
+ * Capital (only when something is booked to it) per interval of the Period, then Profit
+ * (Income − Expense), Unclassified (only when the Period has any) and Net cash flow (Profit + Capital + Unclassified), each with its Total.
  * Signed CHF amounts, as booked: expense is negative and a refund nets within it. Figures go
  * by Category group type; Transfers (whole Transactions and Split-line sides) are left out and
  * Split lines count by their own Category (the reporting engine's base rows). Net cash flow is
@@ -62,7 +62,7 @@ export async function profitPerInterval(
   const hasUnclassified = hasTransactions(await cellCount(ctx, report, UNCLASSIFIED_CELL));
   const cell = cellOf(report);
   const shown = ROWS.filter(({ key }) => key !== 'unclassified' || hasUnclassified);
-  const rows = shown.map(({ key, label, types, selector }) =>
+  const built = shown.map(({ key, label, types, selector }) =>
     intervalRow(reading, {
       key,
       label,
@@ -70,6 +70,10 @@ export async function profitPerInterval(
       selector,
       valueAt: (interval) => sumOf(types.map((type) => cell(type, interval))),
     }),
+  );
+  // Capital shows when something is booked to it: a row of dashes says nothing.
+  const rows = built.filter(
+    (row) => row.key !== 'capital' || row.cells.some((interval) => interval.value !== null),
   );
   const heatmap = toHeatmap(intervalRowsSource(reading, rows, report));
   return {

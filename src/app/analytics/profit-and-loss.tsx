@@ -56,6 +56,12 @@ const FIGURE_CELL_CLASS = 'py-2.5 pl-6 text-right align-top whitespace-nowrap ta
  */
 const SPARKLINE_COLUMN_CLASS = 'hidden pl-6 sm:table-cell';
 
+/**
+ * The Comparison period's amount: from `sm` up only. On a phone the change stays in view instead,
+ * its spoken name carrying the amount it compares with (F29 of the Analytics critique).
+ */
+const EARLIER_COLUMN_CLASS = 'hidden sm:table-cell';
+
 /** Every amount runs to today, so it is set apart as a partial Period is (ADR-0015, ADR-0016). */
 const TO_DATE = 'to date';
 
@@ -80,20 +86,23 @@ interface StatementRowProps {
 
 /**
  * A row against the Comparison period, in two cells under the one header naming its dates: its
- * amount then, and its change as a % (the amount when there is no %), which opens the
- * Transactions of both stretches; a muted "—" across both for a row without one.
+ * amount then (from `sm` up), and its change as a % (the amount when there is no %), which opens
+ * the Transactions of both stretches; a muted "—" for a row without one.
  */
 function ComparisonCells({ row, fmt }: Omit<StatementRowProps, 'hasComparison'>) {
   if (row.earlier === null || row.change === null) {
     return (
-      <td colSpan={2} className={`${FIGURE_CELL_CLASS} text-muted`}>
-        —
-      </td>
+      <>
+        <td aria-hidden className={`${FIGURE_CELL_CLASS} ${EARLIER_COLUMN_CLASS}`} />
+        <td className={`${FIGURE_CELL_CLASS} pl-3 text-muted`}>—</td>
+      </>
     );
   }
   return (
     <>
-      <td className={`${FIGURE_CELL_CLASS} ${row.earlier < 0 ? 'text-negative' : 'text-ink-soft'}`}>
+      <td
+        className={`${FIGURE_CELL_CLASS} ${EARLIER_COLUMN_CLASS} ${row.earlier < 0 ? 'text-negative' : 'text-ink-soft'}`}
+      >
         {fmt.amount(row.earlier, { currency: BASE_CURRENCY, isWhole: true })}
       </td>
       <td className={`${FIGURE_CELL_CLASS} pl-3`}>
@@ -191,6 +200,7 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
   const hasComparison = rows.some((row) => row.change !== null);
   const dates = { from: reading.from, to: reading.to };
   const periodWords = periodDates(dates);
+  const comparisonWords = `vs ${periodDates(comparisonPeriod(reading.period, dates))}`;
   const headline = rows.find((row) => row.id === 'profit');
   const between = rows.some((row) => row.id === 'unclassified')
     ? 'Capital and Unclassified sit between Profit and Net cash flow: neither counts as Income or Expense, but both are money in or out.'
@@ -223,12 +233,16 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
                 <th scope="col" className="pb-1.5 pl-6 text-right font-normal sm:whitespace-nowrap">
                   {periodWords}
                 </th>
+                {/* Over both comparison columns from `sm` up; over the change alone on a phone. */}
                 <th
                   scope="colgroup"
                   colSpan={2}
-                  className="pb-1.5 pl-6 text-right font-normal sm:whitespace-nowrap"
+                  className={`${EARLIER_COLUMN_CLASS} pb-1.5 pl-6 text-right font-normal sm:whitespace-nowrap`}
                 >
-                  vs {periodDates(comparisonPeriod(reading.period, dates))}
+                  {comparisonWords}
+                </th>
+                <th scope="col" className="pb-1.5 pl-6 text-right font-normal sm:hidden">
+                  {comparisonWords}
                 </th>
               </tr>
             </thead>

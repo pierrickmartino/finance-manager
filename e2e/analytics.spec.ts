@@ -55,13 +55,12 @@ test('/ lands on Analytics over Last 12 months, its dates in words', async ({ pa
   ).toBeVisible();
 });
 
-test("the four Cards stand in two groups, each under its heading, the Cards' titles a level below", async ({
+test('the Cards read over the Period stand under one heading, their titles a level below; Account balances, beside the statement, titles itself', async ({
   page,
 }) => {
   await seedPurchase(Date.now());
   const groups = {
-    'Balances and categories': ['Account balances in CHF', 'Spending by Category'],
-    'Per interval': ['Income vs. expense', 'Profit per interval'],
+    'Over the Period': ['Spending by Category', 'Income vs. expense', 'Profit per interval'],
   };
 
   await page.goto('/analytics');
@@ -75,6 +74,15 @@ test("the four Cards stand in two groups, each under its heading, the Cards' tit
         section.getByRole('heading', { level: 3, name: card, exact: true }),
       ).toBeVisible();
     }
+  }
+  // Account balances stands in the aside, under no group's heading: a section of the page.
+  await expect(
+    page
+      .getByRole('complementary')
+      .getByRole('heading', { level: 2, name: 'Account balances in CHF', exact: true }),
+  ).toBeVisible();
+  for (const gone of ['Balances and categories', 'Per interval']) {
+    await expect(page.getByRole('heading', { name: gone, exact: true })).toHaveCount(0);
   }
   // A Card that follows the page shows its Period as an icon, its name kept for the dropdown.
   const spending = region(page, 'Spending by Category');
@@ -104,7 +112,8 @@ test('picking a Period preset reads every section over it, and a Drill-down retu
   expect(headers).toHaveLength(ROLLING_MONTHS + 1);
   expect(headers.slice(-2)).toEqual([`${CURRENT_MONTH.split(' ')[0]}*`, 'Total']);
   expect(headers[0]!.endsWith('*')).toBe(ROLLING_MONTHS === 13);
-  for (const row of ['Income', 'Expense', 'Capital', 'Profit', 'Net cash flow']) {
+  // Capital's row shows only when something in the Period is booked to Capital.
+  for (const row of ['Income', 'Expense', 'Profit', 'Net cash flow']) {
     await expect(
       heatmap(page, name).getByRole('rowheader', { name: row, exact: true }),
     ).toBeVisible();
@@ -475,6 +484,18 @@ test('each Profit and loss row carries a sparkline from sm up, and none on a pho
 
   await page.setViewportSize({ width: 390, height: 900 });
   for (const sparkline of await sparklines.all()) await expect(sparkline).toBeHidden();
+  // Nor the Comparison period's amounts: each row's change stays inside the screen instead,
+  // and the statement needs no sideways scroll.
+  const income = statement
+    .getByRole('row')
+    .filter({ has: page.getByRole('rowheader', { name: /^Income/ }) });
+  // The row's last cell: its change when the data reaches the Comparison period, else its amount.
+  await expect(income.getByRole('cell').last()).toBeInViewport({ ratio: 1 });
+  expect(
+    await statement
+      .locator('.overflow-x-auto')
+      .evaluate((box) => box.scrollWidth <= box.clientWidth),
+  ).toBe(true);
 });
 
 test('Recent transactions and Account balances by Bank stay the same whatever the Period and open their pages', async ({
@@ -571,7 +592,7 @@ async function seedClassifiedOldExpense(suffix: number): Promise<void> {
   });
 }
 
-test("Profit per interval stands under Income vs. expense, each the spine's width, its Profit read across the complete intervals under its table", async ({
+test('Profit per interval stands across the page under Income vs. expense, its table whole, its Profit read across the complete intervals under it', async ({
   page,
 }) => {
   const suffix = Date.now();
@@ -592,15 +613,21 @@ test("Profit per interval stands under Income vs. expense, each the spine's widt
   await expect(card.getByText(new RegExp(`month: ${CURRENT_MONTH}$`))).toHaveCount(0);
   await expect(facts).toHaveCount(3);
 
-  // Under Income vs. expense, both as wide as the statement above them.
+  // Under Income vs. expense, as wide as the Key figures: the page's whole width, so Last 12
+  // months' table shows every month without scrolling.
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   const flowBox = (await region(page, 'Income vs. expense').boundingBox())!;
   const cardBox = (await card.boundingBox())!;
-  const statementBox = (await region(page, 'Profit and loss').boundingBox())!;
+  const pageBox = (await region(page, 'Key figures').boundingBox())!;
   expect(cardBox.y).toBeGreaterThan(flowBox.y + flowBox.height);
-  expect(cardBox.x).toBe(flowBox.x);
-  expect(Math.round(cardBox.width)).toBe(Math.round(flowBox.width));
-  expect(Math.round(cardBox.width)).toBe(Math.round(statementBox.width));
+  expect(cardBox.x).toBe(pageBox.x);
+  expect(Math.round(cardBox.width)).toBe(Math.round(pageBox.width));
+  const table = heatmap(page, 'Profit per interval').locator('xpath=..');
+  expect(await table.evaluate((figure) => figure.scrollWidth <= figure.clientWidth)).toBe(true);
+  // A Period with nothing booked to Capital has no Capital row.
+  await expect(
+    heatmap(page, 'Profit per interval').getByRole('rowheader', { name: 'Capital', exact: true }),
+  ).toHaveCount(0);
 
   // By quarter, it speaks of quarters.
   await page.goto('/analytics?period=this-year-and-last-1');
@@ -672,12 +699,15 @@ test("Income vs. expense draws the Period day by day as running totals, and a da
   // No lead under its title: its legend alone.
   await expect(card.getByTestId('card-lead')).toHaveCount(0);
 
-  // The first Card, under Profit and loss and flush with its left edge.
+  // Under Profit and loss, beside Spending by Category on its right, in the same row.
   const statement = region(page, 'Profit and loss');
   await expect(statement).not.toHaveAttribute('aria-busy', 'true');
   const cardBox = (await card.boundingBox())!;
   const statementBox = (await statement.boundingBox())!;
-  expect(cardBox.x).toBe(statementBox.x);
+  const spendingBox = (await region(page, 'Spending by Category').boundingBox())!;
+  expect(spendingBox.x).toBe(statementBox.x);
+  expect(cardBox.y).toBe(spendingBox.y);
+  expect(spendingBox.x + spendingBox.width).toBeLessThan(cardBox.x);
   expect(statementBox.y + statementBox.height).toBeLessThan(cardBox.y);
 
   // Hovering a day shows its running figures; clicking near the top of the plot, above the
@@ -731,14 +761,14 @@ function section(page: Page, name: string): Locator {
 
 /** The spine: Profit and loss, then the quiet insight under it. */
 const ANALYTICS_SPINE = ['Profit and loss', 'Spending insights'];
-/** The aside beside the spine. */
-const ANALYTICS_ASIDE = ['Recent transactions'];
-/** The Cards under Profit and loss paired, left to right. */
-const ANALYTICS_CARD_ROWS = [['Account balances in CHF', 'Spending by Category']];
-/** The Cards under them, each the spine's width, one above the other. */
-const ANALYTICS_STACKED_CARDS = ['Income vs. expense', 'Profit per interval'];
+/** The aside beside the spine: what stands today, whatever the Period. */
+const ANALYTICS_ASIDE = ['Recent transactions', 'Account balances in CHF'];
+/** Under both, the page's full width: a pair of Cards, left to right. */
+const ANALYTICS_CARD_ROWS = [['Spending by Category', 'Income vs. expense']];
+/** Then the Cards across the whole page, one above the other. */
+const ANALYTICS_STACKED_CARDS = ['Profit per interval'];
 
-test('on a wide screen Profit and loss is the spine, two thirds wide with the insight under it, its aside in the last third and the Cards under it, paired then stacked; one column on a phone', async ({
+test('on a wide screen Profit and loss is the spine, two thirds wide with the insight under it, what stands today in the last third beside it, and the Cards across the page under both; one column on a phone', async ({
   page,
 }) => {
   const suffix = Date.now();
@@ -763,7 +793,6 @@ test('on a wide screen Profit and loss is the spine, two thirds wide with the in
   const wide = await boxes();
   const main = (await page.getByRole('main').boundingBox())!;
   const statement = wide.get('Profit and loss')!;
-  const card = wide.get(ANALYTICS_CARD_ROWS[0]![0]!)!;
   // The statement: on the page itself, no tile, about two thirds of the width.
   expect(
     await section(page, 'Profit and loss').evaluate(
@@ -779,14 +808,19 @@ test('on a wide screen Profit and loss is the spine, two thirds wide with the in
   expect(Math.round(insight.width)).toBe(Math.round(statement.width));
   expect(insight.y).toBeGreaterThan(statement.y + statement.height);
 
-  // The aside: from the statement's top, in the last third, right of the statement.
+  // The aside: from the statement's top, in the last third, right of the statement: Recent
+  // transactions, then Account balances under it, as wide.
   const recent = wide.get('Recent transactions')!;
+  const balances = wide.get('Account balances in CHF')!;
   expect(recent.y).toBe(statement.y);
   expect(recent.x).toBeGreaterThan(statement.x + statement.width);
-  expect(Math.round(recent.width)).toBe(Math.round(card.width));
+  expect(balances.x).toBe(recent.x);
+  expect(Math.round(balances.width)).toBe(Math.round(recent.width));
+  expect(balances.y).toBeGreaterThan(recent.y + recent.height);
+  const pageRight = recent.x + recent.width;
 
-  // The Cards: pairs under the spine, each a third of the page wide, as its aside is.
-  let rowBottom = insight.y + insight.height;
+  // The Cards: under both columns, across the whole page, a pair then the rest.
+  let rowBottom = Math.max(insight.y + insight.height, balances.y + balances.height);
   for (const row of ANALYTICS_CARD_ROWS) {
     const [left, right] = row.map((name) => wide.get(name)!);
     expect(left!.x, row[0]).toBe(statement.x);
@@ -794,15 +828,14 @@ test('on a wide screen Profit and loss is the spine, two thirds wide with the in
     expect(Math.round(right!.height), row[1]).toBe(Math.round(left!.height));
     expect(Math.round(right!.width), row[1]).toBe(Math.round(left!.width));
     expect(left!.x + left!.width, row[1]).toBeLessThan(right!.x);
-    expect(right!.x + right!.width, row[1]).toBeLessThanOrEqual(statement.x + statement.width + 1);
+    expect(Math.round(right!.x + right!.width), row[1]).toBe(Math.round(pageRight));
     expect(left!.y, row[0]).toBeGreaterThan(rowBottom);
     rowBottom = left!.y + left!.height;
   }
-  // Then the Per interval Cards: each the spine's width, one above the other.
   for (const name of ANALYTICS_STACKED_CARDS) {
     const box = wide.get(name)!;
     expect(box.x, name).toBe(statement.x);
-    expect(Math.round(box.width), name).toBe(Math.round(statement.width));
+    expect(Math.round(box.x + box.width), name).toBe(Math.round(pageRight));
     expect(box.y, name).toBeGreaterThan(rowBottom);
     rowBottom = box.y + box.height;
   }

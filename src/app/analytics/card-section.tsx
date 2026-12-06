@@ -11,6 +11,7 @@ import { INCOME_VS_EXPENSE_CARD } from './card/income-vs-expense-card';
 import { PROFIT_PER_INTERVAL_CARD } from './card/profit-per-interval-card';
 import { SPENDING_BY_CATEGORY_CARD } from './card/spending-by-category-card';
 import { CardPeriod } from './card-period';
+import type { SectionTitleLevel } from './section-title';
 import { SectionCard, SectionEmpty } from './section';
 
 /** Every Card's declaration, by its id. */
@@ -25,8 +26,11 @@ const CARDS: { [Id in CardId]: CardDeclaration<Extract<AnalyticsCard, { id: Id }
 const declarationOf = <Card extends AnalyticsCard>(card: Card): CardDeclaration<Card> =>
   CARDS[card.id] as unknown as CardDeclaration<Card>;
 
-/** A section drawn as a Card: one that can't be pinned, or a pinnable one by its `section`. */
-type CardSectionProps = { className?: string } & (
+/**
+ * A section drawn as a Card: one that can't be pinned, or a pinnable one by its `section`. Its
+ * title is h3 under its group's heading unless said (`heading`).
+ */
+type CardSectionProps = { className?: string; heading?: SectionTitleLevel } & (
   | { card: Promise<AnalyticsCard>; section?: undefined }
   | {
       card: Promise<Pinnable<AnalyticsCard>>;
@@ -42,7 +46,12 @@ type CardSectionProps = { className?: string } & (
  * dropdown beside its title, its preset marked there when pinned, and is read over the reading
  * its result names.
  */
-export async function CardSection({ card, section, className = '' }: CardSectionProps) {
+export async function CardSection({
+  card,
+  section,
+  className = '',
+  heading = 'h3',
+}: CardSectionProps) {
   const { reading, isPinned, periodName, ...loaded }: AnalyticsCard & Partial<SectionReading> =
     await card;
   const declaration = declarationOf(loaded);
@@ -59,7 +68,7 @@ export async function CardSection({ card, section, className = '' }: CardSection
       <SectionCard
         name={loaded.name}
         className={className}
-        heading="h3"
+        heading={heading}
         titleAside={titleAside}
         unconverted={{
           count: loaded.unconvertedCount,
@@ -72,7 +81,12 @@ export async function CardSection({ card, section, className = '' }: CardSection
       </SectionCard>
     );
   }
-  return declaration.draw({ card: loaded, className: `min-w-0 ${className}`, titleAside });
+  return declaration.draw({
+    card: loaded,
+    className: `min-w-0 ${className}`,
+    titleAside,
+    heading,
+  });
 }
 
 interface SectionCardPeriodProps extends Pick<SectionReading, 'reading' | 'isPinned'> {

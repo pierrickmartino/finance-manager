@@ -14,20 +14,22 @@ import { CardGroup } from './card-group';
 import { KeyFiguresPlaceholder } from './key-figures';
 import {
   ASIDE_CLASS,
-  BALANCES_GROUP,
   BODY_CLASS,
   CARD_GROUPS_CLASS,
+  CARD_PAIR_CLASS,
   PAGE_CLASS,
   PARTS_CLASS,
+  PERIOD_GROUP,
   PERIOD_HEADER_CLASS,
-  PER_INTERVAL_GROUP,
+  PLACEHOLDER_BLOCK_CLASS,
   SPINE_CLASS,
 } from './page-grid';
 import { SectionPlaceholder } from './section';
 
 /**
  * Shown the moment Analytics is opened, until its shell renders: the page's own grid
- * (./page-grid), each section as its own placeholder, so nothing moves when the shell takes over
+ * (./page-grid), each section as its own placeholder at about its loaded height
+ * (`PLACEHOLDER_BLOCK_CLASS`), so nothing moves when the shell takes over
  * and each section then streams in where its placeholder stood. Only the Period's dates and its
  * control wait, as quiet blocks in the header.
  */
@@ -45,20 +47,45 @@ export default function Loading(): ReactElement {
         <KeyFiguresPlaceholder />
         <div className={BODY_CLASS}>
           <div className={SPINE_CLASS}>
-            <SectionPlaceholder name={PROFIT_AND_LOSS} frame="ledger" />
-            <SectionPlaceholder name={SPENDING_INSIGHTS} frame="tile" />
+            <SectionPlaceholder
+              name={PROFIT_AND_LOSS}
+              frame="ledger"
+              blockClassName={PLACEHOLDER_BLOCK_CLASS.profitAndLoss}
+            />
+            <SectionPlaceholder
+              name={SPENDING_INSIGHTS}
+              frame="tile"
+              blockClassName={PLACEHOLDER_BLOCK_CLASS.spendingInsights}
+            />
           </div>
           <aside className={ASIDE_CLASS}>
-            <SectionPlaceholder name={RECENT_TRANSACTIONS} frame="tile" />
+            <SectionPlaceholder
+              name={RECENT_TRANSACTIONS}
+              frame="tile"
+              blockClassName={PLACEHOLDER_BLOCK_CLASS.recentTransactions}
+            />
+            <SectionPlaceholder
+              name={ACCOUNT_BALANCES}
+              frame="card"
+              heading="h2"
+              blockClassName={PLACEHOLDER_BLOCK_CLASS.accountBalances}
+            />
           </aside>
           <div className={CARD_GROUPS_CLASS}>
-            <CardGroup title={BALANCES_GROUP}>
-              <SectionPlaceholder name={ACCOUNT_BALANCES} frame="card" />
-              <SectionPlaceholder name={SPENDING_BY_CATEGORY} frame="card" />
-            </CardGroup>
-            <CardGroup title={PER_INTERVAL_GROUP} layout="stacked">
-              <IncomeVsExpensePlaceholder name={INCOME_VS_EXPENSE} />
-              <SectionPlaceholder name={PROFIT_PER_INTERVAL} frame="card" />
+            <CardGroup title={PERIOD_GROUP}>
+              <div className={CARD_PAIR_CLASS}>
+                <SectionPlaceholder
+                  name={SPENDING_BY_CATEGORY}
+                  frame="card"
+                  blockClassName={PLACEHOLDER_BLOCK_CLASS.spendingByCategory}
+                />
+                <IncomeVsExpensePlaceholder name={INCOME_VS_EXPENSE} />
+              </div>
+              <SectionPlaceholder
+                name={PROFIT_PER_INTERVAL}
+                frame="card"
+                blockClassName={PLACEHOLDER_BLOCK_CLASS.profitPerInterval}
+              />
             </CardGroup>
           </div>
         </div>

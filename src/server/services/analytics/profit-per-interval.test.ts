@@ -134,6 +134,25 @@ describe('Profit per interval', () => {
     expect(data.rows.map((row) => row.key)).not.toContain('unclassified');
   });
 
+  it('leaves out the Capital row when nothing in the Period is booked to Capital', async () => {
+    fixToday('2025-03-20');
+    const income = await createCategoryGroup(t.ctx, { name: 'Income', type: 'income' });
+    const salary = await createCategory(t.ctx, { groupId: income.id, name: 'Salary' });
+    const ubs = await seedAccount(t.ctx, 'UBS');
+    await seedClassified(t.ctx, ubs, [
+      { bookingDate: '2025-02-25', amountMinor: 600_000, classify: { categoryId: salary.id } },
+    ]);
+
+    const card = await loadSection(t.ctx, MONTHLY, 'profitPerInterval');
+
+    expect(tableOf(card).rows.map((row) => row.key)).toEqual([
+      'income',
+      'expense',
+      'profit',
+      'netCashFlow',
+    ]);
+  });
+
   it('reads its Profit across the complete intervals: the best, the weakest and their average', async () => {
     fixToday('2025-03-20');
     await dataset();

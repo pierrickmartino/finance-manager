@@ -31,12 +31,13 @@ import { RecentTransactionsSection } from './recent-transactions';
 import { StreamedSection } from './section';
 import {
   ASIDE_CLASS,
-  BALANCES_GROUP,
   BODY_CLASS,
   CARD_GROUPS_CLASS,
+  CARD_PAIR_CLASS,
   PAGE_CLASS,
   PARTS_CLASS,
-  PER_INTERVAL_GROUP,
+  PERIOD_GROUP,
+  PLACEHOLDER_BLOCK_CLASS,
   SPINE_CLASS,
 } from './page-grid';
 import { PeriodControl } from './period-control';
@@ -59,9 +60,9 @@ export const metadata: Metadata = { title: 'Analytics · Finance Manager' };
  *
  * Its layout (./page-grid): the header (the title beside the Period control), then the Key
  * figures as one ruled row; under them, Profit and loss ruled as a ledger with the spending
- * insight under it, Recent transactions beside them, and the Cards (GLOSSARY: Card) in two
- * groups under the statement: Balances and categories, paired, then Per interval, its two Cards
- * each the group's full width (ADR-0030).
+ * insight under it, and beside them what stands today: Recent transactions, then Account
+ * balances. Under both, the page's full width, the Cards read over the Period (GLOSSARY: Card):
+ * Spending by Category beside Income vs. expense, then Profit per interval (ADR-0030, ADR-0031).
  *
  * Its loading: the skeleton (./loading.tsx) draws that grid from the same classes and the
  * sections' own placeholders, until the shell renders at once; then each section streams in on
@@ -127,46 +128,63 @@ export default async function AnalyticsPage({
               name={PROFIT_AND_LOSS}
               transactions={pinnableTransactions('profit-and-loss')}
               frame="ledger"
+              placeholderBlock={PLACEHOLDER_BLOCK_CLASS.profitAndLoss}
             >
               <ProfitAndLossSection profitAndLoss={sections.profitAndLoss} fmt={fmt} />
             </StreamedSection>
-            <StreamedSection name={SPENDING_INSIGHTS} transactions={pageTransactions}>
+            <StreamedSection
+              name={SPENDING_INSIGHTS}
+              transactions={pageTransactions}
+              placeholderBlock={PLACEHOLDER_BLOCK_CLASS.spendingInsights}
+            >
               <SpendingInsightsSection insights={sections.spendingInsights} />
             </StreamedSection>
           </div>
-          {/* Beside it: the latest Transactions. */}
+          {/* Beside it: what stands today, whatever the Period. */}
           <aside className={ASIDE_CLASS}>
-            <StreamedSection name={RECENT_TRANSACTIONS} transactions={ALL_TRANSACTIONS}>
+            <StreamedSection
+              name={RECENT_TRANSACTIONS}
+              transactions={ALL_TRANSACTIONS}
+              placeholderBlock={PLACEHOLDER_BLOCK_CLASS.recentTransactions}
+            >
               <RecentTransactionsSection recent={sections.recentTransactions} today={today} />
             </StreamedSection>
+            <StreamedSection
+              name={ACCOUNT_BALANCES}
+              transactions={ALL_TRANSACTIONS}
+              frame="card"
+              heading="h2"
+              placeholderBlock={PLACEHOLDER_BLOCK_CLASS.accountBalances}
+            >
+              <CardSection card={sections.accountBalances} heading="h2" />
+            </StreamedSection>
           </aside>
-          {/* The Cards, in two groups: where money stands and went, then the flows across Intervals. */}
+          {/* Under both, the page's full width: the Cards read over the Period. */}
           <div className={CARD_GROUPS_CLASS}>
-            <CardGroup title={BALANCES_GROUP}>
-              <StreamedSection name={ACCOUNT_BALANCES} transactions={ALL_TRANSACTIONS} frame="card">
-                <CardSection card={sections.accountBalances} />
-              </StreamedSection>
-              <StreamedSection
-                name={SPENDING_BY_CATEGORY}
-                transactions={pinnableTransactions('spending-by-category')}
-                frame="card"
-              >
-                <CardSection card={sections.spendingByCategory} section="spending-by-category" />
-              </StreamedSection>
-            </CardGroup>
-            <CardGroup title={PER_INTERVAL_GROUP} layout="stacked">
-              <StreamedSection
-                name={INCOME_VS_EXPENSE}
-                transactions={pinnableTransactions('income-vs-expense')}
-                frame="card"
-                placeholder={<IncomeVsExpensePlaceholder name={INCOME_VS_EXPENSE} />}
-              >
-                <CardSection card={sections.incomeVsExpense} section="income-vs-expense" />
-              </StreamedSection>
+            <CardGroup title={PERIOD_GROUP}>
+              <div className={CARD_PAIR_CLASS}>
+                <StreamedSection
+                  name={SPENDING_BY_CATEGORY}
+                  transactions={pinnableTransactions('spending-by-category')}
+                  frame="card"
+                  placeholderBlock={PLACEHOLDER_BLOCK_CLASS.spendingByCategory}
+                >
+                  <CardSection card={sections.spendingByCategory} section="spending-by-category" />
+                </StreamedSection>
+                <StreamedSection
+                  name={INCOME_VS_EXPENSE}
+                  transactions={pinnableTransactions('income-vs-expense')}
+                  frame="card"
+                  placeholder={<IncomeVsExpensePlaceholder name={INCOME_VS_EXPENSE} />}
+                >
+                  <CardSection card={sections.incomeVsExpense} section="income-vs-expense" />
+                </StreamedSection>
+              </div>
               <StreamedSection
                 name={PROFIT_PER_INTERVAL}
                 transactions={pinnableTransactions('profit-per-interval')}
                 frame="card"
+                placeholderBlock={PLACEHOLDER_BLOCK_CLASS.profitPerInterval}
               >
                 <CardSection card={sections.profitPerInterval} section="profit-per-interval" />
               </StreamedSection>

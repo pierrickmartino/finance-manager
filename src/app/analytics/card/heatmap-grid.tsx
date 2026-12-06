@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useFormatter } from '@/components/formatter-provider';
+import { useScrollFade } from '@/components/scroll-fade';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import {
   compactValue,
@@ -232,8 +233,10 @@ const partialNote = (columns: HeatmapColumn[]) =>
 /** Rows ranked by their total, largest first, every cell shaded against the largest. */
 export function RankedHeatmapGrid({ map }: { map: Heatmap }) {
   const text = useText(map.isSigned);
+  // Cut at the Card's edge on a narrow screen: the hidden side fades, so it reads as scrolling.
+  const [fadeRef, fadeStyle] = useScrollFade<HTMLElement>();
   return (
-    <figure className="min-h-0 overflow-x-auto">
+    <figure ref={fadeRef} style={fadeStyle} className="min-h-0 overflow-x-auto">
       <table aria-label="Heatmap" className="w-full border-separate border-spacing-1 text-xs">
         <ColumnHeads columns={map.columns} hasTotal={map.hasTotal} />
         <tbody>
