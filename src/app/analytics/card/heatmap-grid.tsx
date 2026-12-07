@@ -9,6 +9,7 @@ import { useRovingLinks } from '@/components/use-roving-links';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import {
   BELOW_HUE,
+  cellText,
   compactValue,
   DEVIATION_LEVELS,
   HEAT_HUE,
@@ -17,6 +18,7 @@ import {
   UNCLASSIFIED_HUE,
   UNCLASSIFIED_LEVELS,
   type Heatmap,
+  type CellUnit,
   type HeatShade,
   type HeatText,
   type AveragedHeatmapRow,
@@ -49,17 +51,32 @@ interface Text {
    * is: the cents stay in their tooltip and accessible name.
    */
   whole: (value: number) => string;
-  /** Whole francs, in thousands from 1000, for the narrow cells. */
+  /** The narrow cells: whole francs in thousands from 1000, or in the table's one `unit`. */
   compact: (value: number) => string;
 }
 
+interface TextOptions {
+  /**
+   * Whether the figures the table shows carry the currency. A table that states it once, in its
+   * corner, writes none (its names and tooltips keep it).
+   */
+  hasCurrency?: boolean;
+  /** The one unit every cell is written in; without it, each cell picks its own. */
+  unit?: CellUnit;
+}
+
 /** A heatmap's amounts: sums in the Base currency, signed only when the table mixes in and out. */
-function useText(isSigned: boolean): Text {
+function useText(isSigned: boolean, { hasCurrency = true, unit }: TextOptions = {}): Text {
   const fmt = useFormatter();
+  const whole = (value: number) =>
+    fmt.amount(value, { ...(hasCurrency ? { currency: BASE_CURRENCY } : {}), isWhole: true });
   return {
     full: (value) => fmt.amount(value, { currency: BASE_CURRENCY }),
-    whole: (value) => fmt.amount(value, { currency: BASE_CURRENCY, isWhole: true }),
-    compact: (value) => compactValue(value, 'sum', isSigned),
+    whole,
+    compact: (value) =>
+      unit
+        ? cellText(value, unit, (minor) => fmt.amount(minor, { isWhole: true }))
+        : compactValue(value, 'sum', isSigned),
   };
 }
 
@@ -156,14 +173,27 @@ interface ColumnHeadsProps {
   /** The Interval the Average is per, when there is an Average column. */
   averagePer?: IntervalUnit;
   isSticky?: boolean;
+  /** The currency every figure is in, said once in the corner when the figures leave it out. */
+  currency?: string;
 }
 
-function ColumnHeads({ columns, hasTotal, averagePer, isSticky = false }: ColumnHeadsProps) {
+function ColumnHeads({
+  columns,
+  hasTotal,
+  averagePer,
+  isSticky = false,
+  currency,
+}: ColumnHeadsProps) {
   const sticky = isSticky ? STICKY_HEAD_CLASS : '';
   return (
     <thead>
       <tr>
-        <td className={isSticky ? STICKY_CORNER_CLASS : ''} />
+        {/* Its figures' names say the currency: shown here for the eye alone. */}
+        <td
+          className={`px-2 pb-0.5 text-left align-bottom text-muted ${isSticky ? STICKY_CORNER_CLASS : ''}`}
+        >
+          {currency && <span aria-hidden>in {currency}</span>}
+        </td>
         {columns.map((column) => (
           <th
             key={column.fullLabel}
@@ -171,7 +201,7 @@ function ColumnHeads({ columns, hasTotal, averagePer, isSticky = false }: Column
             title={column.fullLabel}
             // Named in full: "Dec 2025 (partial)".
             aria-label={column.fullLabel}
-            className={`px-1 text-center leading-tight font-normal whitespace-nowrap text-muted ${sticky}`}
+            className={`px-2 text-right leading-tight font-normal whitespace-nowrap text-muted ${sticky}`}
           >
             {column.label}
             {/* A partial Interval is marked here only, quietly, not on every cell beneath it. */}
@@ -221,11 +251,32 @@ interface CellProps {
 }
 
 /**
+ * Where nothing falls: one quiet dash for every figure, a cell's, a subtotal's or an Average's,
+ * as the design system draws it, `said` in its title and to assistive technology.
+ */
+function NoValue({ said }: { said: string }) {
+  return (
+    <span className="text-muted" title={said}>
+      <span aria-hidden>—</span>
+      <span className="sr-only">{said}</span>
+    </span>
+  );
+}
+
+/** What an empty cell or subtotal says: nothing booked in it. */
+const NOTHING_BOOKED = 'Nothing booked';
+
+/**
  * One shaded cell, a link to its Transactions, what its shade says added to its name; outlined,
  * unshaded, where it is not compared; an empty, quiet one where nothing falls.
  */
 function HeatCell({ cell, column, label, text, scale }: CellProps) {
-  if (!cell) return <td className="rounded-md bg-sunken/60" />;
+  if (!cell)
+    return (
+      <td className="px-2 text-right">
+        <NoValue said={NOTHING_BOOKED} />
+      </td>
+    );
   const level = cell.level === null ? null : scale[cell.level]!;
   const said = [text.full(cell.value), level?.meaning].filter(Boolean).join(', ');
   return (
@@ -234,7 +285,7 @@ function HeatCell({ cell, column, label, text, scale }: CellProps) {
         href={cell.href}
         aria-label={`${label}, ${column.fullLabel}: ${said}`}
         title={said}
-        className={`block min-w-12 rounded-md px-1 py-2 text-center tabular-nums hover:ring-2 hover:ring-accent ${
+        className={`block min-w-12 rounded-md px-2 py-2 text-right tabular-nums hover:ring-2 hover:ring-accent ${
           level ? TEXT_CLASS[level.text] : `text-ink-soft ${UNCOMPARED_CLASS}`
         }`}
         style={level ? { backgroundColor: shade(level) } : undefined}
@@ -250,7 +301,7 @@ function RowTotal({ row, text, className }: { row: HeatmapRow; text: Text; class
   return (
     <td className={`pl-2 text-right whitespace-nowrap tabular-nums ${className}`}>
       {row.total === null ? (
-        <span className="text-muted">—</span>
+        <NoValue said={NOTHING_BOOKED} />
       ) : (
         <Link
           href={row.totalHref}
@@ -287,10 +338,7 @@ function RowAverage({
     <td className={`pl-2 text-right whitespace-nowrap tabular-nums ${className}`}>
       {row.average === null || row.averageHref === null ? (
         // Not zero by mistake: what it has falls only in the partial columns.
-        <span className="text-muted" title={none}>
-          <span aria-hidden>—</span>
-          <span className="sr-only">{none}</span>
-        </span>
+        <NoValue said={none} />
       ) : (
         <Link
           href={row.averageHref}
@@ -358,7 +406,7 @@ export function RankedHeatmapGrid({ map }: { map: Heatmap }) {
   const [rovingRef, roving] = useRovingLinks(map);
   const hintId = useId();
   return (
-    <figure ref={fadeRef} style={fadeStyle} className="min-h-0 overflow-x-auto">
+    <figure ref={fadeRef} style={fadeStyle} className="relative min-h-0 overflow-x-auto">
       <p id={hintId} className="sr-only">
         Use the arrow keys to move between figures.
       </p>
@@ -412,7 +460,8 @@ interface TreeHeatmapGridProps {
 
 /** Rows as their tree: a heading per section, each group's subtotal band over its children. */
 export function TreeHeatmapGrid({ map, label, isSticky }: TreeHeatmapGridProps) {
-  const text = useText(map.isSigned);
+  // The currency said once, in the corner; every cell in the table's one unit.
+  const text = useText(map.isSigned, { hasCurrency: false, unit: map.unit });
   const span = map.columns.length + 1 + (map.hasTotal ? 1 : 0) + (map.hasAverage ? 1 : 0);
   // One Tab stop for the whole table, its figures walked with the arrow keys (ADR-0034).
   const [rovingRef, roving] = useRovingLinks(map);
@@ -459,6 +508,7 @@ export function TreeHeatmapGrid({ map, label, isSticky }: TreeHeatmapGridProps) 
           hasTotal={map.hasTotal}
           averagePer={map.hasAverage ? map.interval : undefined}
           isSticky={isSticky}
+          currency={BASE_CURRENCY}
         />
         {map.sections.map((section) => (
           <tbody key={section.label}>
@@ -566,10 +616,10 @@ function GroupRows({ group, scale, ...rest }: GroupRowsProps) {
           return (
             <td
               key={column.fullLabel}
-              className="rounded-md px-1 py-1.5 text-center font-semibold tabular-nums"
+              className="rounded-md px-2 py-1.5 text-right font-semibold tabular-nums"
             >
               {cell === null ? (
-                <span className="text-muted">—</span>
+                <NoValue said={NOTHING_BOOKED} />
               ) : (
                 <Link
                   href={cell.href}
@@ -713,20 +763,20 @@ function SectionHeading({ section, span, isSticky, text }: SectionHeadingProps) 
         className="border-b border-rule pt-4 pb-1 text-left font-medium text-muted"
       >
         {/* Held at the left as the Intervals scroll, as the first column is. */}
-        {/* Its separators said aloud too: "Income, total CHF 100'700.00, CHF 7'850.00 on average". */}
+        {/* Whole francs, as the Totals beneath; said aloud in full, its separators too: */}
+        {/* "Income, total CHF 100'700.00, CHF 7'850.00 on average". */}
         <span className={isSticky ? 'sticky left-1' : ''}>
           {label}
           {total !== null && (
             <span className="ml-2 tabular-nums">
-              <span className="sr-only">, total </span>
-              {text.full(total)}
+              <span className="sr-only">, total {text.full(total)}</span>
+              <span aria-hidden>{text.whole(total)}</span>
             </span>
           )}
           {average !== null && (
             <span className="ml-2 tabular-nums">
-              <span aria-hidden>· </span>
-              <span className="sr-only">, </span>
-              {text.full(average)} on average
+              <span aria-hidden>· {text.whole(average)} on average</span>
+              <span className="sr-only">, {text.full(average)} on average</span>
             </span>
           )}
         </span>

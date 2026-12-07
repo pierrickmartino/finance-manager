@@ -96,6 +96,12 @@ function flat(table: CategoriesPerIntervalTable) {
   const rows = sections.flatMap((section) =>
     section.groups.flatMap((group) => [group.subtotal, ...group.children]),
   );
+  // Expense reads positive (ADR-0033); its Drill-downs give what was booked, the other sign.
+  const booked = sections.flatMap((section) =>
+    section.groups.flatMap((group) =>
+      [group.subtotal, ...group.children].map(() => (section.label === 'Expense' ? -1 : 1)),
+    ),
+  );
   return {
     columns,
     keys: columns.map((column) => column.key),
@@ -103,9 +109,12 @@ function flat(table: CategoriesPerIntervalTable) {
     cells: rows.map((row) => row.cells.map((cell) => cell?.value ?? null)),
     rowTotals: rows.map((row) => row.total),
     averageHrefs: rows.map((row) => row.averageHref),
-    linked: rows.flatMap((row) => [
-      ...row.cells.flatMap((cell) => (cell ? [{ value: cell.value, href: cell.href }] : [])),
-      { value: row.total, href: row.totalHref },
+    booked,
+    linked: rows.flatMap((row, r) => [
+      ...row.cells.flatMap((cell) =>
+        cell ? [{ value: cell.value * booked[r]!, href: cell.href }] : [],
+      ),
+      { value: row.total === null ? null : row.total * booked[r]!, href: row.totalHref },
     ]),
   };
 }
@@ -143,14 +152,14 @@ describe('Categories per interval', () => {
       'Capital › Property',
     ]);
     const empty = Array<null>(10).fill(null);
-    // Groceries in January: -120.00 + 20.00 refund + EUR -100.00 at 0.94 = -194.00. The split
-    // purchase counts -200.00 under Groceries and -100.00 under Property; the Transfer counts
-    // nowhere.
+    // Groceries in January: -120.00 + 20.00 refund + EUR -100.00 at 0.94 = -194.00, read as
+    // 194.00 spent (ADR-0033). The split purchase counts 200.00 under Groceries and -100.00 under
+    // Property (Capital keeps its sign as booked); the Transfer counts nowhere.
     expect(data.rows.slice(2, 5).map((_, r) => [data.cells[r + 2], data.rowTotals[r + 2]])).toEqual(
       [
-        [[...empty, -19_400, -20_000, -4_500], -43_900],
-        [[...empty, -19_400, -20_000, null], -39_400],
-        [[...empty, null, null, -4_500], -4_500],
+        [[...empty, 19_400, 20_000, 4_500], 43_900],
+        [[...empty, 19_400, 20_000, null], 39_400],
+        [[...empty, null, null, 4_500], 4_500],
       ],
     );
     expect(data.rowTotals[0]).toBe(900_000);
@@ -205,10 +214,10 @@ describe('Categories per interval', () => {
 
     const groceries = 3;
     // February 2024 is in both Periods (not in Last 12 months); the current interval is to date.
-    expect(quarters.cells[groceries]).toEqual([-999, null, null, null, -39_400]);
-    expect(quarters.rowTotals[groceries]).toBe(-40_399);
-    expect(years.cells[groceries]).toEqual([null, null, null, -999, -39_400]);
-    expect(years.rowTotals[2]).toBe(-44_899);
+    expect(quarters.cells[groceries]).toEqual([999, null, null, null, 39_400]);
+    expect(quarters.rowTotals[groceries]).toBe(40_399);
+    expect(years.cells[groceries]).toEqual([null, null, null, 999, 39_400]);
+    expect(years.rowTotals[2]).toBe(44_899);
   });
 
   it.each([MONTHLY, QUARTERLY, YEARLY])(
@@ -269,7 +278,8 @@ describe('Categories per interval', () => {
       expect(hrefs).toHaveLength(data.rows.length);
       for (const [r, href] of hrefs.entries()) {
         const drill = await openDrill(t.ctx, href);
-        const sum = complete.reduce((total, c) => total + (data.cells[r]![c] ?? 0), 0);
+        const shown = complete.reduce((total, c) => total + (data.cells[r]![c] ?? 0), 0);
+        const sum = 0 + shown * data.booked[r]!;
         expect(originOf(href!)).toEqual({ kind: 'categoriesPerInterval', period: view });
         expect(drill.measure).toBe('average');
         expect(drill.periodCount).toBe(complete.length);
@@ -358,7 +368,7 @@ describe('Categories per interval', () => {
         section.rows.map((row) => [row.cells.map((c) => c?.value ?? null), row.total]),
       ).toEqual([
         [[...empty, 2_000, null, 3_000], 5_000],
-        [[...empty, -5_000, null, -3_000], -8_000],
+        [[...empty, 5_000, null, 3_000], 8_000],
       ]);
       // The heading is its label alone: the rows carry the figures.
       expect(section).not.toHaveProperty('total');
@@ -387,10 +397,15 @@ describe('Categories per interval', () => {
         await unclassifiedDataset();
 
         const { rows } = (await load(view)).heatmap.unclassified!;
+        // Money out reads positive (ADR-0033); its Drill-downs give what was booked.
+        const booked = (row: (typeof rows)[number], value: number | null) =>
+          value === null || row.name !== 'Money out' ? value : -value;
         const linked = rows.flatMap((row) => [
-          ...row.cells.flatMap((cell) => (cell ? [{ value: cell.value, href: cell.href }] : [])),
-          { value: row.total, href: row.totalHref },
-          { value: row.average, href: row.averageHref },
+          ...row.cells.flatMap((cell) =>
+            cell ? [{ value: booked(row, cell.value), href: cell.href }] : [],
+          ),
+          { value: booked(row, row.total), href: row.totalHref },
+          { value: booked(row, row.average), href: row.averageHref },
         ]);
 
         // Two rows, each with a cell or more, its Total and its Average.

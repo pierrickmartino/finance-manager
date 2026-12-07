@@ -132,7 +132,11 @@ test('picking a Period reads it by year, averaging each row over the complete ye
     flat.getByRole('link', { name: new RegExp(`, ${YEAR} to date: `) }),
   ).toHaveAccessibleName(/800\.00$/);
   // The salary falls only in the running year: nothing to average.
-  await expect(heatmapRow(page, NAME, `Pay ${suffix} › Salary`).getByText('—')).toBeVisible();
+  await expect(
+    heatmapRow(page, NAME, `Pay ${suffix} › Salary`).getByTitle(
+      'Nothing booked in a complete year',
+    ),
+  ).toBeVisible();
 
   await average.click();
   await expect(page).toHaveURL(/\/drill\?.*measure=average/);

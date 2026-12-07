@@ -311,8 +311,13 @@ export interface TreeHeatmapUnclassified {
   rows: TreeHeatmapRow[];
 }
 
+/** How a tree heatmap's cells are written: whole francs, or thousands when a figure is too wide. */
+export type CellUnit = 'whole' | 'thousands';
+
 export interface TreeHeatmap {
   columns: HeatmapColumn[];
+  /** One unit for every cell, so a column compares at a glance. */
+  unit: CellUnit;
   /** What each column is: "month" for a Period read by month. */
   interval: IntervalUnit;
   /** The running column, left out while nothing is booked in it; null when it is drawn. */
@@ -388,6 +393,55 @@ function againstAverage(data: ChartSource, row: AveragedHeatmapRow): AveragedHea
   };
 }
 
+/**
+ * The source with its spending rows read positive (ADR-0033: spending reads positive wherever a
+ * figure is only spending): a spending section's subtotals and Categories, and Unclassified money
+ * out. A refund among them reads negative. Their links still open what was booked.
+ */
+function spendingPositive(data: ChartSource, tree: RowTree): ChartSource {
+  const spending = new Set([
+    ...tree.sections
+      .filter((section) => section.isSpending)
+      .flatMap((section) =>
+        section.groups.flatMap((group) => [group.row, ...group.children.map((child) => child.row)]),
+      ),
+    ...(tree.unclassified ?? []).filter((child) => child.isSpending).map((child) => child.row),
+  ]);
+  if (spending.size === 0) return data;
+  // Taken from zero, not negated: a zero stays 0, never -0.
+  const negate = (value: number | null) => (value === null ? null : 0 - value);
+  return {
+    ...data,
+    cells: data.cells.map((row, r) => (spending.has(r) ? row.map(negate) : row)),
+    rowTotals: data.rowTotals.map((total, r) => (spending.has(r) ? negate(total) : total)),
+  };
+}
+
+/** Cells from this size (CHF 100'000, in minor units) on are written in thousands. */
+const THOUSANDS_FROM = 100_000_00;
+
+/** Whole francs, unless some cell in the tree (a subtotal's included) is too wide for them. */
+function cellUnit(data: ChartSource, tree: RowTree): CellUnit {
+  const rows = [
+    ...tree.sections.flatMap((section) =>
+      section.groups.flatMap((group) => [group.row, ...group.children.map((child) => child.row)]),
+    ),
+    ...(tree.unclassified ?? []).map((child) => child.row),
+  ];
+  return largestCell(data, rows) >= THOUSANDS_FROM ? 'thousands' : 'whole';
+}
+
+/**
+ * A tree heatmap's cell as text, in its table's one unit: whole francs as the formatter groups
+ * them (`whole`, given minor units), or thousands to one decimal ("7.9k"), signed with the
+ * formatter's hyphen-minus as the Totals are.
+ */
+export function cellText(value: number, unit: CellUnit, whole: (minor: number) => string): string {
+  if (unit === 'whole') return whole(value);
+  const thousands = (Math.round(Math.abs(value) / 100_00) / 10).toFixed(1);
+  return value < 0 ? `-${thousands}k` : `${thousands}k`;
+}
+
 /** The sum of some rows' Totals; null when none has one. */
 function totalOf(data: ChartSource, rows: readonly number[]): number | null {
   const totals = rows
@@ -421,7 +475,8 @@ function unclassifiedOf(
  * shaded. What is still Unclassified follows, set apart and shaded against its own largest cell.
  */
 export function toTreeHeatmap(source: ChartSource, tree: RowTree): TreeHeatmap {
-  const { data, dropped } = withoutEmptyRunning(source);
+  const { data: booked, dropped } = withoutEmptyRunning(source);
+  const data = spendingPositive(booked, tree);
   const isAveraged = data.rowAverageHrefs !== undefined;
   const hasComplete = completeColumns(data).length > 0;
   const shading = isAveraged && hasComplete ? 'deviation' : 'size';
@@ -450,6 +505,7 @@ export function toTreeHeatmap(source: ChartSource, tree: RowTree): TreeHeatmap {
   const heads = labelled.slice(0, data.columns.length);
   return {
     columns: heads,
+    unit: cellUnit(data, tree),
     interval: intervalUnit(heads),
     emptyRunning: dropped ? labelled.at(-1)! : null,
     sections,

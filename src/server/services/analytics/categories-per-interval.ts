@@ -15,7 +15,12 @@ import {
   UNCLASSIFIED_LABEL,
   type ReportTable,
 } from '../reporting';
-import type { ReportFilters, ReportQuery, ReportQueryInput } from '../reporting/query';
+import type {
+  MoneyDirection,
+  ReportFilters,
+  ReportQuery,
+  ReportQueryInput,
+} from '../reporting/query';
 import {
   cellOf,
   intervalRow,
@@ -49,6 +54,11 @@ export const CATEGORIES_PER_INTERVAL = 'Categories per interval';
 interface NamedRow {
   row: IntervalRow;
   name: string;
+}
+
+/** An Unclassified row: one direction of what is still Unclassified. */
+interface UnclassifiedRow extends NamedRow {
+  direction: MoneyDirection;
 }
 
 /** A group's subtotal row and its Categories' rows, with each Category's own name. */
@@ -100,12 +110,14 @@ function groupRows(
 function unclassifiedRow(
   reading: AnalyticsReading,
   report: ReportTable,
-  name: string,
-): NamedRow | null {
+  direction: MoneyDirection,
+): UnclassifiedRow | null {
+  const name = MONEY_DIRECTION_LABELS[direction];
   if (report.total === null) return null;
   const totals = new Map(report.columns.map((column, c) => [column.key, report.columnTotals[c]]));
   return {
     name,
+    direction,
     row: intervalRow(reading, {
       key: `unclassified:${name}`,
       label: `${UNCLASSIFIED_LABEL} › ${name}`,
@@ -121,7 +133,7 @@ function unclassifiedRow(
  */
 function treeOf(
   groups: readonly GroupRows[],
-  unclassified: readonly NamedRow[],
+  unclassified: readonly UnclassifiedRow[],
 ): { rows: IntervalRow[]; tree: RowTree } {
   const rows: IntervalRow[] = [];
   const add = (row: IntervalRow) => rows.push(row) - 1;
@@ -134,11 +146,14 @@ function treeOf(
   }));
   const sections = CATEGORY_GROUP_TYPES.map((type) => ({
     label: CATEGORY_GROUP_TYPE_LABELS[type],
+    // Expense is only spending: it reads positive, as the Profit and loss's does (ADR-0033).
+    isSpending: type === 'expense',
     groups: placed.filter((entry) => entry.type === type).map((entry) => entry.group),
   })).filter((section) => section.groups.length > 0);
-  const unclassifiedChildren = unclassified.map(({ row, name }) => ({
+  const unclassifiedChildren = unclassified.map(({ row, name, direction }) => ({
     row: add(row),
     label: name,
+    isSpending: direction === 'out',
   }));
   return { rows, tree: { sections, unclassified: unclassifiedChildren } };
 }
@@ -153,12 +168,12 @@ async function unclassifiedRows(
   ctx: ServiceContext,
   reading: AnalyticsReading,
   byInterval: IntervalSpan,
-): Promise<NamedRow[]> {
+): Promise<UnclassifiedRow[]> {
   const rows = await Promise.all(
     MONEY_DIRECTIONS.map(async (direction) => {
       const filters = { includeUnclassified: true, direction };
       const report = await runReportQuery(ctx, { ...byInterval, filters });
-      return unclassifiedRow(reading, report, MONEY_DIRECTION_LABELS[direction]);
+      return unclassifiedRow(reading, report, direction);
     }),
   );
   return rows.filter((entry) => entry !== null);
