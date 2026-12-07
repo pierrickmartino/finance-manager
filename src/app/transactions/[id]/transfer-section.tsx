@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { Formatter } from '@/lib/format';
 import { ActionForm } from '@/components/action-form';
 import { GuardedLink } from '@/components/unsaved-changes';
@@ -10,7 +11,11 @@ import {
   type TransferSideView,
 } from '@/server/services/transfers';
 import { linkTransferAction, unlinkTransferAction } from './actions';
+import { ROW_DISCLOSURE_CLASS, ROW_DISCLOSURE_SUMMARY_CLASS } from './detail-layout';
 import { SECTION_TITLE_CLASS } from '@/components/surface';
+
+/** Not in a Transfer, and no side near enough to link it with. */
+const NOTHING_TO_LINK = 'Nothing near enough to link as a Transfer.';
 
 interface TransferSectionProps {
   transactionId: string;
@@ -23,6 +28,11 @@ interface TransferSectionProps {
   counterpartHref: (transactionId: string) => string;
   /** Classes of the section, e.g. to draw it as a card. */
   className?: string;
+  /**
+   * In a row of actions (the drawer), while not in a Transfer: Link as Transfer, which opens
+   * the form as a card under the row, or a short note when there is nothing to link with.
+   */
+  isCompact?: boolean;
 }
 
 /**
@@ -83,14 +93,25 @@ export function LinkTransferForm({
   fmt,
   label,
 }: LinkTransferFormProps) {
+  const orderId = useId();
   return (
     <ActionForm action={linkTransferAction.bind(null, transactionId, side)} label={label}>
       <label className="flex flex-col gap-1 text-sm">
         Other side
+        {/*
+         * Nothing is chosen until the user picks: the first option is only the closest amount,
+         * often an unrelated Transaction, and linking would take it with one click.
+         */}
         <select
           name="otherSide"
+          required
+          defaultValue=""
+          aria-describedby={orderId}
           className="w-full min-w-0 rounded-md border border-rule-strong px-2 py-1.5"
         >
+          <option value="" disabled>
+            Choose the other side…
+          </option>
           {options.map((option) => (
             <option key={sideOptionValue(option)} value={sideOptionValue(option)}>
               {describeSide(option, fmt)}
@@ -98,6 +119,9 @@ export function LinkTransferForm({
           ))}
         </select>
       </label>
+      <p id={orderId} className="text-xs text-muted">
+        On other Accounts within a month, closest amount first.
+      </p>
       <button type="submit" className={BUTTON_CLASS}>
         Link as Transfer
       </button>
@@ -143,7 +167,31 @@ export function TransferSection({
   fmt,
   counterpartHref,
   className = 'flex flex-col gap-3',
+  isCompact = false,
 }: TransferSectionProps) {
+  if (isCompact && !counterpart) {
+    if (options.length === 0) {
+      return <p className="px-1 text-sm text-muted">{NOTHING_TO_LINK}</p>;
+    }
+    return (
+      <details className={ROW_DISCLOSURE_CLASS}>
+        <summary
+          className={`${BUTTON_CLASS} inline-block cursor-pointer list-none ${ROW_DISCLOSURE_SUMMARY_CLASS}`}
+        >
+          Link as Transfer
+        </summary>
+        <div className={`${className} mt-3`}>
+          <LinkTransferForm
+            transactionId={transactionId}
+            side={transactionSide(transactionId)}
+            options={options}
+            fmt={fmt}
+            label="Link as Transfer"
+          />
+        </div>
+      </details>
+    );
+  }
   return (
     <section aria-labelledby="transfer" className={className}>
       <h2 id="transfer" className={SECTION_TITLE_CLASS}>

@@ -9,6 +9,7 @@ export const SEARCH_FIELDS = [
   'accountId',
   'amountMin',
   'amountMax',
+  'direction',
   'text',
   'status',
   'payeeId',

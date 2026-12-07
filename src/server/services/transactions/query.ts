@@ -41,6 +41,16 @@ export type TransferFilter = (typeof TRANSFER_FILTERS)[number];
 
 export const FX_RATE_FILTERS = ['missing'] as const;
 
+/** Money in (a positive amount) or money out (a negative one). */
+export const DIRECTIONS = ['in', 'out'] as const;
+export type Direction = (typeof DIRECTIONS)[number];
+
+/** An amount's size, in minor units: the amount without its sign. */
+const size = z
+  .number()
+  .int({ error: 'Amounts must be amounts' })
+  .min(0, 'Amounts must be 0 or more');
+
 /** A filter field that is absent when blank (empty or only spaces). */
 function optional<S extends z.ZodType>(schema: S) {
   return z.preprocess(
@@ -64,6 +74,11 @@ const transactionFilterFields = {
   /** Signed amount range in minor units, both ends inclusive (expenses are negative). */
   amountMin: optional(z.number().int({ error: 'Minimum amount must be an amount' })),
   amountMax: optional(z.number().int({ error: 'Maximum amount must be an amount' })),
+  /** Only money in, or only money out; a zero amount is neither. */
+  direction: optional(z.enum(DIRECTIONS, { error: 'Direction must be in or out' })),
+  /** Size range in minor units (the amount without its sign), both ends inclusive. */
+  sizeMin: optional(size),
+  sizeMax: optional(size),
   /**
    * Substring of the raw description, counterparty name or payment reference, ignoring case,
    * accents and repeated spaces.
@@ -125,6 +140,13 @@ export const transactionQueryInput = z
         code: 'custom',
         message: 'Minimum amount must not be above maximum amount',
       });
+    }
+    if (
+      input.sizeMin !== undefined &&
+      input.sizeMax !== undefined &&
+      input.sizeMin > input.sizeMax
+    ) {
+      issues.addIssue({ code: 'custom', message: 'The first amount must not be above the second' });
     }
   });
 
@@ -202,6 +224,23 @@ export function splitLineFilter(
 }
 
 /**
+ * SQL (alias `t`) for the amount a Transaction counts for in a list's totals, with parameters
+ * numbered from `$<firstParam>`: its own amount; under a Category filter, a split Transaction's
+ * Split lines matching it, the part its row shows as belonging there.
+ */
+export function matchingAmountSql(
+  input: CategoryFilter,
+  firstParam: number,
+): { sql: string; params: unknown[] } {
+  const { categoryId, groupType } = input;
+  const { conditions, params } = splitLineFilter({ categoryId, groupType }, firstParam);
+  if (conditions.length === 0) return { sql: 't.amount_minor', params };
+  const lines = `SELECT coalesce(sum(sl.amount_minor), 0) FROM split_line sl
+                 WHERE sl.transaction_id = t.id AND ${conditions.join(' AND ')}`;
+  return { sql: `CASE WHEN ${IS_SPLIT} THEN (${lines}) ELSE t.amount_minor END`, params };
+}
+
+/**
  * The Transaction list's filters as a parameterised WHERE clause, used by the list and the CSV
  * export. The Category filters match a Transaction by its own Category or, for a split
  * Transaction, by any one Split line meeting all of them (ADR-0004). The Payee filter matches a
@@ -237,6 +276,11 @@ function buildConditions(input: ParsedQuery, matchSplitLines: boolean): SqlCondi
   where((p) => `t.is_manual = ${p}`, input.status && input.status === 'manual');
   where((p) => `t.amount_minor >= ${p}`, input.amountMin);
   where((p) => `t.amount_minor <= ${p}`, input.amountMax);
+  if (input.direction) {
+    conditions.push(input.direction === 'in' ? 't.amount_minor > 0' : 't.amount_minor < 0');
+  }
+  where((p) => `abs(t.amount_minor) >= ${p}`, input.sizeMin);
+  where((p) => `abs(t.amount_minor) <= ${p}`, input.sizeMax);
   where(
     (p) => `t.search_text LIKE '%' || normalize_search_text(${p}) || '%'`,
     input.text && escapeLike(input.text),

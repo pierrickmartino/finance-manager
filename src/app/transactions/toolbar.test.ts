@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import { searchValues } from './search';
-import { datePresets, filterChips, pageNumbers, type FilterLists } from './toolbar';
+import {
+  datePresets,
+  filterChips,
+  moreFiltersCount,
+  pageNumbers,
+  type FilterLists,
+} from './toolbar';
 
 const LISTS: FilterLists = {
   accounts: [{ id: 'acc-1', name: 'Private' }],
@@ -71,6 +77,19 @@ describe('filterChips', () => {
     });
   });
 
+  test('shows no chip for dates a lit preset already shows', () => {
+    const presets = datePresets('2026-12-07');
+    const lastMonth = searchValues({ from: '2026-11-01', to: '2026-11-30', accountId: 'acc-1' });
+    const custom = searchValues({ from: '2026-11-02', to: '2026-11-30' });
+
+    expect(filterChips(lastMonth, LISTS, formatDate, presets).map((c) => c.label)).toEqual([
+      'Private',
+    ]);
+    expect(filterChips(custom, LISTS, formatDate, presets)[0]?.label).toBe(
+      '[2026-11-02] – [2026-11-30]',
+    );
+  });
+
   test('shows an open-ended date range from its one end', () => {
     expect(filterChips(searchValues({ from: '2026-10-01' }), LISTS, formatDate)[0]?.label).toBe(
       'From [2026-10-01]',
@@ -84,8 +103,9 @@ describe('filterChips', () => {
     const values = searchValues({
       groupType: 'expense',
       status: 'imported',
-      amountMin: '-100',
-      amountMax: '0',
+      direction: 'out',
+      amountMin: '50',
+      amountMax: '100',
       transfer: 'exclude',
       unclassified: 'true',
       fxRate: 'missing',
@@ -96,8 +116,9 @@ describe('filterChips', () => {
     expect(labels).toEqual([
       'Expense',
       'Imported',
-      'Amount ≥ -100',
-      'Amount ≤ 0',
+      'Money out',
+      'Amount ≥ 50',
+      'Amount ≤ 100',
       'No Transfers',
       'Unclassified',
       'No FX rate yet',
@@ -110,6 +131,21 @@ describe('filterChips', () => {
     );
 
     expect(labels).toEqual(['Unknown Account']);
+  });
+});
+
+describe('moreFiltersCount', () => {
+  test('counts the filters only the panel shows: not the text search, nor the dates', () => {
+    const values = searchValues({
+      text: 'coop',
+      from: '2026-11-01',
+      to: '2026-11-30',
+      accountId: 'acc-1',
+      direction: 'out',
+    });
+
+    expect(moreFiltersCount(values)).toBe(2);
+    expect(moreFiltersCount(searchValues({ from: '2026-11-01' }))).toBe(0);
   });
 });
 

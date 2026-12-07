@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   backToList,
+  chooseCategory,
   detailShown,
   importUbsAccount,
   listAccount,
@@ -13,6 +14,7 @@ import {
 } from './support/transactions';
 import { viewTransitionMotionDuring } from './support/view-transitions';
 import { openAccountManage, openNewAccountForm } from './support/accounts';
+import { addExpenseCategory } from './support/categories';
 
 test('searches imported Transactions and opens one with its bank fields and History', async ({
   page,
@@ -42,27 +44,32 @@ test('searches imported Transactions and opens one with its bank fields and Hist
 
   await openMoreFilters(page);
   await search.getByLabel('Search').fill('');
-  await search.getByLabel('Amount to').fill("-1'000.00");
+  // Amounts are sizes; the direction says money in or out
+  await search.getByLabel('Direction').selectOption('Money out');
+  await search.getByLabel('Amount from').fill("1'000.00");
   await search.getByRole('button', { name: 'Search' }).click();
   await expect(rows).toHaveCount(2);
   await expect(page.getByText('2 Transactions')).toBeVisible();
 
   await openMoreFilters(page);
+  await search.getByLabel('Direction').selectOption('Both');
+  await search.getByLabel('Amount from').fill('');
   await search.getByLabel('Amount to').fill('lots');
   await search.getByRole('button', { name: 'Search' }).click();
-  await expect(
-    page.getByRole('alert').filter({ hasText: 'Maximum amount must be an amount' }),
-  ).toBeVisible();
+  // An amount it can't read is left out, and "More filters" opens with the field marked
+  await expect(rows).toHaveCount(14);
+  await expect(search.getByLabel('Amount to')).toHaveAttribute('aria-invalid', 'true');
 
   // Detail: bank fields read-only, the source Import, and the Transaction's History
-  await openMoreFilters(page);
   await search.getByLabel('Amount to').fill('');
   await search.getByLabel('Search').fill('telecom');
   await search.getByRole('button', { name: 'Search' }).click();
   const drawer = await openTransaction(page, rows.first());
   const fields = drawer.getByRole('definition');
   await expect(drawer.getByRole('heading', { name: 'From the bank' })).toBeVisible();
-  await expect(drawer.getByRole('heading', { name: 'Transfer' })).toBeVisible();
+  // The bank's words lead, under the header; Split and Transfer wait as a row of actions
+  await expect(drawer.getByText(/^Bank description · /)).toBeVisible();
+  await expect(drawer.getByRole('group', { name: 'Split or link' })).toBeVisible();
   await expect(fields.filter({ hasText: 'CH2009000000087654321' })).toBeVisible();
   await expect(fields.filter({ hasText: '9930288TI0000107' })).toBeVisible();
   await expect(fields.filter({ hasText: 'Import of ubs-chf-2025-10.csv' })).toBeVisible();
@@ -278,7 +285,9 @@ test('narrows the list with a date preset and widens it again by a filter chip',
     'true',
   );
   await expect(page).toHaveURL(/from=\d{4}-01-01&to=\d{4}-12-31/);
-  await expect(search.getByText('More filters · 2')).toBeVisible();
+  // The lit pill is the dates' one mark: no chip for them, and "More filters" doesn't count them
+  await expect(search.getByRole('link', { name: /^Remove filter \d/ })).toHaveCount(0);
+  await expect(search.getByText('More filters · 1')).toBeVisible();
 
   // All time drops the dates; the Account's chip still narrows to its 14
   await dates.getByRole('link', { name: 'All time' }).click();
@@ -289,6 +298,76 @@ test('narrows the list with a date preset and widens it again by a filter chip',
   await search.getByRole('link', { name: `Remove filter ${accountName}` }).click();
   await expect(page).not.toHaveURL(/accountId=/);
   await expect(search.getByText('Filtered by')).toBeHidden();
+});
+
+test('an amount it cannot read keeps the list and is marked on its field; Escape returns to the toggle', async ({
+  page,
+}) => {
+  const accountName = await importUbsAccount(page, 'Bad amount');
+  const rows = await listAccount(page, accountName);
+  const accountId = new URL(page.url()).searchParams.get('accountId')!;
+
+  await page.goto(`/transactions?accountId=${accountId}&amountMin=abc`);
+  // The rest of the search still lists; the unreadable bound is left out
+  await expect(rows).toHaveCount(14);
+  await expect(page.getByRole('status').filter({ hasText: '14 Transactions' })).toBeVisible();
+
+  // "More filters" opens on its own, with the field marked and the message naming it
+  const search = page.getByRole('form', { name: 'Search Transactions' });
+  const field = search.getByLabel('Amount from');
+  await expect(field).toBeVisible();
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await expect(field).toHaveAccessibleDescription(
+    "Amount from: “abc” isn’t an amount. Type one like 1'234.50.",
+  );
+
+  // Escape closes the panel and leaves focus on its toggle
+  await field.focus();
+  await page.keyboard.press('Escape');
+  await expect(field).toBeHidden();
+  await expect(search.locator('summary')).toBeFocused();
+
+  // The export refuses rather than leave the bound out unseen
+  const response = await page.request.get(
+    `/api/transactions/export?accountId=${accountId}&amountMin=abc`,
+  );
+  expect(response.status()).toBe(400);
+});
+
+test.describe('on a phone', () => {
+  // A touch screen (a coarse pointer); the viewport turns phone-sized once the file is in.
+  test.use({ hasTouch: true });
+
+  test('rows give the name room, every checkbox takes a thumb, and More filters stays on screen', async ({
+    page,
+  }) => {
+    const accountName = await importUbsAccount(page, 'Phone list');
+    await page.setViewportSize(PHONE);
+    const rows = await listAccount(page, accountName);
+
+    // The date leaves its column for the row's meta line
+    const table = page.getByRole('table', { name: 'Transactions' });
+    await expect(table.getByRole('columnheader', { name: 'Date' })).toBeHidden();
+    await expect(rows.first()).toContainText(/\d{2}\.\d{2}\.\d{4} · /);
+
+    // A row's checkbox cell is at least 44px each way (ADR-0034); a tap low in it ticks that
+    // row, not the next one
+    const target = rows.first().locator('td').first().locator('label');
+    const box = (await target.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height - 4);
+    await expect(rows.first().getByRole('checkbox')).toBeChecked();
+    await expect(rows.nth(1).getByRole('checkbox')).not.toBeChecked();
+
+    // More filters spans the toolbar instead of hanging off the screen's left edge
+    const search = await openMoreFilters(page);
+    await expect(search.getByLabel('From', { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(search.getByLabel('To', { exact: true })).toBeInViewport({ ratio: 1 });
+    const panel = (await search.locator('details[open] > div').boundingBox())!;
+    expect(panel.x).toBeGreaterThanOrEqual(0);
+    expect(panel.x + panel.width).toBeLessThanOrEqual(PHONE.width);
+  });
 });
 
 test('a one-Account list names no Account and no "Manual", and shows a Payee row’s bank text', async ({
@@ -355,3 +434,67 @@ async function listAccountRows(page: Page, accountName: string, count: number): 
   await page.waitForLoadState('networkidle');
   return rows;
 }
+
+test('walks the list from the keyboard, past a skip link, and filters dates as the app writes them', async ({
+  page,
+}) => {
+  const accountName = await importUbsAccount(page, 'Keys');
+  const rows = await listAccount(page, accountName);
+  const links = rows.locator('[data-transaction-row]');
+
+  // The first Tab offers to skip the navigation
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+
+  // The rows are one Tab stop; the keys walk them and x ticks one
+  await links.first().focus();
+  await page.keyboard.press('j');
+  await expect(links.nth(1)).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('k');
+  await expect(links.nth(1)).toBeFocused();
+  await page.keyboard.press('x');
+  await expect(rows.nth(1).getByRole('checkbox')).toBeChecked();
+  await expect(links.first()).toHaveAttribute('tabindex', '-1');
+  await expect(rows.first().getByRole('checkbox')).toHaveAttribute('tabindex', '-1');
+
+  // A date is typed in the user's format and lands in the URL as an ISO date
+  const search = await openMoreFilters(page);
+  const from = search.getByLabel('From', { exact: true });
+  await expect(from).toHaveAttribute('placeholder', 'dd.mm.yyyy');
+  await from.fill('15.10.2025');
+  await search.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(page).toHaveURL(/from=2025-10-15/);
+  await expect(search.getByRole('link', { name: 'Remove filter From 15.10.2025' })).toBeVisible();
+});
+
+test('suggests a Payee, picks a Category by searching, and saves and goes to the next', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  const categoryName = `Keyed ${suffix}`;
+  await page.goto('/categories');
+  await addExpenseCategory(page, `Group ${suffix}`, categoryName);
+  const accountName = await importUbsAccount(page, 'Suggest');
+  const rows = await listAccount(page, accountName);
+  const drawer = await openTransaction(page, rows.first());
+  const form = drawer.getByRole('form', { name: 'Classification' });
+
+  // Nothing like it is classified yet: the bank's name is offered as its Payee
+  await form.getByRole('button', { name: /^Use / }).click();
+  await expect(form.getByLabel('Payee', { exact: true })).not.toHaveValue('');
+
+  // The Category field searches, as the dock's picker does; Escape closes only the picker
+  await form.getByLabel(/^Category/).click();
+  const picker = form.getByRole('dialog', { name: 'Choose a Category' });
+  await picker.getByRole('textbox').fill(categoryName.slice(0, 5));
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+  await expect(drawer).toBeVisible();
+  await chooseCategory(form, categoryName);
+
+  // Save and next saves, then opens the next Transaction of the list
+  await form.getByRole('button', { name: /^Save and next/ }).click();
+  await expect(drawer.getByText('2 of 14', { exact: true })).toBeVisible();
+  await expect(rows.first()).toContainText(categoryName);
+});

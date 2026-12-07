@@ -4,8 +4,23 @@ import { useEffect, useRef, useState } from 'react';
 import type { Tag } from '@/server/services/tags';
 import type { TransactionListItem } from '@/server/services/transactions';
 
-/** The checkbox column, header and rows: room enough to hit the box, nothing more. */
-export const CHECK_CELL_CLASS = 'w-0 py-2 pr-1 pl-3 align-top';
+/**
+ * The checkbox column, header and rows: its label (CHECK_LABEL_CLASS) fills it, the row's full
+ * height included (a cell's `height` is only its minimum, so `h-px` lets the label's `h-full`
+ * resolve to the row's height).
+ */
+export const CHECK_CELL_CLASS = 'h-px w-0 p-0 align-top';
+
+/**
+ * The label around a checkbox, so the whole cell ticks it: room enough to hit the box with a
+ * mouse, and at least 44px square on a touch screen (ADR-0034). The rows stack, so it grows its
+ * own padding rather than a `touch-target` overlay, whose hit area would reach the row above, and
+ * fills its row's height, so a tap anywhere beside a row ticks that row and no other. There the
+ * box sits in the middle of its row: a browser's touch adjustment snaps a tap to the nearest
+ * box, which for a box at the top of a tall row would be the next row's.
+ */
+const CHECK_LABEL_CLASS =
+  'flex h-full cursor-pointer items-start py-2 pr-1 pl-3 select-none pointer-coarse:min-h-11 pointer-coarse:items-center pointer-coarse:px-4';
 
 export interface RowSelection {
   /** The ticked row ids; may hold rows no longer listed, so read it through the listed rows. */
@@ -81,14 +96,16 @@ export function HeaderCheckbox({ selectedCount, rowCount, onChange, label }: Hea
     if (ref.current) ref.current.indeterminate = isMixed;
   }, [isMixed]);
   return (
-    <input
-      ref={ref}
-      type="checkbox"
-      checked={isAll}
-      onChange={() => onChange(!isAll)}
-      aria-label={label}
-      className="accent-accent-ink"
-    />
+    <label className={CHECK_LABEL_CLASS}>
+      <input
+        ref={ref}
+        type="checkbox"
+        checked={isAll}
+        onChange={() => onChange(!isAll)}
+        aria-label={label}
+        className="accent-accent-ink"
+      />
+    </label>
   );
 }
 
@@ -98,22 +115,33 @@ interface RowCheckboxCellProps {
   onTick: (isChecked: boolean, isRange: boolean) => void;
   /** Its accessible name, e.g. "Select MIGROS on 03.10.2025". */
   label: string;
+  /** False where the list ticks rows from the keyboard (x), keeping one Tab stop per row. */
+  isInTabOrder?: boolean;
 }
 
 /** A row's checkbox cell: ticks the row, or with shift held a range up to it. */
-export function RowCheckboxCell({ isTicked, onTick, label }: RowCheckboxCellProps) {
+export function RowCheckboxCell({
+  isTicked,
+  onTick,
+  label,
+  isInTabOrder = true,
+}: RowCheckboxCellProps) {
   return (
     <td className={CHECK_CELL_CLASS}>
-      <input
-        type="checkbox"
-        checked={isTicked}
-        // React's change event for a checkbox is its click, which knows about shift.
-        onChange={(event) =>
-          onTick(event.target.checked, (event.nativeEvent as MouseEvent).shiftKey)
-        }
-        aria-label={label}
-        className="mt-0.5 accent-accent-ink"
-      />
+      <label className={CHECK_LABEL_CLASS}>
+        <input
+          type="checkbox"
+          checked={isTicked}
+          // React's change event for a checkbox is its click, which knows about shift (a click
+          // on the label reaches the box as a click carrying the same modifier keys).
+          onChange={(event) =>
+            onTick(event.target.checked, (event.nativeEvent as MouseEvent).shiftKey)
+          }
+          aria-label={label}
+          tabIndex={isInTabOrder ? undefined : -1}
+          className="mt-0.5 accent-accent-ink pointer-coarse:mt-0"
+        />
+      </label>
     </td>
   );
 }

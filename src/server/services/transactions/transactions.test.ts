@@ -73,10 +73,30 @@ describe('list Transactions', () => {
     expect(beyond).toMatchObject({ total: 5, transactions: [] });
   });
 
+  it('totals every matching Transaction per currency, on every page, money in less money out', async () => {
+    const chf = await account();
+    const eur = await account('EUR');
+    await seed(chf, [
+      { bookingDate: '2025-10-01', amountMinor: -6490 },
+      { bookingDate: '2025-10-02', amountMinor: 650000 },
+      { bookingDate: '2025-10-03', amountMinor: -215000 },
+    ]);
+    await seed(eur, [{ bookingDate: '2025-10-04', amountMinor: -2280 }]);
+
+    const page = await listTransactions(t.ctx, { pageSize: 1 });
+    const outOnly = await listTransactions(t.ctx, { direction: 'out', accountId: chf.id });
+
+    expect(page.totals).toEqual([
+      { currency: 'CHF', amountMinor: 428510 },
+      { currency: 'EUR', amountMinor: -2280 },
+    ]);
+    expect(outOnly.totals).toEqual([{ currency: 'CHF', amountMinor: -221490 }]);
+  });
+
   it('uses 50 per page by default', async () => {
     const page = await listTransactions(t.ctx);
 
-    expect(page).toMatchObject({ total: 0, page: 1, pageSize: 50, pageCount: 0 });
+    expect(page).toMatchObject({ total: 0, page: 1, pageSize: 50, pageCount: 0, totals: [] });
   });
 
   it('rejects a page below 1 and a page size over 200', async () => {
@@ -165,6 +185,50 @@ describe('filter Transactions', () => {
     ]);
     expect(await descriptions({ amountMin: 0 })).toEqual(['salary']);
     expect(await descriptions({ amountMax: -215000 })).toEqual(['rent']);
+  });
+
+  it('by direction: money in or money out', async () => {
+    const a = await account();
+    await seed(a, [
+      { bookingDate: '2025-10-01', amountMinor: -6490, rawDescription: 'groceries' },
+      { bookingDate: '2025-10-02', amountMinor: 650000, rawDescription: 'salary' },
+      { bookingDate: '2025-10-03', amountMinor: 0, rawDescription: 'nothing' },
+    ]);
+
+    expect(await descriptions({ direction: 'out' })).toEqual(['groceries']);
+    expect(await descriptions({ direction: 'in' })).toEqual(['salary']);
+    await expect(listTransactions(t.ctx, { direction: 'up' as 'in' })).rejects.toThrow(
+      'Direction must be in or out',
+    );
+  });
+
+  it('by size: the amount without its sign, both ends inclusive, in either direction', async () => {
+    const a = await account();
+    await seed(a, [
+      { bookingDate: '2025-10-01', amountMinor: -6490, rawDescription: 'groceries' },
+      { bookingDate: '2025-10-02', amountMinor: -215000, rawDescription: 'rent' },
+      { bookingDate: '2025-10-03', amountMinor: 5000, rawDescription: 'refund' },
+      { bookingDate: '2025-10-04', amountMinor: -5000, rawDescription: 'cinema' },
+    ]);
+
+    expect(await descriptions({ sizeMin: 5000, sizeMax: 10000 })).toEqual([
+      'cinema',
+      'refund',
+      'groceries',
+    ]);
+    expect(await descriptions({ sizeMin: 5000, sizeMax: 5000, direction: 'out' })).toEqual([
+      'cinema',
+    ]);
+    expect(await descriptions({ sizeMin: 100000 })).toEqual(['rent']);
+  });
+
+  it('rejects a negative size, or a size range whose minimum is above its maximum', async () => {
+    await expect(listTransactions(t.ctx, { sizeMin: -100 })).rejects.toThrow(
+      'Amounts must be 0 or more',
+    );
+    await expect(listTransactions(t.ctx, { sizeMin: 200, sizeMax: 100 })).rejects.toThrow(
+      'The first amount must not be above the second',
+    );
   });
 
   it('rejects an amount range whose minimum is above its maximum', async () => {

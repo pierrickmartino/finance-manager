@@ -23,6 +23,7 @@ const PATHS = {
   import: 'M12 3v12M7 10l5 5 5-5M4 21h16',
   collapse: 'M15 6l-6 6 6 6',
   expand: 'M9 6l6 6-6 6',
+  chevronDown: 'M6 9l6 6 6-6',
 } as const;
 
 export type IconName = keyof typeof PATHS;

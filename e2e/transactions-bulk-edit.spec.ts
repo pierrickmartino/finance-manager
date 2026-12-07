@@ -93,7 +93,7 @@ test('selects Transactions on the list and bulk edits them from the dock', async
   const categories = bar.getByRole('dialog', { name: 'Set Category' });
   await categories.getByLabel('Find a Category').fill(groceriesName);
   await categories.getByRole('button', { name: groceriesName }).click();
-  await expect(page.getByRole('status')).toHaveText(
+  await expect(bar.getByRole('status')).toHaveText(
     `Set ${groceriesName}: 3 Transactions changed · 1 split or Transfer left out.`,
   );
   for (const n of [52, 51, 49]) await expect(row(n)).toContainText(groceriesName);
@@ -111,7 +111,7 @@ test('selects Transactions on the list and bulk edits them from the dock', async
   await bar.getByRole('button', { name: 'Tags' }).click();
   await tagPicker.getByLabel('Find or create a Tag').fill(`Vacation ${suffix}`);
   await tagPicker.getByRole('button', { name: `Add new Tag #Vacation ${suffix}` }).click();
-  await expect(page.getByRole('status')).toHaveText(
+  await expect(bar.getByRole('status')).toHaveText(
     `Added Vacation ${suffix}: 2 Transactions changed.`,
   );
   await expect(row(51)).toContainText(`#Trip ${suffix}`);
@@ -129,7 +129,7 @@ test('selects Transactions on the list and bulk edits them from the dock', async
   await tagPicker
     .getByRole('button', { name: `Remove #Trip ${suffix} from the 1 that have it` })
     .click();
-  await expect(page.getByRole('status')).toHaveText(
+  await expect(bar.getByRole('status')).toHaveText(
     `Removed Trip ${suffix}: 1 Transaction changed.`,
   );
   await expect(row(51)).not.toContainText(`#Trip ${suffix}`);
@@ -140,7 +140,7 @@ test('selects Transactions on the list and bulk edits them from the dock', async
   await bar.getByRole('button', { name: 'Tags' }).click();
   await tagPicker.getByLabel('Find or create a Tag').fill(`Vacation ${suffix}`);
   await tagBox(`Vacation ${suffix}`).click();
-  await expect(page.getByRole('status')).toHaveText(
+  await expect(bar.getByRole('status')).toHaveText(
     `Removed Vacation ${suffix}: 1 Transaction changed.`,
   );
   await expect(row(52)).not.toContainText(`#Vacation ${suffix}`);
@@ -155,7 +155,7 @@ test('selects Transactions on the list and bulk edits them from the dock', async
   await expect(payee).toBeFocused();
   await page.keyboard.type(`Corner shop ${suffix}`);
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('status')).toHaveText(
+  await expect(bar.getByRole('status')).toHaveText(
     `Set Corner shop ${suffix}: 1 Transaction changed.`,
   );
   // The row now goes by its Payee
@@ -262,7 +262,7 @@ test('selects every Transaction the filter matches, across pages, and bulk edits
   await categories.getByLabel('Find a Category').fill(groceriesName);
   await categories.getByRole('button', { name: groceriesName }).click();
   await confirm.getByRole('button', { name: `Apply to ${SEEDED} Transactions` }).click();
-  await expect(page.getByRole('status')).toHaveText(
+  await expect(bar.getByRole('status')).toHaveText(
     `Set ${groceriesName}: ${SEEDED - 1} Transactions changed · 1 split or Transfer left out.`,
   );
   await expect(header).not.toBeChecked();
