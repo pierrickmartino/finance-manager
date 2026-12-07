@@ -124,6 +124,13 @@ test('picking a Period reads it by year, averaging each row over the complete ye
   // 1'200.00 over the four complete years: 300.00 a year; today's 800.00 is left out.
   const average = flat.getByRole('link', { name: /average per complete year: / });
   await expect(average).toHaveAccessibleName(/300\.00/);
+  // Each complete year is shaded against that average and says so; the running one is not compared.
+  await expect(
+    flat.getByRole('link', { name: new RegExp(`, ${Number(YEAR) - 2}: `) }),
+  ).toHaveAccessibleName(/1'200\.00, far above usual$/);
+  await expect(
+    flat.getByRole('link', { name: new RegExp(`, ${YEAR} to date: `) }),
+  ).toHaveAccessibleName(/800\.00$/);
   // The salary falls only in the running year: nothing to average.
   await expect(heatmapRow(page, NAME, `Pay ${suffix} › Salary`).getByText('—')).toBeVisible();
 

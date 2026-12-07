@@ -48,6 +48,54 @@ export const UNCLASSIFIED_LEVELS: readonly { mix: number; text: HeatText }[] = [
   { mix: 100, text: 'paper' },
 ];
 
+/** The token the below-usual shades are mixed from: a clay, neither a state nor the accent. */
+export const BELOW_HUE = 'ramp-below' as const;
+
+/** A shade of a scale: the token mixed into the card's `surface`, how much, and its number's text. */
+export interface HeatShade {
+  hue: typeof HEAT_HUE | typeof BELOW_HUE | 'rule';
+  mix: number;
+  text: HeatText;
+  /** What it says of a cell, in words for assistive technology. */
+  meaning: string;
+}
+
+/**
+ * The Categories' shades against their own average (GLOSSARY: Interval, averages use complete
+ * ones only), far below to far above: the clay below, a neutral `rule` for the usual (not the
+ * subtotal band's `sunken`), the ramp's teal above, each side brighter the further it strays. Three steps a side at the same mixes, so
+ * neither side outshouts the other; `ink` on every one (≥ 4.7:1). The two hues stay apart under
+ * every simulated colour-vision deficiency. Checked by src/lib/color/design-tokens.test.ts.
+ */
+export const DEVIATION_LEVELS: readonly HeatShade[] = [
+  { hue: BELOW_HUE, mix: 72, text: 'ink', meaning: 'far below usual' },
+  { hue: BELOW_HUE, mix: 44, text: 'ink', meaning: 'below usual' },
+  { hue: BELOW_HUE, mix: 20, text: 'ink', meaning: 'a little below usual' },
+  { hue: 'rule', mix: 100, text: 'ink', meaning: 'usual' },
+  { hue: HEAT_HUE, mix: 20, text: 'ink', meaning: 'a little above usual' },
+  { hue: HEAT_HUE, mix: 44, text: 'ink', meaning: 'above usual' },
+  { hue: HEAT_HUE, mix: 72, text: 'ink', meaning: 'far above usual' },
+];
+
+/** The usual step of DEVIATION_LEVELS. */
+const USUAL_LEVEL = (DEVIATION_LEVELS.length - 1) / 2;
+
+/** How far from its average, in percent of it, a cell takes each further step: 10%, 30%, 60%. */
+const DEVIATION_STEPS = [10, 30, 60] as const;
+
+/**
+ * A cell's step on DEVIATION_LEVELS against its row's average (never zero): above when it goes
+ * further the average's way (more spent in a row of spending), below when less, a refund in a row
+ * of spending the furthest below. In whole minor units, so a step's edge is exact.
+ */
+export function deviationLevel(value: number, average: number): number {
+  const usual = Math.abs(average);
+  const along = value * Math.sign(average);
+  const distance = Math.abs(along - usual) * 100;
+  const steps = DEVIATION_STEPS.filter((percent) => distance >= percent * usual).length;
+  return USUAL_LEVEL + (along < usual ? -steps : steps);
+}
+
 export interface HeatmapColumn {
   /** The column's axis key: its Interval (`2026-10`, `2026-Q4`, `2026`). */
   key: string | null;
@@ -63,8 +111,11 @@ export interface HeatmapColumn {
 export interface HeatmapCell {
   value: number;
   href: string;
-  /** Index into HEAT_LEVELS. */
-  level: number;
+  /**
+   * Index into the scale its table is shaded on (HEAT_LEVELS, or DEVIATION_LEVELS for a tree's
+   * Categories); null where it is not compared: a partial column, or a row with no average.
+   */
+  level: number | null;
 }
 
 export interface HeatmapRow {
@@ -275,6 +326,11 @@ export interface TreeHeatmap {
    * complete, for an average uses complete Intervals only.
    */
   hasAverage: boolean;
+  /**
+   * How the Categories are shaded: against their own average (DEVIATION_LEVELS) when there is
+   * one, else by size within their type (HEAT_LEVELS). Unclassified is always shaded by size.
+   */
+  shading: 'deviation' | 'size';
   /** The source links an Average, but no column is complete: the key says why there is none. */
   hasNoCompleteInterval: boolean;
   isSigned: boolean;
@@ -309,6 +365,29 @@ function averagedRow(data: ChartSource, r: number, largest: number): AveragedHea
   };
 }
 
+/**
+ * A Category row shaded against its own average: each cell of a complete column on
+ * DEVIATION_LEVELS, the partial columns' cells (and every cell of a row with no average) left
+ * uncompared.
+ */
+function againstAverage(data: ChartSource, row: AveragedHeatmapRow): AveragedHeatmapRow {
+  const { average } = row;
+  return {
+    ...row,
+    cells: row.cells.map((cell, c) =>
+      cell === null
+        ? null
+        : {
+            ...cell,
+            level:
+              average === null || average === 0 || data.columns[c]!.isPartial
+                ? null
+                : deviationLevel(cell.value, average),
+          },
+    ),
+  };
+}
+
 /** The sum of some rows' Totals; null when none has one. */
 function totalOf(data: ChartSource, rows: readonly number[]): number | null {
   const totals = rows
@@ -336,12 +415,18 @@ function unclassifiedOf(
 
 /**
  * A heatmap whose rows form a tree (Categories per interval): the tree's order, not the largest
- * first, each child shaded against the largest child cell of its own section, so Expense is not
- * washed out by Income and no subtotal outweighs the Categories it adds up. What is still
- * Unclassified follows, set apart and shaded against its own largest cell.
+ * first. Each Category is shaded against its own average, so a month out of the ordinary stands
+ * out in a small Category as in a large one; with no average to compare with, against the largest
+ * Category cell of its own section, so Expense is not washed out by Income. No subtotal is
+ * shaded. What is still Unclassified follows, set apart and shaded against its own largest cell.
  */
 export function toTreeHeatmap(source: ChartSource, tree: RowTree): TreeHeatmap {
   const { data, dropped } = withoutEmptyRunning(source);
+  const isAveraged = data.rowAverageHrefs !== undefined;
+  const hasComplete = completeColumns(data).length > 0;
+  const shading = isAveraged && hasComplete ? 'deviation' : 'size';
+  const category = (row: AveragedHeatmapRow) =>
+    shading === 'deviation' ? againstAverage(data, row) : row;
   const sections = tree.sections.map((section) => {
     const children = section.groups.flatMap((group) => group.children.map((child) => child.row));
     const largest = largestCell(data, children);
@@ -353,7 +438,7 @@ export function toTreeHeatmap(source: ChartSource, tree: RowTree): TreeHeatmap {
       groups: section.groups.map((group) => ({
         subtotal: averagedRow(data, group.row, largest),
         children: group.children.map((child) => ({
-          ...averagedRow(data, child.row, largest),
+          ...category(averagedRow(data, child.row, largest)),
           name: child.label,
         })),
       })),
@@ -363,8 +448,6 @@ export function toTreeHeatmap(source: ChartSource, tree: RowTree): TreeHeatmap {
   // the "Dec ’26" the key names.
   const labelled = columns(source.columns);
   const heads = labelled.slice(0, data.columns.length);
-  const isAveraged = data.rowAverageHrefs !== undefined;
-  const hasComplete = completeColumns(data).length > 0;
   return {
     columns: heads,
     interval: intervalUnit(heads),
@@ -372,6 +455,7 @@ export function toTreeHeatmap(source: ChartSource, tree: RowTree): TreeHeatmap {
     sections,
     unclassified: unclassifiedOf(data, tree.unclassified),
     hasTotal: data.columns.length > 1,
+    shading,
     hasAverage: isAveraged && hasComplete,
     hasNoCompleteInterval: isAveraged && !hasComplete,
     isSigned: isSignedSource(data),

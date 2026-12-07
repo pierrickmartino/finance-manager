@@ -8,13 +8,16 @@ import { useScrollEdges, useScrollFade } from '@/components/scroll-fade';
 import { useRovingLinks } from '@/components/use-roving-links';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import {
+  BELOW_HUE,
   compactValue,
+  DEVIATION_LEVELS,
   HEAT_HUE,
   HEAT_LEVELS,
   partialKey,
   UNCLASSIFIED_HUE,
   UNCLASSIFIED_LEVELS,
   type Heatmap,
+  type HeatShade,
   type HeatText,
   type AveragedHeatmapRow,
   type HeatmapCell,
@@ -60,20 +63,43 @@ function useText(isSigned: boolean): Text {
   };
 }
 
-/** A scale of shades: the token they are mixed from into `surface`, and its steps. */
-interface HeatScaleSpec {
-  hue: typeof HEAT_HUE | typeof UNCLASSIFIED_HUE;
-  levels: readonly { mix: number; text: HeatText }[];
+/** A step of a scale: the token mixed into `surface`, how much, its number's text and meaning. */
+interface ScaleShade {
+  hue: HeatShade['hue'] | typeof UNCLASSIFIED_HUE;
+  mix: number;
+  text: HeatText;
+  /** What the shade says of a cell, added to its name; none where size alone is shown. */
+  meaning?: string;
 }
 
-/** The Categories' scale, of the ramp. */
-const CATEGORY_SCALE: HeatScaleSpec = { hue: HEAT_HUE, levels: HEAT_LEVELS };
+/** A scale of shades, quietest first, as a cell's level indexes them. */
+type HeatScaleSpec = readonly ScaleShade[];
+
+/** The Categories' scale by size, of the ramp. */
+const CATEGORY_SCALE: HeatScaleSpec = HEAT_LEVELS.map((level) => ({ ...level, hue: HEAT_HUE }));
+
+/** The Categories' scale against their own average: clay below, teal above. */
+const DEVIATION_SCALE: HeatScaleSpec = DEVIATION_LEVELS;
 
 /** Unclassified's scale, of `warning`: attention, never a Category's ramp. */
-const UNCLASSIFIED_SCALE: HeatScaleSpec = { hue: UNCLASSIFIED_HUE, levels: UNCLASSIFIED_LEVELS };
+const UNCLASSIFIED_SCALE: HeatScaleSpec = UNCLASSIFIED_LEVELS.map((level) => ({
+  ...level,
+  hue: UNCLASSIFIED_HUE,
+}));
 
-const shade = (scale: HeatScaleSpec, mix: number) =>
-  `color-mix(in srgb, var(--color-${scale.hue}) ${mix}%, var(--color-surface))`;
+/**
+ * Each hue a scale mixes from, its variable written out: Tailwind only emits a theme variable a
+ * source file names, and a name built at run time is never seen.
+ */
+const HUE_VARIABLE: Record<ScaleShade['hue'], string> = {
+  [HEAT_HUE]: 'var(--color-ramp-3)',
+  [BELOW_HUE]: 'var(--color-ramp-below)',
+  rule: 'var(--color-rule)',
+  [UNCLASSIFIED_HUE]: 'var(--color-warning)',
+};
+
+const shade = ({ hue, mix }: ScaleShade) =>
+  `color-mix(in srgb, ${HUE_VARIABLE[hue]} ${mix}%, var(--color-surface))`;
 
 /** A level's number: light on the quiet shades, dark on the brightest (HEAT_LEVELS). */
 const TEXT_CLASS: Record<HeatText, string> = { ink: 'text-ink', paper: 'text-paper' };
@@ -194,18 +220,24 @@ interface CellProps {
   scale: HeatScaleSpec;
 }
 
-/** One shaded cell, a link to its Transactions; an empty, quiet one where nothing falls. */
+/**
+ * One shaded cell, a link to its Transactions, what its shade says added to its name; outlined,
+ * unshaded, where it is not compared; an empty, quiet one where nothing falls.
+ */
 function HeatCell({ cell, column, label, text, scale }: CellProps) {
   if (!cell) return <td className="rounded-md bg-sunken/60" />;
-  const level = scale.levels[cell.level]!;
+  const level = cell.level === null ? null : scale[cell.level]!;
+  const said = [text.full(cell.value), level?.meaning].filter(Boolean).join(', ');
   return (
     <td className="p-0">
       <Link
         href={cell.href}
-        aria-label={`${label}, ${column.fullLabel}: ${text.full(cell.value)}`}
-        title={text.full(cell.value)}
-        className={`block min-w-12 rounded-md px-1 py-2 text-center tabular-nums hover:ring-2 hover:ring-accent ${TEXT_CLASS[level.text]}`}
-        style={{ backgroundColor: shade(scale, level.mix) }}
+        aria-label={`${label}, ${column.fullLabel}: ${said}`}
+        title={said}
+        className={`block min-w-12 rounded-md px-1 py-2 text-center tabular-nums hover:ring-2 hover:ring-accent ${
+          level ? TEXT_CLASS[level.text] : `text-ink-soft ${UNCOMPARED_CLASS}`
+        }`}
+        style={level ? { backgroundColor: shade(level) } : undefined}
       >
         {text.compact(cell.value)}
       </Link>
@@ -276,16 +308,33 @@ function RowAverage({
 function HeatScale({ scale = CATEGORY_SCALE }: { scale?: HeatScaleSpec }) {
   return (
     <span className="flex gap-0.5" aria-hidden>
-      {scale.levels.map((level) => (
+      {scale.map((level) => (
         <span
-          key={level.mix}
+          key={`${level.hue}-${level.mix}`}
           className="h-2 w-3 rounded-sm"
-          style={{ backgroundColor: shade(scale, level.mix) }}
+          style={{ backgroundColor: shade(level) }}
         />
       ))}
     </span>
   );
 }
+
+/** One entry of the key, its swatch and words wrapping as one. */
+const KEY_ITEM_CLASS = 'inline-flex items-center gap-x-2 whitespace-nowrap';
+
+/** A cell left uncompared with its row's average: unshaded, outlined, so it reads as set aside. */
+const UNCOMPARED_CLASS = 'ring-1 ring-rule-strong ring-inset';
+
+/** Whether any Category cell is drawn uncompared, so the key says what the outline means. */
+const hasUncompared = (map: TreeHeatmap) =>
+  map.shading === 'deviation' &&
+  map.sections.some((section) =>
+    section.groups.some((group) =>
+      group.children.some((child) =>
+        child.cells.some((cell) => cell !== null && cell.level === null),
+      ),
+    ),
+  );
 
 /** The key's line for the starred columns, after a separator; nothing when none is partial. */
 const partialNote = (columns: HeatmapColumn[]) => {
@@ -424,6 +473,7 @@ export function TreeHeatmapGrid({ map, label, isSticky }: TreeHeatmapGridProps) 
                 per={map.interval}
                 isSticky={isSticky}
                 text={text}
+                scale={map.shading === 'deviation' ? DEVIATION_SCALE : CATEGORY_SCALE}
               />
             ))}
           </tbody>
@@ -447,10 +497,30 @@ export function TreeHeatmapGrid({ map, label, isSticky }: TreeHeatmapGridProps) 
       >
         <span className="h-2 w-5 rounded-sm bg-sunken ring-1 ring-rule" aria-hidden />
         Group subtotal
-        <span className="ml-2">
-          <HeatScale />
-        </span>
-        Category: brighter is larger within its type
+        {map.shading === 'deviation' ? (
+          <>
+            <span className="ml-2">Category against its own average:</span>
+            {/* Kept whole, so the scale never wraps away from the words at its ends. */}
+            <span className={KEY_ITEM_CLASS}>
+              below
+              <HeatScale scale={DEVIATION_SCALE} />
+              above
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="ml-2">
+              <HeatScale />
+            </span>
+            Category: brighter is larger within its type
+          </>
+        )}
+        {hasUncompared(map) && (
+          <span className={`ml-2 ${KEY_ITEM_CLASS}`}>
+            <span className={`h-2 w-3 rounded-sm ${UNCOMPARED_CLASS}`} aria-hidden />
+            not compared (partial {map.interval}, or no average)
+          </span>
+        )}
         {map.unclassified && (
           <>
             <span className="ml-2">
@@ -469,13 +539,15 @@ export function TreeHeatmapGrid({ map, label, isSticky }: TreeHeatmapGridProps) 
 
 interface GroupRowsProps extends RowColumnsProps {
   group: TreeHeatmapGroup;
+  /** The scale its Categories are shaded on. */
+  scale: HeatScaleSpec;
 }
 
 /**
  * A group's subtotal as a sunken band of plain bold figures, so it never outweighs what it adds
  * up, then its Categories on a tree line, each named in full for assistive technology.
  */
-function GroupRows({ group, ...rest }: GroupRowsProps) {
+function GroupRows({ group, scale, ...rest }: GroupRowsProps) {
   const { columns, hasTotal, hasAverage, per, isSticky, text } = rest;
   const { subtotal, children } = group;
   const first = firstColumnClass(isSticky);
@@ -534,7 +606,7 @@ function GroupRows({ group, ...rest }: GroupRowsProps) {
           row={child}
           parent={subtotal.label}
           isLast={i === children.length - 1}
-          scale={CATEGORY_SCALE}
+          scale={scale}
           {...rest}
         />
       ))}

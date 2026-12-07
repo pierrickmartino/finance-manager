@@ -3,6 +3,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CHART_PALETTE } from '@/components/chart-palette';
 import {
+  BELOW_HUE,
+  DEVIATION_LEVELS,
   HEAT_HUE,
   HEAT_LEVELS,
   UNCLASSIFIED_HUE,
@@ -149,6 +151,48 @@ describe('the heatmap', () => {
   });
 });
 
+describe("the heatmap's shades against a Category's average", () => {
+  const shadeOf = (level: (typeof DEVIATION_LEVELS)[number]) =>
+    mixSrgb(token(level.hue), token('surface'), level.mix / 100);
+
+  DEVIATION_LEVELS.forEach((level) => {
+    it(`the number passes AA on "${level.meaning}" (${level.mix}% of ${level.hue})`, () => {
+      const ratio = contrastRatio(token(level.text), shadeOf(level));
+      expect(ratio, `${level.text} on ${level.hue}: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(
+        AA_TEXT,
+      );
+    });
+  });
+
+  it('brightens each side the further a cell strays from the usual', () => {
+    const luminances = DEVIATION_LEVELS.map((level) => relativeLuminance(shadeOf(level)));
+    const usual = (DEVIATION_LEVELS.length - 1) / 2;
+    const below = luminances.slice(0, usual + 1).reverse();
+    const above = luminances.slice(usual);
+    for (const side of [below, above]) expect(side).toEqual([...side].sort((a, b) => a - b));
+  });
+
+  it('keeps the clay clearly apart from the accent, the states and the ramp', () => {
+    const others = ['accent', 'accent-ink', 'positive', 'negative', 'warning', 'info'];
+    for (const other of [...others, 'ramp-1', 'ramp-2', 'ramp-3', 'ramp-4', 'ramp-5']) {
+      const distance = deltaE(token(BELOW_HUE), token(other));
+      expect(distance, `${other}: ΔE ${distance.toFixed(1)}`).toBeGreaterThanOrEqual(
+        DISTINCT_ROLES,
+      );
+    }
+  });
+
+  for (const deficiency of ['protan', 'deutan', 'tritan'] satisfies Deficiency[]) {
+    it(`keeps below and above apart under simulated ${deficiency} vision`, () => {
+      const distance = deltaE(
+        simulate(token(BELOW_HUE), deficiency),
+        simulate(token(HEAT_HUE), deficiency),
+      );
+      expect(distance, `ΔE ${distance.toFixed(1)}`).toBeGreaterThanOrEqual(DIVERGING_CVD);
+    });
+  }
+});
+
 describe("the heatmap's Unclassified rows", () => {
   const shadeOf = (mix: number) => mixSrgb(token(UNCLASSIFIED_HUE), token('surface'), mix / 100);
 
@@ -202,6 +246,9 @@ function resolveVar(color: string): string {
  * series) could pass for each other.
  */
 const DISTINCT_ROLES = 15;
+
+/** The bar for a diverging scale's two hues after a Machado 2009 simulation: above or below. */
+const DIVERGING_CVD = 15;
 
 describe('the ramp is clearly not the accent', () => {
   for (const step of ['ramp-1', 'ramp-2', 'ramp-3', 'ramp-4', 'ramp-5']) {

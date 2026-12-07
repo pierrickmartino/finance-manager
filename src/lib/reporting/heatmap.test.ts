@@ -3,6 +3,8 @@ import type { ReportHeader } from '@/server/services/reporting';
 import type { ChartSource, RowTree } from './chart-data';
 import {
   compactValue,
+  DEVIATION_LEVELS,
+  deviationLevel,
   HEAT_LEVELS,
   heatLevel,
   partialKey,
@@ -41,6 +43,9 @@ function source(
     drill: null,
   };
 }
+
+/** The usual step of DEVIATION_LEVELS: neither above nor below a row's average. */
+const USUAL = 3;
 
 const months = [header('Sep 2026'), header('Oct 2026'), header('Nov 2026', true)];
 
@@ -402,6 +407,99 @@ const unclassifiedTree: RowTree = {
     { row: 8, label: 'Money out' },
   ],
 };
+
+describe('deviationLevel', () => {
+  it('is the usual step within a tenth of the average, whatever the sign', () => {
+    expect(DEVIATION_LEVELS[USUAL]!.meaning).toBe('usual');
+    expect(deviationLevel(-100_00, -100_00)).toBe(USUAL);
+    expect(deviationLevel(-109_00, -100_00)).toBe(USUAL);
+    expect(deviationLevel(-90_01, -100_00)).toBe(USUAL);
+    expect(deviationLevel(8500_00, 8000_00)).toBe(USUAL);
+  });
+
+  it('steps up past a tenth, three tenths and six tenths above it', () => {
+    expect(deviationLevel(-90_00, -100_00)).toBe(USUAL - 1);
+    expect(deviationLevel(-110_00, -100_00)).toBe(USUAL + 1);
+    expect(deviationLevel(-130_00, -100_00)).toBe(USUAL + 2);
+    expect(deviationLevel(-160_00, -100_00)).toBe(USUAL + 3);
+    expect(deviationLevel(-500_00, -100_00)).toBe(USUAL + 3);
+    expect(deviationLevel(8800_00, 8000_00)).toBe(USUAL + 1);
+  });
+
+  it('steps down the same way, a refund against a row of spending the furthest below', () => {
+    expect(deviationLevel(-70_00, -100_00)).toBe(USUAL - 2);
+    expect(deviationLevel(-40_00, -100_00)).toBe(USUAL - 3);
+    expect(deviationLevel(20_00, -100_00)).toBe(0);
+    expect(deviationLevel(-1_00, 8000_00)).toBe(0);
+  });
+
+  it('runs from far below to far above, said in words for assistive technology', () => {
+    expect(DEVIATION_LEVELS.map((level) => level.meaning)).toEqual([
+      'far below usual',
+      'below usual',
+      'a little below usual',
+      'usual',
+      'a little above usual',
+      'above usual',
+      'far above usual',
+    ]);
+  });
+});
+
+describe('toTreeHeatmap with Averages', () => {
+  it('shades each Category against its own average, leaving partial columns uncompared', () => {
+    const map = toTreeHeatmap(averaged(grouped), tree);
+    const levels = (section: number, group: number, child: number) =>
+      map.sections[section]!.groups[group]!.children[child]!.cells.map((cell) =>
+        cell === null ? 'empty' : cell.level,
+      );
+
+    expect(map.shading).toBe('deviation');
+    // Salary, Side gigs and Rent book the same each complete month: usual. Nov is to date.
+    expect(levels(0, 0, 0)).toEqual([USUAL, USUAL, null]);
+    expect(levels(0, 0, 1)).toEqual([USUAL, USUAL, null]);
+    expect(levels(1, 0, 0)).toEqual([USUAL, USUAL, null]);
+    // Groceries averages -300.00: -600.00 in Sep is twice that, far above.
+    expect(levels(1, 1, 0)).toEqual([USUAL + 3, 'empty', null]);
+  });
+
+  it('leaves a row uncompared when it has no average, its money only in partial columns', () => {
+    const late = toTreeHeatmap(
+      averaged(
+        source(['Food', 'Food › Groceries'], months, [
+          [null, null, -5_00],
+          [null, null, -5_00],
+        ]),
+      ),
+      {
+        sections: [
+          { label: 'Expense', groups: [{ row: 0, children: [{ row: 1, label: 'Groceries' }] }] },
+        ],
+      },
+    );
+
+    expect(late.sections[0]!.groups[0]!.children[0]!.cells[2]!.level).toBeNull();
+  });
+
+  it('keeps shading by size when there is no average to compare with', () => {
+    expect(toTreeHeatmap(grouped, tree).shading).toBe('size');
+    const partial = averaged(
+      source(['Food', 'Food › Groceries'], [header('Nov 2026', true)], [[-1], [-1]]),
+    );
+    const none = toTreeHeatmap(partial, {
+      sections: [
+        { label: 'Expense', groups: [{ row: 0, children: [{ row: 1, label: 'Groceries' }] }] },
+      ],
+    });
+    expect(none.shading).toBe('size');
+    expect(none.sections[0]!.groups[0]!.children[0]!.cells[0]!.level).toBe(heatLevel(1));
+  });
+
+  it('keeps shading Unclassified by size, on its own scale', () => {
+    const map = toTreeHeatmap(averaged(withUnclassified), unclassifiedTree);
+    expect(map.unclassified!.rows[0]!.cells[1]!.level).toBe(5);
+  });
+});
 
 describe('toTreeHeatmap with Unclassified', () => {
   it('sets Unclassified apart after the sections, money in then money out, each named in full', () => {

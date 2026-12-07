@@ -47,6 +47,10 @@
   --color-ramp-3: oklch(0.635 0.06 212);
   --color-ramp-4: oklch(0.53 0.055 220);
   --color-ramp-5: oklch(0.43 0.05 228);
+  /* The ramp's other side: a clay as quiet as the teal, for the heatmap's Categories below their
+     own average (the teal is above). Neither a state nor the accent (ΔE ≥ 15 from each), and
+     apart from the teal under every simulated colour-vision deficiency. */
+  --color-ramp-below: oklch(0.64 0.05 50);
   --color-on-ramp: #ffffff; /* the bar's text and translucent fills; text on the dark ramp shades */
   --color-on-ink: var(--color-paper); /* text on an ink fill: selected list items */
 
