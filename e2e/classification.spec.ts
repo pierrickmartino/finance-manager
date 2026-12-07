@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { addCategory, addCategoryGroup } from './support/categories';
-import { openMoreFilters, openTransaction } from './support/transactions';
+import { chooseCategory, openMoreFilters, openTransaction } from './support/transactions';
 import { openAccountManage, openNewAccountForm } from './support/accounts';
 
 const UBS_OCTOBER = path.join(
@@ -65,7 +65,7 @@ test('categorises a Transaction from its detail view, locking and unlocking the 
   await expect(status).toContainText('Unclassified');
   const form = page.getByRole('form', { name: 'Classification' });
   await form.getByLabel('Payee').fill(payeeName);
-  await form.getByLabel('Category').selectOption({ label: categoryName });
+  await chooseCategory(form, categoryName);
   await form.getByLabel('Tags').fill(tagName);
   await form.getByRole('button', { name: 'Save classification' }).click();
   const locked = page.getByRole('list', { name: 'Locked fields' });
@@ -81,7 +81,7 @@ test('categorises a Transaction from its detail view, locking and unlocking the 
   // Hand the Category back to the Rules: it keeps its value
   await page.getByRole('button', { name: 'Unlock Category' }).click();
   await expect(locked.getByRole('listitem')).toHaveText([/Payee/, /Tags/]);
-  await expect(form.getByLabel('Category')).toHaveValue(/.+/);
+  await expect(form.getByLabel(/^Category/)).toHaveText(categoryName);
 
   // The list shows it, and filters on it
   await page.goto('/transactions');

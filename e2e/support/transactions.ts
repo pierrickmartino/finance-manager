@@ -122,3 +122,15 @@ export async function listShown(rows: Locator): Promise<void> {
   await expect(rows.page()).toHaveURL(/\/transactions\?/);
   await expect(rows).toHaveCount(14);
 }
+
+/**
+ * Picks a Category in a Classification form: its field opens the searchable picker, where the
+ * Category's own button sets it.
+ */
+export async function chooseCategory(form: Locator, categoryName: string): Promise<void> {
+  await form.getByLabel(/^Category/).click();
+  await form
+    .getByRole('dialog', { name: 'Choose a Category' })
+    .getByRole('button', { name: categoryName, exact: true })
+    .click();
+}

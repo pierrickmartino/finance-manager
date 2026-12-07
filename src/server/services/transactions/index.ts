@@ -24,6 +24,7 @@ export {
   type SplitLine,
 } from './classification';
 export { removeSplit, splitTransaction, type SplitLineInput } from './split';
+export { suggestClassification, type ClassificationSuggestion } from './suggest';
 export {
   locateInLedger,
   locateTransaction,

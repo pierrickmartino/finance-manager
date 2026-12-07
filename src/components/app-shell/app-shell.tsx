@@ -90,6 +90,15 @@ export function AppShell({ showNavigation, attentionItems, children }: AppShellP
 
   return (
     <div className="relative min-h-screen lg:flex">
+      {/* First in the tab order: past the navigation to the page, for keyboard and screen readers. */}
+      {showNavigation && (
+        <a
+          href="#main"
+          className="sr-only rounded-md bg-ink px-3 py-2 text-sm font-medium text-paper focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50"
+        >
+          Skip to content
+        </a>
+      )}
       {showNavigation && (
         <aside
           aria-label="Sidebar"
@@ -104,7 +113,9 @@ export function AppShell({ showNavigation, attentionItems, children }: AppShellP
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         {showNavigation && <PhoneBar onOpenMenu={() => setIsMenuOpen(true)} bell={barBell} />}
-        <main className={main}>{children}</main>
+        <main id="main" tabIndex={-1} className={`${main} outline-none`}>
+          {children}
+        </main>
       </div>
 
       {showNavigation && isMenuOpen && <MobileDrawer onClose={() => setIsMenuOpen(false)} />}

@@ -1,7 +1,7 @@
 'use client';
 
 import Link, { useLinkStatus } from 'next/link';
-import type { ReactElement, ReactNode } from 'react';
+import { useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import type { BulkEditLists } from '@/components/bulk-edit/bulk-action-bar';
 import { BulkActionDock } from '@/components/bulk-edit/bulk-action-dock';
 import {
@@ -11,7 +11,9 @@ import {
   useRowSelection,
 } from '@/components/bulk-edit/row-selection';
 import { useFormatter } from '@/components/formatter-provider';
-import { CARD_CLASS } from '@/components/surface';
+import { CARD_CLASS, KEY_HINT_CLASS } from '@/components/surface';
+import { keyPressOf } from '@/lib/list-step-keys';
+import { rowKeyAction } from '@/lib/transactions/row-keys';
 import type { BulkFilter } from '@/server/services/transactions/bulk-edit';
 import type { CurrencyTotal, TransactionListItem } from '@/server/services/transactions';
 import { transactionsHref, type SearchValues } from './search';
@@ -76,6 +78,24 @@ export function TransactionList({
   const selected = transactions.filter((transaction) => ticked.has(transaction.id));
   const isPageTicked = transactions.length > 0 && selected.length === transactions.length;
   const isAll = isWholeScope && isPageTicked;
+  const ids = transactions.map((transaction) => transaction.id);
+  // The row whose link takes Tab: the whole table is one Tab stop, the keys walk its rows.
+  const [currentId, setCurrentId] = useState<string | null>(null);
+  const tabbableId = ids.includes(currentId ?? '') ? currentId : (openId ?? ids[0] ?? null);
+  const onRowKeyDown = (event: KeyboardEvent<HTMLTableSectionElement>): void => {
+    const id = rowIdOf(event.target);
+    const action = rowKeyAction(keyPressOf(event.nativeEvent));
+    if (!id || !action) return;
+    event.preventDefault();
+    if (action === 'tick' || action === 'tickRange') {
+      tick(id, action === 'tickRange' || !ticked.has(id), action === 'tickRange');
+      return;
+    }
+    const index = ids.indexOf(id);
+    const to = { next: index + 1, previous: index - 1, first: 0, last: ids.length - 1 }[action];
+    const nextId = ids[Math.min(Math.max(to, 0), ids.length - 1)];
+    if (nextId) focusRowLink(event.currentTarget, nextId);
+  };
   const fmt = useFormatter();
   const selectedSum = totalsLabel(isAll ? totals : rowTotals(selected), (minor, currency) =>
     fmt.amount(minor, { currency }),
@@ -120,7 +140,11 @@ export function TransactionList({
               <th className={`${CELL} text-right font-medium`}>Amount</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-rule">
+          <tbody
+            className="divide-y divide-rule"
+            onKeyDown={onRowKeyDown}
+            onFocus={(event) => setCurrentId(rowIdOf(event.target) ?? currentId)}
+          >
             {transactions.map((transaction) => (
               <Row
                 key={transaction.id}
@@ -129,12 +153,14 @@ export function TransactionList({
                 isOpen={transaction.id === openId}
                 isAccountShown={isAccountShown}
                 isTicked={ticked.has(transaction.id)}
+                isTabbable={transaction.id === tabbableId}
                 onTick={(isChecked, isRange) => tick(transaction.id, isChecked, isRange)}
               />
             ))}
           </tbody>
         </table>
       </div>
+      <RowKeysHint />
       {children}
     </div>
   );
@@ -147,11 +173,21 @@ interface RowProps {
   isOpen: boolean;
   isAccountShown: boolean;
   isTicked: boolean;
+  /** Whether its link is the table's one Tab stop. */
+  isTabbable: boolean;
   /** `isRange`: shift was held, so the rows from the last ticked one follow. */
   onTick: (isChecked: boolean, isRange: boolean) => void;
 }
 
-function Row({ transaction, openHref, isOpen, isAccountShown, isTicked, onTick }: RowProps) {
+function Row({
+  transaction,
+  openHref,
+  isOpen,
+  isAccountShown,
+  isTicked,
+  isTabbable,
+  onTick,
+}: RowProps) {
   const fmt = useFormatter();
   const name = transactionName(transaction);
   // A name made readable keeps the bank's own text a hover away (and in the drawer).
@@ -161,8 +197,13 @@ function Row({ transaction, openHref, isOpen, isAccountShown, isTicked, onTick }
   // Rows carry their own solid fill, so a dense list stays crisp.
   const rowClass = isTicked ? 'bg-accent-tint' : isOpen ? 'bg-sunken' : 'bg-surface hover:bg-paper';
   return (
-    <tr className={rowClass}>
-      <RowCheckboxCell isTicked={isTicked} onTick={onTick} label={`Select ${name} on ${date}`} />
+    <tr className={rowClass} data-row-id={transaction.id}>
+      <RowCheckboxCell
+        isTicked={isTicked}
+        onTick={onTick}
+        label={`Select ${name} on ${date}`}
+        isInTabOrder={false}
+      />
       <td className={`${CELL} hidden whitespace-nowrap text-muted tabular-nums sm:table-cell`}>
         {date}
       </td>
@@ -171,6 +212,8 @@ function Row({ transaction, openHref, isOpen, isAccountShown, isTicked, onTick }
           href={openHref}
           scroll={false}
           aria-current={isOpen ? 'true' : undefined}
+          aria-keyshortcuts="ArrowDown ArrowUp j k x"
+          tabIndex={isTabbable ? 0 : -1}
           {...{ [ROW_LINK_ATTRIBUTE]: transaction.id }}
           className="flex items-center gap-2 font-medium hover:underline"
         >
@@ -208,6 +251,36 @@ function Row({ transaction, openHref, isOpen, isAccountShown, isTicked, onTick }
         )}
       </td>
     </tr>
+  );
+}
+
+/** The id of the row holding `target`, or null outside a row. */
+function rowIdOf(target: EventTarget): string | null {
+  return target instanceof Element
+    ? (target.closest<HTMLElement>('tr[data-row-id]')?.dataset.rowId ?? null)
+    : null;
+}
+
+/** Moves the focus to a row's link, within the table body `rows`. */
+function focusRowLink(rows: HTMLElement, id: string): void {
+  rows.querySelector<HTMLElement>(`[${ROW_LINK_ATTRIBUTE}="${CSS.escape(id)}"]`)?.focus();
+}
+
+/**
+ * The list's keys, under it where a keyboard is likely: never on a touch screen. Hidden from
+ * assistive technology, which hears them from each row link's `aria-keyshortcuts`.
+ */
+function RowKeysHint(): ReactElement {
+  const key = (cap: string) => <kbd className={KEY_HINT_CLASS}>{cap}</kbd>;
+  return (
+    <p
+      aria-hidden="true"
+      className="hidden flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted md:flex pointer-coarse:hidden"
+    >
+      {key('↑')}
+      {key('↓')} or {key('j')}
+      {key('k')} move between rows · {key('x')} selects · {key('↵')} opens
+    </p>
   );
 }
 

@@ -18,7 +18,9 @@ import {
 import { ClassificationForm } from './classification-form';
 import { DETAIL_PANEL_CLASS } from './detail-layout';
 import type { DetailListRef } from './detail-list';
+import { offeredSuggestion } from './suggestion';
 import { TransferSection } from './transfer-section';
+import { transactionName } from '../transaction-display';
 import type { TransactionView } from './transaction-view';
 
 /*
@@ -26,9 +28,23 @@ import type { TransactionView } from './transaction-view';
  * laid out by its host: the page in two columns, the drawer in one.
  */
 
+interface ClassificationPanelProps {
+  view: TransactionView;
+  /** The next Transaction of its list, for "Save and next"; null at its end or without one. */
+  nextHref?: string | null;
+}
+
 /** Classify the Transaction, with the fields locked against Rules (spec 65). */
-export function ClassificationPanel({ view }: { view: TransactionView }) {
+export function ClassificationPanel({ view, nextHref = null }: ClassificationPanelProps) {
   const { transaction, classification } = view;
+  const suggestion = offeredSuggestion({
+    suggestion: view.suggestion,
+    hasPayee: classification.payee !== null,
+    hasCategory: classification.category !== null,
+    isSplit: classification.splitLines.length > 0,
+    readableName: transactionName(transaction),
+    payeeNames: view.payees.map((payee) => payee.name),
+  });
   return (
     <section aria-labelledby="classification" className={DETAIL_PANEL_CLASS}>
       <h2 id="classification" className={SECTION_TITLE_CLASS}>
@@ -42,6 +58,8 @@ export function ClassificationPanel({ view }: { view: TransactionView }) {
         payeeNames={view.payees.map((payee) => payee.name)}
         tagNames={view.tags.map((tag) => tag.name)}
         action={editClassificationAction.bind(null, transaction.id)}
+        nextHref={nextHref}
+        suggestion={suggestion}
       />
       <LockedFields classification={classification} />
       <Link href={`/rules/new?fromTransaction=${transaction.id}`} className="text-sm underline">

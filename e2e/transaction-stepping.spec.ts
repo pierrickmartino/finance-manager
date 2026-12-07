@@ -15,6 +15,7 @@ import {
   slowTransactionDetails,
   transactionDrawer,
   WIDE,
+  chooseCategory,
 } from './support/transactions';
 import { slowViewTransitions, viewTransitionMotionDuring } from './support/view-transitions';
 
@@ -108,7 +109,7 @@ test('a Transaction classified out of an Unclassified list stays open and Next c
 
   // Classified, it no longer matches: the user stays on it and the count drops by one
   const form = page.getByRole('form', { name: 'Classification' });
-  await form.getByLabel('Category').selectOption({ label: categoryName });
+  await chooseCategory(form, categoryName);
   await form.getByRole('button', { name: 'Save classification' }).click();
   await expect(stepper.getByText(`— of ${total - 1}`, { exact: true })).toBeVisible();
   await expect(stepper.getByText('No longer matches this list')).toBeVisible();
@@ -318,7 +319,7 @@ test('j, k, "← Transactions" and the browser ask before discarding a changed C
   const stepper = listStepper(page);
   const position = (text: string) => stepper.getByText(text, { exact: true });
   const classification = page.getByRole('form', { name: 'Classification' });
-  const category = classification.getByLabel('Category');
+  const category = classification.getByLabel(/^Category/);
 
   await openFullPage(page, rows.nth(1));
   await detailShown(page);
@@ -335,7 +336,7 @@ test('j, k, "← Transactions" and the browser ask before discarding a changed C
   // A changed Category: j, k, "← Transactions" and the browser's back each ask, and staying
   // keeps it, on this Transaction
   const detailUrl = page.url();
-  await category.selectOption({ label: groceries });
+  await chooseCategory(classification, groceries);
   await category.blur();
   for (const leave of [
     () => page.keyboard.press('j'),
@@ -349,7 +350,7 @@ test('j, k, "← Transactions" and the browser ask before discarding a changed C
     expect(await asked).toBe('Discard unsaved changes?');
     await expect(page).toHaveURL(detailUrl);
     await expect(position('2 of 14')).toBeVisible();
-    await expect(category.locator('option:checked')).toHaveText(groceries);
+    await expect(category).toHaveText(groceries);
   }
 
   // Reloading or closing the tab warns too
@@ -364,7 +365,7 @@ test('j, k, "← Transactions" and the browser ask before discarding a changed C
   const saved = recordDialogs(page);
   await stepTo(page, 'Next', '3 of 14');
   await stepTo(page, 'Previous', '2 of 14');
-  await expect(category.locator('option:checked')).toHaveText(groceries);
+  await expect(category).toHaveText(groceries);
   expect(saved).toEqual([]);
   page.removeAllListeners('dialog');
 

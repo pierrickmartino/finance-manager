@@ -46,6 +46,7 @@ export function TransactionDrawerPanel({
   page,
 }: TransactionDrawerPanelProps): ReactElement {
   const { transaction, place } = view;
+  const nextHref = place && transactionStepHref(values, place, 'next');
   return (
     <TransactionDrawerContent
       view={view}
@@ -56,10 +57,11 @@ export function TransactionDrawerPanel({
           <ListStepper
             place={place}
             previousHref={transactionStepHref(values, place, 'previous')}
-            nextHref={transactionStepHref(values, place, 'next')}
+            nextHref={nextHref}
           />
         )
       }
+      nextHref={nextHref}
       fullPageHref={transactionDetailHref(transaction.id, values)}
       // A Transfer's other side opens in the drawer too, over the same list.
       counterpartHref={(id) => transactionsHref(values, 1, id)}
@@ -78,6 +80,8 @@ interface TransactionDrawerContentProps {
   closeHref: string;
   /** Previous and Next through the list; nothing without a place in it. */
   stepper: ReactNode;
+  /** The list's next Transaction, which "Save and next" opens; null at its end. */
+  nextHref: string | null;
   /** The Transaction detail's page, keeping the same list. */
   fullPageHref: string;
   /** Where a Transfer's other side opens. */
@@ -100,6 +104,7 @@ export function TransactionDrawerContent({
   fmt,
   closeHref,
   stepper,
+  nextHref,
   fullPageHref,
   counterpartHref,
   actions,
@@ -160,7 +165,7 @@ export function TransactionDrawerContent({
           )}
           {/* Keyed: stepping to another Transaction starts its forms afresh, drafts and all. */}
           <div key={transaction.id} className="flex flex-col gap-5">
-            <ClassificationPanel view={view} />
+            <ClassificationPanel view={view} nextHref={nextHref} />
             {isLinkedOrSplit ? (
               <>
                 {split(false)}

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { DateField } from '@/components/date-field';
 import { Menu } from '@/components/menu';
 import {
   CARD_CLASS,
@@ -166,8 +167,8 @@ function MoreFilters({ values, amountErrors, lists }: MoreFiltersProps) {
   return (
     <>
       <div className="grid grid-cols-2 gap-3">
-        <TextField label="From" name="from" type="date" value={values.from} />
-        <TextField label="To" name="to" type="date" value={values.to} />
+        <DateFilter label="From" name="from" value={values.from} />
+        <DateFilter label="To" name="to" value={values.to} />
       </div>
       <Select
         label="Account"
@@ -263,6 +264,18 @@ function MoreFilters({ values, amountErrors, lists }: MoreFiltersProps) {
         Apply filters
       </button>
     </>
+  );
+}
+
+/** A date bound, typed in the user's date format (F17), with the calendar behind a button. */
+function DateFilter({ label, name, value }: { label: string; name: string; value: string }) {
+  return (
+    <div className={FIELD}>
+      <label htmlFor={fieldId(name)} className={LABEL}>
+        {label}
+      </label>
+      <DateField id={fieldId(name)} label={label} name={name} value={value} className={INPUT} />
+    </div>
   );
 }
 

@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   backToList,
+  chooseCategory,
   detailShown,
   importUbsAccount,
   listAccount,
@@ -13,6 +14,7 @@ import {
 } from './support/transactions';
 import { viewTransitionMotionDuring } from './support/view-transitions';
 import { openAccountManage, openNewAccountForm } from './support/accounts';
+import { addExpenseCategory } from './support/categories';
 
 test('searches imported Transactions and opens one with its bank fields and History', async ({
   page,
@@ -432,3 +434,67 @@ async function listAccountRows(page: Page, accountName: string, count: number): 
   await page.waitForLoadState('networkidle');
   return rows;
 }
+
+test('walks the list from the keyboard, past a skip link, and filters dates as the app writes them', async ({
+  page,
+}) => {
+  const accountName = await importUbsAccount(page, 'Keys');
+  const rows = await listAccount(page, accountName);
+  const links = rows.locator('[data-transaction-row]');
+
+  // The first Tab offers to skip the navigation
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+
+  // The rows are one Tab stop; the keys walk them and x ticks one
+  await links.first().focus();
+  await page.keyboard.press('j');
+  await expect(links.nth(1)).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('k');
+  await expect(links.nth(1)).toBeFocused();
+  await page.keyboard.press('x');
+  await expect(rows.nth(1).getByRole('checkbox')).toBeChecked();
+  await expect(links.first()).toHaveAttribute('tabindex', '-1');
+  await expect(rows.first().getByRole('checkbox')).toHaveAttribute('tabindex', '-1');
+
+  // A date is typed in the user's format and lands in the URL as an ISO date
+  const search = await openMoreFilters(page);
+  const from = search.getByLabel('From', { exact: true });
+  await expect(from).toHaveAttribute('placeholder', 'dd.mm.yyyy');
+  await from.fill('15.10.2025');
+  await search.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(page).toHaveURL(/from=2025-10-15/);
+  await expect(search.getByRole('link', { name: 'Remove filter From 15.10.2025' })).toBeVisible();
+});
+
+test('suggests a Payee, picks a Category by searching, and saves and goes to the next', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  const categoryName = `Keyed ${suffix}`;
+  await page.goto('/categories');
+  await addExpenseCategory(page, `Group ${suffix}`, categoryName);
+  const accountName = await importUbsAccount(page, 'Suggest');
+  const rows = await listAccount(page, accountName);
+  const drawer = await openTransaction(page, rows.first());
+  const form = drawer.getByRole('form', { name: 'Classification' });
+
+  // Nothing like it is classified yet: the bank's name is offered as its Payee
+  await form.getByRole('button', { name: /^Use / }).click();
+  await expect(form.getByLabel('Payee', { exact: true })).not.toHaveValue('');
+
+  // The Category field searches, as the dock's picker does; Escape closes only the picker
+  await form.getByLabel(/^Category/).click();
+  const picker = form.getByRole('dialog', { name: 'Choose a Category' });
+  await picker.getByRole('textbox').fill(categoryName.slice(0, 5));
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+  await expect(drawer).toBeVisible();
+  await chooseCategory(form, categoryName);
+
+  // Save and next saves, then opens the next Transaction of the list
+  await form.getByRole('button', { name: /^Save and next/ }).click();
+  await expect(drawer.getByText('2 of 14', { exact: true })).toBeVisible();
+  await expect(rows.first()).toContainText(categoryName);
+});

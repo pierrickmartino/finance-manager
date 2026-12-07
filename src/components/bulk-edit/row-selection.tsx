@@ -115,10 +115,17 @@ interface RowCheckboxCellProps {
   onTick: (isChecked: boolean, isRange: boolean) => void;
   /** Its accessible name, e.g. "Select MIGROS on 03.10.2025". */
   label: string;
+  /** False where the list ticks rows from the keyboard (x), keeping one Tab stop per row. */
+  isInTabOrder?: boolean;
 }
 
 /** A row's checkbox cell: ticks the row, or with shift held a range up to it. */
-export function RowCheckboxCell({ isTicked, onTick, label }: RowCheckboxCellProps) {
+export function RowCheckboxCell({
+  isTicked,
+  onTick,
+  label,
+  isInTabOrder = true,
+}: RowCheckboxCellProps) {
   return (
     <td className={CHECK_CELL_CLASS}>
       <label className={CHECK_LABEL_CLASS}>
@@ -131,6 +138,7 @@ export function RowCheckboxCell({ isTicked, onTick, label }: RowCheckboxCellProp
             onTick(event.target.checked, (event.nativeEvent as MouseEvent).shiftKey)
           }
           aria-label={label}
+          tabIndex={isInTabOrder ? undefined : -1}
           className="mt-0.5 accent-accent-ink pointer-coarse:mt-0"
         />
       </label>

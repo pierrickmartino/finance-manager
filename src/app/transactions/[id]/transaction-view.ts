@@ -8,7 +8,9 @@ import { listTags, type Tag } from '@/server/services/tags';
 import {
   getClassification,
   getTransaction,
+  suggestClassification,
   type Classification,
+  type ClassificationSuggestion,
   type TransactionDetail,
 } from '@/server/services/transactions';
 import {
@@ -40,6 +42,8 @@ export interface TransactionView<Place extends ListPlace = ListPlace> {
   tags: Tag[];
   /** Its place in the list it was opened from: the Transactions list or a Ledger. */
   place: Place | null;
+  /** What look-alike Transactions were classified as, while it lacks a Payee or Category. */
+  suggestion: ClassificationSuggestion | null;
 }
 
 /** Each Split line's other side when it is a Transfer side, else what it may be linked with. */
@@ -87,6 +91,8 @@ export async function loadTransactionView<Place extends ListPlace>(
       loadLineTransfers(ctx, transaction),
     ]);
   const canLinkWhole = !counterpart && transaction.splitLines.length === 0;
+  const isMissingSome =
+    !classification.payee || (!classification.category && transaction.splitLines.length === 0);
   return {
     transaction,
     classification,
@@ -98,5 +104,6 @@ export async function loadTransactionView<Place extends ListPlace>(
     payees,
     tags,
     place,
+    suggestion: isMissingSome ? await suggestClassification(ctx, id) : null,
   };
 }

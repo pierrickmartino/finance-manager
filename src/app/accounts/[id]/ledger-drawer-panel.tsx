@@ -42,6 +42,7 @@ export function LedgerDrawerPanel({ view, fmt, ledger }: LedgerDrawerPanelProps)
           />
         )
       }
+      nextHref={place ? stepHref(place.nextId) : null}
       fullPageHref={ledgerDetailHref(transaction.id, ledger)}
       // A Transfer's other side opens in the drawer too, over the same Ledger.
       counterpartHref={ledgerHref}
