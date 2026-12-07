@@ -86,7 +86,7 @@ export function AccountDetail({ balance, earlier, mismatches, today, fmt }: Acco
             </p>
           )}
         </div>
-        <Link href={`/accounts/${account.id}`} className={PRIMARY_BUTTON_CLASS}>
+        <Link href={`/accounts/${account.id}`} className={`touch-target ${PRIMARY_BUTTON_CLASS}`}>
           Open Account →
         </Link>
       </div>

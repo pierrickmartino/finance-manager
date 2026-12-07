@@ -1,6 +1,7 @@
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import Link from 'next/link';
 import { BADGE_CLASS, CARD_CLASS, GROUP_LABEL_CLASS } from '@/components/surface';
+import { accountHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
 import type { AccountBalance } from '@/server/services/accounts/balances';
 import type { AccountKind } from '@/server/services/accounts/input';
@@ -37,32 +38,31 @@ export function AccountList({
           <BankHeading bankName={bankName} rows={rows} fmt={fmt} />
           <ul className="flex flex-col">
             {rows.map((row) => {
-              const { account, balanceMinor } = row;
-              const isSelected = account.id === selected;
+              const { account } = row;
+              const content = (
+                <AccountRowContent
+                  row={row}
+                  hasMismatch={mismatchedAccounts.has(account.id)}
+                  fmt={fmt}
+                />
+              );
               return (
                 <li key={account.id}>
+                  {/* From md up, the row selects the Account into the detail pane beside the list. */}
                   <Link
                     href={accountsHref({ account: account.id, date, kind })}
                     scroll={false}
-                    aria-current={isSelected ? 'true' : undefined}
-                    className={`flex items-center justify-between gap-3 rounded-md px-2 py-2 text-sm ${
-                      isSelected ? 'bg-sunken font-medium' : 'hover:bg-paper'
-                    } ${account.archivedAt ? 'text-muted' : ''}`}
+                    aria-current={account.id === selected ? 'true' : undefined}
+                    className={`hidden md:flex ${rowClass(account.id === selected, account.archivedAt)}`}
                   >
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <span className="truncate">{account.name}</span>
-                      {account.archivedAt && <span className="text-xs">(archived)</span>}
-                      {mismatchedAccounts.has(account.id) && (
-                        <span className={`shrink-0 ${BADGE_CLASS.warning}`}>Mismatch</span>
-                      )}
-                    </span>
-                    {isOpenOn(row) ? (
-                      <span className="shrink-0 whitespace-nowrap tabular-nums">
-                        {fmt.amount(balanceMinor, { currency: account.currency })}
-                      </span>
-                    ) : (
-                      <span className="shrink-0 text-muted">Not open yet</span>
-                    )}
+                    {content}
+                  </Link>
+                  {/* On a phone the pane would open below the whole list: the row opens the Account. */}
+                  <Link
+                    href={accountHref(account.id)}
+                    className={`flex md:hidden ${rowClass(false, account.archivedAt)}`}
+                  >
+                    {content}
                   </Link>
                 </li>
               );
@@ -74,13 +74,53 @@ export function AccountList({
         href={accountsHref({ account: NEW_ACCOUNT, date })}
         scroll={false}
         aria-current={selected === NEW_ACCOUNT ? 'true' : undefined}
-        className={`mt-3 rounded-md border border-dashed border-rule-strong px-2 py-2 text-center text-sm ${
+        className={`mt-3 rounded-md border border-dashed border-rule-strong px-2 py-2 text-center text-sm pointer-coarse:py-3 ${
           selected === NEW_ACCOUNT ? 'bg-sunken font-medium' : 'hover:bg-paper'
         }`}
       >
         + New Account
       </Link>
     </nav>
+  );
+}
+
+/**
+ * An Account row's look. Rows stack, so on a touch screen each grows its own padding to 44px
+ * (ADR-0034) rather than an overlapping hit area.
+ */
+function rowClass(isSelected: boolean, archivedAt: Date | null): string {
+  const state = isSelected ? 'bg-sunken font-medium' : 'hover:bg-paper';
+  return `items-center justify-between gap-3 rounded-md px-2 py-2 text-sm pointer-coarse:py-3 ${state} ${
+    archivedAt ? 'text-muted' : ''
+  }`;
+}
+
+/** What an Account row shows: its name and marks, then its balance (or that it is not open). */
+function AccountRowContent({
+  row,
+  hasMismatch,
+  fmt,
+}: {
+  row: AccountBalance;
+  hasMismatch: boolean;
+  fmt: Formatter;
+}) {
+  const { account } = row;
+  return (
+    <>
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="truncate">{account.name}</span>
+        {account.archivedAt && <span className="text-xs">(archived)</span>}
+        {hasMismatch && <span className={`shrink-0 ${BADGE_CLASS.warning}`}>Mismatch</span>}
+      </span>
+      {isOpenOn(row) ? (
+        <span className="shrink-0 whitespace-nowrap tabular-nums">
+          {fmt.amount(row.balanceMinor, { currency: account.currency })}
+        </span>
+      ) : (
+        <span className="shrink-0 text-muted">Not open yet</span>
+      )}
+    </>
   );
 }
 

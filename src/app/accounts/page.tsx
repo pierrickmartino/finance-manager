@@ -38,7 +38,9 @@ import {
 
 export const metadata: Metadata = { title: 'Accounts · Finance Manager' };
 
-const INPUT = 'rounded-md border border-rule-strong bg-surface px-2 py-1 text-sm';
+// On a touch screen the date, the kind and Show grow to 44px tall (ADR-0034).
+const INPUT =
+  'rounded-md border border-rule-strong bg-surface px-2 py-1 text-sm pointer-coarse:min-h-11';
 
 interface AccountsPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -154,14 +156,17 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
           </p>
         )}
         {selection.type === 'account' ? (
-          <AccountDetail
-            key={selected}
-            balance={selection.row}
-            earlier={earlier}
-            mismatches={mismatches.filter((check) => check.accountId === selected)}
-            today={today}
-            fmt={fmt}
-          />
+          // On a phone the list's rows open the Account itself, so the pane is left out there.
+          <div className="hidden md:block">
+            <AccountDetail
+              key={selected}
+              balance={selection.row}
+              earlier={earlier}
+              mismatches={mismatches.filter((check) => check.accountId === selected)}
+              today={today}
+              fmt={fmt}
+            />
+          </div>
         ) : banks.length > 0 ? (
           <NewAccountPanel banks={banks} date={requestedDate} />
         ) : (
@@ -255,13 +260,16 @@ function DateForm({ shownDate, requestedDate, selected, kind, today, error }: Da
           ))}
         </select>
       </label>
-      <button type="submit" className="rounded-md border border-rule-strong px-2 py-1">
+      <button
+        type="submit"
+        className="rounded-md border border-rule-strong px-2 py-1 pointer-coarse:min-h-11"
+      >
         Show
       </button>
       {requestedDate && (
         <Link
           href={accountsHref({ account: selected, kind: kind ?? undefined })}
-          className="underline"
+          className="touch-target underline"
         >
           Today
         </Link>
