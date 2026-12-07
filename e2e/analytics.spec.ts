@@ -1126,3 +1126,128 @@ test('Copy critique prompt opens its preview over the Period, and Copy puts it o
   await expect(dialog.getByRole('status')).toHaveText('Copied. Paste it into your AI assistant.');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
 });
+
+/** The Critique prompt's opener, dialog and preview on the Analytics page. */
+function critiquePrompt(page: Page) {
+  const dialog = page.getByRole('dialog', { name: 'Critique prompt' });
+  return {
+    open: page.getByRole('button', { name: 'Copy critique prompt' }),
+    dialog,
+    preview: dialog.getByRole('textbox', { name: 'Critique prompt preview' }),
+  };
+}
+
+/** Whether the whole text of a textarea is selected and focused, ready for Ctrl/⌘+C. */
+const isWhollySelected = (textarea: Locator) =>
+  textarea.evaluate(
+    (element: HTMLTextAreaElement) =>
+      document.activeElement === element &&
+      element.value.length > 0 &&
+      element.selectionStart === 0 &&
+      element.selectionEnd === element.value.length,
+  );
+
+/** A clipboard the page can't write to: missing outside a secure context, or refusing. */
+const UNWRITABLE_CLIPBOARDS = [
+  {
+    name: 'is missing (plain HTTP)',
+    stub: () => Object.defineProperty(navigator, 'clipboard', { value: undefined }),
+  },
+  {
+    name: 'refuses',
+    stub: () =>
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: () => Promise.reject(new DOMException('Denied', 'NotAllowedError')) },
+      }),
+  },
+];
+
+for (const clipboard of UNWRITABLE_CLIPBOARDS) {
+  test(`when the clipboard ${clipboard.name}, Copy selects the preview and says to press Ctrl/⌘+C`, async ({
+    page,
+  }) => {
+    await page.addInitScript(clipboard.stub);
+    await seedSalary(Date.now());
+
+    await page.goto('/analytics?period=rolling-90-days');
+    const { open, dialog, preview } = critiquePrompt(page);
+    await open.click();
+    await expect(preview).toHaveValue(/^Please critique the finances of a Swiss household/);
+    await dialog.getByRole('button', { name: 'Copy', exact: true }).click();
+
+    await expect(dialog.getByRole('status')).toHaveText('Press Ctrl/⌘+C to copy.');
+    expect(await isWhollySelected(preview)).toBe(true);
+  });
+}
+
+test('a Critique prompt that fails to build says so, and Retry builds it again', async ({
+  page,
+}) => {
+  await seedSalary(Date.now());
+  await page.goto('/analytics?period=rolling-90-days');
+  const { open, dialog, preview } = critiquePrompt(page);
+  // The first build's request is lost on the way: the server action never answers.
+  let isFirst = true;
+  await page.route('**/analytics**', (route) => {
+    const request = route.request();
+    const isAction = request.method() === 'POST' && request.headers()['next-action'] !== undefined;
+    if (!isAction || !isFirst) return route.fallback();
+    isFirst = false;
+    return route.abort();
+  });
+
+  await open.click();
+  await expect(dialog.getByRole('alert')).toContainText("couldn't be built");
+  await expect(preview).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Retry' }).click();
+
+  await expect(preview).toHaveValue(/^Please critique the finances of a Swiss household/);
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+});
+
+test('the Critique prompt works from the keyboard: focus stays in it, and Esc returns to the button', async ({
+  page,
+}) => {
+  await seedSalary(Date.now());
+  await page.goto('/analytics?period=rolling-90-days');
+  const { open, dialog, preview } = critiquePrompt(page);
+
+  await open.focus();
+  await page.keyboard.press('Enter');
+  await expect(preview).toHaveValue(/^Please critique/);
+  // Tabbing round never leaves the dialog for the page behind it.
+  for (let step = 0; step < 6; step += 1) {
+    await page.keyboard.press('Tab');
+    expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+  }
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
+});
+
+test.describe('the Critique prompt on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('the button and its dialog fit one column, with no sideways scroll', async ({ page }) => {
+    await seedSalary(Date.now());
+    await page.goto('/analytics?period=rolling-90-days');
+    const { open, dialog, preview } = critiquePrompt(page);
+    const scrollsSideways = () =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+    await expect(open).toBeInViewport({ ratio: 1 });
+    expect(await scrollsSideways()).toBe(false);
+
+    await open.tap();
+    await expect(preview).toHaveValue(/^Please critique/);
+    const box = (await dialog.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    await expect(dialog.getByRole('button', { name: 'Copy', exact: true })).toBeInViewport({
+      ratio: 1,
+    });
+    expect(await scrollsSideways()).toBe(false);
+  });
+});

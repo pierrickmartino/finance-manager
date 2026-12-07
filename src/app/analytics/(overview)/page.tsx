@@ -97,11 +97,8 @@ export default async function AnalyticsPage({
   const fmt = await getFormatter();
   const chosen = periodFromParams(params);
   // Started now, and awaited by the section that shows each (nothing is awaited in between).
-  const { sections, today, presetDates, reading, readingFor } = await loadAnalytics(
-    ctx,
-    chosen,
-    cardPeriods,
-  );
+  const { sections, today, presetDates, hasTransactions, reading, readingFor } =
+    await loadAnalytics(ctx, chosen, cardPeriods);
   // The Period is read from no earlier than the first Transaction; the phrase gives those dates.
   const { period } = reading;
   // What a failed section links to meanwhile: the Transactions over the days it reads.
@@ -124,7 +121,10 @@ export default async function AnalyticsPage({
           cardPeriods={cardPeriods}
           unknownPeriod={unknownPeriod(params)}
           actions={
-            <CritiquePrompt search={periodToParams({ period: chosen, cardPeriods }).toString()} />
+            <CritiquePrompt
+              search={periodToParams({ period: chosen, cardPeriods }).toString()}
+              hasTransactions={hasTransactions}
+            />
           }
         />
         <PeriodPendingRegion className={PARTS_CLASS}>
