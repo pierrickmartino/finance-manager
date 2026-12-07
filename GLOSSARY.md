@@ -199,6 +199,10 @@ _Avoid_: Chapter, tile
 The landing page: a single fixed page of reports, read over one Period at a time, which some Cards may replace with their own Card Period: the Key figures (Net worth today; Net cash flow over the Period) and the Profit and loss, the page's spine, which stand on their own; then the spending insight, Recent transactions, Account balances today, spending by Category over the whole Period as a ring of its parts, what is still Unclassified, net, always its last part, set apart from the Categories and counted in every share, Income vs. expense day by day, and Income, Expense, Profit and Net cash flow per Interval of the Period with Profit's best, weakest and average complete Interval, each drawn as a Card. What stands today whatever the Period, Recent transactions and Account balances, stands beside the statement; the Cards read over the Period stand under it, across the page, under one heading: Over the Period (spending by Category, Income vs. expense, Profit per interval). Each figure opens its Drill-down, and each balance opens its Account.
 _Avoid_: Analysis page, reports page, dashboard, widget
 
+**Critique prompt**:
+Text built from Analytics as read, its Period and each Card's Card Period, for the reader to copy and paste into an AI assistant of their choice, asking it to critique the household's finances. It carries figures only, never a Transaction, Payee or Bank, and the app never sends it anywhere itself.
+_Avoid_: Export, share, AI prompt, report
+
 **Categories per interval**:
 A page of its own, beside Analytics, read over one Period chosen by preset: every Category group with something booked in the Period, its Categories under it, then, last and set apart, what is still Unclassified, money in and money out each on its own row; each per Interval, with its Total and its average over the complete Intervals. Its Intervals follow the Period's length unless the reader chooses month, quarter or year, any that splits the Period into two or more. Each figure opens its Drill-down.
 _Avoid_: Category breakdown, category report
