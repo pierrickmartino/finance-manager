@@ -16,6 +16,7 @@ import {
   presetLabels,
   presetNameInSentence,
   presetPeriod,
+  presetReaching,
   presetStarts,
   periodCaption,
   periodFromParams,
@@ -439,5 +440,23 @@ describe('categoriesPerIntervalHref', () => {
     expect(categoriesPerIntervalHref(presetPeriod('all-time'), 'month')).toBe(
       '/analytics/categories?period=all-time&interval=month',
     );
+  });
+});
+
+describe('the shortest Period preset reaching back to a date', () => {
+  const today = '2026-12-07';
+
+  it('is the preset with the latest start on or before the date', () => {
+    expect(presetReaching('2026-11-30', today)).toBe('rolling-30-days');
+    expect(presetReaching('2026-02-10', today)).toBe('year-to-date');
+    expect(presetReaching('2023-05-01', today)).toBe('this-year-and-last-3');
+  });
+
+  it('is today itself for a date of today', () => {
+    expect(presetReaching(today, today)).toBe('rolling-30-days');
+  });
+
+  it('is All time for a date before every dated preset', () => {
+    expect(presetReaching('2010-01-01', today)).toBe('all-time');
   });
 });

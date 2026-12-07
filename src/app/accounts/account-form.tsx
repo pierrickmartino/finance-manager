@@ -85,7 +85,12 @@ export function AccountForm({ banks, action, submitLabel, account }: AccountForm
           options={currencies.map((code) => ({ value: code, label: code }))}
         />
         <SelectField label="Kind" name="kind" defaultValue={account?.kind} options={KIND_OPTIONS} />
-        <TextField label="IBAN" name="iban" defaultValue={account?.iban ?? ''} />
+        <TextField
+          label="IBAN"
+          name="iban"
+          hint="Optional. For example CH93 0076 2011 6238 5295 7; spaces are fine."
+          defaultValue={account?.iban ?? ''}
+        />
         <SelectField
           label="Import format"
           name="importFormat"
@@ -97,12 +102,14 @@ export function AccountForm({ banks, action, submitLabel, account }: AccountForm
           name="openingBalance"
           inputMode="decimal"
           placeholder={fmt.amount(0)}
+          hint="The balance before its first Transaction. Negative for a loan or a credit card."
           defaultValue={account ? fmt.amount(account.openingBalanceMinor) : ''}
         />
         <TextField
           label="Opening date"
           name="openingDate"
           type="date"
+          hint="The day that balance stands at. Before it, the Account shows as not open yet."
           defaultValue={account?.openingDate ?? ''}
         />
       </div>

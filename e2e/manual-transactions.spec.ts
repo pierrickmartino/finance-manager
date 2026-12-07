@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { accountListEntry, openAccountManage, openNewAccountForm } from './support/accounts';
+import {
+  accountDetail,
+  accountListEntry,
+  openAccountManage,
+  openNewAccountForm,
+} from './support/accounts';
 
 /** Creates a Bank and a manual Account (no Import format) and opens the Account page. */
 async function openNewManualAccount(page: Page, accountName: string, bankName: string) {
@@ -84,7 +89,16 @@ test('enters several Manual transactions in a row with the keyboard, then checks
       hasText: accountName,
     }),
   ).toContainText("the Balance snapshot says CHF 2'900.00");
-  await expect(accountListEntry(page, accountName)).toContainText('Snapshot mismatch');
+  await expect(accountListEntry(page, accountName)).toContainText('Mismatch');
+
+  // The Account's own pane says so too, with the way to its Ledger around the snapshot's date
+  await accountListEntry(page, accountName).click();
+  const detail = accountDetail(page, accountName);
+  await expect(detail).toContainText("the Balance snapshot says CHF 2'900.00");
+  await detail.getByRole('link', { name: 'See the Ledger around 31.03.2025' }).click();
+  await expect(page).toHaveURL(/\/accounts\/[^?]+\?period=/);
+  await expect(page.getByRole('heading', { name: accountName, level: 1 })).toBeVisible();
+  await page.goto('/accounts');
 
   // Enter the missing Transaction: the warning clears
   await openAccountManage(page, accountName);

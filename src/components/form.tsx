@@ -10,16 +10,29 @@ export const FIELD_LABEL_CLASS = 'flex flex-col gap-1 text-sm font-medium';
 
 interface TextFieldProps extends Omit<ComponentProps<'input'>, 'id'> {
   label: string;
+  /** A line under the field answering what it asks for, read with it by assistive technology. */
+  hint?: string;
 }
 
-export function TextField({ label, className, ...inputProps }: TextFieldProps) {
+export function TextField({ label, hint, className, ...inputProps }: TextFieldProps) {
   const id = useId();
+  const hintId = `${id}-hint`;
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
-      <input id={id} className={`${INPUT_CLASS} ${className ?? ''}`} {...inputProps} />
+      <input
+        id={id}
+        aria-describedby={hint ? hintId : undefined}
+        className={`${INPUT_CLASS} ${className ?? ''}`}
+        {...inputProps}
+      />
+      {hint && (
+        <p id={hintId} className="text-xs text-muted">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }

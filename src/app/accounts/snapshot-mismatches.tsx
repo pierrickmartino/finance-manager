@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { WARNING_NOTICE_CLASS } from '@/components/surface';
+import { accountHref } from '@/lib/accounts/links';
+import { presetReaching } from '@/lib/analytics/period';
 import type { Formatter } from '@/lib/format';
 import type { Account } from '@/server/services/accounts';
 import type { SnapshotCheck } from '@/server/services/balance-snapshots';
@@ -14,13 +16,25 @@ export function describeMismatch(check: SnapshotCheck, currency: string, fmt: Fo
   );
 }
 
+/**
+ * The Account's Ledger over the shortest Period reaching back to the snapshot's date, where the
+ * snapshot stands flagged among the Transactions around it.
+ */
+export function mismatchLedgerHref(check: SnapshotCheck, today: string): string {
+  return accountHref(check.accountId, { period: presetReaching(check.date, today) });
+}
+
 interface SnapshotMismatchesProps {
   mismatches: SnapshotCheck[];
   /** The Accounts the mismatches belong to. */
   accounts: Account[];
   fmt: Formatter;
-  /** In the overview, each line names and links its Account. */
+  /**
+   * In the overview, each line names its Account, linked to its Ledger around the snapshot's date
+   * (on `today`).
+   */
   showAccountNames?: boolean;
+  today?: string;
 }
 
 /**
@@ -32,6 +46,7 @@ export function SnapshotMismatches({
   accounts,
   fmt,
   showAccountNames = false,
+  today,
 }: SnapshotMismatchesProps) {
   if (mismatches.length === 0) return null;
   const byId = new Map(accounts.map((account) => [account.id, account]));
@@ -50,7 +65,10 @@ export function SnapshotMismatches({
             <li key={check.id}>
               {showAccountNames && (
                 <>
-                  <Link href={`/accounts/${account.id}`} className="font-medium underline">
+                  <Link
+                    href={today ? mismatchLedgerHref(check, today) : `/accounts/${account.id}`}
+                    className="font-medium underline"
+                  >
                     {account.name}
                   </Link>
                   :{' '}
@@ -61,6 +79,39 @@ export function SnapshotMismatches({
           );
         })}
       </ul>
+    </div>
+  );
+}
+
+interface AccountMismatchNoticeProps {
+  /** The selected Account's mismatches. */
+  mismatches: SnapshotCheck[];
+  currency: string;
+  today: string;
+  fmt: Formatter;
+}
+
+/**
+ * In an Account's detail pane: its own Balance snapshot mismatches, each with the way to look into
+ * it, its Ledger around the snapshot's date. Renders nothing when its snapshots agree.
+ */
+export function AccountMismatchNotice({
+  mismatches,
+  currency,
+  today,
+  fmt,
+}: AccountMismatchNoticeProps) {
+  if (mismatches.length === 0) return null;
+  return (
+    <div className={`flex flex-col gap-2 text-sm ${WARNING_NOTICE_CLASS}`}>
+      {mismatches.map((check) => (
+        <p key={check.id}>
+          {describeMismatch(check, currency, fmt)}{' '}
+          <Link href={mismatchLedgerHref(check, today)} className="font-medium underline">
+            See the Ledger around {fmt.date(check.date)}
+          </Link>
+        </p>
+      ))}
     </div>
   );
 }

@@ -5,10 +5,12 @@ import {
   balanceDates,
   filterByKind,
   groupByBank,
+  invalidDateMessage,
   isFutureDate,
   isOpenOn,
   selectAccount,
   totalChfMinor,
+  totalLabel,
   type BalanceRow,
 } from './view';
 
@@ -16,12 +18,13 @@ function row(
   id: string,
   extra: Partial<BalanceRow['account']> = {},
   chf: number | null = 100,
-  on: Partial<Pick<BalanceRow, 'date' | 'snapshotDate'>> = {},
+  on: Partial<Pick<BalanceRow, 'date' | 'snapshotDate' | 'balanceMinor'>> = {},
 ): BalanceRow {
   return {
     account: { id, bankName: 'UBS', archivedAt: null, openingDate: '2026-01-01', ...extra },
     date: '2026-06-30',
     snapshotDate: null,
+    balanceMinor: chf ?? 100,
     ...on,
     chf: chf === null ? null : { amountMinor: chf },
   };
@@ -113,14 +116,36 @@ describe('groupByBank', () => {
 });
 
 describe('totalChfMinor', () => {
-  test('sums active Accounts and counts those without an FX rate', () => {
+  test('sums the Accounts and counts those without an FX rate, as Net worth does', () => {
     const rows = [
       row('a1', {}, 1_000),
       row('a2', {}, -400),
       row('a3', {}, null),
-      row('a4', { archivedAt: new Date('2026-01-01') }, 5_000),
+      row('a4', { archivedAt: new Date('2026-01-01') }, 0),
     ];
     expect(totalChfMinor(rows)).toEqual({ amountMinor: 600, missingRates: 1, counted: 2 });
+  });
+
+  test('counts an archived Account while it still holds money', () => {
+    const archived = { archivedAt: new Date('2026-01-01') };
+    expect(totalChfMinor([row('a1', archived, 5_000)])).toEqual({
+      amountMinor: 5_000,
+      missingRates: 0,
+      counted: 1,
+    });
+    expect(totalChfMinor([row('a1', archived, null, { balanceMinor: 0 })])).toEqual({
+      amountMinor: 0,
+      missingRates: 0,
+      counted: 0,
+    });
+  });
+
+  test('needs no FX rate for a zero balance', () => {
+    expect(totalChfMinor([row('a1', {}, null, { balanceMinor: 0 })])).toEqual({
+      amountMinor: 0,
+      missingRates: 0,
+      counted: 1,
+    });
   });
 
   test('leaves out Accounts not open yet on the date, without counting them as missing a rate', () => {
@@ -188,5 +213,31 @@ describe('balanceDates', () => {
       { label: '90 days earlier', date: '2025-12-15' },
       { label: '30 days earlier', date: '2026-02-13' },
     ]);
+  });
+});
+
+describe('totalLabel', () => {
+  test('is Net worth for every kind', () => {
+    expect(totalLabel(null)).toBe('Net worth');
+  });
+
+  test('names the kind the list is narrowed to, in sentence case', () => {
+    expect(totalLabel('savings')).toBe('Total of savings Accounts');
+    expect(totalLabel('credit_card')).toBe('Total of credit card Accounts');
+    expect(totalLabel('3a')).toBe('Total of 3a Accounts');
+  });
+});
+
+describe('invalidDateMessage', () => {
+  test("quotes what was asked for and says today's balances are shown", () => {
+    expect(invalidDateMessage('garbage')).toBe(
+      "“garbage” isn't a date, so these are today's balances.",
+    );
+  });
+
+  test('shortens a long value', () => {
+    expect(invalidDateMessage('x'.repeat(50))).toBe(
+      `“${'x'.repeat(20)}…” isn't a date, so these are today's balances.`,
+    );
   });
 });

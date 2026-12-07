@@ -9,6 +9,8 @@ import {
 import type { Formatter } from '@/lib/format';
 import { ACCOUNT_KIND_LABELS, IMPORT_FORMAT_LABELS } from '@/server/services/accounts';
 import type { AccountBalance } from '@/server/services/accounts/balances';
+import type { SnapshotCheck } from '@/server/services/balance-snapshots';
+import { AccountMismatchNotice } from './snapshot-mismatches';
 import { isOpenOn } from './view';
 
 const HEADING_ID = 'account-detail-heading';
@@ -23,6 +25,10 @@ export interface EarlierBalance {
 interface AccountDetailProps {
   balance: AccountBalance;
   earlier: EarlierBalance[];
+  /** The Account's Balance snapshot mismatches. */
+  mismatches: SnapshotCheck[];
+  /** Today in Switzerland: the balance's date is named when it is another day. */
+  today: string;
   fmt: Formatter;
 }
 
@@ -30,7 +36,7 @@ interface AccountDetailProps {
  * The detail pane: the selected Account's balance on the shown date (in its Currency and in
  * CHF), its facts and its balance on a few earlier dates.
  */
-export function AccountDetail({ balance, earlier, fmt }: AccountDetailProps) {
+export function AccountDetail({ balance, earlier, mismatches, today, fmt }: AccountDetailProps) {
   const { account } = balance;
   const isOpen = isOpenOn(balance);
   const money = (minor: number) => fmt.amount(minor, { currency: account.currency });
@@ -56,11 +62,17 @@ export function AccountDetail({ balance, earlier, fmt }: AccountDetailProps) {
           {isOpen ? (
             <>
               <p className={HEADLINE_AMOUNT_CLASS}>{money(balance.balanceMinor)}</p>
+              {balance.date !== today && (
+                <p className="text-sm text-muted">Balance on {fmt.date(balance.date)}</p>
+              )}
               <ChfValue balance={balance} fmt={fmt} />
             </>
           ) : (
             <>
               <p className={`${HEADLINE_AMOUNT_CLASS} text-muted`}>Not open yet</p>
+              {balance.date !== today && (
+                <p className="text-sm text-muted">On {fmt.date(balance.date)}</p>
+              )}
               {account.openingDate && (
                 <p className="text-sm text-muted tabular-nums">
                   Opens on {fmt.date(account.openingDate)} with {money(account.openingBalanceMinor)}
@@ -78,6 +90,13 @@ export function AccountDetail({ balance, earlier, fmt }: AccountDetailProps) {
           Open Account →
         </Link>
       </div>
+
+      <AccountMismatchNotice
+        mismatches={mismatches}
+        currency={account.currency}
+        today={today}
+        fmt={fmt}
+      />
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
         {facts.map(([label, value]) => (

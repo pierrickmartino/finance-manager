@@ -2,7 +2,7 @@ import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { FieldError } from '@/components/form';
-import { CARD_CLASS, PAGE_TITLE_CLASS } from '@/components/surface';
+import { CARD_CLASS, KEY_FIGURE_AMOUNT_CLASS, PAGE_TITLE_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
@@ -28,10 +28,12 @@ import {
   accountsHref,
   balanceDates,
   filterByKind,
+  invalidDateMessage,
   isFutureDate,
   NEW_ACCOUNT,
   selectAccount,
   totalChfMinor,
+  totalLabel,
 } from './view';
 
 export const metadata: Metadata = { title: 'Accounts · Finance Manager' };
@@ -95,7 +97,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
   const shownDate = allBalances[0]?.date ?? (isFuture ? today : requestedDate);
   const dateError = isFuture
     ? `${fmt.date(requestedDate)} is still to come, so these are today's balances.`
-    : error;
+    : error && invalidDateMessage(requestedDate);
   const balances = filterByKind(allBalances, kind);
   const selection = selectAccount(balances, param(params.account));
   const selected = selection.type === 'new' ? NEW_ACCOUNT : selection.row.account.id;
@@ -106,7 +108,15 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className={PAGE_TITLE_CLASS}>Accounts</h1>
-          {balances.length > 0 && <Total balances={balances} date={shownDate} fmt={fmt} />}
+          {balances.length > 0 && (
+            <Total
+              balances={balances}
+              label={totalLabel(kind)}
+              date={shownDate}
+              isToday={shownDate === today}
+              fmt={fmt}
+            />
+          )}
         </div>
         <DateForm
           shownDate={shownDate}
@@ -125,6 +135,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
         accounts={allBalances.map((balance) => balance.account)}
         fmt={fmt}
         showAccountNames
+        today={today}
       />
 
       <div className="grid items-start gap-6 md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)]">
@@ -143,7 +154,14 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
           </p>
         )}
         {selection.type === 'account' ? (
-          <AccountDetail key={selected} balance={selection.row} earlier={earlier} fmt={fmt} />
+          <AccountDetail
+            key={selected}
+            balance={selection.row}
+            earlier={earlier}
+            mismatches={mismatches.filter((check) => check.accountId === selected)}
+            today={today}
+            fmt={fmt}
+          />
         ) : banks.length > 0 ? (
           <NewAccountPanel banks={banks} date={requestedDate} />
         ) : (
@@ -160,39 +178,50 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
   );
 }
 
-/**
- * The CHF total of the active Accounts open on the date, saying which ones it leaves out. With
- * nothing to sum it says why, rather than showing CHF 0.00.
- */
-function Total({
-  balances,
-  date,
-  fmt,
-}: {
+const TOTAL_LABEL_ID = 'accounts-total-label';
+
+interface TotalProps {
   balances: AccountBalance[];
+  /** "Net worth", or the total of the kind the list is narrowed to. */
+  label: string;
   date: string;
+  isToday: boolean;
   fmt: Formatter;
-}) {
+}
+
+/**
+ * The page's figure, drawn as Analytics' Key figures are: its name and when it stands, the CHF
+ * total of the Accounts open on the date (in `negative` below zero), and what it leaves out. With
+ * nothing to sum it shows a dash and says why, never CHF 0.00.
+ */
+function Total({ balances, label, date, isToday, fmt }: TotalProps) {
   const { amountMinor, missingRates, counted } = totalChfMinor(balances);
-  if (counted === 0 && missingRates === 0) {
-    return <p className="text-sm text-muted">No Account open yet on {fmt.date(date)}</p>;
-  }
   return (
-    <p className="text-sm text-muted">
-      Total{' '}
+    <div role="group" aria-labelledby={TOTAL_LABEL_ID} className="flex flex-col gap-0.5">
+      <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+        <span id={TOTAL_LABEL_ID} className="text-ink-soft">
+          {label}
+        </span>
+        <span className="text-muted">{isToday ? 'Today' : `On ${fmt.date(date)}`}</span>
+      </p>
       {counted > 0 ? (
-        <span className="font-semibold text-ink tabular-nums">
+        <p className={`${KEY_FIGURE_AMOUNT_CLASS} ${amountMinor < 0 ? 'text-negative' : ''}`}>
           {fmt.amount(amountMinor, { currency: BASE_CURRENCY })}
-        </span>
+        </p>
       ) : (
-        <span>
+        <p className={`${KEY_FIGURE_AMOUNT_CLASS} text-muted`}>
           <span aria-hidden="true">—</span>
-          <span className="sr-only">none</span>
-        </span>
+          <span className="sr-only">No total</span>
+        </p>
       )}
-      {missingRates > 0 &&
-        ` · ${missingRates} Account${missingRates === 1 ? '' : 's'} without an FX rate left out`}
-    </p>
+      {missingRates > 0 ? (
+        <p className="text-sm text-warning">
+          {missingRates} Account{missingRates === 1 ? '' : 's'} without an FX rate left out
+        </p>
+      ) : (
+        counted === 0 && <p className="text-sm text-muted">No Account was open yet</p>
+      )}
+    </div>
   );
 }
 

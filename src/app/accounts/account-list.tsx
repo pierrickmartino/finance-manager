@@ -1,6 +1,6 @@
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import Link from 'next/link';
-import { CARD_CLASS, GROUP_LABEL_CLASS } from '@/components/surface';
+import { BADGE_CLASS, CARD_CLASS, GROUP_LABEL_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import type { AccountBalance } from '@/server/services/accounts/balances';
 import type { AccountKind } from '@/server/services/accounts/input';
@@ -50,19 +50,14 @@ export function AccountList({
                     } ${account.archivedAt ? 'text-muted' : ''}`}
                   >
                     <span className="flex min-w-0 items-center gap-1.5">
-                      {mismatchedAccounts.has(account.id) && (
-                        <span
-                          title="Snapshot mismatch"
-                          className="h-2 w-2 shrink-0 rounded-full bg-warning"
-                        >
-                          <span className="sr-only">Snapshot mismatch</span>
-                        </span>
-                      )}
                       <span className="truncate">{account.name}</span>
                       {account.archivedAt && <span className="text-xs">(archived)</span>}
+                      {mismatchedAccounts.has(account.id) && (
+                        <span className={`shrink-0 ${BADGE_CLASS.warning}`}>Mismatch</span>
+                      )}
                     </span>
                     {isOpenOn(row) ? (
-                      <span className="tabular-nums">
+                      <span className="shrink-0 whitespace-nowrap tabular-nums">
                         {fmt.amount(balanceMinor, { currency: account.currency })}
                       </span>
                     ) : (

@@ -1,6 +1,11 @@
 /** Pure helpers for the Accounts page: its links, the selected Account, grouping and totals. */
 
-import { isAccountKind, matchesKinds, type AccountKind } from '@/server/services/accounts/input';
+import {
+  ACCOUNT_KIND_LABELS,
+  isAccountKind,
+  matchesKinds,
+  type AccountKind,
+} from '@/server/services/accounts/input';
 
 /** The fields of an Account balance these helpers read (an `AccountBalance` fits). */
 export interface BalanceRow {
@@ -9,6 +14,8 @@ export interface BalanceRow {
   date: string;
   /** Set when a Balance snapshot gives the balance: that snapshot's date. */
   snapshotDate: string | null;
+  /** Minor units of the Account's own Currency. */
+  balanceMinor: number;
   chf: { amountMinor: number } | null;
 }
 
@@ -67,22 +74,40 @@ export function isOpenOn(row: Pick<BalanceRow, 'account' | 'date' | 'snapshotDat
 }
 
 /**
- * The CHF total of the active Accounts open on the date. Accounts without an FX rate cannot be
- * summed: they are left out and counted, so the page can say so. `counted` is how many Accounts
- * the total sums; with none, there is no total to show (never a CHF 0.00 that means nothing).
+ * The CHF total of the Accounts open on the date, as Net worth sums them (GLOSSARY): an archived
+ * Account counts while it still holds money, and a zero balance needs no FX rate. Accounts without
+ * one cannot be summed: they are left out and counted, so the page can say so. `counted` is how
+ * many Accounts the total sums; with none, there is no total to show (never a CHF 0.00 that means
+ * nothing).
  */
 export function totalChfMinor(rows: readonly BalanceRow[]): {
   amountMinor: number;
   missingRates: number;
   counted: number;
 } {
-  const summable = rows.filter((row) => !row.account.archivedAt && isOpenOn(row));
-  const rated = summable.filter((row) => row.chf !== null);
+  const summable = rows.filter(
+    (row) => isOpenOn(row) && (!row.account.archivedAt || row.balanceMinor !== 0),
+  );
+  const values = summable.map((row) => row.chf?.amountMinor ?? (row.balanceMinor === 0 ? 0 : null));
+  const rated = values.filter((value) => value !== null);
   return {
-    amountMinor: rated.reduce((sum, row) => sum + row.chf!.amountMinor, 0),
-    missingRates: summable.length - rated.length,
+    amountMinor: rated.reduce((sum, value) => sum + value, 0),
+    missingRates: values.length - rated.length,
     counted: rated.length,
   };
+}
+
+/** What the page total is: Net worth over every kind, else the total of the kind shown. */
+export function totalLabel(kind: AccountKind | null): string {
+  return kind ? `Total of ${ACCOUNT_KIND_LABELS[kind].toLowerCase()} Accounts` : 'Net worth';
+}
+
+const MAX_QUOTED_LENGTH = 20;
+
+/** The message for a `?date=` that is no date: it quotes it (shortened) and says what is shown. */
+export function invalidDateMessage(value: string): string {
+  const quoted = value.length > MAX_QUOTED_LENGTH ? `${value.slice(0, MAX_QUOTED_LENGTH)}…` : value;
+  return `“${quoted}” isn't a date, so these are today's balances.`;
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;

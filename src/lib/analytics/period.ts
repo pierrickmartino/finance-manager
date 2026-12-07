@@ -225,6 +225,20 @@ export function presetStarts(
   ) as Record<PeriodPreset, string>;
 }
 
+/**
+ * The shortest preset whose Period on `today` reaches back to `date`: the one with the latest
+ * start on or before it, else All time. Presets are the only way to choose a Period (ADR-0021),
+ * so a link to a day in the past names this one.
+ */
+export function presetReaching(date: string, today: string): PeriodPreset {
+  let best: { preset: PeriodPreset; start: string } | null = null;
+  for (const preset of PERIOD_PRESETS) {
+    const start = PRESET_RULES[preset].start(today);
+    if (start !== null && start <= date && (!best || start > best.start)) best = { preset, start };
+  }
+  return best?.preset ?? 'all-time';
+}
+
 /** The longest Periods read by month, then by quarter, in calendar months reached. */
 const MAX_MONTHLY_MONTHS = 13;
 const MAX_QUARTERLY_MONTHS = 24;
