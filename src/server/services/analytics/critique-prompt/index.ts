@@ -3,7 +3,10 @@ import type { ServiceContext } from '../../context';
 import { loadAnalytics, type AnalyticsView } from '..';
 import { accountBalancesSection } from './account-balances';
 import { keyFiguresSection } from './key-figures';
+import { profitAndLossSection } from './profit-and-loss';
+import { profitPerIntervalSection } from './profit-per-interval';
 import { spendingByCategorySection } from './spending-by-category';
+import { spendingInsightsSection } from './spending-insights';
 
 /**
  * The Critique prompt (GLOSSARY, ADR-0040; spec #411): text built from Analytics as read, for the
@@ -36,8 +39,11 @@ export type CritiqueSection = (view: AnalyticsView, ctx: ServiceContext) => Prom
 /** The prompt's sections, in the order the page shows their Cards. */
 const SECTIONS: readonly CritiqueSection[] = [
   keyFiguresSection,
+  profitAndLossSection,
+  spendingInsightsSection,
   accountBalancesSection,
   spendingByCategorySection,
+  profitPerIntervalSection,
 ];
 
 /**
