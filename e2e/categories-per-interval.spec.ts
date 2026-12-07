@@ -74,7 +74,7 @@ test('opens from the sidebar Overview group over Last 12 months, each group over
   await expectPeriod(page, 'rolling-12-months');
   await expect(heatmapRow(page, NAME, `Pay ${suffix}`)).toBeVisible();
   await expect(heatmapRow(page, NAME, `Pay ${suffix} › Salary`)).toBeVisible();
-  expect((await columns(page, NAME)).slice(-2)).toEqual(['Total', 'Average']);
+  expect((await columns(page, NAME)).slice(-2)).toEqual(['Total', 'Average\nper month']);
   // Analytics no longer draws it, and its own link is the current page, not Analytics.
   await expect(
     nav.getByRole('list', { name: 'Overview' }).getByRole('link', { name: NAME }),
@@ -122,7 +122,7 @@ test('picking a Period reads it by year, averaging each row over the complete ye
   await expect.poll(async () => (await columns(page, NAME)).length).toBe(7);
   const flat = heatmapRow(page, NAME, `${home} › Flat`);
   // 1'200.00 over the four complete years: 300.00 a year; today's 800.00 is left out.
-  const average = flat.getByRole('link', { name: /average per complete Interval: / });
+  const average = flat.getByRole('link', { name: /average per complete year: / });
   await expect(average).toHaveAccessibleName(/300\.00/);
   // The salary falls only in the running year: nothing to average.
   await expect(heatmapRow(page, NAME, `Pay ${suffix} › Salary`).getByText('—')).toBeVisible();

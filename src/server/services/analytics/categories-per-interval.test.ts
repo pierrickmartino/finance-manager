@@ -122,8 +122,16 @@ describe('Categories per interval', () => {
     expect(card.isEmpty).toBe(false);
     expect(data.columns).toHaveLength(13);
     // Cut short at the Period's start, and to date.
-    expect(data.columns[0]).toMatchObject({ key: '2024-03', isPartial: true });
-    expect(data.columns.at(-1)).toMatchObject({ key: '2025-03', isPartial: true });
+    expect(data.columns[0]).toMatchObject({
+      key: '2024-03',
+      isPartial: true,
+      fullLabel: 'Mar 2024 (partial)',
+    });
+    expect(data.columns.at(-1)).toMatchObject({
+      key: '2025-03',
+      isPartial: true,
+      fullLabel: 'Mar 2025 to date',
+    });
     // Bonus and Hotels have nothing booked, so they are hidden, and so is the Travel group.
     expect(labels(data.rows)).toEqual([
       'Income',

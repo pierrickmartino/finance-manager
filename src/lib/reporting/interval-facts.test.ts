@@ -7,6 +7,7 @@ const column = (key: string, label: string, isPartial = false): HeatmapColumn =>
   label: label.split(' ')[0]!,
   fullLabel: label,
   isPartial,
+  isRunning: isPartial,
 });
 
 const row = (key: string, values: (number | null)[]): HeatmapRow => ({

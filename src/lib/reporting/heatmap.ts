@@ -2,7 +2,7 @@ import type { Measure, ReportHeader } from '@/server/services/reporting';
 import { UNCLASSIFIED_LABEL } from '@/server/services/reporting/query';
 import { divideRounded } from './average';
 import type { ChartSource, RowTree, RowTreeChild } from './chart-data';
-import { intervalLabel } from './interval-label';
+import { intervalLabel, isRunningInterval } from './interval-label';
 
 /**
  * A table Card: the engine's rows × columns grid as a heatmap, each
@@ -59,6 +59,8 @@ export interface HeatmapColumn {
   /** Every word, for the cells' accessible names. */
   fullLabel: string;
   isPartial: boolean;
+  /** Partial because it is still running; a partial column that is not was cut short. */
+  isRunning: boolean;
 }
 
 export interface HeatmapCell {
@@ -111,8 +113,37 @@ function columns(headers: readonly ReportHeader[]): HeatmapColumn[] {
       label,
       fullLabel: intervalLabel(header),
       isPartial: header.isPartial,
+      isRunning: isRunningInterval(header),
     };
   });
+}
+
+/**
+ * The key's line for the starred columns, saying why they are partial (GLOSSARY: Interval): cut
+ * short by the Period's start, still running, or both; null when every column is complete.
+ */
+export function partialKey(columns: readonly HeatmapColumn[]): string | null {
+  const partial = columns.filter((column) => column.isPartial);
+  const isCut = partial.some((column) => !column.isRunning);
+  const isRunning = partial.some((column) => column.isRunning);
+  if (isCut && isRunning) return "* dashed: cut short by the Period's start, or still running";
+  if (isCut) return "* dashed: cut short by the Period's start";
+  return isRunning ? '* dashed: still running' : null;
+}
+
+/** What one column is, by its key, for the Average's "per month": an Interval when it can't tell. */
+export type IntervalUnit = 'day' | 'month' | 'quarter' | 'year' | 'Interval';
+
+const UNIT_KEYS: readonly [IntervalUnit, RegExp][] = [
+  ['day', /^\d{4}-\d{2}-\d{2}$/],
+  ['month', /^\d{4}-\d{2}$/],
+  ['quarter', /^\d{4}-Q[1-4]$/],
+  ['year', /^\d{4}$/],
+];
+
+function intervalUnit(columns: readonly HeatmapColumn[]): IntervalUnit {
+  const key = columns[0]?.key ?? '';
+  return UNIT_KEYS.find(([, pattern]) => pattern.test(key))?.[0] ?? 'Interval';
 }
 
 /** The heat level for a size from 0 (none) to 1 (the largest cell). */
@@ -201,12 +232,19 @@ export interface TreeHeatmapUnclassified {
 
 export interface TreeHeatmap {
   columns: HeatmapColumn[];
+  /** What each column is: "month" for a Period read by month. */
+  interval: IntervalUnit;
   sections: TreeHeatmapSection[];
   /** Null when the tree holds nothing Unclassified. */
   unclassified: TreeHeatmapUnclassified | null;
   hasTotal: boolean;
-  /** An Average column is drawn beside Total: only when the source links one. */
+  /**
+   * An Average column is drawn beside Total: only when the source links one and some column is
+   * complete, for an average uses complete Intervals only.
+   */
   hasAverage: boolean;
+  /** The source links an Average, but no column is complete: the key says why there is none. */
+  hasNoCompleteInterval: boolean;
   isSigned: boolean;
 }
 
@@ -288,12 +326,17 @@ export function toTreeHeatmap(data: ChartSource, tree: RowTree): TreeHeatmap {
       })),
     };
   });
+  const heads = columns(data.columns);
+  const isAveraged = data.rowAverageHrefs !== undefined;
+  const hasComplete = completeColumns(data).length > 0;
   return {
-    columns: columns(data.columns),
+    columns: heads,
+    interval: intervalUnit(heads),
     sections,
     unclassified: unclassifiedOf(data, tree.unclassified),
     hasTotal: data.columns.length > 1,
-    hasAverage: data.rowAverageHrefs !== undefined,
+    hasAverage: isAveraged && hasComplete,
+    hasNoCompleteInterval: isAveraged && !hasComplete,
     isSigned: isSignedSource(data),
   };
 }

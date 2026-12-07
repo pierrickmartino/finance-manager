@@ -54,7 +54,7 @@ export default async function CategoriesPerIntervalPage({
             transactions={periodTransactions(reading)}
             frame="card"
           >
-            <CategoriesTable table={table} />
+            <CategoriesTable table={table} period={period} />
           </StreamedSection>
         </PeriodPendingRegion>
       </section>

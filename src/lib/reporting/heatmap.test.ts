@@ -5,6 +5,7 @@ import {
   compactValue,
   HEAT_LEVELS,
   heatLevel,
+  partialKey,
   toHeatmap,
   toTreeHeatmap,
   UNCLASSIFIED_LEVELS,
@@ -58,10 +59,22 @@ describe('toHeatmap', () => {
   });
 
   it('shortens month labels and marks the partial period', () => {
-    expect(toHeatmap(spending).columns).toEqual([
-      { key: expect.anything(), label: 'Sep', fullLabel: 'Sep 2026', isPartial: false },
-      { key: expect.anything(), label: 'Oct', fullLabel: 'Oct 2026', isPartial: false },
-      { key: expect.anything(), label: 'Nov', fullLabel: 'Nov 2026 to date', isPartial: true },
+    expect(toHeatmap(spending).columns).toEqual(
+      [
+        { label: 'Sep', fullLabel: 'Sep 2026', isPartial: false, isRunning: false },
+        { label: 'Oct', fullLabel: 'Oct 2026', isPartial: false, isRunning: false },
+        { label: 'Nov', fullLabel: 'Nov 2026 to date', isPartial: true, isRunning: true },
+      ].map((column) => ({ key: expect.anything(), ...column })),
+    );
+  });
+
+  it("tells a column cut short at the Period's start from the one still running", () => {
+    const cut = { ...header('Dec 2025', true), isCutShort: true };
+    const map = toHeatmap(source(['Rent'], [cut, header('Jan 2026', true)], [[1, 2]]));
+
+    expect(map.columns.map(({ fullLabel, isRunning }) => [fullLabel, isRunning])).toEqual([
+      ['Dec 2025 (partial)', false],
+      ['Jan 2026 to date', true],
     ]);
   });
 
@@ -323,6 +336,22 @@ describe('toTreeHeatmap', () => {
     expect(none.sections[0]!.groups[0]!.subtotal.average).toBeNull();
     expect(none.sections[0]!.average).toBeNull();
     expect(late.sections[0]!.groups[0]!.children[0]!.average).toBeNull();
+    // With no complete column, the Average column is left out, and the key says why.
+    expect(none).toMatchObject({ hasAverage: false, hasNoCompleteInterval: true });
+    expect(late).toMatchObject({ hasAverage: true, hasNoCompleteInterval: false });
+  });
+
+  it('names the Interval its columns are, for the Average: per month', () => {
+    const keyed = (key: string) => ({ ...header(key), key });
+    const unitOf = (keys: string[]) =>
+      toTreeHeatmap(averaged(source(['Food'], keys.map(keyed), [keys.map(() => 1)])), {
+        sections: [{ label: 'Expense', groups: [{ row: 0, children: [] }] }],
+      }).interval;
+
+    expect(unitOf(['2026-10', '2026-11'])).toBe('month');
+    expect(unitOf(['2026-Q3', '2026-Q4'])).toBe('quarter');
+    expect(unitOf(['2025', '2026'])).toBe('year');
+    expect(unitOf(['Total'])).toBe('Interval');
   });
 });
 
@@ -404,6 +433,29 @@ describe('toTreeHeatmap with Unclassified', () => {
     expect(UNCLASSIFIED_LEVELS).toHaveLength(HEAT_LEVELS.length);
     const mixes = UNCLASSIFIED_LEVELS.map((level) => level.mix);
     expect(mixes).toEqual([...mixes].sort((a, b) => a - b));
+  });
+});
+
+describe('partialKey', () => {
+  const column = (isPartial: boolean, isRunning: boolean) => ({
+    key: null,
+    label: '',
+    fullLabel: '',
+    isPartial,
+    isRunning,
+  });
+
+  it('says why the starred columns are partial: cut short, still running, or both', () => {
+    const cut = column(true, false);
+    const running = column(true, true);
+    const whole = column(false, false);
+
+    expect(partialKey([whole, whole])).toBeNull();
+    expect(partialKey([whole, running])).toBe('* dashed: still running');
+    expect(partialKey([cut, whole])).toBe("* dashed: cut short by the Period's start");
+    expect(partialKey([cut, whole, running])).toBe(
+      "* dashed: cut short by the Period's start, or still running",
+    );
   });
 });
 

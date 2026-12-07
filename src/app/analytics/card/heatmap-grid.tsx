@@ -11,6 +11,7 @@ import {
   HEAT_HUE,
   HEAT_LEVELS,
   HEAT_PARTIAL_OUTLINE,
+  partialKey,
   UNCLASSIFIED_HUE,
   UNCLASSIFIED_LEVELS,
   type Heatmap,
@@ -19,6 +20,7 @@ import {
   type HeatmapCell,
   type HeatmapColumn,
   type HeatmapRow,
+  type IntervalUnit,
   type TreeHeatmap,
   type TreeHeatmapGroup,
   type TreeHeatmapSection,
@@ -115,16 +117,12 @@ const STICKY_CORNER_CLASS =
 interface ColumnHeadsProps {
   columns: HeatmapColumn[];
   hasTotal: boolean;
-  hasAverage?: boolean;
+  /** The Interval the Average is per, when there is an Average column. */
+  averagePer?: IntervalUnit;
   isSticky?: boolean;
 }
 
-function ColumnHeads({
-  columns,
-  hasTotal,
-  hasAverage = false,
-  isSticky = false,
-}: ColumnHeadsProps) {
+function ColumnHeads({ columns, hasTotal, averagePer, isSticky = false }: ColumnHeadsProps) {
   const sticky = isSticky ? STICKY_HEAD_CLASS : '';
   return (
     <thead>
@@ -148,13 +146,15 @@ function ColumnHeads({
             Total
           </th>
         )}
-        {hasAverage && (
+        {averagePer && (
           <th
             scope="col"
-            title="Per complete Interval"
-            className={`px-1 text-right font-normal text-muted ${sticky}`}
+            title={`Per complete ${averagePer}: the * columns are left out`}
+            aria-label={`Average per complete ${averagePer}`}
+            className={`px-1 text-right leading-tight font-normal whitespace-nowrap text-muted ${sticky}`}
           >
             Average
+            <span className="block text-[0.625rem]">per {averagePer}</span>
           </th>
         )}
       </tr>
@@ -219,20 +219,28 @@ function RowTotal({ row, text, className }: { row: HeatmapRow; text: Text; class
 function RowAverage({
   row,
   text,
+  per,
   className,
 }: {
   row: AveragedHeatmapRow;
   text: Text;
+  /** The Interval it is per: "month". */
+  per: IntervalUnit;
   className: string;
 }) {
+  const none = `Nothing booked in a complete ${per}`;
   return (
     <td className={`pl-2 text-right whitespace-nowrap tabular-nums ${className}`}>
       {row.average === null || row.averageHref === null ? (
-        <span className="text-muted">—</span>
+        // Not zero by mistake: what it has falls only in the partial columns.
+        <span className="text-muted" title={none}>
+          <span aria-hidden>—</span>
+          <span className="sr-only">{none}</span>
+        </span>
       ) : (
         <Link
           href={row.averageHref}
-          aria-label={`${row.label}, average per complete Interval: ${text.full(row.average)}`}
+          aria-label={`${row.label}, average per complete ${per}: ${text.full(row.average)}`}
           title={text.full(row.average)}
           className="hover:underline pointer-coarse:inline-block pointer-coarse:py-2"
         >
@@ -257,8 +265,19 @@ function HeatScale({ scale = CATEGORY_SCALE }: { scale?: HeatScaleSpec }) {
   );
 }
 
-const partialNote = (columns: HeatmapColumn[]) =>
-  columns.some((column) => column.isPartial) ? ' · * dashed: period still running' : '';
+/** The key's line for the starred columns, after a separator; nothing when none is partial. */
+const partialNote = (columns: HeatmapColumn[]) => {
+  const key = partialKey(columns);
+  return key ? ` · ${key}` : '';
+};
+
+/** The key's line for the Average: what it is per, or why there is none. */
+function averageNote(map: TreeHeatmap): string {
+  if (map.hasNoCompleteInterval) return ` · No average: no complete ${map.interval} in this Period`;
+  if (!map.hasAverage) return '';
+  const leftOut = map.columns.some((column) => column.isPartial) ? ', * columns left out' : '';
+  return ` · Average: per complete ${map.interval}${leftOut}`;
+}
 
 /** Rows ranked by their total, largest first, every cell shaded against the largest. */
 export function RankedHeatmapGrid({ map }: { map: Heatmap }) {
@@ -332,10 +351,11 @@ export function TreeHeatmapGrid({ map, label, isSticky }: TreeHeatmapGridProps) 
     <figure
       className={
         // Scrolling both ways inside itself, so its head and first column can stick to its edges;
-        // a figure focused by the arrows scrolls clear of both.
+        // a figure focused by the arrows scrolls clear of both. Positioned, so the text kept for
+        // assistive technology in its far columns scrolls inside it, not out across the page.
         isSticky
-          ? 'max-h-[calc(100dvh-14rem)] min-h-64 scroll-pt-9 scroll-pl-34 overflow-auto sm:scroll-pl-50'
-          : 'min-h-0 overflow-x-auto'
+          ? 'relative max-h-[calc(100dvh-14rem)] min-h-64 scroll-pt-9 scroll-pl-34 overflow-auto sm:scroll-pl-50'
+          : 'relative min-h-0 overflow-x-auto'
       }
     >
       <p id={hintId} className="sr-only">
@@ -351,7 +371,7 @@ export function TreeHeatmapGrid({ map, label, isSticky }: TreeHeatmapGridProps) 
         <ColumnHeads
           columns={map.columns}
           hasTotal={map.hasTotal}
-          hasAverage={map.hasAverage}
+          averagePer={map.hasAverage ? map.interval : undefined}
           isSticky={isSticky}
         />
         {map.sections.map((section) => (
@@ -364,6 +384,7 @@ export function TreeHeatmapGrid({ map, label, isSticky }: TreeHeatmapGridProps) 
                 columns={map.columns}
                 hasTotal={map.hasTotal}
                 hasAverage={map.hasAverage}
+                per={map.interval}
                 isSticky={isSticky}
                 text={text}
               />
@@ -377,6 +398,7 @@ export function TreeHeatmapGrid({ map, label, isSticky }: TreeHeatmapGridProps) 
             span={span}
             hasTotal={map.hasTotal}
             hasAverage={map.hasAverage}
+            per={map.interval}
             isSticky={isSticky}
             text={text}
           />
@@ -401,25 +423,22 @@ export function TreeHeatmapGrid({ map, label, isSticky }: TreeHeatmapGridProps) 
           </>
         )}
         {partialNote(map.columns)}
+        {averageNote(map)}
       </figcaption>
     </figure>
   );
 }
 
-interface GroupRowsProps {
+interface GroupRowsProps extends RowColumnsProps {
   group: TreeHeatmapGroup;
-  columns: HeatmapColumn[];
-  hasTotal: boolean;
-  hasAverage: boolean;
-  isSticky: boolean;
-  text: Text;
 }
 
 /**
  * A group's subtotal as a sunken band of plain bold figures, so it never outweighs what it adds
  * up, then its Categories on a tree line, each named in full for assistive technology.
  */
-function GroupRows({ group, columns, hasTotal, hasAverage, isSticky, text }: GroupRowsProps) {
+function GroupRows({ group, ...rest }: GroupRowsProps) {
+  const { columns, hasTotal, hasAverage, per, isSticky, text } = rest;
   const { subtotal, children } = group;
   const first = firstColumnClass(isSticky);
   return (
@@ -466,6 +485,7 @@ function GroupRows({ group, columns, hasTotal, hasAverage, isSticky, text }: Gro
           <RowAverage
             row={subtotal}
             text={text}
+            per={per}
             className="rounded-r-md pr-2 text-sm font-semibold"
           />
         )}
@@ -477,11 +497,7 @@ function GroupRows({ group, columns, hasTotal, hasAverage, isSticky, text }: Gro
           parent={subtotal.label}
           isLast={i === children.length - 1}
           scale={CATEGORY_SCALE}
-          columns={columns}
-          hasTotal={hasTotal}
-          hasAverage={hasAverage}
-          isSticky={isSticky}
-          text={text}
+          {...rest}
         />
       ))}
     </>
@@ -496,6 +512,8 @@ interface RowColumnsProps {
   columns: HeatmapColumn[];
   hasTotal: boolean;
   hasAverage: boolean;
+  /** The Interval the Average is per: "month". */
+  per: IntervalUnit;
   isSticky: boolean;
   text: Text;
 }
@@ -510,7 +528,7 @@ interface ChildRowProps extends RowColumnsProps {
 
 /** A row on a tree line under what it falls under, shaded on `scale`, named in full. */
 function ChildRow({ row, parent, isLast, scale, columns, ...rest }: ChildRowProps) {
-  const { hasTotal, hasAverage, isSticky, text } = rest;
+  const { hasTotal, hasAverage, per, isSticky, text } = rest;
   return (
     <tr>
       <th
@@ -542,7 +560,7 @@ function ChildRow({ row, parent, isLast, scale, columns, ...rest }: ChildRowProp
         />
       ))}
       {hasTotal && <RowTotal row={row} text={text} className="text-ink-soft" />}
-      {hasAverage && <RowAverage row={row} text={text} className="text-ink-soft" />}
+      {hasAverage && <RowAverage row={row} text={text} per={per} className="text-ink-soft" />}
     </tr>
   );
 }
