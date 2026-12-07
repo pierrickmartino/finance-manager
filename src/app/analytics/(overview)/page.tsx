@@ -8,6 +8,7 @@ import {
   legacyPeriod,
   periodDates,
   periodFromParams,
+  periodToParams,
   unknownPeriod,
   unpinnedPage,
   type PinnableSection,
@@ -26,6 +27,7 @@ import {
 } from '@/server/services/analytics';
 import { CardGroup } from '../card-group';
 import { CardSection } from '../card-section';
+import { CritiquePrompt } from '../critique-prompt';
 import { KeyFiguresPlaceholder, KeyFiguresSection } from '../key-figures';
 import { ProfitAndLossSection } from '../profit-and-loss';
 import { RecentTransactionsSection } from '../recent-transactions';
@@ -60,7 +62,8 @@ export const metadata: Metadata = { title: 'Analytics · Finance Manager' };
  * GLOSSARY: Categories per interval). So are a former `income-and-expense-per-interval` or
  * `net-cash-flow` pin: those Cards were folded into Profit per interval (ADR-0030).
  *
- * Its layout (./page-grid): the header (the title beside the Period control), then the Key
+ * Its layout (./page-grid): the header (the title beside the Period control, the Critique
+ * prompt's button before it: ../critique-prompt.tsx, ADR-0040), then the Key
  * figures as one ruled row; under them, Profit and loss ruled as a ledger with the spending
  * insight under it, and beside them what stands today: Recent transactions, then Account
  * balances. Under both, the page's full width, the Cards read over the Period (GLOSSARY: Card):
@@ -120,6 +123,9 @@ export default async function AnalyticsPage({
           today={today}
           cardPeriods={cardPeriods}
           unknownPeriod={unknownPeriod(params)}
+          actions={
+            <CritiquePrompt search={periodToParams({ period: chosen, cardPeriods }).toString()} />
+          }
         />
         <PeriodPendingRegion className={PARTS_CLASS}>
           {/* Key figures: Net worth and Net cash flow, one ruled row at every width. */}

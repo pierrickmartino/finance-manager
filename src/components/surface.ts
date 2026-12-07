@@ -83,6 +83,13 @@ export const DOCK_BUTTON_CLASS =
  */
 export const DRAWER_CLASS =
   'drawer-enter fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-[46rem] border-l border-accent/50 bg-paper p-0 text-ink shadow-2xl backdrop:bg-paper/60';
+/**
+ * A dialog over the page (the Critique prompt's preview): a modal `<dialog>` centred on the
+ * screen, a floating layer (FLOATING_CLASS) with a deep shadow, the page dimmed behind it. It
+ * never grows past the screen: its content scrolls inside it, and on a phone it spans the width
+ * within the 16px gutters.
+ */
+export const DIALOG_CLASS = `fixed inset-0 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto overscroll-contain rounded-lg ${FLOATING_CLASS} p-5 text-ink shadow-2xl backdrop:bg-paper/60`;
 /** A popover over the page: a menu or picker opened from a toolbar or the dock. */
 export const POPOVER_CLASS = `rounded-lg ${FLOATING_CLASS} p-2 text-ink shadow-xl`;
 /**

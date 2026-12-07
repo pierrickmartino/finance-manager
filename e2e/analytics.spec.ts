@@ -28,6 +28,7 @@ import {
   seedOldPurchase,
   seedPurchase,
   seedSalary,
+  STARTS,
   TODAY,
   YEAR,
 } from './support/analytics';
@@ -1093,4 +1094,35 @@ test('the Unclassified row says how many Transactions are left to classify and o
   await expect(classify).toBeVisible();
   await classify.click();
   await expect(page).toHaveURL(/\/unclassified$/);
+});
+
+test('Copy critique prompt opens its preview over the Period, and Copy puts it on the clipboard', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const suffix = Date.now();
+  const { bank, description } = await seedSalary(suffix);
+  await seedOldPurchase(suffix);
+
+  await page.goto('/analytics?period=rolling-90-days');
+  const open = page.getByRole('button', { name: 'Copy critique prompt' });
+  await expect(open).toBeEnabled();
+  await open.click();
+
+  // Built as the dialog opens: the preamble, then the Key figures over the page's Period.
+  const dialog = page.getByRole('dialog', { name: 'Critique prompt' });
+  const preview = dialog.getByRole('textbox', { name: 'Critique prompt preview' });
+  await expect(preview).toHaveValue(/^Please critique the finances of a Swiss household/);
+  await expect(preview).not.toBeEditable();
+  const text = await preview.inputValue();
+  const dates = periodDates({ from: STARTS['rolling-90-days'], to: TODAY });
+  expect(text).toContain('## Key figures');
+  expect(text).toContain(`Period: Last 90 days, ${dates} (today).`);
+  expect(text).not.toContain(bank);
+  expect(text).not.toContain(description);
+
+  await dialog.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect(dialog.getByRole('status')).toHaveText('Copied. Paste it into your AI assistant.');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
 });

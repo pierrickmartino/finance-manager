@@ -262,6 +262,7 @@ export type {
 } from './profit-and-loss';
 export type { RecentTransaction, RecentTransactions } from './recent-transactions';
 export { ACCOUNT_BALANCES } from './account-balances';
+export { buildCritiquePrompt, CRITIQUE_PREAMBLE } from './critique-prompt';
 export {
   CATEGORIES_PER_INTERVAL,
   type CategoriesPerIntervalTable,
