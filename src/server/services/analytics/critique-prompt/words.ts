@@ -32,6 +32,11 @@ export function signedPercent(share: number): string {
   return `${signOf(share)}${formatPercent(Math.abs(share), PROMPT_NUMBER_FORMAT)}`;
 }
 
+/** A part's share of a whole (0–1), one decimal and no sign: "75.0%". */
+export function share(part: number): string {
+  return formatPercent(part, PROMPT_NUMBER_FORMAT);
+}
+
 /** A change's amount, then its % when there is one: "+CHF 500 (+25.0%)". */
 export function changeInWords(change: Pick<KeyFigureChange, 'amount' | 'percent'>): string {
   const amount = signedChf(change.amount);

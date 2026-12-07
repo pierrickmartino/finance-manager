@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fixToday, seedClassified, seedEarlyStart } from '@test/support/analytics';
+import { fixToday, loadSection, seedClassified, seedEarlyStart } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
+import { seedEurRates } from '@test/support/fx';
 import { MONTHLY } from '@test/support/periods';
 import { presetPeriod } from '@/lib/analytics/period';
 import { createAccount, type Account } from '../accounts';
@@ -8,7 +9,7 @@ import { createBank } from '../banks';
 import { createCategory, createCategoryGroup } from '../categories';
 import { buildCritiquePrompt } from './critique-prompt';
 
-/** The Critique prompt (GLOSSARY, ADR-0040; spec #411, ticket #412). */
+/** The Critique prompt (GLOSSARY, ADR-0040; spec #411, tickets #412 and #414). */
 
 const t = setupTestDatabase();
 
@@ -83,7 +84,11 @@ describe('Critique prompt', () => {
     expect(preamble).toContain('Swiss francs (CHF), rounded to whole francs');
     expect(preamble).toContain('spending, savings and trends');
     expect(preamble).toContain('data gap');
-    expect(headings(text)).toEqual(['Key figures']);
+    expect(headings(text)).toEqual([
+      'Key figures',
+      'Account balances in CHF',
+      'Spending by Category',
+    ]);
   });
 
   it("states the Key figures in whole francs, with the Period's and the Comparison period's dates", async () => {
@@ -125,6 +130,92 @@ describe('Critique prompt', () => {
     expect(keyFigures).toContain(
       '- Net cash flow over the Period: CHF 300. Not compared: Transactions start 3 Feb 2025.',
     );
+  });
+
+  it('lists the spending by Category with its share, what is still Unclassified last', async () => {
+    fixToday('2025-05-20');
+    const account = await household();
+    await seedClassified(t.ctx, account, [{ bookingDate: '2025-04-01', amountMinor: -10_000 }]);
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY);
+
+    // Groceries 300.60 and 100.00 Unclassified: 400.60 spent, 75.0% and 25.0% of it.
+    expect(section(text, 'Spending by Category')).toBe(
+      [
+        '## Spending by Category',
+        '',
+        'Period: Last 12 months, 21 May 2024 – 20 May 2025 (today).',
+        "Money spent, shown positive, with each part's share of it.",
+        '',
+        '- Living › Groceries: CHF 301 (75.0%)',
+        '',
+        'Unclassified, not yet given a Category: CHF 100 (25.0%)',
+        '',
+        'Spent in total: CHF 401',
+      ].join('\n'),
+    );
+    const card = await loadSection(t.ctx, MONTHLY, 'spendingByCategory');
+    expect(card.total.value).toBe(-40_060);
+  });
+
+  it('reads the spending by Category over its Card Period when pinned, and says so', async () => {
+    fixToday('2025-05-20');
+    await household();
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY, {
+      'spending-by-category': 'year-to-date',
+    });
+
+    // Only the March groceries fall in 2025; the Key figures still read the page's Period.
+    const spending = section(text, 'Spending by Category');
+    expect(spending).toContain(
+      "Card Period: Year to date, 1 Jan – 20 May 2025 (today), pinned instead of the page's Period.",
+    );
+    expect(spending).toContain('- Living › Groceries: CHF 301 (100.0%)');
+    expect(spending).not.toContain('Unclassified');
+    expect(section(text, 'Key figures')).toContain('Period: Last 12 months,');
+  });
+
+  it("lists each Account's balance today in CHF alone, a foreign one converted", async () => {
+    fixToday('2025-05-20');
+    await household();
+    const bank = await createBank(t.ctx, { name: 'Qwv Bank' });
+    const foreign = (name: string, currency: string, iban: string) =>
+      createAccount(t.ctx, {
+        bankId: bank.id,
+        name,
+        currency,
+        iban,
+        kind: 'current',
+        importFormat: 'ubs_csv',
+        openingBalanceMinor: 0,
+      });
+    const travel = await foreign('Travel money', 'EUR', 'FR76 3000 6000 0112 3456 7890 189');
+    const trip = await foreign('Trip fund', 'USD', 'DE89 3704 0044 0532 0130 00');
+    await seedEurRates(t.ctx, [['2025-05-20', '0.9500']]);
+    await seedClassified(t.ctx, travel, [{ bookingDate: '2025-05-02', amountMinor: 12_345 }]);
+    await seedClassified(t.ctx, trip, [{ bookingDate: '2025-05-03', amountMinor: 45_678 }]);
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY);
+
+    // EUR 123.45 at 0.95 is CHF 117.28; USD has no FX rate, so it is left out of the total
+    // (2,199.50 + 117.28), as on the page.
+    expect(section(text, 'Account balances in CHF')).toBe(
+      [
+        '## Account balances in CHF',
+        '',
+        "Today, 20 May 2025, each Account converted to CHF at today's FX rate.",
+        '',
+        "- Everyday: CHF 2'200",
+        '- Travel money: CHF 117',
+        '- Trip fund: no FX rate today, so left out of the total',
+        '',
+        "Total: CHF 2'317",
+      ].join('\n'),
+    );
+    const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
+    expect(card.strip.total).toBe(231_678);
+    expect(text).not.toMatch(/EUR|USD|123|457|Qwv|FR76|DE89/);
   });
 
   it('never names a Payee, a Bank, an IBAN or a Transaction', async () => {
