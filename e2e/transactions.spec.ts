@@ -291,6 +291,40 @@ test('narrows the list with a date preset and widens it again by a filter chip',
   await expect(search.getByText('Filtered by')).toBeHidden();
 });
 
+test.describe('on a phone', () => {
+  test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
+
+  test('rows give the name room, every checkbox takes a thumb, and More filters stays on screen', async ({
+    page,
+  }) => {
+    const accountName = await importUbsAccount(page, 'Phone list');
+    const rows = await listAccount(page, accountName);
+
+    // The date leaves its column for the row's meta line
+    const table = page.getByRole('table', { name: 'Transactions' });
+    await expect(table.getByRole('columnheader', { name: 'Date' })).toBeHidden();
+    await expect(rows.first()).toContainText(/\d{2}\.\d{2}\.\d{4} · /);
+
+    // A row's checkbox cell is at least 44px each way (ADR-0034); a tap low in it ticks that
+    // row, not the next one
+    const target = rows.first().locator('td').first().locator('label');
+    const box = (await target.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height - 4);
+    await expect(rows.first().getByRole('checkbox')).toBeChecked();
+    await expect(rows.nth(1).getByRole('checkbox')).not.toBeChecked();
+
+    // More filters spans the toolbar instead of hanging off the screen's left edge
+    const search = await openMoreFilters(page);
+    await expect(search.getByLabel('From', { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(search.getByLabel('To', { exact: true })).toBeInViewport({ ratio: 1 });
+    const panel = (await search.locator('details[open] > div').boundingBox())!;
+    expect(panel.x).toBeGreaterThanOrEqual(0);
+    expect(panel.x + panel.width).toBeLessThanOrEqual(PHONE.width);
+  });
+});
+
 test('a one-Account list names no Account and no "Manual", and shows a Payee row’s bank text', async ({
   page,
 }) => {

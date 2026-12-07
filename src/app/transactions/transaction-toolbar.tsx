@@ -77,6 +77,7 @@ export function TransactionToolbar({ values, lists, fmt }: TransactionToolbarPro
         <Menu
           trigger={moreCount > 0 ? `More filters · ${moreCount}` : 'More filters'}
           triggerClassName={SECONDARY_BUTTON_CLASS}
+          shouldSpanContainerOnPhone
         >
           <MoreFilters values={values} lists={lists} />
         </Menu>

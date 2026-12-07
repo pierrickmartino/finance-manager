@@ -99,7 +99,8 @@ export function TransactionList({
                   label="Select every Transaction on this page"
                 />
               </th>
-              <th className={`${CELL} text-left font-medium`}>Date</th>
+              {/* On a phone the date moves into each row's meta line, leaving the name room. */}
+              <th className={`${CELL} hidden text-left font-medium sm:table-cell`}>Date</th>
               <th className={`${CELL} text-left font-medium`}>Transaction</th>
               <th className={`${CELL} text-right font-medium`}>Amount</th>
             </tr>
@@ -139,17 +140,14 @@ function Row({ transaction, openHref, isOpen, isAccountShown, isTicked, onTick }
   const fmt = useFormatter();
   const name = transactionName(transaction);
   const description = rowDescription(transaction);
+  const date = fmt.date(transaction.bookingDate);
   // Rows carry their own solid fill, so a dense list stays crisp.
   const rowClass = isTicked ? 'bg-accent-tint' : isOpen ? 'bg-sunken' : 'bg-surface hover:bg-paper';
   return (
     <tr className={rowClass}>
-      <RowCheckboxCell
-        isTicked={isTicked}
-        onTick={onTick}
-        label={`Select ${name} on ${fmt.date(transaction.bookingDate)}`}
-      />
-      <td className={`${CELL} whitespace-nowrap text-muted tabular-nums`}>
-        {fmt.date(transaction.bookingDate)}
+      <RowCheckboxCell isTicked={isTicked} onTick={onTick} label={`Select ${name} on ${date}`} />
+      <td className={`${CELL} hidden whitespace-nowrap text-muted tabular-nums sm:table-cell`}>
+        {date}
       </td>
       <td className={`${CELL} max-w-0 w-full`}>
         <Link
@@ -159,10 +157,12 @@ function Row({ transaction, openHref, isOpen, isAccountShown, isTicked, onTick }
           {...{ [ROW_LINK_ATTRIBUTE]: transaction.id }}
           className="flex items-center gap-2 font-medium hover:underline"
         >
-          <span className="truncate">{name}</span>
+          {/* Two lines on a phone, where one would cut a name to a few letters. */}
+          <span className="line-clamp-2 break-words sm:block sm:truncate">{name}</span>
           <OpeningHint />
         </Link>
         <div className="truncate text-xs text-muted">
+          <span className="tabular-nums sm:hidden">{date} · </span>
           <CategoryLabel transaction={transaction} />
           {description && <span data-testid="row-description"> · {description}</span>}
           {isAccountShown && ` · ${transaction.accountName}`}
