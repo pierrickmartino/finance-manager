@@ -1,6 +1,6 @@
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import Link from 'next/link';
-import { CARD_CLASS } from '@/components/surface';
+import { CARD_CLASS, LIST_ITEM_CLASS, LIST_ITEM_QUIET_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { banksHref, NEW_BANK, type BankSummary } from './view';
 
@@ -12,8 +12,6 @@ interface BankListProps {
 }
 
 const ITEM_CLASS = 'rounded-md px-3 py-2.5 text-sm';
-const SELECTED_CLASS = 'bg-sunken font-medium';
-const IDLE_CLASS = 'hover:bg-paper';
 
 /**
  * The master list: each Bank with its active Account count and CHF total. The last entry
@@ -32,12 +30,14 @@ export function BankList({ summaries, selected, fmt }: BankListProps) {
                 scroll={false}
                 aria-current={isSelected ? 'true' : undefined}
                 className={`flex items-center justify-between gap-3 ${ITEM_CLASS} ${
-                  isSelected ? SELECTED_CLASS : IDLE_CLASS
+                  LIST_ITEM_CLASS[isSelected ? 'selected' : 'idle']
                 }`}
               >
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate">{bank.name}</span>
-                  <span className="text-xs font-normal text-muted">
+                  <span
+                    className={`text-xs font-normal ${LIST_ITEM_QUIET_CLASS[isSelected ? 'selected' : 'idle']}`}
+                  >
                     {activeCount} Account{activeCount === 1 ? '' : 's'}
                   </span>
                 </span>
@@ -54,7 +54,7 @@ export function BankList({ summaries, selected, fmt }: BankListProps) {
         scroll={false}
         aria-current={selected === NEW_BANK ? 'true' : undefined}
         className={`mt-3 border border-dashed border-rule-strong text-center ${ITEM_CLASS} ${
-          selected === NEW_BANK ? SELECTED_CLASS : IDLE_CLASS
+          LIST_ITEM_CLASS[selected === NEW_BANK ? 'selected' : 'idle']
         }`}
       >
         + New Bank

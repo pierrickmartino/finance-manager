@@ -4,8 +4,10 @@ import {
   CARD_CLASS,
   HEADLINE_AMOUNT_CLASS,
   PRIMARY_BUTTON_CLASS,
+  SECONDARY_BUTTON_CLASS,
   SECTION_TITLE_CLASS,
 } from '@/components/surface';
+import { accountHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
 import { ACCOUNT_KIND_LABELS, IMPORT_FORMAT_LABELS } from '@/server/services/accounts';
 import type { AccountBalance } from '@/server/services/accounts/balances';
@@ -86,9 +88,20 @@ export function AccountDetail({ balance, earlier, mismatches, today, fmt }: Acco
             </p>
           )}
         </div>
-        <Link href={`/accounts/${account.id}`} className={`touch-target ${PRIMARY_BUTTON_CLASS}`}>
-          Open Account →
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* The recurring job here: an importing Account's file import, first on its Manage tab. */}
+          {account.importFormat && !account.archivedAt && (
+            <Link
+              href={`${accountHref(account.id, { tab: 'manage' })}#import-file`}
+              className={`touch-target ${SECONDARY_BUTTON_CLASS}`}
+            >
+              Import a file
+            </Link>
+          )}
+          <Link href={accountHref(account.id)} className={`touch-target ${PRIMARY_BUTTON_CLASS}`}>
+            Open Account →
+          </Link>
+        </div>
       </div>
 
       <AccountMismatchNotice

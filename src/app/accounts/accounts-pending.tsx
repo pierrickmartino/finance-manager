@@ -11,7 +11,8 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { FieldError } from '@/components/form';
+import { FieldError, INPUT_CLASS } from '@/components/form';
+import { LINK_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from '@/components/surface';
 import {
   ACCOUNT_KIND_LABELS,
   ACCOUNT_KINDS,
@@ -127,9 +128,10 @@ export function AccountRowLink({
   );
 }
 
-// On a touch screen the date, the kind and Show grow to 44px tall (ADR-0034).
-const CONTROL =
-  'rounded-md border border-rule-strong bg-surface px-2 py-1 text-sm pointer-coarse:min-h-11';
+// The shared input and secondary button, which share a height; on a touch screen they grow to
+// 44px tall (ADR-0034).
+const CONTROL = `${INPUT_CLASS} pointer-coarse:min-h-11`;
+const SHOW_BUTTON = `${SECONDARY_BUTTON_CLASS} pointer-coarse:min-h-11`;
 
 interface BalanceFiltersProps {
   shownDate: string;
@@ -208,11 +210,11 @@ export function BalanceFilters({
           ))}
         </select>
       </label>
-      <button type="submit" className={CONTROL}>
+      <button type="submit" className={SHOW_BUTTON}>
         Show
       </button>
       {requestedDate && (
-        <Link href={todayHref} onClick={onToday} className="touch-target underline">
+        <Link href={todayHref} onClick={onToday} className={`touch-target ${LINK_BUTTON_CLASS}`}>
           Today
         </Link>
       )}

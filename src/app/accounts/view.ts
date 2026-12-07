@@ -22,6 +22,7 @@ export interface BalanceRow {
 /** `?account=new` shows the New Account form in the detail pane. */
 export const NEW_ACCOUNT = 'new';
 
+import { LIST_ITEM_CLASS } from '@/components/surface';
 import { accountsHref } from '@/lib/accounts/links';
 
 export { accountsHref };
@@ -153,11 +154,19 @@ export function filtersHref(
 }
 
 /**
- * An Account row's look in the list. Rows stack, so on a touch screen each grows its own padding
- * to 44px (ADR-0034) rather than an overlapping hit area.
+ * An Account row's look in the list: a master list's row (`LIST_ITEM_CLASS`), an archived one in
+ * `muted` until selected. Rows stack, so on a touch screen each grows its own padding to 44px
+ * (ADR-0034) rather than an overlapping hit area. It is a `group`, so the quiet text inside it
+ * (`ROW_QUIET_CLASS`) follows its selection, which the list may show before the page arrives.
  */
 export function rowClass(isSelected: boolean, isArchived: boolean): string {
-  const state = isSelected ? 'bg-sunken font-medium' : 'hover:bg-paper';
-  const tone = isArchived ? 'text-muted' : '';
-  return `items-center justify-between gap-3 rounded-md px-2 py-2 text-sm pointer-coarse:py-3 ${state} ${tone}`;
+  const state = isSelected
+    ? LIST_ITEM_CLASS.selected
+    : `${LIST_ITEM_CLASS.idle} ${isArchived ? 'text-muted' : ''}`;
+  return `group items-center justify-between gap-3 rounded-md px-2 py-2 text-sm pointer-coarse:py-3 ${state}`;
 }
+
+/** Quiet text in an Account row: `muted`, or 70% of the row's text while the row is selected. */
+// Written out in full: Tailwind only generates the classes it finds as literal strings.
+export const ROW_QUIET_CLASS =
+  'text-muted group-aria-[current=true]:text-current group-aria-[current=true]:opacity-70';

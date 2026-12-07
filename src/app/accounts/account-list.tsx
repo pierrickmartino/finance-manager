@@ -1,12 +1,20 @@
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import Link from 'next/link';
-import { BADGE_CLASS, CARD_CLASS, GROUP_LABEL_CLASS } from '@/components/surface';
+import { BADGE_CLASS, CARD_CLASS, GROUP_LABEL_CLASS, LIST_ITEM_CLASS } from '@/components/surface';
 import { accountHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
 import type { AccountBalance } from '@/server/services/accounts/balances';
 import type { AccountKind } from '@/server/services/accounts/input';
 import { AccountRowLink } from './accounts-pending';
-import { accountsHref, groupByBank, isOpenOn, NEW_ACCOUNT, rowClass, totalChfMinor } from './view';
+import {
+  accountsHref,
+  groupByBank,
+  isOpenOn,
+  NEW_ACCOUNT,
+  ROW_QUIET_CLASS,
+  rowClass,
+  totalChfMinor,
+} from './view';
 
 interface AccountListProps {
   balances: AccountBalance[];
@@ -77,7 +85,7 @@ export function AccountList({
         scroll={false}
         aria-current={selected === NEW_ACCOUNT ? 'true' : undefined}
         className={`mt-3 rounded-md border border-dashed border-rule-strong px-2 py-2 text-center text-sm pointer-coarse:py-3 ${
-          selected === NEW_ACCOUNT ? 'bg-sunken font-medium' : 'hover:bg-paper'
+          selected === NEW_ACCOUNT ? LIST_ITEM_CLASS.selected : LIST_ITEM_CLASS.idle
         }`}
       >
         + New Account
@@ -109,7 +117,7 @@ function AccountRowContent({
           {fmt.amount(row.balanceMinor, { currency: account.currency })}
         </span>
       ) : (
-        <span className="shrink-0 text-muted">Not open yet</span>
+        <span className={`shrink-0 ${ROW_QUIET_CLASS}`}>Not open yet</span>
       )}
     </>
   );

@@ -178,6 +178,14 @@ export const TITLE_ROW_CLASS = 'flex flex-wrap items-center justify-between gap-
 /** The page's main action, one per view where possible: a near-white ink fill under dark `paper` text. */
 export const PRIMARY_BUTTON_CLASS =
   'rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-paper hover:bg-ink-hover disabled:opacity-50';
+/**
+ * A master list's row (Categories, Rules, Tags, Payees, Accounts, Banks): the selected one a solid
+ * `ink` fill under `on-ink` text, the others `sunken` on hover. Quiet text in a row takes
+ * `LIST_ITEM_QUIET_CLASS`, which drops to 70% of the row's text on the fill, where `muted` fails.
+ */
+export const LIST_ITEM_CLASS = { selected: 'bg-ink text-on-ink', idle: 'hover:bg-sunken' } as const;
+/** Quiet text in a list row, by the row's state (`LIST_ITEM_CLASS`). */
+export const LIST_ITEM_QUIET_CLASS = { selected: 'opacity-70', idle: 'text-muted' } as const;
 /** Any other action; also links styled as buttons. */
 export const SECONDARY_BUTTON_CLASS =
   'rounded-md border border-rule-strong bg-surface px-3 py-1.5 text-sm font-medium text-ink hover:bg-sunken disabled:opacity-40';

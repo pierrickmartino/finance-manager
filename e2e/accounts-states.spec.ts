@@ -126,3 +126,37 @@ test('the warnings already on the page are status, not alerts', async ({ page })
   await expect(page.getByRole('alert').filter({ hasText: 'FX rates are stale' })).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: 'FX rates are stale' })).toBeVisible();
 });
+
+test('an importing Account offers its file import from the pane; a manual one does not', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  const names = { camt: `States camt ${suffix}`, manual: `States manual ${suffix}` };
+  await withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `States importing Bank ${suffix}` });
+    const base = { bankId: bank.id, currency: 'CHF', kind: 'current' as const, openingDate: null };
+    await createAccount(ctx, {
+      ...base,
+      name: names.camt,
+      importFormat: 'camt053',
+      openingBalanceMinor: 0,
+    });
+    await createAccount(ctx, {
+      ...base,
+      name: names.manual,
+      importFormat: null,
+      openingBalanceMinor: 0,
+    });
+  });
+  await page.goto('/accounts');
+
+  await accountListEntry(page, names.manual).click();
+  await expect(
+    accountDetail(page, names.manual).getByRole('link', { name: 'Import a file' }),
+  ).toHaveCount(0);
+
+  await accountListEntry(page, names.camt).click();
+  await accountDetail(page, names.camt).getByRole('link', { name: 'Import a file' }).click();
+  await expect(page).toHaveURL(/\/accounts\/[0-9a-f-]{36}\?tab=manage#import-file$/);
+  await expect(page.getByRole('heading', { name: 'Import a file' })).toBeVisible();
+});
