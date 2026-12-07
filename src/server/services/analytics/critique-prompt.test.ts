@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fixToday, seedClassified, seedEarlyStart } from '@test/support/analytics';
+import { fixToday, loadSection, seedClassified, seedEarlyStart } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { MONTHLY } from '@test/support/periods';
 import { presetPeriod } from '@/lib/analytics/period';
@@ -7,6 +7,7 @@ import { createAccount, type Account } from '../accounts';
 import { createBank } from '../banks';
 import { createCategory, createCategoryGroup } from '../categories';
 import { buildCritiquePrompt } from './critique-prompt';
+import { chf } from './critique-prompt/words';
 
 /** The Critique prompt (GLOSSARY, ADR-0040; spec #411, ticket #412). */
 
@@ -83,7 +84,7 @@ describe('Critique prompt', () => {
     expect(preamble).toContain('Swiss francs (CHF), rounded to whole francs');
     expect(preamble).toContain('spending, savings and trends');
     expect(preamble).toContain('data gap');
-    expect(headings(text)).toEqual(['Key figures']);
+    expect(headings(text)).toEqual(['Key figures', 'Profit per interval']);
   });
 
   it("states the Key figures in whole francs, with the Period's and the Comparison period's dates", async () => {
@@ -125,6 +126,114 @@ describe('Critique prompt', () => {
     expect(keyFigures).toContain(
       '- Net cash flow over the Period: CHF 300. Not compared: Transactions start 3 Feb 2025.',
     );
+  });
+
+  it('tables Income, Expense, Profit and Net cash flow per Interval, partial ones marked', async () => {
+    fixToday('2025-05-20');
+    await household();
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY);
+
+    // The Period starts on 21 May 2024, so May 2024 is cut short; May 2025 is still running.
+    // Groceries of 300.60 round to 301; the bonus of 500.50 rounds half away from zero to 501.
+    const quiet = (month: string) => `| ${month} | CHF 0 | CHF 0 | CHF 0 | CHF 0 |`;
+    expect(section(text, 'Profit per interval')).toContain(
+      [
+        'Period: Last 12 months, 21 May 2024 – 20 May 2025 (today).',
+        '',
+        '| Interval | Income | Expense | Profit | Net cash flow |',
+        '| --- | ---: | ---: | ---: | ---: |',
+        quiet('May 2024 (partial)'),
+        "| Jun 2024 | CHF 1'200 | CHF 0 | CHF 1'200 | CHF 1'200 |",
+        ...['Jul 2024', 'Aug 2024', 'Sep 2024', 'Oct 2024', 'Nov 2024', 'Dec 2024'].map(quiet),
+        ...['Jan 2025', 'Feb 2025'].map(quiet),
+        '| Mar 2025 | CHF 0 | CHF -301 | CHF -301 | CHF -301 |',
+        quiet('Apr 2025'),
+        '| May 2025 to date | CHF 501 | CHF 0 | CHF 501 | CHF 501 |',
+      ].join('\n'),
+    );
+  });
+
+  it("states Profit's best, weakest and average complete Interval, partial ones left out", async () => {
+    fixToday('2025-05-20');
+    await household();
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY);
+
+    // Eleven complete months, June 2024 to April 2025: 1,200.00 - 300.60 = 899.40 over 11 is
+    // 81.76, so 82. The bonus in the running May 2025 is neither ranked nor averaged.
+    expect(section(text, 'Profit per interval')).toMatch(
+      new RegExp(
+        [
+          'Profit across the complete Intervals:',
+          "- Best month: Jun 2024 \\(CHF 1'200\\)\\.",
+          '- Weakest month: Mar 2025 \\(CHF -301\\)\\.',
+          '- Monthly average: CHF 82\\.$',
+        ].join('\\n'),
+      ),
+    );
+  });
+
+  it('reads and labels the per-Interval table over its Card Period when pinned', async () => {
+    fixToday('2025-05-20');
+    await household();
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY, {
+      'profit-per-interval': 'this-year-and-last-1',
+    });
+
+    // Pinned to Since 2024, by quarter, from 1 Jan 2024; the page reads the last 12 months.
+    const perInterval = section(text, 'Profit per interval');
+    expect(perInterval).toContain(
+      'Card Period (pinned on this Card): Since 2024, 1 Jan 2024 – 20 May 2025 (today).',
+    );
+    expect(perInterval).toContain("| Q1 2024 | CHF 1'000 | CHF 0 | CHF 1'000 | CHF 1'000 |");
+    expect(perInterval).toContain("| Q2 2024 | CHF 1'200 | CHF -200 | CHF 1'000 | CHF 1'000 |");
+    expect(perInterval).toContain('| Q2 2025 to date | CHF 501 | CHF 0 | CHF 501 | CHF 501 |');
+    expect(section(text, 'Key figures')).toContain('Period: Last 12 months');
+  });
+
+  it('shows no day-by-day Income vs. expense, even over All time', async () => {
+    fixToday('2025-05-20');
+    await household();
+
+    const text = await buildCritiquePrompt(t.ctx, presetPeriod('all-time'));
+
+    expect(headings(text)).not.toContain('Income vs. expense');
+    expect(text).not.toMatch(
+      /\b\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \|/,
+    );
+    expect(text).not.toMatch(/^\| \d{4}-\d{2}-\d{2} /m);
+  });
+
+  it("matches the Profit per interval Card's figures for the same inputs", async () => {
+    fixToday('2025-05-20');
+    await household();
+    const pins = { 'profit-per-interval': 'this-year-and-last-4' } as const;
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY, pins);
+    const card = await loadSection(t.ctx, MONTHLY, 'profitPerInterval', pins);
+
+    const tableRows = section(text, 'Profit per interval')
+      .split('\n')
+      .filter(
+        (line) =>
+          line.startsWith('| ') && !line.startsWith('| Interval') && !line.startsWith('| ---'),
+      );
+    const row = (key: string) => card.heatmap.rows.find((candidate) => candidate.key === key)!;
+    expect(tableRows).toEqual(
+      card.heatmap.columns.map((column, c) => {
+        const at = (key: string) => chf(row(key).cells[c]?.value ?? 0);
+        return `| ${column.fullLabel} | ${at('income')} | ${at('expense')} | ${at('profit')} | ${at('netCashFlow')} |`;
+      }),
+    );
+    expect(card.heatmap.columns.map((column) => column.fullLabel)).toEqual([
+      '2021',
+      '2022',
+      '2023',
+      '2024',
+      '2025 to date',
+    ]);
   });
 
   it('never names a Payee, a Bank, an IBAN or a Transaction', async () => {
