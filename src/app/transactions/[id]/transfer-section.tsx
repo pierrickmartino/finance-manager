@@ -11,7 +11,11 @@ import {
   type TransferSideView,
 } from '@/server/services/transfers';
 import { linkTransferAction, unlinkTransferAction } from './actions';
+import { ROW_DISCLOSURE_CLASS, ROW_DISCLOSURE_SUMMARY_CLASS } from './detail-layout';
 import { SECTION_TITLE_CLASS } from '@/components/surface';
+
+/** Not in a Transfer, and no side near enough to link it with. */
+const NOTHING_TO_LINK = 'Nothing near enough to link as a Transfer.';
 
 interface TransferSectionProps {
   transactionId: string;
@@ -24,6 +28,11 @@ interface TransferSectionProps {
   counterpartHref: (transactionId: string) => string;
   /** Classes of the section, e.g. to draw it as a card. */
   className?: string;
+  /**
+   * In a row of actions (the drawer), while not in a Transfer: Link as Transfer, which opens
+   * the form as a card under the row, or a short note when there is nothing to link with.
+   */
+  isCompact?: boolean;
 }
 
 /**
@@ -158,7 +167,31 @@ export function TransferSection({
   fmt,
   counterpartHref,
   className = 'flex flex-col gap-3',
+  isCompact = false,
 }: TransferSectionProps) {
+  if (isCompact && !counterpart) {
+    if (options.length === 0) {
+      return <p className="px-1 text-sm text-muted">{NOTHING_TO_LINK}</p>;
+    }
+    return (
+      <details className={ROW_DISCLOSURE_CLASS}>
+        <summary
+          className={`${BUTTON_CLASS} inline-block cursor-pointer list-none ${ROW_DISCLOSURE_SUMMARY_CLASS}`}
+        >
+          Link as Transfer
+        </summary>
+        <div className={`${className} mt-3`}>
+          <LinkTransferForm
+            transactionId={transactionId}
+            side={transactionSide(transactionId)}
+            options={options}
+            fmt={fmt}
+            label="Link as Transfer"
+          />
+        </div>
+      </details>
+    );
+  }
   return (
     <section aria-labelledby="transfer" className={className}>
       <h2 id="transfer" className={SECTION_TITLE_CLASS}>

@@ -22,6 +22,7 @@ import { isAccountNameShown } from './transaction-display';
 import { TransactionList } from './transaction-list';
 import { TransactionToolbar } from './transaction-toolbar';
 import { pageNumbers } from './toolbar';
+import { totalsLabel } from './totals';
 import { GHOST_BUTTON_CLASS, PAGE_TITLE_CLASS } from '@/components/surface';
 
 export const metadata: Metadata = { title: 'Transactions · Finance Manager' };
@@ -107,7 +108,18 @@ export default async function TransactionsPage({ searchParams }: TransactionsPag
         <div role="status" className="flex flex-wrap items-baseline gap-x-3 text-sm empty:hidden">
           {page && !empty && (
             <p className="text-ink-soft">
-              {page.total} Transaction{page.total === 1 ? '' : 's'}
+              <span>
+                {page.total} Transaction{page.total === 1 ? '' : 's'}
+              </span>
+              {/* What they add up to, every page of them, beside how many: figures first. */}
+              {page.totals.length > 0 && (
+                <>
+                  {' · '}
+                  <span className="font-medium text-ink tabular-nums">
+                    {totalsLabel(page.totals, (minor, currency) => fmt.amount(minor, { currency }))}
+                  </span>
+                </>
+              )}
             </p>
           )}
           {empty && (
@@ -129,6 +141,7 @@ export default async function TransactionsPage({ searchParams }: TransactionsPag
             values={search.values}
             page={page.page}
             total={page.total}
+            totals={page.totals}
             filter={bulkFilterOf(search.query)}
             openId={opened?.transaction.id ?? null}
             lists={{ groups, payeeNames: payees.map((payee) => payee.name), tags }}

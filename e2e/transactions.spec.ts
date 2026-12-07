@@ -65,7 +65,9 @@ test('searches imported Transactions and opens one with its bank fields and Hist
   const drawer = await openTransaction(page, rows.first());
   const fields = drawer.getByRole('definition');
   await expect(drawer.getByRole('heading', { name: 'From the bank' })).toBeVisible();
-  await expect(drawer.getByRole('heading', { name: 'Transfer' })).toBeVisible();
+  // The bank's words lead, under the header; Split and Transfer wait as a row of actions
+  await expect(drawer.getByText(/^Bank description · /)).toBeVisible();
+  await expect(drawer.getByRole('group', { name: 'Split or link' })).toBeVisible();
   await expect(fields.filter({ hasText: 'CH2009000000087654321' })).toBeVisible();
   await expect(fields.filter({ hasText: '9930288TI0000107' })).toBeVisible();
   await expect(fields.filter({ hasText: 'Import of ubs-chf-2025-10.csv' })).toBeVisible();
@@ -281,7 +283,9 @@ test('narrows the list with a date preset and widens it again by a filter chip',
     'true',
   );
   await expect(page).toHaveURL(/from=\d{4}-01-01&to=\d{4}-12-31/);
-  await expect(search.getByText('More filters · 2')).toBeVisible();
+  // The lit pill is the dates' one mark: no chip for them, and "More filters" doesn't count them
+  await expect(search.getByRole('link', { name: /^Remove filter \d/ })).toHaveCount(0);
+  await expect(search.getByText('More filters · 1')).toBeVisible();
 
   // All time drops the dates; the Account's chip still narrows to its 14
   await dates.getByRole('link', { name: 'All time' }).click();

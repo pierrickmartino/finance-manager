@@ -224,6 +224,23 @@ export function splitLineFilter(
 }
 
 /**
+ * SQL (alias `t`) for the amount a Transaction counts for in a list's totals, with parameters
+ * numbered from `$<firstParam>`: its own amount; under a Category filter, a split Transaction's
+ * Split lines matching it, the part its row shows as belonging there.
+ */
+export function matchingAmountSql(
+  input: CategoryFilter,
+  firstParam: number,
+): { sql: string; params: unknown[] } {
+  const { categoryId, groupType } = input;
+  const { conditions, params } = splitLineFilter({ categoryId, groupType }, firstParam);
+  if (conditions.length === 0) return { sql: 't.amount_minor', params };
+  const lines = `SELECT coalesce(sum(sl.amount_minor), 0) FROM split_line sl
+                 WHERE sl.transaction_id = t.id AND ${conditions.join(' AND ')}`;
+  return { sql: `CASE WHEN ${IS_SPLIT} THEN (${lines}) ELSE t.amount_minor END`, params };
+}
+
+/**
  * The Transaction list's filters as a parameterised WHERE clause, used by the list and the CSV
  * export. The Category filters match a Transaction by its own Category or, for a split
  * Transaction, by any one Split line meeting all of them (ADR-0004). The Payee filter matches a

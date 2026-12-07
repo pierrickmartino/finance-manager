@@ -13,7 +13,7 @@ import {
 import { useFormatter } from '@/components/formatter-provider';
 import { CARD_CLASS } from '@/components/surface';
 import type { BulkFilter } from '@/server/services/transactions/bulk-edit';
-import type { TransactionListItem } from '@/server/services/transactions';
+import type { CurrencyTotal, TransactionListItem } from '@/server/services/transactions';
 import { transactionsHref, type SearchValues } from './search';
 import {
   amountClass,
@@ -23,6 +23,7 @@ import {
   transactionName,
 } from './transaction-display';
 import { ROW_LINK_ATTRIBUTE } from './transaction-drawer';
+import { rowTotals, totalsLabel } from './totals';
 
 const CELL = 'px-3 py-2 align-top';
 
@@ -32,6 +33,8 @@ interface TransactionListProps {
   page: number;
   /** How many Transactions the filter matches, on every page. */
   total: number;
+  /** What every matching Transaction adds up to, per currency: the whole filter's sum. */
+  totals: CurrencyTotal[];
   /** The list's filter: the scope of "Select all N matching this filter". */
   filter: BulkFilter;
   /** The Transaction open in the Transaction drawer, if any. */
@@ -60,6 +63,7 @@ export function TransactionList({
   values,
   page,
   total,
+  totals,
   filter,
   openId,
   lists,
@@ -72,6 +76,10 @@ export function TransactionList({
   const selected = transactions.filter((transaction) => ticked.has(transaction.id));
   const isPageTicked = transactions.length > 0 && selected.length === transactions.length;
   const isAll = isWholeScope && isPageTicked;
+  const fmt = useFormatter();
+  const selectedSum = totalsLabel(isAll ? totals : rowTotals(selected), (minor, currency) =>
+    fmt.amount(minor, { currency }),
+  );
 
   return (
     // Bottom room, so the dock never hides the last row or the pagination.
@@ -81,6 +89,7 @@ export function TransactionList({
           isAll ? { filter } : { transactionIds: selected.map((transaction) => transaction.id) }
         }
         count={isAll ? total : selected.length}
+        sum={selectedSum}
         // Beyond this page the selection's Tags aren't known.
         selectedTags={isAll ? null : selected.map((transaction) => transaction.tags)}
         widen={

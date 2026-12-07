@@ -5,6 +5,7 @@ import { loadClassifications, type Classification } from './classification';
 import { SELECT_TRANSACTION, type Transaction } from './model';
 import {
   filterConditions,
+  matchingAmountSql,
   transactionQueryInput,
   type CategoryFilter,
   type TransactionQuery,
@@ -107,6 +108,18 @@ export interface TransactionPage {
   page: number;
   pageSize: number;
   pageCount: number;
+  /**
+   * What the matching Transactions add up to, on every page: one sum per currency (money in
+   * less money out), by currency code. Under a Category filter a split Transaction counts its
+   * matching Split lines, as its row shows.
+   */
+  totals: CurrencyTotal[];
+}
+
+/** A sum of amounts in one currency, in its minor units. */
+export interface CurrencyTotal {
+  currency: string;
+  amountMinor: number;
 }
 
 /** A Transaction with what its detail view shows around it. */
@@ -134,10 +147,16 @@ export async function listTransactions(
   const { page, pageSize } = input;
   const where = filterConditions(input);
   const limit = where.params.length + 1;
-  const [count, rows] = await Promise.all([
+  const amount = matchingAmountSql(input, where.params.length + 1);
+  const [count, sums, rows] = await Promise.all([
     ctx.db.query<{ total: number }>(
       `SELECT count(*)::int AS total ${FROM_LIST} ${where.sql}`,
       where.params,
+    ),
+    ctx.db.query<CurrencyTotal>(
+      `SELECT t.currency, sum(${amount.sql})::bigint AS "amountMinor" ${FROM_LIST} ${where.sql}
+       GROUP BY t.currency ORDER BY t.currency`,
+      [...where.params, ...amount.params],
     ),
     ctx.db.query<TransactionRow>(
       `${transactionListSql()} ${where.sql}
@@ -153,6 +172,7 @@ export async function listTransactions(
     page,
     pageSize,
     pageCount: Math.ceil(total / pageSize),
+    totals: sums.rows,
   };
 }
 

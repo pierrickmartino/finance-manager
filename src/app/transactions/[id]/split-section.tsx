@@ -8,6 +8,7 @@ import type { TransactionDetail } from '@/server/services/transactions';
 import { splitLineSide, type TransferSideView } from '@/server/services/transfers';
 import { splitLabel } from '../transaction-display';
 import { removeSplitAction, splitTransactionAction } from './actions';
+import { ROW_DISCLOSURE_CLASS, ROW_DISCLOSURE_SUMMARY_CLASS } from './detail-layout';
 import { SplitForm } from './split-form';
 import { initialSplitDrafts } from './split-lines';
 import { LinkTransferForm, TransferCounterpart, UnlinkTransferForm } from './transfer-section';
@@ -15,6 +16,7 @@ import { SECTION_TITLE_CLASS } from '@/components/surface';
 
 const CELL = 'px-3 py-2 text-left';
 const SUMMARY = `${BUTTON_CLASS} inline-block cursor-pointer list-none`;
+const SPLIT_HINT = 'Divide the amount into lines that add up to it, each with its own Category.';
 
 /**
  * By Split line id: the line's other side when it is a Transfer side (ADR-0005), else the sides
@@ -36,6 +38,11 @@ interface SplitSectionProps {
   counterpartHref: (transactionId: string) => string;
   /** Classes of the section, e.g. to draw it as a card. */
   className?: string;
+  /**
+   * In a row of actions (the drawer): an unsplit Transaction shows only Split Transaction,
+   * which opens the form as a card under the row.
+   */
+  isCompact?: boolean;
 }
 
 /**
@@ -50,6 +57,7 @@ export function SplitSection({
   fmt,
   counterpartHref,
   className = 'flex flex-col gap-3',
+  isCompact = false,
 }: SplitSectionProps) {
   const isSplit = transaction.splitLines.length > 0;
   if (!isSplit && transaction.transferId) return null;
@@ -83,6 +91,19 @@ export function SplitSection({
     />
   );
 
+  if (!isSplit && isCompact) {
+    return (
+      <details className={ROW_DISCLOSURE_CLASS}>
+        <summary className={`${SUMMARY} ${ROW_DISCLOSURE_SUMMARY_CLASS}`}>
+          Split Transaction
+        </summary>
+        <div className={`${className} mt-3`}>
+          <p className="text-sm text-ink-soft">{SPLIT_HINT}</p>
+          {form}
+        </div>
+      </details>
+    );
+  }
   return (
     <section aria-labelledby="split" className={className}>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -116,10 +137,10 @@ export function SplitSection({
         </>
       ) : (
         <details className="w-full">
-          <summary className={SUMMARY}>Split Transaction</summary>
-          <p className="pt-3 text-sm text-ink-soft">
-            Divide the amount into lines that add up to it, each with its own Category.
-          </p>
+          <summary className={`${SUMMARY} ${ROW_DISCLOSURE_SUMMARY_CLASS}`}>
+            Split Transaction
+          </summary>
+          <p className="pt-3 text-sm text-ink-soft">{SPLIT_HINT}</p>
           <div className="pt-4">{form}</div>
         </details>
       )}

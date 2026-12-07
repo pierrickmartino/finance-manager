@@ -73,10 +73,30 @@ describe('list Transactions', () => {
     expect(beyond).toMatchObject({ total: 5, transactions: [] });
   });
 
+  it('totals every matching Transaction per currency, on every page, money in less money out', async () => {
+    const chf = await account();
+    const eur = await account('EUR');
+    await seed(chf, [
+      { bookingDate: '2025-10-01', amountMinor: -6490 },
+      { bookingDate: '2025-10-02', amountMinor: 650000 },
+      { bookingDate: '2025-10-03', amountMinor: -215000 },
+    ]);
+    await seed(eur, [{ bookingDate: '2025-10-04', amountMinor: -2280 }]);
+
+    const page = await listTransactions(t.ctx, { pageSize: 1 });
+    const outOnly = await listTransactions(t.ctx, { direction: 'out', accountId: chf.id });
+
+    expect(page.totals).toEqual([
+      { currency: 'CHF', amountMinor: 428510 },
+      { currency: 'EUR', amountMinor: -2280 },
+    ]);
+    expect(outOnly.totals).toEqual([{ currency: 'CHF', amountMinor: -221490 }]);
+  });
+
   it('uses 50 per page by default', async () => {
     const page = await listTransactions(t.ctx);
 
-    expect(page).toMatchObject({ total: 0, page: 1, pageSize: 50, pageCount: 0 });
+    expect(page).toMatchObject({ total: 0, page: 1, pageSize: 50, pageCount: 0, totals: [] });
   });
 
   it('rejects a page below 1 and a page size over 200', async () => {

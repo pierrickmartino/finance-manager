@@ -37,6 +37,8 @@ export interface BulkActionDockProps extends BulkEditLists {
   scope: BulkScope;
   /** How many Transactions the scope holds ("n selected"); the dock hides at 0. */
   count: number;
+  /** What the selection adds up to, per currency, in words; blank to show none. */
+  sum?: string;
   /** Each ticked Transaction's Tags; null when the selection reaches beyond the page. */
   selectedTags: { id: string; name: string }[][] | null;
   /** Offered once the whole page is ticked and the filter matches more; null otherwise. */
@@ -54,7 +56,7 @@ function isTyping(target: EventTarget | null): boolean {
 
 /**
  * The Bulk edit dock: while Transactions are selected, a dark toolbar floats over the bottom of
- * the screen with "n selected", Select all N matching this filter, Category, Payee and Tags.
+ * the screen with "n selected" and what they add up to, Select all N matching this filter, Category, Payee and Tags.
  * Each action opens a searchable picker above the dock that applies on one click, as one Bulk
  * edit, then clears the selection and reports what changed, with an Undo. An edit of every
  * Transaction the filter matches first asks to confirm, naming how many it changes, and is
@@ -65,6 +67,7 @@ function isTyping(target: EventTarget | null): boolean {
 export function BulkActionDock({
   scope,
   count,
+  sum = '',
   selectedTags,
   widen,
   groups,
@@ -216,6 +219,8 @@ export function BulkActionDock({
             </button>
             <span className="pr-2 font-medium tabular-nums">
               {isPending ? 'Applying…' : `${count} selected`}
+              {/* The sum beside the count, so a selection can be checked against a statement. */}
+              {!isPending && sum && <span className="ml-2 font-normal text-ink-soft">{sum}</span>}
             </span>
             {widen && (
               <button

@@ -26,7 +26,13 @@ import {
   type AmountField,
   type SearchValues,
 } from './search';
-import { datePresets, DIRECTION_LABELS, filterChips } from './toolbar';
+import {
+  datePresets,
+  DIRECTION_LABELS,
+  filterChips,
+  moreFiltersCount,
+  type DatePreset,
+} from './toolbar';
 
 const INPUT_BASE = 'w-full rounded-md border bg-surface px-3 py-1.5 text-sm';
 const INPUT = `${INPUT_BASE} border-rule-strong`;
@@ -59,9 +65,10 @@ interface TransactionToolbarProps {
  * date presets and the active filters' chips below are links to the list they make.
  */
 export function TransactionToolbar({ values, amountErrors, lists, fmt }: TransactionToolbarProps) {
-  const chips = filterChips(values, lists, (iso) => fmt.date(iso));
-  // "More filters" counts what it holds: every chip but the text search's.
-  const moreCount = chips.length - (values.text ? 1 : 0);
+  const presets = datePresets(swissToday());
+  // Each filter shows once: dates by their lit preset or else their chip, never in the count.
+  const chips = filterChips(values, lists, (iso) => fmt.date(iso), presets);
+  const moreCount = moreFiltersCount(values);
   return (
     // Keyed on the values so the fields follow client-side navigation between searches.
     <form
@@ -104,7 +111,7 @@ export function TransactionToolbar({ values, amountErrors, lists, fmt }: Transac
           Export CSV
         </a>
       </div>
-      <DatePresets values={values} />
+      <DatePresets values={values} presets={presets} />
       {chips.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 border-t border-rule pt-3">
           <span className="text-xs text-muted">Filtered by</span>
@@ -128,10 +135,10 @@ export function TransactionToolbar({ values, amountErrors, lists, fmt }: Transac
   );
 }
 
-function DatePresets({ values }: { values: SearchValues }) {
+function DatePresets({ values, presets }: { values: SearchValues; presets: DatePreset[] }) {
   return (
     <div role="group" aria-label="Dates" className="flex flex-wrap items-center gap-1.5">
-      {datePresets(swissToday()).map((preset) => {
+      {presets.map((preset) => {
         const isOn = values.from === preset.from && values.to === preset.to;
         return (
           <Link

@@ -106,17 +106,37 @@ function chipSpecs(
 
 /**
  * A chip per active filter, labelled in words (an Account by its name, dates in the user's
- * format through `formatDate`), linking to the list without it. The dates make one chip.
+ * format through `formatDate`), linking to the list without it. The dates make one chip, and
+ * none when they are one of the `presets`: its lit pill shows them already, and "All time"
+ * drops them.
  */
 export function filterChips(
   values: SearchValues,
   lists: FilterLists,
   formatDate: (iso: string) => string,
+  presets: readonly DatePreset[] = [],
 ): FilterChip[] {
-  return chipSpecs(values, lists, formatDate).map(([label, fields]) => ({
+  const isPreset = presets.some((preset) => preset.from === values.from && preset.to === values.to);
+  const specs = chipSpecs(values, lists, formatDate).filter(
+    ([, fields]) => !(isPreset && fields.includes('from')),
+  );
+  return specs.map(([label, fields]) => ({
     label,
     href: transactionsHref({ ...values, ...Object.fromEntries(fields.map((f) => [f, ''])) }),
   }));
+}
+
+/** Fields with a control of their own outside "More filters": the search box, the presets. */
+const OUTSIDE_MORE_FILTERS: readonly Field[] = ['text', 'from', 'to'];
+
+/**
+ * How many filters "More filters" holds that show nowhere else, for its button's count: the
+ * dates are left out, their presets and chip show them already.
+ */
+export function moreFiltersCount(values: SearchValues): number {
+  return (Object.keys(values) as Field[]).filter(
+    (field) => !OUTSIDE_MORE_FILTERS.includes(field) && values[field] !== '',
+  ).length;
 }
 
 /** A run of pages left out of the page numbers. */

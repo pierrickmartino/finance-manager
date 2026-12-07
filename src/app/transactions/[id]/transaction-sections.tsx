@@ -56,10 +56,17 @@ interface TransferPanelProps {
   fmt: Formatter;
   /** Where a Transfer's other side opens. */
   counterpartHref: (transactionId: string) => string;
+  /** In the drawer's row of actions, while not in a Transfer (see `TransferSection`). */
+  isCompact?: boolean;
 }
 
 /** Link the Transaction as a Transfer; a split one is linked by its Split lines (ADR-0005). */
-export function TransferPanel({ view, fmt, counterpartHref }: TransferPanelProps) {
+export function TransferPanel({
+  view,
+  fmt,
+  counterpartHref,
+  isCompact = false,
+}: TransferPanelProps) {
   if (view.transaction.splitLines.length > 0) {
     return (
       <div className={DETAIL_PANEL_CLASS}>
@@ -76,6 +83,7 @@ export function TransferPanel({ view, fmt, counterpartHref }: TransferPanelProps
       fmt={fmt}
       counterpartHref={counterpartHref}
       className={DETAIL_PANEL_CLASS}
+      isCompact={isCompact}
     />
   );
 }
