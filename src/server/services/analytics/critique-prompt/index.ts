@@ -2,6 +2,8 @@ import { NO_PINS, type CardPeriods, type Period } from '@/lib/analytics/period';
 import type { ServiceContext } from '../../context';
 import { loadAnalytics, type AnalyticsView } from '..';
 import { keyFiguresSection } from './key-figures';
+import { profitAndLossSection } from './profit-and-loss';
+import { spendingInsightsSection } from './spending-insights';
 
 /**
  * The Critique prompt (GLOSSARY, ADR-0040; spec #411): text built from Analytics as read, for the
@@ -28,7 +30,11 @@ export const CRITIQUE_PREAMBLE = [
 export type CritiqueSection = (view: AnalyticsView) => Promise<string>;
 
 /** The prompt's sections, in the order the page shows their Cards. */
-const SECTIONS: readonly CritiqueSection[] = [keyFiguresSection];
+const SECTIONS: readonly CritiqueSection[] = [
+  keyFiguresSection,
+  profitAndLossSection,
+  spendingInsightsSection,
+];
 
 /**
  * Builds the Critique prompt over a Period and its Card Periods (none by default), as Analytics
