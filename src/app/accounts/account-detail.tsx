@@ -9,6 +9,7 @@ import {
 import type { Formatter } from '@/lib/format';
 import { ACCOUNT_KIND_LABELS, IMPORT_FORMAT_LABELS } from '@/server/services/accounts';
 import type { AccountBalance } from '@/server/services/accounts/balances';
+import { isOpenOn } from './view';
 
 const HEADING_ID = 'account-detail-heading';
 
@@ -31,6 +32,7 @@ interface AccountDetailProps {
  */
 export function AccountDetail({ balance, earlier, fmt }: AccountDetailProps) {
   const { account } = balance;
+  const isOpen = isOpenOn(balance);
   const money = (minor: number) => fmt.amount(minor, { currency: account.currency });
   const facts: [string, string][] = [
     ['Bank', account.bankName],
@@ -51,8 +53,21 @@ export function AccountDetail({ balance, earlier, fmt }: AccountDetailProps) {
           <h2 id={HEADING_ID} className={SECTION_TITLE_CLASS}>
             {account.name}
           </h2>
-          <p className={HEADLINE_AMOUNT_CLASS}>{money(balance.balanceMinor)}</p>
-          <ChfValue balance={balance} fmt={fmt} />
+          {isOpen ? (
+            <>
+              <p className={HEADLINE_AMOUNT_CLASS}>{money(balance.balanceMinor)}</p>
+              <ChfValue balance={balance} fmt={fmt} />
+            </>
+          ) : (
+            <>
+              <p className={`${HEADLINE_AMOUNT_CLASS} text-muted`}>Not open yet</p>
+              {account.openingDate && (
+                <p className="text-sm text-muted tabular-nums">
+                  Opens on {fmt.date(account.openingDate)} with {money(account.openingBalanceMinor)}
+                </p>
+              )}
+            </>
+          )}
           {balance.snapshotDate && (
             <p className="text-sm text-muted">
               Balance snapshot of {fmt.date(balance.snapshotDate)}
@@ -84,27 +99,41 @@ export function AccountDetail({ balance, earlier, fmt }: AccountDetailProps) {
           </tr>
         </thead>
         <tbody className="divide-y divide-rule">
-          {earlier.map(({ label, date, balance: then }) => (
-            <tr key={label}>
-              <td className="py-1.5">
-                {label} <span className="text-muted">({fmt.date(date)})</span>
-              </td>
-              <td className="py-1.5 text-right tabular-nums">
-                {then ? money(then.balanceMinor) : '—'}
-              </td>
-              <td className="py-1.5 text-right tabular-nums">
-                {then ? (
-                  <Change minor={balance.balanceMinor - then.balanceMinor} money={money} />
-                ) : (
-                  '—'
-                )}
-              </td>
-            </tr>
-          ))}
+          {earlier.map(({ label, date, balance: then }) => {
+            const wasOpen = then !== undefined && isOpenOn(then);
+            return (
+              <tr key={label}>
+                <td className="py-1.5">
+                  {label} <span className="text-muted">({fmt.date(date)})</span>
+                </td>
+                <td className="py-1.5 text-right tabular-nums">
+                  {wasOpen ? (
+                    money(then.balanceMinor)
+                  ) : then ? (
+                    <span className="whitespace-nowrap text-muted">Not open yet</span>
+                  ) : (
+                    <Dash />
+                  )}
+                </td>
+                <td className="py-1.5 text-right tabular-nums">
+                  {wasOpen && isOpen ? (
+                    <Change minor={balance.balanceMinor - then.balanceMinor} money={money} />
+                  ) : (
+                    <Dash />
+                  )}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </section>
   );
+}
+
+/** A missing value: a muted dash, as everywhere in the app. */
+function Dash() {
+  return <span className="text-muted">—</span>;
 }
 
 function ChfValue({ balance, fmt }: { balance: AccountBalance; fmt: Formatter }) {

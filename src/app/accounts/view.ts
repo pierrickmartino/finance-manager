@@ -4,7 +4,11 @@ import { isAccountKind, matchesKinds, type AccountKind } from '@/server/services
 
 /** The fields of an Account balance these helpers read (an `AccountBalance` fits). */
 export interface BalanceRow {
-  account: { id: string; bankName: string; archivedAt: Date | null };
+  account: { id: string; bankName: string; archivedAt: Date | null; openingDate: string | null };
+  /** The day whose end the balance is for. */
+  date: string;
+  /** Set when a Balance snapshot gives the balance: that snapshot's date. */
+  snapshotDate: string | null;
   chf: { amountMinor: number } | null;
 }
 
@@ -53,18 +57,42 @@ export function groupByBank<T extends BalanceRow>(
 }
 
 /**
- * The CHF total of the active Accounts. Accounts without an FX rate cannot be summed: they
- * are left out and counted, so the page can say so.
+ * Whether the Account existed on the row's date: from its opening date on (that day included),
+ * or earlier when a Balance snapshot already gives its balance. Before then its balance is not
+ * zero but nothing at all: it is shown as not open, never as an amount or a change.
+ */
+export function isOpenOn(row: Pick<BalanceRow, 'account' | 'date' | 'snapshotDate'>): boolean {
+  const { openingDate } = row.account;
+  return row.snapshotDate !== null || !openingDate || openingDate <= row.date;
+}
+
+/**
+ * The CHF total of the active Accounts open on the date. Accounts without an FX rate cannot be
+ * summed: they are left out and counted, so the page can say so. `counted` is how many Accounts
+ * the total sums; with none, there is no total to show (never a CHF 0.00 that means nothing).
  */
 export function totalChfMinor(rows: readonly BalanceRow[]): {
   amountMinor: number;
   missingRates: number;
+  counted: number;
 } {
-  const active = rows.filter((row) => !row.account.archivedAt);
+  const summable = rows.filter((row) => !row.account.archivedAt && isOpenOn(row));
+  const rated = summable.filter((row) => row.chf !== null);
   return {
-    amountMinor: active.reduce((sum, row) => sum + (row.chf?.amountMinor ?? 0), 0),
-    missingRates: active.filter((row) => !row.chf).length,
+    amountMinor: rated.reduce((sum, row) => sum + row.chf!.amountMinor, 0),
+    missingRates: summable.length - rated.length,
+    counted: rated.length,
   };
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Whether `date` is a real calendar date (YYYY-MM-DD) after `today`. */
+export function isFutureDate(date: string, today: string): boolean {
+  if (!ISO_DATE.test(date)) return false;
+  const parsed = new Date(`${date}T00:00:00Z`);
+  const isRealDate = !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(date);
+  return isRealDate && date > today;
 }
 
 const MS_PER_DAY = 86_400_000;

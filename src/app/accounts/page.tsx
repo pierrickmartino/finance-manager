@@ -17,6 +17,7 @@ import { listBanks } from '@/server/services/banks';
 import type { ServiceContext } from '@/server/services/context';
 import { ServiceError } from '@/server/services/errors';
 import { getRateStatus } from '@/server/services/fx';
+import { swissToday } from '@/server/services/fx/dates';
 import { AccountDetail, type EarlierBalance } from './account-detail';
 import { AccountList } from './account-list';
 import { NewAccountPanel } from './new-account-panel';
@@ -27,6 +28,7 @@ import {
   accountsHref,
   balanceDates,
   filterByKind,
+  isFutureDate,
   NEW_ACCOUNT,
   selectAccount,
   totalChfMinor,
@@ -80,14 +82,20 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
   const params = await searchParams;
   const requestedDate = param(params.date) ?? '';
   const kind = accountKindOf(param(params.kind));
+  const today = swissToday();
+  // Nothing is booked after today yet: a future date would show today's balances under its name.
+  const isFuture = isFutureDate(requestedDate, today);
   const [{ balances: allBalances, error }, rateStatus, banks, mismatches, fmt] = await Promise.all([
-    loadBalances(ctx, requestedDate),
+    loadBalances(ctx, isFuture ? '' : requestedDate),
     getRateStatus(ctx),
     listBanks(ctx),
     listSnapshotMismatches(ctx),
     getFormatter(),
   ]);
-  const shownDate = allBalances[0]?.date ?? requestedDate;
+  const shownDate = allBalances[0]?.date ?? (isFuture ? today : requestedDate);
+  const dateError = isFuture
+    ? `${fmt.date(requestedDate)} is still to come, so these are today's balances.`
+    : error;
   const balances = filterByKind(allBalances, kind);
   const selection = selectAccount(balances, param(params.account));
   const selected = selection.type === 'new' ? NEW_ACCOUNT : selection.row.account.id;
@@ -98,14 +106,15 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className={PAGE_TITLE_CLASS}>Accounts</h1>
-          {balances.length > 0 && <Total balances={balances} fmt={fmt} />}
+          {balances.length > 0 && <Total balances={balances} date={shownDate} fmt={fmt} />}
         </div>
         <DateForm
           shownDate={shownDate}
           requestedDate={requestedDate}
           selected={selection.type === 'account' ? selected : undefined}
           kind={kind}
-          error={error}
+          today={today}
+          error={dateError}
         />
       </header>
 
@@ -151,15 +160,36 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
   );
 }
 
-/** The CHF total of the active Accounts, saying which ones it leaves out. */
-function Total({ balances, fmt }: { balances: AccountBalance[]; fmt: Formatter }) {
-  const { amountMinor, missingRates } = totalChfMinor(balances);
+/**
+ * The CHF total of the active Accounts open on the date, saying which ones it leaves out. With
+ * nothing to sum it says why, rather than showing CHF 0.00.
+ */
+function Total({
+  balances,
+  date,
+  fmt,
+}: {
+  balances: AccountBalance[];
+  date: string;
+  fmt: Formatter;
+}) {
+  const { amountMinor, missingRates, counted } = totalChfMinor(balances);
+  if (counted === 0 && missingRates === 0) {
+    return <p className="text-sm text-muted">No Account open yet on {fmt.date(date)}</p>;
+  }
   return (
     <p className="text-sm text-muted">
       Total{' '}
-      <span className="font-semibold text-ink tabular-nums">
-        {fmt.amount(amountMinor, { currency: BASE_CURRENCY })}
-      </span>
+      {counted > 0 ? (
+        <span className="font-semibold text-ink tabular-nums">
+          {fmt.amount(amountMinor, { currency: BASE_CURRENCY })}
+        </span>
+      ) : (
+        <span>
+          <span aria-hidden="true">—</span>
+          <span className="sr-only">none</span>
+        </span>
+      )}
       {missingRates > 0 &&
         ` · ${missingRates} Account${missingRates === 1 ? '' : 's'} without an FX rate left out`}
     </p>
@@ -171,17 +201,19 @@ interface DateFormProps {
   requestedDate: string;
   selected: string | undefined;
   kind: AccountKind | null;
+  /** Today in Switzerland: the latest date balances can be asked for. */
+  today: string;
   error: string | null;
 }
 
 /** The `?date=` picker and the `?kind=` filter; it keeps the selected Account. */
-function DateForm({ shownDate, requestedDate, selected, kind, error }: DateFormProps) {
+function DateForm({ shownDate, requestedDate, selected, kind, today, error }: DateFormProps) {
   return (
     <form aria-label="Balance date" className="flex flex-wrap items-center gap-2 text-sm">
       {selected && <input type="hidden" name="account" value={selected} />}
       <label className="flex items-center gap-2">
         <span className="text-muted">Balances on</span>
-        <input type="date" name="date" defaultValue={shownDate} className={INPUT} />
+        <input type="date" name="date" defaultValue={shownDate} max={today} className={INPUT} />
       </label>
       <label className="flex items-center gap-2">
         <span className="text-muted">Kind</span>

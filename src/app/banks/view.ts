@@ -1,18 +1,11 @@
 /** Pure helpers for the Banks page: its links, the per-Bank summaries and the selection. */
 
-import { totalChfMinor } from '../accounts/view';
+import { totalChfMinor, type BalanceRow } from '../accounts/view';
 
 /** The fields of an Account balance these helpers read (an `AccountBalance` fits). */
-export interface BankBalanceRow {
-  account: {
-    id: string;
-    bankId: string;
-    bankName: string;
-    currency: string;
-    archivedAt: Date | null;
-  };
+export interface BankBalanceRow extends BalanceRow {
+  account: BalanceRow['account'] & { bankId: string; currency: string };
   balanceMinor: number;
-  chf: { amountMinor: number } | null;
 }
 
 export interface BankSummary<T extends BankBalanceRow = BankBalanceRow> {

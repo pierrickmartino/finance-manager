@@ -4,7 +4,7 @@ import { CARD_CLASS, GROUP_LABEL_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import type { AccountBalance } from '@/server/services/accounts/balances';
 import type { AccountKind } from '@/server/services/accounts/input';
-import { accountsHref, groupByBank, NEW_ACCOUNT, totalChfMinor } from './view';
+import { accountsHref, groupByBank, isOpenOn, NEW_ACCOUNT, totalChfMinor } from './view';
 
 interface AccountListProps {
   balances: AccountBalance[];
@@ -34,14 +34,10 @@ export function AccountList({
     <nav aria-label="Account list" className={`${CARD_CLASS} flex flex-col p-2`}>
       {groupByBank(balances).map(({ bankName, rows }) => (
         <section key={bankName} aria-label={bankName} className="flex flex-col">
-          <h2 className={`flex justify-between gap-3 px-2 pt-3 pb-1 ${GROUP_LABEL_CLASS}`}>
-            <span className="truncate">{bankName}</span>
-            <span className="tabular-nums">
-              {fmt.amount(totalChfMinor(rows).amountMinor, { currency: BASE_CURRENCY })}
-            </span>
-          </h2>
+          <BankHeading bankName={bankName} rows={rows} fmt={fmt} />
           <ul className="flex flex-col">
-            {rows.map(({ account, balanceMinor }) => {
+            {rows.map((row) => {
+              const { account, balanceMinor } = row;
               const isSelected = account.id === selected;
               return (
                 <li key={account.id}>
@@ -65,9 +61,13 @@ export function AccountList({
                       <span className="truncate">{account.name}</span>
                       {account.archivedAt && <span className="text-xs">(archived)</span>}
                     </span>
-                    <span className="tabular-nums">
-                      {fmt.amount(balanceMinor, { currency: account.currency })}
-                    </span>
+                    {isOpenOn(row) ? (
+                      <span className="tabular-nums">
+                        {fmt.amount(balanceMinor, { currency: account.currency })}
+                      </span>
+                    ) : (
+                      <span className="shrink-0 text-muted">Not open yet</span>
+                    )}
                   </Link>
                 </li>
               );
@@ -86,5 +86,44 @@ export function AccountList({
         + New Account
       </Link>
     </nav>
+  );
+}
+
+/**
+ * A Bank's name and the CHF total of its Accounts that could be summed. With none (no Account
+ * open yet, or none with an FX rate) it shows a dash, never CHF 0.00; Accounts left out for want
+ * of an FX rate are named under it.
+ */
+function BankHeading({
+  bankName,
+  rows,
+  fmt,
+}: {
+  bankName: string;
+  rows: AccountBalance[];
+  fmt: Formatter;
+}) {
+  const { amountMinor, missingRates, counted } = totalChfMinor(rows);
+  return (
+    <>
+      <h2 className={`flex justify-between gap-3 px-2 pt-3 pb-1 ${GROUP_LABEL_CLASS}`}>
+        <span className="truncate">{bankName}</span>
+        {counted > 0 ? (
+          <span className="tabular-nums">
+            {fmt.amount(amountMinor, { currency: BASE_CURRENCY })}
+          </span>
+        ) : (
+          <span>
+            <span aria-hidden="true">—</span>
+            <span className="sr-only">No {BASE_CURRENCY} total</span>
+          </span>
+        )}
+      </h2>
+      {missingRates > 0 && (
+        <p className="px-2 pb-1 text-right text-xs text-muted">
+          {missingRates} without an FX rate, left out
+        </p>
+      )}
+    </>
   );
 }
