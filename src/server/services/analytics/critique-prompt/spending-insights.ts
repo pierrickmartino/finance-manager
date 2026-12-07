@@ -1,10 +1,10 @@
 import { spendingBars, spendingInsight, type InsightFlow } from '@/lib/reporting/overview';
 import type { AnalyticsView } from '..';
 import { SPENDING_INSIGHTS } from '../spending-insights';
-import { chf } from './words';
+import { chf } from './format';
 
 /**
- * The Critique prompt's spending insight (spec #411, user story 18; ticket #413): the last complete
+ * The Critique prompt's spending insight: the last complete
  * month's spending against the complete months before it, whatever the Period (ADR-0016), labelled
  * with that month. It says what the Card says: its sentence (`spendingInsight`), then the month's
  * spending and the average its bars are set against (`spendingBars`). Without two complete months

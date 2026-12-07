@@ -8,9 +8,9 @@ import { createAccount, type Account } from '../accounts';
 import { createBank } from '../banks';
 import { createCategory, createCategoryGroup } from '../categories';
 import { buildCritiquePrompt } from './critique-prompt';
-import { chf } from './critique-prompt/words';
+import { changeInWords, chf } from './critique-prompt/format';
 
-/** The Critique prompt (GLOSSARY, ADR-0040; spec #411, ticket #412). */
+/** The Critique prompt (GLOSSARY, ADR-0040). */
 
 const t = setupTestDatabase();
 
@@ -154,6 +154,25 @@ describe('Critique prompt', () => {
     }
   });
 
+  it("matches Analytics' own pinned Profit and loss, its Comparison period included", async () => {
+    fixToday('2025-05-20');
+    await household();
+    const pins = { 'profit-and-loss': 'year-to-date' } as const;
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY, pins);
+    const { rows, isPinned } = await loadSection(t.ctx, MONTHLY, 'profitAndLoss', pins);
+
+    // Year to date, read from 1 January, is compared with the same days a year earlier.
+    const profitAndLoss = section(text, 'Profit and loss');
+    expect(isPinned).toBe(true);
+    expect(rows.find((row) => row.id === 'income')?.change?.label).toBe('vs 1 Jan – 20 May 2024');
+    expect(profitAndLoss).toContain('Comparison period: 1 Jan – 20 May 2024.');
+    for (const { label, value, earlier, change } of rows) {
+      const compared = `${earlier === null ? 'n/a' : chf(earlier)} | ${change ? changeInWords(change) : 'n/a'}`;
+      expect(profitAndLoss).toContain(`| ${label} | ${chf(value)} | ${compared} |`);
+    }
+  });
+
   it('states the spending insight about the last complete month, labelled with that month', async () => {
     fixToday('2025-05-20');
     await household();
@@ -211,10 +230,36 @@ describe('Critique prompt', () => {
         '## Key figures',
         '',
         'Period: Last 12 months, 21 May 2024 – 20 May 2025 (today).',
-        'Comparison period: 22 May 2023 – 20 May 2024.',
         '',
-        "- Net worth today: CHF 2'200. Change: +CHF 501 (+29.5%) vs 30 Apr, the end of the previous Interval.",
-        "- Net cash flow over the Period: CHF 1'400. Change: +CHF 600 (+75.1%) vs the Comparison period.",
+        "- Net worth today: CHF 2'200.",
+        '  Change since 30 Apr 2025, the end of the previous Interval: +CHF 501 (+29.5%).',
+        "- Net cash flow over the Period: CHF 1'400.",
+        '  Comparison period: 22 May 2023 – 20 May 2024.',
+        '  Change vs the Comparison period: +CHF 600 (+75.1%).',
+      ].join('\n'),
+    );
+  });
+
+  it('states the Key figures as Analytics reports them for the same inputs', async () => {
+    fixToday('2025-05-20');
+    await household();
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY);
+    const { figures } = await loadSection(t.ctx, MONTHLY, 'keyFigures');
+
+    const [netWorth, netCashFlow] = figures;
+    expect(netWorth?.id).toBe('netWorth');
+    expect(netCashFlow?.id).toBe('netCashFlow');
+    // The Card's change lines name the same dates the prompt spells out.
+    expect(netWorth?.change?.label).toBe('vs 30 Apr');
+    expect(netCashFlow?.change?.label).toBe('vs 22 May 2023 – 20 May 2024');
+    expect(section(text, 'Key figures')).toContain(
+      [
+        `- Net worth today: ${chf(netWorth!.value)}.`,
+        `  Change since 30 Apr 2025, the end of the previous Interval: ${changeInWords(netWorth!.change!)}.`,
+        `- Net cash flow over the Period: ${chf(netCashFlow!.value)}.`,
+        '  Comparison period: 22 May 2023 – 20 May 2024.',
+        `  Change vs the Comparison period: ${changeInWords(netCashFlow!.change!)}.`,
       ].join('\n'),
     );
   });
@@ -234,8 +279,12 @@ describe('Critique prompt', () => {
     const keyFigures = section(text, 'Key figures');
     expect(keyFigures).toContain('Period: Year to date, 3 Feb – 20 May 2025 (today).');
     expect(keyFigures).toContain(
-      '- Net cash flow over the Period: CHF 300. Not compared: Transactions start 3 Feb 2025.',
+      [
+        '- Net cash flow over the Period: CHF 300.',
+        '  Not compared: Transactions start 3 Feb 2025.',
+      ].join('\n'),
     );
+    expect(keyFigures).not.toContain('Comparison period');
   });
 
   it('tables Income, Expense, Profit and Net cash flow per Interval, partial ones marked', async () => {
@@ -250,6 +299,7 @@ describe('Critique prompt', () => {
     expect(section(text, 'Profit per interval')).toContain(
       [
         'Period: Last 12 months, 21 May 2024 – 20 May 2025 (today).',
+        'Amounts are signed as booked: Income positive, Expense negative.',
         '',
         '| Interval | Income | Expense | Profit | Net cash flow |',
         '| --- | ---: | ---: | ---: | ---: |',

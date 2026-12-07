@@ -1,14 +1,18 @@
-import { periodDates } from '@/lib/analytics/period';
+import { dayInWords, periodDates } from '@/lib/analytics/period';
 import type { AnalyticsView } from '..';
+import { addDays } from '../../fx/dates';
+import { periodOf } from '../../reporting/periods';
 import { comparisonPeriod } from '../comparison-period';
 import { KEY_FIGURES, type KeyFigure, type KeyFigureId } from '../key-figures';
-import { changeInWords, chf, readingInWords } from './words';
+import type { AnalyticsReading } from '../reading';
+import { changeInWords, chf, readingInWords } from './format';
 
 /**
- * The Critique prompt's Key figures (spec #411, user stories 15-16): Net worth today, then Net cash
- * flow over the page's Period, each with its change as the Card shows it. The Period and its
- * Comparison period are stated with their dates, the Comparison period worked out from the
- * reading as the Card's change was (`comparisonPeriod`), so no figure is read twice.
+ * The Critique prompt's Key figures: Net worth today, then Net cash flow over the page's Period,
+ * each with its change as the Card shows it, on its own line under the figure. Each change states
+ * its own basis, as they differ: Net worth's is its value at the end of the previous Interval, Net
+ * cash flow's the Comparison period, whose dates are worked out from the reading as the Card's
+ * change was (`comparisonPeriod`), so no figure is read twice.
  */
 
 function figure(figures: readonly KeyFigure[], id: KeyFigureId): KeyFigure {
@@ -17,32 +21,37 @@ function figure(figures: readonly KeyFigure[], id: KeyFigureId): KeyFigure {
   return found;
 }
 
-/** Net worth against its value at the end of the previous Interval, as its change line says. */
-function netWorthLine({ value, change }: KeyFigure): string {
+/** Net worth against its value at the end of the previous Interval, the day before it began. */
+function netWorthLines({ value, change }: KeyFigure, { to, grain }: AnalyticsReading): string[] {
+  const end = addDays(periodOf(to, grain).from, -1);
   const compared = change
-    ? `Change: ${changeInWords(change)} ${change.label}, the end of the previous Interval.`
+    ? `Change since ${dayInWords(end, true)}, the end of the previous Interval: ${changeInWords(change)}.`
     : 'Not compared: no earlier balance.';
-  return `- Net worth today: ${chf(value)}. ${compared}`;
+  return [`- Net worth today: ${chf(value)}.`, `  ${compared}`];
 }
 
 /** Net cash flow against the Comparison period, or why it is not compared. */
-function netCashFlowLine({ value, change, changeNote }: KeyFigure): string {
+function netCashFlowLines({ value, change, changeNote }: KeyFigure, reading: AnalyticsReading) {
   const compared = change
-    ? `Change: ${changeInWords(change)} vs the Comparison period.`
-    : `${changeNote ?? 'Not compared'}.`;
-  return `- Net cash flow over the Period: ${chf(value)}. ${compared}`;
+    ? [
+        `Comparison period: ${periodDates(comparisonPeriod(reading.period, reading))}.`,
+        `Change vs the Comparison period: ${changeInWords(change)}.`,
+      ]
+    : [`${changeNote ?? 'Not compared'}.`];
+  return [
+    `- Net cash flow over the Period: ${chf(value)}.`,
+    ...compared.map((line) => `  ${line}`),
+  ];
 }
 
 export async function keyFiguresSection({ reading, sections }: AnalyticsView): Promise<string> {
   const { figures } = await sections.keyFigures;
-  const comparison = comparisonPeriod(reading.period, { from: reading.from, to: reading.to });
   return [
     `## ${KEY_FIGURES}`,
     '',
     `Period: ${readingInWords(reading)}.`,
-    `Comparison period: ${periodDates(comparison)}.`,
     '',
-    netWorthLine(figure(figures, 'netWorth')),
-    netCashFlowLine(figure(figures, 'netCashFlow')),
+    ...netWorthLines(figure(figures, 'netWorth'), reading),
+    ...netCashFlowLines(figure(figures, 'netCashFlow'), reading),
   ].join('\n');
 }

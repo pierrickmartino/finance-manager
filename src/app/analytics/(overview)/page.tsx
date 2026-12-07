@@ -8,7 +8,6 @@ import {
   legacyPeriod,
   periodDates,
   periodFromParams,
-  periodToParams,
   unknownPeriod,
   unpinnedPage,
   type PinnableSection,
@@ -120,9 +119,9 @@ export default async function AnalyticsPage({
           today={today}
           cardPeriods={cardPeriods}
           unknownPeriod={unknownPeriod(params)}
-          actions={
+          beside={
             <CritiquePrompt
-              search={periodToParams({ period: chosen, cardPeriods }).toString()}
+              page={{ period: chosen, cardPeriods }}
               hasTransactions={hasTransactions}
             />
           }

@@ -3,10 +3,10 @@ import type { AnalyticsView } from '..';
 import { comparisonPeriod } from '../comparison-period';
 import { PROFIT_AND_LOSS, type ProfitAndLossRow } from '../profit-and-loss';
 import type { AnalyticsReading } from '../reading';
-import { changeInWords, chf, readingInWords } from './words';
+import { changeInWords, chf, readingInWords } from './format';
 
 /**
- * The Critique prompt's Profit and loss (spec #411, user story 17; ticket #413): the statement's
+ * The Critique prompt's Profit and loss: the statement's
  * totals as the page shows them, from Income down to Net cash flow, Expense positive, over the
  * section's reading: the page's Period, or its Card Period when pinned, named as such. Beside each
  * row, when the Account data reaches back that far, its amount over the Comparison period and its

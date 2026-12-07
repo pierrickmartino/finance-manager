@@ -1,18 +1,18 @@
 import { dayInWords } from '@/lib/analytics/period';
-import type { AnalyticsView } from '..';
-import { listAccountBalances, type AccountBalance } from '../../accounts/balances';
-import type { ServiceContext } from '../../context';
+import type { AccountBalance } from '../../accounts/balances';
 import { isShown } from '../../reporting/balances';
 import { ACCOUNT_BALANCES } from '../account-balances';
-import { chf } from './words';
+import { chf } from './format';
+import type { CritiqueInput } from '.';
 
 /**
- * The Critique prompt's Account balances (spec #411, ticket #414): one line per Account the Card
- * counts, under the Account's own name, with its balance today in CHF at today's FX rate, then the
- * Card's total. Largest first, as the Card orders its Banks. The Card draws Banks, not Accounts, so the lines come from the same
- * `listAccountBalances` read at the view's today, kept to the Accounts the Card shows (`isShown`).
- * Only the Account's name and its CHF amount are said: never its Bank, IBAN, Currency or balance
- * in that Currency. One with no FX rate today is named as left out of the total, as on the page.
+ * The Critique prompt's Account balances: one line per Account the Card counts, under the Account's
+ * own name, with its balance today in CHF at today's FX rate, then the Card's total. Largest first,
+ * as the Card orders its Banks. The Card draws Banks, not Accounts, so the lines come from the
+ * prompt's `accountBalances`, read at the view's today, kept to the Accounts the Card shows
+ * (`isShown`). Only the Account's name and its CHF amount are said: never its Bank, IBAN, Currency
+ * or balance in that Currency. One with no FX rate today is named as left out of the total, as on
+ * the page.
  */
 
 /** Largest CHF balance first, as the Card's strip orders its Banks; those with no FX rate last. */
@@ -27,14 +27,12 @@ function balanceLine({ account, chf: converted }: AccountBalance): string {
   return `- ${account.name}: ${amount}`;
 }
 
-export async function accountBalancesSection(
-  { today, sections }: AnalyticsView,
-  ctx: ServiceContext,
-): Promise<string> {
-  const [card, balances] = await Promise.all([
-    sections.accountBalances,
-    listAccountBalances(ctx, { date: today }),
-  ]);
+export async function accountBalancesSection({
+  today,
+  sections,
+  accountBalances,
+}: CritiqueInput): Promise<string> {
+  const card = await sections.accountBalances;
   const heading = [`## ${ACCOUNT_BALANCES}`, ''];
   if (card.isEmpty) return [...heading, 'No Account holds money today.'].join('\n');
   const total = card.strip.total === null ? 'no FX rate today' : chf(card.strip.total);
@@ -42,7 +40,7 @@ export async function accountBalancesSection(
     ...heading,
     `Today, ${dayInWords(today, true)}, each Account converted to CHF at today's FX rate.`,
     '',
-    ...balances.filter(isShown).sort(byChf).map(balanceLine),
+    ...accountBalances.filter(isShown).toSorted(byChf).map(balanceLine),
     '',
     `Total: ${total}`,
   ].join('\n');

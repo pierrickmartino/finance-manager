@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useId, useRef, useState, type RefObject } from 'react';
 import {
   DIALOG_CLASS,
   PLACEHOLDER_CLASS,
@@ -9,7 +9,8 @@ import {
   SECTION_TITLE_CLASS,
   WARNING_NOTICE_CLASS,
 } from '@/components/surface';
-import { buildCritiquePromptAction } from './actions';
+import { useBackdropClose } from '@/components/use-backdrop-close';
+import { buildCritiquePromptAction, type CritiquePromptPage } from './actions';
 import { usePeriodPending } from './period-pending';
 
 /**
@@ -31,12 +32,12 @@ const UNANSWERED = 'The server did not answer.';
 /** The hint beside the button while there is no Transaction to read. */
 const NOTHING_TO_CRITIQUE = 'Nothing to critique yet';
 
+/** Why the button waits while a Period change is pending, for a screen reader. */
+const WAITING_FOR_PERIOD = 'Waiting for the new Period to load.';
+
 interface CritiquePromptProps {
-  /**
-   * The page's URL search, its Period and Card Periods (`periodToParams`): what the prompt is
-   * built over, so it reads what the page shows.
-   */
-  search: string;
+  /** The page's Period and Card Periods: what the prompt is built over, so it reads the page. */
+  page: CritiquePromptPage;
   /**
    * Whether there is a first Transaction (`AnalyticsView.hasTransactions`). With none, the button
    * is disabled and says "Nothing to critique yet", so no empty prompt is ever built.
@@ -54,17 +55,18 @@ interface CritiquePromptProps {
  * Transaction yet it stays disabled, saying there is nothing to critique. A build that fails, or
  * never answers, says so in the dialog with a Retry, never as an empty preview.
  */
-export function CritiquePrompt({ search, hasTransactions }: CritiquePromptProps) {
+export function CritiquePrompt({ page, hasTransactions }: CritiquePromptProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef(0);
   const hintId = useId();
+  const waitingId = useId();
   const [preview, setPreview] = useState<Preview>(CLOSED);
   const isPeriodPending = usePeriodPending()?.pendingPreset != null;
 
   async function build() {
     const id = ++request.current;
     setPreview(BUILDING);
-    const result = await buildCritiquePromptAction(search).catch(() => null);
+    const result = await buildCritiquePromptAction(page).catch(() => null);
     // A preview closed or opened again meanwhile has asked again: only the latest answer shows.
     if (id !== request.current) return;
     if (result === null) setPreview({ kind: 'failed', error: UNANSWERED });
@@ -91,11 +93,16 @@ export function CritiquePrompt({ search, hasTransactions }: CritiquePromptProps)
             {NOTHING_TO_CRITIQUE}
           </span>
         )}
+        {hasTransactions && isPeriodPending && (
+          <span id={waitingId} className="sr-only">
+            {WAITING_FOR_PERIOD}
+          </span>
+        )}
         <button
           type="button"
           className={`touch-target ${SECONDARY_BUTTON_CLASS}`}
           disabled={isPeriodPending || !hasTransactions}
-          aria-describedby={hasTransactions ? undefined : hintId}
+          aria-describedby={!hasTransactions ? hintId : isPeriodPending ? waitingId : undefined}
           onClick={open}
         >
           Copy critique prompt
@@ -118,36 +125,15 @@ interface CritiquePromptDialogProps {
   onClose: () => void;
 }
 
-/** What Tab can reach inside the dialog, in order. */
-const FOCUSABLE = 'button:not(:disabled), textarea, a[href], [tabindex]:not([tabindex="-1"])';
-
 /**
- * Keeps Tab inside the dialog: from its last control it wraps to its first, and Shift+Tab from
- * its first to its last. A modal `<dialog>` makes the page behind inert, but Tab would still
- * leave it for the browser's own controls.
- */
-function trapTab(event: KeyboardEvent<HTMLDialogElement>) {
-  if (event.key !== 'Tab') return;
-  const focusable = [...event.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)];
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
-  if (!first || !last) return;
-  const edge = event.shiftKey ? first : last;
-  if (document.activeElement !== edge && event.currentTarget.contains(document.activeElement)) {
-    return;
-  }
-  event.preventDefault();
-  (event.shiftKey ? last : first).focus();
-}
-
-/**
- * The preview: a modal `<dialog>` (DIALOG_CLASS), so the page behind is inert and Tab stays
- * inside it (`trapTab`), Esc or a click on the dimmed page closes it, and focus returns to the
- * button that opened it.
+ * The preview: a modal `<dialog>` (DIALOG_CLASS), so the page behind is inert and focus stays
+ * inside it, Esc or a click on the dimmed page closes it, and focus returns to the button that
+ * opened it.
  */
 function CritiquePromptDialog({ dialog, preview, onRetry, onClose }: CritiquePromptDialogProps) {
   const titleId = useId();
-  const isPressOnBackdrop = useRef(false);
+  const aboutId = useId();
+  const backdropClose = useBackdropClose(onClose);
   const previewRef = useRef<HTMLTextAreaElement>(null);
   const text = preview.kind === 'ready' ? preview.text : null;
 
@@ -155,22 +141,16 @@ function CritiquePromptDialog({ dialog, preview, onRetry, onClose }: CritiquePro
     <dialog
       ref={dialog}
       aria-labelledby={titleId}
+      aria-describedby={aboutId}
       className={DIALOG_CLASS}
       onClose={onClose}
-      onKeyDown={trapTab}
-      onPointerDown={(event) => {
-        isPressOnBackdrop.current = event.target === event.currentTarget;
-      }}
-      onClick={(event) => {
-        // The dialog itself is only hit outside its content: on the dimmed page behind.
-        if (isPressOnBackdrop.current && event.target === event.currentTarget) onClose();
-      }}
+      {...backdropClose}
     >
       <div className="flex flex-col gap-3">
         <h2 id={titleId} className={SECTION_TITLE_CLASS}>
           Critique prompt
         </h2>
-        <p className="text-sm text-ink-soft">
+        <p id={aboutId} className="text-sm text-ink-soft">
           Paste it into the AI assistant of your choice. The app sends it nowhere: it carries
           figures only, never a Transaction, Payee or Bank.
         </p>
@@ -213,7 +193,7 @@ function PreviewBody({
   }
   if (preview.kind === 'building') {
     return (
-      <div aria-busy="true" className={`${PLACEHOLDER_CLASS} h-[50dvh] w-full`}>
+      <div role="status" aria-busy="true" className={`${PLACEHOLDER_CLASS} h-[50dvh] w-full`}>
         <span className="sr-only">Building the Critique prompt…</span>
       </div>
     );
@@ -242,6 +222,19 @@ interface CopyRowProps {
  */
 type CopyOutcome = 'none' | 'copied' | 'by-hand';
 
+/** What the row's status says after each outcome: nothing until Copy is pressed. */
+const OUTCOME_TEXT: Record<CopyOutcome, string> = {
+  none: '',
+  copied: 'Copied. Paste it into your AI assistant.',
+  'by-hand': 'Press Ctrl/⌘+C to copy.',
+};
+
+const OUTCOME_TONE: Record<CopyOutcome, string> = {
+  none: 'text-ink',
+  copied: 'text-positive',
+  'by-hand': 'text-ink',
+};
+
 /**
  * Copy, which puts the whole text on the clipboard and says so, then Close. Where the clipboard
  * can't be written (missing on a plain-HTTP address, or refused), it selects the whole preview
@@ -265,16 +258,10 @@ function CopyRow({ text, previewRef, onClose }: CopyRowProps) {
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
-      {outcome === 'copied' && (
-        <p role="status" className="mr-auto text-sm text-positive">
-          Copied. Paste it into your AI assistant.
-        </p>
-      )}
-      {outcome === 'by-hand' && (
-        <p role="status" className="mr-auto text-sm text-ink">
-          Press Ctrl/⌘+C to copy.
-        </p>
-      )}
+      {/* One live region, there from the start, so a screen reader hears each change to it. */}
+      <p role="status" className={`mr-auto text-sm ${OUTCOME_TONE[outcome]}`}>
+        {OUTCOME_TEXT[outcome]}
+      </p>
       <button type="button" className={SECONDARY_BUTTON_CLASS} onClick={onClose}>
         Close
       </button>

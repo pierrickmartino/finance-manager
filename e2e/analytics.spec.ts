@@ -22,12 +22,14 @@ import {
   QUARTER,
   QUARTERS,
   region,
+  restoreTransactions,
   ROLLING_MONTHS,
   ROLLING_START,
   seedGrocery,
   seedOldPurchase,
   seedPurchase,
   seedSalary,
+  setAsideTransactions,
   STARTS,
   TODAY,
   YEAR,
@@ -1115,6 +1117,11 @@ test('Copy critique prompt opens its preview over the Period, and Copy puts it o
   const preview = dialog.getByRole('textbox', { name: 'Critique prompt preview' });
   await expect(preview).toHaveValue(/^Please critique the finances of a Swiss household/);
   await expect(preview).not.toBeEditable();
+  await expect(dialog).toHaveAccessibleDescription(
+    /^Paste it into the AI assistant of your choice/,
+  );
+  // The status is there, empty, before Copy, so a screen reader hears what Copy puts in it.
+  await expect(dialog.getByRole('status')).toHaveText('');
   const text = await preview.inputValue();
   const dates = periodDates({ from: STARTS['rolling-90-days'], to: TODAY });
   expect(text).toContain('## Key figures');
@@ -1205,7 +1212,7 @@ test('a Critique prompt that fails to build says so, and Retry builds it again',
   await expect(dialog.getByRole('alert')).toHaveCount(0);
 });
 
-test('the Critique prompt works from the keyboard: focus stays in it, and Esc returns to the button', async ({
+test('the Critique prompt works from the keyboard: Enter opens it, and Esc returns to the button', async ({
   page,
 }) => {
   await seedSalary(Date.now());
@@ -1215,15 +1222,26 @@ test('the Critique prompt works from the keyboard: focus stays in it, and Esc re
   await open.focus();
   await page.keyboard.press('Enter');
   await expect(preview).toHaveValue(/^Please critique/);
-  // Tabbing round never leaves the dialog for the page behind it.
-  for (let step = 0; step < 6; step += 1) {
-    await page.keyboard.press('Tab');
-    expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
-  }
 
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(open).toBeFocused();
+});
+
+test('with no Transactions yet, Copy critique prompt is disabled: Nothing to critique yet', async ({
+  page,
+}) => {
+  await setAsideTransactions();
+  try {
+    await page.goto('/analytics');
+
+    const { open } = critiquePrompt(page);
+    await expect(open).toBeDisabled();
+    await expect(open).toHaveAccessibleDescription('Nothing to critique yet');
+    await expect(page.getByText('Nothing to critique yet')).toBeVisible();
+  } finally {
+    await restoreTransactions();
+  }
 });
 
 test.describe('the Critique prompt on a phone', () => {

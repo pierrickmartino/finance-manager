@@ -1,10 +1,10 @@
 import type { RingSlice } from '@/lib/reporting/ring';
 import type { AnalyticsView } from '..';
 import { SPENDING_BY_CATEGORY } from '../spending-by-category';
-import { chf, readingInWords, share } from './words';
+import { chf, readingInWords, share } from './format';
 
 /**
- * The Critique prompt's Spending by Category (spec #411, ticket #414), as its Card shows it: the
+ * The Critique prompt's Spending by Category, as its Card shows it: the
  * named Categories largest first, then "Other", each with its amount and share; then, set apart
  * and last, what is still Unclassified; then what was spent in all. Its amounts read as spending,
  * positive, as the Card's do, so a Category whose refunds outweigh its spending reads negative.

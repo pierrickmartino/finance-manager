@@ -1,4 +1,5 @@
 import { NO_PINS, type CardPeriods, type Period } from '@/lib/analytics/period';
+import { listAccountBalances, type AccountBalance } from '../../accounts/balances';
 import type { ServiceContext } from '../../context';
 import { loadAnalytics, type AnalyticsView } from '..';
 import { accountBalancesSection } from './account-balances';
@@ -9,14 +10,14 @@ import { spendingByCategorySection } from './spending-by-category';
 import { spendingInsightsSection } from './spending-insights';
 
 /**
- * The Critique prompt (GLOSSARY, ADR-0040; spec #411): text built from Analytics as read, for the
+ * The Critique prompt (GLOSSARY, ADR-0040): text built from Analytics as read, for the
  * reader to copy into an AI assistant of their choice. It is built from `loadAnalytics` over the
- * page's Period and Card Periods, never from queries of its own, so its figures and Periods are
- * the page's. It carries figures only: no Transaction, Payee, Bank, IBAN or account number.
+ * page's Period and Card Periods, and the existing `listAccountBalances` for the Account rows the
+ * page's Card sums by Bank: no queries of its own, so its figures and Periods are the page's. It carries figures only: no Transaction, Payee, Bank, IBAN or account number.
  *
  * The text is English Markdown: the fixed preamble, then one `##` section per Card, in page order.
- * Each section is built by its own `CritiqueSection` (`./<section>.ts`) from the page's view;
- * adding a section is that module and its line in `SECTIONS`.
+ * Each section is built by its own `CritiqueSection` (`./<section>.ts`) from what was read, with
+ * no reads of its own; adding a section is that module and its line in `SECTIONS`.
  */
 
 /**
@@ -30,11 +31,18 @@ export const CRITIQUE_PREAMBLE = [
 ].join('\n');
 
 /**
- * One `##` section of the prompt, built from the page's view: its heading, then its text. The
- * context is for a section the page reads beside `loadAnalytics` through an existing service
- * (Account balances' per-Account lines), never for queries of its own.
+ * What every section is built from: the page's view, and each Account's balance today (Account
+ * balances' per-Account lines, which the page's Card only sums by Bank), read once for the prompt.
  */
-export type CritiqueSection = (view: AnalyticsView, ctx: ServiceContext) => Promise<string>;
+export interface CritiqueInput extends AnalyticsView {
+  accountBalances: readonly AccountBalance[];
+}
+
+/**
+ * One `##` section of the prompt, built from what was read: its heading, then its text. It reads
+ * nothing itself; it only awaits the view's sections.
+ */
+export type CritiqueSection = (input: CritiqueInput) => Promise<string>;
 
 /** The prompt's sections, in the order the page shows their Cards. */
 const SECTIONS: readonly CritiqueSection[] = [
@@ -48,8 +56,9 @@ const SECTIONS: readonly CritiqueSection[] = [
 
 /**
  * Builds the Critique prompt over a Period and its Card Periods (none by default), as Analytics
- * reads them. Every section `loadAnalytics` starts is settled before the text is returned or a
- * failure thrown, those the prompt leaves out included, so no query outlives the request.
+ * reads them, with each Account's balance today. Every section `loadAnalytics` starts is settled
+ * before the text is returned or a failure thrown, those the prompt leaves out included, so no
+ * query outlives the request.
  */
 export async function buildCritiquePrompt(
   ctx: ServiceContext,
@@ -59,7 +68,9 @@ export async function buildCritiquePrompt(
   const view = await loadAnalytics(ctx, period, cardPeriods);
   const settled = Promise.allSettled(Object.values(view.sections));
   try {
-    const sections = await Promise.all(SECTIONS.map((build) => build(view, ctx)));
+    const accountBalances = await listAccountBalances(ctx, { date: view.today });
+    const input: CritiqueInput = { ...view, accountBalances };
+    const sections = await Promise.all(SECTIONS.map((build) => build(input)));
     return `${[CRITIQUE_PREAMBLE, ...sections].join('\n\n')}\n`;
   } finally {
     await settled;

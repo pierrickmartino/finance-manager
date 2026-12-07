@@ -50,7 +50,7 @@ interface PeriodControlProps {
    * What sits beside the Period control, before it: Analytics' Critique prompt button, which reads
    * the same Period. Outside the control's form, so it never submits it.
    */
-  actions?: ReactNode;
+  beside?: ReactNode;
 }
 
 /**
@@ -73,7 +73,7 @@ export function PeriodControl({
   action = '/analytics',
   unknownPeriod = null,
   keptParams = NO_PARAMS,
-  actions,
+  beside,
 }: PeriodControlProps) {
   const pending = usePeriodPending();
   const keptSearch = new URLSearchParams(keptParams);
@@ -97,7 +97,7 @@ export function PeriodControl({
         )}
       </div>
       <div className="flex max-w-full flex-wrap items-center justify-end gap-2">
-        {actions}
+        {beside}
         <PeriodSegments
           action={action}
           label="Period"
