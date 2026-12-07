@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useId } from 'react';
+import { useCallback, useId } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
-import { useScrollFade } from '@/components/scroll-fade';
+import { usePinnedColumns } from '@/components/pinned-columns';
+import { useScrollEdges, useScrollFade } from '@/components/scroll-fade';
 import { useRovingLinks } from '@/components/use-roving-links';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import {
@@ -96,11 +97,32 @@ const STICKY_HEAD_CLASS =
  * (half the gap between rows; the next row's cell fills the other half).
  */
 const STICKY_FIRST_CLASS =
-  'sticky left-1 z-10 shadow-[-0.25rem_0_0_var(--color-surface),0.25rem_0_0_var(--color-surface),0_0_0_1px_var(--color-surface)]';
+  'sticky left-1 z-10 shadow-[-0.25rem_0_0_var(--color-surface),0.25rem_0_0_var(--color-surface),0_0_0_1px_var(--color-surface)] group-data-[before]/scroll:shadow-[-0.25rem_0_0_var(--color-surface),0.1875rem_0_0_var(--color-surface),0.25rem_0_0_var(--color-rule-strong),0_0_0_1px_var(--color-surface)]';
 
 /** Where the head row meets the first column: held at both edges, over either as they scroll. */
 const STICKY_CORNER_CLASS =
-  'sticky top-0 left-1 z-30 bg-surface shadow-[-0.25rem_0_0_var(--color-surface),0.25rem_0_0_var(--color-surface),0_0.125rem_0_var(--color-surface)]';
+  'sticky top-0 left-1 z-30 bg-surface shadow-[-0.25rem_0_0_var(--color-surface),0.25rem_0_0_var(--color-surface),0_0.125rem_0_var(--color-surface)] group-data-[before]/scroll:shadow-[-0.25rem_0_0_var(--color-surface),0.1875rem_0_0_var(--color-surface),0.25rem_0_0_var(--color-rule-strong),0_0.125rem_0_var(--color-surface)]';
+
+/*
+ * On a tile wide enough (`@2xl`), Total and the Average are held at the right edge as the first
+ * column is at the left, so the answers stay beside the names: the Average one spacing in, Total
+ * left of it at `--total-right` (`usePinnedColumns`). Narrower, they scroll with the Intervals.
+ * While cells hide under the first column or the pinned ones, a `rule-strong` hairline marks the
+ * edge they pass under, drawn in the spacing beside it (`data-before`, `data-after`).
+ */
+
+const PIN_TOTAL_CLASS =
+  '@2xl:sticky @2xl:right-(--total-right) @2xl:z-10 @2xl:shadow-[-0.25rem_0_0_var(--color-surface),0.25rem_0_0_var(--color-surface),0_0_0_1px_var(--color-surface)] @2xl:group-data-[after]/scroll:shadow-[-0.1875rem_0_0_var(--color-surface),-0.25rem_0_0_var(--color-rule-strong),0.25rem_0_0_var(--color-surface),0_0_0_1px_var(--color-surface)]';
+
+const PIN_AVERAGE_CLASS =
+  '@2xl:sticky @2xl:right-1 @2xl:z-10 @2xl:shadow-[-0.25rem_0_0_var(--color-surface),0.25rem_0_0_var(--color-surface),0_0_0_1px_var(--color-surface)]';
+
+/** Total's head, pinned: over the cells and their heads, its edge marked like its cells'. */
+const PIN_TOTAL_HEAD_CLASS =
+  '@2xl:right-(--total-right) @2xl:z-30 @2xl:shadow-[-0.25rem_0_0_var(--color-surface),0.25rem_0_0_var(--color-surface),0_0.125rem_0_var(--color-surface)] @2xl:group-data-[after]/scroll:shadow-[-0.1875rem_0_0_var(--color-surface),-0.25rem_0_0_var(--color-rule-strong),0.25rem_0_0_var(--color-surface),0_0.125rem_0_var(--color-surface)]';
+
+const PIN_AVERAGE_HEAD_CLASS =
+  '@2xl:right-1 @2xl:z-30 @2xl:shadow-[-0.25rem_0_0_var(--color-surface),0.25rem_0_0_var(--color-surface),0_0.125rem_0_var(--color-surface)]';
 
 interface ColumnHeadsProps {
   columns: HeatmapColumn[];
@@ -138,7 +160,11 @@ function ColumnHeads({ columns, hasTotal, averagePer, isSticky = false }: Column
           </th>
         ))}
         {hasTotal && (
-          <th scope="col" className={`px-1 text-right font-normal text-muted ${sticky}`}>
+          <th
+            scope="col"
+            data-pin="total"
+            className={`px-1 text-right font-normal text-muted ${sticky} ${isSticky ? PIN_TOTAL_HEAD_CLASS : ''}`}
+          >
             Total
           </th>
         )}
@@ -147,7 +173,8 @@ function ColumnHeads({ columns, hasTotal, averagePer, isSticky = false }: Column
             scope="col"
             title={`Per complete ${averagePer}: partial and to-date columns left out`}
             aria-label={`Average per complete ${averagePer}`}
-            className={`px-1 text-right leading-tight font-normal whitespace-nowrap text-muted ${sticky}`}
+            data-pin="average"
+            className={`px-1 text-right leading-tight font-normal whitespace-nowrap text-muted ${sticky} ${isSticky ? PIN_AVERAGE_HEAD_CLASS : ''}`}
           >
             Average <span className="block text-[0.625rem]">per {averagePer}</span>
           </th>
@@ -341,16 +368,32 @@ export function TreeHeatmapGrid({ map, label, isSticky }: TreeHeatmapGridProps) 
   // One Tab stop for the whole table, its figures walked with the arrow keys (ADR-0034).
   const [rovingRef, roving] = useRovingLinks(map);
   const hintId = useId();
+  const [edgesRef, edges] = useScrollEdges<HTMLElement>();
+  const [pinRef, pinStyle] = usePinnedColumns<HTMLElement>(map);
+  const figureRef = useCallback(
+    (box: HTMLElement | null) => {
+      edgesRef(box);
+      pinRef(box);
+    },
+    [edgesRef, pinRef],
+  );
   return (
     <figure
-      className={
-        // Scrolling both ways inside itself, so its head and first column can stick to its edges;
-        // a figure focused by the arrows scrolls clear of both. Positioned, so the text kept for
-        // assistive technology in its far columns scrolls inside it, not out across the page.
+      ref={figureRef}
+      style={pinStyle}
+      data-before={edges.before || undefined}
+      data-after={edges.after || undefined}
+      // Positioned, so the text kept for assistive technology in its far columns scrolls inside
+      // it, not out across the page.
+      className={`group/scroll relative ${
         isSticky
-          ? 'relative max-h-[calc(100dvh-14rem)] min-h-64 scroll-pt-9 scroll-pl-34 overflow-auto sm:scroll-pl-50'
-          : 'relative min-h-0 overflow-x-auto'
-      }
+          ? // Scrolling both ways inside itself, as tall as the window leaves under the page's
+            // header (measured per layout), so its head and edge columns can stick; a figure
+            // focused by the arrows scrolls clear of them. Narrow, where nothing is pinned at the
+            // right, that edge fades while more lies past it.
+            'max-h-[calc(100dvh-14.5rem)] min-h-64 scroll-pt-9 scroll-pl-34 overflow-auto sm:scroll-pl-50 md:max-h-[calc(100dvh-12rem)] lg:max-h-[calc(100dvh-9rem)] @2xl:scroll-pr-(--pinned-width) @max-2xl:data-[after]:[mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)]'
+          : 'min-h-0 overflow-x-auto'
+      }`}
     >
       <p id={hintId} className="sr-only">
         Use the arrow keys to move between figures.
@@ -473,7 +516,7 @@ function GroupRows({ group, ...rest }: GroupRowsProps) {
           <RowTotal
             row={subtotal}
             text={text}
-            className={`text-sm font-semibold ${hasAverage ? '' : 'rounded-r-md pr-2'}`}
+            className={`text-sm font-semibold ${hasAverage ? '' : 'rounded-r-md pr-2'} ${isSticky ? `${PIN_TOTAL_CLASS} @2xl:bg-sunken` : ''}`}
           />
         )}
         {hasAverage && (
@@ -481,7 +524,7 @@ function GroupRows({ group, ...rest }: GroupRowsProps) {
             row={subtotal}
             text={text}
             per={per}
-            className="rounded-r-md pr-2 text-sm font-semibold"
+            className={`rounded-r-md pr-2 text-sm font-semibold ${isSticky ? `${PIN_AVERAGE_CLASS} @2xl:bg-sunken` : ''}`}
           />
         )}
       </tr>
@@ -554,8 +597,21 @@ function ChildRow({ row, parent, isLast, scale, columns, ...rest }: ChildRowProp
           scale={scale}
         />
       ))}
-      {hasTotal && <RowTotal row={row} text={text} className="text-ink-soft" />}
-      {hasAverage && <RowAverage row={row} text={text} per={per} className="text-ink-soft" />}
+      {hasTotal && (
+        <RowTotal
+          row={row}
+          text={text}
+          className={`text-ink-soft ${isSticky ? `${PIN_TOTAL_CLASS} @2xl:bg-surface` : ''}`}
+        />
+      )}
+      {hasAverage && (
+        <RowAverage
+          row={row}
+          text={text}
+          per={per}
+          className={`text-ink-soft ${isSticky ? `${PIN_AVERAGE_CLASS} @2xl:bg-surface` : ''}`}
+        />
+      )}
     </tr>
   );
 }

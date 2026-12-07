@@ -62,7 +62,10 @@ export function useRovingLinks(version: unknown): [
     if (!target) return;
     event.preventDefault();
     makeCurrent(links, target);
-    target.focus();
+    // Scrolled by hand: a focus scroll ignores the box's scroll-padding, so a figure could stop
+    // under a sticky head or a pinned column; scrollIntoView keeps clear of them.
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, []);
 
   return [setTable, { onKeyDown, onFocus }];

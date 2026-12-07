@@ -172,3 +172,29 @@ test('on a phone, the head row and the Category names stay in view as the table 
     .poll(async () => Math.round((await head.boundingBox())!.y - top))
     .toBeLessThanOrEqual(1);
 });
+
+test('on a wide enough tile, Total and Average stay at the right edge as the Intervals scroll under them', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  await seedOldPurchase(suffix);
+  await page.setViewportSize({ width: 1024, height: 768 });
+
+  await page.goto('/analytics/categories');
+  const table = heatmap(page, NAME);
+  await expect(table).toBeVisible();
+  const scroller = region(page, NAME).locator('figure');
+  const total = table.getByRole('columnheader', { name: 'Total' });
+  const average = table.getByRole('columnheader', { name: /^Average/ });
+  const box = (await scroller.boundingBox())!;
+
+  // Both answers show at once, before scrolling, beside the start of the Intervals.
+  for (const head of [total, average]) {
+    const { x, width } = (await head.boundingBox())!;
+    expect(x + width).toBeLessThanOrEqual(box.x + box.width);
+  }
+  const totalX = (await total.boundingBox())!.x;
+  await scroller.evaluate((element) => element.scrollTo({ left: element.scrollWidth / 2 }));
+  await expect.poll(async () => (await total.boundingBox())!.x).toBeCloseTo(totalX, 0);
+});
