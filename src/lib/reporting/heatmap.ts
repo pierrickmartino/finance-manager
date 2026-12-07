@@ -2,7 +2,7 @@ import type { Measure, ReportHeader } from '@/server/services/reporting';
 import { UNCLASSIFIED_LABEL } from '@/server/services/reporting/query';
 import { divideRounded } from './average';
 import type { ChartSource, RowTree, RowTreeChild } from './chart-data';
-import { intervalLabel } from './interval-label';
+import { intervalLabel, isRunningInterval } from './interval-label';
 
 /**
  * A table Card: the engine's rows × columns grid as a heatmap, each
@@ -12,9 +12,6 @@ import { intervalLabel } from './interval-label';
 
 /** The token the shades are mixed from, into the card's `surface`. */
 export const HEAT_HUE = 'ramp-3' as const;
-
-/** The token of the running period's dashed outline, drawn just outside its cells. */
-export const HEAT_PARTIAL_OUTLINE = 'ramp-1' as const;
 
 /** The token a level's number is written in: near-white `ink`, or the page's dark `paper`. */
 export type HeatText = 'ink' | 'paper';
@@ -51,6 +48,54 @@ export const UNCLASSIFIED_LEVELS: readonly { mix: number; text: HeatText }[] = [
   { mix: 100, text: 'paper' },
 ];
 
+/** The token the below-usual shades are mixed from: a clay, neither a state nor the accent. */
+export const BELOW_HUE = 'ramp-below' as const;
+
+/** A shade of a scale: the token mixed into the card's `surface`, how much, and its number's text. */
+export interface HeatShade {
+  hue: typeof HEAT_HUE | typeof BELOW_HUE | 'rule';
+  mix: number;
+  text: HeatText;
+  /** What it says of a cell, in words for assistive technology. */
+  meaning: string;
+}
+
+/**
+ * The Categories' shades against their own average (GLOSSARY: Interval, averages use complete
+ * ones only), far below to far above: the clay below, a neutral `rule` for the usual (not the
+ * subtotal band's `sunken`), the ramp's teal above, each side brighter the further it strays. Three steps a side at the same mixes, so
+ * neither side outshouts the other; `ink` on every one (≥ 4.7:1). The two hues stay apart under
+ * every simulated colour-vision deficiency. Checked by src/lib/color/design-tokens.test.ts.
+ */
+export const DEVIATION_LEVELS: readonly HeatShade[] = [
+  { hue: BELOW_HUE, mix: 72, text: 'ink', meaning: 'far below usual' },
+  { hue: BELOW_HUE, mix: 44, text: 'ink', meaning: 'below usual' },
+  { hue: BELOW_HUE, mix: 20, text: 'ink', meaning: 'a little below usual' },
+  { hue: 'rule', mix: 100, text: 'ink', meaning: 'usual' },
+  { hue: HEAT_HUE, mix: 20, text: 'ink', meaning: 'a little above usual' },
+  { hue: HEAT_HUE, mix: 44, text: 'ink', meaning: 'above usual' },
+  { hue: HEAT_HUE, mix: 72, text: 'ink', meaning: 'far above usual' },
+];
+
+/** The usual step of DEVIATION_LEVELS. */
+const USUAL_LEVEL = (DEVIATION_LEVELS.length - 1) / 2;
+
+/** How far from its average, in percent of it, a cell takes each further step: 10%, 30%, 60%. */
+const DEVIATION_STEPS = [10, 30, 60] as const;
+
+/**
+ * A cell's step on DEVIATION_LEVELS against its row's average (never zero): above when it goes
+ * further the average's way (more spent in a row of spending), below when less, a refund in a row
+ * of spending the furthest below. In whole minor units, so a step's edge is exact.
+ */
+export function deviationLevel(value: number, average: number): number {
+  const usual = Math.abs(average);
+  const along = value * Math.sign(average);
+  const distance = Math.abs(along - usual) * 100;
+  const steps = DEVIATION_STEPS.filter((percent) => distance >= percent * usual).length;
+  return USUAL_LEVEL + (along < usual ? -steps : steps);
+}
+
 export interface HeatmapColumn {
   /** The column's axis key: its Interval (`2026-10`, `2026-Q4`, `2026`). */
   key: string | null;
@@ -59,13 +104,18 @@ export interface HeatmapColumn {
   /** Every word, for the cells' accessible names. */
   fullLabel: string;
   isPartial: boolean;
+  /** Partial because it is still running; a partial column that is not was cut short. */
+  isRunning: boolean;
 }
 
 export interface HeatmapCell {
   value: number;
   href: string;
-  /** Index into HEAT_LEVELS. */
-  level: number;
+  /**
+   * Index into the scale its table is shaded on (HEAT_LEVELS, or DEVIATION_LEVELS for a tree's
+   * Categories); null where it is not compared: a partial column, or a row with no average.
+   */
+  level: number | null;
 }
 
 export interface HeatmapRow {
@@ -111,8 +161,70 @@ function columns(headers: readonly ReportHeader[]): HeatmapColumn[] {
       label,
       fullLabel: intervalLabel(header),
       isPartial: header.isPartial,
+      isRunning: isRunningInterval(header),
     };
   });
+}
+
+/**
+ * The key's line for the partial columns' marks, each head's "partial" or "to date" (GLOSSARY:
+ * Interval) said in full: cut short by the Period's start, still running, or both; null when
+ * every column is complete.
+ */
+export function partialKey(columns: readonly HeatmapColumn[]): string | null {
+  const partial = columns.filter((column) => column.isPartial);
+  const lines = [
+    partial.some((column) => !column.isRunning) && "partial: cut short by the Period's start",
+    partial.some((column) => column.isRunning) && 'to date: still running',
+  ].filter((line) => line !== false);
+  return lines.length === 0 ? null : lines.join(' · ');
+}
+
+/**
+ * The source without its running column while nothing is booked in it (the first days of a
+ * month): a column of empty cells says nothing, so the key names it instead. Its Totals are the
+ * same either way; an average never counts it.
+ */
+function withoutEmptyRunning(data: ChartSource): {
+  data: ChartSource;
+  dropped: ReportHeader | null;
+} {
+  const last = data.columns.length - 1;
+  const running = data.columns[last];
+  const isEmpty = data.cells.every((row) => (row[last] ?? null) === null);
+  if (!running || !isRunningInterval(running) || !isEmpty || last === 0) {
+    return { data, dropped: null };
+  }
+  const cut = <T>(values: readonly T[]) => values.slice(0, last);
+  return {
+    data: {
+      ...data,
+      columns: cut(data.columns),
+      cells: data.cells.map(cut),
+      columnTotals: cut(data.columnTotals),
+      hrefs: {
+        ...data.hrefs,
+        cells: data.hrefs.cells.map(cut),
+        columnTotals: cut(data.hrefs.columnTotals),
+      },
+    },
+    dropped: running,
+  };
+}
+
+/** What one column is, by its key, for the Average's "per month": an Interval when it can't tell. */
+export type IntervalUnit = 'day' | 'month' | 'quarter' | 'year' | 'Interval';
+
+const UNIT_KEYS: readonly [IntervalUnit, RegExp][] = [
+  ['day', /^\d{4}-\d{2}-\d{2}$/],
+  ['month', /^\d{4}-\d{2}$/],
+  ['quarter', /^\d{4}-Q[1-4]$/],
+  ['year', /^\d{4}$/],
+];
+
+function intervalUnit(columns: readonly HeatmapColumn[]): IntervalUnit {
+  const key = columns[0]?.key ?? '';
+  return UNIT_KEYS.find(([, pattern]) => pattern.test(key))?.[0] ?? 'Interval';
 }
 
 /** The heat level for a size from 0 (none) to 1 (the largest cell). */
@@ -199,14 +311,33 @@ export interface TreeHeatmapUnclassified {
   rows: TreeHeatmapRow[];
 }
 
+/** How a tree heatmap's cells are written: whole francs, or thousands when a figure is too wide. */
+export type CellUnit = 'whole' | 'thousands';
+
 export interface TreeHeatmap {
   columns: HeatmapColumn[];
+  /** One unit for every cell, so a column compares at a glance. */
+  unit: CellUnit;
+  /** What each column is: "month" for a Period read by month. */
+  interval: IntervalUnit;
+  /** The running column, left out while nothing is booked in it; null when it is drawn. */
+  emptyRunning: HeatmapColumn | null;
   sections: TreeHeatmapSection[];
   /** Null when the tree holds nothing Unclassified. */
   unclassified: TreeHeatmapUnclassified | null;
   hasTotal: boolean;
-  /** An Average column is drawn beside Total: only when the source links one. */
+  /**
+   * An Average column is drawn beside Total: only when the source links one and some column is
+   * complete, for an average uses complete Intervals only.
+   */
   hasAverage: boolean;
+  /**
+   * How the Categories are shaded: against their own average (DEVIATION_LEVELS) when there is
+   * one, else by size within their type (HEAT_LEVELS). Unclassified is always shaded by size.
+   */
+  shading: 'deviation' | 'size';
+  /** The source links an Average, but no column is complete: the key says why there is none. */
+  hasNoCompleteInterval: boolean;
   isSigned: boolean;
 }
 
@@ -239,6 +370,78 @@ function averagedRow(data: ChartSource, r: number, largest: number): AveragedHea
   };
 }
 
+/**
+ * A Category row shaded against its own average: each cell of a complete column on
+ * DEVIATION_LEVELS, the partial columns' cells (and every cell of a row with no average) left
+ * uncompared.
+ */
+function againstAverage(data: ChartSource, row: AveragedHeatmapRow): AveragedHeatmapRow {
+  const { average } = row;
+  return {
+    ...row,
+    cells: row.cells.map((cell, c) =>
+      cell === null
+        ? null
+        : {
+            ...cell,
+            level:
+              average === null || average === 0 || data.columns[c]!.isPartial
+                ? null
+                : deviationLevel(cell.value, average),
+          },
+    ),
+  };
+}
+
+/**
+ * The source with its spending rows read positive (ADR-0033: spending reads positive wherever a
+ * figure is only spending): a spending section's subtotals and Categories, and Unclassified money
+ * out. A refund among them reads negative. Their links still open what was booked.
+ */
+function spendingPositive(data: ChartSource, tree: RowTree): ChartSource {
+  const spending = new Set([
+    ...tree.sections
+      .filter((section) => section.isSpending)
+      .flatMap((section) =>
+        section.groups.flatMap((group) => [group.row, ...group.children.map((child) => child.row)]),
+      ),
+    ...(tree.unclassified ?? []).filter((child) => child.isSpending).map((child) => child.row),
+  ]);
+  if (spending.size === 0) return data;
+  // Taken from zero, not negated: a zero stays 0, never -0.
+  const negate = (value: number | null) => (value === null ? null : 0 - value);
+  return {
+    ...data,
+    cells: data.cells.map((row, r) => (spending.has(r) ? row.map(negate) : row)),
+    rowTotals: data.rowTotals.map((total, r) => (spending.has(r) ? negate(total) : total)),
+  };
+}
+
+/** Cells from this size (CHF 100'000, in minor units) on are written in thousands. */
+const THOUSANDS_FROM = 100_000_00;
+
+/** Whole francs, unless some cell in the tree (a subtotal's included) is too wide for them. */
+function cellUnit(data: ChartSource, tree: RowTree): CellUnit {
+  const rows = [
+    ...tree.sections.flatMap((section) =>
+      section.groups.flatMap((group) => [group.row, ...group.children.map((child) => child.row)]),
+    ),
+    ...(tree.unclassified ?? []).map((child) => child.row),
+  ];
+  return largestCell(data, rows) >= THOUSANDS_FROM ? 'thousands' : 'whole';
+}
+
+/**
+ * A tree heatmap's cell as text, in its table's one unit: whole francs as the formatter groups
+ * them (`whole`, given minor units), or thousands to one decimal ("7.9k"), signed with the
+ * formatter's hyphen-minus as the Totals are.
+ */
+export function cellText(value: number, unit: CellUnit, whole: (minor: number) => string): string {
+  if (unit === 'whole') return whole(value);
+  const thousands = (Math.round(Math.abs(value) / 100_00) / 10).toFixed(1);
+  return value < 0 ? `-${thousands}k` : `${thousands}k`;
+}
+
 /** The sum of some rows' Totals; null when none has one. */
 function totalOf(data: ChartSource, rows: readonly number[]): number | null {
   const totals = rows
@@ -266,11 +469,19 @@ function unclassifiedOf(
 
 /**
  * A heatmap whose rows form a tree (Categories per interval): the tree's order, not the largest
- * first, each child shaded against the largest child cell of its own section, so Expense is not
- * washed out by Income and no subtotal outweighs the Categories it adds up. What is still
- * Unclassified follows, set apart and shaded against its own largest cell.
+ * first. Each Category is shaded against its own average, so a month out of the ordinary stands
+ * out in a small Category as in a large one; with no average to compare with, against the largest
+ * Category cell of its own section, so Expense is not washed out by Income. No subtotal is
+ * shaded. What is still Unclassified follows, set apart and shaded against its own largest cell.
  */
-export function toTreeHeatmap(data: ChartSource, tree: RowTree): TreeHeatmap {
+export function toTreeHeatmap(source: ChartSource, tree: RowTree): TreeHeatmap {
+  const { data: booked, dropped } = withoutEmptyRunning(source);
+  const data = spendingPositive(booked, tree);
+  const isAveraged = data.rowAverageHrefs !== undefined;
+  const hasComplete = completeColumns(data).length > 0;
+  const shading = isAveraged && hasComplete ? 'deviation' : 'size';
+  const category = (row: AveragedHeatmapRow) =>
+    shading === 'deviation' ? againstAverage(data, row) : row;
   const sections = tree.sections.map((section) => {
     const children = section.groups.flatMap((group) => group.children.map((child) => child.row));
     const largest = largestCell(data, children);
@@ -282,18 +493,27 @@ export function toTreeHeatmap(data: ChartSource, tree: RowTree): TreeHeatmap {
       groups: section.groups.map((group) => ({
         subtotal: averagedRow(data, group.row, largest),
         children: group.children.map((child) => ({
-          ...averagedRow(data, child.row, largest),
+          ...category(averagedRow(data, child.row, largest)),
           name: child.label,
         })),
       })),
     };
   });
+  // Labelled before the empty running column is left out, so "Dec ’25" keeps its year beside
+  // the "Dec ’26" the key names.
+  const labelled = columns(source.columns);
+  const heads = labelled.slice(0, data.columns.length);
   return {
-    columns: columns(data.columns),
+    columns: heads,
+    unit: cellUnit(data, tree),
+    interval: intervalUnit(heads),
+    emptyRunning: dropped ? labelled.at(-1)! : null,
     sections,
     unclassified: unclassifiedOf(data, tree.unclassified),
     hasTotal: data.columns.length > 1,
-    hasAverage: data.rowAverageHrefs !== undefined,
+    shading,
+    hasAverage: isAveraged && hasComplete,
+    hasNoCompleteInterval: isAveraged && !hasComplete,
     isSigned: isSignedSource(data),
   };
 }

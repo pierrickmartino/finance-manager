@@ -134,8 +134,8 @@ test('picking a Period preset reads every section over it, and a Drill-down retu
   });
   const figureCaption = (period: string) => netCashFlowFigure.getByText(period, { exact: true });
 
-  // Last 12 months: a month each, the first cut short (unless it starts on the 1st) and the
-  // current one starred as running, then Total.
+  // Last 12 months: a month each, the first cut short (unless it starts on the 1st), marked
+  // "partial" under its name, and the current one "to date", then Total.
   await page.goto('/analytics');
   await expect(heatmap(page, name)).toBeVisible();
   let headers = await columns(page, name);
@@ -143,10 +143,10 @@ test('picking a Period preset reads every section over it, and a Drill-down retu
   // Over 13 months the first and last share a month's name, so both carry their year.
   const [month, year] = CURRENT_MONTH.split(' ');
   const running = ROLLING_MONTHS === 13 ? `${month} ’${year!.slice(2)}` : month;
-  expect(headers.slice(-2)).toEqual([`${running}*`, 'Total']);
-  expect(headers[0]!.endsWith('*')).toBe(ROLLING_MONTHS === 13);
+  expect(headers.slice(-2)).toEqual([`${running}\nto date`, 'Total']);
+  expect(headers[0]!.endsWith('\npartial')).toBe(ROLLING_MONTHS === 13);
   if (ROLLING_MONTHS === 13) {
-    expect(headers[0]).toBe(`${month} ’${String(Number(year) - 1).slice(2)}*`);
+    expect(headers[0]).toBe(`${month} ’${String(Number(year) - 1).slice(2)}\npartial`);
   }
   // Capital's row shows only when something in the Period is booked to Capital.
   for (const row of ['Income', 'Expense', 'Profit', 'Net cash flow']) {
@@ -169,7 +169,7 @@ test('picking a Period preset reads every section over it, and a Drill-down retu
     heatmap(page, name)
       .getByRole('columnheader')
       .nth(QUARTERS - 1),
-  ).toHaveText(`${formatPeriod(QUARTER)}*`);
+  ).toHaveText(`${formatPeriod(QUARTER)} to date`);
   headers = await columns(page, name);
   expect(headers).toHaveLength(QUARTERS + 1);
   await expect(figureCaption(`Since ${LAST_YEAR}`)).toBeVisible();
@@ -177,7 +177,7 @@ test('picking a Period preset reads every section over it, and a Drill-down retu
   // Since four years ago: by year, the first four years before this one.
   await pickPeriod(page, 'this-year-and-last-4');
   await expect(page).toHaveURL(/\/analytics\?period=this-year-and-last-4$/);
-  await expect(heatmap(page, name).getByRole('columnheader').nth(4)).toHaveText(`${YEAR}*`);
+  await expect(heatmap(page, name).getByRole('columnheader').nth(4)).toHaveText(`${YEAR} to date`);
   headers = await columns(page, name);
   expect(headers).toHaveLength(5 + 1);
   expect(headers[0]).toBe(String(Number(YEAR) - 4));

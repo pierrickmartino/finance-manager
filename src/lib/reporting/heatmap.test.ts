@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { ReportHeader } from '@/server/services/reporting';
 import type { ChartSource, RowTree } from './chart-data';
 import {
+  cellText,
   compactValue,
+  DEVIATION_LEVELS,
+  deviationLevel,
   HEAT_LEVELS,
   heatLevel,
+  partialKey,
   toHeatmap,
   toTreeHeatmap,
   UNCLASSIFIED_LEVELS,
@@ -41,6 +45,9 @@ function source(
   };
 }
 
+/** The usual step of DEVIATION_LEVELS: neither above nor below a row's average. */
+const USUAL = 3;
+
 const months = [header('Sep 2026'), header('Oct 2026'), header('Nov 2026', true)];
 
 const spending = source(['Groceries', 'Rent', 'Holidays'], months, [
@@ -58,10 +65,22 @@ describe('toHeatmap', () => {
   });
 
   it('shortens month labels and marks the partial period', () => {
-    expect(toHeatmap(spending).columns).toEqual([
-      { key: expect.anything(), label: 'Sep', fullLabel: 'Sep 2026', isPartial: false },
-      { key: expect.anything(), label: 'Oct', fullLabel: 'Oct 2026', isPartial: false },
-      { key: expect.anything(), label: 'Nov', fullLabel: 'Nov 2026 to date', isPartial: true },
+    expect(toHeatmap(spending).columns).toEqual(
+      [
+        { label: 'Sep', fullLabel: 'Sep 2026', isPartial: false, isRunning: false },
+        { label: 'Oct', fullLabel: 'Oct 2026', isPartial: false, isRunning: false },
+        { label: 'Nov', fullLabel: 'Nov 2026 to date', isPartial: true, isRunning: true },
+      ].map((column) => ({ key: expect.anything(), ...column })),
+    );
+  });
+
+  it("tells a column cut short at the Period's start from the one still running", () => {
+    const cut = { ...header('Dec 2025', true), isCutShort: true };
+    const map = toHeatmap(source(['Rent'], [cut, header('Jan 2026', true)], [[1, 2]]));
+
+    expect(map.columns.map(({ fullLabel, isRunning }) => [fullLabel, isRunning])).toEqual([
+      ['Dec 2025 (partial)', false],
+      ['Jan 2026 to date', true],
     ]);
   });
 
@@ -323,6 +342,53 @@ describe('toTreeHeatmap', () => {
     expect(none.sections[0]!.groups[0]!.subtotal.average).toBeNull();
     expect(none.sections[0]!.average).toBeNull();
     expect(late.sections[0]!.groups[0]!.children[0]!.average).toBeNull();
+    // With no complete column, the Average column is left out, and the key says why.
+    expect(none).toMatchObject({ hasAverage: false, hasNoCompleteInterval: true });
+    expect(late).toMatchObject({ hasAverage: true, hasNoCompleteInterval: false });
+  });
+
+  it('leaves out the running column while nothing is booked in it, and names it for the key', () => {
+    const running = toTreeHeatmap(
+      source(['Food', 'Food › Groceries'], months, [
+        [-5_00, -6_00, null],
+        [-5_00, -6_00, null],
+      ]),
+      {
+        sections: [
+          { label: 'Expense', groups: [{ row: 0, children: [{ row: 1, label: 'Groceries' }] }] },
+        ],
+      },
+    );
+
+    expect(running.columns.map((column) => column.label)).toEqual(['Sep', 'Oct']);
+    // Two Decembers keep their years though the second is left out: the key still names it.
+    const decembers = ['Dec 2025', 'Nov 2026', 'Dec 2026'].map((label, i) =>
+      header(label, i === 2),
+    );
+    const twice = toTreeHeatmap(source(['Food'], decembers, [[-1, -2, null]]), {
+      sections: [{ label: 'Expense', groups: [{ row: 0, children: [] }] }],
+    });
+    expect(twice.columns.map((column) => column.label)).toEqual(['Dec ’25', 'Nov']);
+    expect(twice.emptyRunning).toMatchObject({ label: 'Dec ’26' });
+    expect(running.sections[0]!.groups[0]!.subtotal.cells).toHaveLength(2);
+    expect(running.sections[0]!.groups[0]!.children[0]!.cells).toHaveLength(2);
+    expect(running.emptyRunning).toMatchObject({ fullLabel: 'Nov 2026 to date' });
+    // Something booked today keeps it.
+    expect(toTreeHeatmap(grouped, tree).columns).toHaveLength(3);
+    expect(toTreeHeatmap(grouped, tree).emptyRunning).toBeNull();
+  });
+
+  it('names the Interval its columns are, for the Average: per month', () => {
+    const keyed = (key: string) => ({ ...header(key), key });
+    const unitOf = (keys: string[]) =>
+      toTreeHeatmap(averaged(source(['Food'], keys.map(keyed), [keys.map(() => 1)])), {
+        sections: [{ label: 'Expense', groups: [{ row: 0, children: [] }] }],
+      }).interval;
+
+    expect(unitOf(['2026-10', '2026-11'])).toBe('month');
+    expect(unitOf(['2026-Q3', '2026-Q4'])).toBe('quarter');
+    expect(unitOf(['2025', '2026'])).toBe('year');
+    expect(unitOf(['Total'])).toBe('Interval');
   });
 });
 
@@ -342,6 +408,188 @@ const unclassifiedTree: RowTree = {
     { row: 8, label: 'Money out' },
   ],
 };
+
+describe('deviationLevel', () => {
+  it('is the usual step within a tenth of the average, whatever the sign', () => {
+    expect(DEVIATION_LEVELS[USUAL]!.meaning).toBe('usual');
+    expect(deviationLevel(-100_00, -100_00)).toBe(USUAL);
+    expect(deviationLevel(-109_00, -100_00)).toBe(USUAL);
+    expect(deviationLevel(-90_01, -100_00)).toBe(USUAL);
+    expect(deviationLevel(8500_00, 8000_00)).toBe(USUAL);
+  });
+
+  it('steps up past a tenth, three tenths and six tenths above it', () => {
+    expect(deviationLevel(-90_00, -100_00)).toBe(USUAL - 1);
+    expect(deviationLevel(-110_00, -100_00)).toBe(USUAL + 1);
+    expect(deviationLevel(-130_00, -100_00)).toBe(USUAL + 2);
+    expect(deviationLevel(-160_00, -100_00)).toBe(USUAL + 3);
+    expect(deviationLevel(-500_00, -100_00)).toBe(USUAL + 3);
+    expect(deviationLevel(8800_00, 8000_00)).toBe(USUAL + 1);
+  });
+
+  it('steps down the same way, a refund against a row of spending the furthest below', () => {
+    expect(deviationLevel(-70_00, -100_00)).toBe(USUAL - 2);
+    expect(deviationLevel(-40_00, -100_00)).toBe(USUAL - 3);
+    expect(deviationLevel(20_00, -100_00)).toBe(0);
+    expect(deviationLevel(-1_00, 8000_00)).toBe(0);
+  });
+
+  it('runs from far below to far above, said in words for assistive technology', () => {
+    expect(DEVIATION_LEVELS.map((level) => level.meaning)).toEqual([
+      'far below usual',
+      'below usual',
+      'a little below usual',
+      'usual',
+      'a little above usual',
+      'above usual',
+      'far above usual',
+    ]);
+  });
+});
+
+describe('toTreeHeatmap with Averages', () => {
+  it('shades each Category against its own average, leaving partial columns uncompared', () => {
+    const map = toTreeHeatmap(averaged(grouped), tree);
+    const levels = (section: number, group: number, child: number) =>
+      map.sections[section]!.groups[group]!.children[child]!.cells.map((cell) =>
+        cell === null ? 'empty' : cell.level,
+      );
+
+    expect(map.shading).toBe('deviation');
+    // Salary, Side gigs and Rent book the same each complete month: usual. Nov is to date.
+    expect(levels(0, 0, 0)).toEqual([USUAL, USUAL, null]);
+    expect(levels(0, 0, 1)).toEqual([USUAL, USUAL, null]);
+    expect(levels(1, 0, 0)).toEqual([USUAL, USUAL, null]);
+    // Groceries averages -300.00: -600.00 in Sep is twice that, far above.
+    expect(levels(1, 1, 0)).toEqual([USUAL + 3, 'empty', null]);
+  });
+
+  it('leaves a row uncompared when it has no average, its money only in partial columns', () => {
+    const late = toTreeHeatmap(
+      averaged(
+        source(['Food', 'Food › Groceries'], months, [
+          [null, null, -5_00],
+          [null, null, -5_00],
+        ]),
+      ),
+      {
+        sections: [
+          { label: 'Expense', groups: [{ row: 0, children: [{ row: 1, label: 'Groceries' }] }] },
+        ],
+      },
+    );
+
+    expect(late.sections[0]!.groups[0]!.children[0]!.cells[2]!.level).toBeNull();
+  });
+
+  it('keeps shading by size when there is no average to compare with', () => {
+    expect(toTreeHeatmap(grouped, tree).shading).toBe('size');
+    const partial = averaged(
+      source(['Food', 'Food › Groceries'], [header('Nov 2026', true)], [[-1], [-1]]),
+    );
+    const none = toTreeHeatmap(partial, {
+      sections: [
+        { label: 'Expense', groups: [{ row: 0, children: [{ row: 1, label: 'Groceries' }] }] },
+      ],
+    });
+    expect(none.shading).toBe('size');
+    expect(none.sections[0]!.groups[0]!.children[0]!.cells[0]!.level).toBe(heatLevel(1));
+  });
+
+  it('keeps shading Unclassified by size, on its own scale', () => {
+    const map = toTreeHeatmap(averaged(withUnclassified), unclassifiedTree);
+    expect(map.unclassified!.rows[0]!.cells[1]!.level).toBe(5);
+  });
+});
+
+/** The fixture's tree with its Expense section read as spending, as Categories per interval does. */
+const spendingTree: RowTree = {
+  ...tree,
+  sections: tree.sections.map((section) =>
+    section.label === 'Expense' ? { ...section, isSpending: true } : section,
+  ),
+};
+
+describe('toTreeHeatmap reading spending positive (ADR-0033)', () => {
+  it('reads a spending section positive: its cells, subtotals, Totals, Averages and heading', () => {
+    const map = toTreeHeatmap(averaged(grouped), spendingTree);
+    const expense = map.sections[1]!;
+    const groceries = expense.groups[1]!.children[0]!;
+
+    expect(groceries.cells.map((cell) => cell?.value ?? null)).toEqual([600_00, null, 300_00]);
+    expect(groceries).toMatchObject({ total: 900_00, average: 300_00 });
+    expect(expense.groups[0]!.subtotal.cells[0]!.value).toBe(2000_00);
+    expect(expense).toMatchObject({ total: 6900_00, average: 2300_00 });
+    // Its links still open what was booked; Income is left as it is.
+    expect(groceries.cells[0]!.href).toBe('cell:Food › Groceries/Sep 2026');
+    expect(map.sections[0]!.total).toBe(25100_00);
+  });
+
+  it('shades a spending row the same way: more spent is above usual', () => {
+    const map = toTreeHeatmap(averaged(grouped), spendingTree);
+    expect(map.sections[1]!.groups[1]!.children[0]!.cells[0]!.level).toBe(USUAL + 3);
+  });
+
+  it('reads a refund in a spending row negative, and says the table is signed', () => {
+    const refunded = source(['Food', 'Food › Groceries'], months, [
+      [-100_00, 20_00, -100_00],
+      [-100_00, 20_00, -100_00],
+    ]);
+    const map = toTreeHeatmap(refunded, {
+      sections: [
+        {
+          label: 'Expense',
+          isSpending: true,
+          groups: [{ row: 0, children: [{ row: 1, label: 'Groceries' }] }],
+        },
+      ],
+    });
+
+    expect(map.sections[0]!.groups[0]!.children[0]!.cells[1]!.value).toBe(-20_00);
+    expect(map.isSigned).toBe(true);
+  });
+
+  it('reads Unclassified money out positive when the tree says it is spending', () => {
+    const map = toTreeHeatmap(withUnclassified, {
+      ...unclassifiedTree,
+      unclassified: [
+        { row: 7, label: 'Money in' },
+        { row: 8, label: 'Money out', isSpending: true },
+      ],
+    });
+    expect(map.unclassified!.rows[1]).toMatchObject({ total: 15_00 });
+    expect(map.unclassified!.rows[0]).toMatchObject({ total: 50_00 });
+  });
+});
+
+describe('toTreeHeatmap cell units', () => {
+  it('writes every cell in whole francs while each fits in five digits', () => {
+    expect(toTreeHeatmap(grouped, tree).unit).toBe('whole');
+  });
+
+  it('writes every cell in thousands once any cell, a subtotal’s included, reaches 100’000', () => {
+    const large = source(['Income', 'Income › Salary'], months, [
+      [100_000_00, 10_00, null],
+      [99_000_00, 10_00, null],
+    ]);
+    const map = toTreeHeatmap(large, {
+      sections: [
+        { label: 'Income', groups: [{ row: 0, children: [{ row: 1, label: 'Salary' }] }] },
+      ],
+    });
+    expect(map.unit).toBe('thousands');
+  });
+});
+
+describe('cellText', () => {
+  it('writes whole francs with the formatter’s grouping, or thousands to one decimal', () => {
+    const group = (minor: number) => String(minor / 100);
+    expect(cellText(7850_00, 'whole', group)).toBe('7850');
+    expect(cellText(7850_00, 'thousands', group)).toBe('7.9k');
+    expect(cellText(-75_00, 'thousands', group)).toBe('-0.1k');
+    expect(cellText(-14_400_00, 'thousands', group)).toBe('-14.4k');
+  });
+});
 
 describe('toTreeHeatmap with Unclassified', () => {
   it('sets Unclassified apart after the sections, money in then money out, each named in full', () => {
@@ -404,6 +652,29 @@ describe('toTreeHeatmap with Unclassified', () => {
     expect(UNCLASSIFIED_LEVELS).toHaveLength(HEAT_LEVELS.length);
     const mixes = UNCLASSIFIED_LEVELS.map((level) => level.mix);
     expect(mixes).toEqual([...mixes].sort((a, b) => a - b));
+  });
+});
+
+describe('partialKey', () => {
+  const column = (isPartial: boolean, isRunning: boolean) => ({
+    key: null,
+    label: '',
+    fullLabel: '',
+    isPartial,
+    isRunning,
+  });
+
+  it('says what the partial columns’ marks mean: cut short, still running, or both', () => {
+    const cut = column(true, false);
+    const running = column(true, true);
+    const whole = column(false, false);
+
+    expect(partialKey([whole, whole])).toBeNull();
+    expect(partialKey([whole, running])).toBe('to date: still running');
+    expect(partialKey([cut, whole])).toBe("partial: cut short by the Period's start");
+    expect(partialKey([cut, whole, running])).toBe(
+      "partial: cut short by the Period's start · to date: still running",
+    );
   });
 });
 

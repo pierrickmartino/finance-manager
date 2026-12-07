@@ -2,10 +2,12 @@ import {
   analyticsHref,
   cardPeriodsFromParams,
   categoriesPerIntervalHref,
+  intervalFromParams,
   PINNABLE_SECTIONS,
   periodFromParams,
   periodToParams,
   type AnalyticsPage,
+  type IntervalGrain,
   type PresetPeriod,
 } from '@/lib/analytics/period';
 import type { UrlParams } from './report-params';
@@ -24,8 +26,8 @@ export type DrillOrigin =
   | { kind: 'recurringPayment' }
   /** Analytics: its page's Period and its Card Periods (GLOSSARY). */
   | { kind: 'analytics'; page: AnalyticsPage }
-  /** Categories per interval (GLOSSARY): its page's Period. */
-  | { kind: 'categoriesPerInterval'; period: PresetPeriod };
+  /** Categories per interval (GLOSSARY): its page's Period, and any Interval chosen. */
+  | { kind: 'categoriesPerInterval'; period: PresetPeriod; interval?: IntervalGrain };
 
 /** A Recurring payment's charges, opened from the Recurring payments page. */
 export const RECURRING_PAYMENT: DrillOrigin = { kind: 'recurringPayment' };
@@ -53,9 +55,14 @@ export function analyticsDrillOrigin(page: AnalyticsPage): DrillOrigin {
   return { kind: 'analytics', page };
 }
 
-/** Categories per interval as an origin: its page's Period. */
-export function categoriesPerIntervalDrillOrigin(period: PresetPeriod): DrillOrigin {
-  return { kind: 'categoriesPerInterval', period };
+/** Categories per interval as an origin: its page's Period, and any Interval chosen. */
+export function categoriesPerIntervalDrillOrigin(
+  period: PresetPeriod,
+  interval?: IntervalGrain,
+): DrillOrigin {
+  return interval
+    ? { kind: 'categoriesPerInterval', period, interval }
+    : { kind: 'categoriesPerInterval', period };
 }
 
 /**
@@ -71,6 +78,7 @@ export function originToParams(origin: DrillOrigin): URLSearchParams {
   }
   if (origin.kind === 'categoriesPerInterval') {
     params.set(originName('period'), origin.period.preset);
+    if (origin.interval) params.set(originName('interval'), origin.interval);
   }
   return params;
 }
@@ -81,6 +89,7 @@ export function originFromParams(params: UrlParams): DrillOrigin {
   if (first(params.origin) === 'categoriesPerInterval') {
     return categoriesPerIntervalDrillOrigin(
       periodFromParams({ period: params[originName('period')] }),
+      intervalFromParams({ interval: params[originName('interval')] }),
     );
   }
   const analytics = first(params.origin) === 'analytics' ? analyticsParams(params) : {};
@@ -104,7 +113,7 @@ export function backLink(origin: DrillOrigin): BackLink {
       return { href: analyticsHref(origin.page), label: 'Back to Analytics' };
     case 'categoriesPerInterval':
       return {
-        href: categoriesPerIntervalHref(origin.period),
+        href: categoriesPerIntervalHref(origin.period, origin.interval),
         label: 'Back to Categories per interval',
       };
   }

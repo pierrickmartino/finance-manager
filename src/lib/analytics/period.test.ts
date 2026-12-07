@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { ListStepKeyEvent } from '@/lib/list-step-keys';
 import {
+  categoriesPerIntervalHref,
+  intervalFromParams,
+  presetDates,
   analyticsHref,
   cardPeriodsFromParams,
   legacyPeriod,
@@ -397,5 +400,44 @@ describe('the Period shortcuts', () => {
       quickPresetForKey(press('1', { target: { tagName: 'INPUT', type: 'text' } })),
     ).toBeNull();
     expect(quickPresetForKey(press('1', { target: { tagName: 'SELECT' } }))).toBeNull();
+  });
+});
+
+describe('presetDates', () => {
+  it('says each preset’s dates in words on today, cut to the data as each is read', () => {
+    const dates = presetDates('2026-12-07', '2024-03-05');
+
+    expect(dates['rolling-12-months']).toBe('8 Dec 2025 – 7 Dec 2026');
+    expect(dates['rolling-30-days']).toBe('8 Nov – 7 Dec 2026');
+    // All time starts at the first Transaction.
+    expect(dates['all-time']).toBe('5 Mar 2024 – 7 Dec 2026');
+  });
+
+  it('starts every preset no earlier than the data', () => {
+    expect(presetDates('2026-12-07', '2026-12-01')['rolling-12-months']).toBe('1 Dec – 7 Dec 2026');
+  });
+});
+
+describe('intervalFromParams', () => {
+  it('reads a chosen Interval: month, quarter or year', () => {
+    expect(intervalFromParams({ interval: 'month' })).toBe('month');
+    expect(intervalFromParams({ interval: ['year', 'month'] })).toBe('year');
+  });
+
+  it('reads none chosen when missing or unknown, so the grain follows the Period', () => {
+    for (const interval of [undefined, '', 'day', 'week']) {
+      expect(intervalFromParams({ interval })).toBeUndefined();
+    }
+  });
+});
+
+describe('categoriesPerIntervalHref', () => {
+  it('carries the Period, and the Interval only when one is chosen', () => {
+    expect(categoriesPerIntervalHref(presetPeriod('all-time'))).toBe(
+      '/analytics/categories?period=all-time',
+    );
+    expect(categoriesPerIntervalHref(presetPeriod('all-time'), 'month')).toBe(
+      '/analytics/categories?period=all-time&interval=month',
+    );
   });
 });

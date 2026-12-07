@@ -44,12 +44,12 @@ export function scrollFadeMask({ before, after }: ScrollEdges): string | undefin
 }
 
 /**
- * A sideways-scrolling box's fade: a callback ref for the box, and the style that fades whichever
- * edge hides content, kept current as it scrolls or resizes.
+ * Where a sideways-scrolling box stands: a callback ref for the box, and which of its edges hide
+ * content, kept current as it scrolls, resizes or its content changes width.
  */
-export function useScrollFade<Element extends HTMLElement>(): [
+export function useScrollEdges<Element extends HTMLElement>(): [
   ref: (box: Element | null) => void,
-  style: CSSProperties | undefined,
+  edges: ScrollEdges,
 ] {
   const [box, setBox] = useState<Element | null>(null);
   const [edges, setEdges] = useState<ScrollEdges>(NONE);
@@ -73,6 +73,18 @@ export function useScrollFade<Element extends HTMLElement>(): [
       box.removeEventListener('scroll', measure);
     };
   }, [box]);
+  return [setBox, edges];
+}
+
+/**
+ * A sideways-scrolling box's fade: a callback ref for the box, and the style that fades whichever
+ * edge hides content, kept current as it scrolls or resizes.
+ */
+export function useScrollFade<Element extends HTMLElement>(): [
+  ref: (box: Element | null) => void,
+  style: CSSProperties | undefined,
+] {
+  const [ref, edges] = useScrollEdges<Element>();
   const mask = scrollFadeMask(edges);
-  return [setBox, mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined];
+  return [ref, mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined];
 }

@@ -5,6 +5,10 @@ import {
   type PinnableSection,
   type Period,
   type PresetPeriod,
+  presetDates,
+  readStart,
+  type IntervalGrain,
+  type PeriodPreset,
 } from '@/lib/analytics/period';
 import { categoriesPerIntervalDrillOrigin } from '@/lib/reporting/drill-origin';
 import type { ServiceContext } from '../context';
@@ -28,7 +32,7 @@ import { profitAndLoss, type AnalyticsProfitAndLoss } from './profit-and-loss';
 import { recentTransactions, type RecentTransactions } from './recent-transactions';
 import { spendingByCategory } from './spending-by-category';
 import { lastCompleteMonthInsights, type SpendingInsights } from './spending-insights';
-import { cardReading, readingOf, type AnalyticsReading } from './reading';
+import { cardReading, offeredIntervals, readingOf, type AnalyticsReading } from './reading';
 
 /**
  * The Analytics reporting service (GLOSSARY: Analytics, ADR-0016): the page's only data source.
@@ -76,6 +80,8 @@ export interface AnalyticsSections {
 export interface AnalyticsView {
   /** Today's Swiss date, the one every section reads at. */
   today: string;
+  /** Each preset's dates in words, for the header to say at once when one is picked. */
+  presetDates: Record<PeriodPreset, string>;
   /**
    * What every section reads unless pinned: the page's Period resolved on today, cut to the data,
    * on the page with its Cards' pins.
@@ -192,6 +198,7 @@ export async function loadAnalytics(
   const readingFor = sectionReadings(reading, dataStart.firstTransaction);
   return {
     today,
+    presetDates: presetDates(today, dataStart.firstTransaction),
     reading,
     readingFor,
     sections: {
@@ -208,27 +215,39 @@ export async function loadAnalytics(
 export interface CategoriesPerIntervalView {
   /** Today's Swiss date, the one the table reads at. */
   today: string;
-  /** The page's Period resolved on today, cut to the data. */
+  /** Each preset's dates in words, for the header to say at once when one is picked. */
+  presetDates: Record<PeriodPreset, string>;
+  /** The page's Period resolved on today, cut to the data, split by the Interval applied. */
   reading: AnalyticsReading;
+  /** The Intervals the Period may be split by, each giving two or more (ADR-0039). */
+  offeredIntervals: IntervalGrain[];
   table: Promise<CategoriesPerIntervalTable>;
 }
 
 /**
  * Starts Categories per interval (GLOSSARY) over its page's Period, cut to the data as Analytics'
- * is (`readingOf`). The table's promise is not awaited here: the page awaits it where it shows
- * it. Every Drill-down leads back to the page with its Period.
+ * is (`readingOf`), split by the Interval chosen when the Period offers it (`offeredIntervals`),
+ * else by the grain its length gives. The table's promise is not awaited here: the page awaits it
+ * where it shows it. Every Drill-down leads back to the page with its Period and that Interval.
  */
 export async function loadCategoriesPerInterval(
   ctx: ServiceContext,
   period: PresetPeriod,
+  interval?: IntervalGrain,
 ): Promise<CategoriesPerIntervalView> {
   const today = swissToday();
   const dataStart = await loadDataStart(ctx);
-  const reading = readingOf(period, today, dataStart.firstTransaction);
+  const from = readStart(period, today, dataStart.firstTransaction);
+  const offered = offeredIntervals(from, today);
+  // A choice the Period does not offer (one column) is set aside; the URL still keeps it.
+  const applied = interval && offered.includes(interval) ? interval : undefined;
+  const reading = readingOf(period, today, dataStart.firstTransaction, applied);
   return {
     today,
+    presetDates: presetDates(today, dataStart.firstTransaction),
     reading,
-    table: categoriesPerInterval(ctx, reading, categoriesPerIntervalDrillOrigin(period)),
+    offeredIntervals: offered,
+    table: categoriesPerInterval(ctx, reading, categoriesPerIntervalDrillOrigin(period, applied)),
   };
 }
 

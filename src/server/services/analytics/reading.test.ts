@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { presetPeriod, type Period } from '@/lib/analytics/period';
-import { isIncomplete, readingOf, type AnalyticsInterval } from './reading';
+import { isIncomplete, offeredIntervals, readingOf, type AnalyticsInterval } from './reading';
 
 /** The reading every section of Analytics reads (ADR-0016): pure, given today. */
 
@@ -128,5 +128,36 @@ describe('isIncomplete', () => {
     expect(isIncomplete(interval({ isPartial: true }))).toBe(true);
     expect(isIncomplete(interval({ isToDate: true }))).toBe(true);
     expect(isIncomplete(interval({}))).toBe(false);
+  });
+});
+
+describe('readingOf with a chosen Interval', () => {
+  it('splits the Period by the Interval chosen instead of the one its length gives', () => {
+    const reading = readingOf(presetPeriod('this-year-and-last-4'), '2026-11-22', null, 'month');
+
+    expect(reading.grain).toBe('month');
+    expect(reading.intervals).toHaveLength(59);
+    expect(reading.intervals[0]).toMatchObject({ key: '2022-01', isPartial: false });
+    expect(reading.intervals.at(-1)).toMatchObject({ key: '2026-11', isToDate: true });
+  });
+
+  it('cuts the first Interval short at the start, as with the grain the length gives', () => {
+    const reading = readingOf(presetPeriod('rolling-90-days'), '2026-11-22', null, 'quarter');
+
+    expect(reading.intervals.map((interval) => interval.key)).toEqual(['2026-Q3', '2026-Q4']);
+    expect(reading.intervals[0]!.isPartial).toBe(true);
+  });
+});
+
+describe('offeredIntervals', () => {
+  it('offers every Interval that splits the Period into two or more', () => {
+    expect(offeredIntervals('2022-01-01', '2026-11-22')).toEqual(['month', 'quarter', 'year']);
+    expect(offeredIntervals('2025-11-23', '2026-11-22')).toEqual(['month', 'quarter', 'year']);
+  });
+
+  it('leaves out one that would give a single Interval, which answers nothing', () => {
+    // Last 30 days: two months, but one quarter and one year.
+    expect(offeredIntervals('2026-10-24', '2026-11-22')).toEqual(['month']);
+    expect(offeredIntervals('2026-08-25', '2026-11-22')).toEqual(['month', 'quarter']);
   });
 });

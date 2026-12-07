@@ -2,6 +2,9 @@ import type { Metadata } from 'next';
 import {
   categoriesPerIntervalHref,
   CATEGORIES_PER_INTERVAL_PATH,
+  intervalFromParams,
+  INTERVAL_GRAINS,
+  type IntervalGrain,
   NO_PINS,
   periodFromParams,
   unknownPeriod,
@@ -14,6 +17,12 @@ import { PeriodControl } from '../period-control';
 import { PeriodPendingProvider, PeriodPendingRegion } from '../period-pending';
 import { StreamedSection } from '../section';
 import { CategoriesTable } from './categories-table';
+import { IntervalSegments } from './interval-segments';
+import { TablePlaceholder } from './table-placeholder';
+
+/** The Interval a reading is split by, as the toggle offers it: a day's grain never comes here. */
+const gridGrain = (grain: string): IntervalGrain =>
+  INTERVAL_GRAINS.find((value) => value === grain) ?? 'month';
 
 export const metadata: Metadata = { title: 'Categories per interval · Finance Manager' };
 
@@ -28,33 +37,56 @@ export const metadata: Metadata = { title: 'Categories per interval · Finance M
 export default async function CategoriesPerIntervalPage({
   searchParams,
 }: {
-  searchParams: Promise<{ period?: string | string[] }>;
+  searchParams: Promise<{ period?: string | string[]; interval?: string | string[] }>;
 }) {
   const params = await searchParams;
   const period = periodFromParams(params);
+  const interval = intervalFromParams(params);
   const ctx = await getServiceContext();
-  const { reading, today, table } = await loadCategoriesPerInterval(ctx, period);
+  const { reading, today, presetDates, offeredIntervals, table } = await loadCategoriesPerInterval(
+    ctx,
+    period,
+    interval,
+  );
+  // Kept as the Period changes; the Period itself comes from the control's own links.
+  const keptParams: Record<string, string> = interval ? { interval } : {};
 
   return (
     <PeriodPendingProvider>
       <section className="flex flex-col gap-5">
         <PeriodControl
-          key={categoriesPerIntervalHref(period)}
+          key={categoriesPerIntervalHref(period, interval)}
           title={CATEGORIES_PER_INTERVAL}
           preset={period.preset}
           dates={periodDates(reading)}
+          presetDates={presetDates}
           today={today}
           cardPeriods={NO_PINS}
           action={CATEGORIES_PER_INTERVAL_PATH}
           unknownPeriod={unknownPeriod(params)}
+          keptParams={keptParams}
         />
         <PeriodPendingRegion>
           <StreamedSection
             name={CATEGORIES_PER_INTERVAL}
             transactions={periodTransactions(reading)}
             frame="card"
+            placeholder={<TablePlaceholder />}
           >
-            <CategoriesTable table={table} />
+            <CategoriesTable
+              table={table}
+              period={period}
+              // Only when there is a choice: the table keeps no empty row for it.
+              controls={
+                offeredIntervals.length > 1 ? (
+                  <IntervalSegments
+                    period={period}
+                    grain={gridGrain(reading.grain)}
+                    offered={offeredIntervals}
+                  />
+                ) : undefined
+              }
+            />
           </StreamedSection>
         </PeriodPendingRegion>
       </section>

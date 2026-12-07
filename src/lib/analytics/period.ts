@@ -393,9 +393,44 @@ export function analyticsHref(page: AnalyticsPage): string {
 /** Categories per interval's page (GLOSSARY): Analytics' sibling, under its path. */
 export const CATEGORIES_PER_INTERVAL_PATH = '/analytics/categories';
 
-/** Categories per interval read over a Period preset: its page's only parameter. */
-export function categoriesPerIntervalHref(period: PresetPeriod): string {
-  return `${CATEGORIES_PER_INTERVAL_PATH}?${new URLSearchParams({ period: period.preset })}`;
+/**
+ * The Intervals a reader can choose to split Categories per interval by (GLOSSARY: Interval).
+ * None chosen, the grain follows from the Period's length (`periodGrain`).
+ */
+export const INTERVAL_GRAINS = ['month', 'quarter', 'year'] as const;
+export type IntervalGrain = (typeof INTERVAL_GRAINS)[number];
+
+const isIntervalGrain = (value: unknown): value is IntervalGrain =>
+  INTERVAL_GRAINS.includes(value as IntervalGrain);
+
+/** The search parameter an Interval is chosen by. */
+export interface IntervalParams {
+  interval?: string | string[];
+}
+
+/** The Interval the URL's `interval` chooses; undefined when it chooses none it knows. */
+export function intervalFromParams(params: IntervalParams): IntervalGrain | undefined {
+  const value = first(params.interval);
+  return isIntervalGrain(value) ? value : undefined;
+}
+
+/**
+ * Categories per interval read over a Period preset, split by `interval` when one is chosen (its
+ * `interval` parameter), else by the grain the Period's length gives.
+ */
+export function categoriesPerIntervalHref(period: PresetPeriod, interval?: IntervalGrain): string {
+  return `${CATEGORIES_PER_INTERVAL_PATH}?${categoriesPerIntervalParams(period, interval)}`;
+}
+
+/** Categories per interval's parameters: its Period, then any Interval chosen. */
+export function categoriesPerIntervalParams(
+  period: PresetPeriod,
+  interval?: IntervalGrain,
+): URLSearchParams {
+  return new URLSearchParams([
+    ['period', period.preset],
+    ...(interval ? [['interval', interval]] : []),
+  ]);
 }
 
 /** Analytics over a Period, no Card pinned: what a bare visit or a former link reads. */
@@ -462,4 +497,18 @@ export function quickPresetForKey(event: ListStepKeyEvent): PeriodPreset | null 
 export function shortcutForPreset(preset: PeriodPreset): string | null {
   const index = (QUICK_PERIOD_PRESETS as readonly PeriodPreset[]).indexOf(preset);
   return index < 0 ? null : String(index + 1);
+}
+
+/**
+ * Each preset's dates in words on `today`, cut to the data as each is read (`presetStarts`): what
+ * the page's header says the moment a preset is picked, before its page arrives.
+ */
+export function presetDates(
+  today: string,
+  dataStart: string | null = null,
+): Record<PeriodPreset, string> {
+  const starts = presetStarts(today, dataStart);
+  return Object.fromEntries(
+    PERIOD_PRESETS.map((preset) => [preset, periodDates({ from: starts[preset], to: today })]),
+  ) as Record<PeriodPreset, string>;
 }

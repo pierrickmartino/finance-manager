@@ -74,7 +74,7 @@ test('opens from the sidebar Overview group over Last 12 months, each group over
   await expectPeriod(page, 'rolling-12-months');
   await expect(heatmapRow(page, NAME, `Pay ${suffix}`)).toBeVisible();
   await expect(heatmapRow(page, NAME, `Pay ${suffix} › Salary`)).toBeVisible();
-  expect((await columns(page, NAME)).slice(-2)).toEqual(['Total', 'Average']);
+  expect((await columns(page, NAME)).slice(-2)).toEqual(['Total', 'Average\nper month']);
   // Analytics no longer draws it, and its own link is the current page, not Analytics.
   await expect(
     nav.getByRole('list', { name: 'Overview' }).getByRole('link', { name: NAME }),
@@ -122,10 +122,21 @@ test('picking a Period reads it by year, averaging each row over the complete ye
   await expect.poll(async () => (await columns(page, NAME)).length).toBe(7);
   const flat = heatmapRow(page, NAME, `${home} › Flat`);
   // 1'200.00 over the four complete years: 300.00 a year; today's 800.00 is left out.
-  const average = flat.getByRole('link', { name: /average per complete Interval: / });
+  const average = flat.getByRole('link', { name: /average per complete year: / });
   await expect(average).toHaveAccessibleName(/300\.00/);
+  // Each complete year is shaded against that average and says so; the running one is not compared.
+  await expect(
+    flat.getByRole('link', { name: new RegExp(`, ${Number(YEAR) - 2}: `) }),
+  ).toHaveAccessibleName(/1'200\.00, far above usual$/);
+  await expect(
+    flat.getByRole('link', { name: new RegExp(`, ${YEAR} to date: `) }),
+  ).toHaveAccessibleName(/800\.00$/);
   // The salary falls only in the running year: nothing to average.
-  await expect(heatmapRow(page, NAME, `Pay ${suffix} › Salary`).getByText('—')).toBeVisible();
+  await expect(
+    heatmapRow(page, NAME, `Pay ${suffix} › Salary`).getByTitle(
+      'Nothing booked in a complete year',
+    ),
+  ).toBeVisible();
 
   await average.click();
   await expect(page).toHaveURL(/\/drill\?.*measure=average/);
@@ -148,7 +159,7 @@ test('on a phone, the head row and the Category names stay in view as the table 
   await page.goto('/analytics/categories');
   const table = heatmap(page, NAME);
   await expect(table).toBeVisible();
-  const scroller = region(page, NAME).locator('figure');
+  const scroller = region(page, NAME).getByTestId('heatmap-scroll');
   const name = heatmapRow(page, NAME, `Pay ${suffix} › Salary`).getByRole('rowheader');
   const head = table.getByRole('columnheader', { name: 'Total' });
 
@@ -171,4 +182,100 @@ test('on a phone, the head row and the Category names stay in view as the table 
   await expect
     .poll(async () => Math.round((await head.boundingBox())!.y - top))
     .toBeLessThanOrEqual(1);
+});
+
+test('on a wide enough tile, Total and Average stay at the right edge as the Intervals scroll under them', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  await seedOldPurchase(suffix);
+  await page.setViewportSize({ width: 1024, height: 768 });
+
+  await page.goto('/analytics/categories');
+  const table = heatmap(page, NAME);
+  await expect(table).toBeVisible();
+  const scroller = region(page, NAME).getByTestId('heatmap-scroll');
+  const total = table.getByRole('columnheader', { name: 'Total' });
+  const average = table.getByRole('columnheader', { name: /^Average/ });
+  const box = (await scroller.boundingBox())!;
+
+  // Both answers show at once, before scrolling, beside the start of the Intervals.
+  for (const head of [total, average]) {
+    const { x, width } = (await head.boundingBox())!;
+    expect(x + width).toBeLessThanOrEqual(box.x + box.width);
+  }
+  const totalX = (await total.boundingBox())!.x;
+  await scroller.evaluate((element) => element.scrollTo({ left: element.scrollWidth / 2 }));
+  await expect.poll(async () => (await total.boundingBox())!.x).toBeCloseTo(totalX, 0);
+});
+
+test('an Interval chosen stays in the URL, across a Period change and a Drill-down’s way back', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  const home = await seedRent(suffix);
+  const interval = page.getByRole('navigation', { name: 'Interval' });
+
+  // Five years, read by year: the grain the Period's length gives, chosen in the toggle.
+  await page.goto('/analytics/categories?period=this-year-and-last-4');
+  await expect(interval.getByRole('link', { name: 'Year' })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+
+  await interval.getByRole('link', { name: 'Quarter' }).click();
+  await expect
+    .poll(() => searchOf(page))
+    .toEqual({ period: 'this-year-and-last-4', interval: 'quarter' });
+  await expect(interval.getByRole('link', { name: 'Quarter' })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+  await expect(
+    heatmap(page, NAME).getByRole('columnheader', { name: /^Average per complete quarter$/ }),
+  ).toBeVisible();
+
+  // A Period change keeps it.
+  await pickPeriod(page, 'this-year-and-last-1');
+  await expect
+    .poll(() => searchOf(page))
+    .toEqual({ period: 'this-year-and-last-1', interval: 'quarter' });
+
+  // So does a Drill-down's way back.
+  await heatmapRow(page, NAME, `${home} › Flat`)
+    .getByRole('link', { name: /, Total: / })
+    .click();
+  await expect(page).toHaveURL(/\/drill\?.*originInterval=quarter/);
+  await page.getByRole('link', { name: 'Back to Categories per interval' }).click();
+  await expect
+    .poll(() => searchOf(page))
+    .toEqual({ period: 'this-year-and-last-1', interval: 'quarter' });
+});
+
+test('back from a Drill-down, the table is scrolled where it was and the figure opened has focus', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  const home = await seedRent(suffix);
+
+  // Five years by month: far wider than the tile.
+  await page.goto('/analytics/categories?period=this-year-and-last-4&interval=month');
+  const scroller = region(page, NAME).getByTestId('heatmap-scroll');
+  const figure = heatmapRow(page, NAME, `${home} › Flat`).getByRole('link', {
+    name: new RegExp(`, Jun ${Number(YEAR) - 2}: `),
+  });
+  await figure.scrollIntoViewIfNeeded();
+  const before = await scroller.evaluate((box) => [box.scrollLeft, box.scrollTop]);
+  expect(before[0]).toBeGreaterThan(0);
+
+  await figure.click();
+  await expect(page).toHaveURL(/\/drill\?/);
+  await page.getByRole('link', { name: 'Back to Categories per interval' }).click();
+
+  await expect(figure).toBeFocused();
+  expect(await scroller.evaluate((box) => [box.scrollLeft, box.scrollTop])).toEqual(before);
 });

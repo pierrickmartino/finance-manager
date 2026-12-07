@@ -51,6 +51,8 @@ export interface RowTree {
 
 export interface RowTreeSection {
   label: string;
+  /** Only spending (Expense): read positive, a refund negative (ADR-0033). */
+  isSpending?: boolean;
   groups: RowTreeGroup[];
 }
 
@@ -64,6 +66,8 @@ export interface RowTreeChild {
   row: number;
   /** The child's own name ("Salary"); its row keeps the whole label ("Income › Salary"). */
   label: string;
+  /** Only spending (Unclassified money out): read positive (ADR-0033). */
+  isSpending?: boolean;
 }
 
 type Axis = 'rows' | 'columns';

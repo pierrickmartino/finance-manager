@@ -47,7 +47,7 @@ interface PeriodSegmentsProps {
 }
 
 /** A click the page may take over: the main button, with no key that asks for a new tab. */
-const isPlainClick = (event: MouseEvent) =>
+export const isPlainClick = (event: MouseEvent) =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 /**

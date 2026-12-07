@@ -145,7 +145,8 @@ function intervalHeaders(reading: AnalyticsReading): ReportHeader[] {
   return reading.intervals.map((interval) => ({
     key: interval.key,
     label: interval.label,
-    isPartial: isIncomplete(interval),
+    // Cut short or still running, said apart: "Mar 2024 (partial)", "Mar 2025 to date".
+    ...(isIncomplete(interval) ? incompleteFlags(interval) : { isPartial: false }),
   }));
 }
 

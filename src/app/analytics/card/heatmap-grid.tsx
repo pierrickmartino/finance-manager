@@ -1,24 +1,32 @@
 'use client';
 
 import Link from 'next/link';
-import { useId } from 'react';
+import { useCallback, useId, type ReactNode } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
-import { useScrollFade } from '@/components/scroll-fade';
+import { usePinnedColumns } from '@/components/pinned-columns';
+import { useScrollEdges, useScrollFade } from '@/components/scroll-fade';
+import { useReturnPlace } from '@/components/use-return-place';
 import { useRovingLinks } from '@/components/use-roving-links';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import {
+  BELOW_HUE,
+  cellText,
   compactValue,
+  DEVIATION_LEVELS,
   HEAT_HUE,
   HEAT_LEVELS,
-  HEAT_PARTIAL_OUTLINE,
+  partialKey,
   UNCLASSIFIED_HUE,
   UNCLASSIFIED_LEVELS,
   type Heatmap,
+  type CellUnit,
+  type HeatShade,
   type HeatText,
   type AveragedHeatmapRow,
   type HeatmapCell,
   type HeatmapColumn,
   type HeatmapRow,
+  type IntervalUnit,
   type TreeHeatmap,
   type TreeHeatmapGroup,
   type TreeHeatmapSection,
@@ -44,103 +52,188 @@ interface Text {
    * is: the cents stay in their tooltip and accessible name.
    */
   whole: (value: number) => string;
-  /** Whole francs, in thousands from 1000, for the narrow cells. */
+  /** The narrow cells: whole francs in thousands from 1000, or in the table's one `unit`. */
   compact: (value: number) => string;
 }
 
+interface TextOptions {
+  /**
+   * Whether the figures the table shows carry the currency. A table that states it once, in its
+   * corner, writes none (its names and tooltips keep it).
+   */
+  hasCurrency?: boolean;
+  /** The one unit every cell is written in; without it, each cell picks its own. */
+  unit?: CellUnit;
+}
+
 /** A heatmap's amounts: sums in the Base currency, signed only when the table mixes in and out. */
-function useText(isSigned: boolean): Text {
+function useText(isSigned: boolean, { hasCurrency = true, unit }: TextOptions = {}): Text {
   const fmt = useFormatter();
+  const whole = (value: number) =>
+    fmt.amount(value, { ...(hasCurrency ? { currency: BASE_CURRENCY } : {}), isWhole: true });
   return {
     full: (value) => fmt.amount(value, { currency: BASE_CURRENCY }),
-    whole: (value) => fmt.amount(value, { currency: BASE_CURRENCY, isWhole: true }),
-    compact: (value) => compactValue(value, 'sum', isSigned),
+    whole,
+    compact: (value) =>
+      unit
+        ? cellText(value, unit, (minor) => fmt.amount(minor, { isWhole: true }))
+        : compactValue(value, 'sum', isSigned),
   };
 }
 
-/** A scale of shades: the token they are mixed from into `surface`, and its steps. */
-interface HeatScaleSpec {
-  hue: typeof HEAT_HUE | typeof UNCLASSIFIED_HUE;
-  levels: readonly { mix: number; text: HeatText }[];
+/** A step of a scale: the token mixed into `surface`, how much, its number's text and meaning. */
+interface ScaleShade {
+  hue: HeatShade['hue'] | typeof UNCLASSIFIED_HUE;
+  mix: number;
+  text: HeatText;
+  /** What the shade says of a cell, added to its name; none where size alone is shown. */
+  meaning?: string;
 }
 
-/** The Categories' scale, of the ramp. */
-const CATEGORY_SCALE: HeatScaleSpec = { hue: HEAT_HUE, levels: HEAT_LEVELS };
+/** A scale of shades, quietest first, as a cell's level indexes them. */
+type HeatScaleSpec = readonly ScaleShade[];
+
+/** The Categories' scale by size, of the ramp. */
+const CATEGORY_SCALE: HeatScaleSpec = HEAT_LEVELS.map((level) => ({ ...level, hue: HEAT_HUE }));
+
+/** The Categories' scale against their own average: clay below, teal above. */
+const DEVIATION_SCALE: HeatScaleSpec = DEVIATION_LEVELS;
 
 /** Unclassified's scale, of `warning`: attention, never a Category's ramp. */
-const UNCLASSIFIED_SCALE: HeatScaleSpec = { hue: UNCLASSIFIED_HUE, levels: UNCLASSIFIED_LEVELS };
+const UNCLASSIFIED_SCALE: HeatScaleSpec = UNCLASSIFIED_LEVELS.map((level) => ({
+  ...level,
+  hue: UNCLASSIFIED_HUE,
+}));
 
-const shade = (scale: HeatScaleSpec, mix: number) =>
-  `color-mix(in srgb, var(--color-${scale.hue}) ${mix}%, var(--color-surface))`;
+/**
+ * Each hue a scale mixes from, its variable written out: Tailwind only emits a theme variable a
+ * source file names, and a name built at run time is never seen.
+ */
+const HUE_VARIABLE: Record<ScaleShade['hue'], string> = {
+  [HEAT_HUE]: 'var(--color-ramp-3)',
+  [BELOW_HUE]: 'var(--color-ramp-below)',
+  rule: 'var(--color-rule)',
+  [UNCLASSIFIED_HUE]: 'var(--color-warning)',
+};
+
+const shade = ({ hue, mix }: ScaleShade) =>
+  `color-mix(in srgb, ${HUE_VARIABLE[hue]} ${mix}%, var(--color-surface))`;
 
 /** A level's number: light on the quiet shades, dark on the brightest (HEAT_LEVELS). */
 const TEXT_CLASS: Record<HeatText, string> = { ink: 'text-ink', paper: 'text-paper' };
 
-/** `HEAT_PARTIAL_OUTLINE`'s dashed edge, by its utility in globals.css. */
-const OUTLINE_COLOUR: Record<typeof HEAT_PARTIAL_OUTLINE, string> = {
-  'ramp-1': 'bg-dashed-edge',
-};
+/*
+ * The table's cells stand apart (its border spacing), and a cell scrolling under a sticky one
+ * would show through those gaps. Each sticky cell fills the spacing beside it in `surface`, with a
+ * blurless shadow the colour of the page: filler, not depth.
+ */
 
 /**
- * The running period, edged dashed, on the card: the cell's own background, so a sticky first
- * column scrolled over it covers it (an outline would be painted across that column).
+ * A sticky table's head cell: held at the top of the scrolling table, over the cells, the spacing
+ * to its right and below it filled.
  */
-const PARTIAL_OUTLINE = OUTLINE_COLOUR[HEAT_PARTIAL_OUTLINE];
-
-/** A sticky table's head cell: held at the top of the scrolling table, over the cells. */
-const STICKY_HEAD_CLASS = 'sticky top-0 z-20 bg-surface py-1';
+const STICKY_HEAD_CLASS =
+  'sticky top-0 z-20 bg-surface py-1 shadow-[0.25rem_0_0_var(--color-surface),0_0.125rem_0_var(--color-surface)]';
 
 /**
  * A sticky table's first column: held where it starts, one border spacing in from the left, over
- * the cells scrolling beneath it, that spacing filled so nothing shows through beside it.
+ * the cells scrolling beneath it, the spacing on both sides filled and a pixel above and below
+ * (half the gap between rows; the next row's cell fills the other half).
  */
-const STICKY_FIRST_CLASS = 'sticky left-1 z-10 shadow-[-0.25rem_0_0_var(--color-surface)]';
+const STICKY_FIRST_CLASS =
+  'sticky left-1 z-10 shadow-[-0.25rem_0_0_var(--color-surface),0.25rem_0_0_var(--color-surface),0_0_0_1px_var(--color-surface)] group-data-[before]/scroll:shadow-[-0.25rem_0_0_var(--color-surface),0.1875rem_0_0_var(--color-surface),0.25rem_0_0_var(--color-rule-strong),0_0_0_1px_var(--color-surface)]';
 
 /** Where the head row meets the first column: held at both edges, over either as they scroll. */
 const STICKY_CORNER_CLASS =
-  'sticky top-0 left-1 z-30 bg-surface shadow-[-0.25rem_0_0_var(--color-surface)]';
+  'sticky top-0 left-1 z-30 bg-surface shadow-[-0.25rem_0_0_var(--color-surface),0.25rem_0_0_var(--color-surface),0_0.125rem_0_var(--color-surface)] group-data-[before]/scroll:shadow-[-0.25rem_0_0_var(--color-surface),0.1875rem_0_0_var(--color-surface),0.25rem_0_0_var(--color-rule-strong),0_0.125rem_0_var(--color-surface)]';
+
+/*
+ * On a tile wide enough (`@2xl`), Total and the Average are held at the right edge as the first
+ * column is at the left, so the answers stay beside the names: the Average one spacing in, Total
+ * left of it at `--total-right` (`usePinnedColumns`). Narrower, they scroll with the Intervals.
+ * While cells hide under the first column or the pinned ones, a `rule-strong` hairline marks the
+ * edge they pass under, drawn in the spacing beside it (`data-before`, `data-after`).
+ */
+
+const PIN_TOTAL_CLASS =
+  '@2xl:sticky @2xl:right-(--total-right) @2xl:z-10 @2xl:shadow-[-0.25rem_0_0_var(--color-surface),0.25rem_0_0_var(--color-surface),0_0_0_1px_var(--color-surface)] @2xl:group-data-[after]/scroll:shadow-[-0.1875rem_0_0_var(--color-surface),-0.25rem_0_0_var(--color-rule-strong),0.25rem_0_0_var(--color-surface),0_0_0_1px_var(--color-surface)]';
+
+const PIN_AVERAGE_CLASS =
+  '@2xl:sticky @2xl:right-1 @2xl:z-10 @2xl:shadow-[-0.25rem_0_0_var(--color-surface),0.25rem_0_0_var(--color-surface),0_0_0_1px_var(--color-surface)]';
+
+/** Total's head, pinned: over the cells and their heads, its edge marked like its cells'. */
+const PIN_TOTAL_HEAD_CLASS =
+  '@2xl:right-(--total-right) @2xl:z-30 @2xl:shadow-[-0.25rem_0_0_var(--color-surface),0.25rem_0_0_var(--color-surface),0_0.125rem_0_var(--color-surface)] @2xl:group-data-[after]/scroll:shadow-[-0.1875rem_0_0_var(--color-surface),-0.25rem_0_0_var(--color-rule-strong),0.25rem_0_0_var(--color-surface),0_0.125rem_0_var(--color-surface)]';
+
+const PIN_AVERAGE_HEAD_CLASS =
+  '@2xl:right-1 @2xl:z-30 @2xl:shadow-[-0.25rem_0_0_var(--color-surface),0.25rem_0_0_var(--color-surface),0_0.125rem_0_var(--color-surface)]';
 
 interface ColumnHeadsProps {
   columns: HeatmapColumn[];
   hasTotal: boolean;
-  hasAverage?: boolean;
+  /** The Interval the Average is per, when there is an Average column. */
+  averagePer?: IntervalUnit;
   isSticky?: boolean;
+  /** The currency every figure is in, said once in the corner when the figures leave it out. */
+  currency?: string;
 }
 
 function ColumnHeads({
   columns,
   hasTotal,
-  hasAverage = false,
+  averagePer,
   isSticky = false,
+  currency,
 }: ColumnHeadsProps) {
   const sticky = isSticky ? STICKY_HEAD_CLASS : '';
   return (
     <thead>
       <tr>
-        <td className={isSticky ? STICKY_CORNER_CLASS : ''} />
+        {/* Its figures' names say the currency: shown here for the eye alone. */}
+        <td
+          className={`px-2 pb-0.5 text-left align-bottom text-muted ${isSticky ? STICKY_CORNER_CLASS : ''}`}
+        >
+          {currency && <span aria-hidden>in {currency}</span>}
+        </td>
         {columns.map((column) => (
           <th
             key={column.fullLabel}
             scope="col"
             title={column.fullLabel}
-            // "Dec ’25*" stays one line: a wrapped head would stand taller than its cells' row.
-            className={`px-1 text-center font-normal whitespace-nowrap text-muted ${sticky}`}
+            // Named in full: "Dec 2025 (partial)".
+            aria-label={column.fullLabel}
+            className={`px-2 text-right leading-tight font-normal whitespace-nowrap text-muted ${sticky}`}
           >
-            {column.isPartial ? `${column.label}*` : column.label}
+            {column.label}
+            {/* A partial Interval is marked here only, quietly, not on every cell beneath it. */}
+            {column.isPartial && (
+              <>
+                {' '}
+                <span className="block text-[0.625rem]">
+                  {column.isRunning ? 'to date' : 'partial'}
+                </span>
+              </>
+            )}
           </th>
         ))}
         {hasTotal && (
-          <th scope="col" className={`px-1 text-right font-normal text-muted ${sticky}`}>
+          <th
+            scope="col"
+            data-pin="total"
+            className={`px-1 text-right font-normal text-muted ${sticky} ${isSticky ? PIN_TOTAL_HEAD_CLASS : ''}`}
+          >
             Total
           </th>
         )}
-        {hasAverage && (
+        {averagePer && (
           <th
             scope="col"
-            title="Per complete Interval"
-            className={`px-1 text-right font-normal text-muted ${sticky}`}
+            title={`Per complete ${averagePer}: partial and to-date columns left out`}
+            aria-label={`Average per complete ${averagePer}`}
+            data-pin="average"
+            className={`px-1 text-right leading-tight font-normal whitespace-nowrap text-muted ${sticky} ${isSticky ? PIN_AVERAGE_HEAD_CLASS : ''}`}
           >
-            Average
+            Average <span className="block text-[0.625rem]">per {averagePer}</span>
           </th>
         )}
       </tr>
@@ -158,18 +251,45 @@ interface CellProps {
   scale: HeatScaleSpec;
 }
 
-/** One shaded cell, a link to its Transactions; an empty, quiet one where nothing falls. */
+/**
+ * Where nothing falls: one quiet dash for every figure, a cell's, a subtotal's or an Average's,
+ * as the design system draws it, `said` in its title and to assistive technology.
+ */
+function NoValue({ said }: { said: string }) {
+  return (
+    <span className="text-muted" title={said}>
+      <span aria-hidden>—</span>
+      <span className="sr-only">{said}</span>
+    </span>
+  );
+}
+
+/** What an empty cell or subtotal says: nothing booked in it. */
+const NOTHING_BOOKED = 'Nothing booked';
+
+/**
+ * One shaded cell, a link to its Transactions, what its shade says added to its name; outlined,
+ * unshaded, where it is not compared; an empty, quiet one where nothing falls.
+ */
 function HeatCell({ cell, column, label, text, scale }: CellProps) {
-  if (!cell) return <td className="rounded-md bg-sunken/60" />;
-  const level = scale.levels[cell.level]!;
+  if (!cell)
+    return (
+      <td className="px-2 text-right">
+        <NoValue said={NOTHING_BOOKED} />
+      </td>
+    );
+  const level = cell.level === null ? null : scale[cell.level]!;
+  const said = [text.full(cell.value), level?.meaning].filter(Boolean).join(', ');
   return (
     <td className="p-0">
       <Link
         href={cell.href}
-        aria-label={`${label}, ${column.fullLabel}: ${text.full(cell.value)}`}
-        title={text.full(cell.value)}
-        className={`block min-w-12 rounded-md px-1 py-2 text-center tabular-nums hover:ring-2 hover:ring-accent ${TEXT_CLASS[level.text]} ${column.isPartial ? PARTIAL_OUTLINE : ''}`}
-        style={{ backgroundColor: shade(scale, level.mix) }}
+        aria-label={`${label}, ${column.fullLabel}: ${said}`}
+        title={said}
+        className={`block min-w-12 rounded-md px-2 py-2 text-right tabular-nums hover:ring-2 hover:ring-accent ${
+          level ? TEXT_CLASS[level.text] : `text-ink-soft ${UNCOMPARED_CLASS}`
+        }`}
+        style={level ? { backgroundColor: shade(level) } : undefined}
       >
         {text.compact(cell.value)}
       </Link>
@@ -182,7 +302,7 @@ function RowTotal({ row, text, className }: { row: HeatmapRow; text: Text; class
   return (
     <td className={`pl-2 text-right whitespace-nowrap tabular-nums ${className}`}>
       {row.total === null ? (
-        <span className="text-muted">—</span>
+        <NoValue said={NOTHING_BOOKED} />
       ) : (
         <Link
           href={row.totalHref}
@@ -205,20 +325,25 @@ function RowTotal({ row, text, className }: { row: HeatmapRow; text: Text; class
 function RowAverage({
   row,
   text,
+  per,
   className,
 }: {
   row: AveragedHeatmapRow;
   text: Text;
+  /** The Interval it is per: "month". */
+  per: IntervalUnit;
   className: string;
 }) {
+  const none = `Nothing booked in a complete ${per}`;
   return (
     <td className={`pl-2 text-right whitespace-nowrap tabular-nums ${className}`}>
       {row.average === null || row.averageHref === null ? (
-        <span className="text-muted">—</span>
+        // Not zero by mistake: what it has falls only in the partial columns.
+        <NoValue said={none} />
       ) : (
         <Link
           href={row.averageHref}
-          aria-label={`${row.label}, average per complete Interval: ${text.full(row.average)}`}
+          aria-label={`${row.label}, average per complete ${per}: ${text.full(row.average)}`}
           title={text.full(row.average)}
           className="hover:underline pointer-coarse:inline-block pointer-coarse:py-2"
         >
@@ -232,19 +357,46 @@ function RowAverage({
 function HeatScale({ scale = CATEGORY_SCALE }: { scale?: HeatScaleSpec }) {
   return (
     <span className="flex gap-0.5" aria-hidden>
-      {scale.levels.map((level) => (
+      {scale.map((level) => (
         <span
-          key={level.mix}
+          key={`${level.hue}-${level.mix}`}
           className="h-2 w-3 rounded-sm"
-          style={{ backgroundColor: shade(scale, level.mix) }}
+          style={{ backgroundColor: shade(level) }}
         />
       ))}
     </span>
   );
 }
 
-const partialNote = (columns: HeatmapColumn[]) =>
-  columns.some((column) => column.isPartial) ? ' · * dashed: period still running' : '';
+/** One entry of the key, its swatch and words wrapping as one. */
+const KEY_ITEM_CLASS = 'inline-flex items-center gap-x-2 whitespace-nowrap';
+
+/** A cell left uncompared with its row's average: unshaded, outlined, so it reads as set aside. */
+const UNCOMPARED_CLASS = 'ring-1 ring-rule-strong ring-inset';
+
+/** Whether any Category cell is drawn uncompared, so the key says what the outline means. */
+const hasUncompared = (map: TreeHeatmap) =>
+  map.shading === 'deviation' &&
+  map.sections.some((section) =>
+    section.groups.some((group) =>
+      group.children.some((child) =>
+        child.cells.some((cell) => cell !== null && cell.level === null),
+      ),
+    ),
+  );
+
+/** The key's line for the starred columns, after a separator; nothing when none is partial. */
+const partialNote = (columns: HeatmapColumn[]) => {
+  const key = partialKey(columns);
+  return key ? ` · ${key}` : '';
+};
+
+/** The key's line for the Average: what it is per, or why there is none. */
+function averageNote(map: TreeHeatmap): string {
+  if (map.hasNoCompleteInterval) return ` · No average: no complete ${map.interval} in this Period`;
+  if (!map.hasAverage) return '';
+  return ` · Average: per complete ${map.interval}`;
+}
 
 /** Rows ranked by their total, largest first, every cell shaded against the largest. */
 export function RankedHeatmapGrid({ map }: { map: Heatmap }) {
@@ -255,7 +407,7 @@ export function RankedHeatmapGrid({ map }: { map: Heatmap }) {
   const [rovingRef, roving] = useRovingLinks(map);
   const hintId = useId();
   return (
-    <figure ref={fadeRef} style={fadeStyle} className="min-h-0 overflow-x-auto">
+    <figure ref={fadeRef} style={fadeStyle} className="relative min-h-0 overflow-x-auto">
       <p id={hintId} className="sr-only">
         Use the arrow keys to move between figures.
       </p>
@@ -300,93 +452,188 @@ export function RankedHeatmapGrid({ map }: { map: Heatmap }) {
   );
 }
 
+interface TreeHeatmapGridProps {
+  map: TreeHeatmap;
+  /** The table's own controls (Categories per interval's Interval toggle), beside its key. */
+  controls?: ReactNode;
+  /** The table's accessible name: what it lays out. */
+  label: string;
+  isSticky: boolean;
+}
+
 /** Rows as their tree: a heading per section, each group's subtotal band over its children. */
-export function TreeHeatmapGrid({ map, isSticky }: { map: TreeHeatmap; isSticky: boolean }) {
-  const text = useText(map.isSigned);
+export function TreeHeatmapGrid({ map, label, isSticky, controls }: TreeHeatmapGridProps) {
+  // The currency said once, in the corner; every cell in the table's one unit.
+  const text = useText(map.isSigned, { hasCurrency: false, unit: map.unit });
   const span = map.columns.length + 1 + (map.hasTotal ? 1 : 0) + (map.hasAverage ? 1 : 0);
+  // One Tab stop for the whole table, its figures walked with the arrow keys (ADR-0034).
+  const [rovingRef, roving] = useRovingLinks(map);
+  const hintId = useId();
+  const [edgesRef, edges] = useScrollEdges<HTMLElement>();
+  const [pinRef, pinStyle] = usePinnedColumns<HTMLElement>(map);
+  // Back from a Drill-down, the table opens scrolled where it was, its figure focused again.
+  const placeRef = useReturnPlace<HTMLElement>();
+  const figureRef = useCallback(
+    (box: HTMLElement | null) => {
+      edgesRef(box);
+      pinRef(box);
+      placeRef(box);
+    },
+    [edgesRef, pinRef, placeRef],
+  );
   return (
     <figure
-      className={
-        // Scrolling both ways inside itself, so its head and first column can stick to its edges.
-        isSticky ? 'max-h-[calc(100dvh-14rem)] min-h-64 overflow-auto' : 'min-h-0 overflow-x-auto'
-      }
+      className={`grid grid-cols-1 gap-x-6 gap-y-2 @3xl:grid-cols-[minmax(0,1fr)_auto] ${
+        controls
+          ? 'grid-rows-[auto_auto_minmax(0,1fr)] @3xl:grid-rows-[auto_minmax(0,1fr)]'
+          : 'grid-rows-[auto_minmax(0,1fr)]'
+      } ${
+        isSticky
+          ? // As tall as the window leaves under the page's header (measured per layout), the key
+            // included, so the page itself never scrolls.
+            'max-h-[calc(100dvh-14.5rem)] min-h-64 md:max-h-[calc(100dvh-12rem)] lg:max-h-[calc(100dvh-9rem)]'
+          : 'min-h-0'
+      }`}
     >
-      <table
-        aria-label="Heatmap"
-        className="w-full border-separate border-spacing-x-1 border-spacing-y-0.5 text-xs"
+      {/* The key, read first (the figure's caption, so its first child); the table's controls
+          at the end of its row, or under it on a narrow tile. */}
+      <TreeKey map={map} />
+      {controls && <div className="justify-self-start @3xl:justify-self-end">{controls}</div>}
+      <div
+        ref={figureRef}
+        style={pinStyle}
+        data-testid="heatmap-scroll"
+        data-before={edges.before || undefined}
+        data-after={edges.after || undefined}
+        // Positioned, so the text kept for assistive technology in its far columns scrolls inside
+        // it, not out across the page.
+        className={`group/scroll relative col-span-full min-h-0 ${
+          isSticky
+            ? // Scrolling both ways inside itself, filling what the key leaves, so its head and
+              // edge columns can stick; a figure focused by the arrows scrolls clear of them.
+              // Narrow, where nothing is pinned at the right, that edge fades while more lies past.
+              'scroll-pt-9 scroll-pl-34 overflow-auto sm:scroll-pl-50 @2xl:scroll-pr-(--pinned-width) @max-2xl:data-[after]:[mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)]'
+            : 'overflow-x-auto'
+        }`}
       >
-        <ColumnHeads
-          columns={map.columns}
-          hasTotal={map.hasTotal}
-          hasAverage={map.hasAverage}
-          isSticky={isSticky}
-        />
-        {map.sections.map((section) => (
-          <tbody key={section.label}>
-            <SectionHeading section={section} span={span} isSticky={isSticky} text={text} />
-            {section.groups.map((group) => (
-              <GroupRows
-                key={group.subtotal.key}
-                group={group}
-                columns={map.columns}
-                hasTotal={map.hasTotal}
-                hasAverage={map.hasAverage}
+        <p id={hintId} className="sr-only">
+          Use the arrow keys to move between figures.
+        </p>
+        <table
+          ref={rovingRef}
+          {...roving}
+          aria-label={label}
+          aria-describedby={hintId}
+          className="w-full border-separate border-spacing-x-1 border-spacing-y-0.5 text-xs"
+        >
+          <ColumnHeads
+            columns={map.columns}
+            hasTotal={map.hasTotal}
+            averagePer={map.hasAverage ? map.interval : undefined}
+            isSticky={isSticky}
+            currency={BASE_CURRENCY}
+          />
+          {map.sections.map((section) => (
+            <tbody key={section.label}>
+              <SectionHeading
+                section={headline(section)}
+                span={span}
                 isSticky={isSticky}
                 text={text}
               />
-            ))}
-          </tbody>
-        ))}
-        {map.unclassified && (
-          <UnclassifiedRows
-            section={map.unclassified}
-            columns={map.columns}
-            span={span}
-            hasTotal={map.hasTotal}
-            hasAverage={map.hasAverage}
-            isSticky={isSticky}
-            text={text}
-          />
-        )}
-      </table>
-      {/* Held at the left as the table scrolls sideways, so the key stays readable. */}
-      <figcaption
-        className={`mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted ${isSticky ? 'sticky left-0' : ''}`}
-      >
-        <span className="h-2 w-5 rounded-sm bg-sunken ring-1 ring-rule" aria-hidden />
-        Group subtotal
-        <span className="ml-2">
-          <HeatScale />
-        </span>
-        Category: brighter is larger within its type
-        {map.unclassified && (
-          <>
-            <span className="ml-2">
-              <HeatScale scale={UNCLASSIFIED_SCALE} />
-            </span>
-            Unclassified: brighter is larger
-          </>
-        )}
-        {partialNote(map.columns)}
-      </figcaption>
+              {section.groups.map((group) => (
+                <GroupRows
+                  key={group.subtotal.key}
+                  group={group}
+                  columns={map.columns}
+                  hasTotal={map.hasTotal}
+                  hasAverage={map.hasAverage}
+                  per={map.interval}
+                  isSticky={isSticky}
+                  text={text}
+                  scale={map.shading === 'deviation' ? DEVIATION_SCALE : CATEGORY_SCALE}
+                />
+              ))}
+            </tbody>
+          ))}
+          {map.unclassified && (
+            <UnclassifiedRows
+              section={map.unclassified}
+              columns={map.columns}
+              span={span}
+              hasTotal={map.hasTotal}
+              hasAverage={map.hasAverage}
+              per={map.interval}
+              isSticky={isSticky}
+              text={text}
+            />
+          )}
+        </table>
+      </div>
     </figure>
   );
 }
 
-interface GroupRowsProps {
+/**
+ * The tree heatmap's key, above the table and outside its scrolling box, so it is read first and
+ * never scrolls away: what the band and each scale mean, then the notes on the columns.
+ */
+function TreeKey({ map }: { map: TreeHeatmap }) {
+  return (
+    <figcaption className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 self-center text-xs text-muted">
+      <span className="h-2 w-5 rounded-sm bg-sunken ring-1 ring-rule" aria-hidden />
+      Group subtotal
+      {map.shading === 'deviation' ? (
+        <>
+          <span className="ml-2">Category against its own average:</span>
+          {/* Kept whole, so the scale never wraps away from the words at its ends. */}
+          <span className={KEY_ITEM_CLASS}>
+            below
+            <HeatScale scale={DEVIATION_SCALE} />
+            above
+          </span>
+        </>
+      ) : (
+        <>
+          <span className="ml-2">
+            <HeatScale />
+          </span>
+          Category: brighter is larger within its type
+        </>
+      )}
+      {hasUncompared(map) && (
+        <span className={`ml-2 ${KEY_ITEM_CLASS}`}>
+          <span className={`h-2 w-3 rounded-sm ${UNCOMPARED_CLASS}`} aria-hidden />
+          not compared (partial {map.interval}, or no average)
+        </span>
+      )}
+      {map.unclassified && (
+        <>
+          <span className="ml-2">
+            <HeatScale scale={UNCLASSIFIED_SCALE} />
+          </span>
+          Unclassified: brighter is larger
+        </>
+      )}
+      {partialNote(map.columns)}
+      {map.emptyRunning && ` · ${map.emptyRunning.fullLabel}: nothing booked yet`}
+      {averageNote(map)}
+    </figcaption>
+  );
+}
+
+interface GroupRowsProps extends RowColumnsProps {
   group: TreeHeatmapGroup;
-  columns: HeatmapColumn[];
-  hasTotal: boolean;
-  hasAverage: boolean;
-  isSticky: boolean;
-  text: Text;
+  /** The scale its Categories are shaded on. */
+  scale: HeatScaleSpec;
 }
 
 /**
  * A group's subtotal as a sunken band of plain bold figures, so it never outweighs what it adds
  * up, then its Categories on a tree line, each named in full for assistive technology.
  */
-function GroupRows({ group, columns, hasTotal, hasAverage, isSticky, text }: GroupRowsProps) {
+function GroupRows({ group, scale, ...rest }: GroupRowsProps) {
+  const { columns, hasTotal, hasAverage, per, isSticky, text } = rest;
   const { subtotal, children } = group;
   const first = firstColumnClass(isSticky);
   return (
@@ -404,16 +651,17 @@ function GroupRows({ group, columns, hasTotal, hasAverage, isSticky, text }: Gro
           return (
             <td
               key={column.fullLabel}
-              className={`rounded-md px-1 py-1.5 text-center font-semibold tabular-nums ${column.isPartial ? PARTIAL_OUTLINE : ''}`}
+              className="rounded-md px-2 py-1.5 text-right font-semibold tabular-nums"
             >
               {cell === null ? (
-                <span className="text-muted">—</span>
+                <NoValue said={NOTHING_BOOKED} />
               ) : (
                 <Link
                   href={cell.href}
                   aria-label={`${subtotal.label}, ${column.fullLabel}: ${text.full(cell.value)}`}
                   title={text.full(cell.value)}
-                  className="hover:underline"
+                  // Rows stand close: on a touch screen it grows to clear 24px, as a Total does.
+                  className="hover:underline pointer-coarse:inline-block pointer-coarse:py-2"
                 >
                   {text.compact(cell.value)}
                 </Link>
@@ -425,14 +673,15 @@ function GroupRows({ group, columns, hasTotal, hasAverage, isSticky, text }: Gro
           <RowTotal
             row={subtotal}
             text={text}
-            className={`text-sm font-semibold ${hasAverage ? '' : 'rounded-r-md pr-2'}`}
+            className={`text-sm font-semibold ${hasAverage ? '' : 'rounded-r-md pr-2'} ${isSticky ? `${PIN_TOTAL_CLASS} @2xl:bg-sunken` : ''}`}
           />
         )}
         {hasAverage && (
           <RowAverage
             row={subtotal}
             text={text}
-            className="rounded-r-md pr-2 text-sm font-semibold"
+            per={per}
+            className={`rounded-r-md pr-2 text-sm font-semibold ${isSticky ? `${PIN_AVERAGE_CLASS} @2xl:bg-sunken` : ''}`}
           />
         )}
       </tr>
@@ -442,12 +691,8 @@ function GroupRows({ group, columns, hasTotal, hasAverage, isSticky, text }: Gro
           row={child}
           parent={subtotal.label}
           isLast={i === children.length - 1}
-          scale={CATEGORY_SCALE}
-          columns={columns}
-          hasTotal={hasTotal}
-          hasAverage={hasAverage}
-          isSticky={isSticky}
-          text={text}
+          scale={scale}
+          {...rest}
         />
       ))}
     </>
@@ -462,6 +707,8 @@ interface RowColumnsProps {
   columns: HeatmapColumn[];
   hasTotal: boolean;
   hasAverage: boolean;
+  /** The Interval the Average is per: "month". */
+  per: IntervalUnit;
   isSticky: boolean;
   text: Text;
 }
@@ -476,7 +723,7 @@ interface ChildRowProps extends RowColumnsProps {
 
 /** A row on a tree line under what it falls under, shaded on `scale`, named in full. */
 function ChildRow({ row, parent, isLast, scale, columns, ...rest }: ChildRowProps) {
-  const { hasTotal, hasAverage, isSticky, text } = rest;
+  const { hasTotal, hasAverage, per, isSticky, text } = rest;
   return (
     <tr>
       <th
@@ -507,8 +754,21 @@ function ChildRow({ row, parent, isLast, scale, columns, ...rest }: ChildRowProp
           scale={scale}
         />
       ))}
-      {hasTotal && <RowTotal row={row} text={text} className="text-ink-soft" />}
-      {hasAverage && <RowAverage row={row} text={text} className="text-ink-soft" />}
+      {hasTotal && (
+        <RowTotal
+          row={row}
+          text={text}
+          className={`text-ink-soft ${isSticky ? `${PIN_TOTAL_CLASS} @2xl:bg-surface` : ''}`}
+        />
+      )}
+      {hasAverage && (
+        <RowAverage
+          row={row}
+          text={text}
+          per={per}
+          className={`text-ink-soft ${isSticky ? `${PIN_AVERAGE_CLASS} @2xl:bg-surface` : ''}`}
+        />
+      )}
     </tr>
   );
 }
@@ -519,6 +779,13 @@ function ChildRow({ row, parent, isLast, scale, columns, ...rest }: ChildRowProp
  */
 type SectionHeadline = Pick<TreeHeatmapSection, 'label'> &
   Partial<Pick<TreeHeatmapSection, 'total' | 'average'>>;
+
+/**
+ * A type's headline: its name, with its total and average only when it holds more than one
+ * group. With one, its group's subtotal band, just beneath, already says both.
+ */
+const headline = (section: TreeHeatmapSection): SectionHeadline =>
+  section.groups.length > 1 ? section : { label: section.label };
 
 interface SectionHeadingProps {
   section: SectionHeadline;
@@ -538,11 +805,21 @@ function SectionHeading({ section, span, isSticky, text }: SectionHeadingProps) 
         className="border-b border-rule pt-4 pb-1 text-left font-medium text-muted"
       >
         {/* Held at the left as the Intervals scroll, as the first column is. */}
+        {/* Whole francs, as the Totals beneath; said aloud in full, its separators too: */}
+        {/* "Income, total CHF 100'700.00, CHF 7'850.00 on average". */}
         <span className={isSticky ? 'sticky left-1' : ''}>
           {label}
-          {total !== null && <span className="ml-2 tabular-nums">{text.full(total)}</span>}
+          {total !== null && (
+            <span className="ml-2 tabular-nums">
+              <span className="sr-only">, total {text.full(total)}</span>
+              <span aria-hidden>{text.whole(total)}</span>
+            </span>
+          )}
           {average !== null && (
-            <span className="ml-2 tabular-nums">· {text.full(average)} on average</span>
+            <span className="ml-2 tabular-nums">
+              <span aria-hidden>· {text.whole(average)} on average</span>
+              <span className="sr-only">, {text.full(average)} on average</span>
+            </span>
           )}
         </span>
       </th>
