@@ -16,11 +16,13 @@ import {
 import { bulkFilterOf, readTransactionSearch, transactionsHref, type SearchValues } from './search';
 import { transactionsDetailList } from './[id]/detail-list';
 import { loadTransactionView } from './[id]/transaction-view';
+import { emptyState, type WithoutDates } from './empty-state';
 import { TransactionDrawerPanel } from './transaction-drawer-panel';
 import { isAccountNameShown } from './transaction-display';
 import { TransactionList } from './transaction-list';
 import { TransactionToolbar } from './transaction-toolbar';
 import { pageNumbers } from './toolbar';
+import { totalsLabel } from './totals';
 import { GHOST_BUTTON_CLASS, PAGE_TITLE_CLASS } from '@/components/surface';
 
 export const metadata: Metadata = { title: 'Transactions · Finance Manager' };
@@ -30,15 +32,33 @@ interface TransactionsPageProps {
 }
 
 async function loadPage(
-  query: TransactionQuery | null,
+  query: TransactionQuery,
 ): Promise<{ page: TransactionPage | null; error: string | null }> {
-  if (!query) return { page: null, error: null };
   try {
     return { page: await listTransactions(await getServiceContext(), query), error: null };
   } catch (error: unknown) {
     if (error instanceof ServiceError) return { page: null, error: error.message };
     throw error;
   }
+}
+
+/**
+ * For an empty list filtered by dates: how many the search matches without them, and the
+ * latest's date, so the empty state can say the dates are why. Null otherwise.
+ */
+async function loadWithoutDates(
+  query: TransactionQuery,
+  page: TransactionPage | null,
+): Promise<WithoutDates | null> {
+  if (!page || page.transactions.length > 0 || (!query.from && !query.to)) return null;
+  const { total, transactions } = await listTransactions(await getServiceContext(), {
+    ...query,
+    from: undefined,
+    to: undefined,
+    page: 1,
+    pageSize: 1,
+  });
+  return { total, latest: transactions[0]?.bookingDate ?? null };
 }
 
 /**
@@ -61,46 +81,78 @@ export default async function TransactionsPage({ searchParams }: TransactionsPag
       ? loadTransactionView(ctx, search.selected, transactionsDetailList(search))
       : null,
   ]);
-  const error = search.error ?? queryError;
+  const empty =
+    page && page.transactions.length === 0
+      ? emptyState({
+          values: search.values,
+          total: page.total,
+          page: page.page,
+          formatDate: (iso) => fmt.date(iso),
+          withoutDates: await loadWithoutDates(search.query, page),
+        })
+      : null;
 
   return (
     <section className="flex flex-col gap-6">
       <h1 className={PAGE_TITLE_CLASS}>Transactions</h1>
       <TransactionToolbar
         values={search.values}
+        amountErrors={search.amountErrors}
         lists={{ accounts, groups, payees, tags }}
         fmt={fmt}
       />
       <div className="flex min-w-0 flex-col gap-3">
-        {error && <FieldError message={error} />}
-        {page &&
-          search.query &&
-          (page.transactions.length === 0 ? (
-            <p className="text-sm text-muted">No Transactions match.</p>
-          ) : (
-            <>
-              <p className="text-sm text-ink-soft">
+        {/* An unreadable amount is told on its field, in the open "More filters" panel. */}
+        {queryError && <FieldError message={queryError} />}
+        {/* One live region whatever the outcome, so a new search's result is announced. */}
+        <div role="status" className="flex flex-wrap items-baseline gap-x-3 text-sm empty:hidden">
+          {page && !empty && (
+            <p className="text-ink-soft">
+              <span>
                 {page.total} Transaction{page.total === 1 ? '' : 's'}
-              </p>
-              <TransactionList
-                // A new page or filter mounts a new list, so the selection clears.
-                key={transactionsHref(search.values, page.page)}
-                transactions={page.transactions}
-                values={search.values}
-                page={page.page}
-                total={page.total}
-                filter={bulkFilterOf(search.query)}
-                openId={opened?.transaction.id ?? null}
-                lists={{ groups, payeeNames: payees.map((payee) => payee.name), tags }}
-                isAccountShown={isAccountNameShown({
-                  accountCount: accounts.length,
-                  accountFilter: search.values.accountId,
-                })}
-              >
-                <Pagination values={search.values} page={page} />
-              </TransactionList>
+              </span>
+              {/* What they add up to, every page of them, beside how many: figures first. */}
+              {page.totals.length > 0 && (
+                <>
+                  {' · '}
+                  <span className="font-medium text-ink tabular-nums">
+                    {totalsLabel(page.totals, (minor, currency) => fmt.amount(minor, { currency }))}
+                  </span>
+                </>
+              )}
+            </p>
+          )}
+          {empty && (
+            <>
+              <p className="text-ink-soft">{empty.message}</p>
+              {empty.action && (
+                <Link href={empty.action.href} className="font-medium underline">
+                  {empty.action.label}
+                </Link>
+              )}
             </>
-          ))}
+          )}
+        </div>
+        {page && page.transactions.length > 0 && (
+          <TransactionList
+            // A new page or filter mounts a new list, so the selection clears.
+            key={transactionsHref(search.values, page.page)}
+            transactions={page.transactions}
+            values={search.values}
+            page={page.page}
+            total={page.total}
+            totals={page.totals}
+            filter={bulkFilterOf(search.query)}
+            openId={opened?.transaction.id ?? null}
+            lists={{ groups, payeeNames: payees.map((payee) => payee.name), tags }}
+            isAccountShown={isAccountNameShown({
+              accountCount: accounts.length,
+              accountFilter: search.values.accountId,
+            })}
+          >
+            <Pagination values={search.values} page={page} />
+          </TransactionList>
+        )}
       </div>
       {opened && (
         <TransactionDrawerPanel

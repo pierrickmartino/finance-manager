@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { chooseCategory } from './support/transactions';
 import { archiveAccount, createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
 import { createCategory, createCategoryGroup } from '../src/server/services/categories';
@@ -283,7 +284,7 @@ test('classifying a Transaction updates the dot, without a reload', async ({ pag
   await page.goto(`/transactions/${transactionId}`);
   await expect(unreadDot(page)).toBeVisible();
   const form = page.getByRole('form', { name: 'Classification' });
-  await form.getByLabel('Category').selectOption({ label: categoryName });
+  await chooseCategory(form, categoryName);
   await form.getByRole('button', { name: 'Save classification' }).click();
 
   // Back to as many Unclassified as the bell showed: nothing is unread.

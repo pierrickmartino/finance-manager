@@ -78,8 +78,17 @@ interface PickerProps {
   onApply: (edit: DockEdit) => void;
 }
 
-/** Set Category: type to narrow the Categories, click one (or Enter for the first) to set it. */
-export function CategoryPicker({ groups, onApply }: PickerProps & { groups: CategoryGroup[] }) {
+interface CategoryPickerProps extends PickerProps {
+  groups: CategoryGroup[];
+  /** Offers "Unclassified" first, which takes the Category off (the Transaction drawer). */
+  onClear?: () => void;
+}
+
+/**
+ * Set Category: type to narrow the Categories, click one (or Enter for the first) to set it.
+ * The dock's picker, and the Transaction drawer's Category field.
+ */
+export function CategoryPicker({ groups, onApply, onClear }: CategoryPickerProps) {
   const [query, setQuery] = useState('');
   const filtered = filterCategoryGroups(groups, query);
   const set = ({ id, name }: { id: string; name: string }): void =>
@@ -95,6 +104,11 @@ export function CategoryPicker({ groups, onApply }: PickerProps & { groups: Cate
         onEnter={() => first && set(first)}
       />
       <div className={LIST_CLASS}>
+        {onClear && query === '' && (
+          <button type="button" onClick={onClear} className={OPTION_CLASS}>
+            <span className="truncate text-ink-soft">Unclassified</span>
+          </button>
+        )}
         {filtered.length === 0 && <p className={EMPTY_CLASS}>No Category matches.</p>}
         {filtered.map((group) => (
           <div key={group.id} role="group" aria-label={group.name} className="mt-1">

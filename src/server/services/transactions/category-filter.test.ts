@@ -83,6 +83,26 @@ describe('filter Transactions by Category with Split lines', () => {
     expect(unfiltered.transactions.map((tx) => tx.matchingSplitAmountMinor)).toEqual([null, null]);
   });
 
+  it('totals a split Transaction by its lines in the Category, as its row shows', async () => {
+    const groceries = await category('Groceries', 'Food');
+    const household = await category('Household', 'Home');
+    const [plain, split] = await seed([
+      { bookingDate: '2025-10-01', amountMinor: -4590, rawDescription: 'COOP' },
+      { bookingDate: '2025-10-02', amountMinor: -10000, rawDescription: 'MIGROS' },
+    ]);
+    await editClassification(t.ctx, plain!, { categoryId: groceries.id });
+    await splitTransaction(t.ctx, split!, [
+      { amountMinor: -6000, categoryId: groceries.id },
+      { amountMinor: -4000, categoryId: household.id },
+    ]);
+
+    const byGroceries = await listTransactions(t.ctx, { categoryId: groceries.id });
+    const unfiltered = await listTransactions(t.ctx);
+
+    expect(byGroceries.totals).toEqual([{ currency: 'CHF', amountMinor: -10590 }]);
+    expect(unfiltered.totals).toEqual([{ currency: 'CHF', amountMinor: -14590 }]);
+  });
+
   it('leaves out split Transactions with no Split line in the Category', async () => {
     const groceries = await category('Groceries', 'Food');
     const household = await category('Household', 'Home');

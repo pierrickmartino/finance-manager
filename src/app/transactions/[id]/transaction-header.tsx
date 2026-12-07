@@ -77,7 +77,7 @@ export function TransactionHeader({
         >
           {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
         </p>
-        <div className="flex items-center gap-3">{actions}</div>
+        <div className="flex items-center gap-3 empty:hidden">{actions}</div>
       </header>
     </TransactionMorph>
   );

@@ -21,7 +21,9 @@ export async function GET(request: NextRequest): Promise<Response> {
     Object.fromEntries(request.nextUrl.searchParams),
     fmt.settings.numberFormat,
   );
-  if (!search.query) return Response.json({ error: search.error }, { status: 400 });
+  // An export says what it holds only in its file name, so an unreadable amount is refused
+  // rather than left out, as the list does.
+  if (search.error) return Response.json({ error: search.error }, { status: 400 });
 
   const { page: _page, ...filter } = search.query;
   let chunks: AsyncGenerator<string>;

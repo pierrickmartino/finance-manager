@@ -9,14 +9,30 @@ interface MenuProps {
   /** The toggle's accessible name, when `trigger` is only a symbol. */
   label?: string;
   triggerClassName: string;
+  /**
+   * On a phone (below `sm`), whether the panel spans its nearest positioned ancestor instead of
+   * hanging from the toggle's right edge, which runs off the screen when the toggle sits at the
+   * left (the Transactions toolbar's "More filters").
+   */
+  shouldSpanContainerOnPhone?: boolean;
+  /** Whether it opens with the page, e.g. to show an error in a form inside it. */
+  isInitiallyOpen?: boolean;
   children: ReactNode;
 }
 
 /**
  * A disclosure that drops a panel under its toggle. It closes on a click outside it or on
- * Escape; it stays open after a form inside it is submitted, so its error shows there.
+ * Escape, which leaves focus on the toggle; it stays open after a form inside it is submitted,
+ * so its error shows there.
  */
-export function Menu({ trigger, label, triggerClassName, children }: MenuProps) {
+export function Menu({
+  trigger,
+  label,
+  triggerClassName,
+  shouldSpanContainerOnPhone = false,
+  isInitiallyOpen = false,
+  children,
+}: MenuProps) {
   const ref = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
@@ -25,7 +41,11 @@ export function Menu({ trigger, label, triggerClassName, children }: MenuProps) 
       if (!details?.open) return;
       const isEscape = event instanceof KeyboardEvent && event.key === 'Escape';
       const isOutside = event.type === 'pointerdown' && !details.contains(event.target as Node);
-      if (isEscape || isOutside) details.open = false;
+      if (!isEscape && !isOutside) return;
+      // Escape from inside the panel hands focus back to the toggle rather than to the page.
+      const hadFocus = details.contains(document.activeElement);
+      details.open = false;
+      if (isEscape && hadFocus) details.querySelector('summary')?.focus();
     }
     document.addEventListener('pointerdown', close);
     document.addEventListener('keydown', close);
@@ -36,12 +56,22 @@ export function Menu({ trigger, label, triggerClassName, children }: MenuProps) 
   }, []);
 
   return (
-    <details ref={ref} className="relative">
+    // Spanning: the details steps out of positioning below `sm`, so the panel anchors to the
+    // container and stretches across it; from `sm` it hangs from the toggle as every Menu does.
+    <details
+      ref={ref}
+      open={isInitiallyOpen}
+      className={shouldSpanContainerOnPhone ? 'sm:relative' : 'relative'}
+    >
       <summary aria-label={label} className={`cursor-pointer list-none ${triggerClassName}`}>
         {trigger}
       </summary>
       <div
-        className={`absolute right-0 z-10 mt-1 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-3 rounded-lg ${FLOATING_CLASS} p-3 shadow-xl`}
+        className={`absolute z-10 mt-1 flex flex-col gap-3 rounded-lg ${FLOATING_CLASS} p-3 shadow-xl ${
+          shouldSpanContainerOnPhone
+            ? 'inset-x-0 sm:right-0 sm:left-auto sm:w-72'
+            : 'right-0 w-72 max-w-[calc(100vw-2rem)]'
+        }`}
       >
         {children}
       </div>

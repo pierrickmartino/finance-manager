@@ -178,7 +178,13 @@ test('links one Split line of a Transaction with a Transaction on another Accoun
   const lines = page.getByRole('table', { name: 'Split lines' }).locator('tbody tr');
   await lines.nth(0).locator('summary', { hasText: 'Link as Transfer' }).click();
   const link = page.getByRole('form', { name: 'Link line 1 as Transfer' });
-  await expect(link.getByLabel('Other side')).toContainText(ubs);
+  const otherSide = link.getByLabel('Other side');
+  // Nothing is chosen until picked, so linking takes a choice
+  await expect(otherSide).toHaveValue('');
+  await expect(otherSide).toContainText(ubs);
+  await otherSide.selectOption(
+    (await otherSide.locator('option', { hasText: ubs }).getAttribute('value'))!,
+  );
   await link.getByRole('button', { name: 'Link as Transfer' }).click();
   await expect(lines.nth(0)).toContainText(`Transfer with ${ubs}`);
   await expect(lines.nth(0)).not.toContainText(savings);
@@ -342,10 +348,12 @@ test('unlinks a Split line Transfer: the line and its Transaction are left Uncla
   await form.getByRole('button', { name: 'Save Split' }).click();
   const lines = page.getByRole('table', { name: 'Split lines' }).locator('tbody tr');
   await lines.nth(0).locator('summary', { hasText: 'Link as Transfer' }).click();
-  await page
-    .getByRole('form', { name: 'Link line 1 as Transfer' })
-    .getByRole('button', { name: 'Link as Transfer' })
-    .click();
+  const link = page.getByRole('form', { name: 'Link line 1 as Transfer' });
+  const otherSide = link.getByLabel('Other side');
+  await otherSide.selectOption(
+    (await otherSide.locator('option', { hasText: ubs }).getAttribute('value'))!,
+  );
+  await link.getByRole('button', { name: 'Link as Transfer' }).click();
   await expect(lines.nth(0)).toContainText(`Transfer with ${ubs}`);
 
   await page

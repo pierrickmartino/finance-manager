@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { DateField } from '@/components/date-field';
 import { Menu } from '@/components/menu';
 import {
   CARD_CLASS,
@@ -18,10 +19,26 @@ import {
 } from '@/server/services/categories';
 import type { Payee } from '@/server/services/payees';
 import type { Tag } from '@/server/services/tags';
-import { transactionsExportHref, transactionsHref, type SearchValues } from './search';
-import { datePresets, filterChips } from './toolbar';
+import {
+  AMOUNT_FIELD_LABELS,
+  transactionsExportHref,
+  transactionsHref,
+  type AmountErrors,
+  type AmountField,
+  type SearchValues,
+} from './search';
+import {
+  datePresets,
+  DIRECTION_LABELS,
+  filterChips,
+  moreFiltersCount,
+  type DatePreset,
+} from './toolbar';
 
-const INPUT = 'w-full rounded-md border border-rule-strong bg-surface px-3 py-1.5 text-sm';
+const INPUT_BASE = 'w-full rounded-md border bg-surface px-3 py-1.5 text-sm';
+const INPUT = `${INPUT_BASE} border-rule-strong`;
+/** A field whose value can't be read: edged in the negative tone, next to its message. */
+const INVALID_INPUT = `${INPUT_BASE} border-negative`;
 const FIELD = 'flex flex-col gap-1';
 const LABEL = 'text-xs font-medium text-ink-soft';
 
@@ -37,6 +54,8 @@ export interface ToolbarLists {
 
 interface TransactionToolbarProps {
   values: SearchValues;
+  /** Amount fields that can't be read: the "More filters" panel opens with them marked. */
+  amountErrors: AmountErrors;
   lists: ToolbarLists;
   fmt: Formatter;
 }
@@ -46,10 +65,11 @@ interface TransactionToolbarProps {
  * search leads; every other filter waits under "More filters" and still submits with it. The
  * date presets and the active filters' chips below are links to the list they make.
  */
-export function TransactionToolbar({ values, lists, fmt }: TransactionToolbarProps) {
-  const chips = filterChips(values, lists, (iso) => fmt.date(iso));
-  // "More filters" counts what it holds: every chip but the text search's.
-  const moreCount = chips.length - (values.text ? 1 : 0);
+export function TransactionToolbar({ values, amountErrors, lists, fmt }: TransactionToolbarProps) {
+  const presets = datePresets(swissToday());
+  // Each filter shows once: dates by their lit preset or else their chip, never in the count.
+  const chips = filterChips(values, lists, (iso) => fmt.date(iso), presets);
+  const moreCount = moreFiltersCount(values);
   return (
     // Keyed on the values so the fields follow client-side navigation between searches.
     <form
@@ -77,8 +97,10 @@ export function TransactionToolbar({ values, lists, fmt }: TransactionToolbarPro
         <Menu
           trigger={moreCount > 0 ? `More filters · ${moreCount}` : 'More filters'}
           triggerClassName={SECONDARY_BUTTON_CLASS}
+          shouldSpanContainerOnPhone
+          isInitiallyOpen={Object.keys(amountErrors).length > 0}
         >
-          <MoreFilters values={values} lists={lists} />
+          <MoreFilters values={values} amountErrors={amountErrors} lists={lists} />
         </Menu>
         {/* A plain link: the route streams a file download, there is nothing to prefetch. */}
         <a
@@ -90,7 +112,7 @@ export function TransactionToolbar({ values, lists, fmt }: TransactionToolbarPro
           Export CSV
         </a>
       </div>
-      <DatePresets values={values} />
+      <DatePresets values={values} presets={presets} />
       {chips.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 border-t border-rule pt-3">
           <span className="text-xs text-muted">Filtered by</span>
@@ -114,10 +136,10 @@ export function TransactionToolbar({ values, lists, fmt }: TransactionToolbarPro
   );
 }
 
-function DatePresets({ values }: { values: SearchValues }) {
+function DatePresets({ values, presets }: { values: SearchValues; presets: DatePreset[] }) {
   return (
     <div role="group" aria-label="Dates" className="flex flex-wrap items-center gap-1.5">
-      {datePresets(swissToday()).map((preset) => {
+      {presets.map((preset) => {
         const isOn = values.from === preset.from && values.to === preset.to;
         return (
           <Link
@@ -135,12 +157,18 @@ function DatePresets({ values }: { values: SearchValues }) {
 }
 
 /** Every filter but the text search, in the "More filters" panel. */
-function MoreFilters({ values, lists }: { values: SearchValues; lists: ToolbarLists }) {
+interface MoreFiltersProps {
+  values: SearchValues;
+  amountErrors: AmountErrors;
+  lists: ToolbarLists;
+}
+
+function MoreFilters({ values, amountErrors, lists }: MoreFiltersProps) {
   return (
     <>
       <div className="grid grid-cols-2 gap-3">
-        <TextField label="From" name="from" type="date" value={values.from} />
-        <TextField label="To" name="to" type="date" value={values.to} />
+        <DateFilter label="From" name="from" value={values.from} />
+        <DateFilter label="To" name="to" value={values.to} />
       </div>
       <Select
         label="Account"
@@ -176,13 +204,34 @@ function MoreFilters({ values, lists }: { values: SearchValues; lists: ToolbarLi
           ['manual', 'Manual'],
         ]}
       />
+      {/* The direction holds the sign, so the amounts under it are typed as plain sizes. */}
+      <Select
+        label="Direction"
+        name="direction"
+        value={values.direction}
+        allLabel="Both"
+        options={Object.entries(DIRECTION_LABELS)}
+      />
       <div className="grid grid-cols-2 gap-3">
-        <TextField label="Amount from" name="amountMin" value={values.amountMin} />
-        <TextField label="Amount to" name="amountMax" value={values.amountMax} />
+        {(['amountMin', 'amountMax'] as const).map((field) => (
+          <TextField
+            key={field}
+            label={AMOUNT_FIELD_LABELS[field]}
+            name={field}
+            value={values[field]}
+            errorId={amountErrors[field] ? amountErrorId(field) : undefined}
+          />
+        ))}
       </div>
-      <p className="text-xs text-muted">
-        Amounts are signed: expenses are negative, so &quot;Amount to&quot; 0 lists only expenses.
-      </p>
+      {/* Under both fields, where a message has the panel's width; each field points to its own. */}
+      {(['amountMin', 'amountMax'] as const).map(
+        (field) =>
+          amountErrors[field] && (
+            <p key={field} id={amountErrorId(field)} className="text-sm text-negative">
+              {AMOUNT_FIELD_LABELS[field]}: {amountErrors[field]}
+            </p>
+          ),
+      )}
       <Select
         label="Transfers"
         name="transfer"
@@ -218,15 +267,31 @@ function MoreFilters({ values, lists }: { values: SearchValues; lists: ToolbarLi
   );
 }
 
+/** A date bound, typed in the user's date format (F17), with the calendar behind a button. */
+function DateFilter({ label, name, value }: { label: string; name: string; value: string }) {
+  return (
+    <div className={FIELD}>
+      <label htmlFor={fieldId(name)} className={LABEL}>
+        {label}
+      </label>
+      <DateField id={fieldId(name)} label={label} name={name} value={value} className={INPUT} />
+    </div>
+  );
+}
+
+const amountErrorId = (field: AmountField) => `${fieldId(field)}-error`;
+
 interface TextFieldProps {
   label: string;
   name: string;
   value: string;
   type?: string;
   placeholder?: string;
+  /** The id of the message saying why its value can't be read, if it can't. */
+  errorId?: string;
 }
 
-function TextField({ label, name, value, type = 'text', placeholder }: TextFieldProps) {
+function TextField({ label, name, value, type = 'text', placeholder, errorId }: TextFieldProps) {
   return (
     <div className={FIELD}>
       <label htmlFor={fieldId(name)} className={LABEL}>
@@ -238,7 +303,9 @@ function TextField({ label, name, value, type = 'text', placeholder }: TextField
         type={type}
         defaultValue={value}
         placeholder={placeholder}
-        className={INPUT}
+        aria-invalid={errorId ? true : undefined}
+        aria-describedby={errorId}
+        className={errorId ? INVALID_INPUT : INPUT}
       />
     </div>
   );

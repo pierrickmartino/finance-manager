@@ -12,6 +12,7 @@ import { transactionBadges } from './transaction-badges';
 import { TransactionHeader } from './transaction-header';
 import {
   ClassificationPanel,
+  DeleteTransaction,
   HistoryPanel,
   TransactionActions,
   TransferPanel,
@@ -69,7 +70,7 @@ export default async function TransactionPage({ params, searchParams }: Transact
         transaction={transaction}
         badges={transactionBadges(transaction, view.classification)}
         fmt={fmt}
-        actions={<TransactionActions transaction={transaction} list={list.ref} />}
+        actions={<TransactionActions transaction={transaction} />}
         morphPart="detail"
       />
       <SplitSection
@@ -83,7 +84,10 @@ export default async function TransactionPage({ params, searchParams }: Transact
       />
       <div className={DETAIL_COLUMNS_CLASS}>
         <aside aria-label="Classify and link" className={EDITS_COLUMN}>
-          <ClassificationPanel view={view} />
+          <ClassificationPanel
+            view={view}
+            nextHref={place ? neighbourHref(place.nextId, list) : null}
+          />
           <TransferPanel view={view} fmt={fmt} counterpartHref={counterpartHref} />
         </aside>
         <div className="flex min-w-0 flex-col gap-5">
@@ -91,6 +95,7 @@ export default async function TransactionPage({ params, searchParams }: Transact
           <HistoryPanel view={view} fmt={fmt} isOpen />
         </div>
       </div>
+      <DeleteTransaction transaction={transaction} list={list.ref} />
     </section>
   );
 }

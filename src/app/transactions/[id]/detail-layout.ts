@@ -24,3 +24,12 @@ export const DETAIL_HEADER_INITIAL_CLASS = 'h-11 w-11 shrink-0 rounded-lg';
 
 /** The header's name and its date, Account and status beneath. */
 export const DETAIL_HEADER_TITLE_CLASS = 'flex min-w-0 flex-1 basis-60 flex-col gap-1.5';
+
+/**
+ * A disclosure in a row of them (the drawer's Split and Transfer while neither is set): its
+ * button sits in the row, and once open it takes the row's whole width below the others.
+ */
+export const ROW_DISCLOSURE_CLASS = 'group open:order-last open:basis-full';
+
+/** That disclosure's button, drawn pressed while its form is open. */
+export const ROW_DISCLOSURE_SUMMARY_CLASS = 'group-open:bg-sunken group-open:text-ink';

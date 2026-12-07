@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { accountDetail, openAccountManage, openNewAccountForm } from './support/accounts';
 import { addExpenseCategory } from './support/categories';
 import { addTag } from './support/tags';
-import { openMoreFilters, openTransaction } from './support/transactions';
+import { chooseCategory, openMoreFilters, openTransaction } from './support/transactions';
 
 const UBS_OCTOBER = path.join(
   import.meta.dirname,
@@ -52,7 +52,7 @@ test('manages Tags as master / detail, with each Tag’s totals and latest Trans
     page.getByRole('table', { name: 'Transactions' }).locator('tbody tr').first(),
   );
   const classification = page.getByRole('form', { name: 'Classification' });
-  await classification.getByLabel('Category').selectOption({ label: categoryName });
+  await chooseCategory(classification, categoryName);
   await classification.getByLabel('Tags').fill(telecom);
   await classification.getByRole('button', { name: 'Save classification' }).click();
   await expect(page.getByRole('list', { name: 'Locked fields' })).toBeVisible();
