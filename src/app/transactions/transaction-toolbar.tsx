@@ -18,10 +18,20 @@ import {
 } from '@/server/services/categories';
 import type { Payee } from '@/server/services/payees';
 import type { Tag } from '@/server/services/tags';
-import { transactionsExportHref, transactionsHref, type SearchValues } from './search';
+import {
+  AMOUNT_FIELD_LABELS,
+  transactionsExportHref,
+  transactionsHref,
+  type AmountErrors,
+  type AmountField,
+  type SearchValues,
+} from './search';
 import { datePresets, filterChips } from './toolbar';
 
-const INPUT = 'w-full rounded-md border border-rule-strong bg-surface px-3 py-1.5 text-sm';
+const INPUT_BASE = 'w-full rounded-md border bg-surface px-3 py-1.5 text-sm';
+const INPUT = `${INPUT_BASE} border-rule-strong`;
+/** A field whose value can't be read: edged in the negative tone, next to its message. */
+const INVALID_INPUT = `${INPUT_BASE} border-negative`;
 const FIELD = 'flex flex-col gap-1';
 const LABEL = 'text-xs font-medium text-ink-soft';
 
@@ -37,6 +47,8 @@ export interface ToolbarLists {
 
 interface TransactionToolbarProps {
   values: SearchValues;
+  /** Amount fields that can't be read: the "More filters" panel opens with them marked. */
+  amountErrors: AmountErrors;
   lists: ToolbarLists;
   fmt: Formatter;
 }
@@ -46,7 +58,7 @@ interface TransactionToolbarProps {
  * search leads; every other filter waits under "More filters" and still submits with it. The
  * date presets and the active filters' chips below are links to the list they make.
  */
-export function TransactionToolbar({ values, lists, fmt }: TransactionToolbarProps) {
+export function TransactionToolbar({ values, amountErrors, lists, fmt }: TransactionToolbarProps) {
   const chips = filterChips(values, lists, (iso) => fmt.date(iso));
   // "More filters" counts what it holds: every chip but the text search's.
   const moreCount = chips.length - (values.text ? 1 : 0);
@@ -78,8 +90,9 @@ export function TransactionToolbar({ values, lists, fmt }: TransactionToolbarPro
           trigger={moreCount > 0 ? `More filters · ${moreCount}` : 'More filters'}
           triggerClassName={SECONDARY_BUTTON_CLASS}
           shouldSpanContainerOnPhone
+          isInitiallyOpen={Object.keys(amountErrors).length > 0}
         >
-          <MoreFilters values={values} lists={lists} />
+          <MoreFilters values={values} amountErrors={amountErrors} lists={lists} />
         </Menu>
         {/* A plain link: the route streams a file download, there is nothing to prefetch. */}
         <a
@@ -136,7 +149,13 @@ function DatePresets({ values }: { values: SearchValues }) {
 }
 
 /** Every filter but the text search, in the "More filters" panel. */
-function MoreFilters({ values, lists }: { values: SearchValues; lists: ToolbarLists }) {
+interface MoreFiltersProps {
+  values: SearchValues;
+  amountErrors: AmountErrors;
+  lists: ToolbarLists;
+}
+
+function MoreFilters({ values, amountErrors, lists }: MoreFiltersProps) {
   return (
     <>
       <div className="grid grid-cols-2 gap-3">
@@ -178,9 +197,25 @@ function MoreFilters({ values, lists }: { values: SearchValues; lists: ToolbarLi
         ]}
       />
       <div className="grid grid-cols-2 gap-3">
-        <TextField label="Amount from" name="amountMin" value={values.amountMin} />
-        <TextField label="Amount to" name="amountMax" value={values.amountMax} />
+        {(['amountMin', 'amountMax'] as const).map((field) => (
+          <TextField
+            key={field}
+            label={AMOUNT_FIELD_LABELS[field]}
+            name={field}
+            value={values[field]}
+            errorId={amountErrors[field] ? amountErrorId(field) : undefined}
+          />
+        ))}
       </div>
+      {/* Under both fields, where a message has the panel's width; each field points to its own. */}
+      {(['amountMin', 'amountMax'] as const).map(
+        (field) =>
+          amountErrors[field] && (
+            <p key={field} id={amountErrorId(field)} className="text-sm text-negative">
+              {AMOUNT_FIELD_LABELS[field]}: {amountErrors[field]}
+            </p>
+          ),
+      )}
       <p className="text-xs text-muted">
         Amounts are signed: expenses are negative, so &quot;Amount to&quot; 0 lists only expenses.
       </p>
@@ -219,15 +254,19 @@ function MoreFilters({ values, lists }: { values: SearchValues; lists: ToolbarLi
   );
 }
 
+const amountErrorId = (field: AmountField) => `${fieldId(field)}-error`;
+
 interface TextFieldProps {
   label: string;
   name: string;
   value: string;
   type?: string;
   placeholder?: string;
+  /** The id of the message saying why its value can't be read, if it can't. */
+  errorId?: string;
 }
 
-function TextField({ label, name, value, type = 'text', placeholder }: TextFieldProps) {
+function TextField({ label, name, value, type = 'text', placeholder, errorId }: TextFieldProps) {
   return (
     <div className={FIELD}>
       <label htmlFor={fieldId(name)} className={LABEL}>
@@ -239,7 +278,9 @@ function TextField({ label, name, value, type = 'text', placeholder }: TextField
         type={type}
         defaultValue={value}
         placeholder={placeholder}
-        className={INPUT}
+        aria-invalid={errorId ? true : undefined}
+        aria-describedby={errorId}
+        className={errorId ? INVALID_INPUT : INPUT}
       />
     </div>
   );

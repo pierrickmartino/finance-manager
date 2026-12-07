@@ -30,9 +30,8 @@ interface TransactionsPageProps {
 }
 
 async function loadPage(
-  query: TransactionQuery | null,
+  query: TransactionQuery,
 ): Promise<{ page: TransactionPage | null; error: string | null }> {
-  if (!query) return { page: null, error: null };
   try {
     return { page: await listTransactions(await getServiceContext(), query), error: null };
   } catch (error: unknown) {
@@ -61,46 +60,45 @@ export default async function TransactionsPage({ searchParams }: TransactionsPag
       ? loadTransactionView(ctx, search.selected, transactionsDetailList(search))
       : null,
   ]);
-  const error = search.error ?? queryError;
 
   return (
     <section className="flex flex-col gap-6">
       <h1 className={PAGE_TITLE_CLASS}>Transactions</h1>
       <TransactionToolbar
         values={search.values}
+        amountErrors={search.amountErrors}
         lists={{ accounts, groups, payees, tags }}
         fmt={fmt}
       />
       <div className="flex min-w-0 flex-col gap-3">
-        {error && <FieldError message={error} />}
-        {page &&
-          search.query &&
-          (page.transactions.length === 0 ? (
-            <p className="text-sm text-muted">No Transactions match.</p>
-          ) : (
-            <>
-              <p className="text-sm text-ink-soft">
-                {page.total} Transaction{page.total === 1 ? '' : 's'}
-              </p>
-              <TransactionList
-                // A new page or filter mounts a new list, so the selection clears.
-                key={transactionsHref(search.values, page.page)}
-                transactions={page.transactions}
-                values={search.values}
-                page={page.page}
-                total={page.total}
-                filter={bulkFilterOf(search.query)}
-                openId={opened?.transaction.id ?? null}
-                lists={{ groups, payeeNames: payees.map((payee) => payee.name), tags }}
-                isAccountShown={isAccountNameShown({
-                  accountCount: accounts.length,
-                  accountFilter: search.values.accountId,
-                })}
-              >
-                <Pagination values={search.values} page={page} />
-              </TransactionList>
-            </>
-          ))}
+        {/* An unreadable amount is told on its field, in the open "More filters" panel. */}
+        {queryError && <FieldError message={queryError} />}
+        {/* One live region whatever the outcome, so a new search's count is announced. */}
+        <p
+          role="status"
+          className={`text-sm empty:hidden ${page?.transactions.length === 0 ? 'text-muted' : 'text-ink-soft'}`}
+        >
+          {page && resultLine(page)}
+        </p>
+        {page && page.transactions.length > 0 && (
+          <TransactionList
+            // A new page or filter mounts a new list, so the selection clears.
+            key={transactionsHref(search.values, page.page)}
+            transactions={page.transactions}
+            values={search.values}
+            page={page.page}
+            total={page.total}
+            filter={bulkFilterOf(search.query)}
+            openId={opened?.transaction.id ?? null}
+            lists={{ groups, payeeNames: payees.map((payee) => payee.name), tags }}
+            isAccountShown={isAccountNameShown({
+              accountCount: accounts.length,
+              accountFilter: search.values.accountId,
+            })}
+          >
+            <Pagination values={search.values} page={page} />
+          </TransactionList>
+        )}
       </div>
       {opened && (
         <TransactionDrawerPanel
@@ -112,6 +110,12 @@ export default async function TransactionsPage({ searchParams }: TransactionsPag
       )}
     </section>
   );
+}
+
+/** "29 Transactions", or that none match (on this page). */
+function resultLine({ transactions, total }: TransactionPage): string {
+  if (transactions.length === 0) return 'No Transactions match.';
+  return `${total} Transaction${total === 1 ? '' : 's'}`;
 }
 
 interface PaginationProps {

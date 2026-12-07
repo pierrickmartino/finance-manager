@@ -50,12 +50,11 @@ test('searches imported Transactions and opens one with its bank fields and Hist
   await openMoreFilters(page);
   await search.getByLabel('Amount to').fill('lots');
   await search.getByRole('button', { name: 'Search' }).click();
-  await expect(
-    page.getByRole('alert').filter({ hasText: 'Maximum amount must be an amount' }),
-  ).toBeVisible();
+  // An amount it can't read is left out, and "More filters" opens with the field marked
+  await expect(rows).toHaveCount(14);
+  await expect(search.getByLabel('Amount to')).toHaveAttribute('aria-invalid', 'true');
 
   // Detail: bank fields read-only, the source Import, and the Transaction's History
-  await openMoreFilters(page);
   await search.getByLabel('Amount to').fill('');
   await search.getByLabel('Search').fill('telecom');
   await search.getByRole('button', { name: 'Search' }).click();
@@ -291,13 +290,49 @@ test('narrows the list with a date preset and widens it again by a filter chip',
   await expect(search.getByText('Filtered by')).toBeHidden();
 });
 
+test('an amount it cannot read keeps the list and is marked on its field; Escape returns to the toggle', async ({
+  page,
+}) => {
+  const accountName = await importUbsAccount(page, 'Bad amount');
+  const rows = await listAccount(page, accountName);
+  const accountId = new URL(page.url()).searchParams.get('accountId')!;
+
+  await page.goto(`/transactions?accountId=${accountId}&amountMin=abc`);
+  // The rest of the search still lists; the unreadable bound is left out
+  await expect(rows).toHaveCount(14);
+  await expect(page.getByRole('status').filter({ hasText: '14 Transactions' })).toBeVisible();
+
+  // "More filters" opens on its own, with the field marked and the message naming it
+  const search = page.getByRole('form', { name: 'Search Transactions' });
+  const field = search.getByLabel('Amount from');
+  await expect(field).toBeVisible();
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await expect(field).toHaveAccessibleDescription(
+    "Amount from: “abc” isn’t an amount. Type one like -1'234.50.",
+  );
+
+  // Escape closes the panel and leaves focus on its toggle
+  await field.focus();
+  await page.keyboard.press('Escape');
+  await expect(field).toBeHidden();
+  await expect(search.locator('summary')).toBeFocused();
+
+  // The export refuses rather than leave the bound out unseen
+  const response = await page.request.get(
+    `/api/transactions/export?accountId=${accountId}&amountMin=abc`,
+  );
+  expect(response.status()).toBe(400);
+});
+
 test.describe('on a phone', () => {
-  test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
+  // A touch screen (a coarse pointer); the viewport turns phone-sized once the file is in.
+  test.use({ hasTouch: true });
 
   test('rows give the name room, every checkbox takes a thumb, and More filters stays on screen', async ({
     page,
   }) => {
     const accountName = await importUbsAccount(page, 'Phone list');
+    await page.setViewportSize(PHONE);
     const rows = await listAccount(page, accountName);
 
     // The date leaves its column for the row's meta line

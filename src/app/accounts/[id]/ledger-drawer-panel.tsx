@@ -3,7 +3,10 @@ import { accountHref, ledgerDetailHref, type LedgerList } from '@/lib/accounts/l
 import type { Formatter } from '@/lib/format';
 import type { LedgerPlace } from '@/server/services/transactions';
 import { ListStepper } from '../../transactions/[id]/list-stepper';
-import { TransactionActions } from '../../transactions/[id]/transaction-sections';
+import {
+  DeleteTransaction,
+  TransactionActions,
+} from '../../transactions/[id]/transaction-sections';
 import type { TransactionView } from '../../transactions/[id]/transaction-view';
 import { TransactionDrawerContent } from '../../transactions/transaction-drawer-panel';
 
@@ -42,7 +45,8 @@ export function LedgerDrawerPanel({ view, fmt, ledger }: LedgerDrawerPanelProps)
       fullPageHref={ledgerDetailHref(transaction.id, ledger)}
       // A Transfer's other side opens in the drawer too, over the same Ledger.
       counterpartHref={ledgerHref}
-      actions={<TransactionActions transaction={transaction} list={{ kind: 'ledger', ledger }} />}
+      actions={<TransactionActions transaction={transaction} />}
+      deletion={<DeleteTransaction transaction={transaction} list={{ kind: 'ledger', ledger }} />}
     />
   );
 }

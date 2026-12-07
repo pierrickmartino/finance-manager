@@ -15,18 +15,22 @@ interface MenuProps {
    * left (the Transactions toolbar's "More filters").
    */
   shouldSpanContainerOnPhone?: boolean;
+  /** Whether it opens with the page, e.g. to show an error in a form inside it. */
+  isInitiallyOpen?: boolean;
   children: ReactNode;
 }
 
 /**
  * A disclosure that drops a panel under its toggle. It closes on a click outside it or on
- * Escape; it stays open after a form inside it is submitted, so its error shows there.
+ * Escape, which leaves focus on the toggle; it stays open after a form inside it is submitted,
+ * so its error shows there.
  */
 export function Menu({
   trigger,
   label,
   triggerClassName,
   shouldSpanContainerOnPhone = false,
+  isInitiallyOpen = false,
   children,
 }: MenuProps) {
   const ref = useRef<HTMLDetailsElement>(null);
@@ -37,7 +41,11 @@ export function Menu({
       if (!details?.open) return;
       const isEscape = event instanceof KeyboardEvent && event.key === 'Escape';
       const isOutside = event.type === 'pointerdown' && !details.contains(event.target as Node);
-      if (isEscape || isOutside) details.open = false;
+      if (!isEscape && !isOutside) return;
+      // Escape from inside the panel hands focus back to the toggle rather than to the page.
+      const hadFocus = details.contains(document.activeElement);
+      details.open = false;
+      if (isEscape && hadFocus) details.querySelector('summary')?.focus();
     }
     document.addEventListener('pointerdown', close);
     document.addEventListener('keydown', close);
@@ -50,7 +58,11 @@ export function Menu({
   return (
     // Spanning: the details steps out of positioning below `sm`, so the panel anchors to the
     // container and stretches across it; from `sm` it hangs from the toggle as every Menu does.
-    <details ref={ref} className={shouldSpanContainerOnPhone ? 'sm:relative' : 'relative'}>
+    <details
+      ref={ref}
+      open={isInitiallyOpen}
+      className={shouldSpanContainerOnPhone ? 'sm:relative' : 'relative'}
+    >
       <summary aria-label={label} className={`cursor-pointer list-none ${triggerClassName}`}>
         {trigger}
       </summary>

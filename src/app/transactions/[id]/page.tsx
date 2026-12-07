@@ -12,6 +12,7 @@ import { transactionBadges } from './transaction-badges';
 import { TransactionHeader } from './transaction-header';
 import {
   ClassificationPanel,
+  DeleteTransaction,
   HistoryPanel,
   TransactionActions,
   TransferPanel,
@@ -69,7 +70,7 @@ export default async function TransactionPage({ params, searchParams }: Transact
         transaction={transaction}
         badges={transactionBadges(transaction, view.classification)}
         fmt={fmt}
-        actions={<TransactionActions transaction={transaction} list={list.ref} />}
+        actions={<TransactionActions transaction={transaction} />}
         morphPart="detail"
       />
       <SplitSection
@@ -91,6 +92,7 @@ export default async function TransactionPage({ params, searchParams }: Transact
           <HistoryPanel view={view} fmt={fmt} isOpen />
         </div>
       </div>
+      <DeleteTransaction transaction={transaction} list={list.ref} />
     </section>
   );
 }

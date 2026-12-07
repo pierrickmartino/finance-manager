@@ -1,4 +1,4 @@
-import type { NumberFormat } from '@/lib/format';
+import { NUMBER_FORMATS, type NumberFormat } from '@/lib/format';
 import { parseAmount } from '@/lib/format/parse-amount';
 import type { TransactionPlace, TransactionQuery } from '@/server/services/transactions';
 import type { BulkFilter } from '@/server/services/transactions/bulk-edit';
@@ -22,10 +22,23 @@ export interface TransactionSearch {
   page: number;
   /** The Transaction open in the Transaction drawer (`?selected=`, ADR-0024); blank for none. */
   selected: string;
-  /** The service query, or null when a field can't be read (see `error`). */
-  query: TransactionQuery | null;
+  /** The service query, without any amount bound that can't be read (see `amountErrors`). */
+  query: TransactionQuery;
+  /** Each amount field that can't be read, with what to type instead. */
+  amountErrors: AmountErrors;
+  /** The amount errors in one line, each naming its field; null when every field reads. */
   error: string | null;
 }
+
+export type AmountField = 'amountMin' | 'amountMax';
+
+export type AmountErrors = Partial<Record<AmountField, string>>;
+
+/** The amount fields' labels in the "More filters" panel, which the errors name. */
+export const AMOUNT_FIELD_LABELS: Record<AmountField, string> = {
+  amountMin: 'Amount from',
+  amountMax: 'Amount to',
+};
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -35,8 +48,8 @@ function readPage(value: string | string[] | undefined): number {
 }
 
 /**
- * Reads the list's URL parameters. Amounts are typed in the user's number format and read
- * as minor units with two decimals (CHF and EUR); the service validates everything else.
+ * Reads the list's URL parameters. Amounts are typed in the user's number format (see
+ * `readAmounts`); the service validates everything else.
  */
 export function readTransactionSearch(
   params: Params,
@@ -51,13 +64,8 @@ export function readTransactionSearch(
   const page = readPage(params.page);
   const selected = typeof params.selected === 'string' ? params.selected.trim() : '';
 
-  const amountMin = values.amountMin ? parseAmount(values.amountMin, numberFormat) : undefined;
-  const amountMax = values.amountMax ? parseAmount(values.amountMax, numberFormat) : undefined;
-  const invalid = (amountMin === null && 'Minimum') || (amountMax === null && 'Maximum');
-  if (invalid) {
-    return { values, page, selected, query: null, error: `${invalid} amount must be an amount` };
-  }
-
+  const amounts = readAmounts(values, numberFormat);
+  const { amountMin, amountMax } = amounts.minor;
   const query: TransactionQuery = {
     from: values.from,
     to: values.to,
@@ -71,11 +79,42 @@ export function readTransactionSearch(
     unclassified: values.unclassified === 'true' ? true : undefined,
     transfer: values.transfer,
     fxRate: values.fxRate,
-    amountMin: amountMin ?? undefined,
-    amountMax: amountMax ?? undefined,
+    amountMin,
+    amountMax,
     page,
   };
-  return { values, page, selected, query, error: null };
+  return { values, page, selected, query, amountErrors: amounts.errors, error: amounts.error };
+}
+
+interface ReadAmounts {
+  minor: Partial<Record<AmountField, number>>;
+  errors: AmountErrors;
+  error: string | null;
+}
+
+/**
+ * Reads the amount bounds, typed in the user's number format, as minor units with two decimals
+ * (CHF and EUR). One that can't be read is left out, so the rest of the search still lists,
+ * and its error names what was typed and shows an amount in the format to type.
+ */
+function readAmounts(values: SearchValues, numberFormat: NumberFormat): ReadAmounts {
+  const minor: ReadAmounts['minor'] = {};
+  const errors: AmountErrors = {};
+  for (const field of Object.keys(AMOUNT_FIELD_LABELS) as AmountField[]) {
+    const text = values[field];
+    if (!text) continue;
+    const amount = parseAmount(text, numberFormat);
+    if (amount === null) {
+      const example = `-${NUMBER_FORMATS[numberFormat].example}`;
+      errors[field] = `“${text}” isn’t an amount. Type one like ${example}.`;
+    } else {
+      minor[field] = amount;
+    }
+  }
+  const lines = Object.entries(errors).map(
+    ([field, message]) => `${AMOUNT_FIELD_LABELS[field as AmountField]}: ${message}`,
+  );
+  return { minor, errors, error: lines.length > 0 ? lines.join(' ') : null };
 }
 
 /**

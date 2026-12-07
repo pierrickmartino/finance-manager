@@ -10,6 +10,7 @@ import { transactionBadges } from './[id]/transaction-badges';
 import { TransactionHeader } from './[id]/transaction-header';
 import {
   ClassificationPanel,
+  DeleteTransaction,
   HistoryPanel,
   TransactionActions,
   TransferPanel,
@@ -62,8 +63,9 @@ export function TransactionDrawerPanel({
       fullPageHref={transactionDetailHref(transaction.id, values)}
       // A Transfer's other side opens in the drawer too, over the same list.
       counterpartHref={(id) => transactionsHref(values, 1, id)}
-      actions={
-        <TransactionActions transaction={transaction} list={{ kind: 'transactions', values }} />
+      actions={<TransactionActions transaction={transaction} />}
+      deletion={
+        <DeleteTransaction transaction={transaction} list={{ kind: 'transactions', values }} />
       }
     />
   );
@@ -80,8 +82,10 @@ interface TransactionDrawerContentProps {
   fullPageHref: string;
   /** Where a Transfer's other side opens. */
   counterpartHref: (id: string) => string;
-  /** The header's actions: edit details, delete. */
+  /** The header's actions: edit details. */
   actions: ReactNode;
+  /** Delete Transaction, at the drawer's foot. */
+  deletion: ReactNode;
 }
 
 /**
@@ -98,6 +102,7 @@ export function TransactionDrawerContent({
   fullPageHref,
   counterpartHref,
   actions,
+  deletion,
 }: TransactionDrawerContentProps): ReactElement {
   const { transaction } = view;
   return (
@@ -148,6 +153,7 @@ export function TransactionDrawerContent({
             <BankDetails transaction={transaction} fmt={fmt} className={DETAIL_PANEL_CLASS} />
             <HistoryPanel view={view} fmt={fmt} isOpen={false} />
           </div>
+          {deletion}
         </div>
       </TransactionDrawer>
     </UnsavedChangesGuard>

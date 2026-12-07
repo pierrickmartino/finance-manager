@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { Formatter } from '@/lib/format';
 import { ActionForm } from '@/components/action-form';
 import { GuardedLink } from '@/components/unsaved-changes';
@@ -83,14 +84,25 @@ export function LinkTransferForm({
   fmt,
   label,
 }: LinkTransferFormProps) {
+  const orderId = useId();
   return (
     <ActionForm action={linkTransferAction.bind(null, transactionId, side)} label={label}>
       <label className="flex flex-col gap-1 text-sm">
         Other side
+        {/*
+         * Nothing is chosen until the user picks: the first option is only the closest amount,
+         * often an unrelated Transaction, and linking would take it with one click.
+         */}
         <select
           name="otherSide"
+          required
+          defaultValue=""
+          aria-describedby={orderId}
           className="w-full min-w-0 rounded-md border border-rule-strong px-2 py-1.5"
         >
+          <option value="" disabled>
+            Choose the other side…
+          </option>
           {options.map((option) => (
             <option key={sideOptionValue(option)} value={sideOptionValue(option)}>
               {describeSide(option, fmt)}
@@ -98,6 +110,9 @@ export function LinkTransferForm({
           ))}
         </select>
       </label>
+      <p id={orderId} className="text-xs text-muted">
+        On other Accounts within a month, closest amount first.
+      </p>
       <button type="submit" className={BUTTON_CLASS}>
         Link as Transfer
       </button>

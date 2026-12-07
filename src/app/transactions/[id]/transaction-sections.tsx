@@ -114,12 +114,32 @@ export function HistoryPanel({ view, fmt, isOpen }: HistoryPanelProps) {
 
 interface TransactionActionsProps {
   transaction: TransactionDetail;
+}
+
+/** The header's action: edit the details of a Manual transaction; nothing for an imported one. */
+export function TransactionActions({ transaction }: TransactionActionsProps) {
+  if (!transaction.isManual) return null;
+  return (
+    <Link
+      href={`/accounts/${transaction.accountId}/manual/${transaction.id}`}
+      className={BUTTON_CLASS}
+    >
+      Edit details
+    </Link>
+  );
+}
+
+interface DeleteTransactionProps {
+  transaction: TransactionDetail;
   /** The list it was opened from, which deleting it returns to. */
   list: DetailListRef;
 }
 
-/** Edit the details of a Manual transaction; delete any Transaction. */
-export function TransactionActions({ transaction, list }: TransactionActionsProps) {
+/**
+ * Delete Transaction, after a confirmation, at the foot of the detail: out of the way of the
+ * classifying a Transaction is opened for, and last in the tab order rather than beside it.
+ */
+export function DeleteTransaction({ transaction, list }: DeleteTransactionProps) {
   const deleteAction = deleteTransactionFromDetailAction.bind(
     null,
     transaction.id,
@@ -127,15 +147,7 @@ export function TransactionActions({ transaction, list }: TransactionActionsProp
     list,
   );
   return (
-    <>
-      {transaction.isManual && (
-        <Link
-          href={`/accounts/${transaction.accountId}/manual/${transaction.id}`}
-          className={BUTTON_CLASS}
-        >
-          Edit details
-        </Link>
-      )}
+    <footer className="border-t border-rule pt-4">
       <ActionForm
         action={deleteAction}
         label="Delete Transaction"
@@ -149,7 +161,7 @@ export function TransactionActions({ transaction, list }: TransactionActionsProp
           Delete Transaction
         </button>
       </ActionForm>
-    </>
+    </footer>
   );
 }
 
