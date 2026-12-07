@@ -14,7 +14,19 @@ import {
   type AccountKind,
   type ImportFormat,
 } from '@/server/services/accounts';
-import { ValidationError } from '@/server/services/errors';
+import { accountInput } from '@/server/services/accounts/input';
+import { parseInput, ValidationError, type FieldErrors } from '@/server/services/errors';
+
+/** What else the form gets wrong, by field, while its opening balance is no amount. */
+function otherFieldErrors(input: AccountInput): FieldErrors {
+  try {
+    parseInput(accountInput, input);
+    return {};
+  } catch (error: unknown) {
+    if (error instanceof ValidationError) return error.fieldErrors ?? {};
+    throw error;
+  }
+}
 
 /** Reads the Account form. The opening balance is typed in the user's number format. */
 async function accountFormInput(formData: FormData): Promise<AccountInput> {
@@ -23,10 +35,7 @@ async function accountFormInput(formData: FormData): Promise<AccountInput> {
   const { numberFormat } = await getRequestDisplaySettings();
   const openingBalanceMinor =
     balanceText === '' ? 0 : parseAmount(balanceText, numberFormat, currency);
-  if (openingBalanceMinor === null) {
-    throw new ValidationError(`Opening balance "${balanceText}" is not an amount`);
-  }
-  return {
+  const input = {
     bankId: formText(formData, 'bankId'),
     name: formText(formData, 'name'),
     currency,
@@ -34,9 +43,15 @@ async function accountFormInput(formData: FormData): Promise<AccountInput> {
     // Validated by the service; the casts only satisfy the compile-time input type.
     kind: formText(formData, 'kind') as AccountKind,
     importFormat: formText(formData, 'importFormat') as ImportFormat | '',
-    openingBalanceMinor,
     openingDate: formText(formData, 'openingDate'),
   };
+  if (openingBalanceMinor === null) {
+    // Say what else is wrong at the same time, so the form shows every error in one go.
+    const message = `Opening balance "${balanceText}" is not an amount`;
+    const otherErrors = otherFieldErrors({ ...input, openingBalanceMinor: 0 });
+    throw new ValidationError(message, { ...otherErrors, openingBalanceMinor: message });
+  }
+  return { ...input, openingBalanceMinor };
 }
 
 export async function createAccountAction(

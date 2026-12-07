@@ -4,11 +4,16 @@ import {
   CARD_CLASS,
   HEADLINE_AMOUNT_CLASS,
   PRIMARY_BUTTON_CLASS,
+  SECONDARY_BUTTON_CLASS,
   SECTION_TITLE_CLASS,
 } from '@/components/surface';
+import { accountHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
 import { ACCOUNT_KIND_LABELS, IMPORT_FORMAT_LABELS } from '@/server/services/accounts';
 import type { AccountBalance } from '@/server/services/accounts/balances';
+import type { SnapshotCheck } from '@/server/services/balance-snapshots';
+import { AccountMismatchNotice } from './snapshot-mismatches';
+import { isOpenOn } from './view';
 
 const HEADING_ID = 'account-detail-heading';
 
@@ -22,6 +27,10 @@ export interface EarlierBalance {
 interface AccountDetailProps {
   balance: AccountBalance;
   earlier: EarlierBalance[];
+  /** The Account's Balance snapshot mismatches. */
+  mismatches: SnapshotCheck[];
+  /** Today in Switzerland: the balance's date is named when it is another day. */
+  today: string;
   fmt: Formatter;
 }
 
@@ -29,8 +38,9 @@ interface AccountDetailProps {
  * The detail pane: the selected Account's balance on the shown date (in its Currency and in
  * CHF), its facts and its balance on a few earlier dates.
  */
-export function AccountDetail({ balance, earlier, fmt }: AccountDetailProps) {
+export function AccountDetail({ balance, earlier, mismatches, today, fmt }: AccountDetailProps) {
   const { account } = balance;
+  const isOpen = isOpenOn(balance);
   const money = (minor: number) => fmt.amount(minor, { currency: account.currency });
   const facts: [string, string][] = [
     ['Bank', account.bankName],
@@ -51,18 +61,55 @@ export function AccountDetail({ balance, earlier, fmt }: AccountDetailProps) {
           <h2 id={HEADING_ID} className={SECTION_TITLE_CLASS}>
             {account.name}
           </h2>
-          <p className={HEADLINE_AMOUNT_CLASS}>{money(balance.balanceMinor)}</p>
-          <ChfValue balance={balance} fmt={fmt} />
+          {isOpen ? (
+            <>
+              <p className={HEADLINE_AMOUNT_CLASS}>{money(balance.balanceMinor)}</p>
+              {balance.date !== today && (
+                <p className="text-sm text-muted">Balance on {fmt.date(balance.date)}</p>
+              )}
+              <ChfValue balance={balance} fmt={fmt} />
+            </>
+          ) : (
+            <>
+              <p className={`${HEADLINE_AMOUNT_CLASS} text-muted`}>Not open yet</p>
+              {balance.date !== today && (
+                <p className="text-sm text-muted">On {fmt.date(balance.date)}</p>
+              )}
+              {account.openingDate && (
+                <p className="text-sm text-muted tabular-nums">
+                  Opens on {fmt.date(account.openingDate)} with {money(account.openingBalanceMinor)}
+                </p>
+              )}
+            </>
+          )}
           {balance.snapshotDate && (
             <p className="text-sm text-muted">
               Balance snapshot of {fmt.date(balance.snapshotDate)}
             </p>
           )}
         </div>
-        <Link href={`/accounts/${account.id}`} className={PRIMARY_BUTTON_CLASS}>
-          Open Account →
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* The recurring job here: an importing Account's file import, first on its Manage tab. */}
+          {account.importFormat && !account.archivedAt && (
+            <Link
+              href={`${accountHref(account.id, { tab: 'manage' })}#import-file`}
+              className={`touch-target ${SECONDARY_BUTTON_CLASS}`}
+            >
+              Import a file
+            </Link>
+          )}
+          <Link href={accountHref(account.id)} className={`touch-target ${PRIMARY_BUTTON_CLASS}`}>
+            Open Account →
+          </Link>
+        </div>
       </div>
+
+      <AccountMismatchNotice
+        mismatches={mismatches}
+        currency={account.currency}
+        today={today}
+        fmt={fmt}
+      />
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
         {facts.map(([label, value]) => (
@@ -84,27 +131,41 @@ export function AccountDetail({ balance, earlier, fmt }: AccountDetailProps) {
           </tr>
         </thead>
         <tbody className="divide-y divide-rule">
-          {earlier.map(({ label, date, balance: then }) => (
-            <tr key={label}>
-              <td className="py-1.5">
-                {label} <span className="text-muted">({fmt.date(date)})</span>
-              </td>
-              <td className="py-1.5 text-right tabular-nums">
-                {then ? money(then.balanceMinor) : '—'}
-              </td>
-              <td className="py-1.5 text-right tabular-nums">
-                {then ? (
-                  <Change minor={balance.balanceMinor - then.balanceMinor} money={money} />
-                ) : (
-                  '—'
-                )}
-              </td>
-            </tr>
-          ))}
+          {earlier.map(({ label, date, balance: then }) => {
+            const wasOpen = then !== undefined && isOpenOn(then);
+            return (
+              <tr key={label}>
+                <td className="py-1.5">
+                  {label} <span className="text-muted">({fmt.date(date)})</span>
+                </td>
+                <td className="py-1.5 text-right tabular-nums">
+                  {wasOpen ? (
+                    money(then.balanceMinor)
+                  ) : then ? (
+                    <span className="whitespace-nowrap text-muted">Not open yet</span>
+                  ) : (
+                    <Dash />
+                  )}
+                </td>
+                <td className="py-1.5 text-right tabular-nums">
+                  {wasOpen && isOpen ? (
+                    <Change minor={balance.balanceMinor - then.balanceMinor} money={money} />
+                  ) : (
+                    <Dash />
+                  )}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </section>
   );
+}
+
+/** A missing value: a muted dash, as everywhere in the app. */
+function Dash() {
+  return <span className="text-muted">—</span>;
 }
 
 function ChfValue({ balance, fmt }: { balance: AccountBalance; fmt: Formatter }) {

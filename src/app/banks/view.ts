@@ -1,18 +1,11 @@
 /** Pure helpers for the Banks page: its links, the per-Bank summaries and the selection. */
 
-import { totalChfMinor } from '../accounts/view';
+import { totalChfMinor, type BalanceRow } from '../accounts/view';
 
 /** The fields of an Account balance these helpers read (an `AccountBalance` fits). */
-export interface BankBalanceRow {
-  account: {
-    id: string;
-    bankId: string;
-    bankName: string;
-    currency: string;
-    archivedAt: Date | null;
-  };
+export interface BankBalanceRow extends BalanceRow {
+  account: BalanceRow['account'] & { bankId: string; currency: string };
   balanceMinor: number;
-  chf: { amountMinor: number } | null;
 }
 
 export interface BankSummary<T extends BankBalanceRow = BankBalanceRow> {
@@ -52,7 +45,8 @@ export function summarizeBanks<T extends BankBalanceRow>(
   return banks.map((bank) => {
     const accounts = rows.filter((row) => row.account.bankId === bank.id);
     const active = accounts.filter((row) => !row.account.archivedAt);
-    const { amountMinor, missingRates } = totalChfMinor(accounts);
+    // The Banks page totals active Accounts only, an archived one even while it holds money.
+    const { amountMinor, missingRates } = totalChfMinor(active);
     return {
       bank: { id: bank.id, name: bank.name, website: bank.website ?? null },
       accounts,

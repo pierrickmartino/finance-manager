@@ -45,7 +45,7 @@ test('shows Account balances in CHF at the rate of the chosen date, and warns of
   });
 
   await page.goto('/accounts');
-  await expect(page.getByRole('alert').filter({ hasText: 'FX rates are stale' })).toContainText(
+  await expect(page.getByRole('status').filter({ hasText: 'FX rates are stale' })).toContainText(
     'The newest FX rate is from 2025-03-10',
   );
 
@@ -60,9 +60,31 @@ test('shows Account balances in CHF at the rate of the chosen date, and warns of
   await expect(euros).toContainText('at 0.9324 (07.03.2025)');
   await expect(accountListEntry(page, `Francs ${suffix}`)).toContainText('CHF 500.00');
 
-  // Before the opening date and before any rate.
+  // Open, but before any EUR rate: the Bank's total sums its francs and names what it leaves out.
+  await page.getByLabel('Balances on').fill('2024-06-30');
+  await page.getByRole('button', { name: 'Show' }).click();
+  await expect(euros).toContainText("EUR 1'000.00");
+  await expect(euros).toContainText('No FX rate');
+  const bankGroup = page
+    .getByRole('navigation', { name: 'Account list' })
+    .getByRole('region', { name: `Crédit Agricole ${suffix}` });
+  await expect(bankGroup.getByRole('heading')).toContainText('CHF 500.00');
+  await expect(bankGroup).toContainText('1 without an FX rate, left out');
+
+  // Before the opening date: not open yet, neither an amount nor a change.
   await page.getByLabel('Balances on').fill('2020-12-31');
   await page.getByRole('button', { name: 'Show' }).click();
-  await expect(euros).toContainText('EUR 0.00');
-  await expect(euros).toContainText('No FX rate');
+  await expect(euros).toContainText('Not open yet');
+  await expect(euros).toContainText("Opens on 01.01.2021 with EUR 1'000.00");
+  await expect(euros).not.toContainText('EUR 0.00');
+  await expect(accountListEntry(page, `Euros ${suffix}`)).toContainText('Not open yet');
+  await expect(bankGroup.getByRole('heading')).toContainText('No CHF total');
+});
+
+test('shows today’s balances for a date still to come, and says so', async ({ page }) => {
+  await page.goto('/accounts?date=2999-01-01');
+  await expect(
+    page.getByText("01.01.2999 is still to come, so these are today's balances."),
+  ).toBeVisible();
+  await expect(page.getByLabel('Balances on')).not.toHaveValue('2999-01-01');
 });

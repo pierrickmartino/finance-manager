@@ -96,7 +96,16 @@ describe('Accounts', () => {
 
   it.each([
     ['an unknown Currency', { currency: 'XYZ' }, 'Unknown Currency'],
-    ['an IBAN with a wrong check digit', { iban: 'CH6900235235123456011' }, 'IBAN is not valid'],
+    [
+      'an IBAN with a wrong check digit',
+      { iban: 'CH6900235235123456011' },
+      "This IBAN's check digits don't match: look for a mistyped character",
+    ],
+    [
+      'an IBAN of the wrong shape',
+      { iban: '123' },
+      'An IBAN is two letters, two check digits, then 11 to 30 letters or digits',
+    ],
     ['an unknown kind', { kind: 'brokerage' }, 'Unknown Account kind'],
     ['an unknown Import format', { importFormat: 'qif' }, 'Unknown Import format'],
     ['a fractional amount', { openingBalanceMinor: 12.5 }, 'whole number of minor units'],

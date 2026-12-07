@@ -8,7 +8,17 @@ function row(
   { balanceMinor = 100, chf = 100 as number | null } = {},
 ): BankBalanceRow {
   return {
-    account: { id, bankId, bankName: bankId, currency: 'CHF', archivedAt: null, ...extra },
+    account: {
+      id,
+      bankId,
+      bankName: bankId,
+      currency: 'CHF',
+      archivedAt: null,
+      openingDate: null,
+      ...extra,
+    },
+    date: '2026-06-30',
+    snapshotDate: null,
     balanceMinor,
     chf: chf === null ? null : { amountMinor: chf },
   };

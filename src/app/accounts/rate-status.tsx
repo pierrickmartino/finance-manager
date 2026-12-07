@@ -13,7 +13,8 @@ export function RateStatusNotice({ status, fmt }: { status: RateStatus; fmt: For
         {status.latestRateDate && ` · newest ECB rate ${fmt.date(status.latestRateDate)}`}
       </p>
       {status.isStale && (
-        <p role="alert" className={WARNING_NOTICE_CLASS}>
+        // A standing state, not an event: announced when it changes, not on every load.
+        <p role="status" className={WARNING_NOTICE_CLASS}>
           FX rates are stale: {status.staleReason}. CHF values may be out of date.
         </p>
       )}

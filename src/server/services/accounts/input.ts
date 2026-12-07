@@ -39,6 +39,9 @@ export const IMPORT_FORMAT_LABELS: Record<ImportFormat, string> = {
 
 const MAX_NAME_LENGTH = 100;
 const IBAN_PATTERN = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/;
+const IBAN_SHAPE_ERROR =
+  'An IBAN is two letters, two check digits, then 11 to 30 letters or digits';
+const IBAN_CHECKSUM_ERROR = "This IBAN's check digits don't match: look for a mistyped character";
 const IBAN_CHECKSUM_MODULUS = 97n;
 const CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
 
@@ -76,7 +79,13 @@ export const accountInput = z.object({
     .trim()
     .toUpperCase()
     .refine((code) => CURRENCIES.has(code), 'Unknown Currency'),
-  iban: blankToNull(z.string().transform(normalizeIban).refine(isValidIban, 'IBAN is not valid')),
+  iban: blankToNull(
+    z
+      .string()
+      .transform(normalizeIban)
+      .refine((iban) => IBAN_PATTERN.test(iban), { error: IBAN_SHAPE_ERROR, abort: true })
+      .refine(isValidIban, IBAN_CHECKSUM_ERROR),
+  ),
   kind: z.enum(ACCOUNT_KINDS, { error: 'Unknown Account kind' }),
   importFormat: blankToNull(z.enum(IMPORT_FORMATS, { error: 'Unknown Import format' })),
   openingBalanceMinor: z.int({

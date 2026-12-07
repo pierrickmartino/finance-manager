@@ -4,9 +4,14 @@ import {
   accountsHref,
   balanceDates,
   filterByKind,
+  filtersHref,
   groupByBank,
+  invalidDateMessage,
+  isFutureDate,
+  isOpenOn,
   selectAccount,
   totalChfMinor,
+  totalLabel,
   type BalanceRow,
 } from './view';
 
@@ -14,9 +19,14 @@ function row(
   id: string,
   extra: Partial<BalanceRow['account']> = {},
   chf: number | null = 100,
+  on: Partial<Pick<BalanceRow, 'date' | 'snapshotDate' | 'balanceMinor'>> = {},
 ): BalanceRow {
   return {
-    account: { id, bankName: 'UBS', archivedAt: null, ...extra },
+    account: { id, bankName: 'UBS', archivedAt: null, openingDate: '2026-01-01', ...extra },
+    date: '2026-06-30',
+    snapshotDate: null,
+    balanceMinor: chf ?? 100,
+    ...on,
     chf: chf === null ? null : { amountMinor: chf },
   };
 }
@@ -107,14 +117,93 @@ describe('groupByBank', () => {
 });
 
 describe('totalChfMinor', () => {
-  test('sums active Accounts and counts those without an FX rate', () => {
+  test('sums the Accounts and counts those without an FX rate, as Net worth does', () => {
     const rows = [
       row('a1', {}, 1_000),
       row('a2', {}, -400),
       row('a3', {}, null),
-      row('a4', { archivedAt: new Date('2026-01-01') }, 5_000),
+      row('a4', { archivedAt: new Date('2026-01-01') }, 0),
     ];
-    expect(totalChfMinor(rows)).toEqual({ amountMinor: 600, missingRates: 1 });
+    expect(totalChfMinor(rows)).toEqual({ amountMinor: 600, missingRates: 1, counted: 2 });
+  });
+
+  test('counts an archived Account while it still holds money', () => {
+    const archived = { archivedAt: new Date('2026-01-01') };
+    expect(totalChfMinor([row('a1', archived, 5_000)])).toEqual({
+      amountMinor: 5_000,
+      missingRates: 0,
+      counted: 1,
+    });
+    expect(totalChfMinor([row('a1', archived, null, { balanceMinor: 0 })])).toEqual({
+      amountMinor: 0,
+      missingRates: 0,
+      counted: 0,
+    });
+  });
+
+  test('needs no FX rate for a zero balance', () => {
+    expect(totalChfMinor([row('a1', {}, null, { balanceMinor: 0 })])).toEqual({
+      amountMinor: 0,
+      missingRates: 0,
+      counted: 1,
+    });
+  });
+
+  test('leaves out Accounts not open yet on the date, without counting them as missing a rate', () => {
+    const rows = [
+      row('a1', {}, 1_000),
+      row('a2', { openingDate: '2027-01-01' }, 0),
+      row('a3', { openingDate: '2027-01-01' }, null),
+    ];
+    expect(totalChfMinor(rows)).toEqual({ amountMinor: 1_000, missingRates: 0, counted: 1 });
+  });
+
+  test('counts nothing when no Account could be summed', () => {
+    expect(totalChfMinor([row('a1', {}, null)])).toEqual({
+      amountMinor: 0,
+      missingRates: 1,
+      counted: 0,
+    });
+    expect(totalChfMinor([row('a1', { openingDate: '2027-01-01' }, 0)])).toEqual({
+      amountMinor: 0,
+      missingRates: 0,
+      counted: 0,
+    });
+  });
+});
+
+describe('isOpenOn', () => {
+  test('is open from its opening date on, that day included', () => {
+    expect(isOpenOn(row('a1', { openingDate: '2026-06-30' }))).toBe(true);
+    expect(isOpenOn(row('a1', { openingDate: '2026-01-01' }))).toBe(true);
+  });
+
+  test('is not open yet before its opening date', () => {
+    expect(isOpenOn(row('a1', { openingDate: '2026-07-01' }))).toBe(false);
+  });
+
+  test('is open on any date when it has no opening date', () => {
+    expect(isOpenOn(row('a1', { openingDate: null }))).toBe(true);
+  });
+
+  test('is open when a Balance snapshot gives its balance, even before the opening date', () => {
+    expect(
+      isOpenOn(row('a1', { openingDate: '2027-01-01' }, 100, { snapshotDate: '2026-05-31' })),
+    ).toBe(true);
+  });
+});
+
+describe('isFutureDate', () => {
+  test('is true only for a valid date after today', () => {
+    expect(isFutureDate('2026-12-08', '2026-12-07')).toBe(true);
+    expect(isFutureDate('2026-12-07', '2026-12-07')).toBe(false);
+    expect(isFutureDate('2025-06-30', '2026-12-07')).toBe(false);
+  });
+
+  test('is false for no date or one that is not a date', () => {
+    expect(isFutureDate('', '2026-12-07')).toBe(false);
+    expect(isFutureDate('garbage', '2026-12-07')).toBe(false);
+    expect(isFutureDate('2026-13-45', '2026-12-07')).toBe(false);
   });
 });
 
@@ -125,5 +214,55 @@ describe('balanceDates', () => {
       { label: '90 days earlier', date: '2025-12-15' },
       { label: '30 days earlier', date: '2026-02-13' },
     ]);
+  });
+});
+
+describe('totalLabel', () => {
+  test('is Net worth for every kind', () => {
+    expect(totalLabel(null)).toBe('Net worth');
+  });
+
+  test('names the kind the list is narrowed to, in sentence case', () => {
+    expect(totalLabel('savings')).toBe('Total of savings Accounts');
+    expect(totalLabel('credit_card')).toBe('Total of credit card Accounts');
+    expect(totalLabel('3a')).toBe('Total of 3a Accounts');
+  });
+});
+
+describe('invalidDateMessage', () => {
+  test("quotes what was asked for and says today's balances are shown", () => {
+    expect(invalidDateMessage('garbage')).toBe(
+      "“garbage” isn't a date, so these are today's balances.",
+    );
+  });
+
+  test('shortens a long value', () => {
+    expect(invalidDateMessage('x'.repeat(50))).toBe(
+      `“${'x'.repeat(20)}…” isn't a date, so these are today's balances.`,
+    );
+  });
+});
+
+describe('filtersHref', () => {
+  const today = '2026-12-07';
+
+  test('keeps the selected Account, a chosen date and the kind', () => {
+    expect(filtersHref({ account: 'a1', date: '2025-06-30', kind: 'loan' }, today)).toBe(
+      '/accounts?account=a1&date=2025-06-30&kind=loan',
+    );
+  });
+
+  test('keeps the New Account form', () => {
+    expect(filtersHref({ account: 'new', date: '', kind: 'current' }, today)).toBe(
+      '/accounts?account=new&kind=current',
+    );
+  });
+
+  test('leaves today, and every kind, out of the URL', () => {
+    expect(filtersHref({ account: undefined, date: today, kind: '' }, today)).toBe('/accounts');
+  });
+
+  test('drops a kind it does not know', () => {
+    expect(filtersHref({ account: undefined, date: '', kind: 'shares' }, today)).toBe('/accounts');
   });
 });

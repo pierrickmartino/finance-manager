@@ -1,17 +1,31 @@
 /** Pure helpers for the Accounts page: its links, the selected Account, grouping and totals. */
 
-import { isAccountKind, matchesKinds, type AccountKind } from '@/server/services/accounts/input';
+import {
+  ACCOUNT_KIND_LABELS,
+  isAccountKind,
+  matchesKinds,
+  type AccountKind,
+} from '@/server/services/accounts/input';
 
 /** The fields of an Account balance these helpers read (an `AccountBalance` fits). */
 export interface BalanceRow {
-  account: { id: string; bankName: string; archivedAt: Date | null };
+  account: { id: string; bankName: string; archivedAt: Date | null; openingDate: string | null };
+  /** The day whose end the balance is for. */
+  date: string;
+  /** Set when a Balance snapshot gives the balance: that snapshot's date. */
+  snapshotDate: string | null;
+  /** Minor units of the Account's own Currency. */
+  balanceMinor: number;
   chf: { amountMinor: number } | null;
 }
 
 /** `?account=new` shows the New Account form in the detail pane. */
 export const NEW_ACCOUNT = 'new';
 
-export { accountsHref } from '@/lib/accounts/links';
+import { LIST_ITEM_CLASS } from '@/components/surface';
+import { accountsHref } from '@/lib/accounts/links';
+
+export { accountsHref };
 
 /** The `?kind=` the list is narrowed to, or null for every kind (also for one it doesn't know). */
 export function accountKindOf(param: string | undefined): AccountKind | null {
@@ -53,18 +67,60 @@ export function groupByBank<T extends BalanceRow>(
 }
 
 /**
- * The CHF total of the active Accounts. Accounts without an FX rate cannot be summed: they
- * are left out and counted, so the page can say so.
+ * Whether the Account existed on the row's date: from its opening date on (that day included),
+ * or earlier when a Balance snapshot already gives its balance. Before then its balance is not
+ * zero but nothing at all: it is shown as not open, never as an amount or a change.
+ */
+export function isOpenOn(row: Pick<BalanceRow, 'account' | 'date' | 'snapshotDate'>): boolean {
+  const { openingDate } = row.account;
+  return row.snapshotDate !== null || !openingDate || openingDate <= row.date;
+}
+
+/**
+ * The CHF total of the Accounts open on the date, as Net worth sums them (GLOSSARY): an archived
+ * Account counts while it still holds money, and a zero balance needs no FX rate. Accounts without
+ * one cannot be summed: they are left out and counted, so the page can say so. `counted` is how
+ * many Accounts the total sums; with none, there is no total to show (never a CHF 0.00 that means
+ * nothing).
  */
 export function totalChfMinor(rows: readonly BalanceRow[]): {
   amountMinor: number;
   missingRates: number;
+  counted: number;
 } {
-  const active = rows.filter((row) => !row.account.archivedAt);
+  const summable = rows.filter(
+    (row) => isOpenOn(row) && (!row.account.archivedAt || row.balanceMinor !== 0),
+  );
+  const values = summable.map((row) => row.chf?.amountMinor ?? (row.balanceMinor === 0 ? 0 : null));
+  const rated = values.filter((value) => value !== null);
   return {
-    amountMinor: active.reduce((sum, row) => sum + (row.chf?.amountMinor ?? 0), 0),
-    missingRates: active.filter((row) => !row.chf).length,
+    amountMinor: rated.reduce((sum, value) => sum + value, 0),
+    missingRates: values.length - rated.length,
+    counted: rated.length,
   };
+}
+
+/** What the page total is: Net worth over every kind, else the total of the kind shown. */
+export function totalLabel(kind: AccountKind | null): string {
+  return kind ? `Total of ${ACCOUNT_KIND_LABELS[kind].toLowerCase()} Accounts` : 'Net worth';
+}
+
+const MAX_QUOTED_LENGTH = 20;
+
+/** The message for a `?date=` that is no date: it quotes it (shortened) and says what is shown. */
+export function invalidDateMessage(value: string): string {
+  const quoted = value.length > MAX_QUOTED_LENGTH ? `${value.slice(0, MAX_QUOTED_LENGTH)}…` : value;
+  return `“${quoted}” isn't a date, so these are today's balances.`;
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Whether `date` is a real calendar date (YYYY-MM-DD) after `today`. */
+export function isFutureDate(date: string, today: string): boolean {
+  if (!ISO_DATE.test(date)) return false;
+  const parsed = new Date(`${date}T00:00:00Z`);
+  const isRealDate = !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(date);
+  return isRealDate && date > today;
 }
 
 const MS_PER_DAY = 86_400_000;
@@ -81,3 +137,36 @@ export function balanceDates(date: string): { label: string; date: string }[] {
     { label: '30 days earlier', date: daysBefore(date, 30) },
   ];
 }
+
+/**
+ * Where the date and kind filters lead: the selected Account (or the New Account form) kept, the
+ * date left out when it is today (or none), the kind left out when it is every kind.
+ */
+export function filtersHref(
+  values: { account: string | undefined; date: string; kind: string },
+  today: string,
+): string {
+  return accountsHref({
+    account: values.account,
+    date: values.date && values.date !== today ? values.date : undefined,
+    kind: accountKindOf(values.kind) ?? undefined,
+  });
+}
+
+/**
+ * An Account row's look in the list: a master list's row (`LIST_ITEM_CLASS`), an archived one in
+ * `muted` until selected. Rows stack, so on a touch screen each grows its own padding to 44px
+ * (ADR-0034) rather than an overlapping hit area. It is a `group`, so the quiet text inside it
+ * (`ROW_QUIET_CLASS`) follows its selection, which the list may show before the page arrives.
+ */
+export function rowClass(isSelected: boolean, isArchived: boolean): string {
+  const state = isSelected
+    ? LIST_ITEM_CLASS.selected
+    : `${LIST_ITEM_CLASS.idle} ${isArchived ? 'text-muted' : ''}`;
+  return `group items-center justify-between gap-3 rounded-md px-2 py-2 text-sm pointer-coarse:py-3 ${state}`;
+}
+
+/** Quiet text in an Account row: `muted`, or 70% of the row's text while the row is selected. */
+// Written out in full: Tailwind only generates the classes it finds as literal strings.
+export const ROW_QUIET_CLASS =
+  'text-muted group-aria-[current=true]:text-current group-aria-[current=true]:opacity-70';
