@@ -3,6 +3,7 @@ import type { ServiceContext } from '../../context';
 import { loadAnalytics, type AnalyticsView } from '..';
 import { keyFiguresSection } from './key-figures';
 import { profitAndLossSection } from './profit-and-loss';
+import { profitPerIntervalSection } from './profit-per-interval';
 import { spendingInsightsSection } from './spending-insights';
 
 /**
@@ -34,6 +35,7 @@ const SECTIONS: readonly CritiqueSection[] = [
   keyFiguresSection,
   profitAndLossSection,
   spendingInsightsSection,
+  profitPerIntervalSection,
 ];
 
 /**
