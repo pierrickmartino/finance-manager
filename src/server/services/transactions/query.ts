@@ -41,6 +41,16 @@ export type TransferFilter = (typeof TRANSFER_FILTERS)[number];
 
 export const FX_RATE_FILTERS = ['missing'] as const;
 
+/** Money in (a positive amount) or money out (a negative one). */
+export const DIRECTIONS = ['in', 'out'] as const;
+export type Direction = (typeof DIRECTIONS)[number];
+
+/** An amount's size, in minor units: the amount without its sign. */
+const size = z
+  .number()
+  .int({ error: 'Amounts must be amounts' })
+  .min(0, 'Amounts must be 0 or more');
+
 /** A filter field that is absent when blank (empty or only spaces). */
 function optional<S extends z.ZodType>(schema: S) {
   return z.preprocess(
@@ -64,6 +74,11 @@ const transactionFilterFields = {
   /** Signed amount range in minor units, both ends inclusive (expenses are negative). */
   amountMin: optional(z.number().int({ error: 'Minimum amount must be an amount' })),
   amountMax: optional(z.number().int({ error: 'Maximum amount must be an amount' })),
+  /** Only money in, or only money out; a zero amount is neither. */
+  direction: optional(z.enum(DIRECTIONS, { error: 'Direction must be in or out' })),
+  /** Size range in minor units (the amount without its sign), both ends inclusive. */
+  sizeMin: optional(size),
+  sizeMax: optional(size),
   /**
    * Substring of the raw description, counterparty name or payment reference, ignoring case,
    * accents and repeated spaces.
@@ -125,6 +140,13 @@ export const transactionQueryInput = z
         code: 'custom',
         message: 'Minimum amount must not be above maximum amount',
       });
+    }
+    if (
+      input.sizeMin !== undefined &&
+      input.sizeMax !== undefined &&
+      input.sizeMin > input.sizeMax
+    ) {
+      issues.addIssue({ code: 'custom', message: 'The first amount must not be above the second' });
     }
   });
 
@@ -237,6 +259,11 @@ function buildConditions(input: ParsedQuery, matchSplitLines: boolean): SqlCondi
   where((p) => `t.is_manual = ${p}`, input.status && input.status === 'manual');
   where((p) => `t.amount_minor >= ${p}`, input.amountMin);
   where((p) => `t.amount_minor <= ${p}`, input.amountMax);
+  if (input.direction) {
+    conditions.push(input.direction === 'in' ? 't.amount_minor > 0' : 't.amount_minor < 0');
+  }
+  where((p) => `abs(t.amount_minor) >= ${p}`, input.sizeMin);
+  where((p) => `abs(t.amount_minor) <= ${p}`, input.sizeMax);
   where(
     (p) => `t.search_text LIKE '%' || normalize_search_text(${p}) || '%'`,
     input.text && escapeLike(input.text),

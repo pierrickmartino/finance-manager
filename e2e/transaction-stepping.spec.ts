@@ -513,7 +513,7 @@ test('deleting a Transaction opened from a list returns to that list, its neighb
   const loneAccountId = await seedLongAccount(lone, 1);
   await openFromList(listOf(loneAccountId), longItemName(1, lone), '1 of 1');
   await deleteTransaction(page);
-  await expect(page.getByText('No Transactions match.')).toBeVisible();
+  await expect(page.getByText('No Transactions match these filters.')).toBeVisible();
   expect(listParam('accountId')).toBe(loneAccountId);
   expect(listParam('selected')).toBeNull();
 });

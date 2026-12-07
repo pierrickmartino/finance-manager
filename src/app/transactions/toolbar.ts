@@ -49,6 +49,9 @@ export function datePresets(today: string): DatePreset[] {
   ];
 }
 
+/** The direction filter's choices in words, as the Ledger names them. */
+export const DIRECTION_LABELS: Record<string, string> = { out: 'Money out', in: 'Money in' };
+
 export interface FilterChip {
   label: string;
   /** The list without this filter. */
@@ -85,6 +88,10 @@ function chipSpecs(
       ['groupType'],
     ],
     [values.status !== '' && (values.status === 'manual' ? 'Manual' : 'Imported'), ['status']],
+    [
+      values.direction !== '' && (DIRECTION_LABELS[values.direction] ?? values.direction),
+      ['direction'],
+    ],
     [values.amountMin !== '' && `Amount ≥ ${values.amountMin}`, ['amountMin']],
     [values.amountMax !== '' && `Amount ≤ ${values.amountMax}`, ['amountMax']],
     [

@@ -100,5 +100,5 @@ test('categorises a Transaction from its detail view, locking and unlocking the 
   page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'Delete Transaction' }).click();
   await expect(page).toHaveURL(/\/transactions\?categoryId=[^&]+$/);
-  await expect(page.getByText('No Transactions match.')).toBeVisible();
+  await expect(page.getByText('No Transactions match these filters.')).toBeVisible();
 });

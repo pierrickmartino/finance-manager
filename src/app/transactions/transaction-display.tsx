@@ -1,12 +1,28 @@
+import { bankNameSource, readableBankName } from '@/lib/transactions/bank-name';
 import type { TransactionListItem } from '@/server/services/transactions';
 
-/** The name a Transaction goes by: its Payee, else the bank's counterparty, else its text. */
-export function transactionName(transaction: TransactionListItem): string {
-  return (
-    transaction.payee?.name ??
-    transaction.counterpartyName ??
-    (transaction.rawDescription || '(no description)')
-  );
+type Named = Pick<
+  TransactionListItem,
+  'payee' | 'counterpartyName' | 'rawDescription' | 'isManual'
+>;
+
+/**
+ * The name a Transaction goes by: its Payee; else, for an imported one, the bank's text made
+ * readable (`readableBankName`); else, for a Manual transaction, its text as typed.
+ */
+export function transactionName(transaction: Named): string {
+  if (transaction.payee) return transaction.payee.name;
+  const text = bankText(transaction);
+  if (!text) return '(no description)';
+  return transaction.isManual ? text : readableBankName(text);
+}
+
+/** The bank's text a Transaction without a Payee is named from, as the bank wrote it. */
+export function bankText({
+  counterpartyName,
+  rawDescription,
+}: Pick<TransactionListItem, 'counterpartyName' | 'rawDescription'>): string {
+  return bankNameSource(counterpartyName, rawDescription);
 }
 
 /** What decides whether the list can hold more than one Account. */

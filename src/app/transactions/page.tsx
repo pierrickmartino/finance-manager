@@ -16,6 +16,7 @@ import {
 import { bulkFilterOf, readTransactionSearch, transactionsHref, type SearchValues } from './search';
 import { transactionsDetailList } from './[id]/detail-list';
 import { loadTransactionView } from './[id]/transaction-view';
+import { emptyState, type WithoutDates } from './empty-state';
 import { TransactionDrawerPanel } from './transaction-drawer-panel';
 import { isAccountNameShown } from './transaction-display';
 import { TransactionList } from './transaction-list';
@@ -41,6 +42,25 @@ async function loadPage(
 }
 
 /**
+ * For an empty list filtered by dates: how many the search matches without them, and the
+ * latest's date, so the empty state can say the dates are why. Null otherwise.
+ */
+async function loadWithoutDates(
+  query: TransactionQuery,
+  page: TransactionPage | null,
+): Promise<WithoutDates | null> {
+  if (!page || page.transactions.length > 0 || (!query.from && !query.to)) return null;
+  const { total, transactions } = await listTransactions(await getServiceContext(), {
+    ...query,
+    from: undefined,
+    to: undefined,
+    page: 1,
+    pageSize: 1,
+  });
+  return { total, latest: transactions[0]?.bookingDate ?? null };
+}
+
+/**
  * The search toolbar over the matching Transactions. A row opens its Transaction in the
  * Transaction drawer over the list (`?selected=`, ADR-0024), so reviewing and classifying many
  * Transactions never leaves the page. The drawer loads the Transaction by its id, so one that a
@@ -60,6 +80,16 @@ export default async function TransactionsPage({ searchParams }: TransactionsPag
       ? loadTransactionView(ctx, search.selected, transactionsDetailList(search))
       : null,
   ]);
+  const empty =
+    page && page.transactions.length === 0
+      ? emptyState({
+          values: search.values,
+          total: page.total,
+          page: page.page,
+          formatDate: (iso) => fmt.date(iso),
+          withoutDates: await loadWithoutDates(search.query, page),
+        })
+      : null;
 
   return (
     <section className="flex flex-col gap-6">
@@ -73,13 +103,24 @@ export default async function TransactionsPage({ searchParams }: TransactionsPag
       <div className="flex min-w-0 flex-col gap-3">
         {/* An unreadable amount is told on its field, in the open "More filters" panel. */}
         {queryError && <FieldError message={queryError} />}
-        {/* One live region whatever the outcome, so a new search's count is announced. */}
-        <p
-          role="status"
-          className={`text-sm empty:hidden ${page?.transactions.length === 0 ? 'text-muted' : 'text-ink-soft'}`}
-        >
-          {page && resultLine(page)}
-        </p>
+        {/* One live region whatever the outcome, so a new search's result is announced. */}
+        <div role="status" className="flex flex-wrap items-baseline gap-x-3 text-sm empty:hidden">
+          {page && !empty && (
+            <p className="text-ink-soft">
+              {page.total} Transaction{page.total === 1 ? '' : 's'}
+            </p>
+          )}
+          {empty && (
+            <>
+              <p className="text-ink-soft">{empty.message}</p>
+              {empty.action && (
+                <Link href={empty.action.href} className="font-medium underline">
+                  {empty.action.label}
+                </Link>
+              )}
+            </>
+          )}
+        </div>
         {page && page.transactions.length > 0 && (
           <TransactionList
             // A new page or filter mounts a new list, so the selection clears.
@@ -110,12 +151,6 @@ export default async function TransactionsPage({ searchParams }: TransactionsPag
       )}
     </section>
   );
-}
-
-/** "29 Transactions", or that none match (on this page). */
-function resultLine({ transactions, total }: TransactionPage): string {
-  if (transactions.length === 0) return 'No Transactions match.';
-  return `${total} Transaction${total === 1 ? '' : 's'}`;
 }
 
 interface PaginationProps {

@@ -84,8 +84,9 @@ describe('filterChips', () => {
     const values = searchValues({
       groupType: 'expense',
       status: 'imported',
-      amountMin: '-100',
-      amountMax: '0',
+      direction: 'out',
+      amountMin: '50',
+      amountMax: '100',
       transfer: 'exclude',
       unclassified: 'true',
       fxRate: 'missing',
@@ -96,8 +97,9 @@ describe('filterChips', () => {
     expect(labels).toEqual([
       'Expense',
       'Imported',
-      'Amount ≥ -100',
-      'Amount ≤ 0',
+      'Money out',
+      'Amount ≥ 50',
+      'Amount ≤ 100',
       'No Transfers',
       'Unclassified',
       'No FX rate yet',

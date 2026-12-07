@@ -167,6 +167,50 @@ describe('filter Transactions', () => {
     expect(await descriptions({ amountMax: -215000 })).toEqual(['rent']);
   });
 
+  it('by direction: money in or money out', async () => {
+    const a = await account();
+    await seed(a, [
+      { bookingDate: '2025-10-01', amountMinor: -6490, rawDescription: 'groceries' },
+      { bookingDate: '2025-10-02', amountMinor: 650000, rawDescription: 'salary' },
+      { bookingDate: '2025-10-03', amountMinor: 0, rawDescription: 'nothing' },
+    ]);
+
+    expect(await descriptions({ direction: 'out' })).toEqual(['groceries']);
+    expect(await descriptions({ direction: 'in' })).toEqual(['salary']);
+    await expect(listTransactions(t.ctx, { direction: 'up' as 'in' })).rejects.toThrow(
+      'Direction must be in or out',
+    );
+  });
+
+  it('by size: the amount without its sign, both ends inclusive, in either direction', async () => {
+    const a = await account();
+    await seed(a, [
+      { bookingDate: '2025-10-01', amountMinor: -6490, rawDescription: 'groceries' },
+      { bookingDate: '2025-10-02', amountMinor: -215000, rawDescription: 'rent' },
+      { bookingDate: '2025-10-03', amountMinor: 5000, rawDescription: 'refund' },
+      { bookingDate: '2025-10-04', amountMinor: -5000, rawDescription: 'cinema' },
+    ]);
+
+    expect(await descriptions({ sizeMin: 5000, sizeMax: 10000 })).toEqual([
+      'cinema',
+      'refund',
+      'groceries',
+    ]);
+    expect(await descriptions({ sizeMin: 5000, sizeMax: 5000, direction: 'out' })).toEqual([
+      'cinema',
+    ]);
+    expect(await descriptions({ sizeMin: 100000 })).toEqual(['rent']);
+  });
+
+  it('rejects a negative size, or a size range whose minimum is above its maximum', async () => {
+    await expect(listTransactions(t.ctx, { sizeMin: -100 })).rejects.toThrow(
+      'Amounts must be 0 or more',
+    );
+    await expect(listTransactions(t.ctx, { sizeMin: 200, sizeMax: 100 })).rejects.toThrow(
+      'The first amount must not be above the second',
+    );
+  });
+
   it('rejects an amount range whose minimum is above its maximum', async () => {
     await expect(listTransactions(t.ctx, { amountMin: 100, amountMax: -100 })).rejects.toThrow(
       'Minimum amount must not be above maximum amount',

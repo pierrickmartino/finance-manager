@@ -42,12 +42,16 @@ test('searches imported Transactions and opens one with its bank fields and Hist
 
   await openMoreFilters(page);
   await search.getByLabel('Search').fill('');
-  await search.getByLabel('Amount to').fill("-1'000.00");
+  // Amounts are sizes; the direction says money in or out
+  await search.getByLabel('Direction').selectOption('Money out');
+  await search.getByLabel('Amount from').fill("1'000.00");
   await search.getByRole('button', { name: 'Search' }).click();
   await expect(rows).toHaveCount(2);
   await expect(page.getByText('2 Transactions')).toBeVisible();
 
   await openMoreFilters(page);
+  await search.getByLabel('Direction').selectOption('Both');
+  await search.getByLabel('Amount from').fill('');
   await search.getByLabel('Amount to').fill('lots');
   await search.getByRole('button', { name: 'Search' }).click();
   // An amount it can't read is left out, and "More filters" opens with the field marked
@@ -308,7 +312,7 @@ test('an amount it cannot read keeps the list and is marked on its field; Escape
   await expect(field).toBeVisible();
   await expect(field).toHaveAttribute('aria-invalid', 'true');
   await expect(field).toHaveAccessibleDescription(
-    "Amount from: “abc” isn’t an amount. Type one like -1'234.50.",
+    "Amount from: “abc” isn’t an amount. Type one like 1'234.50.",
   );
 
   // Escape closes the panel and leaves focus on its toggle

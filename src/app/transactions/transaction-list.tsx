@@ -15,7 +15,13 @@ import { CARD_CLASS } from '@/components/surface';
 import type { BulkFilter } from '@/server/services/transactions/bulk-edit';
 import type { TransactionListItem } from '@/server/services/transactions';
 import { transactionsHref, type SearchValues } from './search';
-import { amountClass, CategoryLabel, rowDescription, transactionName } from './transaction-display';
+import {
+  amountClass,
+  bankText,
+  CategoryLabel,
+  rowDescription,
+  transactionName,
+} from './transaction-display';
 import { ROW_LINK_ATTRIBUTE } from './transaction-drawer';
 
 const CELL = 'px-3 py-2 align-top';
@@ -139,6 +145,8 @@ interface RowProps {
 function Row({ transaction, openHref, isOpen, isAccountShown, isTicked, onTick }: RowProps) {
   const fmt = useFormatter();
   const name = transactionName(transaction);
+  // A name made readable keeps the bank's own text a hover away (and in the drawer).
+  const original = transaction.payee ? null : bankText(transaction);
   const description = rowDescription(transaction);
   const date = fmt.date(transaction.bookingDate);
   // Rows carry their own solid fill, so a dense list stays crisp.
@@ -158,7 +166,12 @@ function Row({ transaction, openHref, isOpen, isAccountShown, isTicked, onTick }
           className="flex items-center gap-2 font-medium hover:underline"
         >
           {/* Two lines on a phone, where one would cut a name to a few letters. */}
-          <span className="line-clamp-2 break-words sm:block sm:truncate">{name}</span>
+          <span
+            title={original && original !== name ? original : undefined}
+            className="line-clamp-2 break-words sm:block sm:truncate"
+          >
+            {name}
+          </span>
           <OpeningHint />
         </Link>
         <div className="truncate text-xs text-muted">

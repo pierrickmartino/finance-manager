@@ -26,36 +26,54 @@ describe('readTransactionSearch', () => {
     expect(readTransactionSearch({ selected: ['a', 'b'] }, 'apostrophe').selected).toBe('');
   });
 
-  test("reads amounts in the user's number format as minor units", () => {
-    const search = readTransactionSearch({ amountMin: "-1'234.50", amountMax: '0' }, 'apostrophe');
+  test("reads amounts as sizes in the user's number format, in minor units", () => {
+    const search = readTransactionSearch(
+      { amountMin: "1'234.50", amountMax: '2000' },
+      'apostrophe',
+    );
 
-    expect(search.query).toMatchObject({ amountMin: -123_450, amountMax: 0 });
+    expect(search.query).toMatchObject({ sizeMin: 123_450, sizeMax: 200_000 });
+    expect(search.query).not.toHaveProperty('amountMin');
     expect(search.amountErrors).toEqual({});
     expect(search.error).toBeNull();
+  });
+
+  test('reads the direction, money in or money out, and ignores a blank one', () => {
+    expect(readTransactionSearch({ direction: 'out' }, 'apostrophe').query.direction).toBe('out');
+    expect(readTransactionSearch({ direction: '' }, 'apostrophe').query.direction).toBeUndefined();
   });
 
   test('leaves out an amount it cannot read and keeps the rest of the query', () => {
     const search = readTransactionSearch({ amountMin: 'abc', text: 'coop' }, 'apostrophe');
 
-    expect(search.query?.text).toBe('coop');
-    expect(search.query?.amountMin).toBeUndefined();
+    expect(search.query.text).toBe('coop');
+    expect(search.query.sizeMin).toBeUndefined();
   });
 
   test('says which amount it left out, and shows one in the format to type', () => {
     const search = readTransactionSearch({ amountMin: '10', amountMax: 'lots' }, 'dot');
 
     expect(search.amountErrors).toEqual({
-      amountMax: '“lots” isn’t an amount. Type one like -1.234,50.',
+      amountMax: '“lots” isn’t an amount. Type one like 1.234,50.',
     });
-    expect(search.error).toBe('Amount to: “lots” isn’t an amount. Type one like -1.234,50.');
-    expect(search.query?.amountMin).toBe(1_000);
+    expect(search.error).toBe('Amount to: “lots” isn’t an amount. Type one like 1.234,50.');
+    expect(search.query.sizeMin).toBe(1_000);
+  });
+
+  test('leaves out a signed amount, pointing to the direction instead', () => {
+    const search = readTransactionSearch({ amountMin: '-50' }, 'apostrophe');
+
+    expect(search.query.sizeMin).toBeUndefined();
+    expect(search.amountErrors.amountMin).toBe(
+      'Type “-50” without its sign, and choose Money out or Money in.',
+    );
   });
 
   test('keeps `selected` out of the service query', () => {
     const search = readTransactionSearch({ selected: 'abc', text: 'coop' }, 'apostrophe');
 
     expect(search.query).not.toHaveProperty('selected');
-    expect(search.query?.text).toBe('coop');
+    expect(search.query.text).toBe('coop');
   });
 });
 

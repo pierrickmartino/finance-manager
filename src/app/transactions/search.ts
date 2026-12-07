@@ -34,7 +34,10 @@ export type AmountField = 'amountMin' | 'amountMax';
 
 export type AmountErrors = Partial<Record<AmountField, string>>;
 
-/** The amount fields' labels in the "More filters" panel, which the errors name. */
+/**
+ * The amount fields' labels in the "More filters" panel, which the errors name. They hold
+ * sizes, an amount without its sign; the direction field says money in or money out.
+ */
 export const AMOUNT_FIELD_LABELS: Record<AmountField, string> = {
   amountMin: 'Amount from',
   amountMax: 'Amount to',
@@ -65,7 +68,7 @@ export function readTransactionSearch(
   const selected = typeof params.selected === 'string' ? params.selected.trim() : '';
 
   const amounts = readAmounts(values, numberFormat);
-  const { amountMin, amountMax } = amounts.minor;
+  const { amountMin: sizeMin, amountMax: sizeMax } = amounts.minor;
   const query: TransactionQuery = {
     from: values.from,
     to: values.to,
@@ -79,8 +82,9 @@ export function readTransactionSearch(
     unclassified: values.unclassified === 'true' ? true : undefined,
     transfer: values.transfer,
     fxRate: values.fxRate,
-    amountMin,
-    amountMax,
+    direction: values.direction || undefined,
+    sizeMin,
+    sizeMax,
     page,
   };
   return { values, page, selected, query, amountErrors: amounts.errors, error: amounts.error };
@@ -93,9 +97,10 @@ interface ReadAmounts {
 }
 
 /**
- * Reads the amount bounds, typed in the user's number format, as minor units with two decimals
- * (CHF and EUR). One that can't be read is left out, so the rest of the search still lists,
- * and its error names what was typed and shows an amount in the format to type.
+ * Reads the amount bounds, sizes typed in the user's number format, as minor units with two
+ * decimals (CHF and EUR). One that can't be read is left out, so the rest of the search still
+ * lists, and its error names what was typed and how to type it: in the format, without a sign
+ * (the direction field holds that).
  */
 function readAmounts(values: SearchValues, numberFormat: NumberFormat): ReadAmounts {
   const minor: ReadAmounts['minor'] = {};
@@ -105,8 +110,10 @@ function readAmounts(values: SearchValues, numberFormat: NumberFormat): ReadAmou
     if (!text) continue;
     const amount = parseAmount(text, numberFormat);
     if (amount === null) {
-      const example = `-${NUMBER_FORMATS[numberFormat].example}`;
-      errors[field] = `“${text}” isn’t an amount. Type one like ${example}.`;
+      errors[field] =
+        `“${text}” isn’t an amount. Type one like ${NUMBER_FORMATS[numberFormat].example}.`;
+    } else if (/^[+-]/.test(text)) {
+      errors[field] = `Type “${text}” without its sign, and choose Money out or Money in.`;
     } else {
       minor[field] = amount;
     }

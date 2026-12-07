@@ -26,7 +26,7 @@ import {
   type AmountField,
   type SearchValues,
 } from './search';
-import { datePresets, filterChips } from './toolbar';
+import { datePresets, DIRECTION_LABELS, filterChips } from './toolbar';
 
 const INPUT_BASE = 'w-full rounded-md border bg-surface px-3 py-1.5 text-sm';
 const INPUT = `${INPUT_BASE} border-rule-strong`;
@@ -196,6 +196,14 @@ function MoreFilters({ values, amountErrors, lists }: MoreFiltersProps) {
           ['manual', 'Manual'],
         ]}
       />
+      {/* The direction holds the sign, so the amounts under it are typed as plain sizes. */}
+      <Select
+        label="Direction"
+        name="direction"
+        value={values.direction}
+        allLabel="Both"
+        options={Object.entries(DIRECTION_LABELS)}
+      />
       <div className="grid grid-cols-2 gap-3">
         {(['amountMin', 'amountMax'] as const).map((field) => (
           <TextField
@@ -216,9 +224,6 @@ function MoreFilters({ values, amountErrors, lists }: MoreFiltersProps) {
             </p>
           ),
       )}
-      <p className="text-xs text-muted">
-        Amounts are signed: expenses are negative, so &quot;Amount to&quot; 0 lists only expenses.
-      </p>
       <Select
         label="Transfers"
         name="transfer"
