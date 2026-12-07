@@ -164,30 +164,6 @@ html:has(dialog.drawer-enter[open]) {
 }
 
 /*
- * A heatmap's running period: a dashed `ramp-1` edge drawn as the cell's own background, not an
- * outline or a positioned decoration, which Chrome paints over a sticky first column scrolled
- * across the cell (Categories per interval's page); a background passes under it.
- */
-@utility bg-dashed-edge {
-  background-image:
-    repeating-linear-gradient(90deg, var(--color-ramp-1) 0 6px, transparent 6px 10px),
-    repeating-linear-gradient(90deg, var(--color-ramp-1) 0 6px, transparent 6px 10px),
-    repeating-linear-gradient(180deg, var(--color-ramp-1) 0 6px, transparent 6px 10px),
-    repeating-linear-gradient(180deg, var(--color-ramp-1) 0 6px, transparent 6px 10px);
-  background-size:
-    100% 2px,
-    100% 2px,
-    2px 100%,
-    2px 100%;
-  background-position:
-    0 0,
-    0 100%,
-    0 0,
-    100% 0;
-  background-repeat: no-repeat;
-}
-
-/*
  * A small control's hit area on a touch screen (ADR-0034): at least 44px square, centred on it,
  * drawn by an invisible ::after so the dense layout a mouse reads does not move. Only for links
  * and buttons that draw nothing after themselves; a native select laid over a trigger grows its

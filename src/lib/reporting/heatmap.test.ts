@@ -341,6 +341,37 @@ describe('toTreeHeatmap', () => {
     expect(late).toMatchObject({ hasAverage: true, hasNoCompleteInterval: false });
   });
 
+  it('leaves out the running column while nothing is booked in it, and names it for the key', () => {
+    const running = toTreeHeatmap(
+      source(['Food', 'Food › Groceries'], months, [
+        [-5_00, -6_00, null],
+        [-5_00, -6_00, null],
+      ]),
+      {
+        sections: [
+          { label: 'Expense', groups: [{ row: 0, children: [{ row: 1, label: 'Groceries' }] }] },
+        ],
+      },
+    );
+
+    expect(running.columns.map((column) => column.label)).toEqual(['Sep', 'Oct']);
+    // Two Decembers keep their years though the second is left out: the key still names it.
+    const decembers = ['Dec 2025', 'Nov 2026', 'Dec 2026'].map((label, i) =>
+      header(label, i === 2),
+    );
+    const twice = toTreeHeatmap(source(['Food'], decembers, [[-1, -2, null]]), {
+      sections: [{ label: 'Expense', groups: [{ row: 0, children: [] }] }],
+    });
+    expect(twice.columns.map((column) => column.label)).toEqual(['Dec ’25', 'Nov']);
+    expect(twice.emptyRunning).toMatchObject({ label: 'Dec ’26' });
+    expect(running.sections[0]!.groups[0]!.subtotal.cells).toHaveLength(2);
+    expect(running.sections[0]!.groups[0]!.children[0]!.cells).toHaveLength(2);
+    expect(running.emptyRunning).toMatchObject({ fullLabel: 'Nov 2026 to date' });
+    // Something booked today keeps it.
+    expect(toTreeHeatmap(grouped, tree).columns).toHaveLength(3);
+    expect(toTreeHeatmap(grouped, tree).emptyRunning).toBeNull();
+  });
+
   it('names the Interval its columns are, for the Average: per month', () => {
     const keyed = (key: string) => ({ ...header(key), key });
     const unitOf = (keys: string[]) =>
@@ -445,16 +476,16 @@ describe('partialKey', () => {
     isRunning,
   });
 
-  it('says why the starred columns are partial: cut short, still running, or both', () => {
+  it('says what the partial columns’ marks mean: cut short, still running, or both', () => {
     const cut = column(true, false);
     const running = column(true, true);
     const whole = column(false, false);
 
     expect(partialKey([whole, whole])).toBeNull();
-    expect(partialKey([whole, running])).toBe('* dashed: still running');
-    expect(partialKey([cut, whole])).toBe("* dashed: cut short by the Period's start");
+    expect(partialKey([whole, running])).toBe('to date: still running');
+    expect(partialKey([cut, whole])).toBe("partial: cut short by the Period's start");
     expect(partialKey([cut, whole, running])).toBe(
-      "* dashed: cut short by the Period's start, or still running",
+      "partial: cut short by the Period's start · to date: still running",
     );
   });
 });

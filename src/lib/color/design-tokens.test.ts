@@ -5,7 +5,6 @@ import { CHART_PALETTE } from '@/components/chart-palette';
 import {
   HEAT_HUE,
   HEAT_LEVELS,
-  HEAT_PARTIAL_OUTLINE,
   UNCLASSIFIED_HUE,
   UNCLASSIFIED_LEVELS,
 } from '@/lib/reporting/heatmap';
@@ -140,12 +139,6 @@ describe('the heatmap', () => {
       );
     });
   });
-
-  // Drawn just outside the cell, so on the card or a group's subtotal band.
-  for (const background of ['surface', 'sunken']) {
-    it(`the running period's outline is visible on ${background}`, () =>
-      expectPair(HEAT_PARTIAL_OUTLINE, background, AA_NON_TEXT));
-  }
 
   it('the shades step up from the card: the largest is the brightest', () => {
     const luminances = HEAT_LEVELS.map((level) =>

@@ -10,7 +10,6 @@ import {
   compactValue,
   HEAT_HUE,
   HEAT_LEVELS,
-  HEAT_PARTIAL_OUTLINE,
   partialKey,
   UNCLASSIFIED_HUE,
   UNCLASSIFIED_LEVELS,
@@ -78,17 +77,6 @@ const shade = (scale: HeatScaleSpec, mix: number) =>
 /** A level's number: light on the quiet shades, dark on the brightest (HEAT_LEVELS). */
 const TEXT_CLASS: Record<HeatText, string> = { ink: 'text-ink', paper: 'text-paper' };
 
-/** `HEAT_PARTIAL_OUTLINE`'s dashed edge, by its utility in globals.css. */
-const OUTLINE_COLOUR: Record<typeof HEAT_PARTIAL_OUTLINE, string> = {
-  'ramp-1': 'bg-dashed-edge',
-};
-
-/**
- * The running period, edged dashed, on the card: the cell's own background, so a sticky first
- * column scrolled over it covers it (an outline would be painted across that column).
- */
-const PARTIAL_OUTLINE = OUTLINE_COLOUR[HEAT_PARTIAL_OUTLINE];
-
 /*
  * The table's cells stand apart (its border spacing), and a cell scrolling under a sticky one
  * would show through those gaps. Each sticky cell fills the spacing beside it in `surface`, with a
@@ -133,12 +121,20 @@ function ColumnHeads({ columns, hasTotal, averagePer, isSticky = false }: Column
             key={column.fullLabel}
             scope="col"
             title={column.fullLabel}
-            // Named in full: "Dec 2025", not "Dec ’25 star".
+            // Named in full: "Dec 2025 (partial)".
             aria-label={column.fullLabel}
-            // "Dec ’25*" stays one line: a wrapped head would stand taller than its cells' row.
-            className={`px-1 text-center font-normal whitespace-nowrap text-muted ${sticky}`}
+            className={`px-1 text-center leading-tight font-normal whitespace-nowrap text-muted ${sticky}`}
           >
-            {column.isPartial ? `${column.label}*` : column.label}
+            {column.label}
+            {/* A partial Interval is marked here only, quietly, not on every cell beneath it. */}
+            {column.isPartial && (
+              <>
+                {' '}
+                <span className="block text-[0.625rem]">
+                  {column.isRunning ? 'to date' : 'partial'}
+                </span>
+              </>
+            )}
           </th>
         ))}
         {hasTotal && (
@@ -149,12 +145,11 @@ function ColumnHeads({ columns, hasTotal, averagePer, isSticky = false }: Column
         {averagePer && (
           <th
             scope="col"
-            title={`Per complete ${averagePer}: the * columns are left out`}
+            title={`Per complete ${averagePer}: partial and to-date columns left out`}
             aria-label={`Average per complete ${averagePer}`}
             className={`px-1 text-right leading-tight font-normal whitespace-nowrap text-muted ${sticky}`}
           >
-            Average
-            <span className="block text-[0.625rem]">per {averagePer}</span>
+            Average <span className="block text-[0.625rem]">per {averagePer}</span>
           </th>
         )}
       </tr>
@@ -182,7 +177,7 @@ function HeatCell({ cell, column, label, text, scale }: CellProps) {
         href={cell.href}
         aria-label={`${label}, ${column.fullLabel}: ${text.full(cell.value)}`}
         title={text.full(cell.value)}
-        className={`block min-w-12 rounded-md px-1 py-2 text-center tabular-nums hover:ring-2 hover:ring-accent ${TEXT_CLASS[level.text]} ${column.isPartial ? PARTIAL_OUTLINE : ''}`}
+        className={`block min-w-12 rounded-md px-1 py-2 text-center tabular-nums hover:ring-2 hover:ring-accent ${TEXT_CLASS[level.text]}`}
         style={{ backgroundColor: shade(scale, level.mix) }}
       >
         {text.compact(cell.value)}
@@ -275,8 +270,7 @@ const partialNote = (columns: HeatmapColumn[]) => {
 function averageNote(map: TreeHeatmap): string {
   if (map.hasNoCompleteInterval) return ` · No average: no complete ${map.interval} in this Period`;
   if (!map.hasAverage) return '';
-  const leftOut = map.columns.some((column) => column.isPartial) ? ', * columns left out' : '';
-  return ` · Average: per complete ${map.interval}${leftOut}`;
+  return ` · Average: per complete ${map.interval}`;
 }
 
 /** Rows ranked by their total, largest first, every cell shaded against the largest. */
@@ -423,6 +417,7 @@ export function TreeHeatmapGrid({ map, label, isSticky }: TreeHeatmapGridProps) 
           </>
         )}
         {partialNote(map.columns)}
+        {map.emptyRunning && ` · ${map.emptyRunning.fullLabel}: nothing booked yet`}
         {averageNote(map)}
       </figcaption>
     </figure>
@@ -456,7 +451,7 @@ function GroupRows({ group, ...rest }: GroupRowsProps) {
           return (
             <td
               key={column.fullLabel}
-              className={`rounded-md px-1 py-1.5 text-center font-semibold tabular-nums ${column.isPartial ? PARTIAL_OUTLINE : ''}`}
+              className="rounded-md px-1 py-1.5 text-center font-semibold tabular-nums"
             >
               {cell === null ? (
                 <span className="text-muted">—</span>

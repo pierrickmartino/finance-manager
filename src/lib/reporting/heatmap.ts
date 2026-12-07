@@ -13,9 +13,6 @@ import { intervalLabel, isRunningInterval } from './interval-label';
 /** The token the shades are mixed from, into the card's `surface`. */
 export const HEAT_HUE = 'ramp-3' as const;
 
-/** The token of the running period's dashed outline, drawn just outside its cells. */
-export const HEAT_PARTIAL_OUTLINE = 'ramp-1' as const;
-
 /** The token a level's number is written in: near-white `ink`, or the page's dark `paper`. */
 export type HeatText = 'ink' | 'paper';
 
@@ -119,16 +116,49 @@ function columns(headers: readonly ReportHeader[]): HeatmapColumn[] {
 }
 
 /**
- * The key's line for the starred columns, saying why they are partial (GLOSSARY: Interval): cut
- * short by the Period's start, still running, or both; null when every column is complete.
+ * The key's line for the partial columns' marks, each head's "partial" or "to date" (GLOSSARY:
+ * Interval) said in full: cut short by the Period's start, still running, or both; null when
+ * every column is complete.
  */
 export function partialKey(columns: readonly HeatmapColumn[]): string | null {
   const partial = columns.filter((column) => column.isPartial);
-  const isCut = partial.some((column) => !column.isRunning);
-  const isRunning = partial.some((column) => column.isRunning);
-  if (isCut && isRunning) return "* dashed: cut short by the Period's start, or still running";
-  if (isCut) return "* dashed: cut short by the Period's start";
-  return isRunning ? '* dashed: still running' : null;
+  const lines = [
+    partial.some((column) => !column.isRunning) && "partial: cut short by the Period's start",
+    partial.some((column) => column.isRunning) && 'to date: still running',
+  ].filter((line) => line !== false);
+  return lines.length === 0 ? null : lines.join(' · ');
+}
+
+/**
+ * The source without its running column while nothing is booked in it (the first days of a
+ * month): a column of empty cells says nothing, so the key names it instead. Its Totals are the
+ * same either way; an average never counts it.
+ */
+function withoutEmptyRunning(data: ChartSource): {
+  data: ChartSource;
+  dropped: ReportHeader | null;
+} {
+  const last = data.columns.length - 1;
+  const running = data.columns[last];
+  const isEmpty = data.cells.every((row) => (row[last] ?? null) === null);
+  if (!running || !isRunningInterval(running) || !isEmpty || last === 0) {
+    return { data, dropped: null };
+  }
+  const cut = <T>(values: readonly T[]) => values.slice(0, last);
+  return {
+    data: {
+      ...data,
+      columns: cut(data.columns),
+      cells: data.cells.map(cut),
+      columnTotals: cut(data.columnTotals),
+      hrefs: {
+        ...data.hrefs,
+        cells: data.hrefs.cells.map(cut),
+        columnTotals: cut(data.hrefs.columnTotals),
+      },
+    },
+    dropped: running,
+  };
 }
 
 /** What one column is, by its key, for the Average's "per month": an Interval when it can't tell. */
@@ -234,6 +264,8 @@ export interface TreeHeatmap {
   columns: HeatmapColumn[];
   /** What each column is: "month" for a Period read by month. */
   interval: IntervalUnit;
+  /** The running column, left out while nothing is booked in it; null when it is drawn. */
+  emptyRunning: HeatmapColumn | null;
   sections: TreeHeatmapSection[];
   /** Null when the tree holds nothing Unclassified. */
   unclassified: TreeHeatmapUnclassified | null;
@@ -308,7 +340,8 @@ function unclassifiedOf(
  * washed out by Income and no subtotal outweighs the Categories it adds up. What is still
  * Unclassified follows, set apart and shaded against its own largest cell.
  */
-export function toTreeHeatmap(data: ChartSource, tree: RowTree): TreeHeatmap {
+export function toTreeHeatmap(source: ChartSource, tree: RowTree): TreeHeatmap {
+  const { data, dropped } = withoutEmptyRunning(source);
   const sections = tree.sections.map((section) => {
     const children = section.groups.flatMap((group) => group.children.map((child) => child.row));
     const largest = largestCell(data, children);
@@ -326,12 +359,16 @@ export function toTreeHeatmap(data: ChartSource, tree: RowTree): TreeHeatmap {
       })),
     };
   });
-  const heads = columns(data.columns);
+  // Labelled before the empty running column is left out, so "Dec ’25" keeps its year beside
+  // the "Dec ’26" the key names.
+  const labelled = columns(source.columns);
+  const heads = labelled.slice(0, data.columns.length);
   const isAveraged = data.rowAverageHrefs !== undefined;
   const hasComplete = completeColumns(data).length > 0;
   return {
     columns: heads,
     interval: intervalUnit(heads),
+    emptyRunning: dropped ? labelled.at(-1)! : null,
     sections,
     unclassified: unclassifiedOf(data, tree.unclassified),
     hasTotal: data.columns.length > 1,
