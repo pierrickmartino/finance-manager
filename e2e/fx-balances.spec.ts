@@ -45,7 +45,7 @@ test('shows Account balances in CHF at the rate of the chosen date, and warns of
   });
 
   await page.goto('/accounts');
-  await expect(page.getByRole('alert').filter({ hasText: 'FX rates are stale' })).toContainText(
+  await expect(page.getByRole('status').filter({ hasText: 'FX rates are stale' })).toContainText(
     'The newest FX rate is from 2025-03-10',
   );
 

@@ -51,8 +51,14 @@ test('creates, edits and archives an Account, then finds each change in History'
   await expect(page.getByRole('heading', { name: accountName })).toBeVisible();
   await page.getByLabel('Opening balance').fill('12x');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Opening balance "12x" is not an amount')).toHaveRole('alert');
-  await expect(page.getByLabel('Opening balance')).toHaveValue('12x');
+  // Beside the field, which takes the focus and reads it
+  const openingBalance = page.getByLabel('Opening balance');
+  await expect(openingBalance).toHaveAttribute('aria-invalid', 'true');
+  await expect(openingBalance).toHaveAccessibleDescription(
+    /Opening balance "12x" is not an amount/,
+  );
+  await expect(openingBalance).toBeFocused();
+  await expect(openingBalance).toHaveValue('12x');
 
   // Edit
   await page.getByLabel('Opening balance').fill("1'234.50");

@@ -39,7 +39,8 @@ interface SnapshotMismatchesProps {
 
 /**
  * The warning shown when computed balances disagree with Balance snapshots (spec 43): a sign of
- * missing or wrong Manual transactions. Renders nothing when everything agrees.
+ * missing or wrong Manual transactions. Renders nothing when everything agrees. A `status`, not
+ * an alert: it is the page's standing state, so it is announced when it changes, not on each load.
  */
 export function SnapshotMismatches({
   mismatches,
@@ -51,7 +52,7 @@ export function SnapshotMismatches({
   if (mismatches.length === 0) return null;
   const byId = new Map(accounts.map((account) => [account.id, account]));
   return (
-    <div role="alert" className={`flex flex-col gap-1 text-sm ${WARNING_NOTICE_CLASS}`}>
+    <div role="status" className={`flex flex-col gap-1 text-sm ${WARNING_NOTICE_CLASS}`}>
       <p className="font-medium">
         {mismatches.length === 1
           ? 'A Balance snapshot differs from the computed balance.'

@@ -5,7 +5,8 @@ import { accountHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
 import type { AccountBalance } from '@/server/services/accounts/balances';
 import type { AccountKind } from '@/server/services/accounts/input';
-import { accountsHref, groupByBank, isOpenOn, NEW_ACCOUNT, totalChfMinor } from './view';
+import { AccountRowLink } from './accounts-pending';
+import { accountsHref, groupByBank, isOpenOn, NEW_ACCOUNT, rowClass, totalChfMinor } from './view';
 
 interface AccountListProps {
   balances: AccountBalance[];
@@ -49,18 +50,19 @@ export function AccountList({
               return (
                 <li key={account.id}>
                   {/* From md up, the row selects the Account into the detail pane beside the list. */}
-                  <Link
+                  <AccountRowLink
                     href={accountsHref({ account: account.id, date, kind })}
-                    scroll={false}
-                    aria-current={account.id === selected ? 'true' : undefined}
-                    className={`hidden md:flex ${rowClass(account.id === selected, account.archivedAt)}`}
+                    accountId={account.id}
+                    isSelected={account.id === selected}
+                    isArchived={account.archivedAt !== null}
+                    className="hidden md:flex"
                   >
                     {content}
-                  </Link>
+                  </AccountRowLink>
                   {/* On a phone the pane would open below the whole list: the row opens the Account. */}
                   <Link
                     href={accountHref(account.id)}
-                    className={`flex md:hidden ${rowClass(false, account.archivedAt)}`}
+                    className={`flex md:hidden ${rowClass(false, account.archivedAt !== null)}`}
                   >
                     {content}
                   </Link>
@@ -82,17 +84,6 @@ export function AccountList({
       </Link>
     </nav>
   );
-}
-
-/**
- * An Account row's look. Rows stack, so on a touch screen each grows its own padding to 44px
- * (ADR-0034) rather than an overlapping hit area.
- */
-function rowClass(isSelected: boolean, archivedAt: Date | null): string {
-  const state = isSelected ? 'bg-sunken font-medium' : 'hover:bg-paper';
-  return `items-center justify-between gap-3 rounded-md px-2 py-2 text-sm pointer-coarse:py-3 ${state} ${
-    archivedAt ? 'text-muted' : ''
-  }`;
 }
 
 /** What an Account row shows: its name and marks, then its balance (or that it is not open). */

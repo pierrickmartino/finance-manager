@@ -318,7 +318,7 @@ test('the bell lists Stale FX rates first and leads to Accounts', async ({ page 
 
   await first.click();
   await expect(page).toHaveURL(/\/accounts$/);
-  await expect(page.getByRole('alert').filter({ hasText: 'FX rates are stale' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'FX rates are stale' })).toBeVisible();
 });
 
 test('an Account failing the Completeness check has its line, linking to the Account', async ({

@@ -79,13 +79,13 @@ test('enters several Manual transactions in a row with the keyboard, then checks
   await expect(snapshots.getByRole('table', { name: 'Balance snapshots' })).toContainText(
     'Differs by CHF 42.10',
   );
-  const warning = page.getByRole('alert').filter({ hasText: 'differs from the computed balance' });
+  const warning = page.getByRole('status').filter({ hasText: 'differs from the computed balance' });
   await expect(warning).toContainText(
     "On 31.03.2025 the Balance snapshot says CHF 2'900.00, but the computed balance is CHF 2'942.10",
   );
   await page.goto('/accounts');
   await expect(
-    page.getByRole('alert').filter({ hasText: 'differ' }).getByRole('listitem').filter({
+    page.getByRole('status').filter({ hasText: 'differ' }).getByRole('listitem').filter({
       hasText: accountName,
     }),
   ).toContainText("the Balance snapshot says CHF 2'900.00");

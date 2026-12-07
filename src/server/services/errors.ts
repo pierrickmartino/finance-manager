@@ -17,9 +17,16 @@ export class ServiceError extends Error {
   }
 }
 
+/** Per input field (by its name), the first message it failed with. */
+export type FieldErrors = Readonly<Record<string, string>>;
+
 export class ValidationError extends ServiceError {
-  constructor(message: string) {
+  /** When the failure is a field's, which: a form can show each message beside its field. */
+  readonly fieldErrors?: FieldErrors;
+
+  constructor(message: string, fieldErrors?: FieldErrors) {
     super('validation', message);
+    if (fieldErrors) this.fieldErrors = fieldErrors;
   }
 }
 
@@ -53,8 +60,17 @@ export class RateLimitedError extends ServiceError {
 export function parseInput<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
   const result = schema.safeParse(input);
   if (!result.success) {
-    const message = result.error.issues.map((issue) => issue.message).join('; ');
-    throw new ValidationError(message);
+    const { issues } = result.error;
+    const message = issues.map((issue) => issue.message).join('; ');
+    const fieldErrors: Record<string, string> = {};
+    for (const { path, message: fieldMessage } of issues) {
+      const field = path[0];
+      if (typeof field === 'string' && !(field in fieldErrors)) fieldErrors[field] = fieldMessage;
+    }
+    throw new ValidationError(
+      message,
+      Object.keys(fieldErrors).length > 0 ? fieldErrors : undefined,
+    );
   }
   return result.data;
 }

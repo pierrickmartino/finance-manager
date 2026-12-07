@@ -22,7 +22,9 @@ export interface BalanceRow {
 /** `?account=new` shows the New Account form in the detail pane. */
 export const NEW_ACCOUNT = 'new';
 
-export { accountsHref } from '@/lib/accounts/links';
+import { accountsHref } from '@/lib/accounts/links';
+
+export { accountsHref };
 
 /** The `?kind=` the list is narrowed to, or null for every kind (also for one it doesn't know). */
 export function accountKindOf(param: string | undefined): AccountKind | null {
@@ -133,4 +135,29 @@ export function balanceDates(date: string): { label: string; date: string }[] {
     { label: '90 days earlier', date: daysBefore(date, 90) },
     { label: '30 days earlier', date: daysBefore(date, 30) },
   ];
+}
+
+/**
+ * Where the date and kind filters lead: the selected Account (or the New Account form) kept, the
+ * date left out when it is today (or none), the kind left out when it is every kind.
+ */
+export function filtersHref(
+  values: { account: string | undefined; date: string; kind: string },
+  today: string,
+): string {
+  return accountsHref({
+    account: values.account,
+    date: values.date && values.date !== today ? values.date : undefined,
+    kind: accountKindOf(values.kind) ?? undefined,
+  });
+}
+
+/**
+ * An Account row's look in the list. Rows stack, so on a touch screen each grows its own padding
+ * to 44px (ADR-0034) rather than an overlapping hit area.
+ */
+export function rowClass(isSelected: boolean, isArchived: boolean): string {
+  const state = isSelected ? 'bg-sunken font-medium' : 'hover:bg-paper';
+  const tone = isArchived ? 'text-muted' : '';
+  return `items-center justify-between gap-3 rounded-md px-2 py-2 text-sm pointer-coarse:py-3 ${state} ${tone}`;
 }

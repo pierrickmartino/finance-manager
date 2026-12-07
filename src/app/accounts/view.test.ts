@@ -4,6 +4,7 @@ import {
   accountsHref,
   balanceDates,
   filterByKind,
+  filtersHref,
   groupByBank,
   invalidDateMessage,
   isFutureDate,
@@ -239,5 +240,29 @@ describe('invalidDateMessage', () => {
     expect(invalidDateMessage('x'.repeat(50))).toBe(
       `“${'x'.repeat(20)}…” isn't a date, so these are today's balances.`,
     );
+  });
+});
+
+describe('filtersHref', () => {
+  const today = '2026-12-07';
+
+  test('keeps the selected Account, a chosen date and the kind', () => {
+    expect(filtersHref({ account: 'a1', date: '2025-06-30', kind: 'loan' }, today)).toBe(
+      '/accounts?account=a1&date=2025-06-30&kind=loan',
+    );
+  });
+
+  test('keeps the New Account form', () => {
+    expect(filtersHref({ account: 'new', date: '', kind: 'current' }, today)).toBe(
+      '/accounts?account=new&kind=current',
+    );
+  });
+
+  test('leaves today, and every kind, out of the URL', () => {
+    expect(filtersHref({ account: undefined, date: today, kind: '' }, today)).toBe('/accounts');
+  });
+
+  test('drops a kind it does not know', () => {
+    expect(filtersHref({ account: undefined, date: '', kind: 'shares' }, today)).toBe('/accounts');
   });
 });
