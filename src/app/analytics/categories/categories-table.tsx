@@ -16,7 +16,7 @@ export async function CategoriesTable({ table }: { table: Promise<CategoriesPerI
       {loaded.isEmpty ? (
         <SectionEmpty>No Transactions in this Period to lay out by Category.</SectionEmpty>
       ) : (
-        <TreeHeatmapGrid map={loaded.heatmap} isSticky />
+        <TreeHeatmapGrid map={loaded.heatmap} label={loaded.name} isSticky />
       )}
     </section>
   );

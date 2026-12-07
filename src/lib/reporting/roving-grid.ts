@@ -11,10 +11,14 @@ export type LinkGrid = readonly (readonly boolean[])[];
 
 const has = (grid: LinkGrid, [row, column]: Cell): boolean => grid[row]?.[column] === true;
 
-/** The first cell with a link from `from`, stepping by `step`, while it stays in the table. */
+/**
+ * The first cell with a link from `from`, stepping by `step`, while it stays in the table. A row
+ * shorter than the table (a heading spanning it) is stepped over, not taken for its edge.
+ */
 function walk(grid: LinkGrid, from: Cell, step: Cell): Cell | null {
+  const width = Math.max(0, ...grid.map((row) => row.length));
   let at: Cell = [from[0] + step[0], from[1] + step[1]];
-  while (at[0] >= 0 && at[0] < grid.length && at[1] >= 0 && at[1] < (grid[at[0]]?.length ?? 0)) {
+  while (at[0] >= 0 && at[0] < grid.length && at[1] >= 0 && at[1] < width) {
     if (has(grid, at)) return at;
     at = [at[0] + step[0], at[1] + step[1]];
   }

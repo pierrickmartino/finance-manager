@@ -149,8 +149,7 @@ export function monthsAgo(count: number): string {
 
 export const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 
-export const heatmap = (page: Page, name: string) =>
-  region(page, name).getByRole('table', { name: 'Heatmap' });
+export const heatmap = (page: Page, name: string) => region(page, name).getByRole('table');
 
 /** A heatmap's column headers: the intervals (the running one starred), then Total. */
 export async function columns(page: Page, name: string): Promise<string[]> {

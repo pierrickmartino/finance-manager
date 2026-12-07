@@ -87,18 +87,30 @@ const OUTLINE_COLOUR: Record<typeof HEAT_PARTIAL_OUTLINE, string> = {
  */
 const PARTIAL_OUTLINE = OUTLINE_COLOUR[HEAT_PARTIAL_OUTLINE];
 
-/** A sticky table's head cell: held at the top of the scrolling table, over the cells. */
-const STICKY_HEAD_CLASS = 'sticky top-0 z-20 bg-surface py-1';
+/*
+ * The table's cells stand apart (its border spacing), and a cell scrolling under a sticky one
+ * would show through those gaps. Each sticky cell fills the spacing beside it in `surface`, with a
+ * blurless shadow the colour of the page: filler, not depth.
+ */
+
+/**
+ * A sticky table's head cell: held at the top of the scrolling table, over the cells, the spacing
+ * to its right and below it filled.
+ */
+const STICKY_HEAD_CLASS =
+  'sticky top-0 z-20 bg-surface py-1 shadow-[0.25rem_0_0_var(--color-surface),0_0.125rem_0_var(--color-surface)]';
 
 /**
  * A sticky table's first column: held where it starts, one border spacing in from the left, over
- * the cells scrolling beneath it, that spacing filled so nothing shows through beside it.
+ * the cells scrolling beneath it, the spacing on both sides filled and a pixel above and below
+ * (half the gap between rows; the next row's cell fills the other half).
  */
-const STICKY_FIRST_CLASS = 'sticky left-1 z-10 shadow-[-0.25rem_0_0_var(--color-surface)]';
+const STICKY_FIRST_CLASS =
+  'sticky left-1 z-10 shadow-[-0.25rem_0_0_var(--color-surface),0.25rem_0_0_var(--color-surface),0_0_0_1px_var(--color-surface)]';
 
 /** Where the head row meets the first column: held at both edges, over either as they scroll. */
 const STICKY_CORNER_CLASS =
-  'sticky top-0 left-1 z-30 bg-surface shadow-[-0.25rem_0_0_var(--color-surface)]';
+  'sticky top-0 left-1 z-30 bg-surface shadow-[-0.25rem_0_0_var(--color-surface),0.25rem_0_0_var(--color-surface),0_0.125rem_0_var(--color-surface)]';
 
 interface ColumnHeadsProps {
   columns: HeatmapColumn[];
@@ -123,6 +135,8 @@ function ColumnHeads({
             key={column.fullLabel}
             scope="col"
             title={column.fullLabel}
+            // Named in full: "Dec 2025", not "Dec ’25 star".
+            aria-label={column.fullLabel}
             // "Dec ’25*" stays one line: a wrapped head would stand taller than its cells' row.
             className={`px-1 text-center font-normal whitespace-nowrap text-muted ${sticky}`}
           >
@@ -300,19 +314,38 @@ export function RankedHeatmapGrid({ map }: { map: Heatmap }) {
   );
 }
 
+interface TreeHeatmapGridProps {
+  map: TreeHeatmap;
+  /** The table's accessible name: what it lays out. */
+  label: string;
+  isSticky: boolean;
+}
+
 /** Rows as their tree: a heading per section, each group's subtotal band over its children. */
-export function TreeHeatmapGrid({ map, isSticky }: { map: TreeHeatmap; isSticky: boolean }) {
+export function TreeHeatmapGrid({ map, label, isSticky }: TreeHeatmapGridProps) {
   const text = useText(map.isSigned);
   const span = map.columns.length + 1 + (map.hasTotal ? 1 : 0) + (map.hasAverage ? 1 : 0);
+  // One Tab stop for the whole table, its figures walked with the arrow keys (ADR-0034).
+  const [rovingRef, roving] = useRovingLinks(map);
+  const hintId = useId();
   return (
     <figure
       className={
-        // Scrolling both ways inside itself, so its head and first column can stick to its edges.
-        isSticky ? 'max-h-[calc(100dvh-14rem)] min-h-64 overflow-auto' : 'min-h-0 overflow-x-auto'
+        // Scrolling both ways inside itself, so its head and first column can stick to its edges;
+        // a figure focused by the arrows scrolls clear of both.
+        isSticky
+          ? 'max-h-[calc(100dvh-14rem)] min-h-64 scroll-pt-9 scroll-pl-34 overflow-auto sm:scroll-pl-50'
+          : 'min-h-0 overflow-x-auto'
       }
     >
+      <p id={hintId} className="sr-only">
+        Use the arrow keys to move between figures.
+      </p>
       <table
-        aria-label="Heatmap"
+        ref={rovingRef}
+        {...roving}
+        aria-label={label}
+        aria-describedby={hintId}
         className="w-full border-separate border-spacing-x-1 border-spacing-y-0.5 text-xs"
       >
         <ColumnHeads
@@ -413,7 +446,8 @@ function GroupRows({ group, columns, hasTotal, hasAverage, isSticky, text }: Gro
                   href={cell.href}
                   aria-label={`${subtotal.label}, ${column.fullLabel}: ${text.full(cell.value)}`}
                   title={text.full(cell.value)}
-                  className="hover:underline"
+                  // Rows stand close: on a touch screen it grows to clear 24px, as a Total does.
+                  className="hover:underline pointer-coarse:inline-block pointer-coarse:py-2"
                 >
                   {text.compact(cell.value)}
                 </Link>
@@ -538,11 +572,21 @@ function SectionHeading({ section, span, isSticky, text }: SectionHeadingProps) 
         className="border-b border-rule pt-4 pb-1 text-left font-medium text-muted"
       >
         {/* Held at the left as the Intervals scroll, as the first column is. */}
+        {/* Its separators said aloud too: "Income, total CHF 100'700.00, CHF 7'850.00 on average". */}
         <span className={isSticky ? 'sticky left-1' : ''}>
           {label}
-          {total !== null && <span className="ml-2 tabular-nums">{text.full(total)}</span>}
+          {total !== null && (
+            <span className="ml-2 tabular-nums">
+              <span className="sr-only">, total </span>
+              {text.full(total)}
+            </span>
+          )}
           {average !== null && (
-            <span className="ml-2 tabular-nums">· {text.full(average)} on average</span>
+            <span className="ml-2 tabular-nums">
+              <span aria-hidden>· </span>
+              <span className="sr-only">, </span>
+              {text.full(average)} on average
+            </span>
           )}
         </span>
       </th>
