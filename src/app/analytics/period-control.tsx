@@ -17,6 +17,9 @@ import { HiddenFields } from './hidden-fields';
 import { usePeriodPending } from './period-pending';
 import { PERIOD_HEADER_CLASS } from './page-grid';
 
+/** No other parameter to keep. */
+const NO_PARAMS: Record<string, string> = {};
+
 interface PeriodControlProps {
   /** The page's title, its one h1: the header carries it beside the control. */
   title: string;
@@ -24,12 +27,19 @@ interface PeriodControlProps {
   preset: PeriodPreset;
   /** The Period's dates in words: "25 Aug – 22 Nov 2026". */
   dates: string;
+  /** Each preset's dates in words: said at once for a preset picked, while its page is read. */
+  presetDates: Record<PeriodPreset, string>;
   /** Today, which names the presets ("Since 2025"). */
   today: string;
   /** The Cards' pins, sent again as they are: changing the page's Period keeps every one. */
   cardPeriods: CardPeriods;
   /** The page it reads over its Period: Analytics by default, or Categories per interval. */
   action?: string;
+  /**
+   * The page's other parameters, kept as they are when its Period changes: Categories per
+   * interval's chosen Interval. A plain record: it comes from the server page.
+   */
+  keptParams?: Record<string, string>;
   /**
    * The URL's `period` that names no preset, which the page fell back from (`unknownPeriod`): the
    * header says so, so a mistyped or outdated link is not read as the Period it meant.
@@ -51,21 +61,26 @@ export function PeriodControl({
   title,
   preset,
   dates,
+  presetDates,
   today,
   cardPeriods,
   action = '/analytics',
   unknownPeriod = null,
+  keptParams = NO_PARAMS,
 }: PeriodControlProps) {
   const pending = usePeriodPending();
+  const keptSearch = new URLSearchParams(keptParams);
+  const kept = keptSearch.size === 0 ? '' : `&${keptSearch}`;
   const href = (value: PeriodPreset, pins: CardPeriods = cardPeriods) =>
-    periodPageHref(action, { period: presetPeriod(value), cardPeriods: pins });
+    `${periodPageHref(action, { period: presetPeriod(value), cardPeriods: pins })}${kept}`;
 
   return (
     <header data-testid="period-control" className={PERIOD_HEADER_CLASS}>
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
         <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
+        {/* The picked preset's dates at once, never the old Period's beside the new choice. */}
         <p className="text-xs text-muted tabular-nums" aria-live="polite">
-          {dates}
+          {pending?.pendingPreset ? presetDates[pending.pendingPreset] : dates}
         </p>
         <PinnedCount cardPeriods={cardPeriods} unpinnedHref={href(preset, NO_PINS)} />
         {unknownPeriod && (
@@ -83,7 +98,9 @@ export function PeriodControl({
         onNavigate={pending?.go}
         pendingPreset={pending?.pendingPreset}
       >
-        <HiddenFields params={cardPeriodsToParams(cardPeriods)} />
+        <HiddenFields
+          params={new URLSearchParams([...cardPeriodsToParams(cardPeriods), ...keptSearch])}
+        />
       </PeriodSegments>
     </header>
   );

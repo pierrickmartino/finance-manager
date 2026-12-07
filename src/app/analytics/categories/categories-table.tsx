@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { CARD_TILE_CLASS, STEP_LINK_CLASS } from '@/components/surface';
 import { categoriesPerIntervalHref, presetPeriod, type PresetPeriod } from '@/lib/analytics/period';
 import type { CategoriesPerIntervalTable } from '@/server/services/analytics';
@@ -16,9 +17,12 @@ const ALL_TIME = presetPeriod('all-time');
 export async function CategoriesTable({
   table,
   period,
+  controls,
 }: {
   table: Promise<CategoriesPerIntervalTable>;
   period: PresetPeriod;
+  /** The table's own controls (the Interval toggle), beside its key. */
+  controls?: ReactNode;
 }) {
   const loaded = await table;
   const isAllTime = period.preset === ALL_TIME.preset;
@@ -41,7 +45,7 @@ export async function CategoriesTable({
           </Link>
         </div>
       ) : (
-        <TreeHeatmapGrid map={loaded.heatmap} label={loaded.name} isSticky />
+        <TreeHeatmapGrid map={loaded.heatmap} label={loaded.name} isSticky controls={controls} />
       )}
     </section>
   );

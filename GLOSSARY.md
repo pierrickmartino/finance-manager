@@ -200,7 +200,7 @@ The landing page: a single fixed page of reports, read over one Period at a time
 _Avoid_: Analysis page, reports page, dashboard, widget
 
 **Categories per interval**:
-A page of its own, beside Analytics, read over one Period chosen by preset: every Category group with something booked in the Period, its Categories under it, then, last and set apart, what is still Unclassified, money in and money out each on its own row; each per Interval, with its Total and its average over the complete Intervals. Each figure opens its Drill-down.
+A page of its own, beside Analytics, read over one Period chosen by preset: every Category group with something booked in the Period, its Categories under it, then, last and set apart, what is still Unclassified, money in and money out each on its own row; each per Interval, with its Total and its average over the complete Intervals. Its Intervals follow the Period's length unless the reader chooses month, quarter or year, any that splits the Period into two or more. Each figure opens its Drill-down.
 _Avoid_: Category breakdown, category report
 
 **Period**:

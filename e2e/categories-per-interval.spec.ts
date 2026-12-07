@@ -159,7 +159,7 @@ test('on a phone, the head row and the Category names stay in view as the table 
   await page.goto('/analytics/categories');
   const table = heatmap(page, NAME);
   await expect(table).toBeVisible();
-  const scroller = region(page, NAME).locator('figure');
+  const scroller = region(page, NAME).getByTestId('heatmap-scroll');
   const name = heatmapRow(page, NAME, `Pay ${suffix} › Salary`).getByRole('rowheader');
   const head = table.getByRole('columnheader', { name: 'Total' });
 
@@ -195,7 +195,7 @@ test('on a wide enough tile, Total and Average stay at the right edge as the Int
   await page.goto('/analytics/categories');
   const table = heatmap(page, NAME);
   await expect(table).toBeVisible();
-  const scroller = region(page, NAME).locator('figure');
+  const scroller = region(page, NAME).getByTestId('heatmap-scroll');
   const total = table.getByRole('columnheader', { name: 'Total' });
   const average = table.getByRole('columnheader', { name: /^Average/ });
   const box = (await scroller.boundingBox())!;
@@ -208,4 +208,74 @@ test('on a wide enough tile, Total and Average stay at the right edge as the Int
   const totalX = (await total.boundingBox())!.x;
   await scroller.evaluate((element) => element.scrollTo({ left: element.scrollWidth / 2 }));
   await expect.poll(async () => (await total.boundingBox())!.x).toBeCloseTo(totalX, 0);
+});
+
+test('an Interval chosen stays in the URL, across a Period change and a Drill-down’s way back', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  const home = await seedRent(suffix);
+  const interval = page.getByRole('navigation', { name: 'Interval' });
+
+  // Five years, read by year: the grain the Period's length gives, chosen in the toggle.
+  await page.goto('/analytics/categories?period=this-year-and-last-4');
+  await expect(interval.getByRole('link', { name: 'Year' })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+
+  await interval.getByRole('link', { name: 'Quarter' }).click();
+  await expect
+    .poll(() => searchOf(page))
+    .toEqual({ period: 'this-year-and-last-4', interval: 'quarter' });
+  await expect(interval.getByRole('link', { name: 'Quarter' })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+  await expect(
+    heatmap(page, NAME).getByRole('columnheader', { name: /^Average per complete quarter$/ }),
+  ).toBeVisible();
+
+  // A Period change keeps it.
+  await pickPeriod(page, 'this-year-and-last-1');
+  await expect
+    .poll(() => searchOf(page))
+    .toEqual({ period: 'this-year-and-last-1', interval: 'quarter' });
+
+  // So does a Drill-down's way back.
+  await heatmapRow(page, NAME, `${home} › Flat`)
+    .getByRole('link', { name: /, Total: / })
+    .click();
+  await expect(page).toHaveURL(/\/drill\?.*originInterval=quarter/);
+  await page.getByRole('link', { name: 'Back to Categories per interval' }).click();
+  await expect
+    .poll(() => searchOf(page))
+    .toEqual({ period: 'this-year-and-last-1', interval: 'quarter' });
+});
+
+test('back from a Drill-down, the table is scrolled where it was and the figure opened has focus', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  const home = await seedRent(suffix);
+
+  // Five years by month: far wider than the tile.
+  await page.goto('/analytics/categories?period=this-year-and-last-4&interval=month');
+  const scroller = region(page, NAME).getByTestId('heatmap-scroll');
+  const figure = heatmapRow(page, NAME, `${home} › Flat`).getByRole('link', {
+    name: new RegExp(`, Jun ${Number(YEAR) - 2}: `),
+  });
+  await figure.scrollIntoViewIfNeeded();
+  const before = await scroller.evaluate((box) => [box.scrollLeft, box.scrollTop]);
+  expect(before[0]).toBeGreaterThan(0);
+
+  await figure.click();
+  await expect(page).toHaveURL(/\/drill\?/);
+  await page.getByRole('link', { name: 'Back to Categories per interval' }).click();
+
+  await expect(figure).toBeFocused();
+  expect(await scroller.evaluate((box) => [box.scrollLeft, box.scrollTop])).toEqual(before);
 });

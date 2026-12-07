@@ -9,9 +9,9 @@ import {
   SPENDING_BY_CATEGORY,
   SPENDING_INSIGHTS,
 } from '@/server/services/analytics';
-import { IncomeVsExpensePlaceholder } from './card/income-vs-expense-card';
-import { CardGroup } from './card-group';
-import { KeyFiguresPlaceholder } from './key-figures';
+import { IncomeVsExpensePlaceholder } from '../card/income-vs-expense-card';
+import { CardGroup } from '../card-group';
+import { KeyFiguresPlaceholder } from '../key-figures';
 import {
   ASIDE_CLASS,
   BODY_CLASS,
@@ -23,8 +23,8 @@ import {
   PERIOD_HEADER_CLASS,
   PLACEHOLDER_BLOCK_CLASS,
   SPINE_CLASS,
-} from './page-grid';
-import { SectionPlaceholder } from './section';
+} from '../page-grid';
+import { SectionPlaceholder } from '../section';
 
 /**
  * Shown the moment Analytics is opened, until its shell renders: the page's own grid

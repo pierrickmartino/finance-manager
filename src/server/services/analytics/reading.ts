@@ -1,5 +1,7 @@
 import { formatPeriod } from '@/lib/format';
 import {
+  INTERVAL_GRAINS,
+  type IntervalGrain,
   presetPeriod,
   readStart,
   periodGrain,
@@ -53,15 +55,17 @@ export const isIncomplete = (interval: AnalyticsInterval): boolean =>
  * A Period's reading on `today`, given the first Transaction's date (`dataStart`, null for none):
  * read from its start cut to the data (`readStart`), a custom Period's date moved with it while a
  * preset keeps its name; its intervals at the grain its length gives, the first cut at that start
- * (partial when it is not the interval's first day), the last to date.
+ * (partial when it is not the interval's first day), the last to date. A `grain` chosen (an
+ * Interval picked on Categories per interval) splits it instead.
  */
 export function readingOf(
   period: Period,
   today: string,
   dataStart: string | null = null,
+  chosenGrain?: TimeAxis,
 ): AnalyticsReading {
   const from = readStart(period, today, dataStart);
-  const grain = periodGrain(from, today);
+  const grain = chosenGrain ?? periodGrain(from, today);
   const keys = periodsIn({ from, to: today }, grain);
   const effective: Period = period.kind === 'custom' ? { kind: 'custom', from } : period;
   return {
@@ -91,4 +95,13 @@ export function cardReading(
   dataStart: string | null,
 ): AnalyticsReading {
   return { ...readingOf(presetPeriod(preset), page.to, dataStart), page: page.page };
+}
+
+/**
+ * The Intervals a reader may split a Period from `from` to `to` by (Categories per interval's
+ * toggle, ADR-0039): each that gives two or more, so none reads the whole Period as one column,
+ * which answers nothing ("Last 30 days by year").
+ */
+export function offeredIntervals(from: string, to: string): IntervalGrain[] {
+  return INTERVAL_GRAINS.filter((grain) => periodsIn({ from, to }, grain).length >= 2);
 }

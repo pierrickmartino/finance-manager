@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useId } from 'react';
+import { useCallback, useId, type ReactNode } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
 import { usePinnedColumns } from '@/components/pinned-columns';
 import { useScrollEdges, useScrollFade } from '@/components/scroll-fade';
+import { useReturnPlace } from '@/components/use-return-place';
 import { useRovingLinks } from '@/components/use-roving-links';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import {
@@ -453,13 +454,15 @@ export function RankedHeatmapGrid({ map }: { map: Heatmap }) {
 
 interface TreeHeatmapGridProps {
   map: TreeHeatmap;
+  /** The table's own controls (Categories per interval's Interval toggle), beside its key. */
+  controls?: ReactNode;
   /** The table's accessible name: what it lays out. */
   label: string;
   isSticky: boolean;
 }
 
 /** Rows as their tree: a heading per section, each group's subtotal band over its children. */
-export function TreeHeatmapGrid({ map, label, isSticky }: TreeHeatmapGridProps) {
+export function TreeHeatmapGrid({ map, label, isSticky, controls }: TreeHeatmapGridProps) {
   // The currency said once, in the corner; every cell in the table's one unit.
   const text = useText(map.isSigned, { hasCurrency: false, unit: map.unit });
   const span = map.columns.length + 1 + (map.hasTotal ? 1 : 0) + (map.hasAverage ? 1 : 0);
@@ -468,122 +471,154 @@ export function TreeHeatmapGrid({ map, label, isSticky }: TreeHeatmapGridProps) 
   const hintId = useId();
   const [edgesRef, edges] = useScrollEdges<HTMLElement>();
   const [pinRef, pinStyle] = usePinnedColumns<HTMLElement>(map);
+  // Back from a Drill-down, the table opens scrolled where it was, its figure focused again.
+  const placeRef = useReturnPlace<HTMLElement>();
   const figureRef = useCallback(
     (box: HTMLElement | null) => {
       edgesRef(box);
       pinRef(box);
+      placeRef(box);
     },
-    [edgesRef, pinRef],
+    [edgesRef, pinRef, placeRef],
   );
   return (
     <figure
-      ref={figureRef}
-      style={pinStyle}
-      data-before={edges.before || undefined}
-      data-after={edges.after || undefined}
-      // Positioned, so the text kept for assistive technology in its far columns scrolls inside
-      // it, not out across the page.
-      className={`group/scroll relative ${
+      className={`grid grid-cols-1 gap-x-6 gap-y-2 @3xl:grid-cols-[minmax(0,1fr)_auto] ${
+        controls
+          ? 'grid-rows-[auto_auto_minmax(0,1fr)] @3xl:grid-rows-[auto_minmax(0,1fr)]'
+          : 'grid-rows-[auto_minmax(0,1fr)]'
+      } ${
         isSticky
-          ? // Scrolling both ways inside itself, as tall as the window leaves under the page's
-            // header (measured per layout), so its head and edge columns can stick; a figure
-            // focused by the arrows scrolls clear of them. Narrow, where nothing is pinned at the
-            // right, that edge fades while more lies past it.
-            'max-h-[calc(100dvh-14.5rem)] min-h-64 scroll-pt-9 scroll-pl-34 overflow-auto sm:scroll-pl-50 md:max-h-[calc(100dvh-12rem)] lg:max-h-[calc(100dvh-9rem)] @2xl:scroll-pr-(--pinned-width) @max-2xl:data-[after]:[mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)]'
-          : 'min-h-0 overflow-x-auto'
+          ? // As tall as the window leaves under the page's header (measured per layout), the key
+            // included, so the page itself never scrolls.
+            'max-h-[calc(100dvh-14.5rem)] min-h-64 md:max-h-[calc(100dvh-12rem)] lg:max-h-[calc(100dvh-9rem)]'
+          : 'min-h-0'
       }`}
     >
-      <p id={hintId} className="sr-only">
-        Use the arrow keys to move between figures.
-      </p>
-      <table
-        ref={rovingRef}
-        {...roving}
-        aria-label={label}
-        aria-describedby={hintId}
-        className="w-full border-separate border-spacing-x-1 border-spacing-y-0.5 text-xs"
+      {/* The key, read first (the figure's caption, so its first child); the table's controls
+          at the end of its row, or under it on a narrow tile. */}
+      <TreeKey map={map} />
+      {controls && <div className="justify-self-start @3xl:justify-self-end">{controls}</div>}
+      <div
+        ref={figureRef}
+        style={pinStyle}
+        data-testid="heatmap-scroll"
+        data-before={edges.before || undefined}
+        data-after={edges.after || undefined}
+        // Positioned, so the text kept for assistive technology in its far columns scrolls inside
+        // it, not out across the page.
+        className={`group/scroll relative col-span-full min-h-0 ${
+          isSticky
+            ? // Scrolling both ways inside itself, filling what the key leaves, so its head and
+              // edge columns can stick; a figure focused by the arrows scrolls clear of them.
+              // Narrow, where nothing is pinned at the right, that edge fades while more lies past.
+              'scroll-pt-9 scroll-pl-34 overflow-auto sm:scroll-pl-50 @2xl:scroll-pr-(--pinned-width) @max-2xl:data-[after]:[mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)]'
+            : 'overflow-x-auto'
+        }`}
       >
-        <ColumnHeads
-          columns={map.columns}
-          hasTotal={map.hasTotal}
-          averagePer={map.hasAverage ? map.interval : undefined}
-          isSticky={isSticky}
-          currency={BASE_CURRENCY}
-        />
-        {map.sections.map((section) => (
-          <tbody key={section.label}>
-            <SectionHeading section={section} span={span} isSticky={isSticky} text={text} />
-            {section.groups.map((group) => (
-              <GroupRows
-                key={group.subtotal.key}
-                group={group}
-                columns={map.columns}
-                hasTotal={map.hasTotal}
-                hasAverage={map.hasAverage}
-                per={map.interval}
+        <p id={hintId} className="sr-only">
+          Use the arrow keys to move between figures.
+        </p>
+        <table
+          ref={rovingRef}
+          {...roving}
+          aria-label={label}
+          aria-describedby={hintId}
+          className="w-full border-separate border-spacing-x-1 border-spacing-y-0.5 text-xs"
+        >
+          <ColumnHeads
+            columns={map.columns}
+            hasTotal={map.hasTotal}
+            averagePer={map.hasAverage ? map.interval : undefined}
+            isSticky={isSticky}
+            currency={BASE_CURRENCY}
+          />
+          {map.sections.map((section) => (
+            <tbody key={section.label}>
+              <SectionHeading
+                section={headline(section)}
+                span={span}
                 isSticky={isSticky}
                 text={text}
-                scale={map.shading === 'deviation' ? DEVIATION_SCALE : CATEGORY_SCALE}
               />
-            ))}
-          </tbody>
-        ))}
-        {map.unclassified && (
-          <UnclassifiedRows
-            section={map.unclassified}
-            columns={map.columns}
-            span={span}
-            hasTotal={map.hasTotal}
-            hasAverage={map.hasAverage}
-            per={map.interval}
-            isSticky={isSticky}
-            text={text}
-          />
-        )}
-      </table>
-      {/* Held at the left as the table scrolls sideways, so the key stays readable. */}
-      <figcaption
-        className={`mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted ${isSticky ? 'sticky left-0' : ''}`}
-      >
-        <span className="h-2 w-5 rounded-sm bg-sunken ring-1 ring-rule" aria-hidden />
-        Group subtotal
-        {map.shading === 'deviation' ? (
-          <>
-            <span className="ml-2">Category against its own average:</span>
-            {/* Kept whole, so the scale never wraps away from the words at its ends. */}
-            <span className={KEY_ITEM_CLASS}>
-              below
-              <HeatScale scale={DEVIATION_SCALE} />
-              above
-            </span>
-          </>
-        ) : (
-          <>
-            <span className="ml-2">
-              <HeatScale />
-            </span>
-            Category: brighter is larger within its type
-          </>
-        )}
-        {hasUncompared(map) && (
-          <span className={`ml-2 ${KEY_ITEM_CLASS}`}>
-            <span className={`h-2 w-3 rounded-sm ${UNCOMPARED_CLASS}`} aria-hidden />
-            not compared (partial {map.interval}, or no average)
-          </span>
-        )}
-        {map.unclassified && (
-          <>
-            <span className="ml-2">
-              <HeatScale scale={UNCLASSIFIED_SCALE} />
-            </span>
-            Unclassified: brighter is larger
-          </>
-        )}
-        {partialNote(map.columns)}
-        {map.emptyRunning && ` · ${map.emptyRunning.fullLabel}: nothing booked yet`}
-        {averageNote(map)}
-      </figcaption>
+              {section.groups.map((group) => (
+                <GroupRows
+                  key={group.subtotal.key}
+                  group={group}
+                  columns={map.columns}
+                  hasTotal={map.hasTotal}
+                  hasAverage={map.hasAverage}
+                  per={map.interval}
+                  isSticky={isSticky}
+                  text={text}
+                  scale={map.shading === 'deviation' ? DEVIATION_SCALE : CATEGORY_SCALE}
+                />
+              ))}
+            </tbody>
+          ))}
+          {map.unclassified && (
+            <UnclassifiedRows
+              section={map.unclassified}
+              columns={map.columns}
+              span={span}
+              hasTotal={map.hasTotal}
+              hasAverage={map.hasAverage}
+              per={map.interval}
+              isSticky={isSticky}
+              text={text}
+            />
+          )}
+        </table>
+      </div>
     </figure>
+  );
+}
+
+/**
+ * The tree heatmap's key, above the table and outside its scrolling box, so it is read first and
+ * never scrolls away: what the band and each scale mean, then the notes on the columns.
+ */
+function TreeKey({ map }: { map: TreeHeatmap }) {
+  return (
+    <figcaption className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 self-center text-xs text-muted">
+      <span className="h-2 w-5 rounded-sm bg-sunken ring-1 ring-rule" aria-hidden />
+      Group subtotal
+      {map.shading === 'deviation' ? (
+        <>
+          <span className="ml-2">Category against its own average:</span>
+          {/* Kept whole, so the scale never wraps away from the words at its ends. */}
+          <span className={KEY_ITEM_CLASS}>
+            below
+            <HeatScale scale={DEVIATION_SCALE} />
+            above
+          </span>
+        </>
+      ) : (
+        <>
+          <span className="ml-2">
+            <HeatScale />
+          </span>
+          Category: brighter is larger within its type
+        </>
+      )}
+      {hasUncompared(map) && (
+        <span className={`ml-2 ${KEY_ITEM_CLASS}`}>
+          <span className={`h-2 w-3 rounded-sm ${UNCOMPARED_CLASS}`} aria-hidden />
+          not compared (partial {map.interval}, or no average)
+        </span>
+      )}
+      {map.unclassified && (
+        <>
+          <span className="ml-2">
+            <HeatScale scale={UNCLASSIFIED_SCALE} />
+          </span>
+          Unclassified: brighter is larger
+        </>
+      )}
+      {partialNote(map.columns)}
+      {map.emptyRunning && ` · ${map.emptyRunning.fullLabel}: nothing booked yet`}
+      {averageNote(map)}
+    </figcaption>
   );
 }
 
@@ -744,6 +779,13 @@ function ChildRow({ row, parent, isLast, scale, columns, ...rest }: ChildRowProp
  */
 type SectionHeadline = Pick<TreeHeatmapSection, 'label'> &
   Partial<Pick<TreeHeatmapSection, 'total' | 'average'>>;
+
+/**
+ * A type's headline: its name, with its total and average only when it holds more than one
+ * group. With one, its group's subtotal band, just beneath, already says both.
+ */
+const headline = (section: TreeHeatmapSection): SectionHeadline =>
+  section.groups.length > 1 ? section : { label: section.label };
 
 interface SectionHeadingProps {
   section: SectionHeadline;

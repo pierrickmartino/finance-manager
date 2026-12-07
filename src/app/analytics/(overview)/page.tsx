@@ -24,12 +24,12 @@ import {
   SPENDING_BY_CATEGORY,
   SPENDING_INSIGHTS,
 } from '@/server/services/analytics';
-import { CardGroup } from './card-group';
-import { CardSection } from './card-section';
-import { KeyFiguresPlaceholder, KeyFiguresSection } from './key-figures';
-import { ProfitAndLossSection } from './profit-and-loss';
-import { RecentTransactionsSection } from './recent-transactions';
-import { StreamedSection } from './section';
+import { CardGroup } from '../card-group';
+import { CardSection } from '../card-section';
+import { KeyFiguresPlaceholder, KeyFiguresSection } from '../key-figures';
+import { ProfitAndLossSection } from '../profit-and-loss';
+import { RecentTransactionsSection } from '../recent-transactions';
+import { StreamedSection } from '../section';
 import {
   ASIDE_CLASS,
   BODY_CLASS,
@@ -40,11 +40,11 @@ import {
   PERIOD_GROUP,
   PLACEHOLDER_BLOCK_CLASS,
   SPINE_CLASS,
-} from './page-grid';
-import { PeriodControl } from './period-control';
-import { PeriodPendingProvider, PeriodPendingRegion } from './period-pending';
-import { SpendingInsightsSection } from './spending-insights';
-import { IncomeVsExpensePlaceholder } from './card/income-vs-expense-card';
+} from '../page-grid';
+import { PeriodControl } from '../period-control';
+import { PeriodPendingProvider, PeriodPendingRegion } from '../period-pending';
+import { SpendingInsightsSection } from '../spending-insights';
+import { IncomeVsExpensePlaceholder } from '../card/income-vs-expense-card';
 
 export const metadata: Metadata = { title: 'Analytics · Finance Manager' };
 
@@ -94,7 +94,11 @@ export default async function AnalyticsPage({
   const fmt = await getFormatter();
   const chosen = periodFromParams(params);
   // Started now, and awaited by the section that shows each (nothing is awaited in between).
-  const { sections, today, reading, readingFor } = await loadAnalytics(ctx, chosen, cardPeriods);
+  const { sections, today, presetDates, reading, readingFor } = await loadAnalytics(
+    ctx,
+    chosen,
+    cardPeriods,
+  );
   // The Period is read from no earlier than the first Transaction; the phrase gives those dates.
   const { period } = reading;
   // What a failed section links to meanwhile: the Transactions over the days it reads.
@@ -112,6 +116,7 @@ export default async function AnalyticsPage({
           title="Analytics"
           preset={chosen.preset}
           dates={periodDates(reading)}
+          presetDates={presetDates}
           today={today}
           cardPeriods={cardPeriods}
           unknownPeriod={unknownPeriod(params)}

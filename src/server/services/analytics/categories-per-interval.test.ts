@@ -234,6 +234,41 @@ describe('Categories per interval', () => {
     },
   );
 
+  it('splits the Period by the Interval chosen, every Drill-down leading back with it', async () => {
+    fixToday('2025-03-20');
+    await dataset();
+
+    const view = await loadCategoriesPerInterval(t.ctx, YEARLY, 'month');
+    const data = flat(await view.table);
+
+    expect(view.reading.grain).toBe('month');
+    expect(data.keys.slice(-3)).toEqual(['2025-01', '2025-02', '2025-03']);
+    for (const { value, href } of data.linked) {
+      expect(originOf(href)).toEqual({
+        kind: 'categoriesPerInterval',
+        period: YEARLY,
+        interval: 'month',
+      });
+      expect((await openDrill(t.ctx, href)).value).toBe(value);
+    }
+  });
+
+  it('reads by the grain the Period gives when the Interval chosen would make one column', async () => {
+    fixToday('2025-03-20');
+    await dataset();
+
+    const view = await loadCategoriesPerInterval(t.ctx, presetPeriod('rolling-30-days'), 'year');
+
+    expect(view.reading.grain).toBe('month');
+    expect(view.offeredIntervals).toEqual(['month']);
+    // Its Drill-downs lead back with no Interval: none applied here.
+    const [first] = flat(await view.table).linked;
+    expect(originOf(first!.href)).toEqual({
+      kind: 'categoriesPerInterval',
+      period: presetPeriod('rolling-30-days'),
+    });
+  });
+
   it('sets apart a partial first and a to-date last Interval', async () => {
     fixToday('2025-03-20');
     await dataset();

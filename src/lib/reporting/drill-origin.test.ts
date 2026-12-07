@@ -174,4 +174,31 @@ describe('Drill-down origin', () => {
       });
     }
   });
+
+  it('round-trips Categories per interval with its chosen Interval, and links back to both', () => {
+    const origin: DrillOrigin = {
+      kind: 'categoriesPerInterval',
+      period: presetPeriod('all-time'),
+      interval: 'quarter',
+    };
+    const params = Object.fromEntries(originToParams(origin));
+
+    expect(params).toEqual({
+      origin: 'categoriesPerInterval',
+      originPeriod: 'all-time',
+      originInterval: 'quarter',
+    });
+    expect(originFromParams(params)).toEqual(origin);
+    expect(backLink(origin).href).toBe('/analytics/categories?period=all-time&interval=quarter');
+  });
+
+  it('reads an unknown Interval in an origin as none chosen', () => {
+    expect(
+      originFromParams({
+        origin: 'categoriesPerInterval',
+        originPeriod: 'all-time',
+        originInterval: 'week',
+      }),
+    ).toEqual({ kind: 'categoriesPerInterval', period: presetPeriod('all-time') });
+  });
 });
