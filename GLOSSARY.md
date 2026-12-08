@@ -33,6 +33,10 @@ _Avoid_: Exchange rate, conversion rate
 The sum, in the Base currency, of every Account's balance on a date, each converted at that date's FX rate. A loan's balance counts against it. It moves with FX rates even when no money moves.
 _Avoid_: Wealth, assets, total balance
 
+**FX effect**:
+The part of the change in Net worth over a stretch of time that comes from FX rates moving, not from money moving: each non-CHF Account's balance at the start, and each of its amounts in or out since, valued at the FX rate at the stretch's end instead of the rate on its own date. An Account in the Base currency has none. A loan's Balance snapshots and other changes of balance that are not FX never count in it.
+_Avoid_: Forex effect, currency gain, currency loss, exchange effect
+
 ### Transactions
 
 **Transaction**:
