@@ -121,7 +121,8 @@ describe('getLogo', () => {
     expect(first).toBeNull();
     expect(withinAWeek).toBeNull();
     expect(afterAWeek).toEqual({ contentType: 'image/png', bytes: PNG });
-    expect(sites.requests).toHaveLength(4);
+    // The failure tried ubs.com and www.ubs.com, two requests each.
+    expect(sites.requests).toHaveLength(6);
   });
 
   it.each([
@@ -170,7 +171,8 @@ describe('getLogo', () => {
 
     expect(refreshed).toBeNull();
     expect(withinAWeek).toBeNull();
-    expect(sites.requests).toHaveLength(4);
+    // The failed refresh tried ubs.com and www.ubs.com, two requests each.
+    expect(sites.requests).toHaveLength(6);
   });
 
   it('fetches once for concurrent first requests of the same website', async () => {
@@ -252,6 +254,30 @@ describe('getLogo', () => {
     await getLogo(t.ctx, sites.fetcher, 'netflix.com', NOW);
 
     expect(await isStored('netflix.com')).toBe(false);
+  });
+
+  it('tries the www. host when the bare domain has no icon, as clubmed.ch does', async () => {
+    await payeeWithWebsite('Club Med', 'clubmed.ch');
+    const sites = fakeSites(
+      { 'https://www.clubmed.ch/favicon-light.ico': image(PNG, 'image/x-icon') },
+      {
+        'https://www.clubmed.ch/': homepage(
+          '<link rel="icon" href="/favicon-light.ico">',
+          'https://www.clubmed.ch/',
+        ),
+      },
+    );
+
+    const logo = await getLogo(t.ctx, sites.fetcher, 'clubmed.ch', NOW);
+
+    expect(logo).toEqual({ contentType: 'image/x-icon', bytes: PNG });
+    expect(sites.requests).toEqual([
+      'https://clubmed.ch/',
+      'https://clubmed.ch/favicon.ico',
+      'https://www.clubmed.ch/',
+      'https://www.clubmed.ch/favicon-light.ico',
+    ]);
+    expect(await isStored('clubmed.ch')).toBe(true);
   });
 
   it.each(['localhost', 'UBS.com', 'ubs.com/admin', 'ubs.com:8080'])(
@@ -360,7 +386,7 @@ describe('getLogo, finding the icon a homepage declares', () => {
 
     await getLogo(t.ctx, sites.fetcher, 'ubs.com', NOW);
 
-    expect(sites.requests.slice(1, -1)).toEqual(
+    expect(sites.requests.slice(1, 6)).toEqual(
       ['64', '128', '32', '16', 'unsized'].map((name) => `https://ubs.com/${name}.png`),
     );
   });
@@ -526,6 +552,8 @@ describe('getLogo, finding the icon a homepage declares', () => {
       'https://ubs.com/',
       'https://ubs.com/icon.png',
       'https://ubs.com/favicon.ico',
+      'https://www.ubs.com/',
+      'https://www.ubs.com/favicon.ico',
     ]);
   });
 });
