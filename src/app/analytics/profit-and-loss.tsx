@@ -43,6 +43,8 @@ const LOOKS: Record<ProfitAndLossRowId, RowLook> = {
   unclassified: LINE,
   // Net cash flow closes the flows; the bridge to Net worth carries on below it.
   netCashFlow: SUBTOTAL,
+  fxEffect: LINE,
+  otherBalanceChanges: LINE,
   netWorthChange: FOOT,
 };
 

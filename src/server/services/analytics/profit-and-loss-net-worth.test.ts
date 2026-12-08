@@ -86,7 +86,7 @@ describe('Profit and loss change in Net worth', () => {
 
     const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
 
-    expect(rows.map((row) => row.id).slice(-2)).toEqual(['netCashFlow', 'netWorthChange']);
+    expect(rows.at(-1)?.id).toBe('netWorthChange');
     const row = rowOf(rows, 'netWorthChange')!;
     expect(row.label).toBe('Change in Net worth');
     // −2,430.00 today less −2,840.00 on 31 March: the loan's snapshot and the euro count too.

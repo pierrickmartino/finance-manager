@@ -23,15 +23,15 @@ import {
   type PercentBase,
 } from './key-figure-change';
 import type { SparklinePoint } from './key-figure-sparklines';
-import { bridgeRows, type BridgeLoads } from './profit-and-loss-bridge';
+import { bridgeRows, type BridgeLoads, type NetCashFlowFigures } from './profit-and-loss-bridge';
 import { isIncomplete, type AnalyticsReading } from './reading';
 
 /**
  * Analytics' Profit and loss (GLOSSARY: Profit and loss; spec #247): a short statement of the
  * whole Period, totals only. Income, Expense (shown positive), Profit (Income − Expense), Capital
  * netted over all its groups, Unclassified (only when the Period has any) and Net cash flow
- * (Profit + Capital + Unclassified), then the bridge to Net worth: the change in Net worth
- * (`./profit-and-loss-bridge.ts`). Its flows read the Net cash flow section's query by Category group
+ * (Profit + Capital + Unclassified), then the bridge to Net worth: the FX effect, Other balance
+ * changes and the change in Net worth (`./profit-and-loss-bridge.ts`). Its flows read the Net cash flow section's query by Category group
  * type (every non-Transfer flow, Capital included), so its Net cash flow is that section's total;
  * Transfers, whole or Split-line sides, are left out and Split lines count by their own Category.
  *
@@ -43,7 +43,15 @@ import { isIncomplete, type AnalyticsReading } from './reading';
 export const PROFIT_AND_LOSS = 'Profit and loss';
 
 export type ProfitAndLossRowId =
-  'income' | 'expense' | 'profit' | 'capital' | 'unclassified' | 'netCashFlow' | 'netWorthChange';
+  | 'income'
+  | 'expense'
+  | 'profit'
+  | 'capital'
+  | 'unclassified'
+  | 'netCashFlow'
+  | 'fxEffect'
+  | 'otherBalanceChanges'
+  | 'netWorthChange';
 
 /**
  * What a row reads: a flow, read by Category group type from the Period's Transactions, or a
@@ -124,6 +132,9 @@ interface RowDefinition {
   isUnclassified?: true;
 }
 
+/** Net cash flow: every non-Transfer flow. */
+const netCashFlowOf = (t: GroupTotals): number => t.profit + t.capital + t.unclassified;
+
 const ROWS: readonly RowDefinition[] = [
   {
     id: 'income',
@@ -168,7 +179,7 @@ const ROWS: readonly RowDefinition[] = [
     id: 'netCashFlow',
     label: 'Net cash flow',
     goodDirection: 'up',
-    valueOf: (t) => t.profit + t.capital + t.unclassified,
+    valueOf: netCashFlowOf,
   },
 ];
 
@@ -216,11 +227,24 @@ export async function profitAndLoss(
   reading: AnalyticsReading,
   loads: BridgeLoads,
 ): Promise<AnalyticsProfitAndLoss> {
-  const [report, perInterval, comparison, bridge] = await Promise.all([
-    runReportQuery(ctx, byGroupType(reading.range)),
-    runReportQuery(ctx, byGroupType(reading.range, reading.grain)),
+  const reportLoad = runReportQuery(ctx, byGroupType(reading.range));
+  const perIntervalLoad = runReportQuery(ctx, byGroupType(reading.range, reading.grain));
+  const netCashFlow: Promise<NetCashFlowFigures> = Promise.all([
+    reportLoad,
+    perIntervalLoad,
     loads.comparison,
-    bridgeRows(ctx, reading, loads),
+  ]).then(([periodReport, intervalReport, { earlier }]) => ({
+    value: netCashFlowOf(totalsOf(periodReport)),
+    earlier: netCashFlowOf(totalsOf(earlier)),
+    perInterval: totalsPerInterval(intervalReport, reading).map(({ totals }) =>
+      netCashFlowOf(totals),
+    ),
+  }));
+  const [report, perInterval, comparison, bridge] = await Promise.all([
+    reportLoad,
+    perIntervalLoad,
+    loads.comparison,
+    bridgeRows(ctx, reading, loads, netCashFlow),
   ]);
   const intervals = totalsPerInterval(perInterval, reading);
   const counts = await Promise.all(ROWS.map((row) => cellCount(ctx, report, periodCell(row))));

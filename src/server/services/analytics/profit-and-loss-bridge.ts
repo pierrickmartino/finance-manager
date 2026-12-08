@@ -2,8 +2,10 @@ import { accountsHref } from '@/lib/accounts/links';
 import type { ServiceContext } from '../context';
 import { addDays } from '../fx/dates';
 import { runNetWorthPoints, type ReportTable } from '../reporting';
-import { balanceChange, type Comparison } from './key-figure-change';
-import type { ProfitAndLossRow } from './profit-and-loss';
+import { measureFxEffect } from './fx-effect';
+import { balanceChange, type Comparison, type GoodDirection } from './key-figure-change';
+import { netWorthTrendDates } from './net-worth';
+import type { ProfitAndLossRow, ProfitAndLossRowId } from './profit-and-loss';
 import { isIncomplete, type AnalyticsReading } from './reading';
 
 /**
@@ -13,8 +15,12 @@ import { isIncomplete, type AnalyticsReading } from './reading';
  * compared whenever the Account data reaches back to the Comparison period's start
  * (`balanceChange`).
  *
- * The change in Net worth is Net worth at the end of the Period less Net worth at its start: the
- * computed balances Net worth reads (ADR-0014), each date's at that date's FX rate (ADR-0002).
+ * - The FX effect, measured (`./fx-effect.ts`, ADR-0041), shown when an Account outside the Base
+ *   currency holds or moves money in the Period or its Comparison period, even at zero.
+ * - Other balance changes: the change in Net worth less Net cash flow less the FX effect, shown
+ *   only when not zero (opening balances, Balance snapshots, Accounts with no FX rate).
+ * - The change in Net worth: Net worth at the end of the Period less Net worth at its start, the
+ *   computed balances Net worth reads (ADR-0014), each date's at that date's FX rate (ADR-0002).
  */
 
 /** What the bridge reads besides its Period: the Comparison period, and Net worth over the Period. */
@@ -24,52 +30,72 @@ export interface BridgeLoads {
   trend: Promise<ReportTable>;
 }
 
-/** Net worth at the Comparison period's start (the end of the day before) and at its end. */
-function comparisonTrend(
-  ctx: ServiceContext,
-  { reading, period }: Comparison,
-): Promise<ReportTable> {
-  const start = addDays(period.from, -1);
-  return runNetWorthPoints(ctx, reading.grain, [
-    { key: start, label: start, date: start, isPartial: false },
-    { key: period.to, label: period.to, date: period.to, isPartial: false },
-  ]);
+/** Net cash flow, the row the bridge starts from. */
+export interface NetCashFlowFigures {
+  value: number;
+  /** Over the Comparison period, whether it is compared or not. */
+  earlier: number;
+  /** Per interval of the Period. */
+  perInterval: number[];
+}
+
+/** A figure over the Period, over the Comparison period, and per interval. */
+interface Figures {
+  value: number;
+  earlier: number;
+  perInterval: number[];
+}
+
+/** The Comparison period's start (the end of the day before) and its end. */
+function comparisonDates({ period }: Comparison): [string, string] {
+  return [addDays(period.from, -1), period.to];
+}
+
+/** Net worth at the Comparison period's start and at its end. */
+function comparisonTrend(ctx: ServiceContext, comparison: Comparison): Promise<ReportTable> {
+  return runNetWorthPoints(
+    ctx,
+    comparison.reading.grain,
+    comparisonDates(comparison).map((date) => ({ key: date, label: date, date, isPartial: false })),
+  );
 }
 
 /** Net worth's change from a trend's first point to its last; nothing with no Account. */
 const changeOver = ({ rowTotals }: ReportTable): number =>
   (rowTotals.at(-1) ?? 0) - (rowTotals[0] ?? 0);
 
-/**
- * The change in Net worth over the reading, against the Comparison period, good when up; a point
- * per interval, each that interval's own change, so the points add up to the row.
- */
-async function netWorthChangeRow(
-  ctx: ServiceContext,
-  reading: AnalyticsReading,
-  { comparison: comparisonLoad, trend: trendLoad }: BridgeLoads,
-): Promise<ProfitAndLossRow> {
-  const [comparison, trend] = await Promise.all([comparisonLoad, trendLoad]);
-  const earlierTrend = await comparisonTrend(ctx, comparison);
-  const [value, earlier] = [changeOver(trend), changeOver(earlierTrend)];
+/** Each step of a trend: a point less the one before it, none with no Account. */
+const stepsOf = ({ rowTotals }: ReportTable, count: number): number[] =>
+  Array.from(
+    { length: count },
+    (_, index) => (rowTotals[index + 1] ?? 0) - (rowTotals[index] ?? 0),
+  );
+
+const sum = (values: readonly number[]): number =>
+  values.reduce((total, value) => total + value, 0);
+
+/** A row of the bridge: against the Comparison period, a point per interval, opening the Accounts. */
+function balanceRow(
+  { reading, comparison }: { reading: AnalyticsReading; comparison: Comparison },
+  row: { id: ProfitAndLossRowId; label: string; goodDirection: GoodDirection; unconverted: number },
+  { value, earlier, perInterval }: Figures,
+): ProfitAndLossRow {
   const change = balanceChange(comparison, [value, earlier], {
-    goodDirection: 'up',
+    goodDirection: row.goodDirection,
     href: accountsHref({ date: comparison.period.to }),
   });
-  const totals = trend.rowTotals;
   return {
-    id: 'netWorthChange',
+    id: row.id,
     kind: 'balance',
-    label: 'Change in Net worth',
+    label: row.label,
     value,
     href: accountsHref({ date: reading.to }),
-    unconverted: trend.unconvertedCount,
+    unconverted: row.unconverted,
     earlier: change === null ? null : earlier,
     change,
-    // The trend's first point is the Period's start; each next one an interval's end.
     sparkline: reading.intervals.map((interval, index) => ({
       label: interval.label,
-      value: (totals[index + 1] ?? 0) - (totals[index] ?? 0),
+      value: perInterval[index] ?? 0,
       isPartial: isIncomplete(interval),
     })),
   };
@@ -80,6 +106,71 @@ export async function bridgeRows(
   ctx: ServiceContext,
   reading: AnalyticsReading,
   loads: BridgeLoads,
+  netCashFlowLoad: Promise<NetCashFlowFigures>,
 ): Promise<ProfitAndLossRow[]> {
-  return [await netWorthChangeRow(ctx, reading, loads)];
+  const comparison = await loads.comparison;
+  const [trend, earlierTrend, fx, earlierFx, netCashFlow] = await Promise.all([
+    loads.trend,
+    comparisonTrend(ctx, comparison),
+    measureFxEffect(ctx, netWorthTrendDates(reading)),
+    measureFxEffect(ctx, comparisonDates(comparison)),
+    netCashFlowLoad,
+  ]);
+  const count = reading.intervals.length;
+  const netWorth: Figures = {
+    value: changeOver(trend),
+    earlier: changeOver(earlierTrend),
+    perInterval: stepsOf(trend, count),
+  };
+  const fxEffect: Figures = {
+    value: sum(fx.steps),
+    earlier: sum(earlierFx.steps),
+    perInterval: fx.steps,
+  };
+  // Whatever else moved Net worth, so the rows add up to its change by construction.
+  const other: Figures = {
+    value: netWorth.value - netCashFlow.value - fxEffect.value,
+    earlier: netWorth.earlier - netCashFlow.earlier - fxEffect.earlier,
+    perInterval: netWorth.perInterval.map(
+      (step, index) =>
+        step - (netCashFlow.perInterval[index] ?? 0) - (fxEffect.perInterval[index] ?? 0),
+    ),
+  };
+  const context = { reading, comparison };
+  const unconverted = trend.unconvertedCount;
+  return [
+    ...(fx.isExposed || earlierFx.isExposed
+      ? [
+          balanceRow(
+            context,
+            {
+              id: 'fxEffect',
+              label: 'FX effect',
+              goodDirection: 'neither',
+              unconverted: fx.unconverted,
+            },
+            fxEffect,
+          ),
+        ]
+      : []),
+    ...(other.value === 0
+      ? []
+      : [
+          balanceRow(
+            context,
+            {
+              id: 'otherBalanceChanges',
+              label: 'Other balance changes',
+              goodDirection: 'neither',
+              unconverted,
+            },
+            other,
+          ),
+        ]),
+    balanceRow(
+      context,
+      { id: 'netWorthChange', label: 'Change in Net worth', goodDirection: 'up', unconverted },
+      netWorth,
+    ),
+  ];
 }
