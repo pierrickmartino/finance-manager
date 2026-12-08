@@ -4,6 +4,7 @@ import type { ServiceContext } from '../context';
 import { loadRateTable, type RateTable } from '../fx';
 import { BASE_CURRENCY } from '../fx/constants';
 import { addDays } from '../fx/dates';
+import { measureTransferSlippage } from './transfer-slippage';
 
 /**
  * The FX effect (GLOSSARY: FX effect; ADR-0041), measured rather than taken as a remainder: what
@@ -16,6 +17,9 @@ import { addDays } from '../fx/dates';
  * other change of balance (an opening balance, a Balance snapshot), at its date's rate. Valued so,
  * a stretch's FX effect is its Accounts' change in CHF less those amounts in CHF, and the FX
  * effects of consecutive stretches add up to that of the whole.
+ *
+ * Each cross-currency Transfer completed within a stretch adds its slippage against the day's FX
+ * rate (./transfer-slippage).
  */
 
 export interface FxEffect {
@@ -162,13 +166,14 @@ export async function measureFxEffect(
   const accounts = (await listAccounts(ctx)).filter(({ currency }) => currency !== BASE_CURRENCY);
   if (accounts.length === 0 || dates.length < 2) return none;
   const span = [dates[0]!, dates.at(-1)!] as const;
-  const [transactions, rates, balanceAt] = await Promise.all([
+  const [transactions, rates, balanceAt, slippage] = await Promise.all([
     transactionsWithin(ctx, accounts, span),
     loadRateTable(ctx, { from: span[0], to: span[1] }),
     balancesAt(
       ctx,
       accounts.flatMap((account) => dates.map((date) => ({ account, date }))),
     ),
+    measureTransferSlippage(ctx, span),
   ]);
   const movements = [...transactions, ...(await otherMovements(ctx, accounts, span, transactions))];
   const perAccount = accounts.map((account) =>
@@ -181,8 +186,12 @@ export async function measureFxEffect(
     ),
   );
   return {
-    steps: none.steps.map((_, index) =>
-      perAccount.reduce((sum, steps) => sum + (steps?.[index] ?? 0), 0),
+    steps: none.steps.map(
+      (_, index) =>
+        perAccount.reduce((sum, steps) => sum + (steps?.[index] ?? 0), 0) +
+        slippage
+          .filter(({ date }) => date > dates[index]! && date <= dates[index + 1]!)
+          .reduce((sum, { amountMinor }) => sum + amountMinor, 0),
     ),
     unconverted: perAccount.filter((steps) => steps === null).length,
     isExposed:
