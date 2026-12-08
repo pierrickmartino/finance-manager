@@ -236,7 +236,7 @@ All the money that moved in and out over a stretch of time, Transfers left out: 
 _Avoid_: Net incl. Capital, net profit, net result, bottom line
 
 **Profit and loss**:
-The statement of a Period on Analytics: its Income, Expense, Profit, Capital, Unclassified (when there is any) and Net cash flow, then the FX effect (when any Account outside the Base currency holds money or moves it in the Period or its Comparison period), Other balance changes (when there are any) and the change in Net worth over the Period, which they add up to from Net cash flow; each beside its value over the Comparison period and the change. Capital, Unclassified, the FX effect and Other balance changes are neither good nor bad. The FX effect, Other balance changes and the change in Net worth open the Accounts, not a Drill-down.
+The statement of a Period on Analytics: its Income, Expense, Profit, Capital, Unclassified (when there is any) and Net cash flow, then the FX effect (when any Account outside the Base currency holds money or moves it in the Period or its Comparison period), Other balance changes (when there are any in the Period or its Comparison period) and the change in Net worth over the Period, which they add up to from Net cash flow; each beside its value over the Comparison period and the change. Capital, Unclassified, the FX effect and Other balance changes are neither good nor bad. The FX effect, Other balance changes and the change in Net worth open the Accounts, not a Drill-down.
 _Avoid_: P&L, income statement, statement, summary
 
 **Other balance changes**:

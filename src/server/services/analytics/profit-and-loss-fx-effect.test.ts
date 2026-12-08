@@ -252,6 +252,26 @@ describe('Profit and loss FX effect and Other balance changes', () => {
     expect(rowOf(rows, 'fxEffect')?.value).toBe(0);
   });
 
+  it('shows Other balance changes at zero when there were some only in the Comparison period', async () => {
+    fixToday('2025-05-20');
+    await earlyFrancs();
+    const loan = await account({
+      name: 'Mortgage',
+      kind: 'loan',
+      currency: 'CHF',
+      openingBalanceMinor: -500_000,
+    });
+    await recordBalanceSnapshot(t.ctx, {
+      accountId: loan.id,
+      date: '2025-02-01',
+      balanceMinor: -490_000,
+    });
+
+    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+
+    expect(rowOf(rows, 'otherBalanceChanges')).toMatchObject({ value: 0, earlier: 10_000 });
+  });
+
   it('compares both rows like the change in Net worth, as neither good nor bad', async () => {
     fixToday('2025-05-20');
     await household();

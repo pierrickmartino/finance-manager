@@ -4,7 +4,7 @@ status: accepted
 
 # The FX effect is measured, not taken as the remainder
 
-The Profit and loss bridges Net cash flow to the change in Net worth over the Period through the FX effect. The FX effect is measured on its own: each non-CHF Account's balance at the Period's start and each of its amounts in or out since are valued at the FX rate at the Period's end instead of the rate on their own date, plus what each cross-currency Transfer gained or lost against the FX rate on its date. Whatever else moved Net worth shows as Other balance changes, only when it is not zero, so the rows always add up to the change in Net worth and the FX effect holds nothing but FX.
+The Profit and loss bridges Net cash flow to the change in Net worth over the Period through the FX effect. The FX effect is measured on its own: each non-CHF Account's balance at the Period's start and each of its amounts in or out since are valued at the FX rate at the Period's end instead of the rate on their own date, plus what each cross-currency Transfer gained or lost against the FX rate on its date. Whatever else moved Net worth shows as Other balance changes, only when it is not zero in the Period or its Comparison period, so the rows always add up to the change in Net worth and the FX effect holds nothing but FX.
 
 ## Considered Options
 

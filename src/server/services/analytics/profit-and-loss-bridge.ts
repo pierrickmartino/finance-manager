@@ -18,7 +18,8 @@ import { isIncomplete, type AnalyticsReading } from './reading';
  * - The FX effect, measured (`./fx-effect.ts`, ADR-0041), shown when an Account outside the Base
  *   currency holds or moves money in the Period or its Comparison period, even at zero.
  * - Other balance changes: the change in Net worth less Net cash flow less the FX effect, shown
- *   only when not zero (opening balances, Balance snapshots, Accounts with no FX rate).
+ *   only when not zero in the Period or its Comparison period (opening balances, Balance
+ *   snapshots, Accounts with no FX rate).
  * - The change in Net worth: Net worth at the end of the Period less Net worth at its start, the
  *   computed balances Net worth reads (ADR-0014), each date's at that date's FX rate (ADR-0002).
  */
@@ -153,7 +154,7 @@ export async function bridgeRows(
           ),
         ]
       : []),
-    ...(other.value === 0
+    ...(other.value === 0 && other.earlier === 0
       ? []
       : [
           balanceRow(

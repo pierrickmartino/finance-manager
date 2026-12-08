@@ -12,8 +12,7 @@ import { changeInWords, chf, readingInWords } from './format';
 /**
  * The Critique prompt's Profit and loss: the statement's
  * totals as the page shows them, from Income down to Net cash flow, Expense positive, then the
- * bridge to the change in Net worth (the FX effect when shown, Other balance changes when not
- * zero), over the section's reading: the page's Period, or its Card Period when pinned, named as
+ * bridge to the change in Net worth (the FX effect and Other balance changes when shown), over the section's reading: the page's Period, or its Card Period when pinned, named as
  * such. Beside each row, when the data reaches back that far, its amount over the Comparison
  * period and its change; otherwise the page's note on why it is not compared.
  */
