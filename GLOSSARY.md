@@ -34,7 +34,7 @@ The sum, in the Base currency, of every Account's balance on a date, each conver
 _Avoid_: Wealth, assets, total balance
 
 **FX effect**:
-The part of the change in Net worth over a stretch of time that comes from FX rates moving, not from money moving: each non-CHF Account's balance at the start, and each of its amounts in or out since, valued at the FX rate at the stretch's end instead of the rate on its own date. An Account in the Base currency has none. A loan's Balance snapshots and other changes of balance that are not FX never count in it.
+The part of the change in Net worth over a stretch of time that comes from FX rates moving, not from money moving: each non-CHF Account's balance at the start, and each of its amounts in or out since, valued at the FX rate at the stretch's end instead of the rate on its own date; and what each cross-currency Transfer gained or lost against the FX rate on its date. An Account in the Base currency has none of the first. A loan's Balance snapshots and other changes of balance that are not FX never count in it.
 _Avoid_: Forex effect, currency gain, currency loss, exchange effect
 
 ### Transactions
@@ -236,7 +236,7 @@ All the money that moved in and out over a stretch of time, Transfers left out: 
 _Avoid_: Net incl. Capital, net profit, net result, bottom line
 
 **Profit and loss**:
-The statement of a Period on Analytics: its Income, Expense, Profit, Capital, Unclassified (when there is any) and Net cash flow, each beside its value over the Comparison period and the change. Capital and Unclassified are neither good nor bad.
+The statement of a Period on Analytics: its Income, Expense, Profit, Capital, Unclassified (when there is any) and Net cash flow, then the FX effect and the change in Net worth over the Period, each beside its value over the Comparison period and the change. Capital and Unclassified are neither good nor bad.
 _Avoid_: P&L, income statement, statement, summary
 
 **Comparison period**:
