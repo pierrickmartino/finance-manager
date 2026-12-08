@@ -34,6 +34,10 @@ function trendPoints({ from, to: today, grain, intervals }: AnalyticsReading): N
   ];
 }
 
+/** The days whose end the trend reads: the day before the Period, then each interval's end. */
+export const netWorthTrendDates = (reading: AnalyticsReading): string[] =>
+  trendPoints(reading).map((point) => point.date);
+
 /** Net worth over the reading: at its start, at the end of each interval, the last today. */
 export function netWorthTrend(
   ctx: ServiceContext,

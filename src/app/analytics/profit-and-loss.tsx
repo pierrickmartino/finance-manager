@@ -27,7 +27,7 @@ const LINE: RowLook = { row: 'border-t border-rule', weight: 'font-normal' };
 /** A row closing a part of the statement: set off by a stronger rule and in bold. */
 const SUBTOTAL: RowLook = { row: 'border-t border-rule-strong', weight: 'font-semibold' };
 /**
- * Net cash flow, the statement's foot: ruled above, double-ruled below as a ledger's total. The
+ * The change in Net worth, the statement's foot: ruled above, double-ruled below as a ledger's total. The
  * style is double on every side, but a 1px rule can't split in two, so only the 3px foot does.
  */
 const FOOT: RowLook = {
@@ -41,7 +41,11 @@ const LOOKS: Record<ProfitAndLossRowId, RowLook> = {
   profit: SUBTOTAL,
   capital: LINE,
   unclassified: LINE,
-  netCashFlow: FOOT,
+  // Net cash flow closes the flows; the bridge to Net worth carries on below it.
+  netCashFlow: SUBTOTAL,
+  fxEffect: LINE,
+  otherBalanceChanges: LINE,
+  netWorthChange: FOOT,
 };
 
 /**
@@ -130,7 +134,10 @@ function StatementRow({ row, fmt, hasComparison, toClassify = 0 }: StatementRowP
         {row.label}
         {row.unconverted > 0 && (
           <div className="font-normal">
-            <UnconvertedNote count={row.unconverted} />
+            <UnconvertedNote
+              count={row.unconverted}
+              counted={row.kind === 'balance' ? 'Account' : 'Transaction'}
+            />
           </div>
         )}
         {/* What the row counts can be acted on: the way to classify it. */}
@@ -178,7 +185,8 @@ interface StatementHeadlineProps {
  * What the statement is about, set above it at display size: Profit to date, opening its
  * Transactions, then its change against the Comparison period, whose dates the statement's header
  * just below names. Net cash flow already leads the page as a Key figure, so the statement leads
- * with its own subject; its double-ruled foot row still closes the ledger on Net cash flow.
+ * with its own subject; Net cash flow still closes its flows, and the change in Net worth, its
+ * double-ruled foot, the ledger.
  */
 function StatementHeadline({ row, fmt, comparisonNote }: StatementHeadlineProps) {
   const amount = fmt.amount(row.value, { currency: BASE_CURRENCY, isWhole: true });
@@ -209,9 +217,11 @@ interface ProfitAndLossSectionProps {
 /**
  * Analytics' Profit and loss, once it arrives (GLOSSARY: Profit and loss): the page's spine, its
  * Profit at display size over the Period's statement, ruled as a ledger with no tile around
- * it, a row per figure from Income down to Net cash flow, double-ruled at its foot, each with its
- * sparkline across the Period's intervals from `sm` up. Expense reads positive; each amount, marked
- * "to date" as the Period runs to today, opens the Transactions behind it. Beside it, when the
+ * it, a row per figure from Income down to Net cash flow, then the FX effect and Other balance
+ * changes when shown and the change in Net worth, double-ruled at its foot, each with its
+ * sparkline across the Period's intervals from `sm` up. Expense reads positive; each amount,
+ * marked "to date" as the Period runs to today, opens the Transactions behind it, or for the FX
+ * effect, Other balance changes and the change in Net worth the Accounts. Beside it, when the
  * Account data reaches back that far, each row's amount over the Comparison period and its %
  * change, under one header naming the Comparison period's dates. A note under it says why Capital
  * and Unclassified sit between Profit and Net cash flow. Its header holds its Card Period (GLOSSARY): pinned,

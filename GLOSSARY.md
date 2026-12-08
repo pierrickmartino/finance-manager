@@ -33,6 +33,10 @@ _Avoid_: Exchange rate, conversion rate
 The sum, in the Base currency, of every Account's balance on a date, each converted at that date's FX rate. A loan's balance counts against it. It moves with FX rates even when no money moves.
 _Avoid_: Wealth, assets, total balance
 
+**FX effect**:
+The part of the change in Net worth over a stretch of time that comes from FX rates moving, not from money moving: each non-CHF Account's balance at the start, and each of its amounts in or out since, valued at the FX rate at the stretch's end instead of the rate on its own date; and what each cross-currency Transfer gained or lost against the FX rate on its date. An Account in the Base currency has none of the first. A loan's Balance snapshots and other changes of balance that are not FX never count in it.
+_Avoid_: Forex effect, currency gain, currency loss, exchange effect
+
 ### Transactions
 
 **Transaction**:
@@ -232,8 +236,12 @@ All the money that moved in and out over a stretch of time, Transfers left out: 
 _Avoid_: Net incl. Capital, net profit, net result, bottom line
 
 **Profit and loss**:
-The statement of a Period on Analytics: its Income, Expense, Profit, Capital, Unclassified (when there is any) and Net cash flow, each beside its value over the Comparison period and the change. Capital and Unclassified are neither good nor bad.
+The statement of a Period on Analytics: its Income, Expense, Profit, Capital, Unclassified (when there is any) and Net cash flow, then the FX effect (when any Account outside the Base currency holds money or moves it in the Period or its Comparison period), Other balance changes (when there are any in the Period or its Comparison period) and the change in Net worth over the Period, which they add up to from Net cash flow; each beside its value over the Comparison period and the change. Capital, Unclassified, the FX effect and Other balance changes are neither good nor bad. The FX effect, Other balance changes and the change in Net worth open the Accounts, not a Drill-down.
 _Avoid_: P&L, income statement, statement, summary
+
+**Other balance changes**:
+The part of the change in Net worth over a stretch of time that is neither Net cash flow nor the FX effect: an Account's opening balance when it opens within the stretch, a change in a loan's Balance snapshots, an Account left out for want of an FX rate. A cross-currency Transfer whose sides fall on different days counts what it gained or lost against the FX rate on the later side's date; until then, the money in transit is an Other balance change.
+_Avoid_: Remainder, unexplained, adjustments
 
 **Comparison period**:
 The stretch a Period's figures are compared with. For a Period to date of a calendar quarter, year, or years, it is the same stretch of the previous one, a short month compared up to its last day; for any other Period, the stretch of the same number of days just before it. Flows are compared with it only when the Transactions cover at least nine tenths of it; otherwise the figure says it is not compared, and why.

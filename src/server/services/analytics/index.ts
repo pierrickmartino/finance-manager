@@ -25,10 +25,11 @@ import type {
 import type { SharedSections } from './figures';
 import { profitPerInterval } from './profit-per-interval';
 import { incomeVsExpense } from './income-vs-expense';
-import { loadComparison, type Comparison } from './key-figure-change';
+import { loadComparison } from './key-figure-change';
 import { keyFigures, type AnalyticsKeyFigures } from './key-figures';
 import { netWorthTrend } from './net-worth';
 import { profitAndLoss, type AnalyticsProfitAndLoss } from './profit-and-loss';
+import type { BridgeLoads } from './profit-and-loss-bridge';
 import { recentTransactions, type RecentTransactions } from './recent-transactions';
 import { spendingByCategory } from './spending-by-category';
 import { lastCompleteMonthInsights, type SpendingInsights } from './spending-insights';
@@ -131,19 +132,15 @@ type PinnableSections = Pick<
   'incomeVsExpense' | 'spendingByCategory' | 'profitAndLoss' | 'profitPerInterval'
 >;
 
-/** What the pinnable sections share with the Key figures while they follow the page. */
-interface PageShared {
-  comparison: Promise<Comparison>;
-}
-
 /**
  * Starts the pinnable sections, each over its reading (`sectionReadings`). Unpinned, Profit and
- * loss shares the Key figures' comparison (`PageShared`); pinned, it runs its own.
+ * loss shares the Key figures' comparison and Net worth trend (`BridgeLoads`); pinned, it runs its
+ * own.
  */
 function loadPinnableSections(
   ctx: ServiceContext,
   readingFor: (section: PinnableSection) => SectionReading,
-  shared: PageShared,
+  shared: BridgeLoads,
   dataStart: DataStart,
 ): PinnableSections {
   return {
@@ -157,7 +154,12 @@ function loadPinnableSections(
       profitAndLoss(
         ctx,
         reading,
-        isPinned ? loadComparison(ctx, reading, dataStart) : shared.comparison,
+        isPinned
+          ? {
+              comparison: loadComparison(ctx, reading, dataStart),
+              trend: netWorthTrend(ctx, reading),
+            }
+          : shared,
       ),
     ),
     profitPerInterval: pinnable(readingFor('profit-per-interval'), ({ reading }) =>
@@ -212,7 +214,7 @@ export async function loadAnalytics(
       spendingInsights: lastCompleteMonthInsights(ctx, reading),
       recentTransactions: recentTransactions(ctx),
       accountBalances: balances,
-      ...loadPinnableSections(ctx, readingFor, { comparison }, dataStart),
+      ...loadPinnableSections(ctx, readingFor, { comparison, trend: sections.trend }, dataStart),
     },
   };
 }
