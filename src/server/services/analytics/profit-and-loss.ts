@@ -18,42 +18,52 @@ import {
   EVERY_FLOW,
   flowsComparisonNote,
   periodChange,
-  type Comparison,
   type GoodDirection,
   type KeyFigureChange,
   type PercentBase,
 } from './key-figure-change';
 import type { SparklinePoint } from './key-figure-sparklines';
+import { bridgeRows, type BridgeLoads } from './profit-and-loss-bridge';
 import { isIncomplete, type AnalyticsReading } from './reading';
 
 /**
  * Analytics' Profit and loss (GLOSSARY: Profit and loss; spec #247): a short statement of the
  * whole Period, totals only. Income, Expense (shown positive), Profit (Income − Expense), Capital
  * netted over all its groups, Unclassified (only when the Period has any) and Net cash flow
- * (Profit + Capital + Unclassified). It reads the Net cash flow section's query by Category group
+ * (Profit + Capital + Unclassified), then the bridge to Net worth: the change in Net worth
+ * (`./profit-and-loss-bridge.ts`). Its flows read the Net cash flow section's query by Category group
  * type (every non-Transfer flow, Capital included), so its Net cash flow is that section's total;
  * Transfers, whole or Split-line sides, are left out and Split lines count by their own Category.
  *
  * Each row's change against the Comparison period follows the Key figures' rule, read from the
- * same loads, Profit's % too; Capital's and Unclassified's changes are neither good nor bad.
+ * same loads, Profit's % too; Capital's and Unclassified's changes are neither good nor bad. The
+ * bridge's rows are balances, not flows: they compare by the Account data alone.
  */
 
 export const PROFIT_AND_LOSS = 'Profit and loss';
 
 export type ProfitAndLossRowId =
-  'income' | 'expense' | 'profit' | 'capital' | 'unclassified' | 'netCashFlow';
+  'income' | 'expense' | 'profit' | 'capital' | 'unclassified' | 'netCashFlow' | 'netWorthChange';
+
+/**
+ * What a row reads: a flow, read by Category group type from the Period's Transactions, or a
+ * balance, read from the Accounts' balances at the Period's start and end (the bridge to Net
+ * worth).
+ */
+export type ProfitAndLossRowKind = 'flow' | 'balance';
 
 export interface ProfitAndLossRow {
   id: ProfitAndLossRowId;
+  kind: ProfitAndLossRowKind;
   label: string;
   /** Over the Period, CHF minor units. Expense is what went out, net of refunds, as a positive amount. */
   value: number;
   /**
-   * What the amount opens: its Drill-down over the Period, or for Unclassified the Transactions
-   * list filtered to Unclassified over the Period's dates.
+   * What the amount opens: a flow its Drill-down over the Period, or for Unclassified the
+   * Transactions list filtered to Unclassified over the Period's dates; a balance the Accounts.
    */
   href: string;
-  /** Its Transactions left out for want of an FX rate. */
+  /** A flow's Transactions, or a balance's Accounts, left out for want of an FX rate. */
   unconverted: number;
   /**
    * Over the Comparison period, CHF minor units, as `value` is read; null when the Account data
@@ -61,8 +71,9 @@ export interface ProfitAndLossRow {
    */
   earlier: number | null;
   /**
-   * Against its value over the Comparison period, opening the Transactions of both stretches; null
-   * when the Account data doesn't reach back to the Comparison period.
+   * Against its value over the Comparison period, a flow's opening the Transactions of both
+   * stretches, a balance's the Accounts; null when the Account data doesn't reach back to the
+   * Comparison period (for a flow, when the Transactions cover too little of it).
    */
   change: KeyFigureChange | null;
   /**
@@ -73,7 +84,7 @@ export interface ProfitAndLossRow {
 }
 
 export interface AnalyticsProfitAndLoss {
-  /** The statement's rows, in order; Net cash flow last. */
+  /** The statement's rows, in order: the flows down to Net cash flow, then the bridge to Net worth. */
   rows: ProfitAndLossRow[];
   /** Why no row has a change, where the reader should be told (`flowsComparisonNote`); else null. */
   comparisonNote: string | null;
@@ -198,17 +209,18 @@ const bothCell = ({ selector }: RowDefinition): CellRef => ({
 /**
  * The statement over the reading, each row against the Comparison period the Key figures read
  * (`loadComparison`, shared). Its Net cash flow is the Net cash flow Key figure's, over the same
- * Period.
+ * Period; its bridge reads the Net worth trend the Key figures read when it follows the page.
  */
 export async function profitAndLoss(
   ctx: ServiceContext,
   reading: AnalyticsReading,
-  comparisonLoad: Promise<Comparison>,
+  loads: BridgeLoads,
 ): Promise<AnalyticsProfitAndLoss> {
-  const [report, perInterval, comparison] = await Promise.all([
+  const [report, perInterval, comparison, bridge] = await Promise.all([
     runReportQuery(ctx, byGroupType(reading.range)),
     runReportQuery(ctx, byGroupType(reading.range, reading.grain)),
-    comparisonLoad,
+    loads.comparison,
+    bridgeRows(ctx, reading, loads),
   ]);
   const intervals = totalsPerInterval(perInterval, reading);
   const counts = await Promise.all(ROWS.map((row) => cellCount(ctx, report, periodCell(row))));
@@ -228,6 +240,7 @@ export async function profitAndLoss(
     });
     return {
       id,
+      kind: 'flow',
       label,
       value,
       href: isUnclassified
@@ -247,11 +260,14 @@ export async function profitAndLoss(
   return {
     comparisonNote: flowsComparisonNote(comparison),
     toClassify: unclassified ? unclassified.counted + unclassified.unconverted : 0,
-    rows: ROWS.flatMap((definition, index) =>
-      // Unclassified shows when the Period has any, counted or not, even if they net to zero.
-      definition.isUnclassified && !hasTransactions(counts[index]!)
-        ? []
-        : [rowOf(definition, index)],
-    ),
+    rows: [
+      ...ROWS.flatMap((definition, index) =>
+        // Unclassified shows when the Period has any, counted or not, even if they net to zero.
+        definition.isUnclassified && !hasTransactions(counts[index]!)
+          ? []
+          : [rowOf(definition, index)],
+      ),
+      ...bridge,
+    ],
   };
 }

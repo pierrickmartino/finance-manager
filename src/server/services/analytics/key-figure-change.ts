@@ -216,6 +216,22 @@ export function periodChange(
 }
 
 /**
+ * A balance figure's change against its value over the Comparison period (the Profit and loss's
+ * change in Net worth), opening `href`; null when the Account data doesn't reach back to the
+ * Comparison period's start, the rule Net worth follows. A balance is not a flow, so how much of
+ * the Comparison period the Transactions cover (ADR-0032) doesn't decide.
+ */
+export function balanceChange(
+  window: ComparisonWindow,
+  values: readonly [value: number, earlier: number],
+  options: { goodDirection: GoodDirection; href: string },
+): KeyFigureChange | null {
+  const { reading, period } = window;
+  if (!reachesBack(window, period.from)) return null;
+  return changeOf(values, { ...options, period, today: reading.to });
+}
+
+/**
  * Net cash flow's change against the Comparison period, opening every flow of both stretches;
  * null when the data doesn't reach back. The Profit and loss's Net cash flow row reads the same.
  */

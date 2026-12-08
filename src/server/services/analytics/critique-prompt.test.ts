@@ -118,6 +118,8 @@ describe('Critique prompt', () => {
         "| Profit | CHF 1'400 | CHF 800 | +CHF 600 (+75.1%) |",
         '| Capital | CHF 0 | CHF 0 | CHF 0 |',
         "| Net cash flow | CHF 1'400 | CHF 800 | +CHF 600 (+75.1%) |",
+        // Every Account is in CHF and opened empty: Net worth moved by the Net cash flow.
+        "| Change in Net worth | CHF 1'400 | CHF 800 | +CHF 600 (+75.1%) |",
       ].join('\n'),
     );
   });

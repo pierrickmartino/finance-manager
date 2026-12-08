@@ -460,7 +460,15 @@ describe("a figure's change", () => {
     for (const id of ['income', 'expense', 'profit', 'netCashFlow'] as const) {
       expect(figures[id].change, id).toBeNull();
     }
-    expect(statement.rows.every((row) => row.change === null)).toBe(true);
+    const [flows, balances] = [
+      statement.rows.filter((row) => row.kind === 'flow'),
+      statement.rows.filter((row) => row.kind === 'balance'),
+    ];
+    expect(flows.every((row) => row.change === null)).toBe(true);
+    // The change in Net worth compares balances: the Account data reaches back.
+    expect(balances.map((row) => [row.id, row.change?.amount])).toEqual([
+      ['netWorthChange', 3_000 - 1_000],
+    ]);
     const note = 'Not compared: Transactions start 15 Apr 2025';
     expect(statement.comparisonNote).toBe(note);
     const [netWorth, netCashFlow] = keyFigures.figures;

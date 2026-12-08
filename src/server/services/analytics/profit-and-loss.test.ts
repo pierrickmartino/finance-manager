@@ -91,6 +91,15 @@ async function dataset(): Promise<void> {
 
 const SINCE_MID_FEBRUARY: Period = { kind: 'custom', from: '2025-02-15' };
 
+/**
+ * The statement's flows, down to Net cash flow: its bridge to Net worth, read from balances, has
+ * its own tests (./profit-and-loss-net-worth.test.ts).
+ */
+const flowsOnly = <Section extends { rows: ProfitAndLossRow[] }>(section: Section): Section => ({
+  ...section,
+  rows: section.rows.filter((row) => row.kind === 'flow'),
+});
+
 const amounts = (rows: readonly ProfitAndLossRow[]) => rows.map((row) => [row.label, row.value]);
 
 const rowOf = (rows: readonly ProfitAndLossRow[], id: ProfitAndLossRow['id']) =>
@@ -111,7 +120,7 @@ describe('Profit and loss', () => {
     fixToday('2025-05-20');
     await dataset();
 
-    const { rows } = await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss');
+    const { rows } = flowsOnly(await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss'));
 
     // 1,500.00 in (the 10 February salary falls before the Period). Expense: 200.00 + 300.00 −
     // 50.00 refund + the split's 200.00 of groceries, shown positive. Capital nets the property
@@ -139,7 +148,7 @@ describe('Profit and loss', () => {
     await dataset();
 
     for (const period of [SINCE_MID_FEBRUARY, presetPeriod('quarter-to-date')]) {
-      const { rows } = await loadSection(t.ctx, period, 'profitAndLoss');
+      const { rows } = flowsOnly(await loadSection(t.ctx, period, 'profitAndLoss'));
       const table = await loadSection(t.ctx, period, 'profitPerInterval');
       const tableNet = table.heatmap.rows.find((row) => row.key === 'netCashFlow')?.total;
       const [profit, capital, unclassified, net] = (
@@ -155,7 +164,9 @@ describe('Profit and loss', () => {
     fixToday('2025-05-20');
     await dataset();
 
-    const { rows } = await loadSection(t.ctx, presetPeriod('quarter-to-date'), 'profitAndLoss');
+    const { rows } = flowsOnly(
+      await loadSection(t.ctx, presetPeriod('quarter-to-date'), 'profitAndLoss'),
+    );
 
     expect(amounts(rows)).toEqual([
       ['Income', 100_000],
@@ -171,7 +182,7 @@ describe('Profit and loss', () => {
     fixToday('2025-05-20');
     await dataset();
 
-    const { rows } = await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss');
+    const { rows } = flowsOnly(await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss'));
 
     const drilled: [string, number | null][] = [];
     for (const row of rows.filter((row) => row.id !== 'unclassified')) {
@@ -206,7 +217,9 @@ describe('Profit and loss', () => {
       { bookingDate: '2025-05-12', amountMinor: -30_000, classify: groceries },
     ]);
 
-    const { rows, toClassify } = await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss');
+    const { rows, toClassify } = flowsOnly(
+      await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss'),
+    );
 
     expect(amounts(rows)).toEqual([
       ['Income', 120_000],
@@ -229,7 +242,9 @@ describe('Profit and loss', () => {
       { bookingDate: '2025-05-12', amountMinor: 4_000 },
     ]);
 
-    const { rows, toClassify } = await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss');
+    const { rows, toClassify } = flowsOnly(
+      await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss'),
+    );
 
     expect(amounts(rows)).toEqual([
       ['Income', 120_000],
@@ -259,7 +274,7 @@ describe('Profit and loss', () => {
       { bookingDate: '2025-02-20', amountMinor: -1_000 },
     ]);
 
-    const { rows } = await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss');
+    const { rows } = flowsOnly(await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss'));
 
     expect(amounts(rows)).toEqual([
       ['Income', 40_000],
@@ -275,7 +290,7 @@ describe('Profit and loss', () => {
     fixToday('2025-05-20');
     await dataset();
 
-    const { rows } = await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss');
+    const { rows } = flowsOnly(await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss'));
 
     // February cut short at the 15th and May to date are partial. Expense reads positive, as the
     // row does; each line adds up to its row's amount.
@@ -302,7 +317,9 @@ describe('Profit and loss', () => {
   it('shows CHF 0 rows for a Period with no Transactions', async () => {
     fixToday('2025-05-20');
 
-    const { rows } = await loadSection(t.ctx, presetPeriod('quarter-to-date'), 'profitAndLoss');
+    const { rows } = flowsOnly(
+      await loadSection(t.ctx, presetPeriod('quarter-to-date'), 'profitAndLoss'),
+    );
 
     expect(amounts(rows)).toEqual([
       ['Income', 0],
@@ -329,7 +346,7 @@ describe('Profit and loss', () => {
       { bookingDate: '2025-05-13', amountMinor: -1_000 },
     ]);
 
-    const { rows } = await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss');
+    const { rows } = flowsOnly(await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss'));
 
     // The Unclassified payment can't be counted, yet the row shows so its flag isn't lost.
     expect(rows.map((row) => [row.id, row.value, row.unconverted])).toEqual([
@@ -357,7 +374,7 @@ describe('Profit and loss change', () => {
     fixToday('2025-05-20');
     await dataset();
 
-    const { rows } = await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss');
+    const { rows } = flowsOnly(await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss'));
 
     expect(changes(rows)).toEqual([
       ['income', 100_000, 2, true],
@@ -383,7 +400,9 @@ describe('Profit and loss change', () => {
     fixToday('2025-05-20');
     await quarters();
 
-    const { rows } = await loadSection(t.ctx, presetPeriod('quarter-to-date'), 'profitAndLoss');
+    const { rows } = flowsOnly(
+      await loadSection(t.ctx, presetPeriod('quarter-to-date'), 'profitAndLoss'),
+    );
 
     expect(changes(rows)).toEqual([
       ['income', 90_000, 9, true],
@@ -400,7 +419,9 @@ describe('Profit and loss change', () => {
     fixToday('2025-05-20');
     await quarters();
 
-    const { rows } = await loadSection(t.ctx, presetPeriod('quarter-to-date'), 'profitAndLoss');
+    const { rows } = flowsOnly(
+      await loadSection(t.ctx, presetPeriod('quarter-to-date'), 'profitAndLoss'),
+    );
 
     const both: [string, number | null][] = [];
     for (const row of rows) {
@@ -432,7 +453,9 @@ describe('Profit and loss change', () => {
       { bookingDate: '2025-05-16', amountMinor: -2_000 },
     ]);
 
-    const { rows } = await loadSection(t.ctx, presetPeriod('quarter-to-date'), 'profitAndLoss');
+    const { rows } = flowsOnly(
+      await loadSection(t.ctx, presetPeriod('quarter-to-date'), 'profitAndLoss'),
+    );
 
     expect(rows.map((row) => [row.id, row.earlier, row.change])).toEqual([
       ['income', null, null],
@@ -477,7 +500,7 @@ async function pageWith(period: Period, pins: CardPeriods = NO_PINS) {
   await Promise.allSettled(Object.values(sections));
   const { figures } = await sections.keyFigures;
   const netCashFlow = figures.find((figure) => figure.id === 'netCashFlow')!;
-  return { profitAndLoss: await sections.profitAndLoss, netCashFlow };
+  return { profitAndLoss: flowsOnly(await sections.profitAndLoss), netCashFlow };
 }
 
 describe('Profit and loss pinned to its own Card Period', () => {
