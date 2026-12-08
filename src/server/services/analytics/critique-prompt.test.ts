@@ -62,6 +62,33 @@ async function household(): Promise<Account> {
   return account;
 }
 
+/**
+ * The household, plus a EUR savings Account at a Bank named nowhere else, holding EUR 1,000.00
+ * since 2020 with no Transactions. CHF per EUR: 0.90 from 1 May 2023, 0.92 from 1 December 2023,
+ * 0.95 from 1 May 2024, 0.96 from 1 December 2024 and 0.97 from 1 May 2025.
+ */
+async function householdWithEuros(): Promise<void> {
+  await household();
+  const bank = await createBank(t.ctx, { name: 'Qwv Bank' });
+  await createAccount(t.ctx, {
+    bankId: bank.id,
+    name: 'Qwv Savings',
+    currency: 'EUR',
+    iban: 'FR76 3000 6000 0112 3456 7890 189',
+    kind: 'savings',
+    importFormat: null,
+    openingDate: '2020-01-01',
+    openingBalanceMinor: 100_000,
+  });
+  await seedEurRates(t.ctx, [
+    ['2023-05-01', '0.9000'],
+    ['2023-12-01', '0.9200'],
+    ['2024-05-01', '0.9500'],
+    ['2024-12-01', '0.9600'],
+    ['2025-05-01', '0.9700'],
+  ]);
+}
+
 /** The prompt's `##` headings, in order. */
 const headings = (text: string) => [...text.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
 
@@ -139,6 +166,71 @@ describe('Critique prompt', () => {
     expect(profitAndLoss).toContain('| Profit | CHF 200 | CHF 800 |');
     // The other sections still follow the page.
     expect(section(text, 'Key figures')).toContain('Period: Last 12 months');
+  });
+
+  it('carries the FX effect and the change in Net worth for a household with a EUR Account', async () => {
+    fixToday('2025-05-20');
+    await householdWithEuros();
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY);
+
+    // EUR 1,000.00 went from 0.95 to 0.97 over the Period (+20.00), and from 0.90 to 0.95 over
+    // the Comparison period (+50.00). Net worth moved by the Net cash flow and the FX effect:
+    // 1,399.90 + 20.00 against 799.60 + 50.00. Nothing else moved it.
+    const profitAndLoss = section(text, 'Profit and loss');
+    expect(profitAndLoss).toContain(
+      [
+        "| Net cash flow | CHF 1'400 | CHF 800 | +CHF 600 (+75.1%) |",
+        '| FX effect | CHF 20 | CHF 50 | -CHF 30 (-60.0%) |',
+        "| Change in Net worth | CHF 1'420 | CHF 850 | +CHF 570 (+67.1%) |",
+      ].join('\n'),
+    );
+    expect(profitAndLoss).not.toContain('Other balance changes');
+  });
+
+  it('carries Other balance changes when not zero, naming no Account or Bank', async () => {
+    fixToday('2025-05-20');
+    await householdWithEuros();
+    const bank = await createBank(t.ctx, { name: 'Qwv Trust' });
+    await createAccount(t.ctx, {
+      bankId: bank.id,
+      name: 'Qwv Reserve',
+      currency: 'CHF',
+      kind: 'savings',
+      importFormat: null,
+      openingDate: '2025-01-15',
+      openingBalanceMinor: 30_000,
+    });
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY);
+
+    // The reserve opened within the Period with 300.00: neither a flow nor FX.
+    const profitAndLoss = section(text, 'Profit and loss');
+    expect(profitAndLoss).toContain(
+      [
+        '| FX effect | CHF 20 | CHF 50 | -CHF 30 (-60.0%) |',
+        '| Other balance changes | CHF 300 | CHF 0 |',
+      ].join('\n'),
+    );
+    expect(profitAndLoss).toContain("| Change in Net worth | CHF 1'720 | CHF 850 |");
+    // Only the Account balances section lists Accounts by name; never a Bank or IBAN.
+    expect(profitAndLoss).not.toMatch(/Qwv|EUR/);
+    expect(text).not.toMatch(/Qwv Bank|Qwv Trust|FR76|EUR/);
+  });
+
+  it('carries the FX effect and the change in Net worth over the Card Period when pinned', async () => {
+    fixToday('2025-05-20');
+    await householdWithEuros();
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY, { 'profit-and-loss': 'year-to-date' });
+
+    // Since the end of 2024 the euro went from 0.96 to 0.97 (+10.00), and over the same days of
+    // 2024 from 0.92 to 0.95 (+30.00). Net cash flow 199.90 against 799.60.
+    const profitAndLoss = section(text, 'Profit and loss');
+    expect(profitAndLoss).toContain('| FX effect | CHF 10 | CHF 30 | -CHF 20 (-66.7%) |');
+    expect(profitAndLoss).toContain(
+      '| Change in Net worth | CHF 210 | CHF 830 | -CHF 620 (-74.7%) |',
+    );
   });
 
   it("matches Analytics' own Profit and loss figures", async () => {
@@ -287,6 +379,42 @@ describe('Critique prompt', () => {
       ].join('\n'),
     );
     expect(keyFigures).not.toContain('Comparison period');
+  });
+
+  it('says why the flows are not compared when only the change in Net worth is', async () => {
+    fixToday('2025-05-20');
+    const bank = await createBank(t.ctx, { name: 'Zyx Bank' });
+    const account = await createAccount(t.ctx, {
+      bankId: bank.id,
+      name: 'Everyday',
+      currency: 'CHF',
+      kind: 'current',
+      importFormat: null,
+      openingDate: '2024-01-01',
+      openingBalanceMinor: 100_000,
+    });
+    await seedClassified(t.ctx, account, [
+      { bookingDate: '2025-01-10', amountMinor: 10_000 },
+      { bookingDate: '2025-04-10', amountMinor: 50_000 },
+    ]);
+
+    const text = await buildCritiquePrompt(t.ctx, presetPeriod('quarter-to-date'));
+
+    // The quarter to date is compared with 1 Jan – 19 Feb, but the Transactions start on
+    // 10 January, under nine tenths of it: the flows are not compared. The Account opened in 2024,
+    // so Net worth still compares: 1,000.00 to 1,100.00 then, 1,100.00 to 1,600.00 now.
+    const profitAndLoss = section(text, 'Profit and loss');
+    expect(profitAndLoss).toContain(
+      [
+        'Period: Quarter to date, 1 Apr – 20 May 2025 (today).',
+        'Comparison period: 1 Jan – 19 Feb 2025.',
+        'Not compared: Transactions start 10 Jan 2025, so the rows down to Net cash flow show n/a.',
+      ].join('\n'),
+    );
+    expect(profitAndLoss).toContain('| Net cash flow | CHF 500 | n/a | n/a |');
+    expect(profitAndLoss).toContain(
+      '| Change in Net worth | CHF 500 | CHF 100 | +CHF 400 (+400.0%) |',
+    );
   });
 
   it('tables Income, Expense, Profit and Net cash flow per Interval, partial ones marked', async () => {
