@@ -9,6 +9,7 @@ import {
   SECTION_TITLE_CLASS,
   WARNING_NOTICE_CLASS,
 } from '@/components/surface';
+import { Icon } from '@/components/app-shell/icon';
 import { useBackdropClose } from '@/components/use-backdrop-close';
 import { buildCritiquePromptAction, type CritiquePromptPage } from './actions';
 import { usePeriodPending } from './period-pending';
@@ -31,6 +32,16 @@ const UNANSWERED = 'The server did not answer.';
 
 /** The hint beside the button while there is no Transaction to read. */
 const NOTHING_TO_CRITIQUE = 'Nothing to critique yet';
+
+/** The share button's name, for a screen reader and as its tooltip. */
+const OPEN_LABEL = 'Copy critique prompt';
+
+/**
+ * The share button: an icon framed like the Period control beside it (SEGMENTED_CONTROL_CLASS),
+ * its 16px icon, 6px padding and 1px border making it the control's height (30px), never taller.
+ */
+const SHARE_BUTTON_CLASS =
+  'inline-flex shrink-0 items-center justify-center rounded-lg border border-rule p-1.5 text-ink-soft hover:bg-sunken hover:text-ink disabled:opacity-40';
 
 /** Why the button waits while a Period change is pending, for a screen reader. */
 const WAITING_FOR_PERIOD = 'Waiting for the new Period to load.';
@@ -100,12 +111,14 @@ export function CritiquePrompt({ page, hasTransactions }: CritiquePromptProps) {
         )}
         <button
           type="button"
-          className={`touch-target ${SECONDARY_BUTTON_CLASS}`}
+          className={`touch-target ${SHARE_BUTTON_CLASS}`}
           disabled={isPeriodPending || !hasTransactions}
+          aria-label={OPEN_LABEL}
+          title={OPEN_LABEL}
           aria-describedby={!hasTransactions ? hintId : isPeriodPending ? waitingId : undefined}
           onClick={open}
         >
-          Copy critique prompt
+          <Icon name="share" />
         </button>
       </span>
       <CritiquePromptDialog

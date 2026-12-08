@@ -21,6 +21,7 @@ const PATHS = {
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
   pin: 'M12 16v6M8 3h8l-1.5 6L18 12v4H6v-4l3.5-3z',
   import: 'M12 3v12M7 10l5 5 5-5M4 21h16',
+  share: 'M12 15V3M7 8l5-5 5 5M8 11H5v10h14V11h-3',
   collapse: 'M15 6l-6 6 6 6',
   expand: 'M9 6l6 6-6 6',
   chevronDown: 'M6 9l6 6 6-6',
