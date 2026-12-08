@@ -130,16 +130,20 @@ const valued =
   (amountMinor: number, date: string): number | null =>
     amountMinor === 0 ? 0 : (rates.toChf(amountMinor, currency, date)?.amountMinor ?? null);
 
-/** One Account's FX effect per stretch between `dates`; null when an amount has no FX rate. */
+/**
+ * One Account's FX effect per stretch between `dates`; null for a stretch whose balance at either
+ * end, or an amount within, has no FX rate. Net worth leaves such a balance out of its point, so
+ * the stretch's change is an Other balance change; the Account's other stretches still count.
+ */
 function accountSteps(
   account: Account,
   dates: readonly string[],
   balanceAt: (at: DatedAccount) => number,
   movements: readonly Movement[],
   rates: RateTable,
-): number[] | null {
+): (number | null)[] {
   const chf = valued(rates, account.currency);
-  const steps = dates.slice(1).map((end, index) => {
+  return dates.slice(1).map((end, index) => {
     const start = dates[index]!;
     const amounts = movements
       .filter((movement) => movement.date > start && movement.date <= end)
@@ -151,7 +155,6 @@ function accountSteps(
     if (atStart === null || atEnd === null || amounts.includes(null)) return null;
     return atEnd - atStart - amounts.reduce<number>((sum, amount) => sum + amount!, 0);
   });
-  return steps.includes(null) ? null : (steps as number[]);
 }
 
 /**
@@ -188,12 +191,12 @@ export async function measureFxEffect(
   return {
     steps: none.steps.map(
       (_, index) =>
-        perAccount.reduce((sum, steps) => sum + (steps?.[index] ?? 0), 0) +
+        perAccount.reduce((sum, steps) => sum + (steps[index] ?? 0), 0) +
         slippage
           .filter(({ date }) => date > dates[index]! && date <= dates[index + 1]!)
           .reduce((sum, { amountMinor }) => sum + amountMinor, 0),
     ),
-    unconverted: perAccount.filter((steps) => steps === null).length,
+    unconverted: perAccount.filter((steps) => steps.includes(null)).length,
     isExposed:
       transactions.length > 0 ||
       movements.some((movement) => movement.amountMinor !== 0) ||

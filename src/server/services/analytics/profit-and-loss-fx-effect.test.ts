@@ -316,6 +316,28 @@ describe('Profit and loss FX effect and Other balance changes', () => {
 
     expect(rowOf(rows, 'fxEffect')).toMatchObject({ value: 0, unconverted: 1 });
   });
+
+  it('measures a EUR Account from the first Net worth point its FX rate reaches', async () => {
+    fixToday('2025-05-20');
+    await earlyFrancs();
+    await account({ name: 'Euros', currency: 'EUR', openingBalanceMinor: 100_000 });
+    await seedEurRates(t.ctx, [
+      ['2025-04-15', '0.9600'],
+      ['2025-04-30', '0.9800'],
+      ['2025-05-20', '0.9700'],
+    ]);
+
+    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+
+    // April: no rate on 31 March, left out of Net worth there; May: EUR 1,000.00 from 0.98 to
+    // 0.97, −10.00.
+    const fx = rowOf(rows, 'fxEffect')!;
+    expect(fx).toMatchObject({ value: -1_000, unconverted: 1 });
+    expect(fx.sparkline.map((point) => point.value)).toEqual([0, -1_000]);
+    // EUR 1,000.00 entering Net worth at 0.98 on 30 April.
+    expect(rowOf(rows, 'otherBalanceChanges')?.value).toBe(98_000);
+    expect(rowOf(rows, 'netWorthChange')?.value).toBe(97_000);
+  });
 });
 
 /**
