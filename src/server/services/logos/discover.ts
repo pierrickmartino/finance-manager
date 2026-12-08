@@ -15,8 +15,10 @@ const WANTED_SIZE = 64;
 
 /**
  * Finds a website's icon (ADR-0026): the best one its homepage declares, then its
- * `/favicon.ico`. The first that is a valid image wins. Null when the site has no usable icon,
- * or when it is not found within LOGO_FETCH_BUDGET_MS.
+ * `/favicon.ico`. The first that is a valid image wins. A bare domain with no usable icon is
+ * tried again as its `www.` host: some sites serve nothing on the bare domain over HTTPS
+ * (clubmed.ch resets the connection; www.clubmed.ch answers). Null when neither has a usable
+ * icon, or when none is found within LOGO_FETCH_BUDGET_MS.
  */
 export async function findIcon(sites: SiteFetcher, host: string): Promise<LogoImage | null> {
   const budget = new AbortController();
@@ -43,7 +45,26 @@ async function searchIcon(
   host: string,
   signal: AbortSignal,
 ): Promise<LogoImage | null> {
-  const urls = [...(await homepageIconUrls(sites, host, signal)), `https://${host}/favicon.ico`];
+  // A website is stored without its `www.` (normalizeWebsite), so the `www.` host is always another.
+  for (const candidate of [host, `www.${host}`]) {
+    if (signal.aborted) return null;
+    const logo = await searchHostIcon(sites, host, candidate, signal);
+    if (logo) return logo;
+  }
+  return null;
+}
+
+/** The icon one candidate host serves; failures are logged under the website's `host`. */
+async function searchHostIcon(
+  sites: SiteFetcher,
+  host: string,
+  candidate: string,
+  signal: AbortSignal,
+): Promise<LogoImage | null> {
+  const urls = [
+    ...(await homepageIconUrls(sites, host, candidate, signal)),
+    `https://${candidate}/favicon.ico`,
+  ];
   for (const url of urls) {
     if (signal.aborted) return null;
     const logo = await fetchLogo(sites, host, url, signal);
@@ -56,9 +77,10 @@ async function searchIcon(
 async function homepageIconUrls(
   sites: SiteFetcher,
   host: string,
+  candidate: string,
   signal: AbortSignal,
 ): Promise<string[]> {
-  const url = `https://${host}/`;
+  const url = `https://${candidate}/`;
   const page = await sites.fetchPage(url, signal);
   if (!page.ok) logFailure(host, url, page);
   if (!page.ok || !HTML_CONTENT_TYPES.has(page.contentType)) return [];
