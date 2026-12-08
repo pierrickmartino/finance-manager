@@ -84,10 +84,14 @@ export function reportSource(report: ReportTable, reading: AnalyticsReading): Ch
   return toChartSource(marked, drillLinks(marked, analyticsDrillOrigin(reading.page)));
 }
 
+/** The sum of some amounts; zero with none. */
+export const sum = (values: readonly number[]): number =>
+  values.reduce((total, value) => total + value, 0);
+
 /** The sum of some figures; null when every one is null. */
 export function sumOf(values: readonly (number | null)[]): number | null {
   const present = values.filter((value): value is number => value !== null);
-  return present.length === 0 ? null : present.reduce((sum, value) => sum + value, 0);
+  return present.length === 0 ? null : sum(present);
 }
 
 /** A report's cell by its row and column keys. */

@@ -4,6 +4,8 @@ import type { ServiceContext } from '../context';
 import { loadRateTable, type RateTable } from '../fx';
 import { BASE_CURRENCY } from '../fx/constants';
 import { addDays } from '../fx/dates';
+import type { DateSpan } from '../reporting/periods';
+import { sum } from './figures';
 import { measureTransferSlippage } from './transfer-slippage';
 
 /**
@@ -45,7 +47,7 @@ const isOpenOn = (account: Account, date: string): boolean =>
 async function transactionsWithin(
   ctx: ServiceContext,
   accounts: readonly Account[],
-  [from, to]: readonly [string, string],
+  { from, to }: DateSpan,
 ): Promise<Movement[]> {
   const result = await ctx.db.query<Movement>(
     `SELECT account_id AS "accountId", booking_date AS date, amount_minor AS "amountMinor"
@@ -60,7 +62,7 @@ async function transactionsWithin(
 async function snapshotDaysWithin(
   ctx: ServiceContext,
   accounts: readonly Account[],
-  [from, to]: readonly [string, string],
+  { from, to }: DateSpan,
 ): Promise<DatedAccount[]> {
   const byId = new Map(accounts.map((account) => [account.id, account]));
   const result = await ctx.db.query<{ accountId: string; date: string }>(
@@ -95,10 +97,10 @@ async function balancesAt(
 async function otherMovements(
   ctx: ServiceContext,
   accounts: readonly Account[],
-  span: readonly [string, string],
+  span: DateSpan,
   transactions: readonly Movement[],
 ): Promise<Movement[]> {
-  const [from, to] = span;
+  const { from, to } = span;
   const openings = accounts
     .filter(({ openingDate }) => openingDate !== null && openingDate > from && openingDate <= to)
     .map((account) => ({ account, date: account.openingDate! }));
@@ -111,9 +113,11 @@ async function otherMovements(
     ]),
   );
   const booked = (accountId: string, date: string): number =>
-    transactions
-      .filter((movement) => movement.accountId === accountId && movement.date === date)
-      .reduce((sum, movement) => sum + movement.amountMinor, 0);
+    sum(
+      transactions
+        .filter((movement) => movement.accountId === accountId && movement.date === date)
+        .map((movement) => movement.amountMinor),
+    );
   return days.map(({ account, date }) => ({
     accountId: account.id,
     date,
@@ -153,7 +157,7 @@ function accountSteps(
       chf(balanceAt({ account, date: end }), end),
     ];
     if (atStart === null || atEnd === null || amounts.includes(null)) return null;
-    return atEnd - atStart - amounts.reduce<number>((sum, amount) => sum + amount!, 0);
+    return atEnd - atStart - sum(amounts as number[]);
   });
 }
 
@@ -168,10 +172,10 @@ export async function measureFxEffect(
   const none: FxEffect = { steps: dates.slice(1).map(() => 0), unconverted: 0, isExposed: false };
   const accounts = (await listAccounts(ctx)).filter(({ currency }) => currency !== BASE_CURRENCY);
   if (accounts.length === 0 || dates.length < 2) return none;
-  const span = [dates[0]!, dates.at(-1)!] as const;
+  const span: DateSpan = { from: dates[0]!, to: dates.at(-1)! };
   const [transactions, rates, balanceAt, slippage] = await Promise.all([
     transactionsWithin(ctx, accounts, span),
-    loadRateTable(ctx, { from: span[0], to: span[1] }),
+    loadRateTable(ctx, span),
     balancesAt(
       ctx,
       accounts.flatMap((account) => dates.map((date) => ({ account, date }))),
@@ -191,10 +195,12 @@ export async function measureFxEffect(
   return {
     steps: none.steps.map(
       (_, index) =>
-        perAccount.reduce((sum, steps) => sum + (steps[index] ?? 0), 0) +
-        slippage
-          .filter(({ date }) => date > dates[index]! && date <= dates[index + 1]!)
-          .reduce((sum, { amountMinor }) => sum + amountMinor, 0),
+        sum(perAccount.map((steps) => steps[index] ?? 0)) +
+        sum(
+          slippage
+            .filter(({ date }) => date > dates[index]! && date <= dates[index + 1]!)
+            .map(({ amountMinor }) => amountMinor),
+        ),
     ),
     unconverted: perAccount.filter((steps) => steps.includes(null)).length,
     isExposed:

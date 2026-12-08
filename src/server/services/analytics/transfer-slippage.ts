@@ -1,5 +1,7 @@
 import type { ServiceContext } from '../context';
 import { loadRateTable } from '../fx';
+import type { DateSpan } from '../reporting/periods';
+import { sum } from './figures';
 
 /**
  * What each cross-currency Transfer gained or lost against the FX rate on its date, part of the
@@ -27,10 +29,7 @@ interface SideRow {
 }
 
 /** Both sides of every cross-currency Transfer whose later side is after `from`, up to `to`. */
-async function crossCurrencySides(
-  ctx: ServiceContext,
-  [from, to]: readonly [string, string],
-): Promise<SideRow[]> {
+async function crossCurrencySides(ctx: ServiceContext, { from, to }: DateSpan): Promise<SideRow[]> {
   const result = await ctx.db.query<SideRow>(
     `WITH side AS (
        SELECT t.transfer_id, t.booking_date, t.amount_minor, a.currency
@@ -52,7 +51,7 @@ async function crossCurrencySides(
      FROM side WHERE transfer_id IN (SELECT transfer_id FROM crossing)`,
     [from, to],
   );
-  return result.rows.map((row) => ({ ...row, amountMinor: Number(row.amountMinor) }));
+  return result.rows;
 }
 
 /**
@@ -61,12 +60,12 @@ async function crossCurrencySides(
  */
 export async function measureTransferSlippage(
   ctx: ServiceContext,
-  span: readonly [string, string],
+  span: DateSpan,
 ): Promise<Slippage[]> {
   const sides = await crossCurrencySides(ctx, span);
   if (sides.length === 0) return [];
-  const earliest = sides.reduce((min, side) => (side.date < min ? side.date : min), span[1]);
-  const rates = await loadRateTable(ctx, { from: earliest, to: span[1] });
+  const earliest = sides.reduce((min, side) => (side.date < min ? side.date : min), span.to);
+  const rates = await loadRateTable(ctx, { from: earliest, to: span.to });
   const byTransfer = Map.groupBy(sides, (side) => side.transferId);
   return [...byTransfer.values()].flatMap((pair) => {
     const values = pair.map(
@@ -74,6 +73,6 @@ export async function measureTransferSlippage(
     );
     if (values.includes(null)) return [];
     const date = pair.reduce((max, side) => (side.date > max ? side.date : max), pair[0]!.date);
-    return [{ date, amountMinor: values.reduce<number>((sum, value) => sum + value!, 0) }];
+    return [{ date, amountMinor: sum(values as number[]) }];
   });
 }

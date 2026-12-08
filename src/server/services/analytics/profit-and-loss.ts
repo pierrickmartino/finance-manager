@@ -23,7 +23,7 @@ import {
   type PercentBase,
 } from './key-figure-change';
 import type { SparklinePoint } from './key-figure-sparklines';
-import { bridgeRows, type BridgeLoads, type NetCashFlowFigures } from './profit-and-loss-bridge';
+import { bridgeRows, type BridgeLoads, type BridgeFigures } from './profit-and-loss-bridge';
 import { isIncomplete, type AnalyticsReading } from './reading';
 
 /**
@@ -229,7 +229,7 @@ export async function profitAndLoss(
 ): Promise<AnalyticsProfitAndLoss> {
   const reportLoad = runReportQuery(ctx, byGroupType(reading.range));
   const perIntervalLoad = runReportQuery(ctx, byGroupType(reading.range, reading.grain));
-  const netCashFlow: Promise<NetCashFlowFigures> = Promise.all([
+  const netCashFlow: Promise<BridgeFigures> = Promise.all([
     reportLoad,
     perIntervalLoad,
     loads.comparison,

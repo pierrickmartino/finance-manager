@@ -133,20 +133,14 @@ type PinnableSections = Pick<
 >;
 
 /**
- * What the pinnable sections share with the Key figures while they follow the page: the
- * comparison, and the Net worth trend.
- */
-type PageShared = BridgeLoads;
-
-/**
  * Starts the pinnable sections, each over its reading (`sectionReadings`). Unpinned, Profit and
- * loss shares the Key figures' comparison and Net worth trend (`PageShared`); pinned, it runs its
+ * loss shares the Key figures' comparison and Net worth trend (`BridgeLoads`); pinned, it runs its
  * own.
  */
 function loadPinnableSections(
   ctx: ServiceContext,
   readingFor: (section: PinnableSection) => SectionReading,
-  shared: PageShared,
+  shared: BridgeLoads,
   dataStart: DataStart,
 ): PinnableSections {
   return {

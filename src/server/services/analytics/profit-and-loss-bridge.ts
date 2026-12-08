@@ -2,6 +2,7 @@ import { accountsHref } from '@/lib/accounts/links';
 import type { ServiceContext } from '../context';
 import { addDays } from '../fx/dates';
 import { runNetWorthPoints, type ReportTable } from '../reporting';
+import { sum } from './figures';
 import { measureFxEffect } from './fx-effect';
 import { balanceChange, type Comparison, type GoodDirection } from './key-figure-change';
 import { netWorthTrendDates } from './net-worth';
@@ -31,8 +32,8 @@ export interface BridgeLoads {
   trend: Promise<ReportTable>;
 }
 
-/** Net cash flow, the row the bridge starts from. */
-export interface NetCashFlowFigures {
+/** A figure over the Period, over the Comparison period, and per interval: Net cash flow's too. */
+export interface BridgeFigures {
   value: number;
   /** Over the Comparison period, whether it is compared or not. */
   earlier: number;
@@ -40,11 +41,14 @@ export interface NetCashFlowFigures {
   perInterval: number[];
 }
 
-/** A figure over the Period, over the Comparison period, and per interval. */
-interface Figures {
-  value: number;
-  earlier: number;
-  perInterval: number[];
+/** A row of the bridge, shown when `isShown` holds for its figures. */
+interface BridgeRow {
+  id: ProfitAndLossRowId;
+  label: string;
+  goodDirection: GoodDirection;
+  unconverted: number;
+  isShown: (figures: BridgeFigures) => boolean;
+  figures: BridgeFigures;
 }
 
 /** The Comparison period's start (the end of the day before) and its end. */
@@ -72,14 +76,10 @@ const stepsOf = ({ rowTotals }: ReportTable, count: number): number[] =>
     (_, index) => (rowTotals[index + 1] ?? 0) - (rowTotals[index] ?? 0),
   );
 
-const sum = (values: readonly number[]): number =>
-  values.reduce((total, value) => total + value, 0);
-
 /** A row of the bridge: against the Comparison period, a point per interval, opening the Accounts. */
 function balanceRow(
   { reading, comparison }: { reading: AnalyticsReading; comparison: Comparison },
-  row: { id: ProfitAndLossRowId; label: string; goodDirection: GoodDirection; unconverted: number },
-  { value, earlier, perInterval }: Figures,
+  { figures: { value, earlier, perInterval }, ...row }: BridgeRow,
 ): ProfitAndLossRow {
   const change = balanceChange(comparison, [value, earlier], {
     goodDirection: row.goodDirection,
@@ -107,7 +107,7 @@ export async function bridgeRows(
   ctx: ServiceContext,
   reading: AnalyticsReading,
   loads: BridgeLoads,
-  netCashFlowLoad: Promise<NetCashFlowFigures>,
+  netCashFlowLoad: Promise<BridgeFigures>,
 ): Promise<ProfitAndLossRow[]> {
   const comparison = await loads.comparison;
   const [trend, earlierTrend, fx, earlierFx, netCashFlow] = await Promise.all([
@@ -118,18 +118,18 @@ export async function bridgeRows(
     netCashFlowLoad,
   ]);
   const count = reading.intervals.length;
-  const netWorth: Figures = {
+  const netWorth: BridgeFigures = {
     value: changeOver(trend),
     earlier: changeOver(earlierTrend),
     perInterval: stepsOf(trend, count),
   };
-  const fxEffect: Figures = {
+  const fxEffect: BridgeFigures = {
     value: sum(fx.steps),
     earlier: sum(earlierFx.steps),
     perInterval: fx.steps,
   };
   // Whatever else moved Net worth, so the rows add up to its change by construction.
-  const other: Figures = {
+  const other: BridgeFigures = {
     value: netWorth.value - netCashFlow.value - fxEffect.value,
     earlier: netWorth.earlier - netCashFlow.earlier - fxEffect.earlier,
     perInterval: netWorth.perInterval.map(
@@ -139,39 +139,31 @@ export async function bridgeRows(
   };
   const context = { reading, comparison };
   const unconverted = trend.unconvertedCount;
-  return [
-    ...(fx.isExposed || earlierFx.isExposed
-      ? [
-          balanceRow(
-            context,
-            {
-              id: 'fxEffect',
-              label: 'FX effect',
-              goodDirection: 'neither',
-              unconverted: fx.unconverted,
-            },
-            fxEffect,
-          ),
-        ]
-      : []),
-    ...(other.value === 0 && other.earlier === 0
-      ? []
-      : [
-          balanceRow(
-            context,
-            {
-              id: 'otherBalanceChanges',
-              label: 'Other balance changes',
-              goodDirection: 'neither',
-              unconverted,
-            },
-            other,
-          ),
-        ]),
-    balanceRow(
-      context,
-      { id: 'netWorthChange', label: 'Change in Net worth', goodDirection: 'up', unconverted },
-      netWorth,
-    ),
+  const rows: BridgeRow[] = [
+    {
+      id: 'fxEffect',
+      label: 'FX effect',
+      goodDirection: 'neither',
+      unconverted: fx.unconverted,
+      isShown: () => fx.isExposed || earlierFx.isExposed,
+      figures: fxEffect,
+    },
+    {
+      id: 'otherBalanceChanges',
+      label: 'Other balance changes',
+      goodDirection: 'neither',
+      unconverted,
+      isShown: ({ value, earlier }) => value !== 0 || earlier !== 0,
+      figures: other,
+    },
+    {
+      id: 'netWorthChange',
+      label: 'Change in Net worth',
+      goodDirection: 'up',
+      unconverted,
+      isShown: () => true,
+      figures: netWorth,
+    },
   ];
+  return rows.filter((row) => row.isShown(row.figures)).map((row) => balanceRow(context, row));
 }
