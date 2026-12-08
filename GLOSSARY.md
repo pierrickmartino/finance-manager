@@ -240,7 +240,7 @@ The statement of a Period on Analytics: its Income, Expense, Profit, Capital, Un
 _Avoid_: P&L, income statement, statement, summary
 
 **Other balance changes**:
-The part of the change in Net worth over a stretch of time that is neither Net cash flow nor the FX effect: an Account's opening balance when it opens within the stretch, a change in a loan's Balance snapshots, an Account left out for want of an FX rate.
+The part of the change in Net worth over a stretch of time that is neither Net cash flow nor the FX effect: an Account's opening balance when it opens within the stretch, a change in a loan's Balance snapshots, an Account left out for want of an FX rate. A cross-currency Transfer whose sides fall on different days counts what it gained or lost against the FX rate on the later side's date; until then, the money in transit is an Other balance change.
 _Avoid_: Remainder, unexplained, adjustments
 
 **Comparison period**:

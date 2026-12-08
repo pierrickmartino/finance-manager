@@ -217,10 +217,11 @@ interface ProfitAndLossSectionProps {
 /**
  * Analytics' Profit and loss, once it arrives (GLOSSARY: Profit and loss): the page's spine, its
  * Profit at display size over the Period's statement, ruled as a ledger with no tile around
- * it, a row per figure from Income down to Net cash flow, then the change in Net worth, double-ruled
- * at its foot, each with its sparkline across the Period's intervals from `sm` up. Expense reads
- * positive; each amount, marked "to date" as the Period runs to today, opens the Transactions
- * behind it, or for the change in Net worth the Accounts. Beside it, when the
+ * it, a row per figure from Income down to Net cash flow, then the FX effect and Other balance
+ * changes when shown and the change in Net worth, double-ruled at its foot, each with its
+ * sparkline across the Period's intervals from `sm` up. Expense reads positive; each amount,
+ * marked "to date" as the Period runs to today, opens the Transactions behind it, or for the FX
+ * effect, Other balance changes and the change in Net worth the Accounts. Beside it, when the
  * Account data reaches back that far, each row's amount over the Comparison period and its %
  * change, under one header naming the Comparison period's dates. A note under it says why Capital
  * and Unclassified sit between Profit and Net cash flow. Its header holds its Card Period (GLOSSARY): pinned,

@@ -17,4 +17,5 @@ The Profit and loss bridges Net cash flow to the change in Net worth over the Pe
 - The FX effect, Other balance changes and the change in Net worth have no Transactions behind them: they open the Accounts, not a Drill-down. A per-Account or per-Currency split of the FX effect is left for later.
 - The FX effect and Other balance changes are neither good nor bad. They are compared with the Comparison period when the Account data reaches back to its start; the coverage rule for flows (ADR-0032) does not apply, as neither is a flow.
 - The FX effect row is hidden when no Account outside the Base currency holds or moves money in the Period or its Comparison period.
+- A cross-currency Transfer whose sides fall on different days counts its slippage in the FX effect on the later side's date. Until then the money in transit, out of one Account and not yet into the other, is an Other balance change, so a Transfer spanning an interval's end or the Period's start moves Other balance changes in one stretch and back in the next.
 - A corrected or backfilled FX rate changes the FX effect along with every other figure (ADR-0002).
