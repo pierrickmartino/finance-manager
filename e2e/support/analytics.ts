@@ -206,3 +206,35 @@ export async function seedPurchase(
   });
   return { description, group: groupName };
 }
+
+/** Where `setAsideTransactions` keeps every Transaction while a test reads an empty household. */
+const SET_ASIDE_TRANSACTIONS = 'transaction_set_aside';
+
+/**
+ * Sets every Transaction aside, so Analytics reads a household with none: the E2E database is
+ * shared by the run, and earlier specs have booked Transactions. The table moves aside whole and
+ * an empty one like it takes its name; `restoreTransactions` puts it back as it was. Only reads
+ * may run in between: the stand-in has no triggers and nothing references it.
+ */
+export async function setAsideTransactions(): Promise<void> {
+  await withServices((ctx) =>
+    ctx.db.query(
+      `BEGIN;
+       ALTER TABLE "transaction" RENAME TO ${SET_ASIDE_TRANSACTIONS};
+       CREATE TABLE "transaction" (LIKE ${SET_ASIDE_TRANSACTIONS} INCLUDING ALL);
+       COMMIT;`,
+    ),
+  );
+}
+
+/** Puts back the Transactions `setAsideTransactions` set aside, leaving the data as it was. */
+export async function restoreTransactions(): Promise<void> {
+  await withServices((ctx) =>
+    ctx.db.query(
+      `BEGIN;
+       DROP TABLE "transaction";
+       ALTER TABLE ${SET_ASIDE_TRANSACTIONS} RENAME TO "transaction";
+       COMMIT;`,
+    ),
+  );
+}

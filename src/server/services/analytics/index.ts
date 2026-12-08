@@ -83,6 +83,11 @@ export interface AnalyticsView {
   /** Each preset's dates in words, for the header to say at once when one is picked. */
   presetDates: Record<PeriodPreset, string>;
   /**
+   * Whether there is a first Transaction (the data start): with none, every section reads nothing,
+   * so there is nothing for a Critique prompt (GLOSSARY) to critique yet.
+   */
+  hasTransactions: boolean;
+  /**
    * What every section reads unless pinned: the page's Period resolved on today, cut to the data,
    * on the page with its Cards' pins.
    */
@@ -199,6 +204,7 @@ export async function loadAnalytics(
   return {
     today,
     presetDates: presetDates(today, dataStart.firstTransaction),
+    hasTransactions: dataStart.firstTransaction !== null,
     reading,
     readingFor,
     sections: {
@@ -262,6 +268,7 @@ export type {
 } from './profit-and-loss';
 export type { RecentTransaction, RecentTransactions } from './recent-transactions';
 export { ACCOUNT_BALANCES } from './account-balances';
+export { buildCritiquePrompt, CRITIQUE_PREAMBLE } from './critique-prompt';
 export {
   CATEGORIES_PER_INTERVAL,
   type CategoriesPerIntervalTable,

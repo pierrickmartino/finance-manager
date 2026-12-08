@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { PeriodSegments } from '@/components/period-segments';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
 import {
@@ -45,6 +46,11 @@ interface PeriodControlProps {
    * header says so, so a mistyped or outdated link is not read as the Period it meant.
    */
   unknownPeriod?: string | null;
+  /**
+   * What sits beside the Period control, before it: Analytics' Critique prompt button, which reads
+   * the same Period. Outside the control's form, so it never submits it.
+   */
+  beside?: ReactNode;
 }
 
 /**
@@ -67,6 +73,7 @@ export function PeriodControl({
   action = '/analytics',
   unknownPeriod = null,
   keptParams = NO_PARAMS,
+  beside,
 }: PeriodControlProps) {
   const pending = usePeriodPending();
   const keptSearch = new URLSearchParams(keptParams);
@@ -89,19 +96,22 @@ export function PeriodControl({
           </p>
         )}
       </div>
-      <PeriodSegments
-        action={action}
-        label="Period"
-        preset={preset}
-        today={today}
-        href={href}
-        onNavigate={pending?.go}
-        pendingPreset={pending?.pendingPreset}
-      >
-        <HiddenFields
-          params={new URLSearchParams([...cardPeriodsToParams(cardPeriods), ...keptSearch])}
-        />
-      </PeriodSegments>
+      <div className="flex max-w-full flex-wrap items-center justify-end gap-2">
+        {beside}
+        <PeriodSegments
+          action={action}
+          label="Period"
+          preset={preset}
+          today={today}
+          href={href}
+          onNavigate={pending?.go}
+          pendingPreset={pending?.pendingPreset}
+        >
+          <HiddenFields
+            params={new URLSearchParams([...cardPeriodsToParams(cardPeriods), ...keptSearch])}
+          />
+        </PeriodSegments>
+      </div>
     </header>
   );
 }

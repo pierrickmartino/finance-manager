@@ -1,0 +1,20 @@
+---
+status: accepted
+---
+
+# The Critique prompt is copied, never sent
+
+The reader can ask an AI assistant to critique the household's finances. The app does not call any assistant: it builds a Critique prompt from Analytics as read and the reader copies it into the assistant of their choice (ChatGPT, Claude or any other). The reader, not the app, decides that the data leaves, and to whom. The prompt carries figures only: Key figures with their Comparison period, Profit and loss, the spending insight, spending by Category, Account balances today in CHF, and the per-Interval figures, each with the Period it was read over, in whole francs. It never carries a Transaction, a Payee, a Bank, an IBAN or an account number. Income vs. expense day by day is left out: over a long Period it is thousands of rows, and the per-Interval figures already carry its trend.
+
+## Considered Options
+
+- **Call an assistant's API from the server.** Rejected: it needs keys, cost handling and outbound calls, and a self-hosted finance app would send the household's figures to a vendor on its own.
+- **A deep link that opens the assistant with the prompt filled in** (`chatgpt.com/?q=…`). Rejected: it works for one vendor only, URL length limits cut off long prompts, and the figures would end up in URLs and browser history.
+- **Include Recent transactions and Payees.** Rejected: Payees and individual Transactions identify the household's providers and habits far more than the totals do, and the critique doesn't need them.
+
+## Consequences
+
+- The text is built on the server, from the same Analytics readings and the same Period and Card Period parameters as the page, when the reader opens the preview, so its figures match what the page shows.
+- The reader sees the whole text, read-only, before copying it. Changes to the request are made in the assistant after pasting.
+- `navigator.clipboard` works only over HTTPS or on localhost, so on a plain-HTTP self-hosted address the preview selects its whole text and asks the reader to copy it with the keyboard.
+- The preamble is fixed and in English; no part of it can be set in the app.

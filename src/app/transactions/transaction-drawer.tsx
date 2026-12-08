@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useLayoutEffect, useRef, type ReactElement, type ReactNode } from 'react';
 import { DRAWER_CLASS } from '@/components/surface';
 import { useConfirmLeave } from '@/components/unsaved-changes';
+import { useBackdropClose } from '@/components/use-backdrop-close';
 
 /** The list row's link that opened a Transaction, focused again once its drawer closes. */
 export const ROW_LINK_ATTRIBUTE = 'data-transaction-row';
@@ -34,7 +35,6 @@ export function TransactionDrawer({
   const dialog = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const shownId = useRef(transactionId);
-  const isPressOnBackdrop = useRef(false);
   const router = useRouter();
   const confirmLeave = useConfirmLeave();
 
@@ -43,6 +43,7 @@ export function TransactionDrawer({
     if (confirmLeave()) router.push(closeHref, { scroll: false });
     else if (!dialog.current?.open) dialog.current?.showModal();
   }
+  const backdropClose = useBackdropClose(close);
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -75,13 +76,8 @@ export function TransactionDrawer({
       }}
       // Closed anyway (the browser's second Esc ignores a refused cancel): navigate or reopen.
       onClose={close}
-      onPointerDown={(event) => {
-        isPressOnBackdrop.current = event.target === event.currentTarget;
-      }}
-      onClick={(event) => {
-        // The dialog itself is only hit outside its content: on the dimmed list behind.
-        if (isPressOnBackdrop.current && event.target === event.currentTarget) close();
-      }}
+      // A click on the dimmed list behind closes it.
+      {...backdropClose}
     >
       <div ref={body} className="h-full overflow-y-auto overscroll-contain">
         {children}

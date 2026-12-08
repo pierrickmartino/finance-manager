@@ -316,3 +316,19 @@ describe('a Card Period', () => {
     expect(keys(netCashFlowOf(sections.profitPerInterval))).toEqual(['2025-02', '2025-03']);
   });
 });
+
+describe('whether there is anything to read', () => {
+  /** Whether the page says it has Transactions to read, every section settled. */
+  const hasTransactions = async () =>
+    (await settled(await loadAnalytics(t.ctx, DEFAULT_PERIOD))).hasTransactions;
+
+  it('says there is nothing until a first Transaction is booked', async () => {
+    fixToday('2025-03-20');
+
+    expect(await hasTransactions()).toBe(false);
+    const ubs = await seedAccount(t.ctx, 'UBS');
+    expect(await hasTransactions()).toBe(false);
+    await seedClassified(t.ctx, ubs, [{ bookingDate: '2024-09-10', amountMinor: -4_000 }]);
+    expect(await hasTransactions()).toBe(true);
+  });
+});
