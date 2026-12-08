@@ -236,8 +236,12 @@ All the money that moved in and out over a stretch of time, Transfers left out: 
 _Avoid_: Net incl. Capital, net profit, net result, bottom line
 
 **Profit and loss**:
-The statement of a Period on Analytics: its Income, Expense, Profit, Capital, Unclassified (when there is any) and Net cash flow, then the FX effect and the change in Net worth over the Period, each beside its value over the Comparison period and the change. Capital and Unclassified are neither good nor bad.
+The statement of a Period on Analytics: its Income, Expense, Profit, Capital, Unclassified (when there is any) and Net cash flow, then the FX effect (when any Account outside the Base currency holds money or moves it in the Period or its Comparison period), Other balance changes (when there are any) and the change in Net worth over the Period, which they add up to from Net cash flow; each beside its value over the Comparison period and the change. Capital, Unclassified, the FX effect and Other balance changes are neither good nor bad. The FX effect, Other balance changes and the change in Net worth open the Accounts, not a Drill-down.
 _Avoid_: P&L, income statement, statement, summary
+
+**Other balance changes**:
+The part of the change in Net worth over a stretch of time that is neither Net cash flow nor the FX effect: an Account's opening balance when it opens within the stretch, a change in a loan's Balance snapshots, an Account left out for want of an FX rate.
+_Avoid_: Remainder, unexplained, adjustments
 
 **Comparison period**:
 The stretch a Period's figures are compared with. For a Period to date of a calendar quarter, year, or years, it is the same stretch of the previous one, a short month compared up to its last day; for any other Period, the stretch of the same number of days just before it. Flows are compared with it only when the Transactions cover at least nine tenths of it; otherwise the figure says it is not compared, and why.
