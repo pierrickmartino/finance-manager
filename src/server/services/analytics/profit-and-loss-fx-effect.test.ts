@@ -7,12 +7,16 @@ import { presetPeriod } from '@/lib/analytics/period';
 import { createAccount, type Account } from '../accounts';
 import { recordBalanceSnapshot } from '../balance-snapshots';
 import { createBank } from '../banks';
+import { createCategory, createCategoryGroup } from '../categories';
+import { splitTransaction } from '../transactions';
+import { linkTransfer, splitLineSide, transactionSide } from '../transfers';
 import type { ProfitAndLossRow } from './profit-and-loss';
 
 /**
- * The Profit and loss's FX effect and Other balance changes (spec #421, ticket #423): the rows
- * bridging Net cash flow to the change in Net worth. The FX effect is measured (ADR-0041); Other
- * balance changes are whatever else moved Net worth.
+ * The Profit and loss's FX effect and Other balance changes (spec #421, tickets #423 and
+ * #424): the rows bridging Net cash flow to the change in Net worth. The FX effect is measured
+ * (ADR-0041), cross-currency Transfers' slippage included; Other balance changes are whatever
+ * else moved Net worth.
  */
 
 const t = setupTestDatabase();
@@ -311,5 +315,158 @@ describe('Profit and loss FX effect and Other balance changes', () => {
     const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
 
     expect(rowOf(rows, 'fxEffect')).toMatchObject({ value: 0, unconverted: 1 });
+  });
+});
+
+/**
+ * A CHF Account with CHF 2,000.00 and an empty EUR Account, both open since 2024, EUR at
+ * QUARTER_RATES. Returns the two Accounts.
+ */
+async function francsAndEuros(): Promise<{ francs: Account; euros: Account }> {
+  await earlyFrancs();
+  const francs = await account({ name: 'Francs', currency: 'CHF', openingBalanceMinor: 200_000 });
+  const euros = await account({ name: 'Euros', currency: 'EUR', openingBalanceMinor: 0 });
+  await seedEurRates(t.ctx, QUARTER_RATES);
+  return { francs, euros };
+}
+
+/** Links a Transfer between a whole Transaction out of `from` and one into `to`. */
+async function transfer(
+  from: Account,
+  out: { bookingDate: string; amountMinor: number },
+  to: Account,
+  into: { bookingDate: string; amountMinor: number },
+): Promise<void> {
+  const [outId] = await seedTransactions(t.ctx.db, from, [out]);
+  const [inId] = await seedTransactions(t.ctx.db, to, [into]);
+  await linkTransfer(t.ctx, { sides: [transactionSide(outId!), transactionSide(inId!)] });
+}
+
+describe('Profit and loss FX effect of cross-currency Transfers', () => {
+  it("lowers the FX effect by what a Transfer lost against the day's FX rate", async () => {
+    fixToday('2025-05-20');
+    const { francs, euros } = await francsAndEuros();
+    // CHF 980.00 out for EUR 1,000.00, worth CHF 970.00 at today's 0.97.
+    await transfer(francs, { bookingDate: '2025-05-20', amountMinor: -98_000 }, euros, {
+      bookingDate: '2025-05-20',
+      amountMinor: 100_000,
+    });
+
+    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+
+    expect(rowOf(rows, 'netCashFlow')?.value).toBe(0);
+    expect(rowOf(rows, 'fxEffect')?.value).toBe(-1_000);
+    expect(rowOf(rows, 'otherBalanceChanges')).toBeUndefined();
+    expect(rowOf(rows, 'netWorthChange')?.value).toBe(-1_000);
+  });
+
+  it("raises the FX effect by what a Transfer gained, each side at its own date's rate", async () => {
+    fixToday('2025-05-20');
+    const { francs, euros } = await francsAndEuros();
+    // CHF 970.00 out on 29 April for EUR 1,000.00 in on 30 April, worth CHF 980.00 at 0.98.
+    await transfer(francs, { bookingDate: '2025-04-29', amountMinor: -97_000 }, euros, {
+      bookingDate: '2025-04-30',
+      amountMinor: 100_000,
+    });
+
+    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+
+    // April: the Transfer's 10.00; May: EUR 1,000.00 from 0.98 to 0.97, −10.00.
+    const fx = rowOf(rows, 'fxEffect')!;
+    expect(fx.value).toBe(0);
+    expect(fx.sparkline.map((point) => point.value)).toEqual([1_000, -1_000]);
+    expect(rowOf(rows, 'otherBalanceChanges')).toBeUndefined();
+    expect(rowOf(rows, 'netWorthChange')?.value).toBe(0);
+  });
+
+  it('counts a Transfer whose side is a Split line like one of whole Transactions', async () => {
+    fixToday('2025-05-20');
+    const { francs, euros } = await francsAndEuros();
+    const [payment] = await seedTransactions(t.ctx.db, francs, [
+      { bookingDate: '2025-05-20', amountMinor: -150_000 },
+    ]);
+    const living = await createCategoryGroup(t.ctx, { name: 'Living', type: 'expense' });
+    const groceries = await createCategory(t.ctx, { groupId: living.id, name: 'Groceries' });
+    const { splitLines } = await splitTransaction(t.ctx, payment!, [
+      { amountMinor: -98_000, categoryId: groceries.id },
+      { amountMinor: -52_000, categoryId: groceries.id },
+    ]);
+    const [credit] = await seedTransactions(t.ctx.db, euros, [
+      { bookingDate: '2025-05-20', amountMinor: 100_000 },
+    ]);
+    await linkTransfer(t.ctx, {
+      sides: [splitLineSide(splitLines[0]!.id), transactionSide(credit!)],
+    });
+
+    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+
+    // CHF 980.00 out for EUR 1,000.00 worth CHF 970.00; the other line's 520.00 a flow.
+    expect(rowOf(rows, 'netCashFlow')?.value).toBe(-52_000);
+    expect(rowOf(rows, 'fxEffect')?.value).toBe(-1_000);
+    expect(rowOf(rows, 'otherBalanceChanges')).toBeUndefined();
+    expect(rowOf(rows, 'netWorthChange')?.value).toBe(-53_000);
+  });
+
+  it('gives a Transfer between two Accounts of one Currency no FX effect', async () => {
+    fixToday('2025-05-20');
+    const { francs, euros } = await francsAndEuros();
+    const savings = await account({ name: 'Savings', currency: 'CHF', openingBalanceMinor: 0 });
+    const moreEuros = await account({
+      name: 'More euros',
+      currency: 'EUR',
+      openingBalanceMinor: 0,
+    });
+    await seedTransactions(t.ctx.db, euros, [{ bookingDate: '2025-04-01', amountMinor: 100_000 }]);
+    await transfer(francs, { bookingDate: '2025-04-10', amountMinor: -50_000 }, savings, {
+      bookingDate: '2025-04-10',
+      amountMinor: 50_000,
+    });
+    await transfer(euros, { bookingDate: '2025-05-20', amountMinor: -40_000 }, moreEuros, {
+      bookingDate: '2025-05-20',
+      amountMinor: 40_000,
+    });
+
+    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+
+    // EUR 1,000.00 received at 0.96, now at 0.97: 10.00, wherever it sits.
+    expect(rowOf(rows, 'fxEffect')?.value).toBe(1_000);
+    expect(rowOf(rows, 'otherBalanceChanges')).toBeUndefined();
+  });
+
+  it("counts the slippage on the later side's date, in transit until then", async () => {
+    fixToday('2025-05-20');
+    const { francs, euros } = await francsAndEuros();
+    // CHF 990.00 out on 30 April, EUR 1,000.00 in on 2 May, worth CHF 980.00 at 0.98.
+    await transfer(francs, { bookingDate: '2025-04-30', amountMinor: -99_000 }, euros, {
+      bookingDate: '2025-05-02',
+      amountMinor: 100_000,
+    });
+
+    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+
+    // May: the Transfer's −10.00 and EUR 1,000.00 from 0.98 to 0.97, −10.00.
+    const fx = rowOf(rows, 'fxEffect')!;
+    expect(fx.value).toBe(-2_000);
+    expect(fx.sparkline.map((point) => point.value)).toEqual([0, -2_000]);
+    expect(rowOf(rows, 'otherBalanceChanges')).toBeUndefined();
+    expect(rowOf(rows, 'netWorthChange')?.value).toBe(-2_000);
+  });
+
+  it('counts the slippage over the Comparison period too', async () => {
+    fixToday('2025-05-20');
+    const { francs, euros } = await francsAndEuros();
+    // CHF 970.00 out for EUR 1,000.00 on 10 February, worth CHF 960.00 at 0.96.
+    await transfer(francs, { bookingDate: '2025-02-10', amountMinor: -97_000 }, euros, {
+      bookingDate: '2025-02-10',
+      amountMinor: 100_000,
+    });
+
+    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+
+    // Now: EUR 1,000.00 from 0.96 to 0.97.
+    const fx = rowOf(rows, 'fxEffect')!;
+    expect(fx.value).toBe(1_000);
+    expect(fx.earlier).toBe(-1_000);
+    expect(rowOf(rows, 'otherBalanceChanges')).toBeUndefined();
   });
 });
