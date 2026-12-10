@@ -196,11 +196,11 @@ The list of Transactions behind one reported number, filtered exactly as that nu
 _Avoid_: Breakdown, detail view, cell Transactions
 
 **Card**:
-One section of Analytics: its mark (a strip of Banks, a ring, a heatmap, or two overlapping areas), each figure linking to its Drill-down, or for balances to their Accounts, with any facts its mark doesn't state under it. A Card that shows income and expense day by day is read as a flow: two overlapping areas, income and expense, drawn as running totals from its first day, whose gap is its Profit, so its last gap is the Profit of the whole stretch.
+One section of Analytics: its mark (a strip of Banks, a ring, a heatmap, two overlapping areas, or a line), each figure linking to its Drill-down, or for balances to their Accounts, with any facts its mark doesn't state under it. The figures of the EUR FX rate Card link nowhere: no Transaction stands behind a rate. A Card that shows income and expense day by day is read as a flow: two overlapping areas, income and expense, drawn as running totals from its first day, whose gap is its Profit, so its last gap is the Profit of the whole stretch.
 _Avoid_: Chapter, tile
 
 **Analytics**:
-The landing page: a single fixed page of reports, read over one Period at a time, which some Cards may replace with their own Card Period: the Key figures (Net worth today; Net cash flow over the Period) and the Profit and loss, the page's spine, which stand on their own; then the spending insight, Recent transactions, Account balances today, spending by Category over the whole Period as a ring of its parts, what is still Unclassified, net, always its last part, set apart from the Categories and counted in every share, Income vs. expense day by day, and Income, Expense, Profit and Net cash flow per Interval of the Period with Profit's best, weakest and average complete Interval, each drawn as a Card. What stands today whatever the Period, Recent transactions and Account balances, stands beside the statement; the Cards read over the Period stand under it, across the page, under one heading: Over the Period (spending by Category, Income vs. expense, Profit per interval). Each figure opens its Drill-down, and each balance opens its Account.
+The landing page: a single fixed page of reports, read over one Period at a time, which some Cards may replace with their own Card Period: the Key figures (Net worth today; Net cash flow over the Period) and the Profit and loss, the page's spine, which stand on their own; then the spending insight, Recent transactions, Account balances today, spending by Category over the whole Period as a ring of its parts, what is still Unclassified, net, always its last part, set apart from the Categories and counted in every share, Income vs. expense day by day, Income, Expense, Profit and Net cash flow per Interval of the Period with Profit's best, weakest and average complete Interval, and the EUR FX rate day by day, each drawn as a Card. What stands today whatever the Period, Recent transactions and Account balances, stands beside the statement; the Cards read over the Period stand under it, across the page, under one heading: Over the Period (spending by Category, Income vs. expense, Profit per interval, EUR FX rate). Each figure opens its Drill-down, and each balance opens its Account.
 _Avoid_: Analysis page, reports page, dashboard, widget
 
 **Critique prompt**:
@@ -226,6 +226,10 @@ _Avoid_: Span preset, quick range, shortcut
 **Card Period**:
 The Period preset one Card of Analytics is pinned to, in place of the page's Period, until set back to the page's. The Card is then read wholly over it: its Intervals, its Drill-downs and its Comparison period. The Key figures, the spending insight, Recent transactions and the Account balances have none.
 _Avoid_: Card Span, override, local period
+
+**EUR FX rate Card**:
+The Card of Analytics that draws the FX rate of EUR, in CHF per one EUR, on each day the rate was published over its Period, and states the rate in effect on the Period's first day, the newest rate on or before today with its date, and the change between the two as a percentage, neither good nor bad. It explains part of the FX effect; it does not state the FX effect.
+_Avoid_: Exchange rate chart, currency chart, forex card
 
 **Profit**:
 Income minus expense over a stretch of time, with Capital left out. It is negative when more went out than came in.
