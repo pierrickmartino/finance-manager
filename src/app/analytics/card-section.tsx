@@ -7,6 +7,7 @@ import type { AnalyticsCard, CardId } from '@/lib/analytics/cards';
 import type { Pinnable, SectionReading } from '@/server/services/analytics';
 import { ACCOUNT_BALANCES_CARD } from './card/account-balances-card';
 import type { CardDeclaration } from './card/card-declaration';
+import { EUR_FX_RATE_CARD } from './card/eur-fx-rate-card';
 import { INCOME_VS_EXPENSE_CARD } from './card/income-vs-expense-card';
 import { PROFIT_PER_INTERVAL_CARD } from './card/profit-per-interval-card';
 import { SPENDING_BY_CATEGORY_CARD } from './card/spending-by-category-card';
@@ -20,6 +21,7 @@ const CARDS: { [Id in CardId]: CardDeclaration<Extract<AnalyticsCard, { id: Id }
   'spending-by-category': SPENDING_BY_CATEGORY_CARD,
   'profit-per-interval': PROFIT_PER_INTERVAL_CARD,
   'account-balances': ACCOUNT_BALANCES_CARD,
+  'eur-fx-rate': EUR_FX_RATE_CARD,
 };
 
 /** A Card's declaration: the one its id names, so of that Card's own variant. */

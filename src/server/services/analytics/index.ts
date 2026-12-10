@@ -18,11 +18,13 @@ import { categoriesPerInterval, type CategoriesPerIntervalTable } from './catego
 import { loadDataStart, type DataStart } from './data-start';
 import type {
   AccountBalancesCard,
+  EurFxRateCard,
   IncomeVsExpenseCard,
   ProfitPerIntervalCard,
   SpendingByCategoryCard,
 } from '@/lib/analytics/cards';
 import type { SharedSections } from './figures';
+import { eurFxRate } from './eur-fx-rate';
 import { profitPerInterval } from './profit-per-interval';
 import { incomeVsExpense } from './income-vs-expense';
 import { loadComparison } from './key-figure-change';
@@ -76,6 +78,8 @@ export interface AnalyticsSections {
   spendingByCategory: Promise<Pinnable<SpendingByCategoryCard>>;
   profitAndLoss: Promise<Pinnable<AnalyticsProfitAndLoss>>;
   profitPerInterval: Promise<Pinnable<ProfitPerIntervalCard>>;
+  /** Read over the page's Period, saying so as a pinnable section does. */
+  eurFxRate: Promise<Pinnable<EurFxRateCard>>;
 }
 
 export interface AnalyticsView {
@@ -214,6 +218,9 @@ export async function loadAnalytics(
       spendingInsights: lastCompleteMonthInsights(ctx, reading),
       recentTransactions: recentTransactions(ctx),
       accountBalances: balances,
+      eurFxRate: pinnable({ reading, isPinned: false, periodName: null }, ({ reading: read }) =>
+        eurFxRate(ctx, read),
+      ),
       ...loadPinnableSections(ctx, readingFor, { comparison, trend: sections.trend }, dataStart),
     },
   };
@@ -275,6 +282,7 @@ export {
   CATEGORIES_PER_INTERVAL,
   type CategoriesPerIntervalTable,
 } from './categories-per-interval';
+export { EUR_FX_RATE } from './eur-fx-rate';
 export { INCOME_VS_EXPENSE } from './income-vs-expense';
 export { KEY_FIGURES } from './key-figures';
 export { PROFIT_AND_LOSS } from './profit-and-loss';

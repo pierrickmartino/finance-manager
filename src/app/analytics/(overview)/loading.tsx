@@ -3,6 +3,7 @@ import { PAGE_TITLE_CLASS, PLACEHOLDER_CLASS } from '@/components/surface';
 import { RECENT_TRANSACTIONS } from '@/lib/reporting/recent-transactions';
 import {
   ACCOUNT_BALANCES,
+  EUR_FX_RATE,
   INCOME_VS_EXPENSE,
   PROFIT_AND_LOSS,
   PROFIT_PER_INTERVAL,
@@ -16,6 +17,7 @@ import {
   ASIDE_CLASS,
   BODY_CLASS,
   CARD_GROUPS_CLASS,
+  CARD_HALF_CLASS,
   CARD_PAIR_CLASS,
   PAGE_CLASS,
   PARTS_CLASS,
@@ -87,6 +89,13 @@ export default function Loading(): ReactElement {
                 frame="card"
                 blockClassName={PLACEHOLDER_BLOCK_CLASS.profitPerInterval}
               />
+              <div className={CARD_HALF_CLASS}>
+                <SectionPlaceholder
+                  name={EUR_FX_RATE}
+                  frame="card"
+                  blockClassName={PLACEHOLDER_BLOCK_CLASS.eurFxRate}
+                />
+              </div>
             </CardGroup>
           </div>
         </div>

@@ -90,6 +90,24 @@ describe('percent', () => {
   });
 });
 
+describe('rate', () => {
+  it.each([
+    ['0.94', '0.9400'],
+    ['0.9412', '0.9412'],
+    ['0.93065', '0.9307'],
+    ['0.930649', '0.9306'],
+    ['1', '1.0000'],
+    ['1234.5', "1'234.5000"],
+  ])('formats the FX rate %s with four decimals as %s', (rate, expected) => {
+    expect(createFormatter(DEFAULT_DISPLAY_SETTINGS).rate(rate)).toBe(expected);
+  });
+
+  it("uses the number format's separators", () => {
+    const fmt = createFormatter({ ...DEFAULT_DISPLAY_SETTINGS, numberFormat: 'dot' });
+    expect(fmt.rate('1234.94')).toBe('1.234,9400');
+  });
+});
+
 describe('period', () => {
   it.each([
     ['2025-03', 'Mar 2025'],

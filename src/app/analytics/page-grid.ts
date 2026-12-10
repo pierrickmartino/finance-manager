@@ -35,6 +35,11 @@ export const CARD_GROUPS_CLASS = 'flex min-w-0 flex-col gap-10 lg:col-span-3';
  * expense); one column below.
  */
 export const CARD_PAIR_CLASS = 'grid min-w-0 grid-cols-1 gap-5 md:grid-cols-2';
+/**
+ * A Card standing alone in a pair's left half from `md` up, the half beside it left empty (the
+ * EUR FX rate); the full width below.
+ */
+export const CARD_HALF_CLASS = CARD_PAIR_CLASS;
 
 /**
  * How tall each section's placeholder block stands, so the section it holds the place of arrives
@@ -55,6 +60,8 @@ export const PLACEHOLDER_BLOCK_CLASS = {
   spendingByCategory: 'h-135 @md:h-66',
   /** Five rows of cells, the key and the facts under them, stacked on a narrow Card. */
   profitPerInterval: 'h-102 @md:h-72',
+  /** Its subtitle, its three figures in a row and its line with its dates under it. */
+  eurFxRate: 'h-62',
 } as const;
 
 /** The Cards' group heading (GLOSSARY: Analytics). */

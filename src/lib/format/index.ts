@@ -54,6 +54,8 @@ export interface Formatter {
   dateTime(value: Date, options?: DateTimeOptions): string;
   /** Formats a share between 0 and 1 as a percentage with one decimal ("1.2%"). */
   percent(share: number): string;
+  /** Formats an FX rate held as decimal text with four decimals ("0.9412"). */
+  rate(decimalText: string): string;
   /** Formats a reporting period key: `2025-03` → "Mar 2025", `2025-Q1` → "Q1 2025", `2025`. */
   period(key: string): string;
 }
@@ -165,6 +167,25 @@ export function formatPercent(share: number, numberFormat: NumberFormat): string
   return `${sign}${whole}${decimal}${abs % 10}%`;
 }
 
+const RATE_DIGITS = 4;
+const RATE_TEXT = /^(\d+)(?:\.(\d+))?$/;
+
+/**
+ * An FX rate (decimal text, as stored) with four decimals, rounded half away from zero on the
+ * text itself, so no binary fraction creeps in: "0.93065" → "0.9307".
+ */
+export function formatRate(decimalText: string, numberFormat: NumberFormat): string {
+  const match = RATE_TEXT.exec(decimalText);
+  if (!match) throw new Error(`FX rate must be a positive decimal, got "${decimalText}"`);
+  const fraction = (match[2] ?? '').padEnd(RATE_DIGITS + 1, '0');
+  const kept = BigInt(match[1]! + fraction.slice(0, RATE_DIGITS));
+  const units = Number(fraction[RATE_DIGITS]) >= 5 ? kept + 1n : kept;
+  const scale = 10n ** BigInt(RATE_DIGITS);
+  const { group, decimal } = NUMBER_FORMATS[numberFormat];
+  const whole = groupThousands(String(units / scale), group);
+  return `${whole}${decimal}${String(units % scale).padStart(RATE_DIGITS, '0')}`;
+}
+
 /** Months' short names, January first, as periods and dates are said. */
 export const MONTH_NAMES = [
   'Jan',
@@ -229,6 +250,7 @@ export function createFormatter(settings: DisplaySettings): Formatter {
     date: (value) => formatDate(value, settings.dateFormat),
     dateTime: (value, options) => formatDateTime(value, settings.dateFormat, options),
     percent: (share) => formatPercent(share, settings.numberFormat),
+    rate: (decimalText) => formatRate(decimalText, settings.numberFormat),
     period: (key) => formatPeriod(key),
   };
 }

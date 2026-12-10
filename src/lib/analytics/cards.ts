@@ -65,7 +65,40 @@ export interface AccountBalancesCard extends CardBase {
   strip: BankStripMark;
 }
 
+/** An FX rate on a day: CHF per 1 EUR as exact decimal text ("0.9412"). */
+export interface RatePoint {
+  date: string;
+  rate: string;
+}
+
+/**
+ * The EUR FX rate (GLOSSARY: EUR FX rate Card): CHF per 1 EUR, a point per ECB publication day in
+ * its Period on a date axis, the rate in effect on its first day, the newest on or before today
+ * and the change between them. No figure opens a Drill-down: no Transaction stands behind a rate.
+ */
+export interface EurFxRateCard extends CardBase {
+  id: 'eur-fx-rate';
+  /** The days its date axis spans: the Period's first day to today. */
+  from: string;
+  to: string;
+  /** Each publication day in the Period with its rate, oldest first. */
+  points: RatePoint[];
+  /**
+   * The rate in effect on the Period's first day (that day's or the most recent earlier), else
+   * the first rate in the Period; null with none in effect anywhere in it.
+   */
+  start: RatePoint | null;
+  /** The newest rate on or before today; null with none. */
+  end: RatePoint | null;
+  /** end ÷ start − 1 (−0.01 for −1%); null when either is missing. */
+  change: number | null;
+}
+
 export type AnalyticsCard =
-  IncomeVsExpenseCard | SpendingByCategoryCard | ProfitPerIntervalCard | AccountBalancesCard;
+  | IncomeVsExpenseCard
+  | SpendingByCategoryCard
+  | ProfitPerIntervalCard
+  | AccountBalancesCard
+  | EurFxRateCard;
 
 export type CardId = AnalyticsCard['id'];

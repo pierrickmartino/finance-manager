@@ -4,9 +4,14 @@ import { formatPeriod } from '../src/lib/format';
 import { createAccount, listAccounts } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
 import { createCategory, createCategoryGroup } from '../src/server/services/categories';
+import { backfillRates, type EcbRateSource } from '../src/server/services/fx';
 import { addDays, swissToday } from '../src/server/services/fx/dates';
 import { editClassification } from '../src/server/services/transactions';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
+import { createDb } from '../src/server/db/client';
+import { databaseUrl } from '../test/support/postgres';
+import { keepFxRates, type RestoreFxRates } from './support/attention';
+import { card, cardPlaceholder } from './support/card-layout';
 import { expectDirections, seedDirections } from './support/recent-transactions';
 import { withServices } from './support/services';
 import {
@@ -897,6 +902,139 @@ test('on a wide screen Profit and loss is the spine, two thirds wide with the in
     expect(above.y + above.height, name).toBeLessThan(box.y);
   }
 });
+
+/**
+ * Stores EUR rates on the given days, as the app does (`backfillRates`, the ECB stubbed), and
+ * returns how to put the FX rates back: later specs expect the rates they seed to be the newest.
+ */
+async function seedEurRates(
+  rates: readonly (readonly [string, string])[],
+): Promise<RestoreFxRates> {
+  const byDate = new Map(rates);
+  const ecb: EcbRateSource = {
+    async fetchReferenceRates({ from, to }) {
+      return [...byDate]
+        .filter(([date]) => date >= from && date <= to)
+        .map(([date, chfPerEur]) => ({ date, perEur: { CHF: chfPerEur } }));
+    },
+  };
+  const dates = [...byDate.keys()].sort();
+  return withServices(async (ctx) => {
+    const restore = await keepFxRates(ctx, dates[0]!);
+    await backfillRates(ctx, ecb, { from: dates[0]!, to: dates.at(-1)! });
+    return restore;
+  });
+}
+
+/** An ISO date as the E2E user's display settings write it: dd.mm.yyyy. */
+const displayDate = (iso: string) => iso.split('-').reverse().join('.');
+
+test('the EUR FX rate stands last in Over the Period, half width from md up and full width on a phone, its rates linking nowhere', async ({
+  page,
+}) => {
+  // Transactions from 2021, so the Period reads from the start its preset gives.
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  await seedOldPurchase(suffix);
+  const today = swissToday();
+  const [first, middle, newest] = [-20, -10, -3].map((days) => addDays(today, days));
+  const restore = await seedEurRates([
+    [first!, '0.94'],
+    [middle!, '0.9350'],
+    [newest!, '0.9306'],
+  ]);
+  try {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/analytics');
+    const group = region(page, 'Over the Period');
+    await expect(group.getByRole('heading', { level: 3 }).last()).toHaveText('EUR FX rate');
+    const rateCard = region(page, 'EUR FX rate');
+    await expect(rateCard.getByText('CHF per 1 EUR', { exact: true })).toBeVisible();
+    const figures = rateCard.getByRole('definition');
+    await expect(figures).toHaveText([
+      '0.9400',
+      '0.9306',
+      `as of ${displayDate(newest!)}`,
+      '-1.0%',
+    ]);
+    await expect(rateCard.getByTestId('rate-line').getByRole('img')).toHaveAccessibleName(
+      /^CHF per 1 EUR from .*: 0\.9400 to 0\.9306, over 3 publication days$/,
+    );
+    // No Transaction stands behind a rate: nothing on the Card opens a Drill-down.
+    await expect(rateCard.getByRole('link')).toHaveCount(0);
+    // Neutral: neither income's nor expense's colour.
+    await expect(figures.last()).not.toHaveClass(/text-(positive|negative)/);
+
+    // From md up: under Profit per interval, left-aligned, as wide as Spending by Category.
+    const box = async (name: string) => (await region(page, name).boundingBox())!;
+    const [rate, perInterval, spending] = await Promise.all(
+      ['EUR FX rate', 'Profit per interval', 'Spending by Category'].map(box),
+    );
+    expect(rate!.x).toBe(perInterval!.x);
+    expect(rate!.y).toBeGreaterThan(perInterval!.y + perInterval!.height);
+    expect(Math.round(rate!.width)).toBe(Math.round(spending!.width));
+
+    // On a phone: the full width, as Profit per interval is.
+    await page.setViewportSize({ width: 390, height: 900 });
+    const [narrowRate, narrowPerInterval] = await Promise.all(
+      ['EUR FX rate', 'Profit per interval'].map(box),
+    );
+    expect(narrowRate!.x).toBe(narrowPerInterval!.x);
+    expect(Math.round(narrowRate!.width)).toBe(Math.round(narrowPerInterval!.width));
+  } finally {
+    await withServices(restore);
+  }
+});
+
+/**
+ * A lock on the stored FX rates while `run` runs: every query reading them waits on it, the app
+ * shell's FX status among them, so Analytics holds on its skeleton (./(overview)/loading.tsx),
+ * which draws each section's own placeholder.
+ */
+async function whileRatesLocked(run: () => Promise<void>): Promise<void> {
+  const db = createDb(databaseUrl(process.env.E2E_DATABASE_NAME!));
+  const lock = await db.connect();
+  try {
+    await lock.query('BEGIN');
+    await lock.query('LOCK TABLE fx_rate IN ACCESS EXCLUSIVE MODE');
+    await run();
+  } finally {
+    await lock.query('ROLLBACK');
+    lock.release();
+    await db.end();
+  }
+}
+
+for (const width of [1440, 390]) {
+  test(`at ${width}px the EUR FX rate's placeholder holds its place at its size, so nothing moves when it arrives`, async ({
+    page,
+  }) => {
+    const suffix = Date.now();
+    await seedSalary(suffix);
+    await seedOldPurchase(suffix);
+    const today = swissToday();
+    const restore = await seedEurRates([
+      [addDays(today, -20), '0.94'],
+      [addDays(today, -3), '0.9306'],
+    ]);
+    const height = async (of: Locator) => (await of.boundingBox())!.height;
+    try {
+      await page.setViewportSize({ width, height: 900 });
+      let waitingHeight = 0;
+      await whileRatesLocked(async () => {
+        await page.goto('/analytics', { waitUntil: 'commit' });
+        const placeholder = cardPlaceholder(page, 'EUR FX rate');
+        await expect(placeholder).toBeVisible();
+        waitingHeight = await height(placeholder);
+      });
+      const loaded = card(page, 'EUR FX rate');
+      await expect(loaded.getByRole('definition').first()).toHaveText('0.9400');
+      expect(Math.abs((await height(loaded)) - waitingHeight)).toBeLessThanOrEqual(4);
+    } finally {
+      await withServices(restore);
+    }
+  });
+}
 
 /** An Account in a Currency the E2E database has no FX rate for, with an expense booked today. */
 async function seedUnconverted(suffix: number): Promise<void> {

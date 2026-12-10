@@ -16,6 +16,7 @@ import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import {
   ACCOUNT_BALANCES,
+  EUR_FX_RATE,
   INCOME_VS_EXPENSE,
   KEY_FIGURES,
   loadAnalytics,
@@ -35,6 +36,7 @@ import {
   ASIDE_CLASS,
   BODY_CLASS,
   CARD_GROUPS_CLASS,
+  CARD_HALF_CLASS,
   CARD_PAIR_CLASS,
   PAGE_CLASS,
   PARTS_CLASS,
@@ -66,7 +68,8 @@ export const metadata: Metadata = { title: 'Analytics · Finance Manager' };
  * figures as one ruled row; under them, Profit and loss ruled as a ledger with the spending
  * insight under it, and beside them what stands today: Recent transactions, then Account
  * balances. Under both, the page's full width, the Cards read over the Period (GLOSSARY: Card):
- * Spending by Category beside Income vs. expense, then Profit per interval (ADR-0030, ADR-0031).
+ * Spending by Category beside Income vs. expense, then Profit per interval (ADR-0030, ADR-0031),
+ * then the EUR FX rate, half width with the half beside it empty (GLOSSARY: EUR FX rate Card).
  *
  * Its loading: the skeleton (./loading.tsx) draws that grid from the same classes and the
  * sections' own placeholders, until the shell renders at once; then each section streams in on
@@ -206,6 +209,16 @@ export default async function AnalyticsPage({
                 >
                   <CardSection card={sections.profitPerInterval} section="profit-per-interval" />
                 </StreamedSection>
+                <div className={CARD_HALF_CLASS}>
+                  <StreamedSection
+                    name={EUR_FX_RATE}
+                    transactions={pageTransactions}
+                    frame="card"
+                    placeholderBlock={PLACEHOLDER_BLOCK_CLASS.eurFxRate}
+                  >
+                    <CardSection card={sections.eurFxRate} />
+                  </StreamedSection>
+                </div>
               </CardGroup>
             </div>
           </div>
