@@ -228,7 +228,7 @@ The Period preset one Card of Analytics is pinned to, in place of the page's Per
 _Avoid_: Card Span, override, local period
 
 **EUR FX rate Card**:
-The Card of Analytics that draws the FX rate of EUR, in CHF per one EUR, on each day the rate was published over its Period, and states the rate in effect on the Period's first day, the newest rate on or before today with its date, and the change between the two as a percentage, neither good nor bad. It explains part of the FX effect; it does not state the FX effect.
+The Card of Analytics that draws the FX rate of EUR, in CHF per one EUR, on each day the rate was published over its Period, and states the rate in effect on the Period's first day (or, when none is, the first rate published in the Period, with its date), the newest rate on or before today with its date, and the change between the two as a percentage, neither good nor bad. With no rate in effect anywhere in the Period it draws nothing and says so. It explains part of the FX effect; it does not state the FX effect.
 _Avoid_: Exchange rate chart, currency chart, forex card
 
 **Profit**:
