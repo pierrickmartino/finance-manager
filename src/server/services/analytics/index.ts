@@ -78,7 +78,6 @@ export interface AnalyticsSections {
   spendingByCategory: Promise<Pinnable<SpendingByCategoryCard>>;
   profitAndLoss: Promise<Pinnable<AnalyticsProfitAndLoss>>;
   profitPerInterval: Promise<Pinnable<ProfitPerIntervalCard>>;
-  /** Read over the page's Period, saying so as a pinnable section does. */
   eurFxRate: Promise<Pinnable<EurFxRateCard>>;
 }
 
@@ -133,7 +132,7 @@ async function pinnable<Result>(
 /** The pinnable sections' promises. */
 type PinnableSections = Pick<
   AnalyticsSections,
-  'incomeVsExpense' | 'spendingByCategory' | 'profitAndLoss' | 'profitPerInterval'
+  'incomeVsExpense' | 'spendingByCategory' | 'profitAndLoss' | 'profitPerInterval' | 'eurFxRate'
 >;
 
 /**
@@ -169,6 +168,7 @@ function loadPinnableSections(
     profitPerInterval: pinnable(readingFor('profit-per-interval'), ({ reading }) =>
       profitPerInterval(ctx, reading),
     ),
+    eurFxRate: pinnable(readingFor('eur-fx-rate'), ({ reading }) => eurFxRate(ctx, reading)),
   };
 }
 
@@ -218,9 +218,6 @@ export async function loadAnalytics(
       spendingInsights: lastCompleteMonthInsights(ctx, reading),
       recentTransactions: recentTransactions(ctx),
       accountBalances: balances,
-      eurFxRate: pinnable({ reading, isPinned: false, periodName: null }, ({ reading: read }) =>
-        eurFxRate(ctx, read),
-      ),
       ...loadPinnableSections(ctx, readingFor, { comparison, trend: sections.trend }, dataStart),
     },
   };
