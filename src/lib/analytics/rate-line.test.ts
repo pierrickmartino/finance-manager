@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rateLineSpots } from './rate-line';
+import { nearestSpot, rateLineSpots } from './rate-line';
 
 /** Over March 2025 to the 31st: 30 days across the plot. */
 const MARCH = { from: '2025-03-01', to: '2025-03-31' };
@@ -56,5 +56,34 @@ describe('rateLineSpots', () => {
     });
 
     expect(spots.map((spot) => spot.y)).toEqual([50, 50]);
+  });
+});
+
+describe('nearestSpot', () => {
+  /** Publication days on the 3rd, the 4th and the 31st, across March. */
+  const spots = rateLineSpots({
+    ...MARCH,
+    start: { date: '2025-03-03', rate: '0.95' },
+    points: [
+      { date: '2025-03-03', rate: '0.95' },
+      { date: '2025-03-04', rate: '0.94' },
+      { date: '2025-03-31', rate: '0.93' },
+    ],
+  });
+
+  it('picks the spot nearest across the date axis, not by its place in the line', () => {
+    // Halfway across March is the 16th: nearer the 4th (12 days) than the 31st (15 days).
+    expect(nearestSpot(spots, 50)).toBe(1);
+    // The 20th is nearer the 31st.
+    expect(nearestSpot(spots, (19 / 30) * 100)).toBe(2);
+  });
+
+  it('picks the first spot left of the line and the last right of it', () => {
+    expect(nearestSpot(spots, 0)).toBe(0);
+    expect(nearestSpot(spots, 100)).toBe(2);
+  });
+
+  it('picks nothing on a line with no spot', () => {
+    expect(nearestSpot([], 50)).toBeNull();
   });
 });
