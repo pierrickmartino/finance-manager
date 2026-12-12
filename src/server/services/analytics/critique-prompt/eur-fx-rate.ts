@@ -1,4 +1,4 @@
-import type { RatePoint } from '@/lib/analytics/cards';
+import { EUR_FX_RATE_SUBTITLE, type RatePoint } from '@/lib/analytics/cards';
 import { dayInWords } from '@/lib/analytics/period';
 import type { AnalyticsView } from '..';
 import { EUR_FX_RATE } from '../eur-fx-rate';
@@ -28,7 +28,7 @@ export async function eurFxRateSection({ sections }: AnalyticsView): Promise<str
     `## ${EUR_FX_RATE}`,
     '',
     periodLine,
-    'CHF per 1 EUR, as the European Central Bank publishes it.',
+    `${EUR_FX_RATE_SUBTITLE}, as the European Central Bank publishes it.`,
     '',
     ...figures,
   ].join('\n');

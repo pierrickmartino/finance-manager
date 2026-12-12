@@ -1,4 +1,5 @@
 import type { EurFxRateCard, RatePoint } from '@/lib/analytics/cards';
+import { parseDecimalRate } from '@/lib/format/decimal-rate';
 import type { ServiceContext } from '../context';
 import { getRateStatus, loadStoredRates, type StoredRate } from '../fx';
 import type { AnalyticsReading } from './reading';
@@ -20,14 +21,10 @@ const EUR = 'EUR';
 /** The decimals the change is worked out to, exactly, before it becomes a number. */
 const CHANGE_DIGITS = 12;
 
-const DECIMAL = /^(\d+)(?:\.(\d+))?$/;
-
 /** Decimal text as an integer and its power of ten: "0.9412" → 9412n, 4. */
 function scaled(text: string): { units: bigint; digits: number } {
-  const match = DECIMAL.exec(text);
-  if (!match) throw new Error(`FX rate must be a positive decimal, got "${text}"`);
-  const fraction = match[2] ?? '';
-  return { units: BigInt(match[1]! + fraction), digits: fraction.length };
+  const { whole, fraction } = parseDecimalRate(text);
+  return { units: BigInt(whole + fraction), digits: fraction.length };
 }
 
 /**

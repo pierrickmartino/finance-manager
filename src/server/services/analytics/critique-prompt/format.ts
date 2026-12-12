@@ -1,5 +1,11 @@
 import { periodDates, presetLabel } from '@/lib/analytics/period';
-import { formatAmount, formatPercent, formatRate, type NumberFormat } from '@/lib/format';
+import {
+  formatAmount,
+  formatPercent,
+  formatRate,
+  formatSignedPercent,
+  type NumberFormat,
+} from '@/lib/format';
 import { BASE_CURRENCY } from '../../fx/constants';
 import type { KeyFigureChange } from '../key-figure-change';
 import type { AnalyticsReading } from '../reading';
@@ -34,7 +40,7 @@ export function signedChf(minor: number): string {
 
 /** A change as a share with its explicit sign and one decimal: "+25.0%". */
 export function signedPercent(share: number): string {
-  return `${signOf(share)}${formatPercent(Math.abs(share), PROMPT_NUMBER_FORMAT)}`;
+  return formatSignedPercent(share, (magnitude) => formatPercent(magnitude, PROMPT_NUMBER_FORMAT));
 }
 
 /** A part's share of a whole (0–1), one decimal and no sign: "75.0%". */

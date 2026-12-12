@@ -2,7 +2,8 @@
 
 import { useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
-import type { EurFxRateCard } from '@/lib/analytics/cards';
+import { EUR_FX_RATE_SUBTITLE, type EurFxRateCard } from '@/lib/analytics/cards';
+import { formatSignedPercent } from '@/lib/format';
 import { nearestSpot, rateLineSpots, type RateSpot } from '@/lib/analytics/rate-line';
 import { alongPlot, steppedIndex } from '@/lib/reporting/plot-pointer';
 import { CHART_TOOLTIP_CLASS, tooltipSideClass } from './chart-tooltip';
@@ -17,12 +18,6 @@ import type { PlotPointer } from './use-plot-pointer';
  */
 
 type Card = Pick<EurFxRateCard, 'from' | 'to' | 'start' | 'end' | 'change' | 'points'>;
-
-/** The change, signed: "+1.2%", "-1.0%", "0.0%". */
-function signedPercent(change: number, percent: (share: number) => string): string {
-  const sign = change > 0 ? '+' : change < 0 ? '-' : '';
-  return `${sign}${percent(Math.abs(change))}`;
-}
 
 /**
  * Its three figures: the start (its date under it when later than the Period's first day), the end
@@ -41,7 +36,7 @@ export function RateFigures({ card }: { card: Card }) {
     { label: 'End', value: end && fmt.rate(end.rate), note: end && `as of ${fmt.date(end.date)}` },
     {
       label: 'Change',
-      value: change === null ? null : signedPercent(change, fmt.percent),
+      value: change === null ? null : formatSignedPercent(change, fmt.percent),
       note: null,
     },
   ];
@@ -145,8 +140,8 @@ export function RateLine({ card }: { card: Card }) {
   const { start, end } = card;
   const spoken =
     start && end
-      ? `CHF per 1 EUR from ${fmt.date(card.from)} to ${fmt.date(card.to)}: ${fmt.rate(start.rate)} to ${fmt.rate(end.rate)}, over ${card.points.length} publication days`
-      : `CHF per 1 EUR from ${fmt.date(card.from)} to ${fmt.date(card.to)}`;
+      ? `${EUR_FX_RATE_SUBTITLE} from ${fmt.date(card.from)} to ${fmt.date(card.to)}: ${fmt.rate(start.rate)} to ${fmt.rate(end.rate)}, over ${card.points.length} publication days`
+      : `${EUR_FX_RATE_SUBTITLE} from ${fmt.date(card.from)} to ${fmt.date(card.to)}`;
   return (
     <figure className="flex flex-col gap-1.5">
       <div className="relative h-32" data-testid="rate-line" onBlur={pointer.onBlur}>
@@ -183,7 +178,7 @@ export function RateLine({ card }: { card: Card }) {
             pointer={pointer}
             label={`EUR FX rate line, ${days.length} publication days. Arrow keys pick a day and read its rate.`}
             announcement={
-              picked && `${fmt.date(picked.date)}: ${fmt.rate(picked.rate)} CHF per 1 EUR`
+              picked && `${fmt.date(picked.date)}: ${fmt.rate(picked.rate)} ${EUR_FX_RATE_SUBTITLE}`
             }
           />
         )}

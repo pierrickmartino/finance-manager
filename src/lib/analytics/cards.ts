@@ -65,6 +65,9 @@ export interface AccountBalancesCard extends CardBase {
   strip: BankStripMark;
 }
 
+/** What the EUR FX rate is quoted in: under its Card's title, in its line's words and its prompt. */
+export const EUR_FX_RATE_SUBTITLE = 'CHF per 1 EUR';
+
 /** An FX rate on a day: CHF per 1 EUR as exact decimal text ("0.9412"). */
 export interface RatePoint {
   date: string;

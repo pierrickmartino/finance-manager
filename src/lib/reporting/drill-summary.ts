@@ -1,3 +1,4 @@
+import { formatSignedPercent } from '@/lib/format';
 import type { CellTransactionPage } from '@/server/services/reporting/drill';
 import {
   MONEY_DIRECTION_LABELS,
@@ -56,9 +57,9 @@ export interface LabelledSubtotal {
 
 /** A change as the insight rounds it, signed: "+12%", "−60%", "0%". */
 function signedPercent(change: number): string {
+  // Signed as rounded, so a change that rounds to 0% carries no sign.
   const points = Math.round(Math.abs(change) * 100);
-  if (points === 0) return '0%';
-  return `${change > 0 ? '+' : '−'}${points}%`;
+  return formatSignedPercent(Math.sign(change) * points, (magnitude) => `${magnitude}%`, '−');
 }
 
 /**

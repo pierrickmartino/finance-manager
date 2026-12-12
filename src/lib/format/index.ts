@@ -6,6 +6,8 @@
  * Client components: `const fmt = useFormatter()` from `@/components/formatter-provider`.
  */
 
+import { parseDecimalRate } from './decimal-rate';
+
 export const NUMBER_FORMATS = {
   apostrophe: { group: "'", decimal: '.', example: "1'234.50" },
   comma: { group: ',', decimal: '.', example: '1,234.50' },
@@ -168,22 +170,33 @@ export function formatPercent(share: number, numberFormat: NumberFormat): string
 }
 
 const RATE_DIGITS = 4;
-const RATE_TEXT = /^(\d+)(?:\.(\d+))?$/;
 
 /**
  * An FX rate (decimal text, as stored) with four decimals, rounded half away from zero on the
  * text itself, so no binary fraction creeps in: "0.93065" → "0.9307".
  */
 export function formatRate(decimalText: string, numberFormat: NumberFormat): string {
-  const match = RATE_TEXT.exec(decimalText);
-  if (!match) throw new Error(`FX rate must be a positive decimal, got "${decimalText}"`);
-  const fraction = (match[2] ?? '').padEnd(RATE_DIGITS + 1, '0');
-  const kept = BigInt(match[1]! + fraction.slice(0, RATE_DIGITS));
+  const rate = parseDecimalRate(decimalText);
+  const fraction = rate.fraction.padEnd(RATE_DIGITS + 1, '0');
+  const kept = BigInt(rate.whole + fraction.slice(0, RATE_DIGITS));
   const units = Number(fraction[RATE_DIGITS]) >= 5 ? kept + 1n : kept;
   const scale = 10n ** BigInt(RATE_DIGITS);
   const { group, decimal } = NUMBER_FORMATS[numberFormat];
   const whole = groupThousands(String(units / scale), group);
   return `${whole}${decimal}${String(units % scale).padStart(RATE_DIGITS, '0')}`;
+}
+
+/**
+ * A share with its explicit sign, as `percent` writes it: "+1.2%", "-1.0%", "0.0%". Zero has no
+ * sign; `minus` is the character a fall starts with ("-" by default).
+ */
+export function formatSignedPercent(
+  share: number,
+  percent: (share: number) => string,
+  minus = '-',
+): string {
+  const sign = share > 0 ? '+' : share < 0 ? minus : '';
+  return `${sign}${percent(Math.abs(share))}`;
 }
 
 /** Months' short names, January first, as periods and dates are said. */
