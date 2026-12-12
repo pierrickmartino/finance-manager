@@ -133,7 +133,7 @@ The clean, user-managed name of the counterparty of a Transaction, as opposed to
 _Avoid_: Merchant, beneficiary, counterparty
 
 **Payee total**:
-A Payee's net signed amount in the Base currency over the last 12 months to today, with its trend by month, the current month to date. It counts every Transaction and Split line the Payee is named on or inherited by, Unclassified ones included, and no Transfer side; a refund reduces it.
+A Payee's net signed amount in the Base currency over the Payees page's Period (by default Last 12 months), with its trend per Interval of that Period. It counts every Transaction and Split line the Payee is named on or inherited by, Unclassified ones included, and no Transfer side; a refund reduces it.
 _Avoid_: Payee spend, payee balance, yearly total
 
 **Tag**:
@@ -212,7 +212,7 @@ A page of its own, beside Analytics, read over one Period chosen by preset: ever
 _Avoid_: Category breakdown, category report
 
 **Period**:
-The stretch of days Analytics, Categories per interval, a Ledger, or one of Analytics' Cards, is read over: from a start date, never before the first Transaction (for a Ledger, its Account's first Transaction or Balance snapshot), to today. It is split into months, quarters or years by its length, except on the Income vs. expense Card, which is always split into days, and in a Ledger, always into months; its first Interval starts at the start date and its last is shown "to date", both set apart from complete ones. The spending insight always speaks of the last complete month, whatever the Period.
+The stretch of days Analytics, Categories per interval, the Payees page, a Ledger, or one of Analytics' Cards, is read over: from a start date, never before the first Transaction (for a Ledger, its Account's first Transaction or Balance snapshot), to today. It is split into months, quarters or years by its length, except on the Income vs. expense Card, which is always split into days, and in a Ledger, always into months; its first Interval starts at the start date and its last is shown "to date", both set apart from complete ones. The spending insight always speaks of the last complete month, whatever the Period.
 _Avoid_: Span, date range, period window, period view, lookback
 
 **Interval**:
