@@ -1249,18 +1249,32 @@ test('every section with figures left out for want of an FX rate says so', async
       region(page, name).getByText(/left out: no FX rate yet to convert (it|them) to CHF\./),
     ).toBeVisible();
   }
-  // Profit and loss flags the rows it weighs on: Expense, Profit and Net cash flow.
+  // The EUR FX rate leaves nothing out: no Transaction or Account stands behind a rate.
+  await expect(region(page, 'EUR FX rate')).toBeVisible();
+  await expect(
+    region(page, 'EUR FX rate').getByText(/left out: no FX rate yet to convert (it|them) to CHF\./),
+  ).toHaveCount(0);
+  // Profit and loss flags the rows it weighs on: Expense, Profit and Net cash flow, then the
+  // bridge to Net worth (#421): the FX effect, which leaves the Account out, and the change in
+  // Net worth, which leaves it out as Net worth does.
   const statement = region(page, 'Profit and loss');
-  for (const row of ['Expense', 'Profit', 'Net cash flow']) {
-    await expect(
-      statement
-        .getByRole('rowheader', { name: new RegExp(`^${row}`) })
-        .getByText(/left out: no FX rate yet to convert (it|them) to CHF\./),
-    ).toBeVisible();
+  const statementNote = (row: string) =>
+    statement
+      .getByRole('rowheader', { name: new RegExp(`^${row}`) })
+      .getByText(/left out: no FX rate yet to convert (it|them) to CHF\./);
+  const flaggedRows = ['Expense', 'Profit', 'Net cash flow', 'FX effect', 'Change in Net worth'];
+  for (const row of flaggedRows) {
+    await expect(statementNote(row)).toBeVisible();
   }
+  // Other balance changes shows only when not zero, which other specs' Accounts decide; shown,
+  // it is flagged too.
+  const otherShown = await statement
+    .getByRole('rowheader', { name: /^Other balance changes/ })
+    .count();
+  if (otherShown > 0) await expect(statementNote('Other balance changes')).toBeVisible();
   // Spending insights too, whether it draws its insight or says why it can't yet.
-  // And the two Key figures and three Profit and loss rows it weighs on.
-  await expect(notes).toHaveCount(5 + 2 + 3);
+  // And the two Key figures and the Profit and loss rows it weighs on.
+  await expect(notes).toHaveCount(5 + 2 + flaggedRows.length + otherShown);
 });
 
 test("Profit per interval's table is one Tab stop, its figures walked with the arrow keys", async ({
