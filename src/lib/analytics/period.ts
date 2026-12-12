@@ -330,6 +330,7 @@ export const PINNABLE_SECTIONS = [
   'spending-by-category',
   'profit-and-loss',
   'profit-per-interval',
+  'eur-fx-rate',
 ] as const;
 
 export type PinnableSection = (typeof PINNABLE_SECTIONS)[number];

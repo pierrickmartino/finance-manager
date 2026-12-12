@@ -6,6 +6,8 @@ status: accepted (partly supersedes ADR-0016: the page's Period is no longer its
 
 Net worth, Net cash flow, Spending by category, Profit and loss, Income vs expense (since ADR-0020 the day-by-day areas; the heatmap is Profit per interval), Profit per interval and Categories per interval each get a Card Period: a dropdown of the Period presets plus "Same as page". They follow the page's Period until a preset is picked, and a pick is a pin: the Card keeps it when the page's Period changes, even if the two were equal, until it is set back to "Same as page". A pinned Card is read wholly over its Card Period (its Intervals, its partial ends, its Drill-downs and, for Profit and loss, its Comparison period) and names its preset in its header, set apart with the accent. The user wanted to read, say, categories over a year while the page reads the last 90 days, as the reference dashboard's per-card dropdowns allow, without losing ADR-0016's one stretch by default.
 
+> **Added since:** the **EUR FX rate Card** (#427, #431) gets a Card Period too (`eur-fx-rate`). Pinned, it draws the FX rate of EUR over its own preset: its date axis, its start figure (the rate in effect on that preset's first day) and its change. Its end figure stays the newest rate on or before today, as unpinned.
+
 ## Considered Options
 
 - **Decline, keeping one Period (ADR-0016).** Rejected: the user wanted two stretches side by side without leaving the page.

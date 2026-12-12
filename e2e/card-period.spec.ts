@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { addDays } from '../src/server/services/fx/dates';
 import {
   columns,
   LAST_YEAR,
@@ -8,7 +9,10 @@ import {
   seedOldPurchase,
   seedPurchase,
   seedSalary,
+  TODAY,
 } from './support/analytics';
+import { seedEurRates } from './support/eur-rates';
+import { withServices } from './support/services';
 
 /**
  * Analytics' Card Periods (spec #205, ADR-0018): each pinnable Card's Period dropdown and its
@@ -306,4 +310,83 @@ test("the pinned Cards' note sets every one back to the page's Period at once, k
   await expect.poll(() => searchOf(page)).toEqual({ period: 'rolling-90-days' });
   await expect(note).toHaveCount(0);
   await expect(cardPeriodMark(page, 'Spending by Category')).toHaveCount(0);
+});
+
+/** The EUR FX rate Card's start figure: the first of its figures. */
+const rateStart = (page: Page) => region(page, 'EUR FX rate').getByRole('definition').first();
+
+test("pinning the EUR FX rate reads it over its own Period, which it keeps when the page's changes, through another Card's Drill-down and back, until Same as page", async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  await seedOldPurchase(suffix);
+  // Each preset starts after a different rate: Last 30 days after 0.9000, Last 60 days after
+  // 0.9100, Last 90 days after 0.9200.
+  const restore = await seedEurRates([
+    [addDays(TODAY, -100), '0.92'],
+    [addDays(TODAY, -70), '0.91'],
+    [addDays(TODAY, -50), '0.90'],
+    [addDays(TODAY, -3), '0.9306'],
+  ]);
+  const name = 'EUR FX rate';
+  const picker = cardPeriod(page, name);
+  try {
+    await page.goto('/analytics?period=rolling-30-days');
+    await expect(rateStart(page)).toHaveText('0.9000');
+    await expect(cardPeriodMark(page, name)).toHaveCount(0);
+
+    await picker.selectOption('rolling-90-days');
+    await expect
+      .poll(() => searchOf(page))
+      .toEqual({ period: 'rolling-30-days', 'eur-fx-rate': 'rolling-90-days' });
+    await expect(cardPeriodMark(page, name)).toHaveText('Pinned to Last 90 days');
+    await expect(rateStart(page)).toHaveText('0.9200');
+
+    // The page's Period moves; the pin stays (unpinned, it would start at 0.9100).
+    await pickPeriod(page, 'rolling-60-days');
+    await expect
+      .poll(() => searchOf(page))
+      .toEqual({ period: 'rolling-60-days', 'eur-fx-rate': 'rolling-90-days' });
+    await expect(picker).toHaveValue('rolling-90-days');
+    await expect(rateStart(page)).toHaveText('0.9200');
+
+    // Another Card's Drill-down carries the pin, and the way back keeps it.
+    await region(page, 'Profit per interval').getByRole('link').first().click();
+    await expect(page).toHaveURL(/\/drill\?.*originEurFxRate=rolling-90-days/);
+    await page.getByRole('link', { name: 'Back to Analytics' }).click();
+    await expect
+      .poll(() => searchOf(page))
+      .toEqual({ period: 'rolling-60-days', 'eur-fx-rate': 'rolling-90-days' });
+    await expect(cardPeriodMark(page, name)).toBeVisible();
+    await expect(rateStart(page)).toHaveText('0.9200');
+
+    // Same as page: it reads the page's Last 60 days again.
+    await picker.selectOption({ value: '' });
+    await expect.poll(() => searchOf(page)).toEqual({ period: 'rolling-60-days' });
+    await expect(cardPeriodMark(page, name)).toHaveCount(0);
+    await expect(rateStart(page)).toHaveText('0.9100');
+  } finally {
+    await withServices(restore);
+  }
+});
+
+test("on a phone the pinned EUR FX rate's Period dropdown and mark fit its header", async ({
+  page,
+}) => {
+  const name = 'EUR FX rate';
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await page.goto('/analytics?period=rolling-90-days&eur-fx-rate=this-year-and-last-4');
+  const card = (await region(page, name).boundingBox())!;
+  await expect(cardPeriodMark(page, name)).toBeVisible();
+  for (const part of [cardPeriod(page, name), cardPeriodMark(page, name)]) {
+    const box = (await part.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(card.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width);
+  }
+  const pageOverflows = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(pageOverflows).toBe(false);
 });
