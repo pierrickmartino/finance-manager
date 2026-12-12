@@ -16,6 +16,7 @@ import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import {
   ACCOUNT_BALANCES,
+  EUR_FX_RATE,
   INCOME_VS_EXPENSE,
   KEY_FIGURES,
   loadAnalytics,
@@ -35,6 +36,7 @@ import {
   ASIDE_CLASS,
   BODY_CLASS,
   CARD_GROUPS_CLASS,
+  CARD_HALF_CLASS,
   CARD_PAIR_CLASS,
   PAGE_CLASS,
   PARTS_CLASS,
@@ -54,8 +56,8 @@ export const metadata: Metadata = { title: 'Analytics · Finance Manager' };
  * in the URL's `period` (Last 12 months when missing or unknown).
  *
  * Its URL: some Cards may be pinned to their own Card Period (GLOSSARY, ADR-0018), one parameter
- * each beside the Period: `income-vs-expense`, `spending-by-category`, `profit-and-loss` and
- * `profit-per-interval`, each `=<slug>`. A bare visit has none. A former link redirects to its nearest Period, keeping any pins: a Period
+ * each beside the Period: `income-vs-expense`, `spending-by-category`, `profit-and-loss`,
+ * `profit-per-interval` and `eur-fx-rate`, each `=<slug>`. A bare visit has none. A former link redirects to its nearest Period, keeping any pins: a Period
  * view's `period`, a Span's `span`, or a custom start date's `from`. A former
  * `categories-per-interval` pin is dropped: that table is a page of its own (./categories,
  * GLOSSARY: Categories per interval). So are a former `income-and-expense-per-interval` or
@@ -66,7 +68,8 @@ export const metadata: Metadata = { title: 'Analytics · Finance Manager' };
  * figures as one ruled row; under them, Profit and loss ruled as a ledger with the spending
  * insight under it, and beside them what stands today: Recent transactions, then Account
  * balances. Under both, the page's full width, the Cards read over the Period (GLOSSARY: Card):
- * Spending by Category beside Income vs. expense, then Profit per interval (ADR-0030, ADR-0031).
+ * Spending by Category beside Income vs. expense, then Profit per interval (ADR-0030, ADR-0031),
+ * then the EUR FX rate, half width with the half beside it empty (GLOSSARY: EUR FX rate Card).
  *
  * Its loading: the skeleton (./loading.tsx) draws that grid from the same classes and the
  * sections' own placeholders, until the shell renders at once; then each section streams in on
@@ -206,6 +209,16 @@ export default async function AnalyticsPage({
                 >
                   <CardSection card={sections.profitPerInterval} section="profit-per-interval" />
                 </StreamedSection>
+                <div className={CARD_HALF_CLASS}>
+                  <StreamedSection
+                    name={EUR_FX_RATE}
+                    transactions={pinnableTransactions('eur-fx-rate')}
+                    frame="card"
+                    placeholderBlock={PLACEHOLDER_BLOCK_CLASS.eurFxRate}
+                  >
+                    <CardSection card={sections.eurFxRate} section="eur-fx-rate" />
+                  </StreamedSection>
+                </div>
               </CardGroup>
             </div>
           </div>

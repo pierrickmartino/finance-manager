@@ -6,6 +6,8 @@
  * Client components: `const fmt = useFormatter()` from `@/components/formatter-provider`.
  */
 
+import { parseDecimalRate } from './decimal-rate';
+
 export const NUMBER_FORMATS = {
   apostrophe: { group: "'", decimal: '.', example: "1'234.50" },
   comma: { group: ',', decimal: '.', example: '1,234.50' },
@@ -54,6 +56,8 @@ export interface Formatter {
   dateTime(value: Date, options?: DateTimeOptions): string;
   /** Formats a share between 0 and 1 as a percentage with one decimal ("1.2%"). */
   percent(share: number): string;
+  /** Formats an FX rate held as decimal text with four decimals ("0.9412"). */
+  rate(decimalText: string): string;
   /** Formats a reporting period key: `2025-03` → "Mar 2025", `2025-Q1` → "Q1 2025", `2025`. */
   period(key: string): string;
 }
@@ -165,6 +169,36 @@ export function formatPercent(share: number, numberFormat: NumberFormat): string
   return `${sign}${whole}${decimal}${abs % 10}%`;
 }
 
+const RATE_DIGITS = 4;
+
+/**
+ * An FX rate (decimal text, as stored) with four decimals, rounded half away from zero on the
+ * text itself, so no binary fraction creeps in: "0.93065" → "0.9307".
+ */
+export function formatRate(decimalText: string, numberFormat: NumberFormat): string {
+  const rate = parseDecimalRate(decimalText);
+  const fraction = rate.fraction.padEnd(RATE_DIGITS + 1, '0');
+  const kept = BigInt(rate.whole + fraction.slice(0, RATE_DIGITS));
+  const units = Number(fraction[RATE_DIGITS]) >= 5 ? kept + 1n : kept;
+  const scale = 10n ** BigInt(RATE_DIGITS);
+  const { group, decimal } = NUMBER_FORMATS[numberFormat];
+  const whole = groupThousands(String(units / scale), group);
+  return `${whole}${decimal}${String(units % scale).padStart(RATE_DIGITS, '0')}`;
+}
+
+/**
+ * A share with its explicit sign, as `percent` writes it: "+1.2%", "-1.0%", "0.0%". Zero has no
+ * sign; `minus` is the character a fall starts with ("-" by default).
+ */
+export function formatSignedPercent(
+  share: number,
+  percent: (share: number) => string,
+  minus = '-',
+): string {
+  const sign = share > 0 ? '+' : share < 0 ? minus : '';
+  return `${sign}${percent(Math.abs(share))}`;
+}
+
 /** Months' short names, January first, as periods and dates are said. */
 export const MONTH_NAMES = [
   'Jan',
@@ -229,6 +263,7 @@ export function createFormatter(settings: DisplaySettings): Formatter {
     date: (value) => formatDate(value, settings.dateFormat),
     dateTime: (value, options) => formatDateTime(value, settings.dateFormat, options),
     percent: (share) => formatPercent(share, settings.numberFormat),
+    rate: (decimalText) => formatRate(decimalText, settings.numberFormat),
     period: (key) => formatPeriod(key),
   };
 }

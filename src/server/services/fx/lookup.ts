@@ -4,7 +4,13 @@ import type { ServiceContext } from '../context';
 import { NotFoundError, parseInput } from '../errors';
 import { BASE_CURRENCY, currencyCode, isoDate } from './constants';
 import { toChfMinor } from './convert';
-import { createRateTable, type ChfValue, type FxRate, type RateTable } from './rate-table';
+import {
+  createRateTable,
+  type ChfValue,
+  type FxRate,
+  type RateTable,
+  type StoredRate,
+} from './rate-table';
 
 const rateQuery = z.object({ currency: currencyCode, date: isoDate });
 const conversionInput = rateQuery.extend({
@@ -68,8 +74,33 @@ export async function loadRateTable(
   ctx: { db: Queryable },
   range: { currencies?: string[]; from: string; to: string },
 ): Promise<RateTable> {
+  return createRateTable(await storedRatesFor(ctx, range));
+}
+
+/**
+ * A Currency's stored rates from `from` to `to`, oldest first, after its last rate before `from`
+ * (the one in effect on `from` when that day has none): the days the ECB published, and no
+ * other. Empty for CHF, which has no stored rate.
+ */
+export async function loadStoredRates(
+  ctx: { db: Queryable },
+  range: { currency: string; from: string; to: string },
+): Promise<StoredRate[]> {
+  const rates = await storedRatesFor(ctx, {
+    currencies: [range.currency],
+    from: range.from,
+    to: range.to,
+  });
+  return rates.toSorted((a, b) => a.date.localeCompare(b.date));
+}
+
+/** The stored rates `loadRateTable` and `loadStoredRates` read. */
+async function storedRatesFor(
+  ctx: { db: Queryable },
+  range: { currencies?: string[]; from: string; to: string },
+): Promise<StoredRate[]> {
   const input = parseInput(rateTableInput, range);
-  const result = await ctx.db.query<{ currency: string; date: string; rateToChf: string }>(
+  const result = await ctx.db.query<StoredRate>(
     `WITH wanted AS (
        SELECT currency, date, rate_to_chf FROM fx_rate
        WHERE ($1::text[] IS NULL OR currency = ANY($1::text[]))
@@ -82,5 +113,5 @@ export async function loadRateTable(
       ORDER BY currency, date DESC)`,
     [input.currencies ?? null, input.from, input.to],
   );
-  return createRateTable(result.rows);
+  return result.rows;
 }

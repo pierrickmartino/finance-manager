@@ -69,7 +69,17 @@ const RECENT_DAYS = 14;
  */
 export async function freshenFxRates(ctx: ServiceContext): Promise<RestoreFxRates> {
   const today = swissToday();
-  const since = addDays(today, -RECENT_DAYS);
+  const restore = await keepFxRates(ctx, addDays(today, -RECENT_DAYS));
+  await backfillRates(ctx, everyDayEcb, { from: today, to: today });
+  return restore;
+}
+
+/**
+ * Notes the FX rates from `since` on and the fetch status, before a test stores rates of its
+ * own. Returns how to put them back as they were: later specs expect the rates they seed to be
+ * the newest.
+ */
+export async function keepFxRates(ctx: ServiceContext, since: string): Promise<RestoreFxRates> {
   const rateKeys = (
     await ctx.db.query<{ key: string }>(
       `SELECT date::text || currency AS key FROM fx_rate WHERE date >= $1`,
@@ -77,7 +87,6 @@ export async function freshenFxRates(ctx: ServiceContext): Promise<RestoreFxRate
     )
   ).rows.map((row) => row.key);
   const status = (await ctx.db.query('SELECT * FROM fx_fetch_status')).rows;
-  await backfillRates(ctx, everyDayEcb, { from: today, to: today });
   return async (later) => {
     await later.db.query(
       `DELETE FROM fx_rate WHERE date >= $1 AND NOT (date::text || currency = ANY($2::text[]))`,
