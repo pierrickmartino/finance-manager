@@ -1020,6 +1020,98 @@ test('the EUR FX rate says why the FX rates are Stale, as the Accounts page does
   }
 });
 
+/** Seeds three EUR rates, 20, 10 and 3 days back, and opens Analytics on the EUR FX rate Card. */
+async function openRateCard(page: Page) {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  await seedOldPurchase(suffix);
+  const today = swissToday();
+  const days = [-20, -10, -3].map((offset) => addDays(today, offset));
+  const restore = await seedEurRates([
+    [days[0]!, '0.94'],
+    [days[1]!, '0.9350'],
+    [days[2]!, '0.9306'],
+  ]);
+  await page.goto('/analytics');
+  const rateCard = region(page, 'EUR FX rate');
+  const plot = rateCard.getByRole('group', { name: /^EUR FX rate line, 3 publication days\./ });
+  await plot.scrollIntoViewIfNeeded();
+  return {
+    days: days.map(displayDate),
+    rateCard,
+    plot,
+    // What the line says of its picked point, for assistive technology.
+    announced: rateCard.locator('p[aria-live="polite"]'),
+    restore,
+  };
+}
+
+test("the EUR FX rate's line reads out the date and rate of the point nearest the mouse, and of each point the arrow keys step to", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const { days, rateCard, plot, announced, restore } = await openRateCard(page);
+  const said = (i: number, rate: string) => `${days[i]}: ${rate} CHF per 1 EUR`;
+  try {
+    // Nothing is picked at rest.
+    await expect(announced).toHaveText('');
+    const box = (await plot.boundingBox())!;
+    // Left of the first rate, the nearest point is still the first.
+    await page.mouse.move(box.x + 4, box.y + box.height / 2);
+    await expect(announced).toHaveText(said(0, '0.9400'));
+    await expect(rateCard.getByText(days[0]!, { exact: true })).toBeVisible();
+    // At the right edge (today), the newest.
+    await page.mouse.move(box.x + box.width - 1, box.y + box.height / 2);
+    await expect(announced).toHaveText(said(2, '0.9306'));
+    await expect(rateCard.getByText(days[2]!, { exact: true })).toBeVisible();
+    // Leaving the line drops the readout.
+    await page.mouse.move(box.x + box.width / 2, box.y - 60);
+    await expect(announced).toHaveText('');
+
+    // From the keyboard: focus picks the newest, the arrow keys step a point at a time.
+    await plot.focus();
+    await expect(announced).toHaveText(said(2, '0.9306'));
+    await plot.press('ArrowLeft');
+    await expect(announced).toHaveText(said(1, '0.9350'));
+    await expect(rateCard.getByText(days[1]!, { exact: true })).toBeVisible();
+    await plot.press('ArrowLeft');
+    await expect(announced).toHaveText(said(0, '0.9400'));
+    await plot.press('ArrowLeft');
+    await expect(announced).toHaveText(said(0, '0.9400'));
+    await plot.press('End');
+    await expect(announced).toHaveText(said(2, '0.9306'));
+    await plot.press('Home');
+    await expect(announced).toHaveText(said(0, '0.9400'));
+    // Its figures and line keep their text equivalent beside the control.
+    await expect(rateCard.getByRole('definition').first()).toHaveText('0.9400');
+    await expect(rateCard.getByTestId('rate-line').getByRole('img')).toHaveAccessibleName(
+      /^CHF per 1 EUR from .*: 0\.9400 to 0\.9306, over 3 publication days$/,
+    );
+  } finally {
+    await withServices(restore);
+  }
+});
+
+test.describe('on a touch screen', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("touching the EUR FX rate's line reads out the date and rate of the point under the finger", async ({
+    page,
+  }) => {
+    const { days, rateCard, plot, announced, restore } = await openRateCard(page);
+    try {
+      const box = (await plot.boundingBox())!;
+      await plot.tap({ position: { x: box.width - 1, y: box.height / 2 } });
+      await expect(announced).toHaveText(`${days[2]}: 0.9306 CHF per 1 EUR`);
+      await expect(rateCard.getByText(days[2]!, { exact: true })).toBeVisible();
+      await plot.tap({ position: { x: 2, y: box.height / 2 } });
+      await expect(announced).toHaveText(`${days[0]}: 0.9400 CHF per 1 EUR`);
+    } finally {
+      await withServices(restore);
+    }
+  });
+});
+
 /**
  * A lock on the stored FX rates while `run` runs: every query reading them waits on it, the app
  * shell's FX status among them, so Analytics holds on its skeleton (./(overview)/loading.tsx),
