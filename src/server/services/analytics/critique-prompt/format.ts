@@ -1,5 +1,5 @@
 import { periodDates, presetLabel } from '@/lib/analytics/period';
-import { formatAmount, formatPercent, type NumberFormat } from '@/lib/format';
+import { formatAmount, formatPercent, formatRate, type NumberFormat } from '@/lib/format';
 import { BASE_CURRENCY } from '../../fx/constants';
 import type { KeyFigureChange } from '../key-figure-change';
 import type { AnalyticsReading } from '../reading';
@@ -21,6 +21,11 @@ export function chf(minor: number): string {
 }
 
 const signOf = (value: number): string => (value > 0 ? '+' : value < 0 ? '-' : '');
+
+/** An FX rate, as exact decimal text, to four decimals: "0.9412", "1'234.9400". */
+export function rate(decimalText: string): string {
+  return formatRate(decimalText, PROMPT_NUMBER_FORMAT);
+}
 
 /** A change in CHF with its explicit sign (ADR-0033): "+CHF 500", "-CHF 58", "CHF 0". */
 export function signedChf(minor: number): string {

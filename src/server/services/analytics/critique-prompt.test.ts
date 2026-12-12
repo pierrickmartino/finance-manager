@@ -100,6 +100,12 @@ function section(text: string, heading: string): string {
   return text.slice(start, next < 0 ? undefined : next).trim();
 }
 
+/**
+ * The prompt without the EUR FX rate section, the one place that names a currency other than CHF,
+ * to check no Account's currency shows elsewhere.
+ */
+const withoutEurFxRate = (text: string) => text.replace(section(text, 'EUR FX rate'), '');
+
 describe('Critique prompt', () => {
   it('opens with the fixed preamble, then the sections in page order', async () => {
     fixToday('2025-05-20');
@@ -119,6 +125,7 @@ describe('Critique prompt', () => {
       'Account balances in CHF',
       'Spending by Category',
       'Profit per interval',
+      'EUR FX rate',
     ]);
   });
 
@@ -215,7 +222,7 @@ describe('Critique prompt', () => {
     expect(profitAndLoss).toContain("| Change in Net worth | CHF 1'720 | CHF 850 |");
     // Only the Account balances section lists Accounts by name; never a Bank or IBAN.
     expect(profitAndLoss).not.toMatch(/Qwv|EUR/);
-    expect(text).not.toMatch(/Qwv Bank|Qwv Trust|FR76|EUR/);
+    expect(withoutEurFxRate(text)).not.toMatch(/Qwv Bank|Qwv Trust|FR76|EUR/);
   });
 
   it('carries the FX effect and the change in Net worth over the Card Period when pinned', async () => {
@@ -609,7 +616,7 @@ describe('Critique prompt', () => {
     );
     const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
     expect(card.strip.total).toBe(231_678);
-    expect(text).not.toMatch(/EUR|USD|123|457|Qwv|FR76|DE89/);
+    expect(withoutEurFxRate(text)).not.toMatch(/EUR|USD|123|457|Qwv|FR76|DE89/);
   });
 
   it('never names a Payee, a Bank, an IBAN or a Transaction', async () => {
@@ -621,5 +628,70 @@ describe('Critique prompt', () => {
     expect(text).not.toMatch(/Zyx/);
     expect(text).not.toContain('CH93');
     expect(text).not.toContain('0042');
+  });
+
+  it('states the EUR FX rate over the Period: its start, end and change, each rate with its date', async () => {
+    fixToday('2025-05-20');
+    await householdWithEuros();
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY);
+
+    // In effect on 21 May 2024: 0.95 (from 1 May 2024); newest: 0.97 (1 May 2025). 0.97 ÷ 0.95 − 1.
+    expect(section(text, 'EUR FX rate')).toBe(
+      [
+        '## EUR FX rate',
+        '',
+        'Period: Last 12 months, 21 May 2024 – 20 May 2025 (today).',
+        'CHF per 1 EUR, as the European Central Bank publishes it.',
+        '',
+        '- Start: 0.9500, the rate of 1 May 2024.',
+        '- End: 0.9700, the rate of 1 May 2025.',
+        '- Change: +2.1%.',
+      ].join('\n'),
+    );
+  });
+
+  it('reads and labels the EUR FX rate over its Card Period when pinned', async () => {
+    fixToday('2025-05-20');
+    await householdWithEuros();
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY, { 'eur-fx-rate': 'year-to-date' });
+
+    // In effect on 1 Jan 2025: 0.96 (from 1 Dec 2024); newest: 0.97. 0.97 ÷ 0.96 − 1 is +1.04%.
+    const eurFxRate = section(text, 'EUR FX rate');
+    expect(eurFxRate).toContain(
+      "Card Period: Year to date, 1 Jan – 20 May 2025 (today), pinned instead of the page's Period.",
+    );
+    expect(eurFxRate).toContain(
+      [
+        '- Start: 0.9600, the rate of 1 Dec 2024.',
+        '- End: 0.9700, the rate of 1 May 2025.',
+        '- Change: +1.0%.',
+      ].join('\n'),
+    );
+    expect(section(text, 'Key figures')).toContain('Period: Last 12 months');
+  });
+
+  it('says there is no FX rate for the Period when none is stored', async () => {
+    fixToday('2025-05-20');
+    await household();
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY);
+
+    const eurFxRate = section(text, 'EUR FX rate');
+    expect(eurFxRate).toContain('Period: Last 12 months, 21 May 2024 – 20 May 2025 (today).');
+    expect(eurFxRate).toContain('No FX rate for the Period.');
+    expect(eurFxRate).not.toMatch(/Start|End|Change/);
+  });
+
+  it('says there is no FX rate for the Card Period when pinned and none is stored', async () => {
+    fixToday('2025-05-20');
+    await household();
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY, { 'eur-fx-rate': 'year-to-date' });
+
+    const eurFxRate = section(text, 'EUR FX rate');
+    expect(eurFxRate).toContain('Card Period: Year to date, 1 Jan – 20 May 2025 (today), pinned');
+    expect(eurFxRate).toContain('No FX rate for the Card Period.');
   });
 });
