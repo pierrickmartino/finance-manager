@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import type { PayeeTotalMonth } from '@/server/services/payees';
+import type { PayeeTotalInterval } from '@/server/services/payees';
 import { payeeMonthBars, payeeMonthHref } from './month-bars';
 
-function month(key: string, valueMinor: number, extra: Partial<PayeeTotalMonth> = {}) {
+function month(key: string, valueMinor: number, extra: Partial<PayeeTotalInterval> = {}) {
   const [year, m] = key.split('-');
   return {
     key,
@@ -13,7 +13,7 @@ function month(key: string, valueMinor: number, extra: Partial<PayeeTotalMonth> 
     isPartial: false,
     isToDate: false,
     ...extra,
-  } satisfies PayeeTotalMonth;
+  } satisfies PayeeTotalInterval;
 }
 
 describe('payeeMonthHref', () => {

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { DEFAULT_PERIOD } from '@/lib/analytics/period';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { swissToday } from '@/server/services/fx/dates';
@@ -29,7 +30,7 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
   const [payees, total, payeeTotals, fmt, params] = await Promise.all([
     listPayees(ctx),
     countTransactionsWithPayee(ctx),
-    listPayeeTotals(ctx, swissToday()),
+    listPayeeTotals(ctx, swissToday(), DEFAULT_PERIOD.preset),
     getFormatter(),
     searchParams,
   ]);

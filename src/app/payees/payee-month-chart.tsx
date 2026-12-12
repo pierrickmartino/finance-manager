@@ -6,7 +6,7 @@ import { shortLabel } from '@/app/analytics/card/marks';
 import { useTapToShow } from '@/app/analytics/card/use-plot-pointer';
 import { useFormatter } from '@/components/formatter-provider';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
-import type { PayeeTotalMonth } from '@/server/services/payees';
+import type { PayeeTotalInterval } from '@/server/services/payees';
 import { payeeMonthBars, type PayeeMonthBar } from './month-bars';
 
 /**
@@ -21,7 +21,7 @@ import { payeeMonthBars, type PayeeMonthBar } from './month-bars';
 interface PayeeMonthChartProps {
   payeeId: string;
   payeeName: string;
-  months: PayeeTotalMonth[];
+  months: PayeeTotalInterval[];
 }
 
 /** How many month labels fit under the plot: every other one of a 13-month window. */
@@ -93,7 +93,7 @@ function MonthPlate({ bar, index, count }: MonthPlateProps) {
 }
 
 /** The month labels under the plot, every other one, counting back from the latest. */
-function MonthLabels({ months }: { months: readonly PayeeTotalMonth[] }) {
+function MonthLabels({ months }: { months: readonly PayeeTotalInterval[] }) {
   // The latest month is drawn last: its labels always show, counting back from it.
   const isLabelled = (i: number) => (months.length - 1 - i) % LABEL_STEP === 0;
   return (

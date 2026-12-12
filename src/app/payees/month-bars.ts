@@ -1,5 +1,5 @@
 import { searchValues, transactionsHref } from '@/lib/transactions/links';
-import type { PayeeTotalMonth } from '@/server/services/payees';
+import type { PayeeTotalInterval } from '@/server/services/payees';
 import { moneyOutScale, monthName } from './month-scale';
 
 /**
@@ -40,14 +40,14 @@ export function payeeTransactionsHref(
 }
 
 /** The Transactions list filtered to a Payee and one month's days in the window. */
-export function payeeMonthHref(payeeId: string, month: PayeeTotalMonth): string {
+export function payeeMonthHref(payeeId: string, month: PayeeTotalInterval): string {
   return payeeTransactionsHref(payeeId, month);
 }
 
 /** The bars of a Payee's months, oldest first, on one scale spanning every month and zero. */
 export function payeeMonthBars(
   payeeId: string,
-  months: readonly PayeeTotalMonth[],
+  months: readonly PayeeTotalInterval[],
 ): PayeeMonthBarsPlot {
   // Money out goes up: a bar's height is the month's net, sign flipped.
   const plotted = months.map((month) => -month.valueMinor);

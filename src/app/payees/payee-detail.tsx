@@ -70,7 +70,7 @@ export function PayeeDetail({
       <TotalLine payeeId={id} payeeTotal={payeeTotal} fmt={fmt} />
       {payeeTotal && payeeTotal.totalMinor !== null && (
         <div data-pane-part="chart">
-          <PayeeMonthChart payeeId={id} payeeName={name} months={payeeTotal.months} />
+          <PayeeMonthChart payeeId={id} payeeName={name} months={payeeTotal.intervals} />
         </div>
       )}
 
@@ -108,7 +108,7 @@ interface TotalLineProps {
 
 /** "CHF -34.98 · 3 Transactions in 12 months", the count opening them on the Transactions list. */
 function TotalLine({ payeeId, payeeTotal, fmt }: TotalLineProps) {
-  const months = payeeTotal?.months ?? [];
+  const months = payeeTotal?.intervals ?? [];
   const first = months[0];
   const last = months.at(-1);
   const href = payeeTransactionsHref(
