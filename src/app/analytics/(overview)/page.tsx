@@ -56,8 +56,8 @@ export const metadata: Metadata = { title: 'Analytics · Finance Manager' };
  * in the URL's `period` (Last 12 months when missing or unknown).
  *
  * Its URL: some Cards may be pinned to their own Card Period (GLOSSARY, ADR-0018), one parameter
- * each beside the Period: `income-vs-expense`, `spending-by-category`, `profit-and-loss` and
- * `profit-per-interval`, each `=<slug>`. A bare visit has none. A former link redirects to its nearest Period, keeping any pins: a Period
+ * each beside the Period: `income-vs-expense`, `spending-by-category`, `profit-and-loss`,
+ * `profit-per-interval` and `eur-fx-rate`, each `=<slug>`. A bare visit has none. A former link redirects to its nearest Period, keeping any pins: a Period
  * view's `period`, a Span's `span`, or a custom start date's `from`. A former
  * `categories-per-interval` pin is dropped: that table is a page of its own (./categories,
  * GLOSSARY: Categories per interval). So are a former `income-and-expense-per-interval` or
@@ -212,11 +212,11 @@ export default async function AnalyticsPage({
                 <div className={CARD_HALF_CLASS}>
                   <StreamedSection
                     name={EUR_FX_RATE}
-                    transactions={pageTransactions}
+                    transactions={pinnableTransactions('eur-fx-rate')}
                     frame="card"
                     placeholderBlock={PLACEHOLDER_BLOCK_CLASS.eurFxRate}
                   >
-                    <CardSection card={sections.eurFxRate} />
+                    <CardSection card={sections.eurFxRate} section="eur-fx-rate" />
                   </StreamedSection>
                 </div>
               </CardGroup>

@@ -239,6 +239,7 @@ describe('the Card Periods in the URL', () => {
       'spending-by-category',
       'profit-and-loss',
       'profit-per-interval',
+      'eur-fx-rate',
     ]);
   });
 
