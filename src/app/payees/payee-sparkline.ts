@@ -1,7 +1,7 @@
 import type { Formatter } from '@/lib/format';
 import { pathThrough } from '@/lib/reporting/smooth-path';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
-import { intervalName, intervalNoun, moneyOutScale } from './interval-scale';
+import { intervalName, intervalNoun, moneyOutScale, type NamedInterval } from './interval-scale';
 
 /**
  * A Payee's sparkline (spec #352, ticket #355): its net per Interval over the Payee total's Period,
@@ -11,13 +11,9 @@ import { intervalName, intervalNoun, moneyOutScale } from './interval-scale';
  * ending in a hollow point, and the segment out of a first Interval cut short dashed.
  */
 
-export interface PayeeSparklineInterval {
+export interface PayeeSparklineInterval extends Pick<NamedInterval, 'isPartial' | 'isToDate'> {
   /** The Payee's net in the Interval, in CHF minor units: below zero is money out. */
   valueMinor: number;
-  /** Cut short by the Period, or still running. */
-  isPartial: boolean;
-  /** The current Interval, still running. */
-  isToDate: boolean;
 }
 
 export interface PayeeSparklineShape {
@@ -56,8 +52,8 @@ export function payeeSparkline(
   const { spots, zeroY } = spotsOf(intervals.map((interval) => interval.valueMinor));
   const lastIndex = spots.length - 1;
   const isFirstPartial = intervals[0]!.isPartial;
-  const lastMonth = intervals[lastIndex]!;
-  const isLastPartial = lastMonth.isPartial;
+  const lastInterval = intervals[lastIndex]!;
+  const isLastPartial = lastInterval.isPartial;
   // With two Intervals only, the first segment and the last are the same one.
   const partials = [
     isFirstPartial ? pathThrough(spots, 0, 1) : null,
@@ -70,7 +66,7 @@ export function payeeSparkline(
     zeroY,
     solid: pathThrough(spots, isFirstPartial ? 1 : 0, isLastPartial ? lastIndex - 1 : lastIndex),
     partial: partials.length === 0 ? null : partials.join(' '),
-    last: { ...spots[lastIndex]!, isToDate: lastMonth.isToDate },
+    last: { ...spots[lastIndex]!, isToDate: lastInterval.isToDate },
   };
 }
 
@@ -79,7 +75,7 @@ export function payeeSparkline(
  * first, the partial Intervals set apart as every chart label sets them ("to date", "(partial)").
  */
 export function payeeSparklineText(
-  intervals: readonly (PayeeSparklineInterval & { key: string; label: string })[],
+  intervals: readonly (PayeeSparklineInterval & NamedInterval)[],
   fmt: Formatter,
 ): string {
   const amounts = intervals.map(

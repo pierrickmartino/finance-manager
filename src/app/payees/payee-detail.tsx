@@ -24,7 +24,7 @@ import {
   updatePayeeWebsiteAction,
 } from './actions';
 import { LocationFields } from './form-location';
-import type { PayeesPageLocation } from './sort';
+import type { PayeesPageLocation } from './location';
 import { payeeTransactionsHref } from './interval-bars';
 import { PayeeIntervalChart } from './payee-interval-chart';
 import { payeeTotalText } from './view';
@@ -218,7 +218,7 @@ function PayeeMenu({ payee, payees, location }: PayeeMenuProps) {
           label={`Merge ${name}`}
           confirmMessage={`Move every Transaction of "${name}" to the chosen Payee and delete "${name}"?`}
         >
-          <LocationFields query={location.query} sort={location.sort} period={location.period} />
+          <LocationFields location={location} omit={['payee']} />
           <select
             name="targetId"
             aria-label={`Merge ${name} into`}

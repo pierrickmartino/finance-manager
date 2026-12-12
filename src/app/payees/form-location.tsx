@@ -1,24 +1,33 @@
-import type { PeriodPreset } from '@/lib/analytics/period';
-import { payeesHref, payeesLocationOf, type PayeeSort } from './sort';
+import { payeesHref, payeesLocationOf, payeesSearchParams, type PayeesLocation } from './location';
 
 /**
- * A Payees form that opens a Payee once done (New Payee, Merge) carries the list's filter, order
- * and Period as hidden fields, so its action returns to the page as it was left.
+ * The Payees page's location carried by its forms: a GET form (the filter, the Period's More)
+ * keeps the parts it doesn't set, and a form that opens a Payee once done (New Payee, Merge)
+ * returns to the page as it was left.
  */
 
+/** A URL parameter of the Payees page's location. */
+export type PayeesLocationField = 'payee' | 'q' | 'sort' | 'period';
+
 interface LocationFieldsProps {
-  query: string;
-  sort: PayeeSort;
-  period: PeriodPreset;
+  location: PayeesLocation;
+  /** The parts the form sets itself, or drops. */
+  omit?: readonly PayeesLocationField[];
 }
 
-/** The list's filter, order and Period, as hidden fields of the form. */
-export function LocationFields({ query, sort, period }: LocationFieldsProps) {
+/**
+ * The location as hidden fields of the form, but for `omit`: only the parts its href keeps, the
+ * defaults left out as there.
+ */
+export function LocationFields({ location, omit = [] }: LocationFieldsProps) {
+  const fields = [...payeesSearchParams(location)].filter(
+    ([name]) => !omit.includes(name as PayeesLocationField),
+  );
   return (
     <>
-      <input type="hidden" name="q" value={query} />
-      <input type="hidden" name="sort" value={sort} />
-      <input type="hidden" name="period" value={period} />
+      {fields.map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
     </>
   );
 }

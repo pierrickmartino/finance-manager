@@ -8,7 +8,8 @@ import { listTransactions } from '@/server/services/transactions';
 import { PayeeDetail } from './payee-detail';
 import { PayeeList } from './payee-list';
 import { PayeesPeriodControl } from './payees-period-control';
-import { orderBySpend, payeesHref, payeesLocationOf } from './sort';
+import { payeesHref, payeesLocationOf } from './location';
+import { orderBySpend } from './sort';
 import { filterPayees, selectPayee } from './view';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
 

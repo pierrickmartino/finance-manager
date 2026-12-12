@@ -1,7 +1,7 @@
 import type { Formatter } from '@/lib/format';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import type { Payee } from '@/server/services/payees';
-import { payeesHref, type PayeesLocation } from './sort';
+import { payeesHref, type PayeesLocation } from './location';
 
 /** What the list shows for a Payee with nothing in the Period. */
 export const NO_PAYEE_TOTAL = '—';

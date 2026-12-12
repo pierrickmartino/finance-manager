@@ -39,11 +39,6 @@ export function payeeTransactionsHref(
   return transactionsHref(searchValues({ ...dates, payeeId }));
 }
 
-/** The Transactions list filtered to a Payee and one Interval's days in the Period. */
-export function payeeIntervalHref(payeeId: string, interval: PayeeTotalInterval): string {
-  return payeeTransactionsHref(payeeId, interval);
-}
-
 /** The bars of a Payee's Intervals, oldest first, on one scale spanning every Interval and zero. */
 export function payeeIntervalBars(
   payeeId: string,
@@ -68,7 +63,7 @@ export function payeeIntervalBars(
       height,
       isAboveZero,
       isPartial: interval.isPartial,
-      href: payeeIntervalHref(payeeId, interval),
+      href: payeeTransactionsHref(payeeId, interval),
     };
   });
   return { zeroTop, bars };

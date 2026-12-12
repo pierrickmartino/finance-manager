@@ -33,11 +33,11 @@ async function expenseCategory() {
 }
 
 describe('Payee totals', () => {
-  it('nets a Payee over the last 12 months to today, a refund reducing it', async () => {
+  it('nets a Payee over the default Period, Last 12 months, a refund reducing it', async () => {
     const ubs = await seedAccount(t.ctx, 'UBS');
     const migros = await createPayee(t.ctx, 'Migros');
     await seedClassified(t.ctx, ubs, [
-      // The household's first Transaction, before the window: Last 12 months is read whole.
+      // The household's first Transaction, before the Period: Last 12 months is read whole.
       { bookingDate: '2023-01-05', amountMinor: -100 },
       { bookingDate: '2024-06-10', amountMinor: -12000, classify: { payeeId: migros.id } },
       { bookingDate: '2024-06-20', amountMinor: 2000, classify: { payeeId: migros.id } },
@@ -61,14 +61,14 @@ describe('Payee totals', () => {
     expect(total.intervals.find((interval) => interval.key === '2024-07')?.valueMinor).toBe(0);
   });
 
-  it('ignores Transactions outside the window, and flags its first and current months', async () => {
+  it('ignores Transactions outside the Period, and flags its first and current Intervals', async () => {
     const ubs = await seedAccount(t.ctx, 'UBS');
     const coop = await createPayee(t.ctx, 'Coop');
     await seedClassified(t.ctx, ubs, [
-      // The day before the window starts, and the day after today.
+      // The day before the Period starts, and the day after today.
       { bookingDate: '2024-03-20', amountMinor: -70000, classify: { payeeId: coop.id } },
       { bookingDate: '2025-03-21', amountMinor: -80000, classify: { payeeId: coop.id } },
-      // The window's first and last days.
+      // The Period's first and last days.
       { bookingDate: '2024-03-21', amountMinor: -1000, classify: { payeeId: coop.id } },
       { bookingDate: '2025-03-20', amountMinor: -2000, classify: { payeeId: coop.id } },
     ]);
@@ -189,7 +189,7 @@ describe('Payee totals', () => {
     expect((await totalOf(notary.id)).totalMinor).toBe(-5000000);
   });
 
-  it('returns a Payee with nothing in the window with no total', async () => {
+  it('returns a Payee with nothing in the Period with no total', async () => {
     const ubs = await seedAccount(t.ctx, 'UBS');
     const old = await createPayee(t.ctx, 'Old shop');
     const unused = await createPayee(t.ctx, 'Unused');

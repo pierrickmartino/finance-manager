@@ -76,8 +76,7 @@ export async function listPayeeTotals(
       return {
         key: interval.key,
         label: interval.label,
-        from: span.from,
-        to: span.to,
+        ...span,
         valueMinor: (c === undefined ? null : cells[c]) ?? 0,
         isPartial: interval.isPartial || interval.isToDate,
         isToDate: interval.isToDate,

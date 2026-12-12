@@ -3,7 +3,8 @@
 import type { ReactElement } from 'react';
 import { PeriodSegments } from '@/components/period-segments';
 import type { PeriodPreset } from '@/lib/analytics/period';
-import { payeesHref, type PayeesPageLocation } from './sort';
+import { LocationFields } from './form-location';
+import { payeesHref, type PayeesPageLocation } from './location';
 
 interface PayeesPeriodControlProps {
   /** Where the page stands: its Period's segment is the chosen one. */
@@ -18,7 +19,6 @@ interface PayeesPeriodControlProps {
  * one keeps the selected Payee, the filter and the order.
  */
 export function PayeesPeriodControl({ location, today }: PayeesPeriodControlProps): ReactElement {
-  const { payeeId, query, sort } = location;
   return (
     <PeriodSegments
       action="/payees"
@@ -28,9 +28,7 @@ export function PayeesPeriodControl({ location, today }: PayeesPeriodControlProp
       href={(period: PeriodPreset) => payeesHref({ ...location, period })}
     >
       {/* What the links keep, sent along with a choice from More. */}
-      {payeeId && <input type="hidden" name="payee" value={payeeId} />}
-      {query && <input type="hidden" name="q" value={query} />}
-      {sort === 'spend' && <input type="hidden" name="sort" value={sort} />}
+      <LocationFields location={location} omit={['period']} />
     </PeriodSegments>
   );
 }

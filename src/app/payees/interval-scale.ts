@@ -23,17 +23,26 @@ export function moneyOutScale(valuesMinor: readonly number[]): MoneyOutScale {
   return { out, into, span: out + into };
 }
 
-/** An Interval's name, a partial one set apart: "Mar 2026", "Dec 2025 (partial)", "Dec 2026 to date". */
-export function intervalName(interval: {
+/** A Payee's Interval as a chart names it. */
+export interface NamedInterval {
+  /** The Interval's key: `2025-03`, `2025-Q1` or `2025`. */
+  key: string;
+  /** `Mar 2025`, `Q1 2025` or `2025`. */
   label: string;
+  /** Cut short by the Period, or still running. */
   isPartial: boolean;
+  /** The current Interval, still running: shown "to date". */
   isToDate: boolean;
-}): string {
+}
+
+/** An Interval's name, a partial one set apart: "Mar 2026", "Dec 2025 (partial)", "Dec 2026 to date". */
+export function intervalName(interval: Omit<NamedInterval, 'key'>): string {
   return intervalLabel({ ...interval, isRunning: interval.isToDate });
 }
 
 /** What a Payee's Intervals are, read from their keys: "month", "quarter" or "year". */
-export function intervalNoun(intervals: readonly { key: string; label: string }[]): string {
-  const rows = intervals.map(({ key, label }) => ({ key, label, isPartial: false }));
+export function intervalNoun(intervals: readonly Pick<NamedInterval, 'key'>[]): string {
+  // periodWords reads the keys alone; a row's label is only filled in.
+  const rows = intervals.map(({ key }) => ({ key, label: key, isPartial: false }));
   return periodWords({ rows }).noun;
 }

@@ -16,7 +16,8 @@ import { createPayeeAction } from './actions';
 import { payeeSparklineText } from './payee-sparkline';
 import { PayeeSparklineMark } from './payee-sparkline-mark';
 import { LocationFields } from './form-location';
-import { DEFAULT_PAYEES_PERIOD, payeesHref, type PayeeSort, type PayeesPageLocation } from './sort';
+import { payeesHref, type PayeesPageLocation } from './location';
+import type { PayeeSort } from './sort';
 import { PayeeSortControl } from './sort-control';
 import {
   payeeCountText,
@@ -92,12 +93,10 @@ export function PayeeList({ payees, totals, location, fmt }: PayeeListProps) {
 
 /** A GET form: the filter lives in the URL (?q=), like the selected Payee (?payee=). */
 function PayeeFilter({ location }: { location: PayeesPageLocation }) {
-  const { payeeId, query, sort, period } = location;
+  const { query } = location;
   return (
     <form role="search" action="/payees" className="flex items-center gap-1">
-      {payeeId && <input type="hidden" name="payee" value={payeeId} />}
-      {sort === 'spend' && <input type="hidden" name="sort" value={sort} />}
-      {period !== DEFAULT_PAYEES_PERIOD && <input type="hidden" name="period" value={period} />}
+      <LocationFields location={location} omit={['q']} />
       <input
         type="search"
         name="q"
@@ -107,7 +106,7 @@ function PayeeFilter({ location }: { location: PayeesPageLocation }) {
         className={`${INPUT_CLASS} min-w-0 flex-1`}
       />
       {query && (
-        <Link href={payeesHref({ payeeId, sort, period })} className={GHOST_BUTTON_CLASS}>
+        <Link href={payeesHref({ ...location, query: '' })} className={GHOST_BUTTON_CLASS}>
           Clear
         </Link>
       )}
@@ -121,7 +120,7 @@ function NewPayeeMenu({ location }: { location: PayeesPageLocation }) {
     <div className="border-t border-rule pt-3">
       <Menu trigger="+ New Payee" triggerClassName={`${GHOST_BUTTON_CLASS} inline-block`}>
         <ActionForm action={createPayeeAction} label="New Payee" className="flex flex-col gap-2">
-          <LocationFields query={location.query} sort={location.sort} period={location.period} />
+          <LocationFields location={location} omit={['payee']} />
           <label className="flex flex-col gap-1 text-sm font-medium">
             Payee name
             <input name="name" required maxLength={100} className={INPUT_CLASS} />
@@ -138,8 +137,8 @@ function NewPayeeMenu({ location }: { location: PayeesPageLocation }) {
 interface PayeeLinkProps {
   payee: Payee;
   /**
-   * Its Payee total: its net in CHF (a dash with no activity in the last 12 months), its months,
-   * drawn as a sparkline, and its Transactions in the window, as a bare count.
+   * Its Payee total: its net in CHF (a dash with no activity in the Period), its Intervals,
+   * drawn as a sparkline, and its Transactions in the Period, as a bare count.
    */
   total: PayeeTotal | undefined;
   fmt: Formatter;
@@ -149,13 +148,13 @@ interface PayeeLinkProps {
 /**
  * A Payee as a small tile: its logo, name and count of Transactions in the Period, its Payee
  * total as the tile's headline, and its sparkline across the foot. The bare count is said in
- * full in its tooltip and, with the months, in the tile's description.
+ * full in its tooltip and, with the Intervals, in the tile's description.
  */
 function PayeeLink({ payee, total, fmt, location }: PayeeLinkProps) {
   const isActive = payee.id === location.payeeId;
   // An inactive Payee (no total) has no count, no sparkline, and nothing to describe.
   const active = total?.totalMinor == null ? null : total;
-  const descriptionId = `payee-months-${payee.id}`;
+  const descriptionId = `payee-intervals-${payee.id}`;
   const quiet = isActive ? 'opacity-70' : 'text-muted';
   return (
     <>
@@ -190,7 +189,7 @@ function PayeeLink({ payee, total, fmt, location }: PayeeLinkProps) {
           <span className={`text-xs ${quiet}`}>No activity in the Period</span>
         )}
       </Link>
-      {/* Hidden, yet read as the tile's description: the count in full, the months as text. */}
+      {/* Hidden, yet read as the tile's description: the count in full, the Intervals as text. */}
       {active && (
         <span id={descriptionId} hidden>
           {`${payeeCountText(active.transactionCount)}. ${payeeSparklineText(active.intervals, fmt)}`}

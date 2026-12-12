@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { PayeeTotalInterval } from '@/server/services/payees';
-import { isIntervalLabelled, payeeIntervalBars, payeeIntervalHref } from './interval-bars';
+import { isIntervalLabelled, payeeIntervalBars, payeeTransactionsHref } from './interval-bars';
 
 function interval(key: string, valueMinor: number, extra: Partial<PayeeTotalInterval> = {}) {
   const [year, m] = key.split('-');
@@ -16,11 +16,15 @@ function interval(key: string, valueMinor: number, extra: Partial<PayeeTotalInte
   } satisfies PayeeTotalInterval;
 }
 
-describe('payeeIntervalHref', () => {
-  test('opens the Transactions list filtered to the Payee and the interval', () => {
-    expect(payeeIntervalHref('p1', interval('2026-03', -2099, { to: '2026-03-31' }))).toBe(
+describe('payeeTransactionsHref', () => {
+  test('opens the Transactions list filtered to the Payee and an Interval', () => {
+    expect(payeeTransactionsHref('p1', interval('2026-03', -2099, { to: '2026-03-31' }))).toBe(
       '/transactions?from=2026-03-01&to=2026-03-31&payeeId=p1',
     );
+  });
+
+  test('opens every Transaction of the Payee without days', () => {
+    expect(payeeTransactionsHref('p1')).toBe('/transactions?payeeId=p1');
   });
 
   test('keeps an Interval clipped to the Period to its days in the Period', () => {
@@ -30,7 +34,7 @@ describe('payeeIntervalHref', () => {
       isPartial: true,
       isToDate: true,
     });
-    expect(payeeIntervalHref('p1', toDate)).toBe(
+    expect(payeeTransactionsHref('p1', toDate)).toBe(
       '/transactions?from=2026-12-01&to=2026-12-03&payeeId=p1',
     );
   });
