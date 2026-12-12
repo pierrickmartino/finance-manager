@@ -6,26 +6,24 @@ import { shortLabel } from '@/app/analytics/card/marks';
 import { useTapToShow } from '@/app/analytics/card/use-plot-pointer';
 import { useFormatter } from '@/components/formatter-provider';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
-import type { PayeeTotalMonth } from '@/server/services/payees';
-import { payeeMonthBars, type PayeeMonthBar } from './month-bars';
+import type { PayeeTotalInterval } from '@/server/services/payees';
+import { isIntervalLabelled, payeeIntervalBars, type PayeeIntervalBar } from './interval-bars';
+import { intervalNoun } from './interval-scale';
 
 /**
- * A Payee's net by month over its Payee total's window (docs/design-system.md, "Charts"): one
- * bar per month in neutral ink over a `rule-strong` zero line, money out up and a month with a
- * positive net below; a partial month (the first, cut short, or the running one "to date") is
+ * A Payee's net by Interval over its Payee total's Period (docs/design-system.md, "Charts"): one
+ * bar per Interval in neutral ink over a `rule-strong` zero line, money out up and an Interval with a
+ * positive net below; a partial Interval (the first, cut short, or the running one "to date") is
  * hatched, as a partial Interval. Hovering, focusing or tapping a bar shows
- * its month and amount on a plate; each bar opens the month's Transactions of the Payee (on a
+ * its Interval and amount on a plate; each bar opens the Interval's Transactions of the Payee (on a
  * touch screen, the first tap shows the plate and the second opens it).
  */
 
-interface PayeeMonthChartProps {
+interface PayeeIntervalChartProps {
   payeeId: string;
   payeeName: string;
-  months: PayeeTotalMonth[];
+  intervals: PayeeTotalInterval[];
 }
-
-/** How many month labels fit under the plot: every other one of a 13-month window. */
-const LABEL_STEP = 2;
 
 /** An amount in the Base currency, as every Payee total. */
 function useMoney(): (minor: number) => string {
@@ -33,13 +31,13 @@ function useMoney(): (minor: number) => string {
   return (minor) => fmt.amount(minor, { currency: BASE_CURRENCY });
 }
 
-export function PayeeMonthChart({ payeeId, payeeName, months }: PayeeMonthChartProps) {
+export function PayeeIntervalChart({ payeeId, payeeName, intervals }: PayeeIntervalChartProps) {
   const money = useMoney();
-  const { zeroTop, bars } = payeeMonthBars(payeeId, months);
+  const { zeroTop, bars } = payeeIntervalBars(payeeId, intervals);
   const { active, chartProps, itemProps, linkClick } = useTapToShow();
 
   return (
-    <figure aria-label={`${payeeName} by month`} className="px-4 pt-2 pb-3">
+    <figure aria-label={`${payeeName} by ${intervalNoun(intervals)}`} className="px-4 pt-2 pb-3">
       <div className="relative h-32 pt-10" {...chartProps}>
         <div className="relative flex h-full gap-1">
           <span
@@ -61,23 +59,23 @@ export function PayeeMonthChart({ payeeId, payeeName, months }: PayeeMonthChartP
           ))}
         </div>
         {active !== null && bars[active] && (
-          <MonthPlate bar={bars[active]} index={active} count={bars.length} />
+          <IntervalPlate bar={bars[active]} index={active} count={bars.length} />
         )}
       </div>
-      <MonthLabels months={months} />
+      <IntervalLabels intervals={intervals} />
     </figure>
   );
 }
 
-interface MonthPlateProps {
-  bar: PayeeMonthBar;
+interface IntervalPlateProps {
+  bar: PayeeIntervalBar;
   /** Where the bar sits among `count`, to hang the plate over it. */
   index: number;
   count: number;
 }
 
-/** The picked month's name and amount, on the bars' `surface` plate. */
-function MonthPlate({ bar, index, count }: MonthPlateProps) {
+/** The picked Interval's name and amount, on the bars' `surface` plate. */
+function IntervalPlate({ bar, index, count }: IntervalPlateProps) {
   const money = useMoney();
   const left = ((index + 0.5) / count) * 100;
   return (
@@ -92,18 +90,17 @@ function MonthPlate({ bar, index, count }: MonthPlateProps) {
   );
 }
 
-/** The month labels under the plot, every other one, counting back from the latest. */
-function MonthLabels({ months }: { months: readonly PayeeTotalMonth[] }) {
-  // The latest month is drawn last: its labels always show, counting back from it.
-  const isLabelled = (i: number) => (months.length - 1 - i) % LABEL_STEP === 0;
+/** The Interval labels under the plot: every one, or every other one counting back from the latest. */
+function IntervalLabels({ intervals }: { intervals: readonly PayeeTotalInterval[] }) {
+  // The latest Interval is drawn last: its labels always show, counting back from it.
   return (
     <div aria-hidden className="mt-2 flex gap-1 text-xs text-muted">
-      {months.map((month, i) => (
+      {intervals.map((interval, i) => (
         <span
-          key={month.key}
-          className={`min-w-0 flex-1 truncate text-center ${isLabelled(i) ? '' : 'invisible'}`}
+          key={interval.key}
+          className={`min-w-0 flex-1 truncate text-center ${isIntervalLabelled(i, intervals.length) ? '' : 'invisible'}`}
         >
-          {shortLabel(month.label)}
+          {shortLabel(interval.label)}
         </span>
       ))}
     </div>
@@ -111,7 +108,7 @@ function MonthLabels({ months }: { months: readonly PayeeTotalMonth[] }) {
 }
 
 /**
- * A partial month's fill: the same neutral ink, hatched, inside an outline of it (the Payees page
+ * A partial Interval's fill: the same neutral ink, hatched, inside an outline of it (the Payees page
  * stays out of the ramp).
  */
 const PARTIAL_STYLE = {
@@ -120,10 +117,10 @@ const PARTIAL_STYLE = {
 };
 
 /**
- * A month's bar: from the zero line up (money out) or down (a positive net), anchored to the
- * zero line so a tiny month's 2px stub never crosses it; hatched if partial.
+ * An Interval's bar: from the zero line up (money out) or down (a positive net), anchored to the
+ * zero line so a tiny Interval's 2px stub never crosses it; hatched if partial.
  */
-function BarMark({ bar }: { bar: PayeeMonthBar }) {
+function BarMark({ bar }: { bar: PayeeIntervalBar }) {
   if (bar.height === 0) return null;
   const anchor = bar.isAboveZero
     ? { bottom: `${100 - bar.top - bar.height}%` }

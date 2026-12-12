@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { presetLabel } from '@/lib/analytics/period';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { swissToday } from '@/server/services/fx/dates';
@@ -6,7 +7,9 @@ import { countTransactionsWithPayee, listPayees, listPayeeTotals } from '@/serve
 import { listTransactions } from '@/server/services/transactions';
 import { PayeeDetail } from './payee-detail';
 import { PayeeList } from './payee-list';
-import { orderBySpend, parsePayeeSort } from './sort';
+import { PayeesPeriodControl } from './payees-period-control';
+import { payeesHref, payeesLocationOf } from './location';
+import { orderBySpend } from './sort';
 import { filterPayees, selectPayee } from './view';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
 
@@ -20,42 +23,42 @@ interface PayeesPageProps {
 }
 
 /**
- * The managed list of Payees (spec 45-47), as master / detail: the Payees on the left, A-Z or
- * by largest 12-month spend (`?sort=spend`) and filtered by `?q=`, each with its Payee total; the
- * selected one (`?payee=`, else the first shown) and its latest Transactions on the right.
+ * The managed list of Payees (spec 45-47), as master / detail, read over the page's own Period
+ * (`?period=`, Last 12 months by default): the Payees on the left, A-Z or by largest spend in the
+ * Period (`?sort=spend`) and filtered by `?q=`, each with its Payee total; the selected one
+ * (`?payee=`, else the first shown) and its latest Transactions on the right.
  */
 export default async function PayeesPage({ searchParams }: PayeesPageProps) {
   const ctx = await getServiceContext();
-  const [payees, total, payeeTotals, fmt, params] = await Promise.all([
+  const today = swissToday();
+  const asked = payeesLocationOf(await searchParams);
+  const [payees, total, payeeTotals, fmt] = await Promise.all([
     listPayees(ctx),
     countTransactionsWithPayee(ctx),
-    listPayeeTotals(ctx, swissToday()),
+    listPayeeTotals(ctx, today, asked.period),
     getFormatter(),
-    searchParams,
   ]);
   const totals = new Map(payeeTotals.map((payeeTotal) => [payeeTotal.payeeId, payeeTotal]));
-  const query = typeof params.q === 'string' ? params.q : '';
-  const sort = parsePayeeSort(params.sort);
-  const filtered = filterPayees(payees, query);
-  const visible = sort === 'spend' ? orderBySpend(filtered, totals) : filtered;
-  const selected = selectPayee(
-    payees,
-    visible,
-    typeof params.payee === 'string' ? params.payee : undefined,
-  );
-  const location = { payeeId: selected?.id, query, sort };
+  const filtered = filterPayees(payees, asked.query);
+  const visible = asked.sort === 'spend' ? orderBySpend(filtered, totals) : filtered;
+  const selected = selectPayee(payees, visible, asked.payeeId);
+  const location = { ...asked, payeeId: selected?.id };
   const recent = selected
     ? (await listTransactions(ctx, { payeeId: selected.id, pageSize: RECENT_COUNT })).transactions
     : [];
 
   return (
     <section className="flex flex-col gap-6">
-      <header>
-        <h1 className={PAGE_TITLE_CLASS}>Payees</h1>
-        <p className="text-sm text-muted">
-          {payees.length} Payee{payees.length === 1 ? '' : 's'} · {total} Transaction
-          {total === 1 ? '' : 's'}
-        </p>
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div>
+          <h1 className={PAGE_TITLE_CLASS}>Payees</h1>
+          <p className="text-sm text-muted">
+            {payees.length} Payee{payees.length === 1 ? '' : 's'} · {total} Transaction
+            {total === 1 ? '' : 's'}
+          </p>
+        </div>
+        {/* Keyed by location, so More shows the Period read once a pick arrives. */}
+        <PayeesPeriodControl key={payeesHref(location)} location={location} today={today} />
       </header>
       <div className="grid items-start gap-6 md:grid-cols-[18rem_1fr] lg:grid-cols-[20rem_1fr]">
         <PayeeList payees={visible} totals={totals} location={location} fmt={fmt} />
@@ -65,6 +68,7 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
             key={selected.id}
             payee={selected}
             payeeTotal={totals.get(selected.id)}
+            periodLabel={presetLabel(location.period, today)}
             payees={payees}
             recent={recent}
             location={location}

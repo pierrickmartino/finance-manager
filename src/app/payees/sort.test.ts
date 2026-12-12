@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Payee } from '@/server/services/payees';
-import { orderBySpend, parsePayeeSort, payeesHref } from './sort';
+import { orderBySpend, parsePayeeSort } from './sort';
 
 function payee(name: string): Payee {
   return { id: `p-${name}`, name, website: null, transactionCount: 0 };
@@ -32,6 +32,21 @@ describe('orderBySpend', () => {
     ]);
   });
 
+  test('puts the Payees with nothing in the Period last, after those that netted zero or more', () => {
+    const payees = [payee('Aldi'), payee('Bolt'), payee('Coop'), payee('Denner')];
+    const totals = new Map<string, { totalMinor: number | null }>([
+      ['p-Aldi', { totalMinor: null }],
+      ['p-Bolt', { totalMinor: 0 }],
+      ['p-Coop', { totalMinor: 1500 }],
+    ]);
+    expect(orderBySpend(payees, totals).map((p) => p.name)).toEqual([
+      'Bolt',
+      'Coop',
+      'Aldi',
+      'Denner',
+    ]);
+  });
+
   test('keeps the A-Z order between Payees that spent the same', () => {
     const payees = [payee('Apple'), payee('Bolt')];
     const totals = new Map([
@@ -57,21 +72,5 @@ describe('parsePayeeSort', () => {
     expect(parsePayeeSort(undefined)).toBe('name');
     expect(parsePayeeSort('size')).toBe('name');
     expect(parsePayeeSort(['spend'])).toBe('name');
-  });
-});
-
-describe('payeesHref', () => {
-  test('links to the bare page by default', () => {
-    expect(payeesHref({})).toBe('/payees');
-  });
-
-  test('keeps the Payee, the filter and the spend order together', () => {
-    expect(payeesHref({ payeeId: 'p1', query: 'café', sort: 'spend' })).toBe(
-      '/payees?payee=p1&q=caf%C3%A9&sort=spend',
-    );
-  });
-
-  test('leaves the default A-Z order and an empty filter out of the URL', () => {
-    expect(payeesHref({ payeeId: 'p1', query: '', sort: 'name' })).toBe('/payees?payee=p1');
   });
 });

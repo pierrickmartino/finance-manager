@@ -24,32 +24,35 @@ import {
   updatePayeeWebsiteAction,
 } from './actions';
 import { LocationFields } from './form-location';
-import { payeeTransactionsHref } from './month-bars';
-import { PayeeMonthChart } from './payee-month-chart';
-import type { PayeeListLocation } from './payee-list';
+import type { PayeesPageLocation } from './location';
+import { payeeTransactionsHref } from './interval-bars';
+import { PayeeIntervalChart } from './payee-interval-chart';
 import { payeeTotalText } from './view';
 
 interface PayeeDetailProps {
   payee: Payee;
-  /** Its Payee total: its net and Transactions over the last 12 months to today, by month. */
+  /** Its Payee total: its net and Transactions over the page's Period, by Interval. */
   payeeTotal: PayeeTotal | undefined;
+  /** The Period's name, which the total line states: "Last 12 months", "Year to date". */
+  periodLabel: string;
   /** Every Payee, to merge into. */
   payees: Payee[];
   /** Its latest Transactions, newest first. */
   recent: TransactionListItem[];
-  /** The list's filter and order, which a merge keeps as it opens the Payee merged into. */
-  location: PayeeListLocation;
+  /** The list's filter, order and Period, which a merge keeps as it opens the Payee merged into. */
+  location: PayeesPageLocation;
   fmt: Formatter;
 }
 
 /**
- * The detail pane: one Payee's header and edits, its Payee total and Transactions in the last 12
- * months, a bar per month of them, its latest Transactions, and a link to all of them (of all
- * time, not only the window's).
+ * The detail pane: one Payee's header and edits, its Payee total and Transactions in the Period,
+ * a bar per Interval of it, its latest Transactions, and a link to all of them (of all time,
+ * whatever the Period).
  */
 export function PayeeDetail({
   payee,
   payeeTotal,
+  periodLabel,
   payees,
   recent,
   location,
@@ -67,10 +70,10 @@ export function PayeeDetail({
         <PayeeMenu payee={payee} payees={payees} location={location} />
       </div>
 
-      <TotalLine payeeId={id} payeeTotal={payeeTotal} fmt={fmt} />
+      <TotalLine payeeId={id} payeeTotal={payeeTotal} periodLabel={periodLabel} fmt={fmt} />
       {payeeTotal && payeeTotal.totalMinor !== null && (
         <div data-pane-part="chart">
-          <PayeeMonthChart payeeId={id} payeeName={name} months={payeeTotal.months} />
+          <PayeeIntervalChart payeeId={id} payeeName={name} intervals={payeeTotal.intervals} />
         </div>
       )}
 
@@ -103,14 +106,18 @@ export function PayeeDetail({
 interface TotalLineProps {
   payeeId: string;
   payeeTotal: PayeeTotal | undefined;
+  periodLabel: string;
   fmt: Formatter;
 }
 
-/** "CHF -34.98 · 3 Transactions in 12 months", the count opening them on the Transactions list. */
-function TotalLine({ payeeId, payeeTotal, fmt }: TotalLineProps) {
-  const months = payeeTotal?.months ?? [];
-  const first = months[0];
-  const last = months.at(-1);
+/**
+ * "CHF -34.98 · 3 Transactions · Last 12 months", the count opening them on the Transactions list
+ * over the Period's dates.
+ */
+function TotalLine({ payeeId, payeeTotal, periodLabel, fmt }: TotalLineProps) {
+  const intervals = payeeTotal?.intervals ?? [];
+  const first = intervals[0];
+  const last = intervals.at(-1);
   const href = payeeTransactionsHref(
     payeeId,
     first && last ? { from: first.from, to: last.to } : undefined,
@@ -122,8 +129,9 @@ function TotalLine({ payeeId, payeeTotal, fmt }: TotalLineProps) {
       </span>
       {' · '}
       <Link href={href} className="hover:underline">
-        {transactionCountLabel(payeeTotal?.transactionCount ?? 0)} in 12 months
+        {transactionCountLabel(payeeTotal?.transactionCount ?? 0)}
       </Link>
+      {` · ${periodLabel}`}
     </p>
   );
 }
@@ -156,7 +164,7 @@ function RecentRow({ transaction, fmt }: { transaction: TransactionListItem; fmt
 interface PayeeMenuProps {
   payee: Payee;
   payees: Payee[];
-  location: PayeeListLocation;
+  location: PayeesPageLocation;
 }
 
 /** Rename, website, merge and delete, behind one menu. */
@@ -210,7 +218,7 @@ function PayeeMenu({ payee, payees, location }: PayeeMenuProps) {
           label={`Merge ${name}`}
           confirmMessage={`Move every Transaction of "${name}" to the chosen Payee and delete "${name}"?`}
         >
-          <LocationFields query={location.query} sort={location.sort} />
+          <LocationFields location={location} omit={['payee']} />
           <select
             name="targetId"
             aria-label={`Merge ${name} into`}

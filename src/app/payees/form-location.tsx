@@ -1,26 +1,50 @@
-import { payeesHref, parsePayeeSort, type PayeeSort } from './sort';
+import { payeesHref, payeesLocationOf, payeesSearchParams, type PayeesLocation } from './location';
 
 /**
- * A Payees form that opens a Payee once done (New Payee, Merge) carries the list's filter and
- * order as hidden fields, so its action returns to the list as it was left.
+ * The Payees page's location carried by its forms: a GET form (the filter, the Period's More)
+ * keeps the parts it doesn't set, and a form that opens a Payee once done (New Payee, Merge)
+ * returns to the page as it was left.
  */
 
-/** The list's filter and order, as hidden fields of the form. */
-export function LocationFields({ query, sort }: { query: string; sort: PayeeSort }) {
+/** A URL parameter of the Payees page's location. */
+export type PayeesLocationField = 'payee' | 'q' | 'sort' | 'period';
+
+interface LocationFieldsProps {
+  location: PayeesLocation;
+  /** The parts the form sets itself, or drops. */
+  omit?: readonly PayeesLocationField[];
+}
+
+/**
+ * The location as hidden fields of the form, but for `omit`: only the parts its href keeps, the
+ * defaults left out as there.
+ */
+export function LocationFields({ location, omit = [] }: LocationFieldsProps) {
+  const fields = [...payeesSearchParams(location)].filter(
+    ([name]) => !omit.includes(name as PayeesLocationField),
+  );
   return (
     <>
-      <input type="hidden" name="q" value={query} />
-      <input type="hidden" name="sort" value={sort} />
+      {fields.map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
     </>
   );
 }
 
-/** The Payees page with this Payee open, keeping the filter and order the form was sent from. */
+/**
+ * The Payees page with this Payee open, keeping the filter, order and Period the form was sent
+ * from.
+ */
 export function payeesHrefAfterForm(formData: FormData, payeeId: string): string {
-  const query = formData.get('q');
-  return payeesHref({
-    payeeId,
-    query: typeof query === 'string' ? query : '',
-    sort: parsePayeeSort(formData.get('sort')),
+  const field = (name: string) => {
+    const value = formData.get(name);
+    return typeof value === 'string' ? value : undefined;
+  };
+  const { query, sort, period } = payeesLocationOf({
+    q: field('q'),
+    sort: field('sort'),
+    period: field('period'),
   });
+  return payeesHref({ payeeId, query, sort, period });
 }

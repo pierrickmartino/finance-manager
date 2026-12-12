@@ -22,6 +22,16 @@ describe('payeesHrefAfterForm', () => {
     expect(payeesHrefAfterForm(form({ name: 'Swisscom' }), 'p1')).toBe('/payees?payee=p1');
   });
 
+  test('opens the Payee over the Period the form was sent from', () => {
+    expect(payeesHrefAfterForm(form({ q: 'swiss', sort: 'spend', period: 'all-time' }), 'p1')).toBe(
+      '/payees?payee=p1&q=swiss&sort=spend&period=all-time',
+    );
+  });
+
+  test('ignores a Period it does not know, opening over Last 12 months', () => {
+    expect(payeesHrefAfterForm(form({ period: 'fortnight' }), 'p1')).toBe('/payees?payee=p1');
+  });
+
   test('ignores an order it does not know', () => {
     expect(payeesHrefAfterForm(form({ q: 'a b', sort: 'bogus' }), 'p1')).toBe(
       '/payees?payee=p1&q=a+b',

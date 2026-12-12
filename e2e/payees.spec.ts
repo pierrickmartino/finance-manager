@@ -159,14 +159,14 @@ test('shows each Payee’s total over the last 12 months, and its Transaction co
   // a bare count, then its total.
   await expect(netflixRow).toHaveText(new RegExp(`${netflix}\\s*3\\s*CHF -34\\.98$`));
   await expect(list.getByRole('link', { name: new RegExp(idle) })).toHaveText(
-    new RegExp(`${idle}\\s*—\\s*No activity in 12 months$`),
+    new RegExp(`${idle}\\s*—\\s*No activity in the Period$`),
   );
 
   // An active Payee's tile draws its months as a sparkline; a screen reader hears the count in
   // full and the months as text. An inactive one has none.
   await expect(netflixRow.locator('[data-sparkline]')).toBeVisible();
   await expect(netflixRow).toHaveAccessibleDescription(
-    /^3 Transactions in 12 months\. By month: .* to date CHF -20\.99$/,
+    /^3 Transactions in the Period\. By month: .* to date CHF -20\.99$/,
   );
   await expect(
     list.getByRole('link', { name: new RegExp(idle) }).locator('[data-sparkline]'),
@@ -174,7 +174,7 @@ test('shows each Payee’s total over the last 12 months, and its Transaction co
 
   await netflixRow.click();
   const pane = page.getByRole('region', { name: `Payee ${netflix}` });
-  await expect(pane.getByText('CHF -34.98 · 3 Transactions in 12 months')).toBeVisible();
+  await expect(pane.getByText('CHF -34.98 · 3 Transactions · Last 12 months')).toBeVisible();
   // All its Transactions stay one link away, the one before the window included, though the
   // pane already lists every one of them
   await expect(pane.getByRole('link', { name: 'All 4 Transactions →' })).toHaveAttribute(
@@ -206,7 +206,7 @@ test('shows each Payee’s total over the last 12 months, and its Transaction co
   await expect(rows.first()).toContainText('-20.99');
 });
 
-test('orders the Payees by largest 12-month spend, keeping the order through filter and selection', async ({
+test('orders the Payees by largest spend, keeping the order through filter and selection', async ({
   page,
 }) => {
   const suffix = Date.now().toString(36);
@@ -253,7 +253,7 @@ test('orders the Payees by largest 12-month spend, keeping the order through fil
     new RegExp(names.large),
   ]);
 
-  await list.getByRole('link', { name: 'Largest 12-month spend' }).click();
+  await list.getByRole('link', { name: 'Largest spend' }).click();
   await expect(page).toHaveURL(/sort=spend/);
   await expect(page).toHaveURL(/q=/);
   // The largest spender first, then the smaller one, then the earner; no initial headings.
@@ -304,6 +304,157 @@ test('orders the Payees by largest 12-month spend, keeping the order through fil
   await list.getByRole('link', { name: 'A–Z' }).click();
   await expect(page).not.toHaveURL(/sort=/);
   await expect(rows.first()).toHaveText(new RegExp(names.small));
+});
+
+test('reads the Payees page over the Period picked in its header, keeping it as the page moves', async ({
+  page,
+}) => {
+  const suffix = Date.now().toString(36);
+  const recent = `Recent ${suffix}`;
+  const former = `Former ${suffix}`;
+  const today = swissToday();
+  const longAgo = addDays(today, -800);
+  await withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Period bank ${suffix}` });
+    const account = await createAccount(ctx, {
+      bankId: bank.id,
+      kind: 'current',
+      importFormat: null,
+      name: `Period account ${suffix}`,
+      currency: 'CHF',
+      openingBalanceMinor: 0,
+      openingDate: '2021-01-01',
+    });
+    // Recent spends a little often; Former spent a lot, but only long before Last 12 months.
+    for (const [name, charges] of [
+      [
+        recent,
+        [
+          [today, -1000],
+          [addDays(today, -100), -5000],
+          [longAgo, -7000],
+        ],
+      ],
+      [former, [[longAgo, -20000]]],
+    ] as const) {
+      const payee = await createPayee(ctx, name);
+      for (const [bookingDate, amountMinor] of charges) {
+        const transaction = await createManualTransaction(ctx, {
+          accountId: account.id,
+          bookingDate,
+          amountMinor,
+          description: `${name} ${bookingDate}`,
+        });
+        await editClassification(ctx, transaction.id, { payeeId: payee.id });
+      }
+    }
+  });
+
+  await page.goto(`/payees?q=${suffix}&sort=spend`);
+  const list = page.getByRole('navigation', { name: 'Payees' });
+  const rows = list.getByRole('listitem');
+  const recentRow = list.getByRole('link', { name: new RegExp(recent) });
+  const formerRow = list.getByRole('link', { name: new RegExp(former) });
+  const periodControl = page.getByRole('form', { name: 'Payees Period' });
+
+  // Without a Period, Last 12 months: Former has nothing in it, so no total, and sorts last.
+  await expect(periodControl.getByRole('link', { name: /^12M,/ })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+  await expect(recentRow).toHaveText(/CHF -60\.00$/);
+  await expect(formerRow).toHaveText(/—\s*No activity in the Period$/);
+  await expect(rows).toHaveText([new RegExp(recent), new RegExp(former)]);
+
+  // Selecting Former shows no total and no chart.
+  await formerRow.click();
+  await expect(page).toHaveURL(/payee=/);
+  const formerPane = page.getByRole('region', { name: `Payee ${former}` });
+  await expect(formerPane.getByText('— · 0 Transactions · Last 12 months')).toBeVisible();
+  await expect(formerPane.getByRole('figure')).toHaveCount(0);
+
+  // Picking All time reads the whole page over it, keeping the Payee, the filter and the order.
+  await periodControl.getByRole('link', { name: /^All,/ }).click();
+  await expect(page).toHaveURL(/period=all-time/);
+  await expect(page).toHaveURL(new RegExp(`payee=[^&]+&q=${suffix}&sort=spend`));
+  await expect(recentRow).toHaveText(/CHF -130\.00$/);
+  await expect(formerRow).toHaveText(/CHF -200\.00$/);
+  // Former now spent the most.
+  await expect(rows).toHaveText([new RegExp(former), new RegExp(recent)]);
+  await expect(formerPane.getByText('CHF -200.00 · 1 Transaction · All time')).toBeVisible();
+  // The count opens Former's Transactions up to today.
+  await expect(
+    formerPane.getByRole('link', { name: '1 Transaction', exact: true }),
+  ).toHaveAttribute('href', new RegExp(`^/transactions\\?from=[0-9-]+&to=${today}&payeeId=`));
+  // Over two years and more, the chart goes by year, its running year set apart, to date.
+  const chart = formerPane.getByRole('figure', { name: `${former} by year` });
+  const thisYear = today.slice(0, 4);
+  await expect(
+    chart.getByRole('link', { name: new RegExp(`^${thisYear} to date:`) }),
+  ).toHaveAttribute(
+    'href',
+    new RegExp(`^/transactions\\?from=${thisYear}-01-01&to=${today}&payeeId=`),
+  );
+  const formerYear = longAgo.slice(0, 4);
+  await expect(
+    chart.getByRole('link', {
+      name: new RegExp(`^${formerYear}( \\(partial\\))?: CHF -200\\.00$`),
+    }),
+  ).toHaveAttribute(
+    'href',
+    new RegExp(`^/transactions\\?from=${formerYear}-\\d\\d-\\d\\d&to=${formerYear}-12-31&payeeId=`),
+  );
+
+  // Selecting another Payee keeps the Period.
+  await recentRow.click();
+  const recentPane = page.getByRole('region', { name: `Payee ${recent}` });
+  await expect(recentPane.getByText('CHF -130.00 · 3 Transactions · All time')).toBeVisible();
+  await expect(page).toHaveURL(/period=all-time/);
+  // Recent Transactions and "All N Transactions" ignore the Period.
+  await expect(recentPane.getByRole('link', { name: 'All 3 Transactions →' })).toHaveAttribute(
+    'href',
+    /^\/transactions\?payeeId=[^&]+$/,
+  );
+
+  // A Period under More keeps the Payee, the filter and the order too.
+  await periodControl.getByLabel('More Periods').selectOption('rolling-6-months');
+  await expect(page).toHaveURL(/period=rolling-6-months/);
+  await expect(page).toHaveURL(/payee=/);
+  await expect(page).toHaveURL(new RegExp(`q=${suffix}`));
+  await expect(page).toHaveURL(/sort=spend/);
+  await expect(recentPane.getByText('CHF -60.00 · 2 Transactions · Last 6 months')).toBeVisible();
+
+  // A short Period goes by month.
+  await periodControl.getByRole('link', { name: /^30D,/ }).click();
+  await expect(page).toHaveURL(/period=rolling-30-days/);
+  await expect(recentRow).toHaveText(/CHF -10\.00$/);
+  await expect(recentPane.getByRole('figure', { name: `${recent} by month` })).toBeVisible();
+
+  // Searching and sorting keep the Period.
+  await list.getByLabel('Filter Payees').fill(suffix);
+  await list.getByLabel('Filter Payees').press('Enter');
+  await expect(page).toHaveURL(/period=rolling-30-days/);
+  await list.getByRole('link', { name: 'A–Z' }).click();
+  await expect(page).not.toHaveURL(/sort=/);
+  await expect(page).toHaveURL(/period=rolling-30-days/);
+
+  // Renaming keeps the Period.
+  const renamed = `Renamed ${suffix}`;
+  await recentPane.getByText('Edit Payee', { exact: true }).click();
+  await recentPane.getByLabel(`Name of ${recent}`).fill(renamed);
+  await recentPane.getByRole('button', { name: 'Rename' }).click();
+  const renamedPane = page.getByRole('region', { name: `Payee ${renamed}` });
+  await expect(renamedPane).toBeVisible();
+  await expect(page).toHaveURL(/period=rolling-30-days/);
+
+  // A merge opens the Payee merged into over the same Period.
+  // Its menu stays open after the rename.
+  page.on('dialog', (dialog) => dialog.accept());
+  await renamedPane.getByLabel(`Merge ${renamed} into`).selectOption({ label: former });
+  await renamedPane.getByRole('button', { name: 'Merge' }).click();
+  await expect(formerPane).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`payee=[^&]+&q=${suffix}&period=rolling-30-days$`));
+  await expect(formerPane.getByText('CHF -10.00 · 1 Transaction · Last 30 days')).toBeVisible();
 });
 
 test('shows a Payee’s logo from its website, and its initials without one', async ({

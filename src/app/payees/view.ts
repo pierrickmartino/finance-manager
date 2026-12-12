@@ -1,22 +1,22 @@
 import type { Formatter } from '@/lib/format';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import type { Payee } from '@/server/services/payees';
-import { payeesHref, type PayeeSort } from './sort';
+import { payeesHref, type PayeesLocation } from './location';
 
-/** What the list shows for a Payee with no activity in the last 12 months. */
+/** What the list shows for a Payee with nothing in the Period. */
 export const NO_PAYEE_TOTAL = '—';
 
-/** A Payee total (GLOSSARY) in CHF, or a dash when the Payee had no activity in the window. */
+/** A Payee total (GLOSSARY) in CHF, or a dash when the Payee had nothing in the Period. */
 export function payeeTotalText(totalMinor: number | null, fmt: Formatter): string {
   return totalMinor === null ? NO_PAYEE_TOTAL : fmt.amount(totalMinor, { currency: BASE_CURRENCY });
 }
 
 /**
  * What a list tile's bare count means, for its tooltip and its description: the Payee total's
- * Transactions (a split one counted once).
+ * Transactions in the Period (a split one counted once).
  */
 export function payeeCountText(transactionCount: number): string {
-  return `${transactionCount} Transaction${transactionCount === 1 ? '' : 's'} in 12 months`;
+  return `${transactionCount} Transaction${transactionCount === 1 ? '' : 's'} in the Period`;
 }
 
 export interface InitialSection {
@@ -65,7 +65,7 @@ export function payeesByInitial(payees: Payee[]): InitialSection[] {
   }));
 }
 
-/** The Payees page with this Payee open, keeping the list's filter and order. */
-export function payeeHref(payeeId: string, query: string, sort: PayeeSort = 'name'): string {
-  return payeesHref({ payeeId, query, sort });
+/** The Payees page with this Payee open, keeping the list's filter, order and Period. */
+export function payeeHref(payeeId: string, location: PayeesLocation): string {
+  return payeesHref({ ...location, payeeId });
 }
