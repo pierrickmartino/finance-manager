@@ -951,8 +951,10 @@ test('the EUR FX rate stands last in Over the Period, half width from md up and 
     const rateCard = region(page, 'EUR FX rate');
     await expect(rateCard.getByText('CHF per 1 EUR', { exact: true })).toBeVisible();
     const figures = rateCard.getByRole('definition');
+    // No rate is in effect on the Period's first day: the start is the first in it, dated.
     await expect(figures).toHaveText([
       '0.9400',
+      `as of ${displayDate(first!)}`,
       '0.9306',
       `as of ${displayDate(newest!)}`,
       '-1.0%',
@@ -981,6 +983,38 @@ test('the EUR FX rate stands last in Over the Period, half width from md up and 
     );
     expect(narrowRate!.x).toBe(narrowPerInterval!.x);
     expect(Math.round(narrowRate!.width)).toBe(Math.round(narrowPerInterval!.width));
+  } finally {
+    await withServices(restore);
+  }
+});
+
+test('the EUR FX rate says why the FX rates are Stale, as the Accounts page does, linking there', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  await seedOldPurchase(suffix);
+  const today = swissToday();
+  const restore = await seedEurRates([
+    [addDays(today, -10), '0.94'],
+    [addDays(today, -3), '0.9306'],
+  ]);
+  try {
+    // The newest rate is recent, but no fetch has succeeded for three days.
+    await withServices((ctx) =>
+      ctx.db.query(`UPDATE fx_fetch_status SET last_success_at = now() - interval '3 days'`),
+    );
+    await page.goto('/analytics');
+    const rateCard = region(page, 'EUR FX rate');
+    await expect(rateCard.getByText(/^FX rates are Stale:/)).toHaveText(
+      'FX rates are Stale: FX rates were last fetched more than 48 hours ago. Go to Accounts',
+    );
+    await expect(rateCard.getByRole('link')).toHaveText(['Go to Accounts']);
+    await rateCard.getByRole('link', { name: 'Go to Accounts' }).click();
+    await expect(page).toHaveURL(/\/accounts$/);
+    await expect(
+      page.getByText('FX rates were last fetched more than 48 hours ago', { exact: false }),
+    ).toBeVisible();
   } finally {
     await withServices(restore);
   }

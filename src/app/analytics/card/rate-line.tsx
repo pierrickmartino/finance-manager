@@ -19,12 +19,20 @@ function signedPercent(change: number, percent: (share: number) => string): stri
   return `${sign}${percent(Math.abs(change))}`;
 }
 
-/** Its three figures: the start, the end with its date under it, and the change. */
+/**
+ * Its three figures: the start (its date under it when later than the Period's first day), the end
+ * with its date under it, and the change.
+ */
 export function RateFigures({ card }: { card: Card }) {
   const fmt = useFormatter();
   const { start, end, change } = card;
   const figures = [
-    { label: 'Start', value: start && fmt.rate(start.rate), note: null },
+    {
+      label: 'Start',
+      value: start && fmt.rate(start.rate),
+      // Late: no rate was in effect on the Period's first day, so it is the first in the Period.
+      note: start && start.date > card.from ? `as of ${fmt.date(start.date)}` : null,
+    },
     { label: 'End', value: end && fmt.rate(end.rate), note: end && `as of ${fmt.date(end.date)}` },
     {
       label: 'Change',

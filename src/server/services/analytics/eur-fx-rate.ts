@@ -1,6 +1,6 @@
 import type { EurFxRateCard, RatePoint } from '@/lib/analytics/cards';
 import type { ServiceContext } from '../context';
-import { loadStoredRates, type StoredRate } from '../fx';
+import { getRateStatus, loadStoredRates, type StoredRate } from '../fx';
 import type { AnalyticsReading } from './reading';
 
 /**
@@ -8,8 +8,9 @@ import type { AnalyticsReading } from './reading';
  * over the reading. A point per publication day in it, and no other, so weekends and holidays
  * invent no flat stretch; its start is the rate in effect on its first day (that day's or the
  * most recent earlier, the basis the FX effect values opening balances against), else the first
- * rate in it; its end the newest rate on or before today. Read through the FX service; nothing
- * is fetched or stored here.
+ * rate in it; its end the newest rate on or before today. When the rates are Stale, it carries
+ * the FX rate status's reason, the one behind the Accounts page's notice, so the two agree. Read
+ * through the FX service; nothing is fetched or stored here.
  */
 
 export const EUR_FX_RATE = 'EUR FX rate';
@@ -53,7 +54,10 @@ export async function eurFxRate(
   reading: AnalyticsReading,
 ): Promise<EurFxRateCard> {
   // Every rate on or before today from the last one before the Period: none are stored ahead.
-  const rates = await loadStoredRates(ctx, { currency: EUR, from: reading.from, to: reading.to });
+  const [rates, status] = await Promise.all([
+    loadStoredRates(ctx, { currency: EUR, from: reading.from, to: reading.to }),
+    getRateStatus(ctx),
+  ]);
   const points = rates.filter((rate) => rate.date >= reading.from).map(pointOf);
   const first = rates[0];
   const last = rates.at(-1);
@@ -70,5 +74,6 @@ export async function eurFxRate(
     start,
     end,
     change: start && end ? rateChange(start.rate, end.rate) : null,
+    staleReason: status.staleReason,
   };
 }

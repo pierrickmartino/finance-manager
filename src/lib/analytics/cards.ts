@@ -92,6 +92,8 @@ export interface EurFxRateCard extends CardBase {
   end: RatePoint | null;
   /** end ÷ start − 1 (−0.01 for −1%); null when either is missing. */
   change: number | null;
+  /** Why the FX rates are Stale, as the FX rate status gives it; null when they are not. */
+  staleReason: string | null;
 }
 
 export type AnalyticsCard =

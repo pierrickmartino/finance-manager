@@ -17,8 +17,9 @@ export interface CardDeclaration<Card extends AnalyticsCard> {
   /**
    * Its quiet line when nothing it reports falls in its Period, a sentence of its own so no two
    * Cards say the same: `when` is "in this Period", or a pinned Card's own Period by name ("in
-   * the year to date"); a Card that reads no Period (Account balances) has it blank.
+   * the year to date"); a Card that reads no Period (Account balances) has it blank. It may
+   * carry a link to where the gap is fixed (the EUR FX rate Card's to the Accounts page).
    */
-  empty: (when: string) => string;
+  empty: (when: string) => ReactNode;
   draw: (props: CardProps<Card>) => ReactNode;
 }

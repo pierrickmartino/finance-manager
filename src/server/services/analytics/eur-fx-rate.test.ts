@@ -3,11 +3,12 @@ import { fixToday, loadSection, seedAccount, seedEarlyStart } from '@test/suppor
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
 import type { Period } from '@/lib/analytics/period';
+import { getRateStatus } from '@/server/services/fx';
 
 /**
- * Analytics' EUR FX rate Card (GLOSSARY: EUR FX rate Card; spec #427, ticket #428): the FX rate
- * of EUR in CHF per 1 EUR over the Period, a point per ECB publication day, its start, its end
- * and the change between them.
+ * Analytics' EUR FX rate Card (GLOSSARY: EUR FX rate Card; spec #427, tickets #428 and #429): the
+ * FX rate of EUR in CHF per 1 EUR over the Period, a point per ECB publication day, its start, its
+ * end and the change between them; when the rates are Stale, why; with no rate in the Period, empty.
  */
 
 const t = setupTestDatabase();
@@ -82,5 +83,48 @@ describe('EUR FX rate', () => {
     expect(card.isPinned).toBe(false);
     // Its date axis: the Period's first day to today.
     expect([card.from, card.to]).toEqual(['2025-03-01', '2025-03-22']);
+  });
+
+  it('carries no Stale reason while the rates are fresh', async () => {
+    // Fetched today, through Friday's rate.
+    await eurRatesOverMarch();
+
+    const card = await loadSection(t.ctx, FROM_A_SATURDAY, 'eurFxRate');
+
+    expect(card.staleReason).toBeNull();
+  });
+
+  it('carries the FX rate status’s Stale reason when the rates are Stale', async () => {
+    await eurRatesOverMarch();
+    // Ten days on, the newest rate, of Friday 21 March, is too old.
+    fixToday('2025-04-01');
+
+    const card = await loadSection(t.ctx, FROM_A_SATURDAY, 'eurFxRate');
+
+    expect(card.staleReason).toBe('The newest FX rate is from 2025-03-21');
+    expect(card.staleReason).toBe((await getRateStatus(t.ctx)).staleReason);
+  });
+
+  it('is empty, with no points, start, end or change, when no rate is in effect in the Period', async () => {
+    fixToday('2025-03-22');
+    await seedEarlyStart(t.ctx, await seedAccount(t.ctx, 'UBS'));
+
+    const card = await loadSection(t.ctx, FROM_A_SATURDAY, 'eurFxRate');
+
+    expect(card).toMatchObject({ isEmpty: true, points: [], start: null, end: null, change: null });
+  });
+
+  it('starts at the first rate in the Period, with its date, when none is in effect on its first day', async () => {
+    fixToday('2025-03-22');
+    await seedEarlyStart(t.ctx, await seedAccount(t.ctx, 'UBS'));
+    await seedEurRates(t.ctx, [
+      ['2025-03-03', '0.9412'],
+      ['2025-03-21', '0.9306'],
+    ]);
+
+    const card = await loadSection(t.ctx, FROM_A_SATURDAY, 'eurFxRate');
+
+    expect(card.start).toEqual({ date: '2025-03-03', rate: '0.9412' });
+    expect(card.points[0]).toEqual({ date: '2025-03-03', rate: '0.9412' });
   });
 });
