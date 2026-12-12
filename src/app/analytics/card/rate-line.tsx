@@ -1,8 +1,13 @@
 'use client';
 
+import { useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
 import type { EurFxRateCard } from '@/lib/analytics/cards';
-import { rateLineSpots } from '@/lib/analytics/rate-line';
+import { nearestSpot, rateLineSpots, type RateSpot } from '@/lib/analytics/rate-line';
+import { alongPlot, steppedIndex } from '@/lib/reporting/plot-pointer';
+import { CHART_TOOLTIP_CLASS, tooltipSideClass } from './chart-tooltip';
+import { PlotControl } from './plot-control';
+import type { PlotPointer } from './use-plot-pointer';
 
 /**
  * The EUR FX rate Card's figures and line (GLOSSARY: EUR FX rate Card). Rates read with four
@@ -46,13 +51,88 @@ export function RateFigures({ card }: { card: Card }) {
 }
 
 /**
+ * Which of the line's publication days is picked (ADR-0034): a mouse picks the one nearest it on
+ * the date axis and drops it on leaving, a touch picks the one under the finger, and the arrow
+ * keys (Home, End) step through them from the newest, which focus from the keyboard picks.
+ * Nothing opens: no Transaction stands behind a rate.
+ */
+function useRatePointer(spots: readonly RateSpot[]): PlotPointer {
+  const [active, setActive] = useState<number | null>(null);
+  const count = spots.length;
+  const pick = (event: PointerEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    setActive(nearestSpot(spots, alongPlot(event.clientX - box.left, box.width) * 100));
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const next = steppedIndex(event.key, active ?? count - 1, count);
+    if (next === null) return;
+    event.preventDefault();
+    setActive(next);
+  };
+  return {
+    active,
+    isTappable: false,
+    onBlur: (event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setActive(null);
+    },
+    controlProps: {
+      onPointerDown: pick,
+      onPointerMove: (event) => {
+        if (event.pointerType === 'mouse') pick(event);
+      },
+      onPointerLeave: (event) => {
+        if (event.pointerType === 'mouse') setActive(null);
+      },
+      onFocus: (event) => {
+        if (event.currentTarget.matches(':focus-visible')) {
+          setActive((current) => current ?? count - 1);
+        }
+      },
+      onKeyDown,
+    },
+  };
+}
+
+/**
+ * The picked point: a crosshair and a dot on the line, and its date and rate on a plate beside
+ * them. Hidden from assistive technology, which hears the same from the plot's live region.
+ */
+function RateReadout({ spot }: { spot: RateSpot }) {
+  const fmt = useFormatter();
+  return (
+    <div className="pointer-events-none absolute inset-0" aria-hidden>
+      <span
+        className="absolute top-0 bottom-0 w-px -translate-x-1/2 bg-rule-strong"
+        style={{ left: `${spot.x}%` }}
+      />
+      <span
+        className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ramp-1 bg-ramp-1 ring-2 ring-surface"
+        style={{ left: `${spot.x}%`, top: `${spot.y}%` }}
+      />
+      <div
+        className={`${CHART_TOOLTIP_CLASS} ${tooltipSideClass(spot.x)}`}
+        style={{ left: `${spot.x}%` }}
+      >
+        <p className="whitespace-nowrap text-muted tabular-nums">{fmt.date(spot.date)}</p>
+        <p className="font-medium whitespace-nowrap text-ink tabular-nums">{fmt.rate(spot.rate)}</p>
+      </div>
+    </div>
+  );
+}
+
+/**
  * Its line on a date axis from the Period's first day to today (`rateLineSpots`), one flat 2px
  * stroke in `ramp-1`, the axis' first and last days in `muted` under it. Its text equivalent says
- * what the line spans; the figures above it say its values.
+ * what the line spans; the figures above it say its values. The plot is one focusable control
+ * reading out a publication day's date and rate (`useRatePointer`); the line's lead spot, the
+ * Period's first day at an earlier day's rate, is not one of them.
  */
 export function RateLine({ card }: { card: Card }) {
   const fmt = useFormatter();
   const spots = rateLineSpots(card);
+  const days = spots.slice(spots.length - card.points.length);
+  const pointer = useRatePointer(days);
+  const picked = pointer.active === null ? null : (days[pointer.active] ?? null);
   const path = spots.map((spot, i) => `${i === 0 ? 'M' : 'L'}${spot.x},${spot.y}`).join(' ');
   const { start, end } = card;
   const spoken =
@@ -61,7 +141,7 @@ export function RateLine({ card }: { card: Card }) {
       : `CHF per 1 EUR from ${fmt.date(card.from)} to ${fmt.date(card.to)}`;
   return (
     <figure className="flex flex-col gap-1.5">
-      <div className="relative h-32" data-testid="rate-line">
+      <div className="relative h-32" data-testid="rate-line" onBlur={pointer.onBlur}>
         <svg
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
@@ -89,6 +169,16 @@ export function RateLine({ card }: { card: Card }) {
             />
           )}
         </svg>
+        {picked && <RateReadout spot={picked} />}
+        {days.length > 0 && (
+          <PlotControl
+            pointer={pointer}
+            label={`EUR FX rate line, ${days.length} publication days. Arrow keys pick a day and read its rate.`}
+            announcement={
+              picked && `${fmt.date(picked.date)}: ${fmt.rate(picked.rate)} CHF per 1 EUR`
+            }
+          />
+        )}
       </div>
       <figcaption className="flex justify-between text-xs text-muted tabular-nums" aria-hidden>
         <span>{fmt.date(card.from)}</span>
