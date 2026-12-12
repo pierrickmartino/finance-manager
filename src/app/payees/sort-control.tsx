@@ -4,10 +4,10 @@ import { payeesHref, type PayeeSort, type PayeesLocation } from './sort';
 
 const SORT_LABELS: Record<PayeeSort, string> = {
   name: 'A–Z',
-  spend: 'Largest 12-month spend',
+  spend: 'Largest spend',
 };
 
-/** Switches the Payees list between A-Z and largest 12-month spend, keeping the Payee and filter. */
+/** Switches the Payees list between A-Z and largest spend in the Period, keeping the rest. */
 export function PayeeSortControl({ location }: { location: PayeesLocation }) {
   const sort = location.sort ?? 'name';
   return (

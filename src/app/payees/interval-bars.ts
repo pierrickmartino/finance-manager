@@ -73,3 +73,15 @@ export function payeeIntervalBars(
   });
   return { zeroTop, bars };
 }
+
+/** The most Interval labels that fit under the plot side by side: the quarters of two years. */
+const MAX_LABELS_SIDE_BY_SIDE = 8;
+
+/**
+ * Whether the Interval at `index` of `count` is labelled under the plot: every one when they fit,
+ * else every other one, counting back from the latest, which is always labelled.
+ */
+export function isIntervalLabelled(index: number, count: number): boolean {
+  const step = count <= MAX_LABELS_SIDE_BY_SIDE ? 1 : 2;
+  return (count - 1 - index) % step === 0;
+}

@@ -1,10 +1,10 @@
 import type { Formatter } from '@/lib/format';
 import { pathThrough } from '@/lib/reporting/smooth-path';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
-import { moneyOutScale, intervalName } from './interval-scale';
+import { intervalName, intervalNoun, moneyOutScale } from './interval-scale';
 
 /**
- * A Payee's sparkline (spec #352, ticket #355): its net per Interval over the Payee total.s Period,
+ * A Payee's sparkline (spec #352, ticket #355): its net per Interval over the Payee total's Period,
  * in a 100 × 100 box (x across, y down from the top). Money out goes up, so a rising cost
  * climbs; the scale is the Payee's own, its largest Interval reaching the edge. Partial Intervals are
  * set apart as on Analytics' Key figures (ADR-0016): the segment into the Interval to date dashed,
@@ -79,12 +79,12 @@ export function payeeSparkline(
  * first, the partial Intervals set apart as every chart label sets them ("to date", "(partial)").
  */
 export function payeeSparklineText(
-  intervals: readonly (PayeeSparklineInterval & { label: string })[],
+  intervals: readonly (PayeeSparklineInterval & { key: string; label: string })[],
   fmt: Formatter,
 ): string {
   const amounts = intervals.map(
     (interval) =>
       `${intervalName(interval)} ${fmt.amount(interval.valueMinor, { currency: BASE_CURRENCY })}`,
   );
-  return `By interval: ${amounts.join(', ')}`;
+  return `By ${intervalNoun(intervals)}: ${amounts.join(', ')}`;
 }

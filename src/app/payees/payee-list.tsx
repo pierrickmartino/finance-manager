@@ -16,7 +16,7 @@ import { createPayeeAction } from './actions';
 import { payeeSparklineText } from './payee-sparkline';
 import { PayeeSparklineMark } from './payee-sparkline-mark';
 import { LocationFields } from './form-location';
-import { payeesHref, type PayeeSort, type PayeesLocation } from './sort';
+import { DEFAULT_PAYEES_PERIOD, payeesHref, type PayeeSort, type PayeesPageLocation } from './sort';
 import { PayeeSortControl } from './sort-control';
 import {
   payeeCountText,
@@ -26,18 +26,12 @@ import {
   type InitialSection,
 } from './view';
 
-/** Where the list stands: the selected Payee, the filter and the order. */
-export interface PayeeListLocation extends PayeesLocation {
-  query: string;
-  sort: PayeeSort;
-}
-
 interface PayeeListProps {
   /** The Payees the filter shows, in the list's order. */
   payees: Payee[];
   /** Every Payee's total (GLOSSARY: Payee total), by Payee id. */
   totals: ReadonlyMap<string, PayeeTotal>;
-  location: PayeeListLocation;
+  location: PayeesPageLocation;
   fmt: Formatter;
 }
 
@@ -53,8 +47,9 @@ function sectionsOf(
 }
 
 /**
- * The master list: a filter, the order, the Payees as tiles with their Payee totals, and adding one.
- * Every link keeps the selected Payee, the filter and the order that it doesn't change.
+ * The master list: a filter, the order, the Payees as tiles with their Payee totals over the
+ * Period, and adding one. Every link keeps the selected Payee, the filter, the order and the
+ * Period that it doesn't change.
  */
 export function PayeeList({ payees, totals, location, fmt }: PayeeListProps) {
   return (
@@ -96,12 +91,13 @@ export function PayeeList({ payees, totals, location, fmt }: PayeeListProps) {
 }
 
 /** A GET form: the filter lives in the URL (?q=), like the selected Payee (?payee=). */
-function PayeeFilter({ location }: { location: PayeeListLocation }) {
-  const { payeeId, query, sort } = location;
+function PayeeFilter({ location }: { location: PayeesPageLocation }) {
+  const { payeeId, query, sort, period } = location;
   return (
     <form role="search" action="/payees" className="flex items-center gap-1">
       {payeeId && <input type="hidden" name="payee" value={payeeId} />}
       {sort === 'spend' && <input type="hidden" name="sort" value={sort} />}
+      {period !== DEFAULT_PAYEES_PERIOD && <input type="hidden" name="period" value={period} />}
       <input
         type="search"
         name="q"
@@ -111,7 +107,7 @@ function PayeeFilter({ location }: { location: PayeeListLocation }) {
         className={`${INPUT_CLASS} min-w-0 flex-1`}
       />
       {query && (
-        <Link href={payeesHref({ payeeId, sort })} className={GHOST_BUTTON_CLASS}>
+        <Link href={payeesHref({ payeeId, sort, period })} className={GHOST_BUTTON_CLASS}>
           Clear
         </Link>
       )}
@@ -120,12 +116,12 @@ function PayeeFilter({ location }: { location: PayeeListLocation }) {
 }
 
 /** Adding a Payee, which then opens in the list as it stands. */
-function NewPayeeMenu({ location }: { location: PayeeListLocation }) {
+function NewPayeeMenu({ location }: { location: PayeesPageLocation }) {
   return (
     <div className="border-t border-rule pt-3">
       <Menu trigger="+ New Payee" triggerClassName={`${GHOST_BUTTON_CLASS} inline-block`}>
         <ActionForm action={createPayeeAction} label="New Payee" className="flex flex-col gap-2">
-          <LocationFields query={location.query} sort={location.sort} />
+          <LocationFields query={location.query} sort={location.sort} period={location.period} />
           <label className="flex flex-col gap-1 text-sm font-medium">
             Payee name
             <input name="name" required maxLength={100} className={INPUT_CLASS} />
@@ -147,11 +143,11 @@ interface PayeeLinkProps {
    */
   total: PayeeTotal | undefined;
   fmt: Formatter;
-  location: PayeeListLocation;
+  location: PayeesPageLocation;
 }
 
 /**
- * A Payee as a small tile: its logo, name and count of Transactions in 12 months, its Payee
+ * A Payee as a small tile: its logo, name and count of Transactions in the Period, its Payee
  * total as the tile's headline, and its sparkline across the foot. The bare count is said in
  * full in its tooltip and, with the months, in the tile's description.
  */
@@ -164,7 +160,7 @@ function PayeeLink({ payee, total, fmt, location }: PayeeLinkProps) {
   return (
     <>
       <Link
-        href={payeeHref(payee.id, location.query, location.sort)}
+        href={payeeHref(payee.id, location)}
         scroll={false}
         aria-current={isActive ? 'page' : undefined}
         aria-describedby={active ? descriptionId : undefined}
@@ -191,7 +187,7 @@ function PayeeLink({ payee, total, fmt, location }: PayeeLinkProps) {
         {active ? (
           <PayeeSparklineMark intervals={active.intervals} isActive={isActive} />
         ) : (
-          <span className={`text-xs ${quiet}`}>No activity in 12 months</span>
+          <span className={`text-xs ${quiet}`}>No activity in the Period</span>
         )}
       </Link>
       {/* Hidden, yet read as the tile's description: the count in full, the months as text. */}

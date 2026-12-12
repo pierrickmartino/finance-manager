@@ -17,18 +17,18 @@ describe('payeeTotalText', () => {
     expect(payeeTotalText(-123450, fmt)).toBe("CHF -1'234.50");
   });
 
-  test('shows a dash for a Payee with no activity in the window', () => {
+  test('shows a dash for a Payee with nothing in the Period', () => {
     expect(payeeTotalText(null, fmt)).toBe('—');
   });
 });
 
 describe('payeeCountText', () => {
-  test('says what the tile’s bare count is: Transactions in the last 12 months', () => {
-    expect(payeeCountText(12)).toBe('12 Transactions in 12 months');
+  test('says what the tile’s bare count is: Transactions in the Period', () => {
+    expect(payeeCountText(12)).toBe('12 Transactions in the Period');
   });
 
   test('uses the singular for one Transaction', () => {
-    expect(payeeCountText(1)).toBe('1 Transaction in 12 months');
+    expect(payeeCountText(1)).toBe('1 Transaction in the Period');
   });
 });
 
@@ -91,14 +91,28 @@ describe('payeesByInitial', () => {
 
 describe('payeeHref', () => {
   test('links to the Payee', () => {
-    expect(payeeHref('p1', '')).toBe('/payees?payee=p1');
+    expect(payeeHref('p1', { query: '' })).toBe('/payees?payee=p1');
   });
 
   test('keeps the filter', () => {
-    expect(payeeHref('p1', 'café & co')).toBe('/payees?payee=p1&q=caf%C3%A9+%26+co');
+    expect(payeeHref('p1', { query: 'café & co' })).toBe('/payees?payee=p1&q=caf%C3%A9+%26+co');
   });
 
   test('keeps the spend order', () => {
-    expect(payeeHref('p1', 'coop', 'spend')).toBe('/payees?payee=p1&q=coop&sort=spend');
+    expect(payeeHref('p1', { query: 'coop', sort: 'spend' })).toBe(
+      '/payees?payee=p1&q=coop&sort=spend',
+    );
+  });
+
+  test('keeps the Period, opening the Payee over it', () => {
+    expect(payeeHref('p1', { query: '', sort: 'name', period: 'all-time' })).toBe(
+      '/payees?payee=p1&period=all-time',
+    );
+  });
+
+  test('opens the Payee in place of the one selected', () => {
+    expect(payeeHref('p2', { payeeId: 'p1', period: 'year-to-date' })).toBe(
+      '/payees?payee=p2&period=year-to-date',
+    );
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { PayeeTotalInterval } from '@/server/services/payees';
-import { payeeIntervalBars, payeeIntervalHref } from './interval-bars';
+import { isIntervalLabelled, payeeIntervalBars, payeeIntervalHref } from './interval-bars';
 
 function interval(key: string, valueMinor: number, extra: Partial<PayeeTotalInterval> = {}) {
   const [year, m] = key.split('-');
@@ -83,5 +83,21 @@ describe('payeeIntervalBars', () => {
   test('links each bar to its interval’s Transactions', () => {
     const { bars } = payeeIntervalBars('p1', [interval('2026-01', -100)]);
     expect(bars[0]!.href).toBe('/transactions?from=2026-01-01&to=2026-01-28&payeeId=p1');
+  });
+});
+
+describe('isIntervalLabelled', () => {
+  test('labels every other month of a 13-month Period, counting back from the latest', () => {
+    const labelled = Array.from({ length: 13 }, (_, i) => isIntervalLabelled(i, 13));
+    expect(labelled.filter(Boolean)).toHaveLength(7);
+    expect(labelled[12]).toBe(true);
+    expect(labelled[11]).toBe(false);
+    expect(labelled[0]).toBe(true);
+  });
+
+  test('labels every Interval when few enough fit: the quarters of two years', () => {
+    expect(Array.from({ length: 8 }, (_, i) => isIntervalLabelled(i, 8))).toEqual(
+      Array(8).fill(true),
+    );
   });
 });

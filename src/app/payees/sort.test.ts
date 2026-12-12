@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Payee } from '@/server/services/payees';
-import { orderBySpend, parsePayeeSort, payeesHref } from './sort';
+import { orderBySpend, parsePayeeSort, payeesHref, payeesLocationOf } from './sort';
 
 function payee(name: string): Payee {
   return { id: `p-${name}`, name, website: null, transactionCount: 0 };
@@ -29,6 +29,21 @@ describe('orderBySpend', () => {
       'Employer',
       'Idle',
       'Zalando',
+    ]);
+  });
+
+  test('puts the Payees with nothing in the Period last, after those that netted zero or more', () => {
+    const payees = [payee('Aldi'), payee('Bolt'), payee('Coop'), payee('Denner')];
+    const totals = new Map<string, { totalMinor: number | null }>([
+      ['p-Aldi', { totalMinor: null }],
+      ['p-Bolt', { totalMinor: 0 }],
+      ['p-Coop', { totalMinor: 1500 }],
+    ]);
+    expect(orderBySpend(payees, totals).map((p) => p.name)).toEqual([
+      'Bolt',
+      'Coop',
+      'Aldi',
+      'Denner',
     ]);
   });
 
@@ -73,5 +88,60 @@ describe('payeesHref', () => {
 
   test('leaves the default A-Z order and an empty filter out of the URL', () => {
     expect(payeesHref({ payeeId: 'p1', query: '', sort: 'name' })).toBe('/payees?payee=p1');
+  });
+
+  test('keeps the Period with the Payee, the filter and the order', () => {
+    expect(
+      payeesHref({ payeeId: 'p1', query: 'coop', sort: 'spend', period: 'year-to-date' }),
+    ).toBe('/payees?payee=p1&q=coop&sort=spend&period=year-to-date');
+  });
+
+  test('leaves the default Period, Last 12 months, out of the URL', () => {
+    expect(payeesHref({ payeeId: 'p1', period: 'rolling-12-months' })).toBe('/payees?payee=p1');
+  });
+});
+
+describe('payeesLocationOf', () => {
+  /** The search parameters of a Payees page href, as the page receives them. */
+  function paramsOf(href: string): Record<string, string> {
+    return Object.fromEntries(new URL(href, 'http://localhost').searchParams);
+  }
+
+  test('reads the Payee, the filter, the order and the Period from the URL', () => {
+    expect(payeesLocationOf({ payee: 'p1', q: 'coop', sort: 'spend', period: 'all-time' })).toEqual(
+      { payeeId: 'p1', query: 'coop', sort: 'spend', period: 'all-time' },
+    );
+  });
+
+  test('reads a bare page as A-Z, unfiltered, over Last 12 months', () => {
+    expect(payeesLocationOf({})).toEqual({
+      payeeId: undefined,
+      query: '',
+      sort: 'name',
+      period: 'rolling-12-months',
+    });
+  });
+
+  test('falls back to Last 12 months on an unknown or repeated Period', () => {
+    expect(payeesLocationOf({ period: 'fortnight' }).period).toBe('rolling-12-months');
+    expect(payeesLocationOf({ period: ['all-time', 'year-to-date'] }).period).toBe(
+      'rolling-12-months',
+    );
+  });
+
+  test('round-trips every part of the location through its href', () => {
+    const location = {
+      payeeId: 'p1',
+      query: 'café & co',
+      sort: 'spend',
+      period: 'quarter-to-date',
+    } as const;
+    expect(payeesLocationOf(paramsOf(payeesHref(location)))).toEqual(location);
+  });
+
+  test('round-trips the defaults through the bare page', () => {
+    const location = payeesLocationOf({});
+    expect(payeesHref(location)).toBe('/payees');
+    expect(payeesLocationOf(paramsOf(payeesHref(location)))).toEqual(location);
   });
 });

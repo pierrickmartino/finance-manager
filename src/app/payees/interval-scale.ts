@@ -1,4 +1,5 @@
 import { intervalLabel } from '@/lib/reporting/interval-label';
+import { periodWords } from '@/lib/reporting/period-words';
 
 /**
  * What a Payee's Interval charts share (the detail pane's bars, the list's sparkline): one scale
@@ -29,4 +30,10 @@ export function intervalName(interval: {
   isToDate: boolean;
 }): string {
   return intervalLabel({ ...interval, isRunning: interval.isToDate });
+}
+
+/** What a Payee's Intervals are, read from their keys: "month", "quarter" or "year". */
+export function intervalNoun(intervals: readonly { key: string; label: string }[]): string {
+  const rows = intervals.map(({ key, label }) => ({ key, label, isPartial: false }));
+  return periodWords({ rows }).noun;
 }

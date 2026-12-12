@@ -7,10 +7,11 @@ import { useTapToShow } from '@/app/analytics/card/use-plot-pointer';
 import { useFormatter } from '@/components/formatter-provider';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import type { PayeeTotalInterval } from '@/server/services/payees';
-import { payeeIntervalBars, type PayeeIntervalBar } from './interval-bars';
+import { isIntervalLabelled, payeeIntervalBars, type PayeeIntervalBar } from './interval-bars';
+import { intervalNoun } from './interval-scale';
 
 /**
- * A Payee's net by Interval over its Payee total.s Period (docs/design-system.md, "Charts"): one
+ * A Payee's net by Interval over its Payee total's Period (docs/design-system.md, "Charts"): one
  * bar per Interval in neutral ink over a `rule-strong` zero line, money out up and an Interval with a
  * positive net below; a partial Interval (the first, cut short, or the running one "to date") is
  * hatched, as a partial Interval. Hovering, focusing or tapping a bar shows
@@ -24,9 +25,6 @@ interface PayeeIntervalChartProps {
   intervals: PayeeTotalInterval[];
 }
 
-/** How many Interval labels fit under the plot: every other one of a 13-Interval window. */
-const LABEL_STEP = 2;
-
 /** An amount in the Base currency, as every Payee total. */
 function useMoney(): (minor: number) => string {
   const fmt = useFormatter();
@@ -39,7 +37,7 @@ export function PayeeIntervalChart({ payeeId, payeeName, intervals }: PayeeInter
   const { active, chartProps, itemProps, linkClick } = useTapToShow();
 
   return (
-    <figure aria-label={`${payeeName} by interval`} className="px-4 pt-2 pb-3">
+    <figure aria-label={`${payeeName} by ${intervalNoun(intervals)}`} className="px-4 pt-2 pb-3">
       <div className="relative h-32 pt-10" {...chartProps}>
         <div className="relative flex h-full gap-1">
           <span
@@ -92,16 +90,15 @@ function IntervalPlate({ bar, index, count }: IntervalPlateProps) {
   );
 }
 
-/** The Interval labels under the plot, every other one, counting back from the latest. */
+/** The Interval labels under the plot: every one, or every other one counting back from the latest. */
 function IntervalLabels({ intervals }: { intervals: readonly PayeeTotalInterval[] }) {
   // The latest Interval is drawn last: its labels always show, counting back from it.
-  const isLabelled = (i: number) => (intervals.length - 1 - i) % LABEL_STEP === 0;
   return (
     <div aria-hidden className="mt-2 flex gap-1 text-xs text-muted">
       {intervals.map((interval, i) => (
         <span
           key={interval.key}
-          className={`min-w-0 flex-1 truncate text-center ${isLabelled(i) ? '' : 'invisible'}`}
+          className={`min-w-0 flex-1 truncate text-center ${isIntervalLabelled(i, intervals.length) ? '' : 'invisible'}`}
         >
           {shortLabel(interval.label)}
         </span>

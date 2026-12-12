@@ -5,18 +5,40 @@ import { payeeSparkline, payeeSparklineText } from './payee-sparkline';
 describe('payeeSparklineText', () => {
   const fmt = createFormatter(DEFAULT_DISPLAY_SETTINGS);
 
-  test('says each interval’s amount in CHF, the partial intervals set apart', () => {
+  test('says each month’s amount in CHF, the partial months set apart', () => {
     const text = payeeSparklineText(
       [
-        { label: 'Dec 2025', valueMinor: -1899, isPartial: true, isToDate: false },
-        { label: 'Jan 2026', valueMinor: 0, isPartial: false, isToDate: false },
-        { label: 'Feb 2026', valueMinor: -2099, isPartial: true, isToDate: true },
+        { key: '2025-12', label: 'Dec 2025', valueMinor: -1899, isPartial: true, isToDate: false },
+        { key: '2026-01', label: 'Jan 2026', valueMinor: 0, isPartial: false, isToDate: false },
+        { key: '2026-02', label: 'Feb 2026', valueMinor: -2099, isPartial: true, isToDate: true },
       ],
       fmt,
     );
     expect(text).toBe(
-      'By interval: Dec 2025 (partial) CHF -18.99, Jan 2026 CHF 0.00, Feb 2026 to date CHF -20.99',
+      'By month: Dec 2025 (partial) CHF -18.99, Jan 2026 CHF 0.00, Feb 2026 to date CHF -20.99',
     );
+  });
+
+  test('says quarters by quarter, for a Period split into quarters', () => {
+    const text = payeeSparklineText(
+      [
+        { key: '2025-Q4', label: 'Q4 2025', valueMinor: -1000, isPartial: false, isToDate: false },
+        { key: '2026-Q1', label: 'Q1 2026', valueMinor: -500, isPartial: true, isToDate: true },
+      ],
+      fmt,
+    );
+    expect(text).toBe('By quarter: Q4 2025 CHF -10.00, Q1 2026 to date CHF -5.00');
+  });
+
+  test('says years by year, for a Period split into years', () => {
+    const text = payeeSparklineText(
+      [
+        { key: '2024', label: '2024', valueMinor: -1000, isPartial: true, isToDate: false },
+        { key: '2025', label: '2025', valueMinor: -500, isPartial: false, isToDate: false },
+      ],
+      fmt,
+    );
+    expect(text).toBe('By year: 2024 (partial) CHF -10.00, 2025 CHF -5.00');
   });
 });
 
