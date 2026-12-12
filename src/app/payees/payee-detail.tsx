@@ -24,8 +24,8 @@ import {
   updatePayeeWebsiteAction,
 } from './actions';
 import { LocationFields } from './form-location';
-import { payeeTransactionsHref } from './month-bars';
-import { PayeeMonthChart } from './payee-month-chart';
+import { payeeTransactionsHref } from './interval-bars';
+import { PayeeIntervalChart } from './payee-interval-chart';
 import type { PayeeListLocation } from './payee-list';
 import { payeeTotalText } from './view';
 
@@ -70,7 +70,7 @@ export function PayeeDetail({
       <TotalLine payeeId={id} payeeTotal={payeeTotal} fmt={fmt} />
       {payeeTotal && payeeTotal.totalMinor !== null && (
         <div data-pane-part="chart">
-          <PayeeMonthChart payeeId={id} payeeName={name} months={payeeTotal.intervals} />
+          <PayeeIntervalChart payeeId={id} payeeName={name} intervals={payeeTotal.intervals} />
         </div>
       )}
 

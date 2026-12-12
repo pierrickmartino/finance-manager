@@ -189,7 +189,7 @@ function PayeeLink({ payee, total, fmt, location }: PayeeLinkProps) {
           {payeeTotalText(active?.totalMinor ?? null, fmt)}
         </span>
         {active ? (
-          <PayeeSparklineMark months={active.intervals} isActive={isActive} />
+          <PayeeSparklineMark intervals={active.intervals} isActive={isActive} />
         ) : (
           <span className={`text-xs ${quiet}`}>No activity in 12 months</span>
         )}

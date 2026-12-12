@@ -1,4 +1,4 @@
-import { payeeSparkline, type PayeeSparklineMonth } from './payee-sparkline';
+import { payeeSparkline, type PayeeSparklineInterval } from './payee-sparkline';
 
 const STROKE = {
   fill: 'none',
@@ -10,8 +10,8 @@ const STROKE = {
 } as const;
 
 /**
- * The latest point's fill: solid in the line's colour for a complete month; hollow while the
- * month runs, taking the tile's fill (`ink` when selected, `surface`, `sunken` on hover).
+ * The latest point's fill: solid in the line's colour for a complete Interval; hollow while the
+ * Interval runs, taking the tile's fill (`ink` when selected, `surface`, `sunken` on hover).
  */
 function lastPointFill(isToDate: boolean, isActive: boolean): string {
   if (!isToDate) return 'bg-current';
@@ -19,20 +19,20 @@ function lastPointFill(isToDate: boolean, isActive: boolean): string {
 }
 
 interface PayeeSparklineMarkProps {
-  months: readonly PayeeSparklineMonth[];
+  intervals: readonly PayeeSparklineInterval[];
   /** The tile is selected (an `ink` fill): a hollow point takes the tile's fill. */
   isActive: boolean;
 }
 
 /**
- * A Payee's sparkline across the foot of its tile in the Payees list (ticket #355): its net per month,
- * money out upward, scaled to its own largest month, over a faint `rule` zero line. Neutral ink: it
- * takes the tile's text colour, never `negative`, so it reads on a selected tile too. The month
+ * A Payee's sparkline across the foot of its tile in the Payees list (ticket #355): its net per Interval,
+ * money out upward, scaled to its own largest Interval, over a faint `rule` zero line. Neutral ink: it
+ * takes the tile's text colour, never `negative`, so it reads on a selected tile too. The Interval
  * to date is a dashed last segment ending in a hollow point. Hidden from assistive technology:
- * the tile is described by its months as text (`payeeSparklineText`).
+ * the tile is described by its Intervals as text (`payeeSparklineText`).
  */
-export function PayeeSparklineMark({ months, isActive }: PayeeSparklineMarkProps) {
-  const shape = payeeSparkline(months);
+export function PayeeSparklineMark({ intervals, isActive }: PayeeSparklineMarkProps) {
+  const shape = payeeSparkline(intervals);
   if (!shape) return null;
   return (
     <span

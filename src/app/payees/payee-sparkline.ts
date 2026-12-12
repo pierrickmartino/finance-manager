@@ -1,35 +1,35 @@
 import type { Formatter } from '@/lib/format';
 import { pathThrough } from '@/lib/reporting/smooth-path';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
-import { moneyOutScale, monthName } from './month-scale';
+import { moneyOutScale, intervalName } from './interval-scale';
 
 /**
- * A Payee's sparkline (spec #352, ticket #355): its net per month over the Payee total's window,
+ * A Payee's sparkline (spec #352, ticket #355): its net per Interval over the Payee total.s Period,
  * in a 100 × 100 box (x across, y down from the top). Money out goes up, so a rising cost
- * climbs; the scale is the Payee's own, its largest month reaching the edge. Partial months are
- * set apart as on Analytics' Key figures (ADR-0016): the segment into the month to date dashed,
- * ending in a hollow point, and the segment out of a first month cut short dashed.
+ * climbs; the scale is the Payee's own, its largest Interval reaching the edge. Partial Intervals are
+ * set apart as on Analytics' Key figures (ADR-0016): the segment into the Interval to date dashed,
+ * ending in a hollow point, and the segment out of a first Interval cut short dashed.
  */
 
-export interface PayeeSparklineMonth {
-  /** The Payee's net in the month, in CHF minor units: below zero is money out. */
+export interface PayeeSparklineInterval {
+  /** The Payee's net in the Interval, in CHF minor units: below zero is money out. */
   valueMinor: number;
-  /** Cut short by the window, or still running. */
+  /** Cut short by the Period, or still running. */
   isPartial: boolean;
-  /** The current month, still running. */
+  /** The current Interval, still running. */
   isToDate: boolean;
 }
 
 export interface PayeeSparklineShape {
-  /** Where each month sits, oldest first. */
+  /** Where each Interval sits, oldest first. */
   spots: { x: number; y: number }[];
   /** Where zero sits, for the zero line. */
   zeroY: number;
-  /** The line through the complete months; empty when there are none. */
+  /** The line through the complete Intervals; empty when there are none. */
   solid: string;
-  /** The segments into partial months, first and last; null when none is partial. */
+  /** The segments into partial Intervals, first and last; null when none is partial. */
   partial: string | null;
-  /** The latest month, where its point sits: hollow while it runs. */
+  /** The latest Interval, where its point sits: hollow while it runs. */
   last: { x: number; y: number; isToDate: boolean };
 }
 
@@ -37,7 +37,7 @@ export interface PayeeSparklineShape {
 const PAD = 10;
 
 /**
- * Where each month's net sits: the largest month of money out at the top, the largest of money
+ * Where each Interval's net sits: the largest Interval of money out at the top, the largest of money
  * in at the foot, zero between them (at the foot for a Payee that only costs).
  */
 function spotsOf(values: readonly number[]): Pick<PayeeSparklineShape, 'spots' | 'zeroY'> {
@@ -48,15 +48,17 @@ function spotsOf(values: readonly number[]): Pick<PayeeSparklineShape, 'spots' |
   return { spots: values.map((value, i) => ({ x: x(i), y: y(value) })), zeroY: y(0) };
 }
 
-/** The sparkline's shape; null from fewer than two months, which draw no line. */
-export function payeeSparkline(months: readonly PayeeSparklineMonth[]): PayeeSparklineShape | null {
-  if (months.length < 2) return null;
-  const { spots, zeroY } = spotsOf(months.map((month) => month.valueMinor));
+/** The sparkline's shape; null from fewer than two Intervals, which draw no line. */
+export function payeeSparkline(
+  intervals: readonly PayeeSparklineInterval[],
+): PayeeSparklineShape | null {
+  if (intervals.length < 2) return null;
+  const { spots, zeroY } = spotsOf(intervals.map((interval) => interval.valueMinor));
   const lastIndex = spots.length - 1;
-  const isFirstPartial = months[0]!.isPartial;
-  const lastMonth = months[lastIndex]!;
+  const isFirstPartial = intervals[0]!.isPartial;
+  const lastMonth = intervals[lastIndex]!;
   const isLastPartial = lastMonth.isPartial;
-  // With two months only, the first segment and the last are the same one.
+  // With two Intervals only, the first segment and the last are the same one.
   const partials = [
     isFirstPartial ? pathThrough(spots, 0, 1) : null,
     isLastPartial && !(isFirstPartial && lastIndex === 1)
@@ -73,15 +75,16 @@ export function payeeSparkline(months: readonly PayeeSparklineMonth[]): PayeeSpa
 }
 
 /**
- * The sparkline's text equivalent, for assistive technology: each month's net in CHF, oldest
- * first, the partial months set apart as every chart label sets them ("to date", "(partial)").
+ * The sparkline's text equivalent, for assistive technology: each Interval's net in CHF, oldest
+ * first, the partial Intervals set apart as every chart label sets them ("to date", "(partial)").
  */
 export function payeeSparklineText(
-  months: readonly (PayeeSparklineMonth & { label: string })[],
+  intervals: readonly (PayeeSparklineInterval & { label: string })[],
   fmt: Formatter,
 ): string {
-  const amounts = months.map(
-    (month) => `${monthName(month)} ${fmt.amount(month.valueMinor, { currency: BASE_CURRENCY })}`,
+  const amounts = intervals.map(
+    (interval) =>
+      `${intervalName(interval)} ${fmt.amount(interval.valueMinor, { currency: BASE_CURRENCY })}`,
   );
-  return `By month: ${amounts.join(', ')}`;
+  return `By interval: ${amounts.join(', ')}`;
 }
