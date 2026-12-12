@@ -25,3 +25,27 @@ export async function seedEurRates(
     return restore;
   });
 }
+
+/**
+ * Takes every stored EUR rate away, so no EUR FX rate is stored at all (and FX rates read Stale),
+ * and returns how to put them back. Run the returned function with `withServices` once the test
+ * is done.
+ */
+export async function setAsideEurRates(): Promise<RestoreFxRates> {
+  return withServices(async (ctx) => {
+    const kept = (
+      await ctx.db.query<{ date: string; rate: string }>(
+        `DELETE FROM fx_rate WHERE currency = 'EUR' RETURNING date::text AS date, rate_to_chf::text AS rate`,
+      )
+    ).rows;
+    return async (later) => {
+      await later.db.query(
+        `INSERT INTO fx_rate (date, currency, rate_to_chf)
+         SELECT kept.date::date, 'EUR', kept.rate::numeric
+         FROM json_to_recordset($1::json) AS kept(date text, rate text)
+         ON CONFLICT DO NOTHING`,
+        [JSON.stringify(kept)],
+      );
+    };
+  });
+}

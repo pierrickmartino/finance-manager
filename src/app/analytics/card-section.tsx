@@ -77,6 +77,7 @@ export async function CardSection({
           counted: loaded.id === 'account-balances' ? 'Account' : 'Transaction',
         }}
       >
+        {declaration.notice?.(loaded)}
         <SectionEmpty>
           {declaration.empty(section ? sectionPeriodInSentence(periodName) : '')}
         </SectionEmpty>

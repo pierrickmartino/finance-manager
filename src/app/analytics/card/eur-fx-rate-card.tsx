@@ -1,11 +1,9 @@
 import Link from 'next/link';
-import type { EurFxRateCard as Card } from '@/lib/analytics/cards';
+import { StaleRatesNotice } from '@/components/stale-rates-notice';
+import { EUR_FX_RATE_SUBTITLE, type EurFxRateCard as Card } from '@/lib/analytics/cards';
 import type { CardDeclaration, CardProps } from './card-declaration';
 import { CardTile } from './card-tile';
 import { RateFigures, RateLine } from './rate-line';
-
-/** What the rate is quoted in, under its title. */
-export const EUR_FX_RATE_SUBTITLE = 'CHF per 1 EUR';
 
 /** Where FX rates are fetched and their status shown: the Accounts page. */
 function AccountsLink() {
@@ -13,6 +11,19 @@ function AccountsLink() {
     <Link href="/accounts" className="touch-target font-medium text-accent-ink hover:underline">
       Go to Accounts
     </Link>
+  );
+}
+
+/**
+ * Why the FX rates are Stale, when they are, in the Accounts page's words, linking there: above
+ * the figures, or above the empty line when there are none.
+ */
+function RateStaleNotice({ card, className = '' }: { card: Card; className?: string }) {
+  if (!card.staleReason) return null;
+  return (
+    <StaleRatesNotice reason={card.staleReason} className={`text-sm ${className}`}>
+      <AccountsLink />
+    </StaleRatesNotice>
   );
 }
 
@@ -30,23 +41,23 @@ export function EurFxRateCard({ card, className, titleAside }: CardProps<Card>) 
       titleAside={titleAside}
       header={<p className="mt-0.5 text-sm text-muted">{EUR_FX_RATE_SUBTITLE}</p>}
     >
-      {card.staleReason && (
-        <p className="text-sm text-warning">
-          FX rates are Stale: {card.staleReason}. <AccountsLink />
-        </p>
-      )}
+      <RateStaleNotice card={card} />
       <RateFigures card={card} />
       <RateLine card={card} />
     </CardTile>
   );
 }
 
-/** EurFxRate's declaration: its empty line, linking to the Accounts page, and how it is drawn. */
+/**
+ * EurFxRate's declaration: its empty line over its Period, linking to the Accounts page, under its
+ * Stale notice, and how it is drawn.
+ */
 export const EUR_FX_RATE_CARD: CardDeclaration<Card> = {
-  empty: () => (
+  empty: (when) => (
     <>
-      No FX rate stored for this Period. <AccountsLink />
+      No FX rate stored {when}. <AccountsLink />
     </>
   ),
+  notice: (card) => <RateStaleNotice card={card} className="mt-4" />,
   draw: (props) => <EurFxRateCard {...props} />,
 };

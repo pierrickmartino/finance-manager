@@ -12,6 +12,7 @@ import { createDb } from '../src/server/db/client';
 import { databaseUrl } from '../test/support/postgres';
 import { keepFxRates, type RestoreFxRates } from './support/attention';
 import { card, cardPlaceholder } from './support/card-layout';
+import { setAsideEurRates } from './support/eur-rates';
 import { expectDirections, seedDirections } from './support/recent-transactions';
 import { withServices } from './support/services';
 import {
@@ -988,7 +989,15 @@ test('the EUR FX rate stands last in Over the Period, half width from md up and 
   }
 });
 
-test('the EUR FX rate says why the FX rates are Stale, as the Accounts page does, linking there', async ({
+/** The Accounts page's notice on Stale FX rates, word for word. */
+async function accountsStaleNotice(page: Page): Promise<string> {
+  await page.goto('/accounts');
+  const notice = page.getByRole('status').filter({ hasText: 'FX rates are stale' });
+  await expect(notice).toBeVisible();
+  return (await notice.textContent())!.trim();
+}
+
+test("the EUR FX rate says why the FX rates are Stale, in the Accounts page's words, linking there", async ({
   page,
 }) => {
   const suffix = Date.now();
@@ -1004,17 +1013,43 @@ test('the EUR FX rate says why the FX rates are Stale, as the Accounts page does
     await withServices((ctx) =>
       ctx.db.query(`UPDATE fx_fetch_status SET last_success_at = now() - interval '3 days'`),
     );
+    const accountsNotice = await accountsStaleNotice(page);
+    expect(accountsNotice).toBe(
+      'FX rates are stale: FX rates were last fetched more than 48 hours ago. CHF values may be out of date.',
+    );
     await page.goto('/analytics');
     const rateCard = region(page, 'EUR FX rate');
-    await expect(rateCard.getByText(/^FX rates are Stale:/)).toHaveText(
-      'FX rates are Stale: FX rates were last fetched more than 48 hours ago. Go to Accounts',
-    );
+    await expect(rateCard.getByRole('status')).toHaveText(`${accountsNotice} Go to Accounts`);
     await expect(rateCard.getByRole('link')).toHaveText(['Go to Accounts']);
     await rateCard.getByRole('link', { name: 'Go to Accounts' }).click();
     await expect(page).toHaveURL(/\/accounts$/);
-    await expect(
-      page.getByText('FX rates were last fetched more than 48 hours ago', { exact: false }),
-    ).toBeVisible();
+  } finally {
+    await withServices(restore);
+  }
+});
+
+test('with no FX rate stored the EUR FX rate says so over its own Period, under why the FX rates are Stale', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  await seedOldPurchase(suffix);
+  const restore = await setAsideEurRates();
+  try {
+    const accountsNotice = await accountsStaleNotice(page);
+    await page.goto('/analytics');
+    const rateCard = region(page, 'EUR FX rate');
+    await expect(rateCard.getByRole('status')).toHaveText(`${accountsNotice} Go to Accounts`);
+    await expect(rateCard.getByText(/^No FX rate stored/)).toHaveText(
+      'No FX rate stored in this Period. Go to Accounts',
+    );
+
+    // Pinned, it names its own Period, as other Cards' empty lines do.
+    await page.goto('/analytics?eur-fx-rate=year-to-date');
+    await expect(rateCard.getByText(/^No FX rate stored/)).toHaveText(
+      'No FX rate stored in the year to date. Go to Accounts',
+    );
+    await expect(rateCard.getByRole('status')).toHaveText(`${accountsNotice} Go to Accounts`);
   } finally {
     await withServices(restore);
   }

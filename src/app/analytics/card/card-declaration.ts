@@ -21,5 +21,10 @@ export interface CardDeclaration<Card extends AnalyticsCard> {
    * carry a link to where the gap is fixed (the EUR FX rate Card's to the Accounts page).
    */
   empty: (when: string) => ReactNode;
+  /**
+   * What it says above its empty line too, so an empty Card still says it (the EUR FX rate Card's
+   * Stale notice): none unless said.
+   */
+  notice?: (card: Card) => ReactNode;
   draw: (props: CardProps<Card>) => ReactNode;
 }
