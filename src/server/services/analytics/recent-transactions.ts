@@ -7,7 +7,7 @@ import { listTransactions, type TransactionListItem } from '../transactions';
  */
 
 /** How many Transactions Recent transactions lists (the card's count). */
-export const RECENT_TRANSACTION_COUNT = 6;
+export const RECENT_TRANSACTION_COUNT = 10;
 
 /** A Transaction as Recent transactions lists it: with its Payee's website, null when none. */
 export type RecentTransaction = TransactionListItem & { payeeWebsite: string | null };
