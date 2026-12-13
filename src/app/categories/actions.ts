@@ -18,6 +18,8 @@ import {
   updateCategoryGroup,
   type CategoryGroupType,
 } from '@/server/services/categories';
+import type { PeriodPreset } from '@/lib/analytics/period';
+import { categoriesHref } from './location';
 import { shifted, shiftedAmongKind } from './order';
 
 type Result = ActionResult<unknown>;
@@ -52,8 +54,15 @@ export async function updateGroupAction(id: string, _previous: Result | null, fo
   );
 }
 
-export async function deleteGroupAction(id: string, _previous: Result | null) {
-  return run(async () => deleteCategoryGroup(await getServiceContext(), id));
+/** Deletes a group, then opens the page without it, over the same Period. */
+export async function deleteGroupAction(
+  id: string,
+  period: PeriodPreset,
+  _previous: Result | null,
+) {
+  const result = await run(async () => deleteCategoryGroup(await getServiceContext(), id));
+  if (!result.ok) return result;
+  redirect(categoriesHref({ period }));
 }
 
 export async function shiftGroupAction(id: string, delta: -1 | 1, _previous: Result | null) {

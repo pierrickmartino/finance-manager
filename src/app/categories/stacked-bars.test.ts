@@ -79,6 +79,22 @@ describe('stackedBars', () => {
   });
 });
 
+describe('stackedBars topMinor', () => {
+  test('is the tallest stack in the group’s direction, which the plot’s top stands for', () => {
+    const plot = stackedBars('expense', [
+      { id: 'rent', intervals: [interval('2025-01', -3000), interval('2025-02', -1000)] },
+      { id: 'food', intervals: [interval('2025-01', -1000), interval('2025-02', 500)] },
+    ]);
+    expect(plot.topMinor).toBe(4000);
+  });
+
+  test('is 0 when nothing runs the group’s way', () => {
+    expect(
+      stackedBars('income', [{ id: 'a', intervals: [interval('2025-01', -200)] }]).topMinor,
+    ).toBe(0);
+  });
+});
+
 describe('seriesColor', () => {
   test('gives the first eight Categories a palette hue each, the rest the muted "Other" tone', () => {
     const hues = Array.from({ length: 9 }, (_, i) => seriesColor(i));

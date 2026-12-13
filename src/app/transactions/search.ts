@@ -77,6 +77,7 @@ export function readTransactionSearch(
     status: values.status,
     payeeId: values.payeeId,
     categoryId: values.categoryId,
+    groupId: values.groupId,
     tagId: values.tagId,
     groupType: values.groupType,
     unclassified: values.unclassified === 'true' ? true : undefined,

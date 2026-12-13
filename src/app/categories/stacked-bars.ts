@@ -42,6 +42,8 @@ export interface StackedBar {
 export interface StackedBarsPlot {
   /** Where the zero line sits, in % of the plot from its top. */
   zeroTop: number;
+  /** The tallest stack in the group's direction, in minor units: what the plot's top stands for. */
+  topMinor: number;
   bars: StackedBar[];
 }
 
@@ -90,5 +92,5 @@ export function stackedBars(
     const totalMinor = series.reduce((sum, s) => sum + s.intervals[i]!.valueMinor, 0);
     return { interval, segments, totalMinor };
   });
-  return { zeroTop, bars };
+  return { zeroTop, topMinor: up, bars };
 }

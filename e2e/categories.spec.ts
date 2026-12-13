@@ -67,7 +67,7 @@ test('manages Category groups and Categories as master / detail', async ({ page 
   await leisureGroup.getByLabel(`Actions for ${flights}`).click();
   await leisureGroup
     .getByLabel(`Merge ${flights} into`)
-    .selectOption({ label: `${travel} › ${hotels} and B&B` });
+    .selectOption({ label: `${hotels} and B&B` });
   await leisureGroup.getByRole('button', { name: 'Merge' }).click();
   await expect(leisureGroup.getByText('No Categories yet.')).toBeVisible();
 
@@ -75,7 +75,12 @@ test('manages Category groups and Categories as master / detail', async ({ page 
   await leisureGroup.getByText('Edit group', { exact: true }).click();
   await leisureGroup.getByRole('button', { name: 'Delete group' }).click();
   await expect(groupList.getByRole('link', { name: leisure })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/categories$/);
   await expect(page.getByRole('region', { name: 'Group Income' })).toBeVisible();
+  // Its Edit group panel went with it: nothing of the deleted group is left open.
+  await expect(
+    page.getByRole('region', { name: 'Group Income' }).getByLabel('Group name'),
+  ).toBeHidden();
 
   // Delete the remaining Category
   await groupList.getByRole('link', { name: travel }).click();
@@ -136,7 +141,11 @@ test('reads a group over its Period: its total, its bars by Category and its lat
   const pane = page.getByRole('region', { name: `Group ${groupName}` });
   await expect(pane.getByText("CHF -1'620.00 · 2 Transactions · Last 12 months")).toBeVisible();
   const chart = pane.getByRole('figure', { name: `${groupName} by month` });
-  await expect(chart.getByRole('img')).toHaveCount(13);
+  // Every bar opens the group's Transactions in its Interval, and the bars take Tab once.
+  const bars = chart.getByRole('link');
+  await expect(bars).toHaveCount(13);
+  await expect(chart.locator('a[tabindex="0"]')).toHaveCount(1);
+  await expect(bars.first()).toHaveAttribute('href', new RegExp(`groupId=${groupId}`));
   await expect(
     pane.getByRole('list', { name: `Recent Transactions of ${groupName}` }).getByRole('listitem'),
   ).toHaveCount(2);
@@ -163,7 +172,67 @@ test('reads a group over its Period: its total, its bars by Category and its lat
   await expect(page).toHaveURL(/category=/);
   await expect(pane.getByText(/^CHF -1'019\.00 · 2 Transactions · /)).toBeVisible();
 
-  // The chip clears the Category
-  await pane.getByRole('link', { name: `Show all of ${groupName}` }).click();
+  // Escape, or the link beside the total, clears the Category
+  await expect(pane.getByRole('link', { name: `Show all of ${groupName}` })).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(page).not.toHaveURL(/category=/);
+});
+
+test('Edit group starts from the group it is on, not the one read before it', async ({ page }) => {
+  const suffix = Date.now().toString(36);
+  const salary = `Salary ${suffix}`;
+  const food = `Food ${suffix}`;
+  await withServices(async (ctx) => {
+    await createCategoryGroup(ctx, { name: salary, type: 'income' });
+    await createCategoryGroup(ctx, { name: food, type: 'expense' });
+  });
+
+  await page.goto('/categories');
+  const groupList = page.getByRole('navigation', { name: 'Category groups' });
+  await groupList.getByRole('link', { name: salary }).click();
+  const salaryPane = page.getByRole('region', { name: `Group ${salary}` });
+  await salaryPane.getByText('Edit group', { exact: true }).click();
+  await expect(salaryPane.getByLabel('Type')).toHaveValue('income');
+
+  await groupList.getByRole('link', { name: food }).click();
+  const foodPane = page.getByRole('region', { name: `Group ${food}` });
+  await foodPane.getByText('Edit group', { exact: true }).click();
+  await expect(foodPane.getByLabel('Group name')).toHaveValue(food);
+  await expect(foodPane.getByLabel('Type')).toHaveValue('expense');
+});
+
+test('a Category with Transactions offers merging, not deleting', async ({ page }) => {
+  const suffix = Date.now().toString(36);
+  const groupName = `Used ${suffix}`;
+  const used = `Used category ${suffix}`;
+  const groupId = await withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Used bank ${suffix}` });
+    const account = await createAccount(ctx, {
+      bankId: bank.id,
+      kind: 'current',
+      importFormat: null,
+      name: `Used account ${suffix}`,
+      currency: 'CHF',
+      openingBalanceMinor: 0,
+      openingDate: '2021-01-01',
+    });
+    const group = await createCategoryGroup(ctx, { name: groupName, type: 'expense' });
+    const category = await createCategory(ctx, { groupId: group.id, name: used });
+    const transaction = await createManualTransaction(ctx, {
+      accountId: account.id,
+      bookingDate: swissToday(),
+      amountMinor: -1000,
+      description: `USED ${suffix}`,
+    });
+    await editClassification(ctx, transaction.id, { categoryId: category.id });
+    return group.id;
+  });
+
+  await page.goto(`/categories?group=${groupId}`);
+  const pane = page.getByRole('region', { name: `Group ${groupName}` });
+  await pane.getByLabel(`Actions for ${used}`).click();
+  await expect(pane.getByRole('button', { name: 'Delete Category' })).toHaveCount(0);
+  await expect(
+    pane.getByText('1 Transaction uses it. Merge it into another Category to delete it.'),
+  ).toBeVisible();
 });

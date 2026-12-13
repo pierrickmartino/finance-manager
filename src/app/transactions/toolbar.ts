@@ -18,7 +18,7 @@ interface Named {
 export interface FilterLists {
   accounts: Named[];
   payees: Named[];
-  groups: { categories: Named[] }[];
+  groups: (Named & { categories: Named[] })[];
   tags: Named[];
 }
 
@@ -81,6 +81,7 @@ function chipSpecs(
     [values.accountId !== '' && nameIn(lists.accounts, values.accountId, 'Account'), ['accountId']],
     [values.payeeId !== '' && nameIn(lists.payees, values.payeeId, 'Payee'), ['payeeId']],
     [values.categoryId !== '' && nameIn(categories, values.categoryId, 'Category'), ['categoryId']],
+    [values.groupId !== '' && nameIn(lists.groups, values.groupId, 'Category group'), ['groupId']],
     [values.tagId !== '' && `#${nameIn(lists.tags, values.tagId, 'Tag')}`, ['tagId']],
     [
       values.groupType !== '' &&
@@ -126,8 +127,11 @@ export function filterChips(
   }));
 }
 
-/** Fields with a control of their own outside "More filters": the search box, the presets. */
-const OUTSIDE_MORE_FILTERS: readonly Field[] = ['text', 'from', 'to'];
+/**
+ * Fields with a control of their own outside "More filters": the search box, the presets, and the
+ * Category group, which only a link sets (the Categories page) and only its chip shows.
+ */
+const OUTSIDE_MORE_FILTERS: readonly Field[] = ['text', 'from', 'to', 'groupId'];
 
 /**
  * How many filters "More filters" holds that show nowhere else, for its button's count: the

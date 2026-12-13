@@ -2,7 +2,13 @@ import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
 import { INPUT_CLASS } from '@/components/named-list';
 import type { Formatter } from '@/lib/format';
-import type { Category, CategoryGroup, CategoryTotal } from '@/server/services/categories';
+import { transactionCountLabel } from '@/lib/text';
+import {
+  CATEGORY_GROUP_TYPE_LABELS,
+  type Category,
+  type CategoryGroup,
+  type CategoryTotal,
+} from '@/server/services/categories';
 import { PayeeSparklineMark } from '@/app/payees/payee-sparkline-mark';
 import {
   deleteCategoryAction,
@@ -13,7 +19,19 @@ import {
 } from './actions';
 import { Menu } from '@/components/menu';
 import { DANGER_BUTTON_CLASS, GHOST_BUTTON_CLASS } from '@/components/surface';
-import { categoryTotalText, sparklineIntervals, usagePercent } from './view';
+import { categoryTransactionsHref } from './category-links';
+import { CategoryNameLink } from './category-name-link';
+import { mergeConfirmations, moveConfirmations, periodDays } from './edits';
+import { categoryTotalText, groupsByType, sparklineIntervals, usagePercent } from './view';
+
+/** The row's columns after the name, shared with the list's header row so they line up. */
+export const ROW_COLUMN_CLASS = {
+  trend: 'hidden w-20 shrink-0 sm:block',
+  total: 'w-28 shrink-0 text-right',
+  count: 'hidden w-24 shrink-0 text-right sm:block',
+  /** The ⋯ toggle's width, so the header row leaves room for it. */
+  menu: 'w-9 shrink-0',
+} as const;
 
 interface CategoryRowProps {
   category: Category;
@@ -36,7 +54,8 @@ interface CategoryRowProps {
 
 /**
  * One Category: its colour, its name (narrowing the pane to it), its share of the group over the
- * Period, its trend and Category total, and its Transactions link, with every edit behind a ⋯ menu.
+ * Period, its trend, its Category total and its Transactions in the Period, with every edit
+ * behind a ⋯ menu. Below `sm` the count goes under the name, so the name keeps its width.
  */
 export function CategoryRow({
   category,
@@ -51,7 +70,7 @@ export function CategoryRow({
   isLast,
   fmt,
 }: CategoryRowProps) {
-  const { id, name, groupId, groupType, transactionCount } = category;
+  const { id, name, groupId, groupType } = category;
   const totalMinor = total?.totalMinor ?? null;
   return (
     <li
@@ -64,15 +83,14 @@ export function CategoryRow({
         style={{ backgroundColor: color }}
       />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <Link
-          id={`category-${id}`}
+        <CategoryNameLink
+          id={id}
+          name={name}
           href={focusHref}
-          scroll={false}
-          aria-current={isFocus ? 'true' : undefined}
-          className="truncate text-sm font-medium hover:underline"
-        >
-          {name}
-        </Link>
+          isFocus={isFocus}
+          moveUp={isFirst ? undefined : shiftCategoryAction.bind(null, groupId, id, -1)}
+          moveDown={isLast ? undefined : shiftCategoryAction.bind(null, groupId, id, 1)}
+        />
         <span aria-hidden className="block h-1 rounded-full bg-sunken">
           <span
             className="block h-1 rounded-full"
@@ -82,8 +100,11 @@ export function CategoryRow({
             }}
           />
         </span>
+        <span className="text-xs sm:hidden">
+          <PeriodCount category={category} total={total} isWordy />
+        </span>
       </span>
-      <span className="hidden w-20 sm:block">
+      <span className={ROW_COLUMN_CLASS.trend}>
         {total && totalMinor !== null && (
           <PayeeSparklineMark
             intervals={sparklineIntervals(groupType, total.intervals)}
@@ -91,101 +112,180 @@ export function CategoryRow({
           />
         )}
       </span>
-      <span className="w-28 text-right text-sm tabular-nums">
+      <span className={`${ROW_COLUMN_CLASS.total} text-sm tabular-nums`}>
         {categoryTotalText(totalMinor, fmt)}
       </span>
-      <Link
-        href={`/transactions?categoryId=${id}`}
-        aria-label={`${transactionCount} Transaction${transactionCount === 1 ? '' : 's'} in ${name}`}
-        className="w-12 text-right text-sm text-muted tabular-nums hover:underline"
+      <span className={`${ROW_COLUMN_CLASS.count} text-sm`}>
+        <PeriodCount category={category} total={total} />
+      </span>
+      <CategoryMenu
+        category={category}
+        groups={groups}
+        categories={categories}
+        isFirst={isFirst}
+        isLast={isLast}
+      />
+    </li>
+  );
+}
+
+interface PeriodCountProps {
+  category: Category;
+  total: CategoryTotal | undefined;
+  /** "10 Transactions" where no column header names the figure (below `sm`); else "10". */
+  isWordy?: boolean;
+}
+
+/**
+ * Its Transactions in the Period, as the total line counts them, opening them over the Period's
+ * days; a muted 0 when it has none there.
+ */
+function PeriodCount({ category, total, isWordy = false }: PeriodCountProps) {
+  const count = total?.transactionCount ?? 0;
+  const days = total && periodDays(total.intervals);
+  const text = isWordy ? transactionCountLabel(count) : String(count);
+  if (count === 0 || !days) return <span className="text-muted tabular-nums">{text}</span>;
+  return (
+    <Link
+      href={categoryTransactionsHref(category.id, days)}
+      aria-label={`${transactionCountLabel(count)} in ${category.name} in the Period`}
+      className="text-muted tabular-nums hover:text-ink hover:underline"
+    >
+      {text}
+    </Link>
+  );
+}
+
+interface CategoryMenuProps {
+  category: Category;
+  groups: CategoryGroup[];
+  categories: Category[];
+  isFirst: boolean;
+  isLast: boolean;
+}
+
+/** The ⋯ menu: rename, reorder, move to another group, merge, and delete when unused. */
+function CategoryMenu({ category, groups, categories, isFirst, isLast }: CategoryMenuProps) {
+  const { id, name, groupId, transactionCount } = category;
+  const others = groups.filter((group) => group.id !== groupId);
+  const sections = groupsByType(groups);
+  return (
+    <Menu
+      trigger="⋯"
+      label={`Actions for ${name}`}
+      triggerClassName={`${GHOST_BUTTON_CLASS} sm:opacity-60 sm:group-hover:opacity-100`}
+    >
+      <ActionForm
+        action={renameCategoryAction.bind(null, id)}
+        label={`Rename ${name}`}
+        isClosingMenuOnSuccess
+        successMessage="Category renamed."
       >
-        {transactionCount}
-      </Link>
-      <Menu
-        trigger="⋯"
-        label={`Actions for ${name}`}
-        triggerClassName={`${GHOST_BUTTON_CLASS} sm:opacity-60 sm:group-hover:opacity-100`}
-      >
-        <ActionForm action={renameCategoryAction.bind(null, id)} label={`Rename ${name}`}>
-          <input
-            name="name"
-            aria-label={`Name of ${name}`}
-            defaultValue={name}
-            required
-            maxLength={100}
-            className={`${INPUT_CLASS} min-w-0 flex-1`}
-          />
-          <button type="submit" className={GHOST_BUTTON_CLASS}>
-            Rename
+        <input
+          name="name"
+          aria-label={`Name of ${name}`}
+          defaultValue={name}
+          required
+          maxLength={100}
+          className={`${INPUT_CLASS} min-w-0 flex-1`}
+        />
+        <button type="submit" className={GHOST_BUTTON_CLASS}>
+          Rename
+        </button>
+      </ActionForm>
+      <div className="flex gap-1">
+        <ActionForm
+          action={shiftCategoryAction.bind(null, groupId, id, -1)}
+          label={`Move ${name} up`}
+          successMessage="Moved up."
+        >
+          <button type="submit" disabled={isFirst} className={GHOST_BUTTON_CLASS}>
+            ↑ Move up
           </button>
         </ActionForm>
-        <div className="flex gap-1">
-          <ActionForm
-            action={shiftCategoryAction.bind(null, groupId, id, -1)}
-            label={`Move ${name} up`}
+        <ActionForm
+          action={shiftCategoryAction.bind(null, groupId, id, 1)}
+          label={`Move ${name} down`}
+          successMessage="Moved down."
+        >
+          <button type="submit" disabled={isLast} className={GHOST_BUTTON_CLASS}>
+            ↓ Move down
+          </button>
+        </ActionForm>
+      </div>
+      <p className="-mt-2 text-xs text-muted">Or Alt+↑ and Alt+↓ on its name.</p>
+      {others.length > 0 && (
+        <ActionForm
+          action={moveCategoryAction.bind(null, id)}
+          label={`Move ${name}`}
+          confirmByValue={{ field: 'groupId', messages: moveConfirmations(category, groups) }}
+        >
+          <select
+            name="groupId"
+            aria-label={`Move ${name} to`}
+            required
+            className={`${INPUT_CLASS} min-w-0 flex-1`}
           >
-            <button type="submit" disabled={isFirst} className={GHOST_BUTTON_CLASS}>
-              ↑ Move up
-            </button>
-          </ActionForm>
-          <ActionForm
-            action={shiftCategoryAction.bind(null, groupId, id, 1)}
-            label={`Move ${name} down`}
+            <option value="">Move to group…</option>
+            {sections.map((section) => (
+              <optgroup key={section.type} label={CATEGORY_GROUP_TYPE_LABELS[section.type]}>
+                {section.groups
+                  .filter((group) => group.id !== groupId)
+                  .map((group) => (
+                    <option key={group.id} value={group.id}>
+                      {group.name}
+                    </option>
+                  ))}
+              </optgroup>
+            ))}
+          </select>
+          <button type="submit" className={GHOST_BUTTON_CLASS}>
+            Move
+          </button>
+        </ActionForm>
+      )}
+      {categories.length > 1 && (
+        <ActionForm
+          action={mergeCategoryAction.bind(null, id)}
+          label={`Merge ${name}`}
+          confirmMessage={`Move every Transaction of "${name}" to the chosen Category and delete "${name}"?`}
+          confirmByValue={{
+            field: 'targetId',
+            messages: mergeConfirmations(category, categories),
+          }}
+        >
+          <select
+            name="targetId"
+            aria-label={`Merge ${name} into`}
+            required
+            className={`${INPUT_CLASS} min-w-0 flex-1`}
           >
-            <button type="submit" disabled={isLast} className={GHOST_BUTTON_CLASS}>
-              ↓ Move down
-            </button>
-          </ActionForm>
-        </div>
-        {groups.length > 1 && (
-          <ActionForm action={moveCategoryAction.bind(null, id)} label={`Move ${name}`}>
-            <select
-              name="groupId"
-              aria-label={`Move ${name} to`}
-              required
-              className={`${INPUT_CLASS} min-w-0 flex-1`}
-            >
-              <option value="">Move to group…</option>
-              {groups
-                .filter((group) => group.id !== groupId)
-                .map((group) => (
-                  <option key={group.id} value={group.id}>
-                    {group.name}
-                  </option>
-                ))}
-            </select>
-            <button type="submit" className={GHOST_BUTTON_CLASS}>
-              Move
-            </button>
-          </ActionForm>
-        )}
-        {categories.length > 1 && (
-          <ActionForm
-            action={mergeCategoryAction.bind(null, id)}
-            label={`Merge ${name}`}
-            confirmMessage={`Move every Transaction of "${name}" to the chosen Category and delete "${name}"?`}
-          >
-            <select
-              name="targetId"
-              aria-label={`Merge ${name} into`}
-              required
-              className={`${INPUT_CLASS} min-w-0 flex-1`}
-            >
-              <option value="">Merge into…</option>
-              {categories
-                .filter((other) => other.id !== id)
-                .map((other) => (
-                  <option key={other.id} value={other.id}>
-                    {other.groupName} › {other.name}
-                  </option>
-                ))}
-            </select>
-            <button type="submit" className={GHOST_BUTTON_CLASS}>
-              Merge
-            </button>
-          </ActionForm>
-        )}
-        <div className="border-t border-rule pt-3">
+            <option value="">Merge into…</option>
+            {sections.flatMap((section) =>
+              section.groups.map((group) => {
+                const targets = group.categories.filter((other) => other.id !== id);
+                return targets.length === 0 ? null : (
+                  <optgroup
+                    key={group.id}
+                    label={`${group.name} · ${CATEGORY_GROUP_TYPE_LABELS[group.type]}`}
+                  >
+                    {targets.map((other) => (
+                      <option key={other.id} value={other.id}>
+                        {other.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                );
+              }),
+            )}
+          </select>
+          <button type="submit" className={GHOST_BUTTON_CLASS}>
+            Merge
+          </button>
+        </ActionForm>
+      )}
+      <div className="border-t border-rule pt-3">
+        {transactionCount === 0 ? (
           <ActionForm
             action={deleteCategoryAction.bind(null, id)}
             label={`Delete ${name}`}
@@ -195,8 +295,13 @@ export function CategoryRow({
               Delete Category
             </button>
           </ActionForm>
-        </div>
-      </Menu>
-    </li>
+        ) : (
+          <p className="text-xs text-muted">
+            {transactionCountLabel(transactionCount)} {transactionCount === 1 ? 'uses' : 'use'} it.
+            Merge it into another Category to delete it.
+          </p>
+        )}
+      </div>
+    </Menu>
   );
 }
