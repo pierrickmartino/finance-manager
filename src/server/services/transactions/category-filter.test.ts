@@ -124,6 +124,57 @@ describe('filter Transactions by Category with Split lines', () => {
   });
 });
 
+describe('filter Transactions by Category group with Split lines', () => {
+  it("lists a group's Transactions, a split one by its lines in the group", async () => {
+    const groceries = await category('Groceries', 'Food');
+    const group = groceries.groupId;
+    const restaurants = await createCategory(t.ctx, { groupId: group, name: 'Restaurants' });
+    const household = await category('Household', 'Home');
+    const [plain, split, other] = await seed([
+      { bookingDate: '2025-10-01', amountMinor: -4590, rawDescription: 'COOP' },
+      { bookingDate: '2025-10-02', amountMinor: -10000, rawDescription: 'MIGROS' },
+      { bookingDate: '2025-10-03', amountMinor: -2500, rawDescription: 'IKEA' },
+    ]);
+    await editClassification(t.ctx, plain!, { categoryId: restaurants.id });
+    await editClassification(t.ctx, other!, { categoryId: household.id });
+    await splitTransaction(t.ctx, split!, [
+      { amountMinor: -6000, categoryId: groceries.id },
+      { amountMinor: -1000, categoryId: household.id },
+      { amountMinor: -3000, categoryId: restaurants.id },
+    ]);
+
+    const page = await listTransactions(t.ctx, { groupId: group });
+
+    expect(page.total).toBe(2);
+    expect(page.transactions.map((tx) => [tx.rawDescription, tx.matchingSplitAmountMinor])).toEqual(
+      [
+        ['MIGROS', -9000],
+        ['COOP', null],
+      ],
+    );
+    expect(page.totals).toEqual([{ currency: 'CHF', amountMinor: -13590 }]);
+  });
+
+  it('matches the Category and its group on the same Split line', async () => {
+    const groceries = await category('Groceries', 'Food');
+    const household = await category('Household', 'Home');
+    const [split] = await seed([
+      { bookingDate: '2025-10-02', amountMinor: -10000, rawDescription: 'MIGROS' },
+    ]);
+    await splitTransaction(t.ctx, split!, [
+      { amountMinor: -6000, categoryId: groceries.id },
+      { amountMinor: -4000, categoryId: household.id },
+    ]);
+
+    const crossed = await listTransactions(t.ctx, {
+      categoryId: groceries.id,
+      groupId: household.groupId,
+    });
+
+    expect(crossed.total).toBe(0);
+  });
+});
+
 /** The export's data rows as cells (header dropped; no cell in these tests holds a semicolon or quote). */
 async function exportRows(filter: Parameters<typeof exportTransactionsCsv>[1] = {}) {
   let csv = '';

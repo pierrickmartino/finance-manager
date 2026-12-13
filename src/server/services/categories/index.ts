@@ -27,6 +27,7 @@ export {
 } from './model';
 export { mergeCategory, type CategoryMergeResult } from './merge';
 export { seedStarterCategories } from './seed';
+export { listCategoryTotals, type CategoryTotal, type CategoryTotalInterval } from './totals';
 
 const name = (what: string) =>
   z
