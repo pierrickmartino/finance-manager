@@ -59,12 +59,13 @@ type TransactionRow = Omit<TransactionListItem, ClassificationKey>;
  */
 function matchingSplitAmount(
   splitLines: Classification['splitLines'],
-  { categoryId, groupType }: CategoryFilter,
+  { categoryId, groupId, groupType }: CategoryFilter,
 ): number | null {
-  if (categoryId === undefined && groupType === undefined) return null;
+  if (categoryId === undefined && groupId === undefined && groupType === undefined) return null;
   const matching = splitLines.filter(
     (line) =>
       (categoryId === undefined || line.category?.id === categoryId) &&
+      (groupId === undefined || line.category?.groupId === groupId) &&
       (groupType === undefined || line.category?.groupType === groupType),
   );
   if (matching.length === 0) return null;

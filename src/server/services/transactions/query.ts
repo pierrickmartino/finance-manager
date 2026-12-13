@@ -91,6 +91,8 @@ const transactionFilterFields = {
   ),
   payeeId: optional(z.uuid({ error: 'Unknown Payee' })),
   categoryId: optional(z.uuid({ error: 'Unknown Category' })),
+  /** The Category's group (or a Split line's): the Categories page's Recent Transactions. */
+  groupId: optional(z.uuid({ error: 'Unknown Category group' })),
   tagId: optional(z.uuid({ error: 'Unknown Tag' })),
   /** The type of the Category's group (or a Split line's): income, expense or capital. */
   groupType: optional(
@@ -160,20 +162,26 @@ export interface SqlCondition {
   params: unknown[];
 }
 
-/** The filters on a Category: the Category itself and the type of its group. */
-export type CategoryFilter = Pick<ParsedQuery, 'categoryId' | 'groupType'>;
+/** The filters on a Category: the Category itself, its group and the group's type. */
+export type CategoryFilter = Pick<ParsedQuery, 'categoryId' | 'groupId' | 'groupType'>;
 
 /** Placeholders (`$n`) of the Category filters that are set. */
 interface CategoryPlaceholders {
   categoryId?: string;
+  groupId?: string;
   groupType?: string;
 }
 
 /** The Category filters as conditions on one Category column; empty when neither is set. */
 function categoryConditions(column: string, placeholders: CategoryPlaceholders): string[] {
-  const { categoryId, groupType } = placeholders;
+  const { categoryId, groupId, groupType } = placeholders;
   return [
     ...(categoryId ? [`${column} = ${categoryId}::uuid`] : []),
+    ...(groupId
+      ? [
+          `EXISTS (SELECT 1 FROM category fc WHERE fc.id = ${column} AND fc.group_id = ${groupId}::uuid)`,
+        ]
+      : []),
     ...(groupType
       ? [
           `EXISTS (SELECT 1 FROM category fc JOIN category_group fg ON fg.id = fc.group_id
@@ -190,12 +198,13 @@ function categoryPlaceholders(
 ): CategoryPlaceholders {
   return {
     categoryId: input.categoryId === undefined ? undefined : param(input.categoryId),
+    groupId: input.groupId === undefined ? undefined : param(input.groupId),
     groupType: input.groupType === undefined ? undefined : param(input.groupType),
   };
 }
 
 /** The filters the export applies to each Split line: the Category filters and the Payee. */
-export type SplitLineFilter = Pick<ParsedQuery, 'categoryId' | 'groupType' | 'payeeId'>;
+export type SplitLineFilter = Pick<ParsedQuery, 'categoryId' | 'groupId' | 'groupType' | 'payeeId'>;
 
 /**
  * The Category and Payee filters as conditions on a Split line (alias `sl`, its Transaction
@@ -232,8 +241,8 @@ export function matchingAmountSql(
   input: CategoryFilter,
   firstParam: number,
 ): { sql: string; params: unknown[] } {
-  const { categoryId, groupType } = input;
-  const { conditions, params } = splitLineFilter({ categoryId, groupType }, firstParam);
+  const { categoryId, groupId, groupType } = input;
+  const { conditions, params } = splitLineFilter({ categoryId, groupId, groupType }, firstParam);
   if (conditions.length === 0) return { sql: 't.amount_minor', params };
   const lines = `SELECT coalesce(sum(sl.amount_minor), 0) FROM split_line sl
                  WHERE sl.transaction_id = t.id AND ${conditions.join(' AND ')}`;

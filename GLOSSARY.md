@@ -120,6 +120,10 @@ _Avoid_: Exceptional, one-off, investment
 The second level of classification, belonging to exactly one Category group. Signed amounts net within it, so a refund reduces spending.
 _Avoid_: Subcategory, class
 
+**Category total**:
+A Category's net signed amount in the Base currency over the Categories page's Period (by default Last 12 months), with its trend per Interval of that Period. It counts every Transaction and Split line classified under the Category, and no Transfer side; a refund reduces it. A Category group's total is the sum of its Categories' totals. The Categories page draws them in the group's own direction: money out up for Expense and Capital, money in up for Income.
+_Avoid_: Category spend, budget, category balance
+
 **Split**:
 The division of one Transaction's amount into Split lines that sum exactly to it, so it can be classified under several Categories while staying one Transaction.
 _Avoid_: Breakdown, allocation, child transaction
@@ -212,7 +216,7 @@ A page of its own, beside Analytics, read over one Period chosen by preset: ever
 _Avoid_: Category breakdown, category report
 
 **Period**:
-The stretch of days Analytics, Categories per interval, the Payees page, a Ledger, or one of Analytics' Cards, is read over: from a start date, never before the first Transaction (for a Ledger, its Account's first Transaction or Balance snapshot), to today. It is split into months, quarters or years by its length, except on the Income vs. expense Card, which is always split into days, and in a Ledger, always into months; its first Interval starts at the start date and its last is shown "to date", both set apart from complete ones. The spending insight always speaks of the last complete month, whatever the Period.
+The stretch of days Analytics, Categories per interval, the Categories page, the Payees page, a Ledger, or one of Analytics' Cards, is read over: from a start date, never before the first Transaction (for a Ledger, its Account's first Transaction or Balance snapshot), to today. It is split into months, quarters or years by its length, except on the Income vs. expense Card, which is always split into days, and in a Ledger, always into months; its first Interval starts at the start date and its last is shown "to date", both set apart from complete ones. The spending insight always speaks of the last complete month, whatever the Period.
 _Avoid_: Span, date range, period window, period view, lookback
 
 **Interval**:
