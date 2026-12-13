@@ -10,6 +10,7 @@ import {
 } from '@/server/services/categories';
 import { swissToday } from '@/server/services/fx/dates';
 import { listTransactions } from '@/server/services/transactions';
+import { PeriodPendingProvider, PeriodPendingRegion } from '@/app/analytics/period-pending';
 import { CategoriesPeriodControl } from './categories-period-control';
 import { GroupDetail } from './group-detail';
 import { GroupList } from './group-list';
@@ -65,39 +66,49 @@ export default async function CategoriesPage({ searchParams }: CategoriesPagePro
       : [];
 
   return (
-    <section className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <div>
-          <h1 className={PAGE_TITLE_CLASS}>Categories</h1>
-          <p className="text-sm text-muted">
-            {groups.length} group{groups.length === 1 ? '' : 's'} · {categories.length}{' '}
-            {categories.length === 1 ? 'Category' : 'Categories'}
-          </p>
-        </div>
-        {/* Keyed by location, so More shows the Period read once a pick arrives. */}
-        <CategoriesPeriodControl key={categoriesHref(location)} location={location} today={today} />
-      </header>
-      <div className="grid items-start gap-6 md:grid-cols-[16rem_1fr] lg:grid-cols-[18rem_1fr]">
-        <GroupList groups={groups} totals={byGroup} location={location} fmt={fmt} />
-        {selected ? (
-          <GroupDetail
-            group={selected}
-            groups={groups}
-            categories={categories}
-            isFirstOfType={sameType[0]?.id === selected.id}
-            isLastOfType={sameType.at(-1)?.id === selected.id}
-            groupTotal={byGroup.get(selected.id)}
-            totals={totals}
-            focus={focus}
-            periodLabel={presetLabel(location.period, today)}
-            recent={recent}
+    <PeriodPendingProvider>
+      <section className="flex flex-col gap-6">
+        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div>
+            <h1 className={PAGE_TITLE_CLASS}>Categories</h1>
+            <p className="text-sm text-muted">
+              {groups.length} group{groups.length === 1 ? '' : 's'} · {categories.length}{' '}
+              {categories.length === 1 ? 'Category' : 'Categories'}
+            </p>
+          </div>
+          {/* Keyed by location, so More shows the Period read once a pick arrives. */}
+          <CategoriesPeriodControl
+            key={categoriesHref(location)}
             location={location}
-            fmt={fmt}
+            today={today}
           />
-        ) : (
-          <p className="text-sm text-muted">No Category groups yet.</p>
-        )}
-      </div>
-    </section>
+        </header>
+        <PeriodPendingRegion className="grid items-start gap-6 md:grid-cols-[16rem_1fr] lg:grid-cols-[18rem_1fr]">
+          <GroupList groups={groups} totals={byGroup} location={location} fmt={fmt} />
+          {selected ? (
+            // Keyed by group: its forms' fields (the Edit group menu's name and Type) start from
+            // this group's values, never the group read before it.
+            <GroupDetail
+              key={selected.id}
+              group={selected}
+              groups={groups}
+              categories={categories}
+              isFirstOfType={sameType[0]?.id === selected.id}
+              isLastOfType={sameType.at(-1)?.id === selected.id}
+              groupTotal={byGroup.get(selected.id)}
+              totals={totals}
+              focus={focus}
+              periodLabel={presetLabel(location.period, today)}
+              recent={recent}
+              location={location}
+              isNamed={asked.groupId === selected.id}
+              fmt={fmt}
+            />
+          ) : (
+            <p className="text-sm text-muted">No Category groups yet.</p>
+          )}
+        </PeriodPendingRegion>
+      </section>
+    </PeriodPendingProvider>
   );
 }

@@ -20,7 +20,7 @@ import {
   PRIMARY_BUTTON_CLASS,
 } from '@/components/surface';
 import { categoriesHref, type CategoriesPageLocation } from './location';
-import { TypeDot, TypeSelect } from './styles';
+import { TypeSelect } from './styles';
 import { categoryTotalText, groupsByType, sparklineIntervals } from './view';
 
 interface GroupListProps {
@@ -40,10 +40,7 @@ export function GroupList({ groups, totals, location, fmt }: GroupListProps) {
     <nav aria-label="Category groups" className={`${CARD_CLASS} flex flex-col gap-4 p-3`}>
       {groupsByType(groups).map(({ type, groups: ofType }) => (
         <div key={type} className="flex flex-col gap-1">
-          <h2 className={`flex items-center gap-2 px-2 ${GROUP_LABEL_CLASS}`}>
-            <TypeDot type={type} />
-            {CATEGORY_GROUP_TYPE_LABELS[type]}
-          </h2>
+          <h2 className={`px-2 ${GROUP_LABEL_CLASS}`}>{CATEGORY_GROUP_TYPE_LABELS[type]}</h2>
           <ul className="flex flex-col gap-0.5">
             {ofType.map((group) => (
               <li key={group.id}>

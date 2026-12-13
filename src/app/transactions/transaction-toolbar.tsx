@@ -183,6 +183,8 @@ function MoreFilters({ values, amountErrors, lists }: MoreFiltersProps) {
         options={lists.payees.map((payee) => [payee.id, payee.name])}
       />
       <CategorySelect value={values.categoryId} groups={lists.groups} />
+      {/* Set only by a link (the Categories page); kept through a search, cleared by its chip. */}
+      {values.groupId !== '' && <input type="hidden" name="groupId" value={values.groupId} />}
       <Select
         label="Group type"
         name="groupType"

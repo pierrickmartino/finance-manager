@@ -17,7 +17,10 @@ import {
   shiftGroupAction,
   updateGroupAction,
 } from './actions';
-import { CategoryRow } from './category-row';
+import { CategoryRow, ROW_COLUMN_CLASS } from './category-row';
+import { EscapeTo } from './escape-to';
+import { ScrollIntoViewOnPhone } from './scroll-into-view-on-phone';
+import { periodDays } from './edits';
 import { Menu } from '@/components/menu';
 import {
   CARD_CLASS,
@@ -28,7 +31,7 @@ import {
   SECTION_TITLE_CLASS,
 } from '@/components/surface';
 import { CategoryIntervalChart } from './category-interval-chart';
-import { categoryTransactionsHref } from './category-links';
+import { categoryTransactionsHref, groupTransactionsHref } from './category-links';
 import { categoriesHref, type CategoriesPageLocation } from './location';
 import { seriesColor } from './stacked-bars';
 import { TypeBadge, TypeSelect } from './styles';
@@ -52,6 +55,8 @@ interface GroupDetailProps {
   /** The latest Transactions of the group, or of the Category in focus, in the Period. */
   recent: TransactionListItem[];
   location: CategoriesPageLocation;
+  /** Whether the URL names the group, so a phone, where the pane sits under the list, shows it. */
+  isNamed: boolean;
   fmt: Formatter;
 }
 
@@ -72,6 +77,7 @@ export function GroupDetail({
   periodLabel,
   recent,
   location,
+  isNamed,
   fmt,
 }: GroupDetailProps) {
   const shown = focus ? totals.get(focus.id) : groupTotal;
@@ -93,22 +99,20 @@ export function GroupDetail({
       : [];
   });
   const groupHref = categoriesHref({ period: location.period, groupId: group.id });
+  /** The group's, or the Category in focus's, Transactions over some days. */
+  const transactionsHref = (days: { from: string; to: string } | undefined) =>
+    days &&
+    (focus ? categoryTransactionsHref(focus.id, days) : groupTransactionsHref(group.id, days));
   return (
-    <section aria-label={`Group ${group.name}`} className={`${CARD_CLASS} flex min-w-0 flex-col`}>
+    <section
+      aria-label={`Group ${group.name}`}
+      className={`${CARD_CLASS} flex min-w-0 scroll-mt-4 flex-col`}
+    >
+      <ScrollIntoViewOnPhone isActive={isNamed} />
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule p-4">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className={SECTION_TITLE_CLASS}>{group.name}</h2>
           <TypeBadge type={group.type} />
-          {focus && (
-            <Link
-              href={groupHref}
-              scroll={false}
-              aria-label={`Show all of ${group.name}`}
-              className="rounded-full bg-sunken px-2 py-0.5 text-xs hover:bg-rule"
-            >
-              {focus.name} ×
-            </Link>
-          )}
         </div>
         <div className="flex items-center gap-1">
           <ActionForm
@@ -142,6 +146,8 @@ export function GroupDetail({
               action={updateGroupAction.bind(null, group.id)}
               label={`Edit ${group.name}`}
               className="flex flex-col gap-2"
+              isClosingMenuOnSuccess
+              successMessage="Group saved."
             >
               <label className="flex flex-col gap-1 text-sm font-medium">
                 Group name
@@ -161,7 +167,7 @@ export function GroupDetail({
             {group.categories.length === 0 && (
               <div className="border-t border-rule pt-3">
                 <ActionForm
-                  action={deleteGroupAction.bind(null, group.id)}
+                  action={deleteGroupAction.bind(null, group.id, location.period)}
                   label={`Delete group ${group.name}`}
                   confirmMessage={`Delete the group "${group.name}"?`}
                 >
@@ -179,17 +185,36 @@ export function GroupDetail({
         totalMinor={shown?.totalMinor ?? null}
         transactionCount={shown?.transactionCount ?? 0}
         periodLabel={periodLabel}
+        href={transactionsHref(periodDays(shown?.intervals ?? []))}
         fmt={fmt}
       />
+      {focus && (
+        <p className="px-4 pt-1 text-xs text-muted">
+          Narrowed to <span className="font-medium text-ink">{focus.name}</span> ·{' '}
+          <Link
+            href={groupHref}
+            scroll={false}
+            aria-label={`Show all of ${group.name}`}
+            aria-keyshortcuts="Escape"
+            className="font-medium text-accent-ink hover:underline"
+          >
+            Show all of {group.name}
+          </Link>{' '}
+          (Esc)
+        </p>
+      )}
+      {focus && <EscapeTo href={groupHref} />}
       {groupTotal && groupTotal.totalMinor !== null && series.length > 0 && (
         <CategoryIntervalChart
-          groupName={focus ? focus.name : group.name}
+          groupId={group.id}
+          groupName={group.name}
           type={group.type}
           series={series}
           focusId={focus?.id}
         />
       )}
 
+      {group.categories.length > 0 && <CategoryHeaderRow />}
       <ul
         aria-label={`Categories of ${group.name}`}
         className="divide-y divide-rule border-t border-rule"
@@ -240,12 +265,21 @@ export function GroupDetail({
               ))}
             </ul>
           )}
-          {focus && focus.transactionCount > 0 && (
+          {focus ? (
+            focus.transactionCount > 0 && (
+              <Link
+                href={categoryTransactionsHref(focus.id)}
+                className="border-t border-rule px-4 py-3 text-sm font-medium text-ink-soft hover:bg-paper"
+              >
+                All {transactionCountLabel(focus.transactionCount)} →
+              </Link>
+            )
+          ) : (
             <Link
-              href={categoryTransactionsHref(focus.id)}
+              href={groupTransactionsHref(group.id)}
               className="border-t border-rule px-4 py-3 text-sm font-medium text-ink-soft hover:bg-paper"
             >
-              All {transactionCountLabel(focus.transactionCount)} →
+              All Transactions of {group.name} →
             </Link>
           )}
         </>
@@ -276,17 +310,48 @@ interface TotalLineProps {
   totalMinor: number | null;
   transactionCount: number;
   periodLabel: string;
+  /** Those Transactions, over the Period's days; absent with none. */
+  href: string | undefined;
   fmt: Formatter;
 }
 
-/** "CHF -1'234.50 · 12 Transactions · Last 12 months". */
-function TotalLine({ totalMinor, transactionCount, periodLabel, fmt }: TotalLineProps) {
+/**
+ * "CHF -1'234.50 · 12 Transactions · Last 12 months", the count a link to those Transactions over
+ * the Period, as on the Payees page.
+ */
+function TotalLine({ totalMinor, transactionCount, periodLabel, href, fmt }: TotalLineProps) {
+  const count = transactionCountLabel(transactionCount);
   return (
     <p className="px-4 pt-3 text-sm text-muted">
       <span className="font-medium text-ink tabular-nums">
         {categoryTotalText(totalMinor, fmt)}
       </span>
-      {` · ${transactionCountLabel(transactionCount)} · ${periodLabel}`}
+      {' · '}
+      {href && transactionCount > 0 ? (
+        <Link href={href} className="hover:text-ink hover:underline">
+          {count}
+        </Link>
+      ) : (
+        count
+      )}
+      {` · ${periodLabel}`}
     </p>
+  );
+}
+
+/** Names the Category row's columns, which carry no label of their own. */
+function CategoryHeaderRow() {
+  return (
+    <div
+      aria-hidden
+      className="mt-3 flex items-center gap-4 border-t border-rule px-4 pt-2 pb-1 text-xs text-muted"
+    >
+      <span className="size-2.5 shrink-0" />
+      <span className="flex-1">Category</span>
+      <span className={ROW_COLUMN_CLASS.trend}>Trend</span>
+      <span className={ROW_COLUMN_CLASS.total}>Total</span>
+      <span className={ROW_COLUMN_CLASS.count}>Transactions</span>
+      <span className={ROW_COLUMN_CLASS.menu} />
+    </div>
   );
 }

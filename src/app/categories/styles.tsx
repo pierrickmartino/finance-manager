@@ -1,4 +1,5 @@
 import { INPUT_CLASS } from '@/components/named-list';
+import { BADGE_CLASS } from '@/components/surface';
 import {
   CATEGORY_GROUP_TYPE_LABELS,
   CATEGORY_GROUP_TYPES,
@@ -20,32 +21,10 @@ export function TypeSelect({ value }: { value?: CategoryGroupType }) {
   );
 }
 
-const TYPE_TONE: Record<CategoryGroupType, { dot: string; badge: string }> = {
-  income: {
-    dot: 'bg-positive',
-    badge: 'bg-positive-tint text-positive ring-positive/20',
-  },
-  expense: {
-    dot: 'bg-negative',
-    badge: 'bg-negative-tint text-negative ring-negative/20',
-  },
-  capital: {
-    dot: 'bg-info',
-    badge: 'bg-info-tint text-info ring-info/20',
-  },
-};
-
-export function TypeDot({ type }: { type: CategoryGroupType }) {
-  return <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${TYPE_TONE[type].dot}`} />;
-}
-
+/**
+ * A group's type, as a plain fact: never a status colour, since an Expense is not an error and a
+ * list of expenses shouldn't shout (principle 2, "Colour means something").
+ */
 export function TypeBadge({ type }: { type: CategoryGroupType }) {
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${TYPE_TONE[type].badge}`}
-    >
-      <TypeDot type={type} />
-      {CATEGORY_GROUP_TYPE_LABELS[type]}
-    </span>
-  );
+  return <span className={BADGE_CLASS.neutral}>{CATEGORY_GROUP_TYPE_LABELS[type]}</span>;
 }

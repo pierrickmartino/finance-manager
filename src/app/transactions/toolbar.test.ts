@@ -11,7 +11,7 @@ import {
 const LISTS: FilterLists = {
   accounts: [{ id: 'acc-1', name: 'Private' }],
   payees: [{ id: 'pay-1', name: 'Migros' }],
-  groups: [{ categories: [{ id: 'cat-1', name: 'Groceries' }] }],
+  groups: [{ id: 'grp-1', name: 'Food', categories: [{ id: 'cat-1', name: 'Groceries' }] }],
   tags: [{ id: 'tag-1', name: 'holiday' }],
 };
 
@@ -53,6 +53,12 @@ describe('filterChips', () => {
     const labels = filterChips(values, LISTS, formatDate).map((chip) => chip.label);
 
     expect(labels).toEqual(['Private', 'Migros', 'Groceries', '#holiday']);
+  });
+
+  test('names the Category group a filter picks, its chip clearing it', () => {
+    const chips = filterChips(searchValues({ groupId: 'grp-1' }), LISTS, formatDate);
+
+    expect(chips).toEqual([{ label: 'Food', href: '/transactions' }]);
   });
 
   test('gives each chip the list without that filter, keeping the others', () => {
@@ -146,6 +152,10 @@ describe('moreFiltersCount', () => {
 
     expect(moreFiltersCount(values)).toBe(2);
     expect(moreFiltersCount(searchValues({ from: '2026-11-01' }))).toBe(0);
+  });
+
+  test('leaves out the Category group, which only its chip shows', () => {
+    expect(moreFiltersCount(searchValues({ groupId: 'grp-1' }))).toBe(0);
   });
 });
 

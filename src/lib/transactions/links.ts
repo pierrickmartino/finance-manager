@@ -14,6 +14,7 @@ export const SEARCH_FIELDS = [
   'status',
   'payeeId',
   'categoryId',
+  'groupId',
   'tagId',
   'groupType',
   'unclassified',
