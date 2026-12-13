@@ -17,11 +17,28 @@ import { GroupList } from './group-list';
 import { categoriesHref, categoriesLocationOf } from './location';
 import { selectCategory, selectGroup } from './view';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
+// PROTOTYPE — throwaway 3-column variants (`?variant=`); see ./_prototype/shared.tsx.
+import { Suspense } from 'react';
+import { cookies } from 'next/headers';
+import { PrototypeSwitcher } from '@/components/prototype-switcher';
+import {
+  PROTOTYPE_VARIANTS,
+  VARIANT_COOKIE,
+  VARIANT_NAMES,
+  variantOf,
+  type PrototypeVariant,
+} from './_prototype/shared';
+import { VariantA } from './_prototype/variant-a';
+import { VariantB } from './_prototype/variant-b';
+import { VariantC } from './_prototype/variant-c';
 
 export const metadata: Metadata = { title: 'Categories · Finance Manager' };
 
 /** How many of the selected group's (or Category's) Transactions the detail pane lists. */
 const RECENT_COUNT = 10;
+/** PROTOTYPE: how many the 3-column variants list in their middle column. */
+const PROTOTYPE_COUNT = 100;
+const IS_PROTOTYPING = process.env.NODE_ENV !== 'production';
 
 interface CategoriesPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -38,7 +55,11 @@ export default async function CategoriesPage({ searchParams }: CategoriesPagePro
   // First run happens at setup; this covers a database set up before Categories existed.
   await seedStarterCategories(ctx);
   const today = swissToday();
-  const asked = categoriesLocationOf(await searchParams);
+  const params = await searchParams;
+  const asked = categoriesLocationOf(params);
+  const variant: PrototypeVariant = IS_PROTOTYPING
+    ? (variantOf(params.variant) ?? variantOf((await cookies()).get(VARIANT_COOKIE)?.value) ?? 'A')
+    : 'current';
   const [groups, categoryTotals, groupTotals, fmt] = await Promise.all([
     listCategoryGroups(ctx),
     listCategoryTotals(ctx, today, asked.period),
@@ -53,17 +74,27 @@ export default async function CategoriesPage({ searchParams }: CategoriesPagePro
   const location = { period: asked.period, groupId: selected?.id, categoryId: focus?.id };
   const sameType = groups.filter((group) => group.type === selected?.type);
   const dates = selected && byGroup.get(selected.id)?.intervals;
-  const recent =
+  const page =
     selected && dates?.length
-      ? (
-          await listTransactions(ctx, {
-            ...(focus ? { categoryId: focus.id } : { groupId: selected.id }),
-            from: dates[0]!.from,
-            to: dates.at(-1)!.to,
-            pageSize: RECENT_COUNT,
-          })
-        ).transactions
-      : [];
+      ? await listTransactions(ctx, {
+          ...(focus ? { categoryId: focus.id } : { groupId: selected.id }),
+          from: dates[0]!.from,
+          to: dates.at(-1)!.to,
+          pageSize: variant === 'current' ? RECENT_COUNT : PROTOTYPE_COUNT,
+        })
+      : undefined;
+  const recent = page?.transactions ?? [];
+  const switcher = IS_PROTOTYPING && (
+    <Suspense>
+      <PrototypeSwitcher
+        variants={PROTOTYPE_VARIANTS}
+        current={variant}
+        names={VARIANT_NAMES}
+        cookieName={VARIANT_COOKIE}
+      />
+    </Suspense>
+  );
+  const Variant = { A: VariantA, B: VariantB, C: VariantC, current: undefined }[variant];
 
   return (
     <PeriodPendingProvider>
@@ -83,31 +114,50 @@ export default async function CategoriesPage({ searchParams }: CategoriesPagePro
             today={today}
           />
         </header>
-        <PeriodPendingRegion className="grid items-start gap-6 md:grid-cols-[16rem_1fr] lg:grid-cols-[18rem_1fr]">
-          <GroupList groups={groups} totals={byGroup} location={location} fmt={fmt} />
-          {selected ? (
-            // Keyed by group: its forms' fields (the Edit group menu's name and Type) start from
-            // this group's values, never the group read before it.
-            <GroupDetail
-              key={selected.id}
-              group={selected}
+        {Variant ? (
+          <PeriodPendingRegion>
+            <Variant
               groups={groups}
-              categories={categories}
-              isFirstOfType={sameType[0]?.id === selected.id}
-              isLastOfType={sameType.at(-1)?.id === selected.id}
-              groupTotal={byGroup.get(selected.id)}
-              totals={totals}
+              selected={selected}
               focus={focus}
-              periodLabel={presetLabel(location.period, today)}
-              recent={recent}
+              totals={totals}
+              groupTotals={byGroup}
+              transactions={recent}
+              transactionTotal={page?.total ?? 0}
               location={location}
-              isNamed={asked.groupId === selected.id}
+              periodLabel={presetLabel(location.period, today)}
+              variant={variant}
               fmt={fmt}
             />
-          ) : (
-            <p className="text-sm text-muted">No Category groups yet.</p>
-          )}
-        </PeriodPendingRegion>
+          </PeriodPendingRegion>
+        ) : (
+          <PeriodPendingRegion className="grid items-start gap-6 md:grid-cols-[16rem_1fr] lg:grid-cols-[18rem_1fr]">
+            <GroupList groups={groups} totals={byGroup} location={location} fmt={fmt} />
+            {selected ? (
+              // Keyed by group: its forms' fields (the Edit group menu's name and Type) start from
+              // this group's values, never the group read before it.
+              <GroupDetail
+                key={selected.id}
+                group={selected}
+                groups={groups}
+                categories={categories}
+                isFirstOfType={sameType[0]?.id === selected.id}
+                isLastOfType={sameType.at(-1)?.id === selected.id}
+                groupTotal={byGroup.get(selected.id)}
+                totals={totals}
+                focus={focus}
+                periodLabel={presetLabel(location.period, today)}
+                recent={recent}
+                location={location}
+                isNamed={asked.groupId === selected.id}
+                fmt={fmt}
+              />
+            ) : (
+              <p className="text-sm text-muted">No Category groups yet.</p>
+            )}
+          </PeriodPendingRegion>
+        )}
+        {switcher}
       </section>
     </PeriodPendingProvider>
   );
