@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test';
+import { addDays } from '../src/lib/dates';
+import { createAccount } from '../src/server/services/accounts';
+import { createBank } from '../src/server/services/banks';
+import { createCategory, createCategoryGroup } from '../src/server/services/categories';
+import { swissToday } from '../src/server/services/fx/dates';
+import { editClassification, splitTransaction } from '../src/server/services/transactions';
+import { createManualTransaction } from '../src/server/services/transactions/manual';
 import { addCategory, addCategoryGroup } from './support/categories';
+import { withServices } from './support/services';
 
 test('manages Category groups and Categories as master / detail', async ({ page }) => {
   // The E2E database is shared by the whole run: every name below is unique to this test.
@@ -74,4 +82,88 @@ test('manages Category groups and Categories as master / detail', async ({ page 
   await travelGroup.getByLabel(`Actions for ${hotels} and B&B`).click();
   await travelGroup.getByRole('button', { name: 'Delete Category' }).click();
   await expect(travelGroup.getByText('No Categories yet.')).toBeVisible();
+});
+
+test('reads a group over its Period: its total, its bars by Category and its latest Transactions', async ({
+  page,
+}) => {
+  const suffix = Date.now().toString(36);
+  const groupName = `Home ${suffix}`;
+  const rent = `Rent ${suffix}`;
+  const power = `Power ${suffix}`;
+  const today = swissToday();
+  const groupId = await withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Home bank ${suffix}` });
+    const account = await createAccount(ctx, {
+      bankId: bank.id,
+      kind: 'current',
+      importFormat: null,
+      name: `Home account ${suffix}`,
+      currency: 'CHF',
+      openingBalanceMinor: 0,
+      openingDate: '2021-01-01',
+    });
+    const group = await createCategoryGroup(ctx, { name: groupName, type: 'expense' });
+    const rentCategory = await createCategory(ctx, { groupId: group.id, name: rent });
+    const powerCategory = await createCategory(ctx, { groupId: group.id, name: power });
+    const book = (bookingDate: string, amountMinor: number, description: string) =>
+      createManualTransaction(ctx, {
+        accountId: account.id,
+        bookingDate,
+        amountMinor,
+        description,
+      });
+    const january = await book(today, -150000, `RENT ${suffix}`);
+    await editClassification(ctx, january.id, { categoryId: rentCategory.id });
+    // One Transaction split across both Categories of the group: counted once for the group.
+    const bill = await book(addDays(today, -40), -12000, `BILL ${suffix}`);
+    await splitTransaction(ctx, bill.id, [
+      { amountMinor: -10000, categoryId: rentCategory.id },
+      { amountMinor: -2000, categoryId: powerCategory.id },
+    ]);
+    // Long before the Period: left out of the totals.
+    const old = await book(addDays(today, -800), -99900, `OLD ${suffix}`);
+    await editClassification(ctx, old.id, { categoryId: powerCategory.id });
+    return group.id;
+  });
+
+  await page.goto(`/categories?group=${groupId}`);
+  const groupList = page.getByRole('navigation', { name: 'Category groups' });
+  const tile = groupList.getByRole('link', { name: new RegExp(groupName) });
+  await expect(tile).toContainText("CHF -1'620.00");
+  await expect(tile.locator('[data-sparkline]')).toBeVisible();
+
+  const pane = page.getByRole('region', { name: `Group ${groupName}` });
+  await expect(pane.getByText("CHF -1'620.00 · 2 Transactions · Last 12 months")).toBeVisible();
+  const chart = pane.getByRole('figure', { name: `${groupName} by month` });
+  await expect(chart.getByRole('img')).toHaveCount(13);
+  await expect(
+    pane.getByRole('list', { name: `Recent Transactions of ${groupName}` }).getByRole('listitem'),
+  ).toHaveCount(2);
+
+  // A Category narrows the total, the bars (now links to its Transactions) and the list
+  await pane.getByRole('link', { name: power, exact: true }).click();
+  await expect(page).toHaveURL(/category=/);
+  await expect(pane.getByText('CHF -20.00 · 1 Transaction · Last 12 months')).toBeVisible();
+  await expect(
+    pane.getByRole('figure', { name: `${power} by month` }).getByRole('link'),
+  ).toHaveCount(13);
+  await expect(
+    pane.getByRole('list', { name: `Recent Transactions of ${power}` }).getByRole('listitem'),
+  ).toHaveCount(1);
+  // Of all time, the one before the Period included
+  await expect(pane.getByRole('link', { name: 'All 2 Transactions →' })).toBeVisible();
+
+  // Another Period keeps the group and the Category
+  await page
+    .getByRole('form', { name: 'Categories Period' })
+    .getByRole('link', { name: /^All,/ })
+    .click();
+  await expect(page).toHaveURL(/period=all-time/);
+  await expect(page).toHaveURL(/category=/);
+  await expect(pane.getByText(/^CHF -1'019\.00 · 2 Transactions · /)).toBeVisible();
+
+  // The chip clears the Category
+  await pane.getByRole('link', { name: `Show all of ${groupName}` }).click();
+  await expect(page).not.toHaveURL(/category=/);
 });

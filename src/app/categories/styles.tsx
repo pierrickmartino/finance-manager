@@ -20,21 +20,18 @@ export function TypeSelect({ value }: { value?: CategoryGroupType }) {
   );
 }
 
-const TYPE_TONE: Record<CategoryGroupType, { dot: string; badge: string; bar: string }> = {
+const TYPE_TONE: Record<CategoryGroupType, { dot: string; badge: string }> = {
   income: {
     dot: 'bg-positive',
     badge: 'bg-positive-tint text-positive ring-positive/20',
-    bar: 'bg-positive/70',
   },
   expense: {
     dot: 'bg-negative',
     badge: 'bg-negative-tint text-negative ring-negative/20',
-    bar: 'bg-negative/70',
   },
   capital: {
     dot: 'bg-info',
     badge: 'bg-info-tint text-info ring-info/20',
-    bar: 'bg-info/70',
   },
 };
 
@@ -51,8 +48,4 @@ export function TypeBadge({ type }: { type: CategoryGroupType }) {
       {CATEGORY_GROUP_TYPE_LABELS[type]}
     </span>
   );
-}
-
-export function usageBarClass(type: CategoryGroupType): string {
-  return TYPE_TONE[type].bar;
 }

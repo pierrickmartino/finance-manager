@@ -16,7 +16,7 @@ import { logoUrl } from '@/lib/website';
 import { transactionCountLabel } from '@/lib/text';
 import type { Payee, PayeeTotal } from '@/server/services/payees';
 import type { TransactionListItem } from '@/server/services/transactions';
-import { categoryText } from '@/app/transactions/transaction-display';
+import { RecentRow } from '@/app/transactions/recent-row';
 import {
   deletePayeeAction,
   mergePayeeAction,
@@ -133,31 +133,6 @@ function TotalLine({ payeeId, payeeTotal, periodLabel, fmt }: TotalLineProps) {
       </Link>
       {` · ${periodLabel}`}
     </p>
-  );
-}
-
-function RecentRow({ transaction, fmt }: { transaction: TransactionListItem; fmt: Formatter }) {
-  const classification = categoryText(transaction);
-  return (
-    <li className="flex items-center gap-4 px-4 py-2.5 text-sm">
-      <span className="w-24 shrink-0 text-muted tabular-nums">
-        {fmt.date(transaction.bookingDate)}
-      </span>
-      <Link
-        href={`/transactions/${transaction.id}`}
-        className="min-w-0 flex-1 truncate hover:underline"
-      >
-        {transaction.rawDescription || '(no description)'}
-        <span className="block truncate text-xs text-muted">
-          {transaction.accountName} · {classification}
-        </span>
-      </Link>
-      <span
-        className={`shrink-0 tabular-nums ${transaction.amountMinor > 0 ? 'text-positive' : ''}`}
-      >
-        {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
-      </span>
-    </li>
   );
 }
 
