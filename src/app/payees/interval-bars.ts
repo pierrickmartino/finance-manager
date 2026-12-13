@@ -27,6 +27,8 @@ export interface PayeeIntervalBar {
 export interface PayeeIntervalBarsPlot {
   /** Where the zero line sits, in % of the plot from its top. */
   zeroTop: number;
+  /** The largest Interval of money out, in minor units: what the plot's top stands for. */
+  topMinor: number;
   bars: PayeeIntervalBar[];
 }
 
@@ -66,7 +68,7 @@ export function payeeIntervalBars(
       href: payeeTransactionsHref(payeeId, interval),
     };
   });
-  return { zeroTop, bars };
+  return { zeroTop, topMinor: out, bars };
 }
 
 /** The most Interval labels that fit under the plot side by side: the quarters of two years. */

@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type KeyboardEvent } from 'react';
 import { CHART_TOOLTIP_CLASS, tooltipSideClass } from '@/app/analytics/card/chart-tooltip';
 import { useTapToShow } from '@/app/analytics/card/use-plot-pointer';
 import { useFormatter } from '@/components/formatter-provider';
@@ -10,7 +9,8 @@ import type { CategoryGroupType, CategoryTotalInterval } from '@/server/services
 import { categoryTransactionsHref, groupTransactionsHref } from './category-links';
 import { isIntervalLabelled } from '@/app/payees/interval-bars';
 import { intervalName, intervalNoun } from '@/app/payees/interval-scale';
-import { axisLabels } from './axis-labels';
+import { axisLabels } from '@/lib/reporting/axis-labels';
+import { ROVING_BARS_HINT, ScaleLine, useRovingBars } from '@/components/interval-bars-parts';
 import { stackedBars, type StackedBar } from './stacked-bars';
 
 /**
@@ -46,15 +46,6 @@ const PARTIAL_STYLE = {
     'repeating-linear-gradient(135deg, var(--color-surface) 0 2px, transparent 2px 5px)',
 };
 
-/** Where an arrow key takes the bars' focus, from bar `index` of `count`; null for another key. */
-function nextBar(key: string, index: number, count: number): number | null {
-  if (key === 'ArrowLeft') return Math.max(0, index - 1);
-  if (key === 'ArrowRight') return Math.min(count - 1, index + 1);
-  if (key === 'Home') return 0;
-  if (key === 'End') return count - 1;
-  return null;
-}
-
 export function CategoryIntervalChart({
   groupId,
   groupName,
@@ -66,25 +57,17 @@ export function CategoryIntervalChart({
   const money = (minor: number) => fmt.amount(minor, { currency: BASE_CURRENCY });
   const { zeroTop, topMinor, bars } = stackedBars(type, series);
   const { active, chartProps, itemProps, linkClick } = useTapToShow();
-  const [current, setCurrent] = useState(0);
+  const { rowProps, barProps } = useRovingBars(bars.length);
   const focus = series.find((s) => s.id === focusId);
   const intervals = series[0]?.intervals ?? [];
   const labels = axisLabels(intervals, isIntervalLabelled);
   const name = focus ? focus.name : groupName;
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const to = nextBar(event.key, current, bars.length);
-    if (to === null) return;
-    event.preventDefault();
-    setCurrent(to);
-    event.currentTarget.querySelectorAll<HTMLAnchorElement>('a[data-bar]')[to]?.focus();
-  };
-
   return (
     <figure aria-label={`${name} by ${intervalNoun(intervals)}`} className="px-4 pt-2 pb-3">
-      <figcaption className="sr-only">Use the arrow keys to move between Intervals.</figcaption>
+      <figcaption className="sr-only">{ROVING_BARS_HINT}</figcaption>
       <div className="relative h-36 pt-10" {...chartProps}>
-        <div className="relative flex h-full gap-1" onKeyDown={onKeyDown}>
+        <div className="relative flex h-full gap-1" {...rowProps}>
           {topMinor > 0 && (
             <ScaleLine label={fmt.amount(topMinor, { currency: BASE_CURRENCY, isWhole: true })} />
           )}
@@ -101,15 +84,10 @@ export function CategoryIntervalChart({
             return (
               <Link
                 key={bar.interval.key}
-                data-bar
                 href={href}
-                tabIndex={i === current ? 0 : -1}
                 onClick={linkClick(i)}
                 {...itemProps(i)}
-                onFocus={(event) => {
-                  setCurrent(i);
-                  itemProps(i).onFocus?.(event);
-                }}
+                {...barProps(i)}
                 aria-label={`${intervalName(bar.interval)}: ${money(shown)}`}
                 className="group/bar relative h-full min-w-0 flex-1 rounded-sm"
               >
@@ -153,16 +131,6 @@ export function CategoryIntervalChart({
         ))}
       </div>
     </figure>
-  );
-}
-
-/** A dashed line at the plot's top, naming the tallest stack, the bars' only scale. */
-function ScaleLine({ label }: { label: string }) {
-  return (
-    <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0">
-      <span className="absolute inset-x-0 top-0 border-t border-dashed border-rule" />
-      <span className="absolute right-0 bottom-0.5 text-xs text-muted tabular-nums">{label}</span>
-    </span>
   );
 }
 

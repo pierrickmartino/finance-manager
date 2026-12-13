@@ -53,6 +53,14 @@ describe('payeeIntervalBars', () => {
     ]);
   });
 
+  test('names the largest Interval of money out as what the plot’s top stands for', () => {
+    const { topMinor } = payeeIntervalBars('p1', [
+      interval('2026-01', -750),
+      interval('2026-02', 250),
+    ]);
+    expect(topMinor).toBe(750);
+  });
+
   test('draws an Interval with a positive net below the zero line', () => {
     const { zeroTop, bars } = payeeIntervalBars('p1', [
       interval('2026-01', -750),

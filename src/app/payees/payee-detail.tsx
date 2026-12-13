@@ -23,6 +23,8 @@ import {
   renamePayeeAction,
   updatePayeeWebsiteAction,
 } from './actions';
+import { ScrollIntoViewOnPhone } from '@/components/scroll-into-view-on-phone';
+import { mergeConfirmations } from './edits';
 import { LocationFields } from './form-location';
 import type { PayeesPageLocation } from './location';
 import { payeeTransactionsHref } from './interval-bars';
@@ -41,6 +43,8 @@ interface PayeeDetailProps {
   recent: TransactionListItem[];
   /** The list's filter, order and Period, which a merge keeps as it opens the Payee merged into. */
   location: PayeesPageLocation;
+  /** Whether the URL names the Payee, so a phone, where the pane sits under the list, shows it. */
+  isNamed: boolean;
   fmt: Formatter;
 }
 
@@ -56,11 +60,16 @@ export function PayeeDetail({
   payees,
   recent,
   location,
+  isNamed,
   fmt,
 }: PayeeDetailProps) {
   const { id, name, website, transactionCount } = payee;
   return (
-    <section aria-label={`Payee ${name}`} className={`${CARD_CLASS} flex min-w-0 flex-col`}>
+    <section
+      aria-label={`Payee ${name}`}
+      className={`${CARD_CLASS} flex min-w-0 scroll-mt-4 flex-col`}
+    >
+      <ScrollIntoViewOnPhone isActive={isNamed} />
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule p-4">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <Logo name={name} logoUrl={logoUrl(website)} />
@@ -148,7 +157,12 @@ function PayeeMenu({ payee, payees, location }: PayeeMenuProps) {
   const others = payees.filter((other) => other.id !== id);
   return (
     <Menu trigger="Edit Payee" triggerClassName={GHOST_BUTTON_CLASS}>
-      <ActionForm action={renamePayeeAction.bind(null, id)} label={`Rename ${name}`}>
+      <ActionForm
+        action={renamePayeeAction.bind(null, id)}
+        label={`Rename ${name}`}
+        isClosingMenuOnSuccess
+        successMessage="Payee renamed."
+      >
         <input
           name="name"
           aria-label={`Name of ${name}`}
@@ -192,6 +206,7 @@ function PayeeMenu({ payee, payees, location }: PayeeMenuProps) {
           action={mergePayeeAction.bind(null, id)}
           label={`Merge ${name}`}
           confirmMessage={`Move every Transaction of "${name}" to the chosen Payee and delete "${name}"?`}
+          confirmByValue={{ field: 'targetId', messages: mergeConfirmations(payee, payees) }}
         >
           <LocationFields location={location} omit={['payee']} />
           <select
@@ -219,6 +234,7 @@ function PayeeMenu({ payee, payees, location }: PayeeMenuProps) {
             label={`Delete ${name}`}
             confirmMessage={`Delete "${name}"?`}
           >
+            <LocationFields location={location} omit={['payee']} />
             <button type="submit" className={DANGER_BUTTON_CLASS}>
               Delete Payee
             </button>

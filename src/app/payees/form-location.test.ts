@@ -18,6 +18,12 @@ describe('payeesHrefAfterForm', () => {
     expect(payeesHrefAfterForm(form({ q: '', sort: 'name' }), 'p1')).toBe('/payees?payee=p1');
   });
 
+  test('opens no Payee, keeping the list, after one is deleted', () => {
+    expect(payeesHrefAfterForm(form({ q: 'swiss', period: 'all-time' }), undefined)).toBe(
+      '/payees?q=swiss&period=all-time',
+    );
+  });
+
   test('opens the Payee alone from a form that carries no location', () => {
     expect(payeesHrefAfterForm(form({ name: 'Swisscom' }), 'p1')).toBe('/payees?payee=p1');
   });

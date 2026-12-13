@@ -7,6 +7,7 @@ import { countTransactionsWithPayee, listPayees, listPayeeTotals } from '@/serve
 import { listTransactions } from '@/server/services/transactions';
 import { PayeeDetail } from './payee-detail';
 import { PayeeList } from './payee-list';
+import { PeriodPendingProvider, PeriodPendingRegion } from '@/app/analytics/period-pending';
 import { PayeesPeriodControl } from './payees-period-control';
 import { payeesHref, payeesLocationOf } from './location';
 import { orderBySpend } from './sort';
@@ -48,40 +49,43 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
     : [];
 
   return (
-    <section className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <div>
-          <h1 className={PAGE_TITLE_CLASS}>Payees</h1>
-          <p className="text-sm text-muted">
-            {payees.length} Payee{payees.length === 1 ? '' : 's'} · {total} Transaction
-            {total === 1 ? '' : 's'}
-          </p>
-        </div>
-        {/* Keyed by location, so More shows the Period read once a pick arrives. */}
-        <PayeesPeriodControl key={payeesHref(location)} location={location} today={today} />
-      </header>
-      <div className="grid items-start gap-6 md:grid-cols-[18rem_1fr] lg:grid-cols-[20rem_1fr]">
-        <PayeeList payees={visible} totals={totals} location={location} fmt={fmt} />
-        {selected ? (
-          // Keyed by Payee, so opening another one (a merge's target) starts with its menu closed.
-          <PayeeDetail
-            key={selected.id}
-            payee={selected}
-            payeeTotal={totals.get(selected.id)}
-            periodLabel={presetLabel(location.period, today)}
-            payees={payees}
-            recent={recent}
-            location={location}
-            fmt={fmt}
-          />
-        ) : (
-          <p className="text-sm text-muted">
-            {payees.length === 0
-              ? 'No Payees yet. Add one here, or type a new one on a Transaction.'
-              : 'Pick a Payee.'}
-          </p>
-        )}
-      </div>
-    </section>
+    <PeriodPendingProvider>
+      <section className="flex flex-col gap-6">
+        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div>
+            <h1 className={PAGE_TITLE_CLASS}>Payees</h1>
+            <p className="text-sm text-muted">
+              {payees.length} Payee{payees.length === 1 ? '' : 's'} · {total} Transaction
+              {total === 1 ? '' : 's'}
+            </p>
+          </div>
+          {/* Keyed by location, so More shows the Period read once a pick arrives. */}
+          <PayeesPeriodControl key={payeesHref(location)} location={location} today={today} />
+        </header>
+        <PeriodPendingRegion className="grid items-start gap-6 md:grid-cols-[18rem_1fr] lg:grid-cols-[20rem_1fr]">
+          <PayeeList payees={visible} totals={totals} location={location} fmt={fmt} />
+          {selected ? (
+            // Keyed by Payee, so opening another one (a merge's target) starts with its menu closed.
+            <PayeeDetail
+              key={selected.id}
+              payee={selected}
+              payeeTotal={totals.get(selected.id)}
+              periodLabel={presetLabel(location.period, today)}
+              payees={payees}
+              recent={recent}
+              location={location}
+              isNamed={asked.payeeId === selected.id}
+              fmt={fmt}
+            />
+          ) : (
+            <p className="text-sm text-muted">
+              {payees.length === 0
+                ? 'No Payees yet. Add one here, or type a new one on a Transaction.'
+                : 'Pick a Payee.'}
+            </p>
+          )}
+        </PeriodPendingRegion>
+      </section>
+    </PeriodPendingProvider>
   );
 }
