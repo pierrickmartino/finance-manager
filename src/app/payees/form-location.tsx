@@ -33,10 +33,10 @@ export function LocationFields({ location, omit = [] }: LocationFieldsProps) {
 }
 
 /**
- * The Payees page with this Payee open, keeping the filter, order and Period the form was sent
- * from.
+ * The Payees page with this Payee open (none after a delete), keeping the filter, order and Period
+ * the form was sent from.
  */
-export function payeesHrefAfterForm(formData: FormData, payeeId: string): string {
+export function payeesHrefAfterForm(formData: FormData, payeeId: string | undefined): string {
   const field = (name: string) => {
     const value = formData.get(name);
     return typeof value === 'string' ? value : undefined;

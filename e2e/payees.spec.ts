@@ -112,6 +112,8 @@ test('manages Payees as master / detail, with each Payee’s latest Transactions
   await unusedPane.getByRole('button', { name: 'Delete Payee' }).click();
   await expect(page.getByRole('region', { name: `Payee ${unused}` })).toHaveCount(0);
   await expect(list.getByRole('link', { name: new RegExp(unused) })).toHaveCount(0);
+  // The list stays as it was, without the deleted Payee in the URL
+  await expect(page).toHaveURL(/\/payees$/);
 });
 
 test('shows each Payee’s total over the last 12 months, and its Transaction count in the detail pane', async ({
@@ -448,8 +450,10 @@ test('reads the Payees page over the Period picked in its header, keeping it as 
   await expect(page).toHaveURL(/period=rolling-30-days/);
 
   // A merge opens the Payee merged into over the same Period.
-  // Its menu stays open after the rename.
+  // The rename closed its menu: open it again.
   page.on('dialog', (dialog) => dialog.accept());
+  await expect(renamedPane.getByLabel(`Merge ${renamed} into`)).toBeHidden();
+  await renamedPane.getByText('Edit Payee', { exact: true }).click();
   await renamedPane.getByLabel(`Merge ${renamed} into`).selectOption({ label: former });
   await renamedPane.getByRole('button', { name: 'Merge' }).click();
   await expect(formerPane).toBeVisible();

@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { CHART_TOOLTIP_CLASS, tooltipSideClass } from '@/app/analytics/card/chart-tooltip';
-import { shortLabel } from '@/app/analytics/card/marks';
+import { ROVING_BARS_HINT, ScaleLine, useRovingBars } from '@/components/interval-bars-parts';
+import { axisLabels } from '@/lib/reporting/axis-labels';
 import { useTapToShow } from '@/app/analytics/card/use-plot-pointer';
 import { useFormatter } from '@/components/formatter-provider';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
@@ -14,9 +15,10 @@ import { intervalNoun } from './interval-scale';
  * A Payee's net by Interval over its Payee total's Period (docs/design-system.md, "Charts"): one
  * bar per Interval in neutral ink over a `rule-strong` zero line, money out up and an Interval with a
  * positive net below; a partial Interval (the first, cut short, or the running one "to date") is
- * hatched, as a partial Interval. Hovering, focusing or tapping a bar shows
- * its Interval and amount on a plate; each bar opens the Interval's Transactions of the Payee (on a
- * touch screen, the first tap shows the plate and the second opens it).
+ * hatched, as a partial Interval, under a dashed line naming the largest Interval of money out.
+ * Hovering, focusing or tapping a bar shows its Interval and amount on a plate; each bar opens the
+ * Interval's Transactions of the Payee (on a touch screen, the first tap shows the plate and the
+ * second opens it). The bars take Tab once and the arrow keys walk them (ADR-0034).
  */
 
 interface PayeeIntervalChartProps {
@@ -33,13 +35,19 @@ function useMoney(): (minor: number) => string {
 
 export function PayeeIntervalChart({ payeeId, payeeName, intervals }: PayeeIntervalChartProps) {
   const money = useMoney();
-  const { zeroTop, bars } = payeeIntervalBars(payeeId, intervals);
+  const fmt = useFormatter();
+  const { zeroTop, topMinor, bars } = payeeIntervalBars(payeeId, intervals);
   const { active, chartProps, itemProps, linkClick } = useTapToShow();
+  const { rowProps, barProps } = useRovingBars(bars.length);
 
   return (
     <figure aria-label={`${payeeName} by ${intervalNoun(intervals)}`} className="px-4 pt-2 pb-3">
+      <figcaption className="sr-only">{ROVING_BARS_HINT}</figcaption>
       <div className="relative h-32 pt-10" {...chartProps}>
-        <div className="relative flex h-full gap-1">
+        <div className="relative flex h-full gap-1" {...rowProps}>
+          {topMinor > 0 && (
+            <ScaleLine label={fmt.amount(topMinor, { currency: BASE_CURRENCY, isWhole: true })} />
+          )}
           <span
             aria-hidden
             className="absolute inset-x-0 border-t border-rule-strong"
@@ -51,6 +59,7 @@ export function PayeeIntervalChart({ payeeId, payeeName, intervals }: PayeeInter
               href={bar.href}
               onClick={linkClick(i)}
               {...itemProps(i)}
+              {...barProps(i)}
               aria-label={`${bar.name}: ${money(bar.valueMinor)}`}
               className="group/bar relative h-full min-w-0 flex-1 rounded-sm"
             >
@@ -90,17 +99,20 @@ function IntervalPlate({ bar, index, count }: IntervalPlateProps) {
   );
 }
 
-/** The Interval labels under the plot: every one, or every other one counting back from the latest. */
+/**
+ * The Interval labels under the plot: every one, or every other one counting back from the latest,
+ * with the year on the first shown and where it turns ("Dec ’25", "Feb ’26").
+ */
 function IntervalLabels({ intervals }: { intervals: readonly PayeeTotalInterval[] }) {
-  // The latest Interval is drawn last: its labels always show, counting back from it.
+  const labels = axisLabels(intervals, isIntervalLabelled);
   return (
     <div aria-hidden className="mt-2 flex gap-1 text-xs text-muted">
       {intervals.map((interval, i) => (
         <span
           key={interval.key}
-          className={`min-w-0 flex-1 truncate text-center ${isIntervalLabelled(i, intervals.length) ? '' : 'invisible'}`}
+          className={`min-w-0 flex-1 text-center whitespace-nowrap ${labels[i] ? '' : 'invisible'}`}
         >
-          {shortLabel(interval.label)}
+          {labels[i] || '·'}
         </span>
       ))}
     </div>

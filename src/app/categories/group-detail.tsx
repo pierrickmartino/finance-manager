@@ -19,7 +19,7 @@ import {
 } from './actions';
 import { CategoryRow, ROW_COLUMN_CLASS } from './category-row';
 import { EscapeTo } from './escape-to';
-import { ScrollIntoViewOnPhone } from './scroll-into-view-on-phone';
+import { ScrollIntoViewOnPhone } from '@/components/scroll-into-view-on-phone';
 import { periodDays } from './edits';
 import { Menu } from '@/components/menu';
 import {

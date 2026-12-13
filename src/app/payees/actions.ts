@@ -69,9 +69,13 @@ export async function mergePayeeAction(
   redirect(payeesHrefAfterForm(formData, targetId));
 }
 
+/** Deletes a Payee, then opens the list without it, keeping its filter, order and Period. */
 export async function deletePayeeAction(
   id: string,
   _previous: ActionResult<unknown> | null,
+  formData: FormData,
 ): Promise<ActionResult<unknown>> {
-  return run(async () => deletePayee(await getServiceContext(), id));
+  const result = await run(async () => deletePayee(await getServiceContext(), id));
+  if (!result.ok) return result;
+  redirect(payeesHrefAfterForm(formData, undefined));
 }
