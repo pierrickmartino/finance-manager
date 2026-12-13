@@ -5,7 +5,13 @@ import { seedEurRates } from '@test/support/fx';
 import { splitTransaction } from '../transactions';
 import { linkTransfer, splitLineSide, transactionSide } from '../transfers';
 import type { PeriodPreset } from '@/lib/analytics/period';
-import { createCategory, createCategoryGroup, listCategoryTotals, type CategoryTotal } from '.';
+import {
+  createCategory,
+  createCategoryGroup,
+  listCategoryGroupTotals,
+  listCategoryTotals,
+  type CategoryTotal,
+} from '.';
 
 const t = setupTestDatabase();
 
@@ -147,5 +153,28 @@ describe('Category totals', () => {
       '2025-02',
       '2025-03',
     ]);
+  });
+
+  it('totals a group as its Categories together, a Transaction split between them counted once', async () => {
+    const ubs = await seedAccount(t.ctx, 'UBS');
+    const food = await createCategoryGroup(t.ctx, { name: 'Food', type: 'expense' });
+    const groceries = await createCategory(t.ctx, { groupId: food.id, name: 'Groceries' });
+    const restaurants = await createCategory(t.ctx, { groupId: food.id, name: 'Restaurants' });
+    const [split] = await seedClassified(t.ctx, ubs, [
+      { bookingDate: '2024-11-05', amountMinor: -10000 },
+      { bookingDate: '2024-12-05', amountMinor: -2000, classify: { categoryId: groceries.id } },
+    ]);
+    await splitTransaction(t.ctx, split!, [
+      { amountMinor: -6000, categoryId: groceries.id },
+      { amountMinor: -4000, categoryId: restaurants.id },
+    ]);
+
+    const totals = await listCategoryGroupTotals(t.ctx, TODAY, 'rolling-12-months');
+    const total = totals.find((one) => one.groupId === food.id);
+
+    expect(total).toMatchObject({ totalMinor: -12000, transactionCount: 2 });
+    expect(total?.intervals.find((interval) => interval.key === '2024-11')?.valueMinor).toBe(
+      -10000,
+    );
   });
 });

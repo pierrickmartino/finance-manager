@@ -35,3 +35,23 @@ export async function listCategoryTotals(
   const totals = await readIntervalTotals(ctx, today, preset, 'category', ids);
   return totals.map((total, i) => ({ categoryId: ids[i]!, ...total }));
 }
+
+/** One Category group's total over the Period: its Categories' together, a Transaction counted once. */
+export interface CategoryGroupTotal extends IntervalTotal {
+  groupId: string;
+}
+
+/**
+ * Every Category group's total over `preset` on `today`, in no particular order: the sum of its
+ * Categories' totals, a Transaction split between several of them counted once.
+ */
+export async function listCategoryGroupTotals(
+  ctx: ServiceContext,
+  today: string,
+  preset: PeriodPreset,
+): Promise<CategoryGroupTotal[]> {
+  const groups = await ctx.db.query<{ id: string }>('SELECT id::text AS id FROM category_group');
+  const ids = groups.rows.map(({ id }) => id);
+  const totals = await readIntervalTotals(ctx, today, preset, 'categoryGroup', ids);
+  return totals.map((total, i) => ({ groupId: ids[i]!, ...total }));
+}

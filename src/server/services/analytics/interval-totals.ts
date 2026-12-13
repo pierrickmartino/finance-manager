@@ -6,7 +6,7 @@ import { loadDataStart } from './data-start';
 import { readingOf } from './reading';
 
 /**
- * Totals over a page's own Period, per Interval of it, of every Payee or Category: the Payees page's
+ * Totals over a page's own Period, per Interval of it, of every Payee, Category or Category group: the Payees page's
  * Payee totals and the Categories page's Category totals (GLOSSARY). One reporting-engine query
  * (rows × Intervals, the sum, Capital included), so a Transaction counts as every report counts it:
  * converted at its booking date (ADR-0002), a Split line under its own Category and Payee or its
@@ -41,11 +41,11 @@ export interface IntervalTotal {
   transactionCount: number;
 }
 
-/** What a total is read by: a Payee or a Category. */
-export type TotalAxis = 'payee' | 'category';
+/** What a total is read by: a Payee, a Category or a Category group. */
+export type TotalAxis = 'payee' | 'category' | 'categoryGroup';
 
 /**
- * The total of each of `ids` (Payees or Categories, by `axis`) over `preset` on `today` (a Swiss
+ * The total of each of `ids` (Payees, Categories or Category groups, by `axis`) over `preset` on `today` (a Swiss
  * calendar day), in their order. The Period is read as Analytics reads it: cut to the household's
  * first Transaction (All time starts there), split by the grain its length gives. One with nothing
  * in the Period comes back with a null total, every Interval at 0 and no Transactions.
