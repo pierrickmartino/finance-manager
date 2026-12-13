@@ -1,135 +1,90 @@
 # Finance Manager
 
-A self-hosted, single-user app for tracking household income and expenses across several Banks and Currencies. It records and reports; it does not budget. See `docs/specs/v1-finance-manager.md` for the spec, `GLOSSARY.md` for the vocabulary and `docs/adr/` for binding decisions.
+**A self-hosted, single-user web app for tracking household finances across banks and currencies.** Import the statements you already download, check them against what your banks report, and see where your money went. Finance Manager records and analyses; it does not budget, connect to your banks, or move money.
 
-Stack: Next.js (App Router, TypeScript), Tailwind CSS, PostgreSQL 16, Vitest, Playwright. Deployed on Railway (EU).
+## From bank statements to a household view
 
-## Local setup
+1. **Create your Accounts.** Each Account is a ledger at a Bank, in one fixed Currency. Track current and savings accounts, credit cards, loans, and other balances in the same place.
+2. **Import a statement.** Preview the Transactions, review duplicates and proposed Transfers, and check Statement balances where the export provides them. Use Manual transactions or Balance snapshots where exports are incomplete or unavailable.
+3. **Classify what moved.** Assign Categories, Payees, and Tags. Use ordered Rules for repeatable classification, or Split a Transaction across several Categories. Manual edits take precedence over Rules.
+4. **Check the result.** The Account Ledger shows the running balance and flags differences against Statement balances. The Completeness check surfaces missing or stale Imports and Gaps, so a tidy report does not hide an incomplete record.
+5. **Read Analytics.** Start with Net worth, Net cash flow, and Profit and loss. Compare Periods, follow spending by Category or Payee, and open the Transactions behind a figure where a Drill-down applies.
 
-Requirements: Node 24, pnpm 10, PostgreSQL 16.
+### Supported Import formats
 
-```sh
-pnpm install
-cp .env.example .env.local          # then point DATABASE_URL at your database and set
-                                    # TOTP_ENCRYPTION_KEY (openssl rand -base64 32)
-createdb finance_manager            # or any name matching DATABASE_URL
-pnpm db:migrate
-pnpm dev                            # http://localhost:3000
-```
-
-## Tests
-
-| Command | What it runs |
+| Format | Example |
 | --- | --- |
-| `pnpm test` | Service-layer and unit tests (Vitest) against a real PostgreSQL |
-| `pnpm test:coverage` | The same, with coverage (80% line threshold on the service layer) |
-| `pnpm test:e2e` | Playwright end-to-end tests against a production build |
-| `pnpm lint`, `pnpm format:check`, `pnpm typecheck` | Static checks |
-| `pnpm check` | Lint, format check, typecheck and service tests in one go |
+| CAMT.053 | BCGE account statement |
+| OFX | Crédit Agricole account export |
+| UBS CSV | UBS account export |
+| Viseca CSV | Viseca booked credit-card movements |
 
-Both harnesses need a PostgreSQL server where user `postgres` can create databases. By default they use `postgresql://postgres:postgres@localhost:5432/postgres`; set `TEST_DATABASE_ADMIN_URL` to use another one. Each run creates its own uniquely named databases (`fm_test_*`, `fm_e2e_*`) and drops them when it ends, so several runs can share one server.
+Each Account uses one Import format. CSV support is specific to the layouts above, not a generic spreadsheet mapper. Use a Balance snapshot when you need a bank balance that the export does not supply.
 
-- **Service tests** (`src/**/*.test.ts`): one migrated template database per run; each test file gets its own clone, truncated before every test.
-- **E2E tests** (`e2e/*.spec.ts`): the Playwright web server creates a database, migrates it, runs `next build` and `next start` on a random port. Set `E2E_SERVER=dev` (or run `pnpm test:e2e:dev`) to use `next dev` instead: for debugging, and for the checks that only a development build can make (React's duplicate `<ViewTransition>` name warning), which skip otherwise. For a first run, install the browser with `pnpm exec playwright install chromium` (or set `PLAYWRIGHT_CHROMIUM_PATH` to an existing Chromium).
+### How to read the numbers
 
-CI (`.github/workflows/ci.yml`) runs all of the above on every pull request and on pushes to `main`.
+- **Transfers are not income or expense.** Link the two sides of money moving between your Accounts, even across currencies. A credit-card bill payment can be a Transfer when you track both Accounts.
+- **Profit and Net cash flow answer different questions.** Profit is income minus expense. Net cash flow also includes Capital and Unclassified amounts, but leaves out Transfers. Capital covers one-off movements such as a property sale or a pension buy-in.
+- **The Ledger uses the Account’s Currency; Analytics reports in CHF.** Net worth can change without new Transactions when FX rates move. Profit and loss separates the FX effect and Other balance changes from Net cash flow.
+- **Recurring payments come from recorded Transactions.** The app can flag a Price increase or a Missed payment. If the relevant period is not covered by your Imports, it distinguishes that from a confirmed miss. It does not schedule payments.
 
-## Database migrations
+See the [Glossary](GLOSSARY.md) for exact definitions.
 
-Migrations are plain SQL files in `migrations/`, applied by [node-pg-migrate](https://salsita.github.io/node-pg-migrate/):
+### Optional second opinion
+
+**Copy critique prompt** in Analytics lets you preview and copy the figures for the selected Period and any Card Periods, then paste them into an assistant of your choice. The prompt contains figures only, with no individual Transactions, Payees, or Banks. Finance Manager does not send the prompt or call an AI service.
+
+## Run locally
+
+Use Node.js 24, pnpm 10.28.0, and PostgreSQL 16 (the version used in CI). Start PostgreSQL and create an empty database matching your `DATABASE_URL`.
 
 ```sh
-pnpm db:new-migration create_account   # creates migrations/<UTC timestamp>_create_account.sql
-pnpm db:migrate                        # applies pending migrations
-pnpm db:migrate:down                   # rolls back the most recent one
+pnpm install --frozen-lockfile
+cp .env.example .env.local
+openssl rand -base64 32
 ```
 
-Each file has an `-- Up Migration` and a `-- Down Migration` section. Migrations run in one transaction, and order checking is off, so migrations from parallel branches apply cleanly in timestamp order.
+Set `DATABASE_URL` in `.env.local` and paste the generated value as `TOTP_ENCRYPTION_KEY`. Keep both values out of Git.
 
-## Deployment (Railway, EU)
-
-The app ships as a plain Docker image, so nothing depends on Railway's deprecated config-as-code files (`railway.json` stops being read on 2026-12-01). Railway builds the root `Dockerfile` automatically. The few settings that used to live in `railway.json` are set once in the service dashboard (the checklists below).
-
-What the image does:
-
-- **Build:** `pnpm install --frozen-lockfile`, `pnpm build`, then prune to production dependencies. The build needs no database and no secrets.
-- **Start** (`scripts/docker-start.sh`): check that `DATABASE_URL` and `TOTP_ENCRYPTION_KEY` are set, apply pending migrations (`pnpm db:migrate`), then `next start` on `$PORT`. If a migration fails, the container exits before serving, the health check never passes, and Railway keeps the previous deployment live.
-
-Three services share one Railway project and one Postgres database:
-
-| Service | Image | Runs |
-| --- | --- | --- |
-| `web` | root `Dockerfile` | the app, always on, public domain |
-| `fx-rates` | root `Dockerfile` | `pnpm fx:fetch` once a day (cron), then exits |
-| `backup` | `deploy/backup/Dockerfile` | serves encrypted dumps to your pull machine |
-
-### 1. Project and database
-
-1. Create a Railway project. In **Project Settings**, choose an EU region (for example *EU West (Amsterdam)*) as the default for new services.
-2. Add a **PostgreSQL** service (New, Database, PostgreSQL). Note its major version (`SELECT version();`); the backup service needs it.
-
-### 2. The `web` service
-
-1. New, **GitHub Repo**, pick this repository. Rename the service `web`. Railway detects the root `Dockerfile` and builds it.
-2. **Variables**:
-   - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (the private URL).
-   - `TOTP_ENCRYPTION_KEY` = the output of `openssl rand -base64 32`. It encrypts the authenticator secret at rest, and the app refuses to start without it. Keep a copy in your password manager, not next to the backups.
-3. **Settings**:
-   - Source: branch `main` (or the branch you deploy). Optionally tick *Wait for CI* so a red build never deploys.
-   - Deploy, **Healthcheck Path**: `/api/health`. Healthcheck timeout: 120 s, which leaves time for migrations.
-   - Deploy, **Regions**: the EU region, **1 replica**.
-   - Leave **Custom Start Command** and **Pre-deploy Command** empty: the image migrates and starts by itself.
-   - Networking: **Generate Domain** (or add your own domain).
-4. Deploy. The logs show `Migrated up: ...`, then `Ready`. Open the domain: the first-run setup screen creates your password and enrols TOTP.
-
-Every push to the deploy branch then rebuilds, migrates and switches traffic once `/api/health` answers.
-
-### 3. The `fx-rates` cron service
-
-Setup and checks: `docs/runbooks/fx-rates.md`. In short: a second service from the same repository, the same `DATABASE_URL`, **Custom Start Command** `pnpm fx:fetch`, **Cron Schedule** `20 16 * * *`, restart policy **Never**, no domain.
-
-### 4. The `backup` service
-
-Setup, key custody, the pull machine and restore: `docs/runbooks/backup-and-restore.md`. In short: a third service from the same repository with the variable `RAILWAY_DOCKERFILE_PATH=deploy/backup/Dockerfile` (or set the Dockerfile path under Settings, Build), its own variables, healthcheck `/health`, one replica, and a public domain for your pull machine.
-
-### Operations
-
-- **Reset credentials:** `railway ssh` into `web` (or use the service's shell), then `pnpm auth:reset`.
-- **Run a migration by hand:** not needed; every deploy migrates. To roll back the latest one: `pnpm db:migrate:down` in the service shell.
-- **Check the image locally:** `docker build -t finance-manager .`, then `docker run --rm -p 3000:3000 -e DATABASE_URL=... -e TOTP_ENCRYPTION_KEY=... finance-manager`. CI builds both images and smoke-tests the app image on every push.
-
-## Bringing in history before the bank files (Crédit Agricole)
-
-An Account's opening balance is its balance at the start of the opening date, so it already includes everything booked before. Manual transactions dated before the opening date are therefore refused (they would count twice), and the opening date can't move past a Transaction already on the Account.
-
-Recommended order for the Crédit Agricole Account (Manual history from 2021, then OFX files):
-
-1. Create the Account with opening date `2021-01-01` and the balance it had on that day (0 if it opened later).
-2. Enter the Manual transactions from 2021 up to the day before the first OFX file's period.
-3. Import the OFX files, oldest first. With Manual history present, the first Import checks its derived opening balance against the history instead of replacing the opening balance; a difference means a Manual transaction is missing or wrong.
-
-If an OFX file was imported first (it set the opening balance and date to the file's start), open the Account page and set the opening date back to `2021-01-01` with that day's balance before entering the earlier Manual transactions.
-
-## Signing in
-
-The app is single-user and reachable on the public internet, so every page and server action needs a session.
-
-- **First run:** open the app and you land on `/setup`. Choose a password (at least 12 characters), scan the QR code with an authenticator app, enter its code, and save the 10 recovery codes shown once. Setup then disables itself for good.
-- **Login:** password plus the authenticator code, or a recovery code instead (each works once). After 5 failed attempts within 15 minutes, logins are refused until the failures are 15 minutes old.
-- **Sessions** end after 30 minutes without a request, or on *Sign out*.
-- **Authenticator codes work once.** A code that has signed you in is refused if you try it again, even while your phone still shows it; wait for the next one.
-- **Authenticator secret at rest** is encrypted with AES-256-GCM using `TOTP_ENCRYPTION_KEY`. A database set up before this (migration `encrypt_totp_secret`) still holds the secret in plain text: the first successful login after the upgrade encrypts it, or run `pnpm auth:reset` to replace it outright. Set `TOTP_ENCRYPTION_KEY` before deploying the upgrade. If the key is lost or changed, the stored secret can no longer be read: run `pnpm auth:reset`.
-- **Lost the password or the authenticator?** There is no email reset. Run `pnpm auth:reset` in the app's shell (on Railway: `railway ssh`, then `pnpm auth:reset`). It asks for a new password, prints a new authenticator QR code and secret plus new recovery codes, signs out every session and lifts any login lockout.
-
-## Layout
-
+```sh
+pnpm db:migrate
+pnpm dev
 ```
-src/app/                 Next.js routes. Pages, server actions and route handlers are thin adapters.
-src/components/          Shared UI (form fields, FormatterProvider)
-src/lib/format/          The shared amount and date formatter (pure, client and server)
-src/server/services/     The application service layer: one folder per domain area
-src/server/db/           Pool, transactions, migration runner
-migrations/              SQL migrations
-test/support/            Service-test harness
-e2e/                     Playwright tests and their web server
-```
+
+Open <http://localhost:3000>. On first run, choose a password, enrol an authenticator app, and save the recovery codes. To load historical FX rates, run `pnpm fx:backfill`.
+
+## Deploy and operate
+
+The root [Dockerfile](Dockerfile) builds the app. At startup, the container checks its required configuration, applies pending SQL migrations, and serves on `$PORT` (default 3000). Use `/api/health` as the web health check. The build itself does not need database credentials or a TOTP key.
+
+The reference deployment uses Railway in an EU region:
+
+| Service | Configuration |
+| --- | --- |
+| Web | Root `Dockerfile`, one replica, `DATABASE_URL` and `TOTP_ENCRYPTION_KEY` set, `/api/health` as its health check (allow 120 seconds for startup). Leave the default start command in place so migrations run. |
+| FX rates | Same image and database; run `pnpm fx:fetch` on a daily schedule. See the [FX rates runbook](docs/runbooks/fx-rates.md). |
+| Backup | Separate image built from `deploy/backup/Dockerfile`; pulls are encrypted with `age`. See the [backup and restore runbook](docs/runbooks/backup-and-restore.md) for key custody, scheduling, and restore checks. |
+
+Protect access to a fresh instance until you have completed first-run setup. The app uses a password plus TOTP, with one-time recovery codes. Keep `TOTP_ENCRYPTION_KEY` in a password manager, separate from database backups. If you lose the credentials or the key, `pnpm auth:reset` in the app environment resets sign-in and revokes existing sessions. There is no email reset.
+
+## Development
+
+Next.js App Router, React, TypeScript, Tailwind CSS, and PostgreSQL. Domain logic lives in `src/server/services/`; routes and server actions in `src/app/` call those services. SQL migrations live in `migrations/`; use `pnpm db:new-migration <name>` to scaffold one and `pnpm db:migrate` to apply pending migrations.
+
+| Command | Purpose |
+| --- | --- |
+| `pnpm check` | Lint, formatting check, TypeScript check, and Vitest tests |
+| `pnpm test:coverage` | Test coverage, including the service and database code |
+| `pnpm exec playwright install chromium` | Install Chromium for local end-to-end tests |
+| `pnpm test:e2e` | Playwright against a production build |
+| `pnpm test:e2e:dev` | Playwright against the development server |
+
+The test harnesses create temporary PostgreSQL databases. Set `TEST_DATABASE_ADMIN_URL` if your local server differs from `.env.example`; use a local or dedicated test server with a role that can create databases, not production. The backup tests also need `age` and PostgreSQL client tools.
+
+- [Product specification](docs/specs/v1-finance-manager.md), [Glossary](GLOSSARY.md), and [Architecture decisions](docs/adr/)
+- [Design system](docs/design-system.md)
+- [Bank-file anonymiser](tools/anonymiser/README.md): review anonymised output before committing a fixture. The tool preserves amounts and dates, so use synthetic fixtures when those values are sensitive.
+
+## Licence
+
+[MIT](LICENSE).
