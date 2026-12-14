@@ -37,6 +37,28 @@ _Avoid_: Wealth, assets, total balance
 The part of the change in Net worth over a stretch of time that comes from FX rates moving, not from money moving: each non-CHF Account's balance at the start, and each of its amounts in or out since, valued at the FX rate at the stretch's end instead of the rate on its own date; and what each cross-currency Transfer gained or lost against the FX rate on its date. An Account in the Base currency has none of the first. A loan's Balance snapshots and other changes of balance that are not FX never count in it.
 _Avoid_: Forex effect, currency gain, currency loss, exchange effect
 
+### Borrowing
+
+**Mortgage**:
+A debt secured on the household's home, made up of one or more Tranches. Its outstanding balance is the sum of its Tranches' balances.
+_Avoid_: Hypothek, home loan
+
+**Tranche**:
+One part of a Mortgage, held as a loan Account of its own, with its own rate type (fixed or SARON), rate, start date and Maturity date.
+_Avoid_: Loan part, slice, sub-loan
+
+**Maturity date**:
+The date a Tranche's term ends and it must be repaid or refinanced. A SARON Tranche may have none.
+_Avoid_: Renewal date, expiry, end date
+
+**Mortgage interest**:
+The part of a Mortgage payment that is the cost of borrowing: an expense, never a reduction of the debt.
+_Avoid_: Loan cost, financing cost
+
+**Principal repayment**:
+The part of a Mortgage payment that reduces a Tranche's balance: a Transfer to that Tranche, neither income nor expense.
+_Avoid_: Amortisation payment, capital repayment
+
 ### Transactions
 
 **Transaction**:
