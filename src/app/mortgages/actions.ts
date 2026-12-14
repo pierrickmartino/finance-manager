@@ -61,7 +61,8 @@ function parseTyped(
 
 /**
  * Makes the chosen loan Account a Tranche of the Mortgage. The rate is typed as a percentage and
- * the opening balance in the Account's Currency, both in the user's number format.
+ * the opening balance in the Account's Currency, both in the user's number format. A blank
+ * opening balance converts a loan that so far had only Balance snapshots (ADR-0042).
  */
 export async function addTrancheAction(
   mortgageId: string,
@@ -76,6 +77,7 @@ export async function addTrancheAction(
       throw new ValidationError('Account is required', { accountId: 'Account is required' });
     }
     const { currency } = await getAccount(ctx, accountId);
+    const openingBalance = formText(formData, 'openingBalance');
     return addTranche(ctx, mortgageId, {
       accountId,
       // Validated by the service; the cast only satisfies the compile-time input type.
@@ -89,13 +91,16 @@ export async function addTrancheAction(
       ),
       startDate: formText(formData, 'startDate'),
       maturityDate: formText(formData, 'maturityDate'),
-      openingBalanceMinor: parseTyped(
-        formText(formData, 'openingBalance'),
-        numberFormat,
-        'openingBalanceMinor',
-        'Opening balance',
-        currency,
-      ),
+      openingBalanceMinor:
+        openingBalance === ''
+          ? null
+          : parseTyped(
+              openingBalance,
+              numberFormat,
+              'openingBalanceMinor',
+              'Opening balance',
+              currency,
+            ),
       openingDate: formText(formData, 'openingDate'),
     });
   });
