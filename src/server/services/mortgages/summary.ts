@@ -6,6 +6,7 @@ import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
 import { loadRateTable } from '../fx';
 import { findMortgage } from './mortgage';
+import { loadPledgedAccounts, type PledgedAccount } from './pledges';
 import { TRANCHE_COLUMNS, type TrancheTerms } from './tranches';
 
 /** A Tranche on a date: its terms, its Account and its balance then. */
@@ -23,7 +24,15 @@ export interface TrancheSummary extends TrancheTerms {
   monthsLeft: number | null;
 }
 
-/** A Mortgage on a date: each of its Tranches and its Outstanding balance. */
+/** A Pledged 3a on a date: its Account and its balance then. */
+export interface PledgedSummary extends PledgedAccount {
+  /** The balance at the end of the date, in the 3a's own Currency. */
+  balanceMinor: number;
+  /** That balance in CHF at the date's rate; null when no rate is known by then. */
+  chfBalanceMinor: number | null;
+}
+
+/** A Mortgage on a date: its Tranches, its Pledged 3a Accounts, its Outstanding balance and Net debt. */
 export interface MortgageSummary {
   id: string;
   name: string;
@@ -34,6 +43,13 @@ export interface MortgageSummary {
    * null when a Tranche's balance has no rate to CHF.
    */
   outstandingBalanceMinor: number | null;
+  /** The 3a Accounts pledged to the Mortgage, by Bank and name. */
+  pledged: PledgedSummary[];
+  /**
+   * The Outstanding balance plus the Pledged 3a balances, in CHF at the date's rate (negative
+   * while the 3a do not cover the debt); null when a balance has no rate to CHF.
+   */
+  netDebtMinor: number | null;
 }
 
 /** Whole months from `from` until `to`, never below 0. */
@@ -61,22 +77,36 @@ export async function getMortgageSummary(
 ): Promise<MortgageSummary> {
   const date = parseInput(summaryInput, options).date ?? swissToday();
   const mortgage = await findMortgage(ctx.db, id);
-  const [terms, accounts] = await Promise.all([
+  const [terms, pledgedAccounts, accounts] = await Promise.all([
     ctx.db.query<TrancheTerms>(
       `SELECT ${TRANCHE_COLUMNS} FROM tranche tr
        JOIN account a ON a.id = tr.account_id
        WHERE tr.mortgage_id = $1 ORDER BY tr.start_date, tr.created_at, lower(a.name), a.id`,
       [id],
     ),
+    loadPledgedAccounts(ctx.db, id),
     listAccounts(ctx),
   ]);
   const accountById = new Map(accounts.map((account) => [account.id, account]));
   const dated = terms.rows.map((row) => ({ terms: row, account: accountById.get(row.accountId)! }));
-  const balances = await nativeBalancesAt(
-    ctx.db,
-    dated.map(({ account }) => ({ account, date })),
-  );
-  const rates = await loadRateTable(ctx, { from: date, to: date });
+  const pledgedDated = pledgedAccounts.map((pledged) => ({
+    pledged,
+    account: accountById.get(pledged.accountId)!,
+  }));
+  const [balances, pledgedBalances, rates] = await Promise.all([
+    nativeBalancesAt(
+      ctx.db,
+      dated.map(({ account }) => ({ account, date })),
+    ),
+    nativeBalancesAt(
+      ctx.db,
+      pledgedDated.map(({ account }) => ({ account, date })),
+    ),
+    loadRateTable(ctx, { from: date, to: date }),
+  ]);
+  // A zero balance (repaid, or not yet opened) is zero in any Currency: it needs no rate.
+  const toChf = (balanceMinor: number, currency: string): number | null =>
+    balanceMinor === 0 ? 0 : (rates.toChf(balanceMinor, currency, date)?.amountMinor ?? null);
   const tranches = dated.map(({ terms: row, account }, index): TrancheSummary => {
     const balanceMinor = balances[index]!;
     return {
@@ -87,14 +117,18 @@ export async function getMortgageSummary(
       openingBalanceMinor: account.openingBalanceMinor,
       openingDate: account.openingDate,
       balanceMinor,
-      // A zero balance (repaid, or not yet opened) is zero in any Currency: it needs no rate.
-      chfBalanceMinor:
-        balanceMinor === 0
-          ? 0
-          : (rates.toChf(balanceMinor, account.currency, date)?.amountMinor ?? null),
+      chfBalanceMinor: toChf(balanceMinor, account.currency),
       monthsLeft: row.maturityDate === null ? null : monthsUntil(date, row.maturityDate),
     };
   });
+  const pledged = pledgedDated.map(({ pledged: row }, index): PledgedSummary => {
+    const balanceMinor = pledgedBalances[index]!;
+    return { ...row, balanceMinor, chfBalanceMinor: toChf(balanceMinor, row.currency) };
+  });
   const outstandingBalanceMinor = sumOrNull(tranches.map((tranche) => tranche.chfBalanceMinor));
-  return { ...mortgage, date, tranches, outstandingBalanceMinor };
+  const netDebtMinor = sumOrNull([
+    outstandingBalanceMinor,
+    ...pledged.map((account) => account.chfBalanceMinor),
+  ]);
+  return { ...mortgage, date, tranches, outstandingBalanceMinor, pledged, netDebtMinor };
 }

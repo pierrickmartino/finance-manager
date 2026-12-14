@@ -8,8 +8,8 @@ import {
 import { presetLabel } from '@/lib/analytics/period';
 import type { Formatter } from '@/lib/format';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
-import type { MortgagePeriod } from '@/server/services/mortgages';
-import { mortgageDrillHref } from '../view';
+import type { MortgageFigureTotal, MortgagePeriod } from '@/server/services/mortgages';
+import { mortgageDrillHref, type MortgageDrillRef } from '../view';
 
 const CELL = 'px-3 py-2 text-left font-medium';
 const NUMBER_CELL = 'px-3 py-2 text-right tabular-nums';
@@ -19,14 +19,50 @@ interface PeriodSectionProps {
   fmt: Formatter;
 }
 
+interface DebtFigureProps {
+  id: string;
+  label: string;
+  figure: MortgageFigureTotal;
+  href: string;
+  fmt: Formatter;
+}
+
+/** One side of the Debt reduction in CHF, opening its Drill-down. */
+function DebtFigure({ id, label, figure, href, fmt }: DebtFigureProps) {
+  return (
+    <div role="group" aria-labelledby={id} className="flex flex-col gap-1">
+      <span id={id} className={GROUP_LABEL_CLASS}>
+        {label}
+      </span>
+      <span className={KEY_FIGURE_AMOUNT_CLASS}>
+        {figure.chfAmountMinor === null ? (
+          <span className="text-muted">—</span>
+        ) : (
+          <FigureLink href={href}>
+            {fmt.amount(figure.chfAmountMinor, { currency: BASE_CURRENCY })}
+          </FigureLink>
+        )}
+      </span>
+      {figure.chfAmountMinor === null && (
+        <span className="text-sm text-muted">
+          No FX rate yet to convert every amount to {BASE_CURRENCY}.
+        </span>
+      )}
+    </div>
+  );
+}
+
 /**
- * The Mortgage over the page's Period (GLOSSARY: Mortgage page): the Principal repayments in
- * total and per Tranche, each figure opening its Drill-down.
+ * The Mortgage over the page's Period (GLOSSARY: Mortgage page): its Debt reduction, the
+ * Principal repayments and the Indirect amortisation shown apart, in total and per Tranche or
+ * Pledged 3a, each figure opening its Drill-down.
  */
 export function PeriodSection({ period, fmt }: PeriodSectionProps) {
-  const { id, preset, from, to, principalRepayments } = period;
-  const drill = (trancheId?: string) =>
-    mortgageDrillHref(id, { period: preset, figure: 'principalRepayments', trancheId });
+  const { id, preset, from, to, principalRepayments, indirectAmortisation } = period;
+  const href = (ref: Omit<MortgageDrillRef, 'period'>) =>
+    mortgageDrillHref(id, { period: preset, ...ref });
+  const drill = (trancheId?: string) => href({ figure: 'principalRepayments', trancheId });
+  const drillIndirect = (pledgedId?: string) => href({ figure: 'indirectAmortisation', pledgedId });
 
   return (
     <section aria-labelledby="over-period" className="flex flex-col gap-3">
@@ -39,25 +75,27 @@ export function PeriodSection({ period, fmt }: PeriodSectionProps) {
         </p>
       </div>
 
-      <div role="group" aria-labelledby="principal-repayments" className="flex flex-col gap-1">
-        <span id="principal-repayments" className={GROUP_LABEL_CLASS}>
-          Principal repayments
-        </span>
-        <span className={KEY_FIGURE_AMOUNT_CLASS}>
-          {principalRepayments.chfAmountMinor === null ? (
-            <span className="text-muted">—</span>
-          ) : (
-            <FigureLink href={drill()}>
-              {fmt.amount(principalRepayments.chfAmountMinor, { currency: BASE_CURRENCY })}
-            </FigureLink>
-          )}
-        </span>
-        {principalRepayments.chfAmountMinor === null && (
-          <span className="text-sm text-muted">
-            No FX rate yet to convert every repayment to {BASE_CURRENCY}.
-          </span>
-        )}
-      </div>
+      <section aria-labelledby="debt-reduction" className="flex flex-col gap-3">
+        <h3 id="debt-reduction" className={GROUP_LABEL_CLASS}>
+          Debt reduction
+        </h3>
+        <div className="flex flex-wrap gap-x-10 gap-y-4">
+          <DebtFigure
+            id="principal-repayments"
+            label="Principal repayments"
+            figure={principalRepayments}
+            href={drill()}
+            fmt={fmt}
+          />
+          <DebtFigure
+            id="indirect-amortisation"
+            label="Indirect amortisation"
+            figure={indirectAmortisation}
+            href={drillIndirect()}
+            fmt={fmt}
+          />
+        </div>
+      </section>
 
       {period.tranches.length > 0 && (
         <div className={`${CARD_CLASS} overflow-x-auto`}>
@@ -76,6 +114,33 @@ export function PeriodSection({ period, fmt }: PeriodSectionProps) {
                     <FigureLink href={drill(tranche.accountId)}>
                       {fmt.amount(tranche.principalRepayments.amountMinor, {
                         currency: tranche.currency,
+                      })}
+                    </FigureLink>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {period.pledged.length > 0 && (
+        <div className={`${CARD_CLASS} overflow-x-auto`}>
+          <table aria-label="Pledged 3a over the Period" className="w-full text-sm">
+            <thead className="border-b border-rule text-muted">
+              <tr>
+                <th className={CELL}>3a Account</th>
+                <th className={`${CELL} text-right`}>Indirect amortisation</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-rule">
+              {period.pledged.map((account) => (
+                <tr key={account.accountId}>
+                  <td className="px-3 py-2 font-medium">{account.accountName}</td>
+                  <td className={NUMBER_CELL}>
+                    <FigureLink href={drillIndirect(account.accountId)}>
+                      {fmt.amount(account.indirectAmortisation.amountMinor, {
+                        currency: account.currency,
                       })}
                     </FigureLink>
                   </td>

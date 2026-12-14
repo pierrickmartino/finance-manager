@@ -10,8 +10,11 @@ import { ValidationError } from '@/server/services/errors';
 import {
   addTranche,
   createMortgage,
+  pledgeAccount,
   renameMortgage,
+  unpledgeAccount,
   type Mortgage,
+  type Pledge,
   type RateType,
   type TrancheTerms,
 } from '@/server/services/mortgages';
@@ -108,5 +111,32 @@ export async function addTrancheAction(
     revalidatePath(mortgageHref(mortgageId));
     revalidatePath('/accounts', 'layout');
   }
+  return result;
+}
+
+/** Pledges the chosen 3a Account to the Mortgage: Net worth stays as it is. */
+export async function pledgeAccountAction(
+  mortgageId: string,
+  _previous: unknown,
+  formData: FormData,
+): Promise<ActionResult<Pledge>> {
+  const result = await runAction(async () =>
+    pledgeAccount(await getServiceContext(), mortgageId, {
+      accountId: formText(formData, 'accountId'),
+    }),
+  );
+  if (result.ok) revalidatePath(mortgageHref(mortgageId));
+  return result;
+}
+
+/** Releases the pledge of a 3a Account. */
+export async function unpledgeAccountAction(
+  mortgageId: string,
+  accountId: string,
+  _previous: unknown,
+  _formData: FormData,
+): Promise<ActionResult<void>> {
+  const result = await runAction(async () => unpledgeAccount(await getServiceContext(), accountId));
+  if (result.ok) revalidatePath(mortgageHref(mortgageId));
   return result;
 }

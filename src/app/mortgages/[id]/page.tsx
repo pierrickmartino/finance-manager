@@ -17,15 +17,17 @@ import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import { swissToday } from '@/server/services/fx/dates';
 import {
   getMortgageSummary,
+  listPledgeCandidates,
   listTrancheCandidates,
   RATE_TYPE_LABELS,
   readMortgageOverPeriod,
   type MortgagePeriod,
   type MortgageSummary,
+  type PledgedSummary,
   type TrancheSummary,
 } from '@/server/services/mortgages';
 import type { PeriodPreset } from '@/lib/analytics/period';
-import { AddTrancheForm, RenameMortgageForm } from '../mortgage-forms';
+import { AddTrancheForm, PledgeForm, RenameMortgageForm, UnpledgeButton } from '../mortgage-forms';
 import { MORTGAGES_PATH, mortgagePeriodOf, timeLeftLabel, type MortgageParams } from '../view';
 import { MortgagePeriodControl } from './mortgage-period-control';
 import { PeriodSection } from './period-section';
@@ -66,8 +68,9 @@ const NUMBER_CELL = 'px-3 py-2 text-right tabular-nums';
 
 /**
  * The Mortgage page (GLOSSARY: Mortgage page): each Tranche with its balance, rate type, rate,
- * Maturity date and time left today, and the Mortgage's Outstanding balance; then, over the
- * page's own Period (`?period=`, Last 12 months when absent), its Principal repayments.
+ * Maturity date and time left today, the Mortgage's Outstanding balance and Net debt, and its
+ * Pledged 3a Accounts; then, over the page's own Period (`?period=`, Last 12 months when
+ * absent), its Debt reduction: Principal repayments and Indirect amortisation, shown apart.
  */
 export default async function MortgagePage({ params, searchParams }: MortgagePageProps) {
   const { id } = await params;
@@ -75,7 +78,11 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
   const today = swissToday();
   const [summary, period] = await loadMortgage(id, today, preset);
   const ctx = await getServiceContext();
-  const [candidates, fmt] = await Promise.all([listTrancheCandidates(ctx), getFormatter()]);
+  const [candidates, pledgeCandidates, fmt] = await Promise.all([
+    listTrancheCandidates(ctx),
+    listPledgeCandidates(ctx),
+    getFormatter(),
+  ]);
 
   return (
     <PeriodPendingProvider>
@@ -96,22 +103,41 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
           />
         </header>
 
-        <div role="group" aria-labelledby="outstanding-balance" className="flex flex-col gap-1">
-          <span id="outstanding-balance" className={GROUP_LABEL_CLASS}>
-            Outstanding balance
-          </span>
-          <span className={HEADLINE_AMOUNT_CLASS}>
-            {summary.outstandingBalanceMinor === null ? (
-              <span className="text-muted">—</span>
-            ) : (
-              fmt.amount(summary.outstandingBalanceMinor, { currency: BASE_CURRENCY })
-            )}
-          </span>
-          {summary.outstandingBalanceMinor === null && (
-            <span className="text-sm text-muted">
-              No FX rate yet to convert every Tranche to {BASE_CURRENCY}.
+        <div className="flex flex-wrap gap-x-10 gap-y-4">
+          <div role="group" aria-labelledby="outstanding-balance" className="flex flex-col gap-1">
+            <span id="outstanding-balance" className={GROUP_LABEL_CLASS}>
+              Outstanding balance
             </span>
-          )}
+            <span className={HEADLINE_AMOUNT_CLASS}>
+              {summary.outstandingBalanceMinor === null ? (
+                <span className="text-muted">—</span>
+              ) : (
+                fmt.amount(summary.outstandingBalanceMinor, { currency: BASE_CURRENCY })
+              )}
+            </span>
+            {summary.outstandingBalanceMinor === null && (
+              <span className="text-sm text-muted">
+                No FX rate yet to convert every Tranche to {BASE_CURRENCY}.
+              </span>
+            )}
+          </div>
+          <div role="group" aria-labelledby="net-debt" className="flex flex-col gap-1">
+            <span id="net-debt" className={GROUP_LABEL_CLASS}>
+              Net debt
+            </span>
+            <span className={HEADLINE_AMOUNT_CLASS}>
+              {summary.netDebtMinor === null ? (
+                <span className="text-muted">—</span>
+              ) : (
+                fmt.amount(summary.netDebtMinor, { currency: BASE_CURRENCY })
+              )}
+            </span>
+            <span className="text-sm text-muted">
+              {summary.netDebtMinor === null
+                ? `No FX rate yet to convert every balance to ${BASE_CURRENCY}.`
+                : 'Outstanding balance less the Pledged 3a balances.'}
+            </span>
+          </div>
         </div>
 
         <section aria-labelledby="tranches" className="flex flex-col gap-2">
@@ -123,6 +149,18 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
           ) : (
             <TrancheTable tranches={summary.tranches} date={summary.date} fmt={fmt} />
           )}
+        </section>
+
+        <section aria-labelledby="pledged" className="flex flex-col gap-2">
+          <h2 id="pledged" className={SECTION_TITLE_CLASS}>
+            Pledged 3a
+          </h2>
+          {summary.pledged.length === 0 ? (
+            <p className="text-sm text-muted">No 3a pledged to this Mortgage.</p>
+          ) : (
+            <PledgedTable mortgageId={summary.id} pledged={summary.pledged} fmt={fmt} />
+          )}
+          <PledgeForm mortgageId={summary.id} candidates={pledgeCandidates} />
         </section>
 
         <PeriodPendingRegion>
@@ -195,6 +233,51 @@ function TrancheTable({ tranches, date, fmt }: TrancheTableProps) {
                 )}
               </td>
               <td className="px-3 py-2">{timeLeftLabel(tranche, date)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+interface PledgedTableProps {
+  mortgageId: string;
+  pledged: readonly PledgedSummary[];
+  fmt: Formatter;
+}
+
+function PledgedTable({ mortgageId, pledged, fmt }: PledgedTableProps) {
+  return (
+    <div className={`${CARD_CLASS} overflow-x-auto`}>
+      <table aria-label="Pledged 3a" className="w-full text-sm">
+        <thead className="border-b border-rule text-muted">
+          <tr>
+            <th className={CELL}>3a Account</th>
+            <th className={`${CELL} text-right`}>Balance</th>
+            <th className={CELL}>
+              <span className="sr-only">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-rule">
+          {pledged.map((account) => (
+            <tr key={account.accountId}>
+              <td className="px-3 py-2">
+                <Link
+                  href={`/accounts/${account.accountId}`}
+                  className="font-medium underline hover:no-underline"
+                >
+                  {account.accountName}
+                </Link>
+                <span className="block text-xs text-muted">{account.bankName}</span>
+              </td>
+              <td className={NUMBER_CELL}>
+                {fmt.amount(account.balanceMinor, { currency: account.currency })}
+              </td>
+              <td className="px-3 py-2 text-right">
+                <UnpledgeButton mortgageId={mortgageId} account={account} />
+              </td>
             </tr>
           ))}
         </tbody>

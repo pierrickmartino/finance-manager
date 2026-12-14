@@ -67,3 +67,24 @@ describe("a Mortgage figure's Drill-down link", () => {
     expect(mortgageDrillOf({})).toBeNull();
   });
 });
+
+describe("a Pledged 3a's Indirect amortisation Drill-down link", () => {
+  it('names the Pledged 3a and reads back the same', () => {
+    const href = mortgageDrillHref('m1', {
+      period: 'year-to-date',
+      figure: 'indirectAmortisation',
+      pledgedId: 'p1',
+    });
+
+    expect(href).toBe(
+      '/mortgages/m1/drill?figure=indirectAmortisation&pledged=p1&period=year-to-date',
+    );
+    expect(
+      mortgageDrillOf({ figure: 'indirectAmortisation', pledged: 'p1', period: 'year-to-date' }),
+    ).toEqual({ period: 'year-to-date', figure: 'indirectAmortisation', pledgedId: 'p1' });
+    expect(mortgageDrillOf({ figure: 'indirectAmortisation' })).toEqual({
+      period: 'rolling-12-months',
+      figure: 'indirectAmortisation',
+    });
+  });
+});

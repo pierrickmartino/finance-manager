@@ -4,8 +4,15 @@ import { ActionForm } from '@/components/action-form';
 import { SelectField, SubmitButton, TextField } from '@/components/form';
 import { useFormatter } from '@/components/formatter-provider';
 import { RATE_TYPE_LABELS, RATE_TYPES } from '@/server/services/mortgages/input';
-import type { Mortgage, TrancheCandidate } from '@/server/services/mortgages';
-import { addTrancheAction, createMortgageAction, renameMortgageAction } from './actions';
+import { SMALL_BUTTON_CLASS } from '@/components/surface';
+import type { Mortgage, PledgeCandidate, TrancheCandidate } from '@/server/services/mortgages';
+import {
+  addTrancheAction,
+  createMortgageAction,
+  pledgeAccountAction,
+  renameMortgageAction,
+  unpledgeAccountAction,
+} from './actions';
 
 const NAME_MAX_LENGTH = 100;
 
@@ -96,6 +103,52 @@ export function AddTrancheForm({ mortgageId, candidates }: AddTrancheFormProps) 
       <div className="self-end">
         <SubmitButton isPending={false}>Add Tranche</SubmitButton>
       </div>
+    </ActionForm>
+  );
+}
+
+interface PledgeFormProps {
+  mortgageId: string;
+  candidates: readonly PledgeCandidate[];
+}
+
+/** Pledges a whole 3a Account pledged to no Mortgage yet to this one. */
+export function PledgeForm({ mortgageId, candidates }: PledgeFormProps) {
+  if (candidates.length === 0) {
+    return <p className="text-sm text-muted">No 3a Account left to pledge.</p>;
+  }
+  const accountOptions = candidates.map((account) => ({
+    value: account.id,
+    label: `${account.name} · ${account.bankName} (${account.currency})`,
+  }));
+  return (
+    <ActionForm
+      action={pledgeAccountAction.bind(null, mortgageId)}
+      label="Pledge a 3a"
+      successMessage="3a pledged."
+      className="flex flex-wrap items-end gap-3"
+    >
+      <SelectField label="3a Account" name="accountId" required options={accountOptions} />
+      <SubmitButton isPending={false}>Pledge</SubmitButton>
+    </ActionForm>
+  );
+}
+
+interface UnpledgeButtonProps {
+  mortgageId: string;
+  account: { accountId: string; accountName: string };
+}
+
+/** Releases the pledge of one 3a Account. */
+export function UnpledgeButton({ mortgageId, account }: UnpledgeButtonProps) {
+  return (
+    <ActionForm
+      action={unpledgeAccountAction.bind(null, mortgageId, account.accountId)}
+      label={`Unpledge ${account.accountName}`}
+    >
+      <button type="submit" className={SMALL_BUTTON_CLASS}>
+        Unpledge
+      </button>
     </ActionForm>
   );
 }

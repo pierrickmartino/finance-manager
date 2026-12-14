@@ -26,6 +26,7 @@ export const metadata: Metadata = { title: 'Drill-down · Finance Manager' };
 /** What each figure of the Mortgage page is called on its Drill-down. */
 const FIGURE_LABELS: Record<MortgageFigure, string> = {
   principalRepayments: 'Principal repayments',
+  indirectAmortisation: 'Indirect amortisation',
 };
 
 async function loadDrill(
@@ -40,6 +41,7 @@ async function loadDrill(
       today,
       figure: ref.figure,
       trancheId: ref.trancheId,
+      pledgedId: ref.pledgedId,
     });
   } catch (error: unknown) {
     if (error instanceof NotFoundError) notFound();
@@ -54,7 +56,7 @@ interface MortgageDrillPageProps {
 
 /**
  * A Mortgage figure's Drill-down (GLOSSARY: Drill-down): the Transactions behind one figure of
- * the Mortgage page, for one Tranche or the whole Mortgage, over the page's Period, with the
+ * the Mortgage page, for one Tranche, one Pledged 3a or the whole Mortgage, over the page's Period, with the
  * way back to the page as it was left.
  */
 export default async function MortgageDrillPage({ params, searchParams }: MortgageDrillPageProps) {
@@ -62,8 +64,8 @@ export default async function MortgageDrillPage({ params, searchParams }: Mortga
   const ref = mortgageDrillOf(await searchParams);
   const today = swissToday();
   const [drill, fmt] = await Promise.all([loadDrill(id, ref, today), getFormatter()]);
-  const { period, tranche, chfAmountMinor, transactions } = drill;
-  const subject = tranche ? tranche.accountName : period.name;
+  const { period, tranche, pledged, chfAmountMinor, transactions } = drill;
+  const subject = (tranche ?? pledged)?.accountName ?? period.name;
 
   return (
     <section className="flex flex-col gap-6">
@@ -79,7 +81,7 @@ export default async function MortgageDrillPage({ params, searchParams }: Mortga
         {' · '}
         {presetLabel(period.preset, period.to)}
       </p>
-      {/* Newest first: each the Tranche's side of a Transfer. */}
+      {/* Newest first: each the receiving side, on a Tranche or a Pledged 3a. */}
       <DrillTable transactions={transactions} fmt={fmt} />
     </section>
   );

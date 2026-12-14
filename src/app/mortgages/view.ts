@@ -33,34 +33,47 @@ export const mortgageHref = (id: string, period?: PeriodPreset): string =>
   withSearch(mortgagePath(id), periodParams(period));
 
 /** The figures of the Mortgage page that open a Drill-down (the service's `MORTGAGE_FIGURES`). */
-const DRILL_FIGURES = ['principalRepayments'] as const satisfies readonly MortgageFigure[];
+const DRILL_FIGURES = [
+  'principalRepayments',
+  'indirectAmortisation',
+] as const satisfies readonly MortgageFigure[];
 
 const isDrillFigure = (value: unknown): value is MortgageFigure =>
   (DRILL_FIGURES as readonly unknown[]).includes(value);
 
-/** One figure of the Mortgage page to drill into: a Tranche's, or the Mortgage's without one. */
+/**
+ * One figure of the Mortgage page to drill into: a Tranche's, a Pledged 3a's, or the Mortgage's
+ * without either.
+ */
 export interface MortgageDrillRef {
   period: PeriodPreset;
   figure: MortgageFigure;
   trancheId?: string;
+  pledgedId?: string;
 }
 
 /** The Drill-down of a figure of the Mortgage page over its Period. */
 export function mortgageDrillHref(
   id: string,
-  { period, figure, trancheId }: MortgageDrillRef,
+  { period, figure, trancheId, pledgedId }: MortgageDrillRef,
 ): string {
   const params: [string, string][] = [['figure', figure]];
   if (trancheId) params.push(['tranche', trancheId]);
+  if (pledgedId) params.push(['pledged', pledgedId]);
   return withSearch(`${mortgagePath(id)}/drill`, [...params, ...periodParams(period)]);
 }
 
 /** The figure a Drill-down's URL names, or null when it names none known. */
 export function mortgageDrillOf(params: MortgageParams): MortgageDrillRef | null {
-  const { figure, tranche } = params;
+  const { figure, tranche, pledged } = params;
   if (!isDrillFigure(figure)) return null;
   const period = mortgagePeriodOf(params);
-  return typeof tranche === 'string' ? { period, figure, trancheId: tranche } : { period, figure };
+  return {
+    period,
+    figure,
+    ...(typeof tranche === 'string' && { trancheId: tranche }),
+    ...(typeof pledged === 'string' && { pledgedId: pledged }),
+  };
 }
 
 /**

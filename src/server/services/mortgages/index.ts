@@ -6,7 +6,20 @@ export {
   type Mortgage,
   type MortgageInput,
 } from './mortgage';
-export { getMortgageSummary, type MortgageSummary, type TrancheSummary } from './summary';
+export {
+  getMortgageSummary,
+  type MortgageSummary,
+  type PledgedSummary,
+  type TrancheSummary,
+} from './summary';
+export {
+  listPledgeCandidates,
+  pledgeAccount,
+  unpledgeAccount,
+  type Pledge,
+  type PledgeCandidate,
+  type PledgeInput,
+} from './pledges';
 export {
   addTranche,
   findMortgageOfTranche,
@@ -21,6 +34,7 @@ export {
   type MortgageFigureTotal,
   type MortgagePeriod,
   type MortgagePeriodInput,
+  type PledgedPeriod,
   type TrancheFigure,
   type TranchePeriod,
 } from './period';

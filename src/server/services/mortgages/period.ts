@@ -6,7 +6,9 @@ import { loadDataStart } from '../analytics/data-start';
 import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
 import { loadRateTable, type RateTable } from '../fx';
+import { loadIndirectAmortisation } from './indirect';
 import { findMortgage } from './mortgage';
+import { loadPledgedAccounts, type PledgedAccount } from './pledges';
 
 /**
  * A Mortgage over a Period (GLOSSARY: Mortgage page): what happened to its Tranches between two
@@ -14,7 +16,7 @@ import { findMortgage } from './mortgage';
  */
 
 /** The figures read over a Period, each one a Drill-down of its own. */
-export const MORTGAGE_FIGURES = ['principalRepayments'] as const;
+export const MORTGAGE_FIGURES = ['principalRepayments', 'indirectAmortisation'] as const;
 export type MortgageFigure = (typeof MORTGAGE_FIGURES)[number];
 
 /** A Tranche's figure: its sum in the Tranche's own Currency and in CHF, and what it sums. */
@@ -44,6 +46,12 @@ export interface TranchePeriod {
   principalRepayments: TrancheFigure;
 }
 
+/** A Pledged 3a over the Period. */
+export interface PledgedPeriod extends PledgedAccount {
+  /** The money moved into the 3a in the Period (GLOSSARY: Indirect amortisation). */
+  indirectAmortisation: TrancheFigure;
+}
+
 /** A Mortgage over a Period: from the preset's start (cut to the data) to `to`, both included. */
 export interface MortgagePeriod {
   id: string;
@@ -54,6 +62,13 @@ export interface MortgagePeriod {
   tranches: TranchePeriod[];
   /** Every Tranche's Principal repayments in the Period. */
   principalRepayments: MortgageFigureTotal;
+  /** The Pledged 3a Accounts over the Period, by Bank and name. */
+  pledged: PledgedPeriod[];
+  /**
+   * Every Pledged 3a's Indirect amortisation in the Period: with the Principal repayments, the
+   * Debt reduction, shown apart.
+   */
+  indirectAmortisation: MortgageFigureTotal;
 }
 
 const periodInput = z.object({
@@ -127,7 +142,7 @@ function sumOrNull(values: readonly (number | null)[]): number | null {
 
 /** One Tranche's figure from the movements of all Tranches. */
 function trancheFigure(
-  tranche: TrancheRow,
+  tranche: Pick<TrancheRow, 'accountId' | 'currency'>,
   movements: readonly MovementRow[],
   rates: RateTable,
 ): TrancheFigure {
@@ -167,14 +182,20 @@ export async function readMortgageOverPeriod(
   const { firstTransaction } = await loadDataStart(ctx);
   const from = readStart(presetPeriod(preset), today, firstTransaction);
   const range = { from, to: today };
-  const [tranches, repayments, rates] = await Promise.all([
+  const [tranches, repayments, pledgedAccounts, indirect, rates] = await Promise.all([
     loadTranches(ctx.db, id),
     loadPrincipalRepayments(ctx.db, id, range),
+    loadPledgedAccounts(ctx.db, id),
+    loadIndirectAmortisation(ctx.db, id, range),
     loadRateTable(ctx, range),
   ]);
   const periods = tranches.map((tranche): TranchePeriod => ({
     ...tranche,
     principalRepayments: trancheFigure(tranche, repayments, rates),
+  }));
+  const pledged = pledgedAccounts.map((account): PledgedPeriod => ({
+    ...account,
+    indirectAmortisation: trancheFigure(account, indirect, rates),
   }));
   return {
     ...mortgage,
@@ -184,6 +205,11 @@ export async function readMortgageOverPeriod(
     principalRepayments: totalOf(
       periods.map((tranche) => tranche.principalRepayments),
       repayments,
+    ),
+    pledged,
+    indirectAmortisation: totalOf(
+      pledged.map((account) => account.indirectAmortisation),
+      indirect,
     ),
   };
 }
