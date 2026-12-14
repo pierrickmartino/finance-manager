@@ -52,10 +52,11 @@ export const FLOATING_CLASS = 'border border-rule-strong floating-surface';
 export const CARD_CLASS = `rounded-lg ${SURFACE_CLASS}`;
 /**
  * A master / detail page's detail, split in two cards: the subject (its title, total, chart and
- * breakdown) and its recent Transactions. Side by side at equal widths once the detail itself is
- * wide enough (64rem), stacked below that: its parent must be an `@container`.
+ * breakdown) and its recent Transactions. Side by side, 60 / 40, once the detail itself is wide
+ * enough (64rem), stacked below that: its parent must be an `@container`.
  */
-export const DETAIL_GRID_CLASS = 'grid items-start gap-6 @5xl:grid-cols-2';
+export const DETAIL_GRID_CLASS =
+  'grid items-start gap-6 @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]';
 /** Every notice's shape, whatever its tone: one corner, one edge, one inset. */
 const NOTICE_BASE = 'rounded-lg border px-3 py-2';
 /**
