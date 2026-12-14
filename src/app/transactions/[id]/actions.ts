@@ -53,7 +53,8 @@ function changedFields(current: Classification, formData: FormData): Classificat
   const categoryId = formText(formData, 'categoryId');
   if (categoryId !== (current.category?.id ?? '')) changes.categoryId = categoryId || null;
 
-  // Shown only for an Expense Category; when hidden, the service drops a Tranche it can't keep.
+  // Shown only for an Expense Category or a loan Account holding Tranches; when hidden, the
+  // service drops a Tranche it can't keep.
   if (formData.has('trancheId')) {
     const trancheId = formText(formData, 'trancheId');
     if (trancheId !== (current.tranche?.id ?? '')) changes.trancheId = trancheId || null;

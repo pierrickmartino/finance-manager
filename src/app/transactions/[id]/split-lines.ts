@@ -19,8 +19,8 @@ export interface SplitLineDraft {
    */
   payeeId?: string;
   /**
-   * The Tranche the line pays Mortgage interest for; absent or empty for none. Only a line in
-   * an Expense Category names one.
+   * The Tranche the line names, absent or empty for none: the one it pays Mortgage interest for,
+   * in an Expense Category, or the one it repays, on the Tranche's loan Account.
    */
   trancheId?: string;
   /** Comma-separated Tag names. */

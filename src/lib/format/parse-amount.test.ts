@@ -11,6 +11,9 @@ describe('parseAmount', () => {
     ['1.234,50', 'dot', 'EUR', 123450],
     ['1 234,50', 'space', 'EUR', 123450],
     ['  -0,1 ', 'space', 'EUR', -10],
+    // The minus sign and the en dash, as phone keyboards and autocorrect type them.
+    ['−500000', 'apostrophe', 'CHF', -50_000_000],
+    ["–1'000.50", 'apostrophe', 'CHF', -100_050],
     ['1234', 'apostrophe', 'JPY', 1234],
     ['90071992547409.91', 'apostrophe', 'CHF', 9007199254740991],
   ] as const)('reads "%s" (%s, %s) as %i minor units', (text, format, currency, minor) => {
@@ -25,6 +28,8 @@ describe('parseAmount', () => {
     ['1.5', 'dot', 'EUR'],
     ['1.5', 'apostrophe', 'JPY'],
     ['--1', 'apostrophe', 'CHF'],
+    ['−-1', 'apostrophe', 'CHF'],
+    ['—1', 'apostrophe', 'CHF'],
     ['90071992547409.92', 'apostrophe', 'CHF'],
   ] as const)('rejects "%s" (%s, %s)', (text, format, currency) => {
     expect(parseAmount(text, format, currency)).toBeNull();

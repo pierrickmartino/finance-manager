@@ -1,5 +1,6 @@
+import { z } from 'zod';
+import { addDays } from '@/lib/dates';
 import type { Queryable } from '@/server/db/client';
-import { hasTransactions, refuseOpeningAfterTransactions, setOpeningBalance } from '../accounts';
 import { mutate, type ServiceContext } from '../context';
 import { ConflictError, NotFoundError, parseInput, ValidationError } from '../errors';
 import type { HistorySnapshot } from '../history';
@@ -11,10 +12,12 @@ import {
   type TrancheInput,
   type TrancheTermsInput,
 } from './input';
-import { z } from 'zod';
+import { balanceTakenOver, loadRepayments, loadTrancheBases } from './tranche-balances';
 
-/** The terms that make a loan Account a Tranche of a Mortgage. */
+/** A Tranche of a Mortgage: a part of a loan Account, with its terms and amount borrowed. */
 export interface TrancheTerms {
+  id: string;
+  /** The loan Account holding it. */
   accountId: string;
   mortgageId: string;
   rateType: RateType;
@@ -22,20 +25,102 @@ export interface TrancheTerms {
   rateBasisPoints: number;
   startDate: string;
   maturityDate: string | null;
+  /** Owed from the start date: positive, in minor units of the Account's Currency. */
+  amountBorrowedMinor: number;
+  /** The Tranche of the same Account it took over from (a Refinancing); null when none. */
+  replacesTrancheId: string | null;
 }
 
-export const TRANCHE_COLUMNS = `tr.account_id AS "accountId", tr.mortgage_id AS "mortgageId",
+export const TRANCHE_COLUMNS = `tr.id, tr.account_id AS "accountId", tr.mortgage_id AS "mortgageId",
   tr.rate_type AS "rateType", tr.rate_basis_points AS "rateBasisPoints",
-  tr.start_date AS "startDate", tr.maturity_date AS "maturityDate"`;
+  tr.start_date AS "startDate", tr.maturity_date AS "maturityDate",
+  tr.amount_borrowed_minor AS "amountBorrowedMinor",
+  tr.replaces_tranche_id AS "replacesTrancheId"`;
+
+/**
+ * SQL: a Tranche's name, for a Tranche aliased `tr` in an Account aliased `a`: the Account's name,
+ * and its start date when the Account holds several Tranches.
+ */
+export const TRANCHE_NAME = `CASE
+    WHEN EXISTS (SELECT 1 FROM tranche sib WHERE sib.account_id = tr.account_id AND sib.id <> tr.id)
+    THEN a.name || ' · ' || to_char(tr.start_date, 'YYYY-MM-DD')
+    ELSE a.name END`;
 
 function snapshot(terms: TrancheTerms): HistorySnapshot {
   return { ...terms };
 }
 
+/** Locks the loan Account and refuses one that is no loan or holds another Mortgage's Tranches. */
+async function lockLoanAccount(db: Queryable, accountId: string, mortgageId: string) {
+  const account = await db.query<{ kind: string }>(
+    'SELECT kind FROM account WHERE id = $1 FOR UPDATE',
+    [accountId],
+  );
+  const found = account.rows[0];
+  if (!found) throw new NotFoundError('Account not found');
+  if (found.kind !== 'loan') throw new ValidationError('Only a loan Account can hold a Tranche');
+  const other = await db.query<{ name: string }>(
+    `SELECT m.name FROM tranche tr JOIN mortgage m ON m.id = tr.mortgage_id
+      WHERE tr.account_id = $1 AND tr.mortgage_id <> $2 LIMIT 1`,
+    [accountId, mortgageId],
+  );
+  const taken = other.rows[0];
+  if (taken) {
+    throw new ConflictError(`This Account already holds a Tranche of "${taken.name}"`);
+  }
+}
+
+const REPLACES_FIELD = 'replacesTrancheId';
+
 /**
- * Makes a loan Account a Tranche of the Mortgage, with its terms and opening balance (ADR-0042):
- * from then on its balance is computed from that opening balance and its Transactions, and its
- * Balance snapshots are checks. A loan Account belongs to at most one Mortgage.
+ * The amount borrowed by a Tranche that replaces `replacedId` from `startDate` (a Refinancing in
+ * the same Account): the one given, else the balance it takes over. Refuses a Tranche to replace
+ * that is in another Account or Mortgage, not started before, or already replaced.
+ */
+async function takeOver(
+  db: Queryable,
+  replacedId: string,
+  replacing: { accountId: string; mortgageId: string; startDate: string },
+  amountBorrowedMinor: number | null,
+): Promise<number> {
+  const refuse = (message: string): never => {
+    throw new ValidationError(message, { [REPLACES_FIELD]: message });
+  };
+  const result = await db.query<TrancheTerms & { isReplaced: boolean }>(
+    `SELECT ${TRANCHE_COLUMNS},
+            EXISTS (SELECT 1 FROM tranche r WHERE r.replaces_tranche_id = tr.id) AS "isReplaced"
+       FROM tranche tr WHERE tr.id = $1 FOR UPDATE`,
+    [replacedId],
+  );
+  const replaced = result.rows[0];
+  if (!replaced || replaced.mortgageId !== replacing.mortgageId) {
+    return refuse('Choose a Tranche of this Mortgage to replace');
+  }
+  if (replaced.accountId !== replacing.accountId) {
+    return refuse(
+      'Only a Tranche in the same loan Account can be replaced: refinance another by a Transfer',
+    );
+  }
+  if (replaced.isReplaced) return refuse('This Tranche is already replaced');
+  if (replaced.startDate >= replacing.startDate) {
+    return refuse('The start date must be after the start of the Tranche it replaces');
+  }
+  if (amountBorrowedMinor !== null) return amountBorrowedMinor;
+  // What it owes at the end of the day before: from the start date on, a repayment naming no
+  // Tranche counts for the replacing one, the only one open then, so it must not count here too.
+  const dayBefore = addDays(replacing.startDate, -1);
+  const basis = (await loadTrancheBases(db, [replacedId])).get(replacedId)!;
+  const repayments = await loadRepayments(db, [replacedId], { from: null, to: dayBefore });
+  const owed = -balanceTakenOver(basis, repayments, dayBefore);
+  if (owed <= 0) return refuse('The Tranche it replaces owes nothing on that start date');
+  return owed;
+}
+
+/**
+ * Adds a Tranche to the Mortgage, held in a loan Account (ADR-0043): its terms and the amount it
+ * borrowed, owed from its start date. The Account's own opening balance and Transactions are left
+ * as they are, whatever their dates. An Account holds Tranches of at most one Mortgage. A Tranche
+ * that replaces another in the same Account takes over its balance on the start date.
  */
 export async function addTranche(
   ctx: ServiceContext,
@@ -43,30 +128,28 @@ export async function addTranche(
   input: TrancheInput,
 ): Promise<TrancheTerms> {
   const values = parseInput(trancheInput, input);
-  return mutate(ctx, async (scope) => {
-    const { tx, history } = scope;
+  return mutate(ctx, async ({ tx, history }) => {
     await findMortgage(tx, mortgageId);
-    const account = await tx.query<{ kind: string; mortgageName: string | null }>(
-      `SELECT a.kind, m.name AS "mortgageName"
-       FROM account a
-       LEFT JOIN tranche tr ON tr.account_id = a.id
-       LEFT JOIN mortgage m ON m.id = tr.mortgage_id
-       WHERE a.id = $1 FOR UPDATE OF a`,
-      [values.accountId],
-    );
-    const found = account.rows[0];
-    if (!found) throw new NotFoundError('Account not found');
-    if (found.kind !== 'loan') throw new ValidationError('Only a loan Account can be a Tranche');
-    if (found.mortgageName !== null) {
-      throw new ConflictError(`This Account is already a Tranche of "${found.mortgageName}"`);
+    await lockLoanAccount(tx, values.accountId, mortgageId);
+    const amountBorrowedMinor =
+      values.replacesTrancheId === null
+        ? values.amountBorrowedMinor
+        : await takeOver(
+            tx,
+            values.replacesTrancheId,
+            { ...values, mortgageId },
+            values.amountBorrowedMinor,
+          );
+    if (amountBorrowedMinor === null) {
+      throw new ValidationError('Amount borrowed is required', {
+        amountBorrowedMinor: 'Amount borrowed is required',
+      });
     }
-    const opening = await resolveOpening(tx, values);
-    await refuseOpeningAfterTransactions(tx, values.accountId, opening.date);
-    await setOpeningBalance(scope, values.accountId, opening);
     const inserted = await tx.query<TrancheTerms>(
       `INSERT INTO tranche AS tr
-         (account_id, mortgage_id, rate_type, rate_basis_points, start_date, maturity_date)
-       VALUES ($1, $2, $3, $4, $5, $6)
+         (account_id, mortgage_id, rate_type, rate_basis_points, start_date, maturity_date,
+          amount_borrowed_minor, replaces_tranche_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING ${TRANCHE_COLUMNS}`,
       [
         values.accountId,
@@ -75,10 +158,12 @@ export async function addTranche(
         values.rateBasisPoints,
         values.startDate,
         values.maturityDate,
+        amountBorrowedMinor,
+        values.replacesTrancheId,
       ],
     );
     const terms = inserted.rows[0]!;
-    await history.record('tranche', terms.accountId, null, snapshot(terms));
+    await history.record('tranche', terms.id, null, snapshot(terms));
     return terms;
   });
 }
@@ -86,111 +171,69 @@ export async function addTranche(
 const TRANCHE_NOT_FOUND = 'Tranche not found';
 const trancheId = z.uuid();
 
-/** The Tranche's terms and its Account's opening date, locked for the edit. */
+/**
+ * The Tranche's terms, locked for the edit, with the start dates bounding its own: the start of
+ * the Tranche it replaces and of the one replacing it.
+ */
 async function findTrancheForUpdate(
   db: Queryable,
-  accountId: string,
-): Promise<{ terms: TrancheTerms; openingDate: string | null }> {
-  if (!trancheId.safeParse(accountId).success) throw new NotFoundError(TRANCHE_NOT_FOUND);
-  const result = await db.query<TrancheTerms & { openingDate: string | null }>(
-    `SELECT ${TRANCHE_COLUMNS}, a.opening_date AS "openingDate"
-       FROM tranche tr JOIN account a ON a.id = tr.account_id
-      WHERE tr.account_id = $1 FOR UPDATE OF tr`,
-    [accountId],
+  id: string,
+): Promise<{ terms: TrancheTerms; replacesFrom: string | null; replacedOn: string | null }> {
+  if (!trancheId.safeParse(id).success) throw new NotFoundError(TRANCHE_NOT_FOUND);
+  const result = await db.query<
+    TrancheTerms & { replacesFrom: string | null; replacedOn: string | null }
+  >(
+    `SELECT ${TRANCHE_COLUMNS},
+            (SELECT o.start_date FROM tranche o WHERE o.id = tr.replaces_tranche_id) AS "replacesFrom",
+            (SELECT r.start_date FROM tranche r WHERE r.replaces_tranche_id = tr.id) AS "replacedOn"
+       FROM tranche tr WHERE tr.id = $1 FOR UPDATE OF tr`,
+    [id],
   );
   const found = result.rows[0];
   if (!found) throw new NotFoundError(TRANCHE_NOT_FOUND);
-  const { openingDate, ...terms } = found;
-  return { terms, openingDate };
+  const { replacesFrom, replacedOn, ...terms } = found;
+  return { terms, replacesFrom, replacedOn };
 }
 
 /**
- * Edits a Tranche's terms: its rate type, rate, start and Maturity dates, checked as when it was
- * added. Its opening balance and Transactions stay as they are, so its balance does not change;
- * its start date must stay on or before its opening date.
+ * Edits a Tranche's terms: its rate type, rate, start and Maturity dates and amount borrowed,
+ * checked as when it was added. Its Account is left as it is. A Refinancing keeps its order: the
+ * start date stays after the one of the Tranche it replaces and before the one replacing it.
  */
 export async function updateTrancheTerms(
   ctx: ServiceContext,
-  accountId: string,
+  id: string,
   input: TrancheTermsInput,
 ): Promise<TrancheTerms> {
   const values = parseInput(trancheTermsInput, input);
   return mutate(ctx, async ({ tx, history }) => {
-    const before = await findTrancheForUpdate(tx, accountId);
-    if (before.openingDate !== null && before.openingDate < values.startDate) {
-      const message = `The start date must not be after the opening date (${before.openingDate})`;
+    const before = await findTrancheForUpdate(tx, id);
+    const outOfOrder =
+      (before.replacesFrom !== null && values.startDate <= before.replacesFrom) ||
+      (before.replacedOn !== null && values.startDate >= before.replacedOn);
+    if (outOfOrder) {
+      const message = 'The start date must stay between the Tranches of its Refinancing';
       throw new ValidationError(message, { startDate: message });
     }
     const updated = await tx.query<TrancheTerms>(
       `UPDATE tranche AS tr
-          SET rate_type = $2, rate_basis_points = $3, start_date = $4, maturity_date = $5
-        WHERE account_id = $1
+          SET rate_type = $2, rate_basis_points = $3, start_date = $4, maturity_date = $5,
+              amount_borrowed_minor = $6
+        WHERE id = $1
         RETURNING ${TRANCHE_COLUMNS}`,
-      [accountId, values.rateType, values.rateBasisPoints, values.startDate, values.maturityDate],
+      [
+        id,
+        values.rateType,
+        values.rateBasisPoints,
+        values.startDate,
+        values.maturityDate,
+        values.amountBorrowedMinor,
+      ],
     );
     const after = updated.rows[0]!;
-    await history.record('tranche', accountId, snapshot(before.terms), snapshot(after));
+    await history.record('tranche', id, snapshot(before.terms), snapshot(after));
     return after;
   });
-}
-
-interface Opening {
-  amountMinor: number;
-  date: string;
-}
-
-/**
- * The Tranche's opening balance. A loan Account that so far had only Balance snapshots is
- * converted (ADR-0042): its earliest snapshot becomes the opening balance on that date, and
- * the later ones stay as checks. Any other loan Account takes the opening balance given.
- */
-async function resolveOpening(
-  db: Queryable,
-  values: z.output<typeof trancheInput>,
-): Promise<Opening> {
-  const earliest = await earliestSnapshotOfSnapshotOnly(db, values.accountId);
-  if (earliest === null) {
-    if (values.openingBalanceMinor === null) {
-      throw new ValidationError('Opening balance is required', {
-        openingBalanceMinor: 'Opening balance is required',
-      });
-    }
-    return {
-      amountMinor: values.openingBalanceMinor,
-      date: values.openingDate ?? values.startDate,
-    };
-  }
-  if (values.openingBalanceMinor !== null || values.openingDate !== null) {
-    throw new ValidationError(
-      `This loan's earliest Balance snapshot (${earliest.date}) is its opening balance: leave the opening balance and date blank`,
-    );
-  }
-  if (earliest.date < values.startDate) {
-    throw new ValidationError(
-      `The start date must not be after this loan's earliest Balance snapshot (${earliest.date})`,
-    );
-  }
-  if (earliest.amountMinor >= 0) {
-    throw new ValidationError(
-      `This loan's earliest Balance snapshot (${earliest.date}) must be negative to open the Tranche`,
-    );
-  }
-  return earliest;
-}
-
-/** The earliest Balance snapshot of an Account with no Transactions; null otherwise. */
-async function earliestSnapshotOfSnapshotOnly(
-  db: Queryable,
-  accountId: string,
-): Promise<Opening | null> {
-  if (await hasTransactions(db, accountId)) return null;
-  const result = await db.query<Opening>(
-    `SELECT balance_minor AS "amountMinor", date
-     FROM balance_snapshot WHERE account_id = $1
-     ORDER BY date LIMIT 1`,
-    [accountId],
-  );
-  return result.rows[0] ?? null;
 }
 
 /** A loan Account that could become a Tranche. */
@@ -201,26 +244,34 @@ export interface TrancheCandidate {
   currency: string;
 }
 
-/** The active loan Accounts in no Mortgage yet, by Bank and name. */
-export async function listTrancheCandidates(ctx: ServiceContext): Promise<TrancheCandidate[]> {
+/**
+ * The active loan Accounts that could hold a Tranche of the Mortgage: those holding no other
+ * Mortgage's Tranche, by Bank and name.
+ */
+export async function listTrancheCandidates(
+  ctx: ServiceContext,
+  mortgageId: string,
+): Promise<TrancheCandidate[]> {
   const result = await ctx.db.query<TrancheCandidate>(
     `SELECT a.id, a.name, b.name AS "bankName", a.currency
      FROM account a
      JOIN bank b ON b.id = a.bank_id
      WHERE a.kind = 'loan' AND a.archived_at IS NULL
-       AND NOT EXISTS (SELECT 1 FROM tranche tr WHERE tr.account_id = a.id)
+       AND NOT EXISTS (SELECT 1 FROM tranche tr
+                        WHERE tr.account_id = a.id AND tr.mortgage_id <> $1::uuid)
      ORDER BY lower(b.name), lower(a.name), a.id`,
+    [mortgageId],
   );
   return result.rows;
 }
 
-/** The Mortgage the Account is a Tranche of; null when it is not a Tranche. */
+/** The Mortgage whose Tranches the Account holds; null when it holds none. */
 export async function findMortgageOfTranche(
   ctx: ServiceContext,
   accountId: string,
 ): Promise<Mortgage | null> {
   const result = await ctx.db.query<Mortgage>(
-    `SELECT m.id, m.name FROM tranche tr JOIN mortgage m ON m.id = tr.mortgage_id
+    `SELECT DISTINCT m.id, m.name FROM tranche tr JOIN mortgage m ON m.id = tr.mortgage_id
      WHERE tr.account_id = $1`,
     [accountId],
   );

@@ -4,6 +4,7 @@ import { NotFoundError, ValidationError } from '../errors';
 import { recordClassificationChanges } from '../transactions/classification';
 import { SELECT_TRANSACTION, transactionSnapshot, type Transaction } from '../transactions/model';
 import { anySplit } from '../transactions/split-guard';
+import { NAMES_OWN_TRANCHE } from '../transactions/tranche-link';
 import { sameSide, sideLabel, sortSides, type TransferSideRef } from './sides';
 
 /**
@@ -116,8 +117,18 @@ function checkPair(sides: readonly LockedSide[], refs: readonly TransferSideRef[
  * Links two sides, each a whole Transaction or a Split line, as a Transfer. A split Transaction
  * can't be a side as a whole: only its lines can. Transfers carry no Category, so linking clears
  * it on both sides (classification and Rules then refuse to set one while the link holds). A
- * Split line side loses its own Payee too (ADR-0006); a whole Transaction keeps its Payee.
+ * Split line side loses its own Payee too (ADR-0006); a whole Transaction keeps its Payee. A side
+ * keeps the Tranche it names only on that Tranche's loan Account: a Principal repayment.
  */
+/** SQL: whether the side aliased `owner` names a Tranche of its own loan Account. */
+const KEEPS_TRANCHE = (owner: 't' | 'sl'): string =>
+  NAMES_OWN_TRANCHE(
+    owner,
+    owner === 't'
+      ? 't.account_id'
+      : `(SELECT p.account_id FROM "transaction" p WHERE p.id = sl.transaction_id)`,
+  );
+
 export async function linkPair(
   scope: MutationScope,
   refs: readonly TransferSideRef[],
@@ -140,13 +151,17 @@ export async function linkPair(
   const classified = [...new Set(sides.map((side) => side.transaction.id))];
   await recordClassificationChanges(scope, classified, async () => {
     await tx.query(
-      `UPDATE "transaction" SET category_id = NULL, tranche_id = NULL
-       WHERE id = ANY($1::uuid[]) AND (category_id IS NOT NULL OR tranche_id IS NOT NULL)`,
+      `UPDATE "transaction" t
+          SET category_id = NULL,
+              tranche_id = CASE WHEN ${KEEPS_TRANCHE('t')} THEN tranche_id END
+        WHERE id = ANY($1::uuid[]) AND (category_id IS NOT NULL OR tranche_id IS NOT NULL)`,
       [wholeIds],
     );
     await tx.query(
-      `UPDATE split_line SET category_id = NULL, payee_id = NULL, tranche_id = NULL, transfer_id = $1
-       WHERE id = ANY($2::uuid[])`,
+      `UPDATE split_line sl
+          SET category_id = NULL, payee_id = NULL, transfer_id = $1,
+              tranche_id = CASE WHEN ${KEEPS_TRANCHE('sl')} THEN tranche_id END
+        WHERE id = ANY($2::uuid[])`,
       [id, lineIds],
     );
   });

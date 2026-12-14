@@ -2,17 +2,21 @@ import { z } from 'zod';
 import type { Queryable } from '@/server/db/client';
 import type { CategoryGroupType } from '../categories';
 import { ValidationError } from '../errors';
+import { TRANCHE_NAME } from '../mortgages/tranches';
 
 /**
- * Mortgage interest (GLOSSARY: Borrowing): a Transaction or a Split line under an Expense
- * Category can name the Tranche it pays interest for. The link is stored with the
- * classification; Rules and recognition never set it.
+ * A Transaction or a Split line can name a Tranche (GLOSSARY: Borrowing): Mortgage interest, under
+ * an Expense Category, names the Tranche it pays interest for; a line on a Tranche's own loan
+ * Account names the Tranche it repays (a Principal repayment, ADR-0043). The link is stored with
+ * the classification; Rules and recognition never set it.
  */
 
-/** The Tranche a Transaction or Split line names: its loan Account. */
+/** The Tranche a Transaction or Split line names. */
 export interface TrancheRef {
   id: string;
   name: string;
+  /** The loan Account holding it. */
+  accountId: string;
 }
 
 /** The SQL aliases of the rows that name a Tranche: a Transaction (`t`) or a Split line (`sl`). */
@@ -20,12 +24,25 @@ export type TrancheOwnerAlias = 't' | 'sl';
 
 /** SQL: the Tranche a row aliased `owner` names, as a TrancheRef, or NULL. */
 export const SELECT_TRANCHE_REF = (owner: TrancheOwnerAlias): string =>
-  `(SELECT json_build_object('id', ta.id, 'name', ta.name)
-      FROM tranche tr JOIN account ta ON ta.id = tr.account_id
-     WHERE tr.account_id = ${owner}.tranche_id)`;
+  `(SELECT json_build_object('id', tr.id, 'name', ${TRANCHE_NAME}, 'accountId', tr.account_id)
+      FROM tranche tr JOIN account a ON a.id = tr.account_id
+     WHERE tr.id = ${owner}.tranche_id)`;
 
-/** What a Tranche may be named on: an Expense Category, in the Tranche's Currency. */
+/**
+ * SQL: whether the Tranche a row aliased `owner` names is held in the Account `accountId` (a
+ * column), the Account the row is on: a Principal repayment, whatever its Category.
+ */
+export const NAMES_OWN_TRANCHE = (owner: string, accountId: string): string =>
+  `EXISTS (SELECT 1 FROM tranche own
+            WHERE own.id = ${owner}.tranche_id AND own.account_id = ${accountId})`;
+
+/**
+ * What a Tranche may be named on: a line on its own loan Account, or Mortgage interest in an
+ * Expense Category, in the Tranche's Currency.
+ */
 export interface TrancheNaming {
+  /** The Account of the Transaction the line is on. */
+  accountId: string;
   /** The Category group type the line ends up under; null without a Category. */
   groupType: CategoryGroupType | null;
   /** The Currency of the Transaction paying. */
@@ -37,27 +54,32 @@ export interface TrancheNaming {
 const trancheId = z.uuid();
 
 /**
- * The Tranche id to store: `id` checked against what it is named on, or null for none. Refuses a
- * line outside an Expense Category, an Account that is no Tranche, and another Currency.
+ * The Tranche id to store: `id` checked against what it is named on, or null for none. A line on
+ * the Tranche's own loan Account may name it whatever its Category; any other line only as
+ * Mortgage interest, in an Expense Category and the Tranche's Currency.
  */
 export async function resolveTrancheId(
   db: Queryable,
   id: string | null | undefined,
-  { groupType, currency, what }: TrancheNaming,
+  { accountId, groupType, currency, what }: TrancheNaming,
 ): Promise<string | null> {
   if (id == null) return null;
-  if (groupType !== 'expense') {
-    throw new ValidationError(`Only a ${what} in an Expense Category can name a Tranche`);
-  }
   const notTranche = new ValidationError('Choose a Tranche of a Mortgage');
   if (!trancheId.safeParse(id).success) throw notTranche;
-  const result = await db.query<{ currency: string }>(
-    `SELECT a.currency FROM tranche tr JOIN account a ON a.id = tr.account_id
-      WHERE tr.account_id = $1`,
+  const result = await db.query<{ accountId: string; currency: string }>(
+    `SELECT tr.account_id AS "accountId", a.currency
+       FROM tranche tr JOIN account a ON a.id = tr.account_id
+      WHERE tr.id = $1`,
     [id],
   );
   const tranche = result.rows[0];
   if (!tranche) throw notTranche;
+  if (tranche.accountId === accountId) return id;
+  if (groupType !== 'expense') {
+    throw new ValidationError(
+      `Only a ${what} in an Expense Category, or on the Tranche's loan Account, can name a Tranche`,
+    );
+  }
   if (tranche.currency !== currency) {
     throw new ValidationError("Mortgage interest must be paid in its Tranche's Currency");
   }

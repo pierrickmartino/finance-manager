@@ -3,23 +3,29 @@ import { createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
 import { createCategory, createCategoryGroup } from '../src/server/services/categories';
 import { addDays, swissToday } from '../src/server/services/fx/dates';
+import {
+  addTranche as addTrancheService,
+  createMortgage,
+  listTrancheChoices,
+} from '../src/server/services/mortgages';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
 import { splitTransaction } from '../src/server/services/transactions/split';
 import { linkTransfer, splitLineSide, transactionSide } from '../src/server/services/transfers';
 import { withServices } from './support/services';
 
 const OPENING_DATE = '2021-01-01';
+/** The SARON Tranche starts after the loan Account's first Transaction (ADR-0043). */
+const SARON_START = '2022-01-01';
 
 interface Household {
   current: string;
-  fixed: string;
-  saron: string;
+  loan: string;
   pillar: string;
 }
 
 /**
- * A current Account, two loan Accounts not yet in any Mortgage and a 3a Account holding
- * CHF 20'000, all at one Bank.
+ * A current Account, one loan Account owing CHF 800'000 at the bank, not yet in any Mortgage, with
+ * a CHF 100 fee booked in 2021, and a 3a Account holding CHF 20'000, all at one Bank.
  */
 async function seedAccounts(suffix: number): Promise<Household> {
   return withServices(async (ctx) => {
@@ -40,25 +46,35 @@ async function seedAccounts(suffix: number): Promise<Household> {
           openingDate: OPENING_DATE,
         })
       ).id;
-    return {
+    const household = {
       current: await account(`Household ${suffix}`, 'current', 100_000_00),
-      fixed: await account(`Fixed 10y ${suffix}`, 'loan', 0),
-      saron: await account(`SARON ${suffix}`, 'loan', 0),
+      loan: await account(`Mortgage account ${suffix}`, 'loan', -800_000_00),
       pillar: await account(`Pillar 3a ${suffix}`, '3a', 20_000_00),
     };
+    await createManualTransaction(ctx, {
+      accountId: household.loan,
+      bookingDate: '2021-03-31',
+      amountMinor: -100_00,
+      description: `Loan fee ${suffix}`,
+    });
+    return household;
   });
 }
 
 /**
  * Ten days ago, a combined debit of CHF 6'250: a Mortgage interest line of CHF 1'250 naming the
- * fixed Tranche, and a Principal repayment line of CHF 5'000 linked as a Transfer to it. Twenty
- * days ago, CHF 7'000 moved by a Transfer into the 3a.
+ * fixed Tranche, and a Principal repayment line of CHF 5'000 linked as a Transfer to the loan
+ * Account, naming no Tranche yet. Twenty days ago, CHF 7'000 moved by a Transfer into the 3a.
+ * Returns the repayment's loan Account side.
  */
-async function seedPayments(household: Household, suffix: number): Promise<void> {
+async function seedPayments(household: Household, suffix: number): Promise<string> {
   const today = swissToday();
-  await withServices(async (ctx) => {
+  return withServices(async (ctx) => {
     const group = await createCategoryGroup(ctx, { name: `Housing ${suffix}`, type: 'expense' });
     const interest = await createCategory(ctx, { groupId: group.id, name: 'Mortgage interest' });
+    const fixed = (await listTrancheChoices(ctx, { currency: 'CHF' })).find(
+      (choice) => choice.name === `Mortgage account ${suffix} · ${OPENING_DATE}`,
+    )!;
     const manual = async (accountId: string, daysAgo: number, amountMinor: number) =>
       (
         await createManualTransaction(ctx, {
@@ -71,10 +87,10 @@ async function seedPayments(household: Household, suffix: number): Promise<void>
 
     const payment = await manual(household.current, 10, -6_250_00);
     const split = await splitTransaction(ctx, payment, [
-      { amountMinor: -1_250_00, categoryId: interest.id, trancheId: household.fixed },
+      { amountMinor: -1_250_00, categoryId: interest.id, trancheId: fixed.id },
       { amountMinor: -5_000_00, categoryId: interest.id },
     ]);
-    const repayment = await manual(household.fixed, 10, 5_000_00);
+    const repayment = await manual(household.loan, 10, 5_000_00);
     await linkTransfer(ctx, {
       sides: [splitLineSide(split.splitLines[1]!.id), transactionSide(repayment)],
     });
@@ -84,14 +100,18 @@ async function seedPayments(household: Household, suffix: number): Promise<void>
     await linkTransfer(ctx, {
       sides: [transactionSide(contributionOut), transactionSide(contributionIn)],
     });
+    return repayment;
   });
 }
 
 interface TrancheFields {
   account: string;
+  /** The Tranche's name on the Mortgage page once added. */
+  name: string;
   rateType: 'Fixed' | 'SARON';
   rate: string;
-  openingBalance: string;
+  amountBorrowed: string;
+  startDate: string;
   maturityDate?: string;
 }
 
@@ -100,13 +120,13 @@ async function addTranche(page: Page, fields: TrancheFields): Promise<void> {
   await form.getByLabel('Loan Account').selectOption({ label: fields.account });
   await form.getByLabel('Rate type').selectOption({ label: fields.rateType });
   await form.getByLabel('Rate (%)').fill(fields.rate);
-  await form.getByLabel('Opening balance').fill(fields.openingBalance);
-  await form.getByLabel('Start date').fill(OPENING_DATE);
+  await form.getByLabel('Amount borrowed').fill(fields.amountBorrowed);
+  await form.getByLabel('Start date').fill(fields.startDate);
   if (fields.maturityDate) await form.getByLabel('Maturity date').fill(fields.maturityDate);
   await form.getByRole('button', { name: 'Add Tranche' }).click();
   await expect(
     page.getByRole('table', { name: 'Tranches' }).getByRole('link', {
-      name: fields.account.split(' · ')[0],
+      name: fields.name,
       exact: true,
     }),
   ).toBeVisible();
@@ -117,13 +137,16 @@ function figure(scope: Page | Locator, label: string): Locator {
   return scope.getByRole('group', { name: label, exact: true });
 }
 
-test('a Mortgage page shows its Tranches, Net debt, interest and Debt reduction', async ({
+test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest and Debt reduction', async ({
   page,
 }) => {
   const suffix = Date.now();
   const bankName = `Mortgage bank ${suffix}`;
   const household = await seedAccounts(suffix);
   const mortgageName = `Home ${suffix}`;
+  const loan = `Mortgage account ${suffix}`;
+  const fixed = `${loan} · ${OPENING_DATE}`;
+  const saron = `${loan} · ${SARON_START}`;
 
   await page.goto('/mortgages');
   const create = page.getByRole('form', { name: 'New Mortgage' });
@@ -136,17 +159,22 @@ test('a Mortgage page shows its Tranches, Net debt, interest and Debt reduction'
   await expect(page.getByRole('heading', { level: 1, name: mortgageName })).toBeVisible();
 
   await addTranche(page, {
-    account: `Fixed 10y ${suffix} · ${bankName} (CHF)`,
+    account: `${loan} · ${bankName} (CHF)`,
+    name: loan,
     rateType: 'Fixed',
     rate: '1.25',
-    openingBalance: '-500000',
+    amountBorrowed: '500000',
+    startDate: OPENING_DATE,
     maturityDate: '2031-01-01',
   });
+  // A second Tranche in the same Account, starting after its first Transaction.
   await addTranche(page, {
-    account: `SARON ${suffix} · ${bankName} (CHF)`,
+    account: `${loan} · ${bankName} (CHF)`,
+    name: saron,
     rateType: 'SARON',
     rate: '0.80',
-    openingBalance: '-300000',
+    amountBorrowed: '300000',
+    startDate: SARON_START,
   });
 
   const pledge = page.getByRole('form', { name: 'Pledge a 3a' });
@@ -160,30 +188,142 @@ test('a Mortgage page shows its Tranches, Net debt, interest and Debt reduction'
     }),
   ).toContainText("CHF 20'000.00");
 
-  await seedPayments(household, suffix);
+  const repayment = await seedPayments(household, suffix);
   await page.reload();
 
   const tranches = page.getByRole('table', { name: 'Tranches', exact: true });
-  await expect(
-    tranches.getByRole('row', { name: new RegExp(`Fixed 10y ${suffix}`) }),
-  ).toContainText("CHF -495'000.00");
-  await expect(tranches.getByRole('row', { name: new RegExp(`SARON ${suffix}`) })).toContainText(
-    "CHF -300'000.00",
-  );
-  await expect(figure(page, 'Outstanding balance')).toContainText("CHF -795'000.00");
+  const row = (name: string) => tranches.getByRole('row', { name: new RegExp(name) });
+  // The repayment names no Tranche yet: the Account holds two, so it is in neither.
+  await expect(row(fixed)).toContainText("CHF -500'000.00");
+  await expect(row('Not in any Tranche')).toContainText("CHF 4'900.00");
+
+  await page.goto(`/transactions/${repayment}`);
+  const classification = page.getByRole('form', { name: 'Classification' });
+  await classification.getByLabel('Repays Tranche').selectOption({ label: fixed });
+  await classification.getByRole('button', { name: 'Save classification' }).click();
+  await expect(classification.getByText('Saved.')).toBeVisible();
+  await page.goBack();
+  await page.reload();
+
+  await expect(row(fixed)).toContainText("CHF -495'000.00");
+  await expect(row(saron)).toContainText("CHF -300'000.00");
+  // The 2021 fee is the bank's, in no Tranche.
+  await expect(row('Not in any Tranche')).toContainText('CHF -100.00');
+  await expect(figure(page, 'Outstanding balance')).toContainText("CHF -795'100.00");
   // Outstanding balance less the Pledged 3a balance of CHF 27'000.
-  await expect(figure(page, 'Net debt')).toContainText("CHF -768'000.00");
+  await expect(figure(page, 'Net debt')).toContainText("CHF -768'100.00");
 
   await expect(figure(page, 'Mortgage interest')).toContainText("CHF 1'250.00");
   const debtReduction = page.getByRole('region', { name: 'Debt reduction' });
   await expect(figure(debtReduction, 'Principal repayments')).toContainText("CHF 5'000.00");
   await expect(figure(debtReduction, 'Indirect amortisation')).toContainText("CHF 7'000.00");
 
-  await page.getByText(`Edit SARON ${suffix} terms`).click();
-  const edit = page.getByRole('form', { name: `Edit SARON ${suffix} terms` });
+  await page.getByText(`Edit ${saron} terms`).click();
+  const edit = page.getByRole('form', { name: `Edit ${saron} terms` });
   await edit.getByLabel('Rate (%)').fill('0.90');
   await edit.getByRole('button', { name: 'Save terms' }).click();
-  await expect(tranches.getByRole('row', { name: new RegExp(`SARON ${suffix}`) })).toContainText(
-    'SARON + 0.90%',
-  );
+  await expect(row(saron)).toContainText('SARON + 0.90%');
+});
+
+test('a Split line of a loan Account linked as a Transfer names the Tranche it repays', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  const household = await seedAccounts(suffix);
+  const fixed = `Mortgage account ${suffix} · ${OPENING_DATE}`;
+  const { payment, fixedId } = await withServices(async (ctx) => {
+    const mortgage = await createMortgage(ctx, { name: `Home ${suffix}` });
+    const terms = {
+      accountId: household.loan,
+      rateType: 'fixed',
+      maturityDate: '2031-01-01',
+    } as const;
+    await addTrancheService(ctx, mortgage.id, {
+      ...terms,
+      rateBasisPoints: 125,
+      startDate: OPENING_DATE,
+      amountBorrowedMinor: 500_000_00,
+    });
+    await addTrancheService(ctx, mortgage.id, {
+      ...terms,
+      rateBasisPoints: 80,
+      startDate: SARON_START,
+      amountBorrowedMinor: 300_000_00,
+    });
+    const group = await createCategoryGroup(ctx, { name: `Loan ${suffix}`, type: 'income' });
+    const refund = await createCategory(ctx, { groupId: group.id, name: 'Fee refund' });
+    const bookingDate = addDays(swissToday(), -10);
+    const manual = async (accountId: string, amountMinor: number) =>
+      (
+        await createManualTransaction(ctx, {
+          accountId,
+          bookingDate,
+          amountMinor,
+          description: `Repayment ${suffix}`,
+        })
+      ).id;
+    // CHF 5'000 repaid by a Transfer from the current Account, and a CHF 50 fee refunded.
+    const paidIn = await manual(household.loan, 5_050_00);
+    const split = await splitTransaction(ctx, paidIn, [
+      { amountMinor: 5_000_00, categoryId: refund.id },
+      { amountMinor: 50_00, categoryId: refund.id },
+    ]);
+    await linkTransfer(ctx, {
+      sides: [
+        splitLineSide(split.splitLines[0]!.id),
+        transactionSide(await manual(household.current, -5_000_00)),
+      ],
+    });
+    const choices = await listTrancheChoices(ctx, { currency: 'CHF' });
+    return { payment: paidIn, fixedId: choices.find((choice) => choice.name === fixed)!.id };
+  });
+
+  await page.goto(`/transactions/${payment}`);
+  await page.getByText('Edit Split').click();
+  const form = page.getByRole('form', { name: 'Split' });
+  await expect(form.getByTestId('transfer of line 1')).toBeVisible();
+  await form.getByLabel('Tranche of line 1').selectOption({ label: fixed });
+  await form.getByRole('button', { name: 'Save Split' }).click();
+  await expect(form.getByText('Saved.')).toBeVisible();
+
+  await page.reload();
+  await page.getByText('Edit Split').click();
+  await expect(form.getByLabel('Tranche of line 1')).toHaveValue(fixedId);
+});
+
+test('editing a Tranche in a Currency without decimals keeps its amount borrowed', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  const loan = `Yen loan ${suffix}`;
+  const mortgageId = await withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Yen bank ${suffix}` });
+    const account = await createAccount(ctx, {
+      bankId: bank.id,
+      kind: 'loan',
+      importFormat: null,
+      name: loan,
+      currency: 'JPY',
+      openingBalanceMinor: -50_000_000,
+      openingDate: OPENING_DATE,
+    });
+    const mortgage = await createMortgage(ctx, { name: `Tokyo flat ${suffix}` });
+    await addTrancheService(ctx, mortgage.id, {
+      accountId: account.id,
+      rateType: 'fixed',
+      rateBasisPoints: 90,
+      startDate: OPENING_DATE,
+      maturityDate: '2031-01-01',
+      amountBorrowedMinor: 50_000_000,
+    });
+    return mortgage.id;
+  });
+
+  await page.goto(`/mortgages/${mortgageId}`);
+  await page.getByText(`Edit ${loan} terms`).click();
+  const edit = page.getByRole('form', { name: `Edit ${loan} terms` });
+  // JPY has no minor unit: 50'000'000 yen, not 500'000.00.
+  await expect(edit.getByLabel('Amount borrowed')).toHaveValue("50'000'000");
+  await edit.getByRole('button', { name: 'Save terms' }).click();
+  await expect(edit.getByText('Terms saved.')).toBeVisible();
 });

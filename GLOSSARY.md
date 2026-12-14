@@ -44,7 +44,7 @@ A debt secured on one of the household's homes, named by the user, made up of on
 _Avoid_: Hypothek, home loan
 
 **Tranche**:
-One part of a Mortgage, held as a loan Account of its own, with its own rate type, its rate (the fixed rate, or for SARON the bank's margin), start date and Maturity date. A loan Account outside any Mortgage is not a Tranche.
+One part of a Mortgage, held in a loan Account that may hold several Tranches, with its own amount borrowed, rate type, rate (the fixed rate, or for SARON the bank's margin), start date and Maturity date. Its balance is its amount borrowed less the Principal repayments naming it. A loan Account outside any Mortgage holds no Tranche.
 _Avoid_: Loan part, slice, sub-loan
 
 **Maturity date**:
@@ -52,7 +52,7 @@ The date a Tranche's term ends and it must be repaid or refinanced. A SARON Tran
 _Avoid_: Renewal date, expiry, end date
 
 **Refinancing**:
-Replacing a Tranche at its Maturity date by a new Tranche of the same Mortgage, which repays the old one in full; the old one closes at zero.
+Replacing a Tranche at its Maturity date by a new Tranche of the same Mortgage, which takes over what the old one still owes; the old one closes at zero. In the same loan Account no money moves; at another one, a Transfer repays the old Tranche.
 _Avoid_: Renewal, rollover, extension
 
 **Mortgage interest**:
@@ -60,7 +60,7 @@ The part of a Mortgage payment that is the cost of borrowing, for one named Tran
 _Avoid_: Loan cost, financing cost
 
 **Principal repayment**:
-The part of a Mortgage payment that reduces a Tranche's balance: a Transfer to that Tranche, neither income nor expense.
+The part of a Mortgage payment that reduces a Tranche's balance: money into the Tranche's loan Account that names the Tranche, usually a Transfer, neither income nor expense.
 _Avoid_: Amortisation payment, capital repayment, direct amortisation
 
 **Pledged 3a**:
@@ -72,7 +72,7 @@ Money moved into a Pledged 3a: it reduces the Mortgage's Net debt without moving
 _Avoid_: 3a payment, pillar contribution
 
 **Outstanding balance**:
-What a Mortgage's Tranches owe on a date, the sum of their balances.
+What a Mortgage owes on a date, as its Banks say: the sum of the balances of the loan Accounts holding its Tranches. What the Tranches' balances do not add up to is shown as not in any Tranche.
 _Avoid_: Principal, loan amount, mortgage balance
 
 **Net debt**:
@@ -88,7 +88,7 @@ Over a Period, the Mortgage interest paid on a Tranche or a Mortgage divided by 
 _Avoid_: Real rate, actual rate, APR
 
 **Mortgage page**:
-The page of one Mortgage: each Tranche with its balance, rate type, rate, Maturity date and time left, the Outstanding balance and Net debt, and over a Period its Mortgage interest against its Debt reduction and its Effective rate.
+The page of one Mortgage: each Tranche with its balance, rate type, rate, Maturity date and time left, what is not in any Tranche, the Outstanding balance and Net debt, and over a Period its Mortgage interest against its Debt reduction and its Effective rate.
 _Avoid_: Loan page, debt dashboard
 
 ### Transactions

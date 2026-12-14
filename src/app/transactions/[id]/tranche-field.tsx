@@ -18,8 +18,8 @@ function mortgagesOf(tranches: readonly TrancheChoice[]): string[] {
 }
 
 /**
- * Picks the Tranche a Transaction or Split line pays Mortgage interest for, grouped by Mortgage;
- * "None" names no Tranche.
+ * Picks the Tranche a Transaction or Split line names, the one it repays or pays Mortgage
+ * interest for, grouped by Mortgage; "None" names no Tranche.
  */
 export function TrancheSelect({ tranches, onChange, ...props }: TrancheSelectProps) {
   return (

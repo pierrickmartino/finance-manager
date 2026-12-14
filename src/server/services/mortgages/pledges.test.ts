@@ -44,17 +44,17 @@ async function seedAccount(
   return account.id;
 }
 
-async function seedTranche(mortgageId: string, name: string): Promise<string> {
-  const loan = await seedAccount(name, 'loan');
-  await addTranche(t.ctx, mortgageId, {
+/** A loan Account holding one Tranche, which borrowed what the Account opened at. */
+async function seedTranche(mortgageId: string, name: string) {
+  const loan = await seedAccount(name, 'loan', { openingBalanceMinor: -50_000_000 });
+  return addTranche(t.ctx, mortgageId, {
     accountId: loan,
     rateType: 'fixed',
     rateBasisPoints: 125,
     startDate: '2023-01-01',
     maturityDate: '2034-01-01',
-    openingBalanceMinor: -50_000_000,
+    amountBorrowedMinor: 50_000_000,
   });
-  return loan;
 }
 
 async function manual(accountId: string, bookingDate: string, amountMinor: number) {
@@ -350,7 +350,7 @@ describe('Indirect amortisation', () => {
     const tranche = await seedTranche(mortgage.id, 'Fixed 10y');
     const pillar = await seedAccount('Pillar 3a', '3a');
     await pledgeAccount(t.ctx, mortgage.id, { accountId: pillar });
-    const repayment = await move(current, tranche, '2024-02-28', 1_000_000);
+    const repayment = await move(current, tranche.accountId, '2024-02-28', 1_000_000);
     const payment = await move(current, pillar, '2024-03-15', 700_000);
 
     const period = await readMortgageOverPeriod(t.ctx, mortgage.id, YEAR_TO_DATE);
@@ -390,7 +390,7 @@ describe('Indirect amortisation', () => {
       figure: 'indirectAmortisation' | 'principalRepayments',
     ) => listMortgageDrill(t.ctx, mortgage.id, { ...YEAR_TO_DATE, figure, ...input });
 
-    await expect(drill({ trancheId: tranche }, 'indirectAmortisation')).rejects.toMatchObject({
+    await expect(drill({ trancheId: tranche.id }, 'indirectAmortisation')).rejects.toMatchObject({
       code: 'not_found',
     });
     await expect(drill({ pledgedId: pillar }, 'principalRepayments')).rejects.toMatchObject({

@@ -72,22 +72,28 @@ function typedRate(formData: FormData, numberFormat: NumberFormat): number {
   return parseBasisPoints(text, numberFormat) ?? notANumber(text, 'rateBasisPoints', 'Rate');
 }
 
-/** An opening balance typed in the Account's Currency; null when left blank. */
-function typedOpeningBalance(
+/**
+ * An amount borrowed typed in the Account's Currency, positive (the service refuses any other);
+ * null when left blank.
+ */
+function typedAmountBorrowed(
   formData: FormData,
   numberFormat: NumberFormat,
   currency: string,
 ): number | null {
-  const text = formText(formData, 'openingBalance').trim();
+  const text = formText(formData, 'amountBorrowed').trim();
   if (text === '') return null;
   return (
     parseAmount(text, numberFormat, currency) ??
-    notANumber(text, 'openingBalanceMinor', 'Opening balance')
+    notANumber(text, 'amountBorrowedMinor', 'Amount borrowed')
   );
 }
 
 /** The terms typed in a Tranche form: rate type, rate, start and Maturity dates. */
-function typedTerms(formData: FormData, numberFormat: NumberFormat): TrancheTermsInput {
+function typedTerms(
+  formData: FormData,
+  numberFormat: NumberFormat,
+): Omit<TrancheTermsInput, 'amountBorrowedMinor'> {
   return {
     // Validated by the service; the cast only satisfies the compile-time input type.
     rateType: formText(formData, 'rateType') as RateType,
@@ -98,9 +104,9 @@ function typedTerms(formData: FormData, numberFormat: NumberFormat): TrancheTerm
 }
 
 /**
- * Makes the chosen loan Account a Tranche of the Mortgage. The rate is typed as a percentage and
- * the opening balance in the Account's Currency, both in the user's number format. A blank
- * opening balance converts a loan that so far had only Balance snapshots (ADR-0042).
+ * Adds a Tranche held in the chosen loan Account to the Mortgage (ADR-0043). The rate is typed as
+ * a percentage and the amount borrowed in the Account's Currency, both in the user's number
+ * format. A blank amount borrowed takes over the balance of the Tranche it replaces, if any.
  */
 export async function addTrancheAction(
   mortgageId: string,
@@ -119,8 +125,8 @@ export async function addTrancheAction(
       return addTranche(ctx, mortgageId, {
         accountId,
         ...typedTerms(formData, numberFormat),
-        openingBalanceMinor: typedOpeningBalance(formData, numberFormat, currency),
-        openingDate: formText(formData, 'openingDate'),
+        amountBorrowedMinor: typedAmountBorrowed(formData, numberFormat, currency),
+        replacesTrancheId: formText(formData, 'replacesTrancheId'),
       });
     },
     [mortgagePath(mortgageId)],
@@ -128,17 +134,29 @@ export async function addTrancheAction(
   );
 }
 
-/** Edits a Tranche's terms; the rate is typed as a percentage in the user's number format. */
+/**
+ * Edits a Tranche's terms; the rate is typed as a percentage and the amount borrowed in the
+ * Tranche's Currency, in the user's number format.
+ */
 export async function updateTrancheTermsAction(
   mortgageId: string,
-  accountId: string,
+  trancheId: string,
+  currency: string,
   _previous: unknown,
   formData: FormData,
 ): Promise<ActionResult<TrancheTerms>> {
   return runAndRevalidate(async () => {
     const ctx = await getServiceContext();
     const { numberFormat } = await getRequestDisplaySettings();
-    return updateTrancheTerms(ctx, accountId, typedTerms(formData, numberFormat));
+    const amountBorrowedMinor = typedAmountBorrowed(formData, numberFormat, currency);
+    if (amountBorrowedMinor === null) {
+      const message = 'Amount borrowed is required';
+      throw new ValidationError(message, { amountBorrowedMinor: message });
+    }
+    return updateTrancheTerms(ctx, trancheId, {
+      ...typedTerms(formData, numberFormat),
+      amountBorrowedMinor,
+    });
   }, [mortgagePath(mortgageId)]);
 }
 

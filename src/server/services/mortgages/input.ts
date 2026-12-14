@@ -52,50 +52,44 @@ function refineTerms(
   }
 }
 
-export const trancheTermsInput = z.object(termsShape).superRefine(refineTerms);
+/** An amount borrowed: positive, in minor units of the loan Account's Currency. */
+const amountBorrowed = z
+  .int({ error: 'Amount borrowed must be a whole number of minor units' })
+  .positive('Amount borrowed must be more than zero')
+  .refine((value) => Number.isSafeInteger(value), 'Amount borrowed is too large');
+
+export const trancheTermsInput = z
+  .object({ ...termsShape, amountBorrowedMinor: amountBorrowed })
+  .superRefine(refineTerms);
 
 export const trancheInput = z
   .object({
     accountId: z.uuid({ error: 'Account is required' }),
     ...termsShape,
-    openingBalanceMinor: blankToNull(
-      z
-        .int({ error: 'Opening balance must be a whole number of minor units' })
-        // Zero for a Tranche that borrows by its Refinancing Transfer (GLOSSARY: Refinancing).
-        .max(0, 'Opening balance is the amount borrowed, so it must not be positive')
-        .refine((value) => Number.isSafeInteger(value), 'Opening balance is too large'),
-    ),
-    openingDate: blankToNull(isoDate('Opening date')),
+    // Blank for a Tranche that replaces another: it takes over that one's balance.
+    amountBorrowedMinor: blankToNull(amountBorrowed),
+    replacesTrancheId: blankToNull(z.uuid({ error: 'Choose a Tranche to replace' })),
   })
-  .superRefine((input, issues) => {
-    refineTerms(input, issues);
-    if (input.openingDate !== null && input.openingDate < input.startDate) {
-      issues.addIssue({
-        code: 'custom',
-        path: ['openingDate'],
-        message: 'The opening date must not be before the start date',
-      });
-    }
-  });
+  .superRefine(refineTerms);
 
 /**
  * A Tranche's terms as edited: the rate type, the rate in basis points (the fixed rate, or for
- * SARON the bank's margin), the start date and the Maturity date (blank: none, SARON only).
+ * SARON the bank's margin), the start date, the Maturity date (blank: none, SARON only) and the
+ * amount borrowed (positive, in minor units).
  */
 export interface TrancheTermsInput {
   rateType: RateType;
   rateBasisPoints: number;
   startDate: string;
   maturityDate?: string | null;
+  amountBorrowedMinor: number;
 }
 
 /**
- * What making a loan Account a Tranche takes. The rate is in basis points: the fixed rate, or
- * for SARON the bank's margin. The opening balance (the amount borrowed, negative, in minor
- * units) is on the opening date: the start date unless the Tranche began before the history
- * kept here. A Tranche opened by a Refinancing opens at zero: its Transfer to the old Tranche
- * is what it borrows. A loan Account that so far had only Balance snapshots leaves both blank: its
- * earliest snapshot becomes its opening balance on that snapshot's date (ADR-0042). Blank
+ * What adding a Tranche to a loan Account takes (ADR-0043): its terms and its amount borrowed,
+ * positive, owed from its start date. The Account's own opening balance and Transactions are left
+ * as they are. A Tranche that replaces another in the same Account (a Refinancing) takes over
+ * that one's balance on its start date: its amount borrowed defaults to that balance. Blank
  * optional fields mean "none".
  */
 export interface TrancheInput {
@@ -104,6 +98,6 @@ export interface TrancheInput {
   rateBasisPoints: number;
   startDate: string;
   maturityDate?: string | null;
-  openingBalanceMinor?: number | null;
-  openingDate?: string | null;
+  amountBorrowedMinor?: number | null;
+  replacesTrancheId?: string | null;
 }

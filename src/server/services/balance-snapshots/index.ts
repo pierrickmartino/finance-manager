@@ -52,8 +52,9 @@ const snapshotId = z.uuid();
 const SNAPSHOT_COLUMNS = `s.id, s.account_id AS "accountId", s.date, s.balance_minor AS "balanceMinor"`;
 
 // The computed balance at the end of the snapshot's date; null when the Account has no
-// Transactions at all and is not a Tranche (a snapshot-only Account). A Tranche's balance is
-// always computed, so its snapshots are checks even before its first Transaction (ADR-0042).
+// Transactions at all and holds no Tranche (a snapshot-only Account). A loan Account holding a
+// Tranche has its balance always computed, so its snapshots are checks even before its first
+// Transaction (ADR-0042, ADR-0043).
 const SELECT_CHECK = `
   SELECT ${SNAPSHOT_COLUMNS}, c."computedMinor",
          c."computedMinor" - s.balance_minor AS "differenceMinor",

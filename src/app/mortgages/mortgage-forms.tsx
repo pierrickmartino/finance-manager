@@ -56,18 +56,32 @@ const RATE_TYPE_OPTIONS = RATE_TYPES.map((type) => ({
   label: RATE_TYPE_LABELS[type],
 }));
 
+/** A Tranche of the Mortgage a new Tranche may replace (a Refinancing in the same Account). */
+interface ReplaceableTranche {
+  id: string;
+  name: string;
+  isClosed: boolean;
+}
+
 interface AddTrancheFormProps {
   mortgageId: string;
   candidates: readonly TrancheCandidate[];
+  /** The Mortgage's Tranches, the open ones offered as replaced by the new one. */
+  tranches: readonly ReplaceableTranche[];
 }
 
-/** Makes a loan Account in no Mortgage yet a Tranche of this one, with its terms. */
-export function AddTrancheForm({ mortgageId, candidates }: AddTrancheFormProps) {
+/**
+ * Adds a Tranche held in a loan Account (ADR-0043): its terms and its amount borrowed, positive.
+ * The Account's own opening balance and Transactions stay as they are. A Tranche replacing another
+ * in the same Account takes over its balance on the start date.
+ */
+export function AddTrancheForm({ mortgageId, candidates, tranches }: AddTrancheFormProps) {
   const fmt = useFormatter();
   if (candidates.length === 0) {
     return (
       <p className="text-sm text-muted">
-        Every loan Account is already a Tranche. Add a loan Account on the Accounts page first.
+        Every loan Account holds another Mortgage&rsquo;s Tranches. Add a loan Account on the
+        Accounts page first.
       </p>
     );
   }
@@ -75,6 +89,7 @@ export function AddTrancheForm({ mortgageId, candidates }: AddTrancheFormProps) 
     value: account.id,
     label: `${account.name} · ${account.bankName} (${account.currency})`,
   }));
+  const open = tranches.filter((tranche) => !tranche.isClosed);
   return (
     <ActionForm
       action={addTrancheAction.bind(null, mortgageId)}
@@ -93,20 +108,30 @@ export function AddTrancheForm({ mortgageId, candidates }: AddTrancheFormProps) 
         hint="The fixed rate, or for SARON the bank's margin."
       />
       <TextField
-        label="Opening balance"
-        name="openingBalance"
+        label="Amount borrowed"
+        name="amountBorrowed"
         inputMode="decimal"
-        placeholder={fmt.amount(-50_000_000)}
-        hint="The amount borrowed, negative; 0 for a Tranche that borrows by its Refinancing Transfer. Blank for a loan with Balance snapshots: its earliest one opens the Tranche."
+        // Whole units: valid in any loan Account's Currency, chosen above.
+        placeholder={fmt.amount(50_000_000, { isWhole: true })}
+        hint={
+          open.length > 0
+            ? 'In the loan Account’s Currency. Blank when it replaces a Tranche: it takes over that one’s balance.'
+            : 'In the loan Account’s Currency.'
+        }
       />
       <TextField label="Start date" name="startDate" type="date" required />
       <TextField label="Maturity date" name="maturityDate" type="date" hint="Optional for SARON." />
-      <TextField
-        label="Opening date (optional)"
-        name="openingDate"
-        type="date"
-        hint="The day the opening balance stands at, when later than the start date. Blank for a loan with Balance snapshots."
-      />
+      {open.length > 0 && (
+        <SelectField
+          label="Replaces Tranche (optional)"
+          name="replacesTrancheId"
+          defaultValue=""
+          options={[
+            { value: '', label: 'None' },
+            ...open.map((tranche) => ({ value: tranche.id, label: tranche.name })),
+          ]}
+        />
+      )}
       <div className="self-end">
         <SubmitButton isPending={false}>Add Tranche</SubmitButton>
       </div>
@@ -116,16 +141,20 @@ export function AddTrancheForm({ mortgageId, candidates }: AddTrancheFormProps) 
 
 interface EditTrancheTermsFormProps {
   mortgageId: string;
-  tranche: TrancheTerms & { accountName: string };
+  tranche: TrancheTerms & { name: string; currency: string };
 }
 
-/** Edits a Tranche's terms, its current ones filled in: rate type, rate, start and Maturity dates. */
+/**
+ * Edits a Tranche's terms, its current ones filled in: rate type, rate, start and Maturity dates
+ * and amount borrowed.
+ */
 export function EditTrancheTermsForm({ mortgageId, tranche }: EditTrancheTermsFormProps) {
   const fmt = useFormatter();
+  const { numberFormat } = fmt.settings;
   return (
     <ActionForm
-      action={updateTrancheTermsAction.bind(null, mortgageId, tranche.accountId)}
-      label={`Edit ${tranche.accountName} terms`}
+      action={updateTrancheTermsAction.bind(null, mortgageId, tranche.id, tranche.currency)}
+      label={`Edit ${tranche.name} terms`}
       successMessage="Terms saved."
       className="grid gap-3 sm:grid-cols-2"
     >
@@ -141,8 +170,19 @@ export function EditTrancheTermsForm({ mortgageId, tranche }: EditTrancheTermsFo
         name="rate"
         required
         inputMode="decimal"
-        defaultValue={basisPointsText(tranche.rateBasisPoints, fmt.settings.numberFormat)}
+        defaultValue={basisPointsText(tranche.rateBasisPoints, numberFormat)}
         hint="The fixed rate, or for SARON the bank's margin."
+      />
+      <TextField
+        label="Amount borrowed"
+        name="amountBorrowed"
+        required
+        inputMode="decimal"
+        // In the Tranche's Currency's decimals, as the action reads it back.
+        defaultValue={fmt.amount(tranche.amountBorrowedMinor, {
+          currency: tranche.currency,
+          hasCurrencyCode: false,
+        })}
       />
       <TextField
         label="Start date"

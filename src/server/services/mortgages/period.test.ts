@@ -4,6 +4,7 @@ import { createAccount } from '../accounts';
 import { listAccountBalances } from '../accounts/balances';
 import { createBank } from '../banks';
 import { createCategory, createCategoryGroup } from '../categories';
+import { editClassification } from '../transactions/classification';
 import { createManualTransaction } from '../transactions/manual';
 import { splitTransaction } from '../transactions/split';
 import { linkTransfer, splitLineSide, transactionSide } from '../transfers';
@@ -32,25 +33,30 @@ async function seedAccount(
     name,
     kind,
     currency,
-    openingBalanceMinor: kind === 'current' ? 10_000_000 : 0,
+    openingBalanceMinor: kind === 'current' ? 10_000_000 : -50_000_000,
     openingDate: '2023-01-01',
   });
   return account.id;
 }
 
-async function seedTranche(mortgageId: string, name: string, currency = 'CHF'): Promise<string> {
-  const loan = await seedAccount(name, 'loan', currency);
-  const terms: TrancheInput = {
-    accountId: loan,
+function fixedTerms(accountId: string): TrancheInput {
+  return {
+    accountId,
     rateType: 'fixed',
     rateBasisPoints: 125,
     startDate: '2023-01-01',
     maturityDate: '2034-01-01',
-    openingBalanceMinor: -50_000_000,
+    amountBorrowedMinor: 50_000_000,
   };
-  await addTranche(t.ctx, mortgageId, terms);
-  return loan;
 }
+
+/** A loan Account holding one Tranche, which borrowed what the Account opened at. */
+async function seedTranche(mortgageId: string, name: string, currency = 'CHF') {
+  const loan = await seedAccount(name, 'loan', currency);
+  return addTranche(t.ctx, mortgageId, fixedTerms(loan));
+}
+
+type Tranche = Awaited<ReturnType<typeof seedTranche>>;
 
 async function manual(accountId: string, bookingDate: string, amountMinor: number) {
   return createManualTransaction(t.ctx, {
@@ -61,15 +67,15 @@ async function manual(accountId: string, bookingDate: string, amountMinor: numbe
   });
 }
 
-/** A whole bank debit linked as a Transfer to the Tranche; the Tranche side's id. */
+/** A whole bank debit linked as a Transfer to the Tranche's loan Account; that side's id. */
 async function repayWhole(
   from: string,
-  tranche: string,
+  tranche: Tranche,
   bookingDate: string,
   amountMinor: number,
 ): Promise<string> {
   const debit = await manual(from, bookingDate, -amountMinor);
-  const credit = await manual(tranche, bookingDate, amountMinor);
+  const credit = await manual(tranche.accountId, bookingDate, amountMinor);
   await linkTransfer(t.ctx, { sides: [transactionSide(debit.id), transactionSide(credit.id)] });
   return credit.id;
 }
@@ -77,7 +83,7 @@ async function repayWhole(
 /** A debit split into two lines, the first linked as a Transfer to the Tranche; the Tranche side's id. */
 async function repaySplit(
   from: string,
-  tranche: string,
+  tranche: Tranche,
   bookingDate: string,
   principalMinor: number,
   otherMinor: number,
@@ -92,7 +98,7 @@ async function repaySplit(
     { amountMinor: -principalMinor, categoryId: category.id },
     { amountMinor: -otherMinor, categoryId: category.id },
   ]);
-  const credit = await manual(tranche, bookingDate, principalMinor);
+  const credit = await manual(tranche.accountId, bookingDate, principalMinor);
   await linkTransfer(t.ctx, {
     sides: [splitLineSide(split.splitLines[0]!.id), transactionSide(credit.id)],
   });
@@ -151,7 +157,7 @@ describe('A Mortgage over a Period', () => {
     const split = await repaySplit(current, fixed, '2024-05-31', 500_000, 120_000);
     const other = await repayWhole(current, saron, '2024-06-30', 200_000);
     // Money taken out of a Tranche is no repayment.
-    await manual(fixed, '2024-05-15', -300_000);
+    await manual(fixed.accountId, '2024-05-15', -300_000);
 
     const period = await readMortgageOverPeriod(t.ctx, mortgage.id, {
       preset: 'rolling-90-days',
@@ -161,7 +167,9 @@ describe('A Mortgage over a Period', () => {
     expect(period.from).toBe('2024-04-02');
     expect(period.tranches).toEqual([
       expect.objectContaining({
-        accountId: fixed,
+        id: fixed.id,
+        name: 'Fixed 10y',
+        accountId: fixed.accountId,
         accountName: 'Fixed 10y',
         currency: 'CHF',
         principalRepayments: {
@@ -171,7 +179,7 @@ describe('A Mortgage over a Period', () => {
         },
       }),
       expect.objectContaining({
-        accountId: saron,
+        id: saron.id,
         principalRepayments: {
           amountMinor: 200_000,
           chfAmountMinor: 200_000,
@@ -183,6 +191,37 @@ describe('A Mortgage over a Period', () => {
       chfAmountMinor: 1_700_000,
       transactionIds: [other, split, whole],
     });
+  });
+
+  it('counts the repayments naming each Tranche of one loan Account, and none naming no Tranche', async () => {
+    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const current = await seedAccount('Current', 'current');
+    const loan = await seedAccount('Mortgage account', 'loan');
+    const first = await addTranche(t.ctx, mortgage.id, fixedTerms(loan));
+    const second = await addTranche(t.ctx, mortgage.id, {
+      ...fixedTerms(loan),
+      startDate: '2024-01-01',
+      amountBorrowedMinor: 10_000_000,
+    });
+    const both = { ...first, accountId: loan };
+    const repaysFirst = await repayWhole(current, both, '2024-03-31', 1_000_000);
+    const repaysSecond = await repayWhole(current, both, '2024-04-30', 400_000);
+    await repayWhole(current, both, '2024-05-31', 50_000);
+    await editClassification(t.ctx, repaysFirst, { trancheId: first.id });
+    await editClassification(t.ctx, repaysSecond, { trancheId: second.id });
+
+    const period = await readMortgageOverPeriod(t.ctx, mortgage.id, {
+      preset: 'year-to-date',
+      today: '2024-06-30',
+    });
+
+    expect(
+      period.tranches.map((tranche) => [tranche.id, tranche.principalRepayments.transactionIds]),
+    ).toEqual([
+      [first.id, [repaysFirst]],
+      [second.id, [repaysSecond]],
+    ]);
+    expect(period.principalRepayments.chfAmountMinor).toBe(1_400_000);
   });
 
   it('converts each repayment to CHF at its booking date, unknown without a rate', async () => {
@@ -241,7 +280,7 @@ describe("A Mortgage figure's Drill-down", () => {
     const tranche = await listMortgageDrill(t.ctx, mortgage.id, {
       ...reading,
       figure: 'principalRepayments',
-      trancheId: fixed,
+      trancheId: fixed.id,
     });
     const total = await listMortgageDrill(t.ctx, mortgage.id, {
       ...reading,
@@ -251,7 +290,7 @@ describe("A Mortgage figure's Drill-down", () => {
     expect(tranche).toMatchObject({
       period: { id: mortgage.id, name: 'Home', from: '2024-01-01', to: '2024-06-30' },
       figure: 'principalRepayments',
-      tranche: { accountId: fixed, accountName: 'Fixed 10y' },
+      tranche: { id: fixed.id, accountId: fixed.accountId, accountName: 'Fixed 10y' },
       chfAmountMinor: 1_000_000,
     });
     expect(tranche.transactions.map((transaction) => transaction.id)).toEqual([whole]);
@@ -269,7 +308,7 @@ describe("A Mortgage figure's Drill-down", () => {
       listMortgageDrill(t.ctx, mortgage.id, {
         ...reading,
         figure: 'principalRepayments',
-        trancheId: elsewhere,
+        trancheId: elsewhere.id,
       }),
     ).rejects.toMatchObject({ code: 'not_found', message: 'Tranche not found' });
     await expect(

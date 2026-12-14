@@ -127,7 +127,7 @@ describe('the split form', () => {
             tags: [{ id: 't', name: 'Family' }],
             note: 'weekly',
             transferId: null,
-            tranche: { id: 'tr-fixed', name: 'Fixed 10y' },
+            tranche: { id: 'tr-fixed', name: 'Fixed 10y', accountId: 'loan' },
             payee: coop,
             reportedPayee: coop,
           },

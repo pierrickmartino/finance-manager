@@ -12,7 +12,12 @@ import { refuseBankFieldChanges } from './bank-fields';
 import { REPORTED_PAYEE_ID } from './line-payee';
 import { SELECT_TRANSACTION, transactionSnapshot, type Transaction } from './model';
 import { refuseSplitCategoryChange } from './split-guard';
-import { resolveTrancheId, SELECT_TRANCHE_REF, type TrancheRef } from './tranche-link';
+import {
+  NAMES_OWN_TRANCHE,
+  resolveTrancheId,
+  SELECT_TRANCHE_REF,
+  type TrancheRef,
+} from './tranche-link';
 
 /**
  * Classification of one Transaction: Payee, Category, Tags and notes (spec 63-65).
@@ -63,7 +68,7 @@ export interface SplitLine {
   category: ClassificationCategory | null;
   /** The Transfer this line is one side of; null when it is not in a Transfer. */
   transferId: string | null;
-  /** The Tranche the line pays Mortgage interest for; only on a line in an Expense Category. */
+  /** The Tranche the line names: one it repays, on its loan Account, or pays Mortgage interest for. */
   tranche: TrancheRef | null;
   tags: { id: string; name: string }[];
   note: string | null;
@@ -74,7 +79,7 @@ export interface Classification {
   payee: PayeeRef | null;
   /** Always null for a split Transaction: its Split lines hold the Categories. */
   category: ClassificationCategory | null;
-  /** The Tranche it pays Mortgage interest for; only in an Expense Category, never when split. */
+  /** The Tranche it repays (on its loan Account) or pays Mortgage interest for; never when split. */
   tranche: TrancheRef | null;
   /** By name, ignoring case. */
   tags: { id: string; name: string; source: TagSource }[];
@@ -94,7 +99,7 @@ const changesInput = z
     /** Or the Payee's name: an existing Payee (ignoring case), or a new one. */
     payeeName: payeeName.nullable().optional(),
     categoryId: optionalId,
-    /** The Tranche it pays Mortgage interest for (an Expense Category only); null clears it. */
+    /** The Tranche it repays or pays Mortgage interest for; null clears it. */
     trancheId: optionalId,
     /** The full set of Tags; for a Rule, the Tags to add. */
     tagIds: z.array(z.string()).optional(),
@@ -400,19 +405,20 @@ async function writeField(
 }
 
 /**
- * Names the Tranche `trancheId` (null: none) on the Transaction, refused outside an Expense
- * Category; when not given, drops a Tranche its Category no longer allows. Runs after the
- * Category is written.
+ * Names the Tranche `trancheId` (null: none) on the Transaction: one held in its own loan Account,
+ * or as Mortgage interest under an Expense Category; when not given, drops a Tranche its Category
+ * no longer allows. Runs after the Category is written.
  */
 async function writeTranche(
   { tx }: MutationScope,
-  { id, currency }: Pick<Transaction, 'id' | 'currency'>,
+  { id, accountId, currency }: Pick<Transaction, 'id' | 'accountId' | 'currency'>,
   trancheId: string | null | undefined,
 ): Promise<void> {
   if (trancheId === undefined) {
     await tx.query(
       `UPDATE "transaction" t SET tranche_id = NULL
         WHERE t.id = $1 AND t.tranche_id IS NOT NULL
+          AND NOT ${NAMES_OWN_TRANCHE('t', 't.account_id')}
           AND NOT EXISTS (SELECT 1 FROM category c JOIN category_group g ON g.id = c.group_id
                            WHERE c.id = t.category_id AND g.type = 'expense')`,
       [id],
@@ -427,6 +433,7 @@ async function writeTranche(
   );
   const groupType = result.rows[0]?.groupType ?? null;
   const resolved = await resolveTrancheId(tx, trancheId, {
+    accountId,
     groupType,
     currency,
     what: 'Transaction',

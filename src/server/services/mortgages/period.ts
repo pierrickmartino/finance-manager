@@ -2,22 +2,32 @@ import { z } from 'zod';
 import { PERIOD_PRESETS, presetPeriod, readStart, type PeriodPreset } from '@/lib/analytics/period';
 import { swissToday } from '@/lib/dates';
 import type { Queryable } from '@/server/db/client';
+import { listAccounts } from '../accounts';
+import { nativeBalancesAt } from '../accounts/balances';
 import { loadDataStart } from '../analytics/data-start';
 import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
 import { loadRateTable, type RateTable } from '../fx';
 import { sumOrNull } from './chf';
 import {
-  loadDailyBalances,
+  dailyBalances,
   mortgageEffectiveRate,
+  periodDays,
   trancheEffectiveRate,
   type DailyBalances,
 } from './effective-rate';
-import { loadIndirectAmortisation } from './indirect';
+import { loadIndirectAmortisation, type IndirectAmortisationRow } from './indirect';
 import type { RateType } from './input';
-import { loadMortgageInterest } from './interest';
+import { loadMortgageInterest, type InterestRow } from './interest';
 import { findMortgage } from './mortgage';
 import { loadPledgedAccounts, type PledgedAccount } from './pledges';
+import {
+  loadRepayments,
+  REPLACED_ON,
+  type RepaymentRow,
+  type TrancheBasis,
+} from './tranche-balances';
+import { TRANCHE_NAME } from './tranches';
 
 /**
  * A Mortgage over a Period (GLOSSARY: Mortgage page): what happened to its Tranches between two
@@ -51,11 +61,15 @@ export interface MortgageFigureTotal {
 
 /** A Tranche over the Period. */
 export interface TranchePeriod {
+  id: string;
+  /** The Account's name, with the start date when the Account holds several Tranches. */
+  name: string;
+  /** The loan Account holding it. */
   accountId: string;
   accountName: string;
   bankName: string;
   currency: string;
-  /** The Principal repayments to the Tranche booked in the Period. */
+  /** The Principal repayments naming the Tranche booked in the Period, Refinancing apart. */
   principalRepayments: TrancheFigure;
   /** The Mortgage interest paid for the Tranche in the Period, a cost (positive). */
   mortgageInterest: TrancheFigure;
@@ -110,18 +124,15 @@ const periodInput = z.object({
 
 export type MortgagePeriodInput = z.input<typeof periodInput>;
 
-interface TrancheRow {
-  accountId: string;
-  accountName: string;
-  bankName: string;
-  currency: string;
-  rateType: RateType;
-  rateBasisPoints: number;
-}
+type TrancheRow = Omit<
+  TranchePeriod,
+  'principalRepayments' | 'mortgageInterest' | 'effectiveRateBasisPoints'
+> &
+  TrancheBasis;
 
-interface MovementRow {
+/** A Transaction's amount for one Tranche or Pledged 3a. */
+interface DatedAmount {
   id: string;
-  accountId: string;
   bookingDate: string;
   amountMinor: number;
 }
@@ -129,8 +140,10 @@ interface MovementRow {
 /** The Mortgage's Tranches, as its summary orders them: by start date, then as added. */
 async function loadTranches(db: Queryable, mortgageId: string): Promise<TrancheRow[]> {
   const result = await db.query<TrancheRow>(
-    `SELECT a.id AS "accountId", a.name AS "accountName", b.name AS "bankName", a.currency,
-            tr.rate_type AS "rateType", tr.rate_basis_points AS "rateBasisPoints"
+    `SELECT tr.id, ${TRANCHE_NAME} AS name, a.id AS "accountId", a.name AS "accountName",
+            b.name AS "bankName", a.currency, tr.rate_type AS "rateType",
+            tr.rate_basis_points AS "rateBasisPoints", tr.start_date AS "startDate",
+            tr.amount_borrowed_minor AS "amountBorrowedMinor", ${REPLACED_ON} AS "replacedOn"
        FROM tranche tr
        JOIN account a ON a.id = tr.account_id
        JOIN bank b ON b.id = a.bank_id
@@ -141,63 +154,22 @@ async function loadTranches(db: Queryable, mortgageId: string): Promise<TrancheR
   return result.rows;
 }
 
-/**
- * The Principal repayments to the Mortgage's Tranches booked from `from` to `to`, newest first:
- * each Transfer side on a Tranche that pays into it (ADR-0042), whether its other side is a whole
- * Transaction or a Split line. Money taken out of a Tranche is no repayment, nor is a Transfer
- * from another Tranche of the Mortgage: a Refinancing moves the debt, it does not reduce it.
- */
-async function loadPrincipalRepayments(
-  db: Queryable,
-  mortgageId: string,
-  range: { from: string; to: string },
-): Promise<MovementRow[]> {
-  const result = await db.query<MovementRow>(
-    `SELECT t.id, t.account_id AS "accountId", to_char(t.booking_date, 'YYYY-MM-DD') AS "bookingDate",
-            t.amount_minor AS "amountMinor"
-       FROM "transaction" t
-       JOIN tranche tr ON tr.account_id = t.account_id
-      WHERE tr.mortgage_id = $1
-        AND t.transfer_id IS NOT NULL
-        AND t.amount_minor > 0
-        AND t.booking_date BETWEEN $2 AND $3
-        AND NOT EXISTS (
-              SELECT 1 FROM "transaction" o
-                JOIN tranche otr ON otr.account_id = o.account_id
-               WHERE o.transfer_id = t.transfer_id AND o.id <> t.id AND otr.mortgage_id = $1
-              UNION ALL
-              SELECT 1 FROM split_line sl
-                JOIN "transaction" o ON o.id = sl.transaction_id
-                JOIN tranche otr ON otr.account_id = o.account_id
-               WHERE sl.transfer_id = t.transfer_id AND otr.mortgage_id = $1)
-      ORDER BY t.booking_date DESC, t.created_at DESC, t.id DESC`,
-    [mortgageId, range.from, range.to],
-  );
-  return result.rows;
-}
-
-/** One Tranche's figure from the movements of all Tranches. */
-function trancheFigure(
-  tranche: Pick<TrancheRow, 'accountId' | 'currency'>,
-  movements: readonly MovementRow[],
-  rates: RateTable,
-): TrancheFigure {
-  const own = movements.filter((movement) => movement.accountId === tranche.accountId);
+/** A figure from the Transactions it sums, in `currency`: their sum, in CHF too, and their ids. */
+function figureOf(own: readonly DatedAmount[], currency: string, rates: RateTable): TrancheFigure {
   return {
     amountMinor: own.reduce((sum, movement) => sum + movement.amountMinor, 0),
     chfAmountMinor: sumOrNull(
       own.map(
         (movement) =>
-          rates.toChf(movement.amountMinor, tranche.currency, movement.bookingDate)?.amountMinor ??
-          null,
+          rates.toChf(movement.amountMinor, currency, movement.bookingDate)?.amountMinor ?? null,
       ),
     ),
-    transactionIds: own.map((movement) => movement.id),
+    transactionIds: [...new Set(own.map((movement) => movement.id))],
   };
 }
 
 /** The Tranches' figures summed, in CHF; a Transaction for several Tranches listed once. */
-function totalOf(figures: readonly TrancheFigure[], movements: readonly MovementRow[]) {
+function totalOf(figures: readonly TrancheFigure[], movements: readonly { id: string }[]) {
   return {
     chfAmountMinor: sumOrNull(figures.map((figure) => figure.chfAmountMinor)),
     transactionIds: [...new Set(movements.map((movement) => movement.id))],
@@ -207,12 +179,37 @@ function totalOf(figures: readonly TrancheFigure[], movements: readonly Movement
 /** What the Period reads, for all of the Mortgage's Tranches and Pledged 3a at once. */
 interface PeriodReads {
   tranches: TrancheRow[];
-  repayments: MovementRow[];
-  interest: MovementRow[];
+  /** The Principal repayments in the Period: Refinancing at another Account left out. */
+  repayments: RepaymentRow[];
+  interest: InterestRow[];
   pledgedAccounts: PledgedAccount[];
-  indirect: MovementRow[];
+  indirect: IndirectAmortisationRow[];
   rates: RateTable;
+  /** Each Tranche's balance on every day of the Period, in the Tranches' order. */
   daily: DailyBalances[];
+  /** Each loan Account's balance on every day of the Period: the Outstanding balance's parts. */
+  accountDaily: { currency: string; balances: number[] }[];
+}
+
+/**
+ * Each loan Account holding a Tranche, with its balance at the end of every day of the Period,
+ * as the Account's balance is computed everywhere else (GLOSSARY: Outstanding balance).
+ */
+async function loanAccountDailyBalances(
+  ctx: ServiceContext,
+  tranches: readonly TrancheRow[],
+  range: { from: string; to: string },
+): Promise<PeriodReads['accountDaily']> {
+  if (tranches.length === 0) return [];
+  const ids = new Set(tranches.map((tranche) => tranche.accountId));
+  const accounts = (await listAccounts(ctx)).filter((account) => ids.has(account.id));
+  const days = periodDays(range);
+  const dated = accounts.flatMap((account) => days.map((date) => ({ account, date })));
+  const balances = await nativeBalancesAt(ctx.db, dated);
+  return accounts.map((account, index) => ({
+    currency: account.currency,
+    balances: balances.slice(index * days.length, (index + 1) * days.length),
+  }));
 }
 
 async function readPeriod(
@@ -220,27 +217,42 @@ async function readPeriod(
   id: string,
   range: { from: string; to: string },
 ): Promise<PeriodReads> {
-  const [tranches, repayments, interest, pledgedAccounts, indirect, rates] = await Promise.all([
-    loadTranches(ctx.db, id),
-    loadPrincipalRepayments(ctx.db, id, range),
+  const tranches = await loadTranches(ctx.db, id);
+  const [paidIn, interest, pledgedAccounts, indirect, rates, accountDaily] = await Promise.all([
+    loadRepayments(
+      ctx.db,
+      tranches.map((tranche) => tranche.id),
+      { from: null, to: range.to },
+    ),
     loadMortgageInterest(ctx.db, id, range),
     loadPledgedAccounts(ctx.db, id),
     loadIndirectAmortisation(ctx.db, id, range),
     loadRateTable(ctx, range),
+    loanAccountDailyBalances(ctx, tranches, range),
   ]);
-  const daily = await loadDailyBalances(ctx, tranches, range);
-  return { tranches, repayments, interest, pledgedAccounts, indirect, rates, daily };
+  const daily = dailyBalances(tranches, paidIn, range);
+  // A Refinancing at another Account closes the old Tranche without reducing the debt.
+  const repayments = paidIn.filter((row) => !row.isRefinancing && row.bookingDate >= range.from);
+  return { tranches, repayments, interest, pledgedAccounts, indirect, rates, daily, accountDaily };
 }
 
 /** Each Tranche over the Period: its figures and its Effective rate. */
 function tranchePeriods(reads: PeriodReads): TranchePeriod[] {
   const { tranches, repayments, interest, rates, daily } = reads;
   return tranches.map((tranche, index): TranchePeriod => {
+    const {
+      startDate: _start,
+      amountBorrowedMinor: _borrowed,
+      replacedOn: _replaced,
+      ...row
+    } = tranche;
+    const own = <T extends { trancheId: string }>(rows: readonly T[]) =>
+      rows.filter((movement) => movement.trancheId === tranche.id);
     // Paid in the Tranche's Currency: naming a Tranche from another one is refused.
-    const mortgageInterest = trancheFigure(tranche, interest, rates);
+    const mortgageInterest = figureOf(own(interest), tranche.currency, rates);
     return {
-      ...tranche,
-      principalRepayments: trancheFigure(tranche, repayments, rates),
+      ...row,
+      principalRepayments: figureOf(own(repayments), tranche.currency, rates),
       mortgageInterest,
       effectiveRateBasisPoints: trancheEffectiveRate(mortgageInterest.amountMinor, daily[index]!),
     };
@@ -268,7 +280,11 @@ export async function readMortgageOverPeriod(
   );
   const pledged = reads.pledgedAccounts.map((account): PledgedPeriod => ({
     ...account,
-    indirectAmortisation: trancheFigure(account, reads.indirect, reads.rates),
+    indirectAmortisation: figureOf(
+      reads.indirect.filter((movement) => movement.accountId === account.accountId),
+      account.currency,
+      reads.rates,
+    ),
   }));
   return {
     ...mortgage,
@@ -287,7 +303,7 @@ export async function readMortgageOverPeriod(
     ),
     effectiveRateBasisPoints: mortgageEffectiveRate(
       mortgageInterest.chfAmountMinor,
-      reads.daily,
+      reads.accountDaily,
       range,
       reads.rates,
     ),
