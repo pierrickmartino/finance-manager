@@ -2,5 +2,5 @@
 export const MORTGAGES_PATH = '/mortgages';
 
 /** A Mortgage page's link. */
-export const mortgageHref = (id: string): `${typeof MORTGAGES_PATH}/${string}` =>
+export const mortgagePath = (id: string): `${typeof MORTGAGES_PATH}/${string}` =>
   `${MORTGAGES_PATH}/${id}`;

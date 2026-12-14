@@ -178,4 +178,12 @@ test('a Mortgage page shows its Tranches, Net debt, interest and Debt reduction'
   const debtReduction = page.getByRole('region', { name: 'Debt reduction' });
   await expect(figure(debtReduction, 'Principal repayments')).toContainText("CHF 5'000.00");
   await expect(figure(debtReduction, 'Indirect amortisation')).toContainText("CHF 7'000.00");
+
+  await page.getByText(`Edit SARON ${suffix} terms`).click();
+  const edit = page.getByRole('form', { name: `Edit SARON ${suffix} terms` });
+  await edit.getByLabel('Rate (%)').fill('0.90');
+  await edit.getByRole('button', { name: 'Save terms' }).click();
+  await expect(tranches.getByRole('row', { name: new RegExp(`SARON ${suffix}`) })).toContainText(
+    'SARON + 0.90%',
+  );
 });

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { monthsEarlier } from '@/lib/dates';
-import { mortgageHref } from '@/lib/mortgages/links';
+import { mortgagePath } from '@/lib/mortgages/links';
 import type { ServiceContext } from '../context';
 import { getMortgageSummary, listMortgages } from '../mortgages';
 import { attentionKind, type AttentionTone } from './kind';
@@ -17,7 +17,7 @@ interface TrancheMaturityItem<K extends 'maturing' | 'matured'> {
   mortgageName: string;
   maturityDate: string;
   /** The Mortgage page, where the Tranche and its Refinancing are seen. */
-  href: ReturnType<typeof mortgageHref>;
+  href: ReturnType<typeof mortgagePath>;
   tone: AttentionTone;
 }
 
@@ -75,7 +75,7 @@ function itemOf<K extends 'maturing' | 'matured'>(
     trancheName: tranche.trancheName,
     mortgageName: tranche.mortgageName,
     maturityDate: tranche.maturityDate,
-    href: mortgageHref(tranche.mortgageId),
+    href: mortgagePath(tranche.mortgageId),
     tone: 'warning',
   };
 }

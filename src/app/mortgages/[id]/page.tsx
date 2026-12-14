@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PeriodPendingProvider, PeriodPendingRegion } from '@/app/analytics/period-pending';
+import { FigureLink } from '@/app/analytics/card/figure-link';
 import {
   BADGE_CLASS,
   CARD_CLASS,
@@ -9,7 +10,9 @@ import {
   HEADLINE_AMOUNT_CLASS,
   PAGE_TITLE_CLASS,
   SECTION_TITLE_CLASS,
+  SMALL_BUTTON_CLASS,
 } from '@/components/surface';
+import { accountHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
@@ -25,13 +28,22 @@ import {
   type MortgagePeriod,
   type MortgageSummary,
   type PledgedSummary,
+  type TrancheCandidate,
+  type PledgeCandidate,
   type TrancheSummary,
 } from '@/server/services/mortgages';
 import type { PeriodPreset } from '@/lib/analytics/period';
-import { AddTrancheForm, PledgeForm, RenameMortgageForm, UnpledgeButton } from '../mortgage-forms';
+import {
+  AddTrancheForm,
+  EditTrancheTermsForm,
+  PledgeForm,
+  RenameMortgageForm,
+  UnpledgeButton,
+} from '../mortgage-forms';
 import { MORTGAGES_PATH, mortgagePeriodOf, timeLeftLabel, type MortgageParams } from '../view';
 import { MortgagePeriodControl } from './mortgage-period-control';
 import { PeriodSection } from './period-section';
+import { ContractRate, HEAD_CELL, NUMBER_CELL, NUMBER_HEAD_CELL } from './table-cells';
 
 export const metadata: Metadata = { title: 'Mortgage · Finance Manager' };
 
@@ -63,9 +75,6 @@ async function loadMortgage(
     ]),
   );
 }
-
-const CELL = 'px-3 py-2 text-left font-medium';
-const NUMBER_CELL = 'px-3 py-2 text-right tabular-nums';
 
 /**
  * The Mortgage page (GLOSSARY: Mortgage page): each Tranche with its balance, rate type, rate,
@@ -104,86 +113,174 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
             today={today}
           />
         </header>
-
-        <div className="flex flex-wrap gap-x-10 gap-y-4">
-          <div role="group" aria-labelledby="outstanding-balance" className="flex flex-col gap-1">
-            <span id="outstanding-balance" className={GROUP_LABEL_CLASS}>
-              Outstanding balance
-            </span>
-            <span className={HEADLINE_AMOUNT_CLASS}>
-              {summary.outstandingBalanceMinor === null ? (
-                <span className="text-muted">—</span>
-              ) : (
-                fmt.amount(summary.outstandingBalanceMinor, { currency: BASE_CURRENCY })
-              )}
-            </span>
-            {summary.outstandingBalanceMinor === null && (
-              <span className="text-sm text-muted">
-                No FX rate yet to convert every Tranche to {BASE_CURRENCY}.
-              </span>
-            )}
-          </div>
-          <div role="group" aria-labelledby="net-debt" className="flex flex-col gap-1">
-            <span id="net-debt" className={GROUP_LABEL_CLASS}>
-              Net debt
-            </span>
-            <span className={HEADLINE_AMOUNT_CLASS}>
-              {summary.netDebtMinor === null ? (
-                <span className="text-muted">—</span>
-              ) : (
-                fmt.amount(summary.netDebtMinor, { currency: BASE_CURRENCY })
-              )}
-            </span>
-            <span className="text-sm text-muted">
-              {summary.netDebtMinor === null
-                ? `No FX rate yet to convert every balance to ${BASE_CURRENCY}.`
-                : 'Outstanding balance less the Pledged 3a balances.'}
-            </span>
-          </div>
-        </div>
-
-        <section aria-labelledby="tranches" className="flex flex-col gap-2">
-          <h2 id="tranches" className={SECTION_TITLE_CLASS}>
-            Tranches
-          </h2>
-          {summary.tranches.length === 0 ? (
-            <p className="text-sm text-muted">No Tranche yet. Add a loan Account below.</p>
-          ) : (
-            <TrancheTable tranches={summary.tranches} date={summary.date} fmt={fmt} />
-          )}
-        </section>
-
-        <section aria-labelledby="pledged" className="flex flex-col gap-2">
-          <h2 id="pledged" className={SECTION_TITLE_CLASS}>
-            Pledged 3a
-          </h2>
-          {summary.pledged.length === 0 ? (
-            <p className="text-sm text-muted">No 3a pledged to this Mortgage.</p>
-          ) : (
-            <PledgedTable mortgageId={summary.id} pledged={summary.pledged} fmt={fmt} />
-          )}
-          <PledgeForm mortgageId={summary.id} candidates={pledgeCandidates} />
-        </section>
-
+        <HeadlineFigures summary={summary} fmt={fmt} />
+        <TranchesSection summary={summary} fmt={fmt} />
+        <PledgedSection summary={summary} candidates={pledgeCandidates} fmt={fmt} />
         <PeriodPendingRegion>
           <PeriodSection period={period} fmt={fmt} />
         </PeriodPendingRegion>
-
-        <section aria-labelledby="add-tranche" className="flex max-w-2xl flex-col gap-2">
-          <h2 id="add-tranche" className={SECTION_TITLE_CLASS}>
-            Add a Tranche
-          </h2>
-          <AddTrancheForm mortgageId={summary.id} candidates={candidates} />
-        </section>
-
-        <section aria-labelledby="rename" className="flex flex-col gap-2">
-          <h2 id="rename" className={SECTION_TITLE_CLASS}>
-            Rename
-          </h2>
-          <RenameMortgageForm mortgage={{ id: summary.id, name: summary.name }} />
-        </section>
+        <ManageSections summary={summary} candidates={candidates} />
       </section>
     </PeriodPendingProvider>
+  );
+}
+
+interface HeadlineFigureProps {
+  id: string;
+  label: string;
+  amountMinor: number | null;
+  /** Where the figure's parts are listed. */
+  href: string;
+  /** Said under the figure. */
+  note: string | null;
+  fmt: Formatter;
+}
+
+/** One of the Mortgage's headline figures in CHF, linking to the balances it sums. */
+function HeadlineFigure({ id, label, amountMinor, href, note, fmt }: HeadlineFigureProps) {
+  return (
+    <div role="group" aria-labelledby={id} className="flex flex-col gap-1">
+      <span id={id} className={GROUP_LABEL_CLASS}>
+        {label}
+      </span>
+      <span className={HEADLINE_AMOUNT_CLASS}>
+        {amountMinor === null ? (
+          <span className="text-muted">—</span>
+        ) : (
+          <FigureLink href={href}>
+            {fmt.amount(amountMinor, { currency: BASE_CURRENCY })}
+          </FigureLink>
+        )}
+      </span>
+      {note && <span className="text-sm text-muted">{note}</span>}
+    </div>
+  );
+}
+
+interface SummaryProps {
+  summary: MortgageSummary;
+  fmt: Formatter;
+}
+
+/** The Outstanding balance, linking to the Tranches, and the Net debt, to the Pledged 3a. */
+function HeadlineFigures({ summary, fmt }: SummaryProps) {
+  return (
+    <div className="flex flex-wrap gap-x-10 gap-y-4">
+      <HeadlineFigure
+        id="outstanding-balance"
+        label="Outstanding balance"
+        amountMinor={summary.outstandingBalanceMinor}
+        href="#tranches"
+        note={
+          summary.outstandingBalanceMinor === null
+            ? `No FX rate yet to convert every Tranche to ${BASE_CURRENCY}.`
+            : null
+        }
+        fmt={fmt}
+      />
+      <HeadlineFigure
+        id="net-debt"
+        label="Net debt"
+        amountMinor={summary.netDebtMinor}
+        href="#pledged"
+        note={
+          summary.netDebtMinor === null
+            ? `No FX rate yet to convert every balance to ${BASE_CURRENCY}.`
+            : 'Outstanding balance less the Pledged 3a balances.'
+        }
+        fmt={fmt}
+      />
+    </div>
+  );
+}
+
+/** The Tranches today, and a form to edit each one's terms. */
+function TranchesSection({ summary, fmt }: SummaryProps) {
+  return (
+    <section aria-labelledby="tranches" className="flex flex-col gap-2">
+      <h2 id="tranches" className={SECTION_TITLE_CLASS}>
+        Tranches
+      </h2>
+      {summary.tranches.length === 0 ? (
+        <p className="text-sm text-muted">No Tranche yet. Add a loan Account below.</p>
+      ) : (
+        <>
+          <TrancheTable tranches={summary.tranches} date={summary.date} fmt={fmt} />
+          <EditTermsList mortgageId={summary.id} tranches={summary.tranches} />
+        </>
+      )}
+    </section>
+  );
+}
+
+interface EditTermsListProps {
+  mortgageId: string;
+  tranches: readonly TrancheSummary[];
+}
+
+/** Each Tranche's terms, opened one at a time to edit. */
+function EditTermsList({ mortgageId, tranches }: EditTermsListProps) {
+  return (
+    <div className="flex flex-col gap-2">
+      {tranches.map((tranche) => (
+        <details key={tranche.accountId} className="group">
+          <summary
+            className={`${SMALL_BUTTON_CLASS} inline-block cursor-pointer list-none group-open:bg-sunken`}
+          >
+            Edit {tranche.accountName} terms
+          </summary>
+          <div className="mt-3 max-w-2xl">
+            <EditTrancheTermsForm mortgageId={mortgageId} tranche={tranche} />
+          </div>
+        </details>
+      ))}
+    </div>
+  );
+}
+
+interface PledgedSectionProps extends SummaryProps {
+  candidates: readonly PledgeCandidate[];
+}
+
+/** The 3a Accounts pledged to the Mortgage, and a form to pledge another. */
+function PledgedSection({ summary, candidates, fmt }: PledgedSectionProps) {
+  return (
+    <section aria-labelledby="pledged" className="flex flex-col gap-2">
+      <h2 id="pledged" className={SECTION_TITLE_CLASS}>
+        Pledged 3a
+      </h2>
+      {summary.pledged.length === 0 ? (
+        <p className="text-sm text-muted">No 3a pledged to this Mortgage.</p>
+      ) : (
+        <PledgedTable mortgageId={summary.id} pledged={summary.pledged} fmt={fmt} />
+      )}
+      <PledgeForm mortgageId={summary.id} candidates={candidates} />
+    </section>
+  );
+}
+
+interface ManageSectionsProps {
+  summary: MortgageSummary;
+  candidates: readonly TrancheCandidate[];
+}
+
+/** Adding a Tranche and renaming the Mortgage. */
+function ManageSections({ summary, candidates }: ManageSectionsProps) {
+  return (
+    <>
+      <section aria-labelledby="add-tranche" className="flex max-w-2xl flex-col gap-2">
+        <h2 id="add-tranche" className={SECTION_TITLE_CLASS}>
+          Add a Tranche
+        </h2>
+        <AddTrancheForm mortgageId={summary.id} candidates={candidates} />
+      </section>
+      <section aria-labelledby="rename" className="flex flex-col gap-2">
+        <h2 id="rename" className={SECTION_TITLE_CLASS}>
+          Rename
+        </h2>
+        <RenameMortgageForm mortgage={{ id: summary.id, name: summary.name }} />
+      </section>
+    </>
   );
 }
 
@@ -197,53 +294,66 @@ function TrancheTable({ tranches, date, fmt }: TrancheTableProps) {
   return (
     <div className={`${CARD_CLASS} overflow-x-auto`}>
       <table aria-label="Tranches" className="w-full text-sm">
-        <thead className="border-b border-rule text-muted">
+        <thead className="border-b border-rule">
           <tr>
-            <th className={CELL}>Tranche</th>
-            <th className={`${CELL} text-right`}>Balance</th>
-            <th className={CELL}>Rate type</th>
-            <th className={`${CELL} text-right`}>Rate</th>
-            <th className={CELL}>Maturity date</th>
-            <th className={CELL}>Time left</th>
+            <th className={HEAD_CELL}>Tranche</th>
+            <th className={NUMBER_HEAD_CELL}>Balance</th>
+            <th className={HEAD_CELL}>Rate type</th>
+            <th className={NUMBER_HEAD_CELL}>Rate</th>
+            <th className={HEAD_CELL}>Maturity date</th>
+            <th className={HEAD_CELL}>Time left</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-rule">
           {tranches.map((tranche) => (
-            // A closed Tranche (repaid, or Refinanced) stays listed with its past terms, muted.
-            <tr key={tranche.accountId} className={tranche.isClosed ? 'text-muted' : undefined}>
-              <td className="px-3 py-2">
-                <span className="flex items-center gap-1.5">
-                  <Link
-                    href={`/accounts/${tranche.accountId}`}
-                    className="font-medium underline hover:no-underline"
-                  >
-                    {tranche.accountName}
-                  </Link>
-                  {tranche.isClosed && <span className={BADGE_CLASS.neutral}>Closed</span>}
-                </span>
-                <span className="block text-xs text-muted">{tranche.bankName}</span>
-              </td>
-              <td className={NUMBER_CELL}>
-                {fmt.amount(tranche.balanceMinor, { currency: tranche.currency })}
-              </td>
-              <td className="px-3 py-2">{RATE_TYPE_LABELS[tranche.rateType]}</td>
-              <td className={NUMBER_CELL}>
-                {tranche.rateType === 'saron' ? 'SARON + ' : ''}
-                {fmt.amount(tranche.rateBasisPoints)}%
-              </td>
-              <td className="px-3 py-2 tabular-nums">
-                {tranche.maturityDate ? (
-                  fmt.date(tranche.maturityDate)
-                ) : (
-                  <span className="text-muted">—</span>
-                )}
-              </td>
-              <td className="px-3 py-2">{timeLeftLabel(tranche, date)}</td>
-            </tr>
+            <TrancheRow key={tranche.accountId} tranche={tranche} date={date} fmt={fmt} />
           ))}
         </tbody>
       </table>
     </div>
+  );
+}
+
+interface TrancheRowProps {
+  tranche: TrancheSummary;
+  date: string;
+  fmt: Formatter;
+}
+
+/** A Tranche today; a closed one (repaid, or Refinanced) stays listed with its past terms, muted. */
+function TrancheRow({ tranche, date, fmt }: TrancheRowProps) {
+  return (
+    <tr className={tranche.isClosed ? 'text-muted' : undefined}>
+      <td className="px-3 py-2">
+        <span className="flex items-center gap-1.5">
+          <Link
+            href={accountHref(tranche.accountId)}
+            className="font-medium underline hover:no-underline"
+          >
+            {tranche.accountName}
+          </Link>
+          {tranche.isClosed && <span className={BADGE_CLASS.neutral}>Closed</span>}
+        </span>
+        <span className="block text-xs text-muted">{tranche.bankName}</span>
+      </td>
+      <td className={NUMBER_CELL}>
+        <FigureLink href={accountHref(tranche.accountId)}>
+          {fmt.amount(tranche.balanceMinor, { currency: tranche.currency })}
+        </FigureLink>
+      </td>
+      <td className="px-3 py-2">{RATE_TYPE_LABELS[tranche.rateType]}</td>
+      <td className={NUMBER_CELL}>
+        <ContractRate tranche={tranche} fmt={fmt} />
+      </td>
+      <td className="px-3 py-2 tabular-nums">
+        {tranche.maturityDate ? (
+          fmt.date(tranche.maturityDate)
+        ) : (
+          <span className="text-muted">—</span>
+        )}
+      </td>
+      <td className="px-3 py-2">{timeLeftLabel(tranche, date)}</td>
+    </tr>
   );
 }
 
@@ -257,11 +367,11 @@ function PledgedTable({ mortgageId, pledged, fmt }: PledgedTableProps) {
   return (
     <div className={`${CARD_CLASS} overflow-x-auto`}>
       <table aria-label="Pledged 3a" className="w-full text-sm">
-        <thead className="border-b border-rule text-muted">
+        <thead className="border-b border-rule">
           <tr>
-            <th className={CELL}>3a Account</th>
-            <th className={`${CELL} text-right`}>Balance</th>
-            <th className={CELL}>
+            <th className={HEAD_CELL}>3a Account</th>
+            <th className={NUMBER_HEAD_CELL}>Balance</th>
+            <th className={HEAD_CELL}>
               <span className="sr-only">Actions</span>
             </th>
           </tr>
@@ -271,7 +381,7 @@ function PledgedTable({ mortgageId, pledged, fmt }: PledgedTableProps) {
             <tr key={account.accountId}>
               <td className="px-3 py-2">
                 <Link
-                  href={`/accounts/${account.accountId}`}
+                  href={accountHref(account.accountId)}
                   className="font-medium underline hover:no-underline"
                 >
                   {account.accountName}
@@ -279,7 +389,9 @@ function PledgedTable({ mortgageId, pledged, fmt }: PledgedTableProps) {
                 <span className="block text-xs text-muted">{account.bankName}</span>
               </td>
               <td className={NUMBER_CELL}>
-                {fmt.amount(account.balanceMinor, { currency: account.currency })}
+                <FigureLink href={accountHref(account.accountId)}>
+                  {fmt.amount(account.balanceMinor, { currency: account.currency })}
+                </FigureLink>
               </td>
               <td className="px-3 py-2 text-right">
                 <UnpledgeButton mortgageId={mortgageId} account={account} />

@@ -1,11 +1,11 @@
 import { DEFAULT_PERIOD, isPeriodPreset, type PeriodPreset } from '@/lib/analytics/period';
-import { MORTGAGES_PATH, mortgageHref as mortgagePath } from '@/lib/mortgages/links';
+import { MORTGAGES_PATH, mortgagePath } from '@/lib/mortgages/links';
 import { plural } from '@/lib/reporting/drill-summary';
 import type { MortgageFigure, TrancheSummary } from '@/server/services/mortgages';
 
 const MONTHS_PER_YEAR = 12;
 
-export { MORTGAGES_PATH };
+export { MORTGAGES_PATH, mortgagePath };
 
 /** A Mortgage page's search parameters, as Next gives them. */
 export type MortgageParams = Readonly<Record<string, string | string[] | undefined>>;
@@ -29,7 +29,7 @@ function withSearch(path: string, params: [string, string][]): string {
 }
 
 /** The Mortgage page, read over `period` (Last 12 months when absent). */
-export const mortgageHref = (id: string, period?: PeriodPreset): string =>
+export const mortgagePeriodHref = (id: string, period?: PeriodPreset): string =>
   withSearch(mortgagePath(id), periodParams(period));
 
 /** The figures of the Mortgage page that open a Drill-down (the service's `MORTGAGE_FIGURES`). */
@@ -58,10 +58,13 @@ export function mortgageDrillHref(
   id: string,
   { period, figure, trancheId, pledgedId }: MortgageDrillRef,
 ): string {
-  const params: [string, string][] = [['figure', figure]];
-  if (trancheId) params.push(['tranche', trancheId]);
-  if (pledgedId) params.push(['pledged', pledgedId]);
-  return withSearch(`${mortgagePath(id)}/drill`, [...params, ...periodParams(period)]);
+  const params: [string, string][] = [
+    ['figure', figure],
+    ...(trancheId ? [['tranche', trancheId] as [string, string]] : []),
+    ...(pledgedId ? [['pledged', pledgedId] as [string, string]] : []),
+    ...periodParams(period),
+  ];
+  return withSearch(`${mortgagePath(id)}/drill`, params);
 }
 
 /** The figure a Drill-down's URL names, or null when it names none known. */

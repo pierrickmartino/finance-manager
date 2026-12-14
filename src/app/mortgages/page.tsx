@@ -4,7 +4,7 @@ import { CARD_CLASS, PAGE_TITLE_CLASS, SECTION_TITLE_CLASS } from '@/components/
 import { getServiceContext } from '@/server/app-context';
 import { listMortgages } from '@/server/services/mortgages';
 import { CreateMortgageForm } from './mortgage-forms';
-import { mortgageHref } from './view';
+import { mortgagePath } from './view';
 
 export const metadata: Metadata = { title: 'Mortgages · Finance Manager' };
 
@@ -28,7 +28,7 @@ export default async function MortgagesPage() {
           {mortgages.map((mortgage) => (
             <li key={mortgage.id}>
               <Link
-                href={mortgageHref(mortgage.id)}
+                href={mortgagePath(mortgage.id)}
                 className="block px-4 py-3 font-medium hover:bg-sunken"
               >
                 {mortgage.name}

@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 import { usePeriodPending } from '@/app/analytics/period-pending';
 import { PeriodSegments } from '@/components/period-segments';
 import type { PeriodPreset } from '@/lib/analytics/period';
-import { mortgageHref } from '../view';
+import { mortgagePeriodHref } from '../view';
 
 interface MortgagePeriodControlProps {
   mortgageId: string;
@@ -27,11 +27,11 @@ export function MortgagePeriodControl({
   const pending = usePeriodPending();
   return (
     <PeriodSegments
-      action={mortgageHref(mortgageId)}
+      action={mortgagePeriodHref(mortgageId)}
       label="Mortgage Period"
       preset={period}
       today={today}
-      href={(preset: PeriodPreset) => mortgageHref(mortgageId, preset)}
+      href={(preset: PeriodPreset) => mortgagePeriodHref(mortgageId, preset)}
       onNavigate={pending?.go}
       pendingPreset={pending?.pendingPreset}
     />

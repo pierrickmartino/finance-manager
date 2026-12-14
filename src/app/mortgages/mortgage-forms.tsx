@@ -5,13 +5,20 @@ import { SelectField, SubmitButton, TextField } from '@/components/form';
 import { useFormatter } from '@/components/formatter-provider';
 import { RATE_TYPE_LABELS, RATE_TYPES } from '@/server/services/mortgages/input';
 import { SMALL_BUTTON_CLASS } from '@/components/surface';
-import type { Mortgage, PledgeCandidate, TrancheCandidate } from '@/server/services/mortgages';
+import { basisPointsText } from '@/lib/mortgages/basis-points';
+import type {
+  Mortgage,
+  PledgeCandidate,
+  TrancheCandidate,
+  TrancheTerms,
+} from '@/server/services/mortgages';
 import {
   addTrancheAction,
   createMortgageAction,
   pledgeAccountAction,
   renameMortgageAction,
   unpledgeAccountAction,
+  updateTrancheTermsAction,
 } from './actions';
 
 const NAME_MAX_LENGTH = 100;
@@ -82,7 +89,7 @@ export function AddTrancheForm({ mortgageId, candidates }: AddTrancheFormProps) 
         name="rate"
         required
         inputMode="decimal"
-        placeholder={fmt.amount(125)}
+        placeholder={basisPointsText(125, fmt.settings.numberFormat)}
         hint="The fixed rate, or for SARON the bank's margin."
       />
       <TextField
@@ -102,6 +109,57 @@ export function AddTrancheForm({ mortgageId, candidates }: AddTrancheFormProps) 
       />
       <div className="self-end">
         <SubmitButton isPending={false}>Add Tranche</SubmitButton>
+      </div>
+    </ActionForm>
+  );
+}
+
+interface EditTrancheTermsFormProps {
+  mortgageId: string;
+  tranche: TrancheTerms & { accountName: string };
+}
+
+/** Edits a Tranche's terms, its current ones filled in: rate type, rate, start and Maturity dates. */
+export function EditTrancheTermsForm({ mortgageId, tranche }: EditTrancheTermsFormProps) {
+  const fmt = useFormatter();
+  return (
+    <ActionForm
+      action={updateTrancheTermsAction.bind(null, mortgageId, tranche.accountId)}
+      label={`Edit ${tranche.accountName} terms`}
+      successMessage="Terms saved."
+      className="grid gap-3 sm:grid-cols-2"
+    >
+      <SelectField
+        label="Rate type"
+        name="rateType"
+        required
+        options={RATE_TYPE_OPTIONS}
+        defaultValue={tranche.rateType}
+      />
+      <TextField
+        label="Rate (%)"
+        name="rate"
+        required
+        inputMode="decimal"
+        defaultValue={basisPointsText(tranche.rateBasisPoints, fmt.settings.numberFormat)}
+        hint="The fixed rate, or for SARON the bank's margin."
+      />
+      <TextField
+        label="Start date"
+        name="startDate"
+        type="date"
+        required
+        defaultValue={tranche.startDate}
+      />
+      <TextField
+        label="Maturity date"
+        name="maturityDate"
+        type="date"
+        defaultValue={tranche.maturityDate ?? ''}
+        hint="Optional for SARON."
+      />
+      <div className="self-end">
+        <SubmitButton isPending={false}>Save terms</SubmitButton>
       </div>
     </ActionForm>
   );

@@ -1,7 +1,9 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import type { NumberFormat } from '@/lib/format';
 import { parseAmount } from '@/lib/format/parse-amount';
+import { parseBasisPoints } from '@/lib/mortgages/basis-points';
 import { formText, runAction, type ActionResult } from '@/server/actions';
 import { getServiceContext } from '@/server/app-context';
 import { getRequestDisplaySettings } from '@/server/formatter';
@@ -13,25 +15,38 @@ import {
   pledgeAccount,
   renameMortgage,
   unpledgeAccount,
+  updateTrancheTerms,
   type Mortgage,
   type Pledge,
   type RateType,
   type TrancheTerms,
+  type TrancheTermsInput,
 } from '@/server/services/mortgages';
-import { MORTGAGES_PATH, mortgageHref } from './view';
+import { MORTGAGES_PATH, mortgagePath } from './view';
 
-/** A rate typed as a percentage with up to two decimals ("1.25") is that many basis points. */
-const RATE_DECIMALS_CURRENCY = 'CHF';
+/** A path to revalidate once a write succeeds, as `revalidatePath` takes it. */
+type Revalidation = [path: string, type?: 'layout' | 'page'];
+
+/** Runs a write as an action and, once it succeeds, revalidates the pages it changes. */
+async function runAndRevalidate<T>(
+  write: () => Promise<T>,
+  ...paths: Revalidation[]
+): Promise<ActionResult<T>> {
+  const result = await runAction(write);
+  if (result.ok) {
+    for (const [path, type] of paths) revalidatePath(path, type);
+  }
+  return result;
+}
 
 export async function createMortgageAction(
   _previous: unknown,
   formData: FormData,
 ): Promise<ActionResult<Mortgage>> {
-  const result = await runAction(async () =>
-    createMortgage(await getServiceContext(), { name: formText(formData, 'name') }),
+  return runAndRevalidate(
+    async () => createMortgage(await getServiceContext(), { name: formText(formData, 'name') }),
+    [MORTGAGES_PATH, 'layout'],
   );
-  if (result.ok) revalidatePath(MORTGAGES_PATH, 'layout');
-  return result;
 }
 
 export async function renameMortgageAction(
@@ -39,27 +54,47 @@ export async function renameMortgageAction(
   _previous: unknown,
   formData: FormData,
 ): Promise<ActionResult<Mortgage>> {
-  const result = await runAction(async () =>
-    renameMortgage(await getServiceContext(), id, { name: formText(formData, 'name') }),
+  return runAndRevalidate(
+    async () => renameMortgage(await getServiceContext(), id, { name: formText(formData, 'name') }),
+    [MORTGAGES_PATH, 'layout'],
   );
-  if (result.ok) revalidatePath(MORTGAGES_PATH, 'layout');
-  return result;
 }
 
-/** A number typed in the user's number format, or a field error saying it is not one. */
-function parseTyped(
-  text: string,
-  numberFormat: Parameters<typeof parseAmount>[1],
-  field: string,
-  label: string,
+/** Throws a field error saying the typed text is not a number. */
+function notANumber(text: string, field: string, label: string): never {
+  const message = `${label} "${text.trim()}" is not a number`;
+  throw new ValidationError(message, { [field]: message });
+}
+
+/** A rate typed as a percentage in the user's number format, in basis points. */
+function typedRate(formData: FormData, numberFormat: NumberFormat): number {
+  const text = formText(formData, 'rate');
+  return parseBasisPoints(text, numberFormat) ?? notANumber(text, 'rateBasisPoints', 'Rate');
+}
+
+/** An opening balance typed in the Account's Currency; null when left blank. */
+function typedOpeningBalance(
+  formData: FormData,
+  numberFormat: NumberFormat,
   currency: string,
-): number {
-  const parsed = parseAmount(text.trim(), numberFormat, currency);
-  if (parsed === null) {
-    const message = `${label} "${text.trim()}" is not a number`;
-    throw new ValidationError(message, { [field]: message });
-  }
-  return parsed;
+): number | null {
+  const text = formText(formData, 'openingBalance').trim();
+  if (text === '') return null;
+  return (
+    parseAmount(text, numberFormat, currency) ??
+    notANumber(text, 'openingBalanceMinor', 'Opening balance')
+  );
+}
+
+/** The terms typed in a Tranche form: rate type, rate, start and Maturity dates. */
+function typedTerms(formData: FormData, numberFormat: NumberFormat): TrancheTermsInput {
+  return {
+    // Validated by the service; the cast only satisfies the compile-time input type.
+    rateType: formText(formData, 'rateType') as RateType,
+    rateBasisPoints: typedRate(formData, numberFormat),
+    startDate: formText(formData, 'startDate'),
+    maturityDate: formText(formData, 'maturityDate'),
+  };
 }
 
 /**
@@ -72,46 +107,39 @@ export async function addTrancheAction(
   _previous: unknown,
   formData: FormData,
 ): Promise<ActionResult<TrancheTerms>> {
-  const result = await runAction(async () => {
+  return runAndRevalidate(
+    async () => {
+      const ctx = await getServiceContext();
+      const { numberFormat } = await getRequestDisplaySettings();
+      const accountId = formText(formData, 'accountId');
+      if (accountId === '') {
+        throw new ValidationError('Account is required', { accountId: 'Account is required' });
+      }
+      const { currency } = await getAccount(ctx, accountId);
+      return addTranche(ctx, mortgageId, {
+        accountId,
+        ...typedTerms(formData, numberFormat),
+        openingBalanceMinor: typedOpeningBalance(formData, numberFormat, currency),
+        openingDate: formText(formData, 'openingDate'),
+      });
+    },
+    [mortgagePath(mortgageId)],
+    ['/accounts', 'layout'],
+  );
+}
+
+/** Edits a Tranche's terms; the rate is typed as a percentage in the user's number format. */
+export async function updateTrancheTermsAction(
+  mortgageId: string,
+  accountId: string,
+  _previous: unknown,
+  formData: FormData,
+): Promise<ActionResult<TrancheTerms>> {
+  return runAndRevalidate(async () => {
     const ctx = await getServiceContext();
     const { numberFormat } = await getRequestDisplaySettings();
-    const accountId = formText(formData, 'accountId');
-    if (accountId === '') {
-      throw new ValidationError('Account is required', { accountId: 'Account is required' });
-    }
-    const { currency } = await getAccount(ctx, accountId);
-    const openingBalance = formText(formData, 'openingBalance');
-    return addTranche(ctx, mortgageId, {
-      accountId,
-      // Validated by the service; the cast only satisfies the compile-time input type.
-      rateType: formText(formData, 'rateType') as RateType,
-      rateBasisPoints: parseTyped(
-        formText(formData, 'rate'),
-        numberFormat,
-        'rateBasisPoints',
-        'Rate',
-        RATE_DECIMALS_CURRENCY,
-      ),
-      startDate: formText(formData, 'startDate'),
-      maturityDate: formText(formData, 'maturityDate'),
-      openingBalanceMinor:
-        openingBalance === ''
-          ? null
-          : parseTyped(
-              openingBalance,
-              numberFormat,
-              'openingBalanceMinor',
-              'Opening balance',
-              currency,
-            ),
-      openingDate: formText(formData, 'openingDate'),
-    });
-  });
-  if (result.ok) {
-    revalidatePath(mortgageHref(mortgageId));
-    revalidatePath('/accounts', 'layout');
-  }
-  return result;
+    return updateTrancheTerms(ctx, accountId, typedTerms(formData, numberFormat));
+  }, [mortgagePath(mortgageId)]);
 }
 
 /** Pledges the chosen 3a Account to the Mortgage: Net worth stays as it is. */
@@ -120,13 +148,13 @@ export async function pledgeAccountAction(
   _previous: unknown,
   formData: FormData,
 ): Promise<ActionResult<Pledge>> {
-  const result = await runAction(async () =>
-    pledgeAccount(await getServiceContext(), mortgageId, {
-      accountId: formText(formData, 'accountId'),
-    }),
+  return runAndRevalidate(
+    async () =>
+      pledgeAccount(await getServiceContext(), mortgageId, {
+        accountId: formText(formData, 'accountId'),
+      }),
+    [mortgagePath(mortgageId)],
   );
-  if (result.ok) revalidatePath(mortgageHref(mortgageId));
-  return result;
 }
 
 /** Releases the pledge of a 3a Account. */
@@ -136,7 +164,8 @@ export async function unpledgeAccountAction(
   _previous: unknown,
   _formData: FormData,
 ): Promise<ActionResult<void>> {
-  const result = await runAction(async () => unpledgeAccount(await getServiceContext(), accountId));
-  if (result.ok) revalidatePath(mortgageHref(mortgageId));
-  return result;
+  return runAndRevalidate(
+    async () => unpledgeAccount(await getServiceContext(), accountId),
+    [mortgagePath(mortgageId)],
+  );
 }

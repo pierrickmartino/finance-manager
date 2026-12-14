@@ -16,7 +16,7 @@ import {
 } from '@/server/services/mortgages';
 import {
   mortgageDrillOf,
-  mortgageHref,
+  mortgagePeriodHref,
   type MortgageDrillRef,
   type MortgageParams,
 } from '../../view';
@@ -74,7 +74,7 @@ export default async function MortgageDrillPage({ params, searchParams }: Mortga
         <h1 className={PAGE_TITLE_CLASS}>
           {FIGURE_LABELS[drill.figure]} · {subject}
         </h1>
-        <BackTo href={mortgageHref(id, period.preset)} label={`Back to ${period.name}`} />
+        <BackTo href={mortgagePeriodHref(id, period.preset)} label={`Back to ${period.name}`} />
       </div>
       <p role="status" className="text-lg text-ink tabular-nums">
         {plural(transactions.length, 'Transaction')}

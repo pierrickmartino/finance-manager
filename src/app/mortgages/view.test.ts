@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   mortgageDrillHref,
   mortgageDrillOf,
-  mortgageHref,
+  mortgagePeriodHref,
   mortgagePeriodOf,
   timeLeftLabel,
 } from './view';
@@ -31,9 +31,9 @@ describe('the Mortgage page Period', () => {
   });
 
   it('keeps the Period in the URL, the default left out', () => {
-    expect(mortgageHref('m1')).toBe('/mortgages/m1');
-    expect(mortgageHref('m1', 'rolling-12-months')).toBe('/mortgages/m1');
-    expect(mortgageHref('m1', 'year-to-date')).toBe('/mortgages/m1?period=year-to-date');
+    expect(mortgagePeriodHref('m1')).toBe('/mortgages/m1');
+    expect(mortgagePeriodHref('m1', 'rolling-12-months')).toBe('/mortgages/m1');
+    expect(mortgagePeriodHref('m1', 'year-to-date')).toBe('/mortgages/m1?period=year-to-date');
   });
 });
 

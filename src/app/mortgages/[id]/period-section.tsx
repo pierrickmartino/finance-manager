@@ -12,12 +12,11 @@ import type {
   MortgageFigure,
   MortgageFigureTotal,
   MortgagePeriod,
+  PledgedPeriod,
   TranchePeriod,
 } from '@/server/services/mortgages';
 import { mortgageDrillHref, type MortgageDrillRef } from '../view';
-
-const CELL = 'px-3 py-2 text-left font-medium';
-const NUMBER_CELL = 'px-3 py-2 text-right tabular-nums';
+import { ContractRate, HEAD_CELL, NUMBER_CELL, NUMBER_HEAD_CELL, Rate } from './table-cells';
 
 interface PeriodSectionProps {
   period: MortgagePeriod;
@@ -65,37 +64,15 @@ function PeriodFigure({
   );
 }
 
-/** A rate in basis points as a percentage; a dash when there is none to show. */
-function Rate({ basisPoints, fmt }: { basisPoints: number | null; fmt: Formatter }) {
-  return basisPoints === null ? (
-    <span className="text-muted">—</span>
-  ) : (
-    <>{fmt.amount(basisPoints)}%</>
-  );
-}
-
-/** A Tranche's contract rate: its fixed rate, or SARON plus the bank's margin. */
-function ContractRate({ tranche, fmt }: { tranche: TranchePeriod; fmt: Formatter }) {
-  return (
-    <>
-      {tranche.rateType === 'saron' ? 'SARON + ' : ''}
-      {fmt.amount(tranche.rateBasisPoints)}%
-    </>
-  );
-}
-
 /**
  * The Mortgage over the page's Period (GLOSSARY: Mortgage page): the Mortgage interest, and the
  * Debt reduction, the Principal repayments and the Indirect amortisation shown apart, in total and
  * per Tranche or Pledged 3a, each figure opening its Drill-down.
  */
 export function PeriodSection({ period, fmt }: PeriodSectionProps) {
-  const { id, preset, from, to, principalRepayments, mortgageInterest, indirectAmortisation } =
-    period;
+  const { id, preset, from, to } = period;
   const href = (ref: Omit<MortgageDrillRef, 'period'>) =>
     mortgageDrillHref(id, { period: preset, ...ref });
-  const drill = (figure: MortgageFigure, trancheId?: string) => href({ figure, trancheId });
-  const drillIndirect = (pledgedId?: string) => href({ figure: 'indirectAmortisation', pledgedId });
 
   return (
     <section aria-labelledby="over-period" className="flex flex-col gap-3">
@@ -107,121 +84,177 @@ export function PeriodSection({ period, fmt }: PeriodSectionProps) {
           {fmt.date(from)} – {fmt.date(to)}
         </p>
       </div>
-
-      <div className="flex flex-wrap gap-x-10 gap-y-4">
-        <PeriodFigure
-          id="mortgage-interest"
-          label="Mortgage interest"
-          figure={mortgageInterest}
-          href={drill('mortgageInterest')}
-          noRate="interest payment"
-          fmt={fmt}
-        />
-        {period.effectiveRateBasisPoints !== null && (
-          <div role="group" aria-labelledby="effective-rate" className="flex flex-col gap-1">
-            <span id="effective-rate" className={GROUP_LABEL_CLASS}>
-              Effective rate
-            </span>
-            <span className={KEY_FIGURE_AMOUNT_CLASS}>
-              <Rate basisPoints={period.effectiveRateBasisPoints} fmt={fmt} />
-            </span>
-          </div>
-        )}
-      </div>
-
-      <section aria-labelledby="debt-reduction" className="flex flex-col gap-3">
-        <h3 id="debt-reduction" className={GROUP_LABEL_CLASS}>
-          Debt reduction
-        </h3>
-        <div className="flex flex-wrap gap-x-10 gap-y-4">
-          <PeriodFigure
-            id="principal-repayments"
-            label="Principal repayments"
-            figure={principalRepayments}
-            href={drill('principalRepayments')}
-            noRate="repayment"
-            fmt={fmt}
-          />
-          <PeriodFigure
-            id="indirect-amortisation"
-            label="Indirect amortisation"
-            figure={indirectAmortisation}
-            href={drillIndirect()}
-            noRate="contribution"
-            fmt={fmt}
-          />
-        </div>
-      </section>
-
+      <InterestFigures period={period} href={href} fmt={fmt} />
+      <DebtReduction period={period} href={href} fmt={fmt} />
       {period.tranches.length > 0 && (
-        <div className={`${CARD_CLASS} overflow-x-auto`}>
-          <table aria-label="Tranches over the Period" className="w-full text-sm">
-            <thead className="border-b border-rule text-muted">
-              <tr>
-                <th className={CELL}>Tranche</th>
-                <th className={`${CELL} text-right`}>Mortgage interest</th>
-                <th className={`${CELL} text-right`}>Principal repayments</th>
-                <th className={`${CELL} text-right`}>Contract rate</th>
-                <th className={`${CELL} text-right`}>Effective rate</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-rule">
-              {period.tranches.map((tranche) => (
-                <tr key={tranche.accountId}>
-                  <td className="px-3 py-2 font-medium">{tranche.accountName}</td>
-                  <td className={NUMBER_CELL}>
-                    <FigureLink href={drill('mortgageInterest', tranche.accountId)}>
-                      {fmt.amount(tranche.mortgageInterest.amountMinor, {
-                        currency: tranche.currency,
-                      })}
-                    </FigureLink>
-                  </td>
-                  <td className={NUMBER_CELL}>
-                    <FigureLink href={drill('principalRepayments', tranche.accountId)}>
-                      {fmt.amount(tranche.principalRepayments.amountMinor, {
-                        currency: tranche.currency,
-                      })}
-                    </FigureLink>
-                  </td>
-                  <td className={NUMBER_CELL}>
-                    <ContractRate tranche={tranche} fmt={fmt} />
-                  </td>
-                  <td className={NUMBER_CELL}>
-                    <Rate basisPoints={tranche.effectiveRateBasisPoints} fmt={fmt} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <TranchePeriodTable tranches={period.tranches} href={href} fmt={fmt} />
       )}
-
       {period.pledged.length > 0 && (
-        <div className={`${CARD_CLASS} overflow-x-auto`}>
-          <table aria-label="Pledged 3a over the Period" className="w-full text-sm">
-            <thead className="border-b border-rule text-muted">
-              <tr>
-                <th className={CELL}>3a Account</th>
-                <th className={`${CELL} text-right`}>Indirect amortisation</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-rule">
-              {period.pledged.map((account) => (
-                <tr key={account.accountId}>
-                  <td className="px-3 py-2 font-medium">{account.accountName}</td>
-                  <td className={NUMBER_CELL}>
-                    <FigureLink href={drillIndirect(account.accountId)}>
-                      {fmt.amount(account.indirectAmortisation.amountMinor, {
-                        currency: account.currency,
-                      })}
-                    </FigureLink>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <PledgedPeriodTable pledged={period.pledged} href={href} fmt={fmt} />
       )}
     </section>
+  );
+}
+
+/** A figure's Drill-down over the page's Period. */
+type DrillHref = (ref: Omit<MortgageDrillRef, 'period'>) => string;
+
+interface PeriodPartProps {
+  period: MortgagePeriod;
+  href: DrillHref;
+  fmt: Formatter;
+}
+
+/** The Mortgage interest over the Period, and the Effective rate when the Mortgage owed anything. */
+function InterestFigures({ period, href, fmt }: PeriodPartProps) {
+  return (
+    <div className="flex flex-wrap gap-x-10 gap-y-4">
+      <PeriodFigure
+        id="mortgage-interest"
+        label="Mortgage interest"
+        figure={period.mortgageInterest}
+        href={href({ figure: 'mortgageInterest' })}
+        noRate="interest payment"
+        fmt={fmt}
+      />
+      {period.effectiveRateBasisPoints !== null && (
+        <div role="group" aria-labelledby="effective-rate" className="flex flex-col gap-1">
+          <span id="effective-rate" className={GROUP_LABEL_CLASS}>
+            Effective rate
+          </span>
+          <span className={KEY_FIGURE_AMOUNT_CLASS}>
+            <Rate basisPoints={period.effectiveRateBasisPoints} fmt={fmt} />
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The Debt reduction: the Principal repayments and the Indirect amortisation, shown apart. */
+function DebtReduction({ period, href, fmt }: PeriodPartProps) {
+  return (
+    <section aria-labelledby="debt-reduction" className="flex flex-col gap-3">
+      <h3 id="debt-reduction" className={GROUP_LABEL_CLASS}>
+        Debt reduction
+      </h3>
+      <div className="flex flex-wrap gap-x-10 gap-y-4">
+        <PeriodFigure
+          id="principal-repayments"
+          label="Principal repayments"
+          figure={period.principalRepayments}
+          href={href({ figure: 'principalRepayments' })}
+          noRate="repayment"
+          fmt={fmt}
+        />
+        <PeriodFigure
+          id="indirect-amortisation"
+          label="Indirect amortisation"
+          figure={period.indirectAmortisation}
+          href={href({ figure: 'indirectAmortisation' })}
+          noRate="contribution"
+          fmt={fmt}
+        />
+      </div>
+    </section>
+  );
+}
+
+interface TranchePeriodTableProps {
+  tranches: readonly TranchePeriod[];
+  href: DrillHref;
+  fmt: Formatter;
+}
+
+/** Each Tranche over the Period, its figures opening their Drill-downs. */
+function TranchePeriodTable({ tranches, href, fmt }: TranchePeriodTableProps) {
+  return (
+    <div className={`${CARD_CLASS} overflow-x-auto`}>
+      <table aria-label="Tranches over the Period" className="w-full text-sm">
+        <thead className="border-b border-rule">
+          <tr>
+            <th className={HEAD_CELL}>Tranche</th>
+            <th className={NUMBER_HEAD_CELL}>Mortgage interest</th>
+            <th className={NUMBER_HEAD_CELL}>Principal repayments</th>
+            <th className={NUMBER_HEAD_CELL}>Contract rate</th>
+            <th className={NUMBER_HEAD_CELL}>Effective rate</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-rule">
+          {tranches.map((tranche) => (
+            <TranchePeriodRow key={tranche.accountId} tranche={tranche} href={href} fmt={fmt} />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+interface TranchePeriodRowProps {
+  tranche: TranchePeriod;
+  href: DrillHref;
+  fmt: Formatter;
+}
+
+function TranchePeriodRow({ tranche, href, fmt }: TranchePeriodRowProps) {
+  const drill = (figure: MortgageFigure) => href({ figure, trancheId: tranche.accountId });
+  return (
+    <tr>
+      <td className="px-3 py-2 font-medium">{tranche.accountName}</td>
+      <td className={NUMBER_CELL}>
+        <FigureLink href={drill('mortgageInterest')}>
+          {fmt.amount(tranche.mortgageInterest.amountMinor, { currency: tranche.currency })}
+        </FigureLink>
+      </td>
+      <td className={NUMBER_CELL}>
+        <FigureLink href={drill('principalRepayments')}>
+          {fmt.amount(tranche.principalRepayments.amountMinor, { currency: tranche.currency })}
+        </FigureLink>
+      </td>
+      <td className={NUMBER_CELL}>
+        <ContractRate tranche={tranche} fmt={fmt} />
+      </td>
+      <td className={NUMBER_CELL}>
+        <Rate basisPoints={tranche.effectiveRateBasisPoints} fmt={fmt} />
+      </td>
+    </tr>
+  );
+}
+
+interface PledgedPeriodTableProps {
+  pledged: readonly PledgedPeriod[];
+  href: DrillHref;
+  fmt: Formatter;
+}
+
+/** Each Pledged 3a's Indirect amortisation over the Period, opening its Drill-down. */
+function PledgedPeriodTable({ pledged, href, fmt }: PledgedPeriodTableProps) {
+  return (
+    <div className={`${CARD_CLASS} overflow-x-auto`}>
+      <table aria-label="Pledged 3a over the Period" className="w-full text-sm">
+        <thead className="border-b border-rule">
+          <tr>
+            <th className={HEAD_CELL}>3a Account</th>
+            <th className={NUMBER_HEAD_CELL}>Indirect amortisation</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-rule">
+          {pledged.map((account) => (
+            <tr key={account.accountId}>
+              <td className="px-3 py-2 font-medium">{account.accountName}</td>
+              <td className={NUMBER_CELL}>
+                <FigureLink
+                  href={href({ figure: 'indirectAmortisation', pledgedId: account.accountId })}
+                >
+                  {fmt.amount(account.indirectAmortisation.amountMinor, {
+                    currency: account.currency,
+                  })}
+                </FigureLink>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

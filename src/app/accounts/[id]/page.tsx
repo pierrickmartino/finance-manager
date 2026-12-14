@@ -7,7 +7,7 @@ import { getAccount, type Account } from '@/server/services/accounts';
 import { listBalanceSnapshots } from '@/server/services/balance-snapshots';
 import { NotFoundError } from '@/server/services/errors';
 import { findMortgageOfTranche } from '@/server/services/mortgages';
-import { mortgageHref } from '@/app/mortgages/view';
+import { mortgagePath } from '@/app/mortgages/view';
 import { accountTabOf, ledgerPresetOf } from '@/lib/accounts/links';
 import { SnapshotMismatches } from '../snapshot-mismatches';
 import { AccountTabs } from './account-tabs';
@@ -69,7 +69,7 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
         {mortgage && (
           <p className="text-sm text-ink-soft">
             Tranche of{' '}
-            <Link href={mortgageHref(mortgage.id)} className="underline hover:no-underline">
+            <Link href={mortgagePath(mortgage.id)} className="underline hover:no-underline">
               {mortgage.name}
             </Link>
           </p>
