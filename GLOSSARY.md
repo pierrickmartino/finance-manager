@@ -72,7 +72,7 @@ Money moved into a Pledged 3a: it reduces the Mortgage's Net debt without moving
 _Avoid_: 3a payment, pillar contribution
 
 **Outstanding balance**:
-What a Mortgage's Tranches owe on a date, the sum of their balances.
+What a Mortgage owes on a date, as its Banks say: the sum of the balances of the loan Accounts holding its Tranches. What the Tranches' balances do not add up to is shown as not in any Tranche.
 _Avoid_: Principal, loan amount, mortgage balance
 
 **Net debt**:
@@ -88,7 +88,7 @@ Over a Period, the Mortgage interest paid on a Tranche or a Mortgage divided by 
 _Avoid_: Real rate, actual rate, APR
 
 **Mortgage page**:
-The page of one Mortgage: each Tranche with its balance, rate type, rate, Maturity date and time left, the Outstanding balance and Net debt, and over a Period its Mortgage interest against its Debt reduction and its Effective rate.
+The page of one Mortgage: each Tranche with its balance, rate type, rate, Maturity date and time left, what is not in any Tranche, the Outstanding balance and Net debt, and over a Period its Mortgage interest against its Debt reduction and its Effective rate.
 _Avoid_: Loan page, debt dashboard
 
 ### Transactions
