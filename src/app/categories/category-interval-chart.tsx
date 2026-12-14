@@ -66,7 +66,7 @@ export function CategoryIntervalChart({
   return (
     <figure aria-label={`${name} by ${intervalNoun(intervals)}`} className="px-4 pt-2 pb-3">
       <figcaption className="sr-only">{ROVING_BARS_HINT}</figcaption>
-      <div className="relative h-36 pt-10" {...chartProps}>
+      <div className="relative h-72 pt-10" {...chartProps}>
         <div className="relative flex h-full gap-1" {...rowProps}>
           {topMinor > 0 && (
             <ScaleLine label={fmt.amount(topMinor, { currency: BASE_CURRENCY, isWhole: true })} />

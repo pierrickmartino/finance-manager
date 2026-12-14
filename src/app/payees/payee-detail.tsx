@@ -6,6 +6,7 @@ import { INPUT_CLASS } from '@/components/named-list';
 import {
   BADGE_CLASS,
   CARD_CLASS,
+  DETAIL_GRID_CLASS,
   DANGER_BUTTON_CLASS,
   GHOST_BUTTON_CLASS,
   GROUP_LABEL_CLASS,
@@ -49,9 +50,9 @@ interface PayeeDetailProps {
 }
 
 /**
- * The detail pane: one Payee's header and edits, its Payee total and Transactions in the Period,
- * a bar per Interval of it, its latest Transactions, and a link to all of them (of all time,
- * whatever the Period).
+ * The detail pane, in two cards side by side on a wide screen: one Payee's header and edits, its
+ * Payee total and Transactions in the Period and a bar per Interval of it; then its latest
+ * Transactions and a link to all of them (of all time, whatever the Period).
  */
 export function PayeeDetail({
   payee,
@@ -65,49 +66,52 @@ export function PayeeDetail({
 }: PayeeDetailProps) {
   const { id, name, website, transactionCount } = payee;
   return (
-    <section
-      aria-label={`Payee ${name}`}
-      className={`${CARD_CLASS} flex min-w-0 scroll-mt-4 flex-col`}
-    >
+    <section aria-label={`Payee ${name}`} className="@container min-w-0 scroll-mt-4">
       <ScrollIntoViewOnPhone isActive={isNamed} />
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule p-4">
-        <div className="flex min-w-0 flex-wrap items-center gap-3">
-          <Logo name={name} logoUrl={logoUrl(website)} />
-          <h2 className={`${SECTION_TITLE_CLASS} truncate`}>{name}</h2>
-          {transactionCount === 0 && <span className={BADGE_CLASS.warning}>Unused</span>}
+      <div className={DETAIL_GRID_CLASS}>
+        <div className={`${CARD_CLASS} flex min-w-0 flex-col pb-4`}>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule p-4">
+            <div className="flex min-w-0 flex-wrap items-center gap-3">
+              <Logo name={name} logoUrl={logoUrl(website)} />
+              <h2 className={`${SECTION_TITLE_CLASS} truncate`}>{name}</h2>
+              {transactionCount === 0 && <span className={BADGE_CLASS.warning}>Unused</span>}
+            </div>
+            <PayeeMenu payee={payee} payees={payees} location={location} />
+          </div>
+
+          <TotalLine payeeId={id} payeeTotal={payeeTotal} periodLabel={periodLabel} fmt={fmt} />
+          {payeeTotal && payeeTotal.totalMinor !== null && (
+            <div data-pane-part="chart">
+              <PayeeIntervalChart payeeId={id} payeeName={name} intervals={payeeTotal.intervals} />
+            </div>
+          )}
         </div>
-        <PayeeMenu payee={payee} payees={payees} location={location} />
+
+        <div className={`${CARD_CLASS} flex min-w-0 flex-col`}>
+          <h3 data-pane-part="recent" className={`px-4 pt-3 ${GROUP_LABEL_CLASS}`}>
+            Recent Transactions
+          </h3>
+          {recent.length === 0 ? (
+            <p className="px-4 py-6 text-center text-sm text-muted">
+              No Transactions. An unused Payee can be deleted from Edit Payee.
+            </p>
+          ) : (
+            <ul aria-label={`Recent Transactions of ${name}`} className="divide-y divide-rule">
+              {recent.map((transaction) => (
+                <RecentRow key={transaction.id} transaction={transaction} fmt={fmt} />
+              ))}
+            </ul>
+          )}
+          {transactionCount > 0 && (
+            <Link
+              href={payeeTransactionsHref(id)}
+              className="border-t border-rule px-4 py-3 text-sm font-medium text-ink-soft hover:bg-paper"
+            >
+              All {transactionCountLabel(transactionCount)} →
+            </Link>
+          )}
+        </div>
       </div>
-
-      <TotalLine payeeId={id} payeeTotal={payeeTotal} periodLabel={periodLabel} fmt={fmt} />
-      {payeeTotal && payeeTotal.totalMinor !== null && (
-        <div data-pane-part="chart">
-          <PayeeIntervalChart payeeId={id} payeeName={name} intervals={payeeTotal.intervals} />
-        </div>
-      )}
-
-      <h3 data-pane-part="recent" className={`px-4 pt-3 ${GROUP_LABEL_CLASS}`}>
-        Recent Transactions
-      </h3>
-      {recent.length === 0 ? (
-        <p className="px-4 py-6 text-center text-sm text-muted">
-          No Transactions. An unused Payee can be deleted from Edit Payee.
-        </p>
-      ) : (
-        <ul aria-label={`Recent Transactions of ${name}`} className="divide-y divide-rule">
-          {recent.map((transaction) => (
-            <RecentRow key={transaction.id} transaction={transaction} fmt={fmt} />
-          ))}
-        </ul>
-      )}
-      {transactionCount > 0 && (
-        <Link
-          href={payeeTransactionsHref(id)}
-          className="border-t border-rule px-4 py-3 text-sm font-medium text-ink-soft hover:bg-paper"
-        >
-          All {transactionCountLabel(transactionCount)} →
-        </Link>
-      )}
     </section>
   );
 }
