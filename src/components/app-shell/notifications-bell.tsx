@@ -31,6 +31,10 @@ function itemLine(item: AttentionItem, fmt: Formatter): string {
       const to = fmt.amount(item.lastAmountMinor, { currency: item.currency });
       return `${item.payeeName} is up from ${from} to ${to}`;
     }
+    case 'matured':
+      return `${item.trancheName} (${item.mortgageName}) passed its Maturity date ${fmt.date(item.maturityDate)} with a balance left`;
+    case 'maturing':
+      return `${item.trancheName} (${item.mortgageName}) reaches its Maturity date ${fmt.date(item.maturityDate)}`;
     case 'unclassified':
       return `${transactionCountLabel(item.count)} ${item.count === 1 ? 'is' : 'are'} Unclassified`;
   }
@@ -42,6 +46,8 @@ const BADGES: Record<AttentionItem['kind'], string> = {
   completeness: 'Completeness',
   missed: 'Missed',
   'price-increase': 'Price increase',
+  matured: 'Matured',
+  maturing: 'Maturing',
   unclassified: 'Unclassified',
 };
 
