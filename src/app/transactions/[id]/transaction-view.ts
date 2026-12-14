@@ -41,7 +41,7 @@ export interface TransactionView<Place extends ListPlace = ListPlace> {
   groups: CategoryGroup[];
   payees: Payee[];
   tags: Tag[];
-  /** The Tranches it, or a Split line, may name as paying Mortgage interest for. */
+  /** The Tranches it, or a Split line, may name: as Mortgage interest, or the one it repays. */
   tranches: TrancheChoice[];
   /** Its place in the list it was opened from: the Transactions list or a Ledger. */
   place: Place | null;

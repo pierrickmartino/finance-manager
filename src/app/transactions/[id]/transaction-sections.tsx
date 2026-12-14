@@ -60,6 +60,7 @@ export function ClassificationPanel({ view, nextHref = null }: ClassificationPan
         action={editClassificationAction.bind(null, transaction.id)}
         nextHref={nextHref}
         suggestion={suggestion}
+        accountId={transaction.accountId}
         tranches={view.tranches}
       />
       <LockedFields classification={classification} />

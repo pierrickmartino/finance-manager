@@ -22,7 +22,7 @@ import type { CategoryGroup } from '@/server/services/categories';
 import type { TrancheChoice } from '@/server/services/mortgages';
 import type { Classification } from '@/server/services/transactions';
 import { TrancheSelect } from './tranche-field';
-import { canNameTranche } from './tranche-naming';
+import { trancheField } from './tranche-naming';
 
 const INPUT = 'rounded-md border border-rule-strong bg-surface px-3 py-1.5 text-sm';
 
@@ -39,7 +39,12 @@ interface ClassificationFormProps {
   nextHref?: string | null;
   /** A Payee and Category to fill in with one click; null for none. */
   suggestion?: OfferedSuggestion | null;
-  /** The Tranches it may name as paying Mortgage interest for; none hides the field. */
+  /** The Account the Transaction is on. */
+  accountId: string;
+  /**
+   * The Tranches it may name: as Mortgage interest, or the one it repays when on their loan
+   * Account; none hides the field.
+   */
   tranches?: readonly TrancheChoice[];
 }
 
@@ -96,6 +101,7 @@ export function ClassificationForm({
   action,
   nextHref = null,
   suggestion = null,
+  accountId,
   tranches = [],
 }: ClassificationFormProps) {
   const [state, formAction, isPending] = useActionState(action, null);
@@ -116,6 +122,7 @@ export function ClassificationForm({
   const payeeField = useRef<HTMLInputElement>(null);
   // The Category field starts from this; using a suggestion sets it and mounts the field anew.
   const [category, setCategory] = useState({ value: saved.categoryId, version: 0 });
+  const namingField = trancheField(groups, category.value, accountId, tranches);
   const [isSuggestionUsed, setIsSuggestionUsed] = useState(false);
   const applySuggestion = (offer: OfferedSuggestion): void => {
     const form = formRef.current;
@@ -204,14 +211,14 @@ export function ClassificationForm({
           </span>
         )}
       </div>
-      {tranches.length > 0 && splitCount === 0 && canNameTranche(groups, category.value) && (
-        // Mortgage interest: an Expense that names the Tranche it pays interest for.
+      {splitCount === 0 && namingField && (
+        // Mortgage interest names the Tranche it pays interest for; a repayment, the one it repays.
         <div className="flex flex-col gap-1 text-sm font-medium">
-          <label htmlFor={trancheFieldId}>Mortgage interest for</label>
+          <label htmlFor={trancheFieldId}>{namingField.label}</label>
           <TrancheSelect
             id={trancheFieldId}
             name="trancheId"
-            tranches={tranches}
+            tranches={namingField.tranches}
             defaultValue={saved.trancheId}
           />
         </div>

@@ -13,7 +13,7 @@ import type { PayeeRef } from '@/server/services/payees';
 import { AllocationBar, lineColor } from './allocation-bar';
 import { editableAmount, splitAllocation, type SplitLineDraft } from './split-lines';
 import { TrancheSelect } from './tranche-field';
-import { canNameTranche } from './tranche-naming';
+import { trancheField } from './tranche-naming';
 
 const INPUT =
   'w-full min-w-0 rounded-md border border-rule-strong bg-surface px-2.5 py-1.5 text-sm';
@@ -47,7 +47,12 @@ interface SplitFormProps {
   transactionPayee: string | null;
   /** By Split line id: what a Transfer line shows in place of its Category, its other side. */
   transfers: Record<string, ReactNode>;
-  /** The Tranches a line in an Expense Category may name as paying Mortgage interest for. */
+  /** The Account the Transaction is on. */
+  accountId: string;
+  /**
+   * The Tranches a line may name: as Mortgage interest, in an Expense Category, or the one it
+   * repays when they are held in the Transaction's Account.
+   */
   tranches?: readonly TrancheChoice[];
   action: (
     previous: ActionResult<unknown> | null,
@@ -70,6 +75,7 @@ export function SplitForm({
   payees,
   transactionPayee,
   transfers,
+  accountId,
   tranches = [],
   action,
 }: SplitFormProps) {
@@ -144,6 +150,7 @@ export function SplitForm({
               line={line.draft}
               index={index}
               groups={groups}
+              accountId={accountId}
               tranches={tranches}
               payees={payees}
               transactionPayee={transactionPayee}
@@ -187,6 +194,7 @@ interface SplitLineFieldsProps {
   /** 0-based position; lines are numbered from 1. */
   index: number;
   groups: CategoryGroup[];
+  accountId: string;
   tranches: readonly TrancheChoice[];
   payees: PayeeRef[];
   transactionPayee: string | null;
@@ -203,6 +211,7 @@ function SplitLineFields({
   line,
   index,
   groups,
+  accountId,
   tranches,
   payees,
   transactionPayee,
@@ -236,6 +245,7 @@ function SplitLineFields({
             line={line}
             number={number}
             groups={groups}
+            accountId={accountId}
             tranches={tranches}
             onChange={onChange}
           />
@@ -311,26 +321,28 @@ function SplitLineFields({
 
 type CategoryPickerProps = Pick<
   SplitLineFieldsProps,
-  'line' | 'groups' | 'tranches' | 'onChange'
+  'line' | 'groups' | 'accountId' | 'tranches' | 'onChange'
 > & {
   number: number;
 };
 
 /**
- * A line's Category and, in an Expense Category, the Tranche it pays Mortgage interest for. A
- * Category that can't name a Tranche drops the line's.
+ * A line's Category and the Tranche it names: in an Expense Category, the one it pays Mortgage
+ * interest for; on a loan Account holding Tranches, the one it repays. A Category that can't name
+ * the line's Tranche drops it.
  */
-function CategoryPicker({ line, number, groups, tranches, onChange }: CategoryPickerProps) {
-  const namesTranche = tranches.length > 0 && canNameTranche(groups, line.categoryId);
+function CategoryPicker(props: CategoryPickerProps) {
+  const { line, number, groups, accountId, tranches, onChange } = props;
+  const field = trancheField(groups, line.categoryId, accountId, tranches);
   return (
     <div className="flex flex-col gap-1">
-      <CategorySelect line={line} number={number} groups={groups} onChange={onChange} />
-      {namesTranche && (
+      <CategorySelect {...props} />
+      {field && (
         <label className="flex flex-col gap-1">
-          <span className="text-xs text-muted">Mortgage interest for</span>
+          <span className="text-xs text-muted">{field.label}</span>
           <TrancheSelect
             aria-label={`Tranche of line ${number}`}
-            tranches={tranches}
+            tranches={field.tranches}
             value={line.trancheId ?? ''}
             onChange={(trancheId) => onChange({ trancheId })}
           />
@@ -340,7 +352,18 @@ function CategoryPicker({ line, number, groups, tranches, onChange }: CategoryPi
   );
 }
 
-function CategorySelect({ line, number, groups, onChange }: Omit<CategoryPickerProps, 'tranches'>) {
+function CategorySelect({
+  line,
+  number,
+  groups,
+  accountId,
+  tranches,
+  onChange,
+}: CategoryPickerProps) {
+  const keepsTranche = (categoryId: string) =>
+    trancheField(groups, categoryId, accountId, tranches)?.tranches.some(
+      (tranche) => tranche.id === line.trancheId,
+    ) ?? false;
   return (
     <label className="flex flex-col gap-1">
       <span className={FIELD_NAME}>Category</span>
@@ -349,9 +372,7 @@ function CategorySelect({ line, number, groups, onChange }: Omit<CategoryPickerP
         value={line.categoryId}
         onChange={(event) => {
           const categoryId = event.target.value;
-          onChange(
-            canNameTranche(groups, categoryId) ? { categoryId } : { categoryId, trancheId: '' },
-          );
+          onChange(keepsTranche(categoryId) ? { categoryId } : { categoryId, trancheId: '' });
         }}
         className={`${INPUT} ${line.categoryId === '' ? 'text-muted' : ''}`}
       >

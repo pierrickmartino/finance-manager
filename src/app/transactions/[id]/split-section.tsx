@@ -1,4 +1,5 @@
 import type { TrancheChoice } from '@/server/services/mortgages';
+import { namedTrancheLabel } from './tranche-naming';
 import { ActionForm } from '@/components/action-form';
 import { BUTTON_CLASS } from '@/components/named-list';
 import { categoryLabel } from '@/lib/classification';
@@ -34,7 +35,7 @@ interface SplitSectionProps {
   /** The Payees a Split line may name (ADR-0006). */
   payees: PayeeRef[];
   lineTransfers: LineTransfers;
-  /** The Tranches a Split line in an Expense Category may name (Mortgage interest). */
+  /** The Tranches a Split line may name: Mortgage interest, or a repayment of its Account's. */
   tranches?: readonly TrancheChoice[];
   fmt: Formatter;
   /** A Transfer line's other side's detail, within the detail's Transactions list if any. */
@@ -91,6 +92,7 @@ export function SplitSection({
       payees={payees}
       transactionPayee={transaction.payee?.name ?? null}
       transfers={transfers}
+      accountId={transaction.accountId}
       tranches={tranches}
       action={splitTransactionAction.bind(null, transaction.id)}
     />
@@ -177,6 +179,7 @@ function SplitLinesTable({ transaction, lineTransfers, fmt, counterpartHref }: T
               <td className={CELL}>
                 <LineClassification
                   transactionId={transaction.id}
+                  accountId={transaction.accountId}
                   line={line}
                   position={index + 1}
                   transfer={lineTransfers[line.id]}
@@ -217,6 +220,8 @@ function LinePayee({ line }: { line: TransactionDetail['splitLines'][number] }) 
 
 interface LineClassificationProps {
   transactionId: string;
+  /** The Account the Transaction is on. */
+  accountId: string;
   line: TransactionDetail['splitLines'][number];
   /** 1-based, as the Split form numbers lines. */
   position: number;
@@ -229,8 +234,25 @@ interface LineClassificationProps {
  * A Split line's Category, or its Transfer with the other side (ADR-0005); an unlinked line
  * offers Link as Transfer when there is a side to link it with.
  */
+/** The Tranche a line names, as the one it repays or pays Mortgage interest for. */
+function LineTranche({
+  line,
+  accountId,
+}: {
+  line: LineClassificationProps['line'];
+  accountId: string;
+}) {
+  if (!line.tranche) return null;
+  return (
+    <span className="text-xs text-muted">
+      {namedTrancheLabel(line.tranche, accountId)} {line.tranche.name}
+    </span>
+  );
+}
+
 function LineClassification({
   transactionId,
+  accountId,
   line,
   position,
   transfer,
@@ -247,6 +269,7 @@ function LineClassification({
             href={counterpartHref(transfer.counterpart.transaction.id)}
           />
         </span>
+        <LineTranche line={line} accountId={accountId} />
         <UnlinkTransferForm
           transactionId={transactionId}
           side={splitLineSide(line.id)}
@@ -259,9 +282,7 @@ function LineClassification({
   return (
     <div className="flex flex-col gap-1">
       <span>{line.category ? categoryLabel(line.category) : 'Unclassified'}</span>
-      {line.tranche && (
-        <span className="text-xs text-muted">Mortgage interest for {line.tranche.name}</span>
-      )}
+      <LineTranche line={line} accountId={accountId} />
       {options.length > 0 && (
         <details>
           <summary className="cursor-pointer text-xs text-muted underline">
