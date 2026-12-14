@@ -6,7 +6,9 @@ import { loadDataStart } from '../analytics/data-start';
 import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
 import { loadRateTable, type RateTable } from '../fx';
+import { loadDailyBalances, mortgageEffectiveRate, trancheEffectiveRate } from './effective-rate';
 import { loadIndirectAmortisation } from './indirect';
+import type { RateType } from './input';
 import { loadMortgageInterest } from './interest';
 import { findMortgage } from './mortgage';
 import { loadPledgedAccounts, type PledgedAccount } from './pledges';
@@ -51,6 +53,14 @@ export interface TranchePeriod {
   principalRepayments: TrancheFigure;
   /** The Mortgage interest paid for the Tranche in the Period, a cost (positive). */
   mortgageInterest: TrancheFigure;
+  rateType: RateType;
+  /** The contract rate: the fixed rate, or for SARON the bank's margin, in basis points. */
+  rateBasisPoints: number;
+  /**
+   * The Effective rate over the Period, in basis points a year (GLOSSARY: Effective rate); null
+   * when the Tranche owes nothing on average over the Period.
+   */
+  effectiveRateBasisPoints: number | null;
 }
 
 /** A Pledged 3a over the Period. */
@@ -78,6 +88,11 @@ export interface MortgagePeriod {
    * Debt reduction, shown apart.
    */
   indirectAmortisation: MortgageFigureTotal;
+  /**
+   * The Mortgage's Effective rate over the Period, in basis points a year: all its interest in CHF
+   * over its average daily Outstanding balance; null when that average is zero or has no rate.
+   */
+  effectiveRateBasisPoints: number | null;
 }
 
 const periodInput = z.object({
@@ -94,6 +109,8 @@ interface TrancheRow {
   accountName: string;
   bankName: string;
   currency: string;
+  rateType: RateType;
+  rateBasisPoints: number;
 }
 
 interface MovementRow {
@@ -106,7 +123,8 @@ interface MovementRow {
 /** The Mortgage's Tranches, as its summary orders them: by start date, then as added. */
 async function loadTranches(db: Queryable, mortgageId: string): Promise<TrancheRow[]> {
   const result = await db.query<TrancheRow>(
-    `SELECT a.id AS "accountId", a.name AS "accountName", b.name AS "bankName", a.currency
+    `SELECT a.id AS "accountId", a.name AS "accountName", b.name AS "bankName", a.currency,
+            tr.rate_type AS "rateType", tr.rate_basis_points AS "rateBasisPoints"
        FROM tranche tr
        JOIN account a ON a.id = tr.account_id
        JOIN bank b ON b.id = a.bank_id
@@ -209,12 +227,21 @@ export async function readMortgageOverPeriod(
     loadIndirectAmortisation(ctx.db, id, range),
     loadRateTable(ctx, range),
   ]);
-  const periods = tranches.map((tranche): TranchePeriod => ({
-    ...tranche,
-    principalRepayments: trancheFigure(tranche, repayments, rates),
+  const daily = await loadDailyBalances(ctx, tranches, range);
+  const periods = tranches.map((tranche, index): TranchePeriod => {
     // Paid in the Tranche's Currency: naming a Tranche from another one is refused.
-    mortgageInterest: trancheFigure(tranche, interest, rates),
-  }));
+    const mortgageInterest = trancheFigure(tranche, interest, rates);
+    return {
+      ...tranche,
+      principalRepayments: trancheFigure(tranche, repayments, rates),
+      mortgageInterest,
+      effectiveRateBasisPoints: trancheEffectiveRate(mortgageInterest.amountMinor, daily[index]!),
+    };
+  });
+  const mortgageInterest = totalOf(
+    periods.map((tranche) => tranche.mortgageInterest),
+    interest,
+  );
   const pledged = pledgedAccounts.map((account): PledgedPeriod => ({
     ...account,
     indirectAmortisation: trancheFigure(account, indirect, rates),
@@ -228,14 +255,17 @@ export async function readMortgageOverPeriod(
       periods.map((tranche) => tranche.principalRepayments),
       repayments,
     ),
-    mortgageInterest: totalOf(
-      periods.map((tranche) => tranche.mortgageInterest),
-      interest,
-    ),
+    mortgageInterest,
     pledged,
     indirectAmortisation: totalOf(
       pledged.map((account) => account.indirectAmortisation),
       indirect,
+    ),
+    effectiveRateBasisPoints: mortgageEffectiveRate(
+      mortgageInterest.chfAmountMinor,
+      daily,
+      range,
+      rates,
     ),
   };
 }

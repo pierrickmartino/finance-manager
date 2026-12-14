@@ -12,6 +12,7 @@ import type {
   MortgageFigure,
   MortgageFigureTotal,
   MortgagePeriod,
+  TranchePeriod,
 } from '@/server/services/mortgages';
 import { mortgageDrillHref, type MortgageDrillRef } from '../view';
 
@@ -64,6 +65,25 @@ function PeriodFigure({
   );
 }
 
+/** A rate in basis points as a percentage; a dash when there is none to show. */
+function Rate({ basisPoints, fmt }: { basisPoints: number | null; fmt: Formatter }) {
+  return basisPoints === null ? (
+    <span className="text-muted">—</span>
+  ) : (
+    <>{fmt.amount(basisPoints)}%</>
+  );
+}
+
+/** A Tranche's contract rate: its fixed rate, or SARON plus the bank's margin. */
+function ContractRate({ tranche, fmt }: { tranche: TranchePeriod; fmt: Formatter }) {
+  return (
+    <>
+      {tranche.rateType === 'saron' ? 'SARON + ' : ''}
+      {fmt.amount(tranche.rateBasisPoints)}%
+    </>
+  );
+}
+
 /**
  * The Mortgage over the page's Period (GLOSSARY: Mortgage page): the Mortgage interest, and the
  * Debt reduction, the Principal repayments and the Indirect amortisation shown apart, in total and
@@ -97,6 +117,16 @@ export function PeriodSection({ period, fmt }: PeriodSectionProps) {
           noRate="interest payment"
           fmt={fmt}
         />
+        {period.effectiveRateBasisPoints !== null && (
+          <div role="group" aria-labelledby="effective-rate" className="flex flex-col gap-1">
+            <span id="effective-rate" className={GROUP_LABEL_CLASS}>
+              Effective rate
+            </span>
+            <span className={KEY_FIGURE_AMOUNT_CLASS}>
+              <Rate basisPoints={period.effectiveRateBasisPoints} fmt={fmt} />
+            </span>
+          </div>
+        )}
       </div>
 
       <section aria-labelledby="debt-reduction" className="flex flex-col gap-3">
@@ -131,6 +161,8 @@ export function PeriodSection({ period, fmt }: PeriodSectionProps) {
                 <th className={CELL}>Tranche</th>
                 <th className={`${CELL} text-right`}>Mortgage interest</th>
                 <th className={`${CELL} text-right`}>Principal repayments</th>
+                <th className={`${CELL} text-right`}>Contract rate</th>
+                <th className={`${CELL} text-right`}>Effective rate</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-rule">
@@ -150,6 +182,12 @@ export function PeriodSection({ period, fmt }: PeriodSectionProps) {
                         currency: tranche.currency,
                       })}
                     </FigureLink>
+                  </td>
+                  <td className={NUMBER_CELL}>
+                    <ContractRate tranche={tranche} fmt={fmt} />
+                  </td>
+                  <td className={NUMBER_CELL}>
+                    <Rate basisPoints={tranche.effectiveRateBasisPoints} fmt={fmt} />
                   </td>
                 </tr>
               ))}
