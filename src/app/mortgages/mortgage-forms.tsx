@@ -111,7 +111,8 @@ export function AddTrancheForm({ mortgageId, candidates, tranches }: AddTrancheF
         label="Amount borrowed"
         name="amountBorrowed"
         inputMode="decimal"
-        placeholder={fmt.amount(50_000_000)}
+        // Whole units: valid in any loan Account's Currency, chosen above.
+        placeholder={fmt.amount(50_000_000, { isWhole: true })}
         hint={
           open.length > 0
             ? 'In the loan Account’s Currency. Blank when it replaces a Tranche: it takes over that one’s balance.'
@@ -177,7 +178,11 @@ export function EditTrancheTermsForm({ mortgageId, tranche }: EditTrancheTermsFo
         name="amountBorrowed"
         required
         inputMode="decimal"
-        defaultValue={fmt.amount(tranche.amountBorrowedMinor)}
+        // In the Tranche's Currency's decimals, as the action reads it back.
+        defaultValue={fmt.amount(tranche.amountBorrowedMinor, {
+          currency: tranche.currency,
+          hasCurrencyCode: false,
+        })}
       />
       <TextField
         label="Start date"

@@ -290,3 +290,40 @@ test('a Split line of a loan Account linked as a Transfer names the Tranche it r
   await page.getByText('Edit Split').click();
   await expect(form.getByLabel('Tranche of line 1')).toHaveValue(fixedId);
 });
+
+test('editing a Tranche in a Currency without decimals keeps its amount borrowed', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  const loan = `Yen loan ${suffix}`;
+  const mortgageId = await withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Yen bank ${suffix}` });
+    const account = await createAccount(ctx, {
+      bankId: bank.id,
+      kind: 'loan',
+      importFormat: null,
+      name: loan,
+      currency: 'JPY',
+      openingBalanceMinor: -50_000_000,
+      openingDate: OPENING_DATE,
+    });
+    const mortgage = await createMortgage(ctx, { name: `Tokyo flat ${suffix}` });
+    await addTrancheService(ctx, mortgage.id, {
+      accountId: account.id,
+      rateType: 'fixed',
+      rateBasisPoints: 90,
+      startDate: OPENING_DATE,
+      maturityDate: '2031-01-01',
+      amountBorrowedMinor: 50_000_000,
+    });
+    return mortgage.id;
+  });
+
+  await page.goto(`/mortgages/${mortgageId}`);
+  await page.getByText(`Edit ${loan} terms`).click();
+  const edit = page.getByRole('form', { name: `Edit ${loan} terms` });
+  // JPY has no minor unit: 50'000'000 yen, not 500'000.00.
+  await expect(edit.getByLabel('Amount borrowed')).toHaveValue("50'000'000");
+  await edit.getByRole('button', { name: 'Save terms' }).click();
+  await expect(edit.getByText('Terms saved.')).toBeVisible();
+});
