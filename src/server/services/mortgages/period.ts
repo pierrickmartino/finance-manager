@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { PERIOD_PRESETS, presetPeriod, readStart, type PeriodPreset } from '@/lib/analytics/period';
 import { swissToday } from '@/lib/dates';
 import type { Queryable } from '@/server/db/client';
+import { listAccounts } from '../accounts';
+import { nativeBalancesAt } from '../accounts/balances';
 import { loadDataStart } from '../analytics/data-start';
 import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
@@ -10,6 +12,7 @@ import { sumOrNull } from './chf';
 import {
   dailyBalances,
   mortgageEffectiveRate,
+  periodDays,
   trancheEffectiveRate,
   type DailyBalances,
 } from './effective-rate';
@@ -182,7 +185,31 @@ interface PeriodReads {
   pledgedAccounts: PledgedAccount[];
   indirect: IndirectAmortisationRow[];
   rates: RateTable;
+  /** Each Tranche's balance on every day of the Period, in the Tranches' order. */
   daily: DailyBalances[];
+  /** Each loan Account's balance on every day of the Period: the Outstanding balance's parts. */
+  accountDaily: { currency: string; balances: number[] }[];
+}
+
+/**
+ * Each loan Account holding a Tranche, with its balance at the end of every day of the Period,
+ * as the Account's balance is computed everywhere else (GLOSSARY: Outstanding balance).
+ */
+async function loanAccountDailyBalances(
+  ctx: ServiceContext,
+  tranches: readonly TrancheRow[],
+  range: { from: string; to: string },
+): Promise<PeriodReads['accountDaily']> {
+  if (tranches.length === 0) return [];
+  const ids = new Set(tranches.map((tranche) => tranche.accountId));
+  const accounts = (await listAccounts(ctx)).filter((account) => ids.has(account.id));
+  const days = periodDays(range);
+  const dated = accounts.flatMap((account) => days.map((date) => ({ account, date })));
+  const balances = await nativeBalancesAt(ctx.db, dated);
+  return accounts.map((account, index) => ({
+    currency: account.currency,
+    balances: balances.slice(index * days.length, (index + 1) * days.length),
+  }));
 }
 
 async function readPeriod(
@@ -191,7 +218,7 @@ async function readPeriod(
   range: { from: string; to: string },
 ): Promise<PeriodReads> {
   const tranches = await loadTranches(ctx.db, id);
-  const [paidIn, interest, pledgedAccounts, indirect, rates] = await Promise.all([
+  const [paidIn, interest, pledgedAccounts, indirect, rates, accountDaily] = await Promise.all([
     loadRepayments(
       ctx.db,
       tranches.map((tranche) => tranche.id),
@@ -201,11 +228,12 @@ async function readPeriod(
     loadPledgedAccounts(ctx.db, id),
     loadIndirectAmortisation(ctx.db, id, range),
     loadRateTable(ctx, range),
+    loanAccountDailyBalances(ctx, tranches, range),
   ]);
   const daily = dailyBalances(tranches, paidIn, range);
   // A Refinancing at another Account closes the old Tranche without reducing the debt.
   const repayments = paidIn.filter((row) => !row.isRefinancing && row.bookingDate >= range.from);
-  return { tranches, repayments, interest, pledgedAccounts, indirect, rates, daily };
+  return { tranches, repayments, interest, pledgedAccounts, indirect, rates, daily, accountDaily };
 }
 
 /** Each Tranche over the Period: its figures and its Effective rate. */
@@ -275,7 +303,7 @@ export async function readMortgageOverPeriod(
     ),
     effectiveRateBasisPoints: mortgageEffectiveRate(
       mortgageInterest.chfAmountMinor,
-      reads.daily,
+      reads.accountDaily,
       range,
       reads.rates,
     ),

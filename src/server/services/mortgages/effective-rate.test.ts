@@ -212,6 +212,38 @@ describe('Effective rate over a Period', () => {
     expect(period.tranches.map((tranche) => tranche.effectiveRateBasisPoints)).toEqual([125, 200]);
   });
 
+  it('rates the Mortgage on its loan Accounts’ balance, a repayment naming no Tranche included', async () => {
+    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const current = await seedAccount('Current', 'current');
+    const loan = await seedAccount('Mortgage account', 'loan', -80_000_000);
+    const terms = {
+      accountId: loan,
+      rateType: 'fixed',
+      rateBasisPoints: 125,
+      startDate: '2023-01-01',
+      maturityDate: '2034-01-01',
+    } as const;
+    const fixed = await addTranche(t.ctx, mortgage.id, {
+      ...terms,
+      amountBorrowedMinor: 50_000_000,
+    });
+    const other = await addTranche(t.ctx, mortgage.id, {
+      ...terms,
+      amountBorrowedMinor: 30_000_000,
+    });
+    // In an Account holding two open Tranches, a repayment naming none counts for neither: the
+    // Account owes 40,000,000 over the whole Period, its Tranches 80,000,000.
+    await manual(loan, '2023-12-31', 40_000_000);
+    const interest = await interestCategory();
+    await payInterest(current, fixed, interest, '2024-06-30', 400_000);
+    await payInterest(current, other, interest, '2024-06-30', 400_000);
+
+    const period = await read(mortgage.id);
+
+    // 800,000 / 40,000,000 × 365 / 182 = 4.011%, not 2.006% on the Tranches' 80,000,000.
+    expect(period.effectiveRateBasisPoints).toBe(401);
+  });
+
   it('shows no Effective rate for a Mortgage without Tranches', async () => {
     const mortgage = await createMortgage(t.ctx, { name: 'Empty' });
 

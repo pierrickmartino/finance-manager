@@ -19,7 +19,7 @@ export interface DailyBalances {
 }
 
 /** The Period's days, `from` to `to`, both included. */
-function periodDays(range: { from: string; to: string }): string[] {
+export function periodDays(range: { from: string; to: string }): string[] {
   const count = daysBetween(range.from, range.to) + 1;
   return Array.from({ length: Math.max(count, 0) }, (_, index) => addDays(range.from, index));
 }
@@ -70,19 +70,20 @@ export function trancheEffectiveRate(interestMinor: number, daily: DailyBalances
 
 /**
  * The Mortgage's Effective rate: all its interest in CHF over its average Outstanding balance,
- * each day's balances in CHF at that day's rate.
+ * the balances of its loan Accounts (GLOSSARY: Outstanding balance), each day's in CHF at that
+ * day's rate. `accounts` holds each loan Account's balance at the end of every day of the Period.
  */
 export function mortgageEffectiveRate(
   interestChfMinor: number | null,
-  tranches: readonly DailyBalances[],
+  accounts: readonly { currency: string; balances: readonly number[] }[],
   range: { from: string; to: string },
   rates: RateTable,
 ): number | null {
-  if (tranches.length === 0) return null;
+  if (accounts.length === 0) return null;
   const days = periodDays(range);
   const outstanding = days.map((day, index) =>
     sumOrNull(
-      tranches.map(({ balances, currency }) =>
+      accounts.map(({ balances, currency }) =>
         balanceInChf(rates, balances[index]!, currency, day),
       ),
     ),
