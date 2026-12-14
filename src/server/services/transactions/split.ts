@@ -13,6 +13,7 @@ import {
   requireClassification,
   type Classification,
 } from './classification';
+import { groupTypesOf, resolveTrancheId } from './tranche-link';
 
 /**
  * Splits (ADR-0004): a Split divides one Transaction's amount into Split lines, each with its
@@ -37,6 +38,8 @@ const splitLineInput = z
       .nullish(),
     /** The line's own Payee (ADR-0006), an existing one; absent or null: its Transaction's. */
     payeeId: z.string().min(1).nullish(),
+    /** The Tranche the line pays Mortgage interest for; only in an Expense Category. */
+    trancheId: z.string().min(1).nullish(),
     tagIds: z.array(z.string()).optional(),
     /** Or Tags by name, creating the missing ones. */
     tagNames: z.array(tagName).optional(),
@@ -60,9 +63,12 @@ type ParsedLine = z.output<typeof splitLineInput>;
  * Maps `items` one at a time, in order: lookups that may create Tags must not overlap on one
  * database transaction.
  */
-async function mapInOrder<T, R>(items: readonly T[], map: (item: T) => Promise<R>): Promise<R[]> {
+async function mapInOrder<T, R>(
+  items: readonly T[],
+  map: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
   return items.reduce<Promise<R[]>>(
-    async (done, item) => [...(await done), await map(item)],
+    async (done, item, index) => [...(await done), await map(item, index)],
     Promise.resolve([]),
   );
 }
@@ -162,7 +168,7 @@ async function resolveLinePayeeId(
  */
 async function writeLines(
   scope: MutationScope,
-  transactionId: string,
+  { id: transactionId, currency }: { id: string; currency: string },
   lines: readonly ParsedLine[],
 ): Promise<void> {
   const transfers = await lineTransfers(scope, transactionId);
@@ -171,19 +177,32 @@ async function writeLines(
     resolveLineCategoryId(scope, transfers, line),
   );
   const payeeIds = await mapInOrder(lines, (line) => resolveLinePayeeId(scope, transfers, line));
+  const groupTypes = await groupTypesOf(scope.tx, categoryIds);
+  const trancheIds = await mapInOrder(lines, (line, index) => {
+    const categoryId = categoryIds[index] ?? null;
+    return resolveTrancheId(scope.tx, line.trancheId, {
+      groupType: categoryId === null ? null : (groupTypes.get(categoryId) ?? null),
+      currency,
+      what: 'Split line',
+    });
+  });
   const tagIds = await mapInOrder(lines, (line) => resolveLineTagIds(scope, line));
-  const lineIds = await writeLineRows(scope.tx, transactionId, lines, { categoryIds, payeeIds });
+  const lineIds = await writeLineRows(scope.tx, transactionId, lines, {
+    categoryIds,
+    payeeIds,
+    trancheIds,
+  });
   await writeLineTags(scope.tx, lineIds, tagIds);
 }
 
 /**
- * SQL: makes the lines `$2`..`$6` (id, amount, Category, note, Payee; a null id for a new line) the
+ * SQL: makes the lines `$2`..`$7` (id, amount, Category, note, Payee, Tranche; a null id for a new line) the
  * Split lines of Transaction `$1`, in one statement for the whole set (the database checks a
  * Split per statement). Returns each written line's id and position.
  */
 const WRITE_LINES = `WITH line AS (
-    SELECT * FROM unnest($2::uuid[], $3::bigint[], $4::uuid[], $5::text[], $6::uuid[])
-      WITH ORDINALITY AS line(id, amount, category, note, payee, n)
+    SELECT * FROM unnest($2::uuid[], $3::bigint[], $4::uuid[], $5::text[], $6::uuid[], $7::uuid[])
+      WITH ORDINALITY AS line(id, amount, category, note, payee, tranche, n)
   ), removed AS (
     DELETE FROM split_line sl
     WHERE sl.transaction_id = $1
@@ -191,22 +210,24 @@ const WRITE_LINES = `WITH line AS (
   ), updated AS (
     UPDATE split_line sl
     SET position = line.n, amount_minor = line.amount, category_id = line.category,
-        note = line.note, payee_id = line.payee
+        note = line.note, payee_id = line.payee, tranche_id = line.tranche
     FROM line
     WHERE sl.id = line.id AND sl.transaction_id = $1
     RETURNING sl.id, sl.position
   ), inserted AS (
-    INSERT INTO split_line (transaction_id, position, amount_minor, category_id, note, payee_id)
-    SELECT $1, line.n, line.amount, line.category, line.note, line.payee
+    INSERT INTO split_line (transaction_id, position, amount_minor, category_id, note, payee_id,
+                            tranche_id)
+    SELECT $1, line.n, line.amount, line.category, line.note, line.payee, line.tranche
     FROM line WHERE line.id IS NULL
     RETURNING id, position
   )
   SELECT id, position FROM updated UNION ALL SELECT id, position FROM inserted`;
 
-/** The Category and Payee id each line resolved to, in line order; null for none. */
+/** The Category, Payee and Tranche id each line resolved to, in line order; null for none. */
 interface ResolvedLineIds {
   categoryIds: readonly (string | null)[];
   payeeIds: readonly (string | null)[];
+  trancheIds: readonly (string | null)[];
 }
 
 /** Writes the lines' rows; returns their ids, in the lines' order. */
@@ -214,7 +235,7 @@ async function writeLineRows(
   tx: Queryable,
   transactionId: string,
   lines: readonly ParsedLine[],
-  { categoryIds, payeeIds }: ResolvedLineIds,
+  { categoryIds, payeeIds, trancheIds }: ResolvedLineIds,
 ): Promise<string[]> {
   const written = await tx.query<{ id: string; position: number }>(WRITE_LINES, [
     transactionId,
@@ -223,6 +244,7 @@ async function writeLineRows(
     categoryIds,
     lines.map((line) => line.note ?? null),
     payeeIds,
+    trancheIds,
   ]);
   const idAt = new Map(written.rows.map((row) => [row.position, row.id]));
   return lines.map((_, index) => {
@@ -277,10 +299,11 @@ export async function splitTransaction(
       (field) => field === 'category' || before.lockedFields.includes(field),
     );
     await scope.tx.query(
-      'UPDATE "transaction" SET category_id = NULL, locked_fields = $2 WHERE id = $1',
+      `UPDATE "transaction" SET category_id = NULL, tranche_id = NULL, locked_fields = $2
+        WHERE id = $1`,
       [transactionId, lockedFields],
     );
-    await writeLines(scope, transactionId, values);
+    await writeLines(scope, transaction, values);
     const after = await requireClassification(scope.tx, transactionId);
     await scope.history.record(
       'transaction',

@@ -140,12 +140,12 @@ export async function linkPair(
   const classified = [...new Set(sides.map((side) => side.transaction.id))];
   await recordClassificationChanges(scope, classified, async () => {
     await tx.query(
-      `UPDATE "transaction" SET category_id = NULL
-       WHERE id = ANY($1::uuid[]) AND category_id IS NOT NULL`,
+      `UPDATE "transaction" SET category_id = NULL, tranche_id = NULL
+       WHERE id = ANY($1::uuid[]) AND (category_id IS NOT NULL OR tranche_id IS NOT NULL)`,
       [wholeIds],
     );
     await tx.query(
-      `UPDATE split_line SET category_id = NULL, payee_id = NULL, transfer_id = $1
+      `UPDATE split_line SET category_id = NULL, payee_id = NULL, tranche_id = NULL, transfer_id = $1
        WHERE id = ANY($2::uuid[])`,
       [id, lineIds],
     );

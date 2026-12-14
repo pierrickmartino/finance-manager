@@ -62,6 +62,14 @@ describe("a Mortgage figure's Drill-down link", () => {
     });
   });
 
+  it('reads the Mortgage interest figure back', () => {
+    expect(mortgageDrillOf({ figure: 'mortgageInterest', tranche: 't1' })).toEqual({
+      period: 'rolling-12-months',
+      figure: 'mortgageInterest',
+      trancheId: 't1',
+    });
+  });
+
   it('reads an unknown figure as no Drill-down', () => {
     expect(mortgageDrillOf({ figure: 'everything' })).toBeNull();
     expect(mortgageDrillOf({})).toBeNull();

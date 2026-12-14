@@ -78,6 +78,7 @@ export default async function TransactionPage({ params, searchParams }: Transact
         groups={view.groups}
         payees={view.payees}
         lineTransfers={view.lineTransfers}
+        tranches={view.tranches}
         fmt={fmt}
         counterpartHref={counterpartHref}
         className={`${DETAIL_PANEL_CLASS} gap-4`}

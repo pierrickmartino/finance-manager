@@ -19,7 +19,10 @@ import type { OfferedSuggestion } from './suggestion';
 import { MAX_NOTES_LENGTH } from '@/lib/classification';
 import type { ActionResult } from '@/server/actions';
 import type { CategoryGroup } from '@/server/services/categories';
+import type { TrancheChoice } from '@/server/services/mortgages';
 import type { Classification } from '@/server/services/transactions';
+import { TrancheSelect } from './tranche-field';
+import { canNameTranche } from './tranche-naming';
 
 const INPUT = 'rounded-md border border-rule-strong bg-surface px-3 py-1.5 text-sm';
 
@@ -36,10 +39,12 @@ interface ClassificationFormProps {
   nextHref?: string | null;
   /** A Payee and Category to fill in with one click; null for none. */
   suggestion?: OfferedSuggestion | null;
+  /** The Tranches it may name as paying Mortgage interest for; none hides the field. */
+  tranches?: readonly TrancheChoice[];
 }
 
 /** The fields a save writes; the rest of the form only describes them. */
-const FIELDS = ['payee', 'categoryId', 'tags', 'notes'] as const;
+const FIELDS = ['payee', 'categoryId', 'trancheId', 'tags', 'notes'] as const;
 
 type FieldValues = Record<(typeof FIELDS)[number], string>;
 
@@ -51,6 +56,7 @@ function savedValuesOf(classification: Classification): FieldValues {
   return {
     payee: classification.payee?.name ?? '',
     categoryId: classification.category?.id ?? '',
+    trancheId: classification.tranche?.id ?? '',
     tags: classification.tags.map((tag) => tag.name).join(', '),
     notes: (classification.notes ?? '').replace(/\r\n?/g, '\n'),
   };
@@ -90,6 +96,7 @@ export function ClassificationForm({
   action,
   nextHref = null,
   suggestion = null,
+  tranches = [],
 }: ClassificationFormProps) {
   const [state, formAction, isPending] = useActionState(action, null);
   const saved = savedValuesOf(classification);
@@ -105,6 +112,7 @@ export function ClassificationForm({
   const splitCount = classification.splitLines.length;
   const formRef = useRef<HTMLFormElement>(null);
   const categoryId = useId();
+  const trancheFieldId = useId();
   const payeeField = useRef<HTMLInputElement>(null);
   // The Category field starts from this; using a suggestion sets it and mounts the field anew.
   const [category, setCategory] = useState({ value: saved.categoryId, version: 0 });
@@ -196,6 +204,18 @@ export function ClassificationForm({
           </span>
         )}
       </div>
+      {tranches.length > 0 && splitCount === 0 && canNameTranche(groups, category.value) && (
+        // Mortgage interest: an Expense that names the Tranche it pays interest for.
+        <div className="flex flex-col gap-1 text-sm font-medium">
+          <label htmlFor={trancheFieldId}>Mortgage interest for</label>
+          <TrancheSelect
+            id={trancheFieldId}
+            name="trancheId"
+            tranches={tranches}
+            defaultValue={saved.trancheId}
+          />
+        </div>
+      )}
       <label className="flex flex-col gap-1 text-sm font-medium">
         <span>Tags {isLocked('tags')}</span>
         <input

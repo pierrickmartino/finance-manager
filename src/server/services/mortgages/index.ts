@@ -25,3 +25,4 @@ export {
   type TranchePeriod,
 } from './period';
 export { listMortgageDrill, type MortgageDrill, type MortgageDrillInput } from './drill';
+export { listTrancheChoices, type TrancheChoice } from './choices';

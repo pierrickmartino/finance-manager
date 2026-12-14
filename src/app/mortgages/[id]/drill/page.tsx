@@ -26,6 +26,7 @@ export const metadata: Metadata = { title: 'Drill-down · Finance Manager' };
 /** What each figure of the Mortgage page is called on its Drill-down. */
 const FIGURE_LABELS: Record<MortgageFigure, string> = {
   principalRepayments: 'Principal repayments',
+  mortgageInterest: 'Mortgage interest',
 };
 
 async function loadDrill(
@@ -79,7 +80,7 @@ export default async function MortgageDrillPage({ params, searchParams }: Mortga
         {' · '}
         {presetLabel(period.preset, period.to)}
       </p>
-      {/* Newest first: each the Tranche's side of a Transfer. */}
+      {/* Newest first: a repayment's Tranche side of a Transfer, or the debit paying interest. */}
       <DrillTable transactions={transactions} fmt={fmt} />
     </section>
   );

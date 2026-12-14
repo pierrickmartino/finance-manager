@@ -6,6 +6,7 @@ import { loadDataStart } from '../analytics/data-start';
 import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
 import { loadRateTable, type RateTable } from '../fx';
+import { loadMortgageInterest } from './interest';
 import { findMortgage } from './mortgage';
 
 /**
@@ -14,7 +15,7 @@ import { findMortgage } from './mortgage';
  */
 
 /** The figures read over a Period, each one a Drill-down of its own. */
-export const MORTGAGE_FIGURES = ['principalRepayments'] as const;
+export const MORTGAGE_FIGURES = ['principalRepayments', 'mortgageInterest'] as const;
 export type MortgageFigure = (typeof MORTGAGE_FIGURES)[number];
 
 /** A Tranche's figure: its sum in the Tranche's own Currency and in CHF, and what it sums. */
@@ -42,6 +43,8 @@ export interface TranchePeriod {
   currency: string;
   /** The Principal repayments to the Tranche booked in the Period. */
   principalRepayments: TrancheFigure;
+  /** The Mortgage interest paid for the Tranche in the Period, a cost (positive). */
+  mortgageInterest: TrancheFigure;
 }
 
 /** A Mortgage over a Period: from the preset's start (cut to the data) to `to`, both included. */
@@ -54,6 +57,8 @@ export interface MortgagePeriod {
   tranches: TranchePeriod[];
   /** Every Tranche's Principal repayments in the Period. */
   principalRepayments: MortgageFigureTotal;
+  /** Every Tranche's Mortgage interest in the Period. */
+  mortgageInterest: MortgageFigureTotal;
 }
 
 const periodInput = z.object({
@@ -145,11 +150,11 @@ function trancheFigure(
   };
 }
 
-/** The Tranches' figures summed, in CHF. */
+/** The Tranches' figures summed, in CHF; a Transaction for several Tranches listed once. */
 function totalOf(figures: readonly TrancheFigure[], movements: readonly MovementRow[]) {
   return {
     chfAmountMinor: sumOrNull(figures.map((figure) => figure.chfAmountMinor)),
-    transactionIds: movements.map((movement) => movement.id),
+    transactionIds: [...new Set(movements.map((movement) => movement.id))],
   };
 }
 
@@ -167,14 +172,17 @@ export async function readMortgageOverPeriod(
   const { firstTransaction } = await loadDataStart(ctx);
   const from = readStart(presetPeriod(preset), today, firstTransaction);
   const range = { from, to: today };
-  const [tranches, repayments, rates] = await Promise.all([
+  const [tranches, repayments, interest, rates] = await Promise.all([
     loadTranches(ctx.db, id),
     loadPrincipalRepayments(ctx.db, id, range),
+    loadMortgageInterest(ctx.db, id, range),
     loadRateTable(ctx, range),
   ]);
   const periods = tranches.map((tranche): TranchePeriod => ({
     ...tranche,
     principalRepayments: trancheFigure(tranche, repayments, rates),
+    // Paid in the Tranche's Currency: naming a Tranche from another one is refused.
+    mortgageInterest: trancheFigure(tranche, interest, rates),
   }));
   return {
     ...mortgage,
@@ -184,6 +192,10 @@ export async function readMortgageOverPeriod(
     principalRepayments: totalOf(
       periods.map((tranche) => tranche.principalRepayments),
       repayments,
+    ),
+    mortgageInterest: totalOf(
+      periods.map((tranche) => tranche.mortgageInterest),
+      interest,
     ),
   };
 }

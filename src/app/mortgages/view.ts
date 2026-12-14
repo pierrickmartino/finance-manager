@@ -33,7 +33,10 @@ export const mortgageHref = (id: string, period?: PeriodPreset): string =>
   withSearch(mortgagePath(id), periodParams(period));
 
 /** The figures of the Mortgage page that open a Drill-down (the service's `MORTGAGE_FIGURES`). */
-const DRILL_FIGURES = ['principalRepayments'] as const satisfies readonly MortgageFigure[];
+const DRILL_FIGURES = [
+  'principalRepayments',
+  'mortgageInterest',
+] as const satisfies readonly MortgageFigure[];
 
 const isDrillFigure = (value: unknown): value is MortgageFigure =>
   (DRILL_FIGURES as readonly unknown[]).includes(value);
