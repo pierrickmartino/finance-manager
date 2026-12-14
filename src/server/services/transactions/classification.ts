@@ -12,6 +12,7 @@ import { refuseBankFieldChanges } from './bank-fields';
 import { REPORTED_PAYEE_ID } from './line-payee';
 import { SELECT_TRANSACTION, transactionSnapshot, type Transaction } from './model';
 import { refuseSplitCategoryChange } from './split-guard';
+import { resolveTrancheId, SELECT_TRANCHE_REF, type TrancheRef } from './tranche-link';
 
 /**
  * Classification of one Transaction: Payee, Category, Tags and notes (spec 63-65).
@@ -62,6 +63,8 @@ export interface SplitLine {
   category: ClassificationCategory | null;
   /** The Transfer this line is one side of; null when it is not in a Transfer. */
   transferId: string | null;
+  /** The Tranche the line pays Mortgage interest for; only on a line in an Expense Category. */
+  tranche: TrancheRef | null;
   tags: { id: string; name: string }[];
   note: string | null;
 }
@@ -71,6 +74,8 @@ export interface Classification {
   payee: PayeeRef | null;
   /** Always null for a split Transaction: its Split lines hold the Categories. */
   category: ClassificationCategory | null;
+  /** The Tranche it pays Mortgage interest for; only in an Expense Category, never when split. */
+  tranche: TrancheRef | null;
   /** By name, ignoring case. */
   tags: { id: string; name: string; source: TagSource }[];
   notes: string | null;
@@ -89,6 +94,8 @@ const changesInput = z
     /** Or the Payee's name: an existing Payee (ignoring case), or a new one. */
     payeeName: payeeName.nullable().optional(),
     categoryId: optionalId,
+    /** The Tranche it pays Mortgage interest for (an Expense Category only); null clears it. */
+    trancheId: optionalId,
     /** The full set of Tags; for a Rule, the Tags to add. */
     tagIds: z.array(z.string()).optional(),
     /** Or Tags by name, creating the missing ones. */
@@ -132,6 +139,7 @@ const SELECT_CLASSIFICATION = `
          CASE WHEN c.id IS NULL THEN NULL
               ELSE json_build_object('id', c.id, 'name', c.name, 'groupId', g.id,
                 'groupName', g.name, 'groupType', g.type) END AS category,
+         ${SELECT_TRANCHE_REF('t')} AS tranche,
          coalesce((SELECT json_agg(json_build_object('id', tg.id, 'name', tg.name,
                      'source', tt.source) ORDER BY lower(tg.name), tg.id)
                    FROM transaction_tag tt JOIN tag tg ON tg.id = tt.tag_id
@@ -142,6 +150,7 @@ const SELECT_CLASSIFICATION = `
                        ELSE json_build_object('id', sc.id, 'name', sc.name,
                          'groupId', sg.id, 'groupName', sg.name, 'groupType', sg.type) END,
                      'transferId', sl.transfer_id,
+                     'tranche', ${SELECT_TRANCHE_REF('sl')},
                      'payee', CASE WHEN lp.id IS NULL THEN NULL
                        ELSE json_build_object('id', lp.id, 'name', lp.name) END,
                      'reportedPayee', CASE WHEN rp.id IS NULL THEN NULL
@@ -176,10 +185,12 @@ export async function loadClassifications(
 
 /** What History records about a Transaction's classification: readable names. */
 export function classificationSnapshot(classification: Classification): HistorySnapshot {
-  const { payee, category, tags, notes, lockedFields, splitLines } = classification;
+  const { payee, category, tranche, tags, notes, lockedFields, splitLines } = classification;
   return {
     payee: payee?.name ?? null,
     category: category ? categoryLabel(category) : null,
+    // Left out unless it names a Tranche, so other Transactions record as before.
+    ...(tranche === null ? {} : { tranche: tranche.name }),
     tags: tags.map((tag) => tag.name),
     notes,
     lockedFields: [...lockedFields],
@@ -194,6 +205,7 @@ export function classificationSnapshot(classification: Classification): HistoryS
             ...(line.transferId === null ? {} : { transferId: line.transferId }),
             // Left out unless the line names its own Payee (ADR-0006), as for transferId.
             ...(line.payee === null ? {} : { payee: line.payee.name }),
+            ...(line.tranche === null ? {} : { tranche: line.tranche.name }),
             tags: line.tags.map((tag) => tag.name),
             note: line.note,
           })),
@@ -388,6 +400,41 @@ async function writeField(
 }
 
 /**
+ * Names the Tranche `trancheId` (null: none) on the Transaction, refused outside an Expense
+ * Category; when not given, drops a Tranche its Category no longer allows. Runs after the
+ * Category is written.
+ */
+async function writeTranche(
+  { tx }: MutationScope,
+  { id, currency }: Pick<Transaction, 'id' | 'currency'>,
+  trancheId: string | null | undefined,
+): Promise<void> {
+  if (trancheId === undefined) {
+    await tx.query(
+      `UPDATE "transaction" t SET tranche_id = NULL
+        WHERE t.id = $1 AND t.tranche_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM category c JOIN category_group g ON g.id = c.group_id
+                           WHERE c.id = t.category_id AND g.type = 'expense')`,
+      [id],
+    );
+    return;
+  }
+  const result = await tx.query<{ groupType: CategoryGroupType }>(
+    `SELECT g.type AS "groupType" FROM "transaction" t
+       JOIN category c ON c.id = t.category_id JOIN category_group g ON g.id = c.group_id
+      WHERE t.id = $1`,
+    [id],
+  );
+  const groupType = result.rows[0]?.groupType ?? null;
+  const resolved = await resolveTrancheId(tx, trancheId, {
+    groupType,
+    currency,
+    what: 'Transaction',
+  });
+  await tx.query('UPDATE "transaction" SET tranche_id = $1 WHERE id = $2', [resolved, id]);
+}
+
+/**
  * Classifies one Transaction inside an open mutation and records the change in its Batch.
  * See ApplyOptions for how a manual edit and a Rule differ.
  */
@@ -410,6 +457,7 @@ export async function applyClassification(
   if (fields.includes('category')) await refuseSplitCategoryChange(scope.tx, [id]);
 
   for (const field of fields) await writeField(scope, transaction, field, values, by);
+  await writeTranche(scope, transaction, values.trancheId);
   if (by === 'manual') {
     const lockedFields = CLASSIFICATION_FIELDS.filter((f) => locked.has(f) || fields.includes(f));
     await scope.tx.query('UPDATE "transaction" SET locked_fields = $1 WHERE id = $2', [

@@ -18,6 +18,11 @@ export interface SplitLineDraft {
    * A Transfer line has none.
    */
   payeeId?: string;
+  /**
+   * The Tranche the line pays Mortgage interest for; absent or empty for none. Only a line in
+   * an Expense Category names one.
+   */
+  trancheId?: string;
   /** Comma-separated Tag names. */
   tags: string;
   note: string;
@@ -105,6 +110,7 @@ export function initialSplitDrafts(
       amount: amount(line.amountMinor),
       categoryId: line.category?.id ?? '',
       ...(line.payee && { payeeId: line.payee.id }),
+      ...(line.tranche && { trancheId: line.tranche.id }),
       tags: line.tags.map((tag) => tag.name).join(', '),
       note: line.note ?? '',
       ...(line.transferId !== null && { isTransfer: true as const }),

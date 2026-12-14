@@ -1,3 +1,4 @@
+import type { TrancheChoice } from '@/server/services/mortgages';
 import { ActionForm } from '@/components/action-form';
 import { BUTTON_CLASS } from '@/components/named-list';
 import { categoryLabel } from '@/lib/classification';
@@ -33,6 +34,8 @@ interface SplitSectionProps {
   /** The Payees a Split line may name (ADR-0006). */
   payees: PayeeRef[];
   lineTransfers: LineTransfers;
+  /** The Tranches a Split line in an Expense Category may name (Mortgage interest). */
+  tranches?: readonly TrancheChoice[];
   fmt: Formatter;
   /** A Transfer line's other side's detail, within the detail's Transactions list if any. */
   counterpartHref: (transactionId: string) => string;
@@ -54,6 +57,7 @@ export function SplitSection({
   groups,
   payees,
   lineTransfers,
+  tranches = [],
   fmt,
   counterpartHref,
   className = 'flex flex-col gap-3',
@@ -87,6 +91,7 @@ export function SplitSection({
       payees={payees}
       transactionPayee={transaction.payee?.name ?? null}
       transfers={transfers}
+      tranches={tranches}
       action={splitTransactionAction.bind(null, transaction.id)}
     />
   );
@@ -254,6 +259,9 @@ function LineClassification({
   return (
     <div className="flex flex-col gap-1">
       <span>{line.category ? categoryLabel(line.category) : 'Unclassified'}</span>
+      {line.tranche && (
+        <span className="text-xs text-muted">Mortgage interest for {line.tranche.name}</span>
+      )}
       {options.length > 0 && (
         <details>
           <summary className="cursor-pointer text-xs text-muted underline">

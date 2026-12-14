@@ -36,6 +36,7 @@ export const mortgageHref = (id: string, period?: PeriodPreset): string =>
 const DRILL_FIGURES = [
   'principalRepayments',
   'indirectAmortisation',
+  'mortgageInterest',
 ] as const satisfies readonly MortgageFigure[];
 
 const isDrillFigure = (value: unknown): value is MortgageFigure =>
