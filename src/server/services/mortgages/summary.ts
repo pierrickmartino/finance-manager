@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { dateParts, monthIndex, swissToday } from '@/lib/dates';
 import { listAccounts } from '../accounts';
 import { nativeBalancesAt } from '../accounts/balances';
+import type { Queryable } from '@/server/db/client';
 import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
 import { loadRateTable } from '../fx';
@@ -22,6 +23,11 @@ export interface TrancheSummary extends TrancheTerms {
   chfBalanceMinor: number | null;
   /** Whole months from the date to the Maturity date, 0 once under a month; null without one. */
   monthsLeft: number | null;
+  /**
+   * Repaid to zero by the date, after a full repayment or a Refinancing: shown as closed, still
+   * listed in the Mortgage's history. A Tranche that has not borrowed yet is not closed.
+   */
+  isClosed: boolean;
 }
 
 /** A Pledged 3a on a date: its Account and its balance then. */
@@ -65,6 +71,20 @@ function sumOrNull(values: readonly (number | null)[]): number | null {
   );
 }
 
+/** The Accounts among `accountIds` with a Transaction booked on or before `date`. */
+async function withTransactionsBy(
+  db: Queryable,
+  accountIds: readonly string[],
+  date: string,
+): Promise<Set<string>> {
+  const result = await db.query<{ accountId: string }>(
+    `SELECT DISTINCT account_id AS "accountId" FROM "transaction"
+     WHERE account_id = ANY($1::uuid[]) AND booking_date <= $2`,
+    [accountIds, date],
+  );
+  return new Set(result.rows.map((row) => row.accountId));
+}
+
 const summaryInput = z.object({
   date: z.iso.date({ error: 'Date must be a date (YYYY-MM-DD)' }).optional(),
 });
@@ -93,7 +113,7 @@ export async function getMortgageSummary(
     pledged,
     account: accountById.get(pledged.accountId)!,
   }));
-  const [balances, pledgedBalances, rates] = await Promise.all([
+  const [balances, pledgedBalances, rates, moved] = await Promise.all([
     nativeBalancesAt(
       ctx.db,
       dated.map(({ account }) => ({ account, date })),
@@ -103,6 +123,11 @@ export async function getMortgageSummary(
       pledgedDated.map(({ account }) => ({ account, date })),
     ),
     loadRateTable(ctx, { from: date, to: date }),
+    withTransactionsBy(
+      ctx.db,
+      dated.map(({ account }) => account.id),
+      date,
+    ),
   ]);
   // A zero balance (repaid, or not yet opened) is zero in any Currency: it needs no rate.
   const toChf = (balanceMinor: number, currency: string): number | null =>
@@ -119,6 +144,8 @@ export async function getMortgageSummary(
       balanceMinor,
       chfBalanceMinor: toChf(balanceMinor, account.currency),
       monthsLeft: row.maturityDate === null ? null : monthsUntil(date, row.maturityDate),
+      // At zero with a Transaction by then, the Tranche was repaid: no Transaction, it has not borrowed.
+      isClosed: balanceMinor === 0 && moved.has(account.id),
     };
   });
   const pledged = pledgedDated.map(({ pledged: row }, index): PledgedSummary => {

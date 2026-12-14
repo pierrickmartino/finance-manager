@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PeriodPendingProvider, PeriodPendingRegion } from '@/app/analytics/period-pending';
 import {
+  BADGE_CLASS,
   CARD_CLASS,
   GROUP_LABEL_CLASS,
   HEADLINE_AMOUNT_CLASS,
@@ -68,9 +69,10 @@ const NUMBER_CELL = 'px-3 py-2 text-right tabular-nums';
 
 /**
  * The Mortgage page (GLOSSARY: Mortgage page): each Tranche with its balance, rate type, rate,
- * Maturity date and time left today, the Mortgage's Outstanding balance and Net debt, and its
- * Pledged 3a Accounts; then, over the page's own Period (`?period=`, Last 12 months when
- * absent), its Debt reduction: Principal repayments and Indirect amortisation, shown apart.
+ * Maturity date and time left today (a Tranche repaid to zero marked closed), the Mortgage's
+ * Outstanding balance and Net debt, and its Pledged 3a Accounts; then, over the page's own Period
+ * (`?period=`, Last 12 months when absent), its Debt reduction: Principal repayments and
+ * Indirect amortisation, shown apart.
  */
 export default async function MortgagePage({ params, searchParams }: MortgagePageProps) {
   const { id } = await params;
@@ -207,14 +209,18 @@ function TrancheTable({ tranches, date, fmt }: TrancheTableProps) {
         </thead>
         <tbody className="divide-y divide-rule">
           {tranches.map((tranche) => (
-            <tr key={tranche.accountId}>
+            // A closed Tranche (repaid, or Refinanced) stays listed with its past terms, muted.
+            <tr key={tranche.accountId} className={tranche.isClosed ? 'text-muted' : undefined}>
               <td className="px-3 py-2">
-                <Link
-                  href={`/accounts/${tranche.accountId}`}
-                  className="font-medium underline hover:no-underline"
-                >
-                  {tranche.accountName}
-                </Link>
+                <span className="flex items-center gap-1.5">
+                  <Link
+                    href={`/accounts/${tranche.accountId}`}
+                    className="font-medium underline hover:no-underline"
+                  >
+                    {tranche.accountName}
+                  </Link>
+                  {tranche.isClosed && <span className={BADGE_CLASS.neutral}>Closed</span>}
+                </span>
                 <span className="block text-xs text-muted">{tranche.bankName}</span>
               </td>
               <td className={NUMBER_CELL}>
