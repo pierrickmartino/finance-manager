@@ -12,7 +12,7 @@ export function payeeTotalText(totalMinor: number | null, fmt: Formatter): strin
 }
 
 /**
- * What a list tile's bare count means, for its tooltip and its description: the Payee total's
+ * What a list row's count of Transactions means, for its description: the Payee total's
  * Transactions in the Period (a split one counted once).
  */
 export function payeeCountText(transactionCount: number): string {
