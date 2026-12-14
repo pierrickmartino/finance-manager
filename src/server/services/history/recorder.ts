@@ -20,6 +20,8 @@ export const HISTORY_ENTITY_TYPES = [
   'rule',
   'transfer',
   'recurring_payment_dismissal',
+  'mortgage',
+  'tranche',
 ] as const;
 export type HistoryEntityType = (typeof HISTORY_ENTITY_TYPES)[number];
 

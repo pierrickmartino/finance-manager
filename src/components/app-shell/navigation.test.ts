@@ -66,6 +66,7 @@ describe('FOOTER_LINKS', () => {
         '/recurring-payments',
         '/unclassified',
         '/accounts',
+        '/mortgages',
         '/categories',
         '/payees',
         '/tags',

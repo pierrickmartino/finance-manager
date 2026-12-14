@@ -52,7 +52,8 @@ const snapshotId = z.uuid();
 const SNAPSHOT_COLUMNS = `s.id, s.account_id AS "accountId", s.date, s.balance_minor AS "balanceMinor"`;
 
 // The computed balance at the end of the snapshot's date; null when the Account has no
-// Transactions at all (a snapshot-only Account).
+// Transactions at all and is not a Tranche (a snapshot-only Account). A Tranche's balance is
+// always computed, so its snapshots are checks even before its first Transaction (ADR-0042).
 const SELECT_CHECK = `
   SELECT ${SNAPSHOT_COLUMNS}, c."computedMinor",
          c."computedMinor" - s.balance_minor AS "differenceMinor",
@@ -64,7 +65,7 @@ const SELECT_CHECK = `
              WHERE t.booking_date <= s.date), 0)::bigint AS "computedMinor"
     FROM "transaction" t
     WHERE t.account_id = a.id
-    HAVING count(*) > 0
+    HAVING count(*) > 0 OR EXISTS (SELECT 1 FROM tranche tr WHERE tr.account_id = a.id)
   ) c ON true`;
 
 function snapshot(value: BalanceSnapshot): HistorySnapshot {

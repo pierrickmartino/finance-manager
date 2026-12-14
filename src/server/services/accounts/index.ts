@@ -44,15 +44,20 @@ export interface Account {
   balanceMinor: number;
   /**
    * Set when the Account has no Transactions and its balance is its latest Balance snapshot's
-   * (a snapshot-only loan Account): that snapshot's date. Null when computed from Transactions.
+   * (a snapshot-only loan Account): that snapshot's date. Null when computed from Transactions,
+   * as a Tranche's always is.
    */
   balanceSnapshotDate: string | null;
 }
 
-// The balance in the Account's own Currency: the opening balance plus every Transaction.
-// An Account with no Transactions but with Balance snapshots (a loan) is tracked through its
-// snapshots only: its balance is the latest snapshot's.
-const NATIVE_BALANCE = `CASE WHEN tx.count = 0 AND latest.balance_minor IS NOT NULL
+// Whether the Account is tracked through its Balance snapshots only: it has no Transactions but
+// has snapshots (a loan), and it is not a Tranche, whose balance is always computed (ADR-0042).
+const IS_SNAPSHOT_ONLY = `tx.count = 0 AND latest.balance_minor IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM tranche tr WHERE tr.account_id = a.id)`;
+
+// The balance in the Account's own Currency: the opening balance plus every Transaction, or
+// for a snapshot-only Account its latest snapshot's.
+const NATIVE_BALANCE = `CASE WHEN ${IS_SNAPSHOT_ONLY}
     THEN latest.balance_minor
     ELSE a.opening_balance_minor + tx.sum END`;
 
@@ -61,7 +66,7 @@ const SELECT_ACCOUNT = `
          a.kind, a.import_format AS "importFormat",
          a.opening_balance_minor AS "openingBalanceMinor", a.opening_date AS "openingDate",
          a.archived_at AS "archivedAt", ${NATIVE_BALANCE} AS "balanceMinor",
-         CASE WHEN tx.count = 0 THEN latest.date END AS "balanceSnapshotDate"
+         CASE WHEN ${IS_SNAPSHOT_ONLY} THEN latest.date END AS "balanceSnapshotDate"
   FROM account a
   JOIN bank b ON b.id = a.bank_id
   CROSS JOIN LATERAL (
@@ -202,7 +207,7 @@ export async function updateAccount(
  * The opening balance includes everything before its date, so the date can't move past a
  * Transaction already on the Account: that Transaction would count twice.
  */
-async function refuseOpeningAfterTransactions(
+export async function refuseOpeningAfterTransactions(
   db: Queryable,
   id: string,
   openingDate: string | null,

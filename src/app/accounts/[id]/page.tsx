@@ -6,6 +6,8 @@ import { getFormatter } from '@/server/formatter';
 import { getAccount, type Account } from '@/server/services/accounts';
 import { listBalanceSnapshots } from '@/server/services/balance-snapshots';
 import { NotFoundError } from '@/server/services/errors';
+import { findMortgageOfTranche } from '@/server/services/mortgages';
+import { mortgageHref } from '@/app/mortgages/view';
 import { accountTabOf, ledgerPresetOf } from '@/lib/accounts/links';
 import { SnapshotMismatches } from '../snapshot-mismatches';
 import { AccountTabs } from './account-tabs';
@@ -39,8 +41,9 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
   const preset = ledgerPresetOf(query.period);
   const account = await loadAccount(id);
   const ctx = await getServiceContext();
-  const [snapshots, fmt] = await Promise.all([
+  const [snapshots, mortgage, fmt] = await Promise.all([
     listBalanceSnapshots(ctx, account.id),
+    findMortgageOfTranche(ctx, account.id),
     getFormatter(),
   ]);
   const mismatches = snapshots.filter((check) => check.isMismatch);
@@ -63,6 +66,14 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
           )}
           {account.archivedAt && <> · Archived on {fmt.date(account.archivedAt)}</>}
         </p>
+        {mortgage && (
+          <p className="text-sm text-ink-soft">
+            Tranche of{' '}
+            <Link href={mortgageHref(mortgage.id)} className="underline hover:no-underline">
+              {mortgage.name}
+            </Link>
+          </p>
+        )}
         <Link href={historyHref} className="text-sm underline">
           History of this Account
         </Link>

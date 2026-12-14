@@ -1,0 +1,100 @@
+import { z } from 'zod';
+import { dateParts, monthIndex, swissToday } from '@/lib/dates';
+import { listAccounts } from '../accounts';
+import { nativeBalancesAt } from '../accounts/balances';
+import type { ServiceContext } from '../context';
+import { parseInput } from '../errors';
+import { loadRateTable } from '../fx';
+import { findMortgage } from './mortgage';
+import { TRANCHE_COLUMNS, type TrancheTerms } from './tranches';
+
+/** A Tranche on a date: its terms, its Account and its balance then. */
+export interface TrancheSummary extends TrancheTerms {
+  accountName: string;
+  bankName: string;
+  currency: string;
+  openingBalanceMinor: number;
+  openingDate: string | null;
+  /** The balance at the end of the date, in the Tranche's own Currency (negative: owed). */
+  balanceMinor: number;
+  /** That balance in CHF at the date's rate; null when no rate is known by then. */
+  chfBalanceMinor: number | null;
+  /** Whole months from the date to the Maturity date, 0 once under a month; null without one. */
+  monthsLeft: number | null;
+}
+
+/** A Mortgage on a date: each of its Tranches and its Outstanding balance. */
+export interface MortgageSummary {
+  id: string;
+  name: string;
+  date: string;
+  tranches: TrancheSummary[];
+  /**
+   * What the Tranches owe at the end of the date, the sum of their balances in CHF (negative);
+   * null when a Tranche's balance has no rate to CHF.
+   */
+  outstandingBalanceMinor: number | null;
+}
+
+/** Whole months from `from` until `to`, never below 0. */
+function monthsUntil(from: string, to: string): number {
+  const dayShort = dateParts(to).day < dateParts(from).day ? 1 : 0;
+  return Math.max(0, monthIndex(to) - monthIndex(from) - dayShort);
+}
+
+function sumOrNull(values: readonly (number | null)[]): number | null {
+  return values.reduce<number | null>(
+    (total, value) => (total === null || value === null ? null : total + value),
+    0,
+  );
+}
+
+const summaryInput = z.object({
+  date: z.iso.date({ error: 'Date must be a date (YYYY-MM-DD)' }).optional(),
+});
+
+/** A Mortgage on `date` (default: today in Switzerland), its Tranches by start date, then as added. */
+export async function getMortgageSummary(
+  ctx: ServiceContext,
+  id: string,
+  options: { date?: string } = {},
+): Promise<MortgageSummary> {
+  const date = parseInput(summaryInput, options).date ?? swissToday();
+  const mortgage = await findMortgage(ctx.db, id);
+  const [terms, accounts] = await Promise.all([
+    ctx.db.query<TrancheTerms>(
+      `SELECT ${TRANCHE_COLUMNS} FROM tranche tr
+       JOIN account a ON a.id = tr.account_id
+       WHERE tr.mortgage_id = $1 ORDER BY tr.start_date, tr.created_at, lower(a.name), a.id`,
+      [id],
+    ),
+    listAccounts(ctx),
+  ]);
+  const accountById = new Map(accounts.map((account) => [account.id, account]));
+  const dated = terms.rows.map((row) => ({ terms: row, account: accountById.get(row.accountId)! }));
+  const balances = await nativeBalancesAt(
+    ctx.db,
+    dated.map(({ account }) => ({ account, date })),
+  );
+  const rates = await loadRateTable(ctx, { from: date, to: date });
+  const tranches = dated.map(({ terms: row, account }, index): TrancheSummary => {
+    const balanceMinor = balances[index]!;
+    return {
+      ...row,
+      accountName: account.name,
+      bankName: account.bankName,
+      currency: account.currency,
+      openingBalanceMinor: account.openingBalanceMinor,
+      openingDate: account.openingDate,
+      balanceMinor,
+      // A zero balance (repaid, or not yet opened) is zero in any Currency: it needs no rate.
+      chfBalanceMinor:
+        balanceMinor === 0
+          ? 0
+          : (rates.toChf(balanceMinor, account.currency, date)?.amountMinor ?? null),
+      monthsLeft: row.maturityDate === null ? null : monthsUntil(date, row.maturityDate),
+    };
+  });
+  const outstandingBalanceMinor = sumOrNull(tranches.map((tranche) => tranche.chfBalanceMinor));
+  return { ...mortgage, date, tranches, outstandingBalanceMinor };
+}
