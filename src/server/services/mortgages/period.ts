@@ -101,7 +101,8 @@ async function loadTranches(db: Queryable, mortgageId: string): Promise<TrancheR
 /**
  * The Principal repayments to the Mortgage's Tranches booked from `from` to `to`, newest first:
  * each Transfer side on a Tranche that pays into it (ADR-0042), whether its other side is a whole
- * Transaction or a Split line. Money taken out of a Tranche is no repayment.
+ * Transaction or a Split line. Money taken out of a Tranche is no repayment, nor is a Transfer
+ * from another Tranche of the Mortgage: a Refinancing moves the debt, it does not reduce it.
  */
 async function loadPrincipalRepayments(
   db: Queryable,
@@ -117,6 +118,15 @@ async function loadPrincipalRepayments(
         AND t.transfer_id IS NOT NULL
         AND t.amount_minor > 0
         AND t.booking_date BETWEEN $2 AND $3
+        AND NOT EXISTS (
+              SELECT 1 FROM "transaction" o
+                JOIN tranche otr ON otr.account_id = o.account_id
+               WHERE o.transfer_id = t.transfer_id AND o.id <> t.id AND otr.mortgage_id = $1
+              UNION ALL
+              SELECT 1 FROM split_line sl
+                JOIN "transaction" o ON o.id = sl.transaction_id
+                JOIN tranche otr ON otr.account_id = o.account_id
+               WHERE sl.transfer_id = t.transfer_id AND otr.mortgage_id = $1)
       ORDER BY t.booking_date DESC, t.created_at DESC, t.id DESC`,
     [mortgageId, range.from, range.to],
   );

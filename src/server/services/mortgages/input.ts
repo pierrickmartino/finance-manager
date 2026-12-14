@@ -33,7 +33,8 @@ export const trancheInput = z
     openingBalanceMinor: blankToNull(
       z
         .int({ error: 'Opening balance must be a whole number of minor units' })
-        .max(-1, 'Opening balance is the amount borrowed, so it must be negative')
+        // Zero for a Tranche that borrows by its Refinancing Transfer (GLOSSARY: Refinancing).
+        .max(0, 'Opening balance is the amount borrowed, so it must not be positive')
         .refine((value) => Number.isSafeInteger(value), 'Opening balance is too large'),
     ),
     openingDate: blankToNull(isoDate('Opening date')),
@@ -66,7 +67,8 @@ export const trancheInput = z
  * What making a loan Account a Tranche takes. The rate is in basis points: the fixed rate, or
  * for SARON the bank's margin. The opening balance (the amount borrowed, negative, in minor
  * units) is on the opening date: the start date unless the Tranche began before the history
- * kept here. A loan Account that so far had only Balance snapshots leaves both blank: its
+ * kept here. A Tranche opened by a Refinancing opens at zero: its Transfer to the old Tranche
+ * is what it borrows. A loan Account that so far had only Balance snapshots leaves both blank: its
  * earliest snapshot becomes its opening balance on that snapshot's date (ADR-0042). Blank
  * optional fields mean "none".
  */
