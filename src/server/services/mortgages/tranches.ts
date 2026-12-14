@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { addDays } from '@/lib/dates';
 import type { Queryable } from '@/server/db/client';
 import { mutate, type ServiceContext } from '../context';
 import { ConflictError, NotFoundError, parseInput, ValidationError } from '../errors';
@@ -105,12 +106,12 @@ async function takeOver(
     return refuse('The start date must be after the start of the Tranche it replaces');
   }
   if (amountBorrowedMinor !== null) return amountBorrowedMinor;
+  // What it owes at the end of the day before: from the start date on, a repayment naming no
+  // Tranche counts for the replacing one, the only one open then, so it must not count here too.
+  const dayBefore = addDays(replacing.startDate, -1);
   const basis = (await loadTrancheBases(db, [replacedId])).get(replacedId)!;
-  const repayments = await loadRepayments(db, [replacedId], {
-    from: null,
-    to: replacing.startDate,
-  });
-  const owed = -balanceTakenOver(basis, repayments, replacing.startDate);
+  const repayments = await loadRepayments(db, [replacedId], { from: null, to: dayBefore });
+  const owed = -balanceTakenOver(basis, repayments, dayBefore);
   if (owed <= 0) return refuse('The Tranche it replaces owes nothing on that start date');
   return owed;
 }

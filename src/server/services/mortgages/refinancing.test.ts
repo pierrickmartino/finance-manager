@@ -306,6 +306,28 @@ describe('A Refinancing within the same loan Account', () => {
     ]);
   });
 
+  it('counts a repayment naming no Tranche on its start date once, for the new Tranche only', async () => {
+    const { mortgage, loan, old } = await seedOld();
+    await createManualTransaction(t.ctx, {
+      accountId: loan,
+      bookingDate: '2024-06-30',
+      amountMinor: 2_000_000,
+      description: 'Principal repayment',
+    });
+
+    const renewed = await addTranche(
+      t.ctx,
+      mortgage.id,
+      fixedTerms(loan, { ...RENEWED_TERMS, amountBorrowedMinor: null, replacesTrancheId: old.id }),
+    );
+
+    expect(renewed.amountBorrowedMinor).toBe(49_000_000);
+    const summary = await getMortgageSummary(t.ctx, mortgage.id, { date: '2024-06-30' });
+    expect(summary.tranches.map((tranche) => tranche.balanceMinor)).toEqual([0, -47_000_000]);
+    expect(summary.outstandingBalanceMinor).toBe(-47_000_000);
+    expect(summary.notInTranche).toEqual([]);
+  });
+
   it('borrows the amount given, when given', async () => {
     const { mortgage, loan, old } = await seedOld();
 
