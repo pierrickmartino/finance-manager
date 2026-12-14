@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { dateParts, monthIndex, swissToday } from '@/lib/dates';
 import { listAccounts } from '../accounts';
 import { nativeBalancesAt } from '../accounts/balances';
+import type { Queryable } from '@/server/db/client';
 import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
 import { loadRateTable } from '../fx';
@@ -21,6 +22,11 @@ export interface TrancheSummary extends TrancheTerms {
   chfBalanceMinor: number | null;
   /** Whole months from the date to the Maturity date, 0 once under a month; null without one. */
   monthsLeft: number | null;
+  /**
+   * Repaid to zero by the date, after a full repayment or a Refinancing: shown as closed, still
+   * listed in the Mortgage's history. A Tranche that has not borrowed yet is not closed.
+   */
+  isClosed: boolean;
 }
 
 /** A Mortgage on a date: each of its Tranches and its Outstanding balance. */
@@ -47,6 +53,20 @@ function sumOrNull(values: readonly (number | null)[]): number | null {
     (total, value) => (total === null || value === null ? null : total + value),
     0,
   );
+}
+
+/** The Accounts among `accountIds` with a Transaction booked on or before `date`. */
+async function withTransactionsBy(
+  db: Queryable,
+  accountIds: readonly string[],
+  date: string,
+): Promise<Set<string>> {
+  const result = await db.query<{ accountId: string }>(
+    `SELECT DISTINCT account_id AS "accountId" FROM "transaction"
+     WHERE account_id = ANY($1::uuid[]) AND booking_date <= $2`,
+    [accountIds, date],
+  );
+  return new Set(result.rows.map((row) => row.accountId));
 }
 
 const summaryInput = z.object({
@@ -76,7 +96,14 @@ export async function getMortgageSummary(
     ctx.db,
     dated.map(({ account }) => ({ account, date })),
   );
-  const rates = await loadRateTable(ctx, { from: date, to: date });
+  const [rates, moved] = await Promise.all([
+    loadRateTable(ctx, { from: date, to: date }),
+    withTransactionsBy(
+      ctx.db,
+      dated.map(({ account }) => account.id),
+      date,
+    ),
+  ]);
   const tranches = dated.map(({ terms: row, account }, index): TrancheSummary => {
     const balanceMinor = balances[index]!;
     return {
@@ -93,6 +120,8 @@ export async function getMortgageSummary(
           ? 0
           : (rates.toChf(balanceMinor, account.currency, date)?.amountMinor ?? null),
       monthsLeft: row.maturityDate === null ? null : monthsUntil(date, row.maturityDate),
+      // At zero with a Transaction by then, the Tranche was repaid: no Transaction, it has not borrowed.
+      isClosed: balanceMinor === 0 && moved.has(account.id),
     };
   });
   const outstandingBalanceMinor = sumOrNull(tranches.map((tranche) => tranche.chfBalanceMinor));
