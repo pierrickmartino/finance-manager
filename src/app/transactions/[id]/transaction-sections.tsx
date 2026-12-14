@@ -60,6 +60,7 @@ export function ClassificationPanel({ view, nextHref = null }: ClassificationPan
         action={editClassificationAction.bind(null, transaction.id)}
         nextHref={nextHref}
         suggestion={suggestion}
+        tranches={view.tranches}
       />
       <LockedFields classification={classification} />
       <Link href={`/rules/new?fromTransaction=${transaction.id}`} className="text-sm underline">

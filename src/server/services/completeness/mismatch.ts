@@ -21,7 +21,11 @@ interface Closing {
   importedAt: Date;
 }
 
-const SELECT_ACCOUNTS_WITH_TRANSACTIONS = `SELECT DISTINCT account_id AS "accountId" FROM "transaction"`;
+// Accounts whose balance is computed: those with Transactions, and every Tranche (ADR-0042).
+const SELECT_COMPUTED_ACCOUNTS = `
+  SELECT account_id AS "accountId" FROM "transaction"
+  UNION
+  SELECT account_id FROM tranche`;
 
 /**
  * The closing balance of the Account's newest committed Import that states one, dated at that
@@ -37,23 +41,24 @@ function latestClosing(imports: readonly ImportCoverage[]): Closing | null {
 }
 
 /**
- * The mismatch of each given Account that has Transactions, keyed by Account id. The latest
- * Statement balance is the later of the newest Import closing balance and the newest Balance
- * snapshot (the Import closing balance on a tie); an Account with neither has no mismatch.
+ * The mismatch of each given Account whose balance is computed (it has Transactions or is a
+ * Tranche), keyed by Account id. The latest Statement balance is the later of the newest Import
+ * closing balance and the newest Balance snapshot (the Import closing balance on a tie); an
+ * Account with neither has no mismatch.
  */
 export async function findMismatches(
   ctx: ServiceContext,
   accounts: readonly Account[],
   coverageById: ReadonlyMap<string, readonly ImportCoverage[]>,
 ): Promise<Map<string, MismatchProblem>> {
-  const [withTransactions, snapshots] = await Promise.all([
-    ctx.db.query<{ accountId: string }>(SELECT_ACCOUNTS_WITH_TRANSACTIONS),
+  const [computedAccounts, snapshots] = await Promise.all([
+    ctx.db.query<{ accountId: string }>(SELECT_COMPUTED_ACCOUNTS),
     listLatestBalanceSnapshots(ctx),
   ]);
-  const hasTransactions = new Set(withTransactions.rows.map((row) => row.accountId));
+  const isComputed = new Set(computedAccounts.rows.map((row) => row.accountId));
   const snapshotById = new Map(snapshots.map((snapshot) => [snapshot.accountId, snapshot]));
   const latest = accounts
-    .filter((account) => hasTransactions.has(account.id))
+    .filter((account) => isComputed.has(account.id))
     .map((account) => ({
       account,
       snapshot: snapshotById.get(account.id),

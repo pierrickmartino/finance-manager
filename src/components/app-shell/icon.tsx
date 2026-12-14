@@ -6,6 +6,7 @@ const PATHS = {
   recurring: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
   inbox: 'M3 13l3-8h12l3 8v6H3zM3 13h5l1 3h6l1-3h5',
   accounts: 'M3 7h18v12H3zM3 11h18M7 15h3',
+  mortgages: 'M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-5h4v5',
   categories: 'M4 6h16M4 12h10M4 18h6',
   payees: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   tags: 'M3 3h8l10 10-8 8L3 11zM7.5 7.5h.01',

@@ -37,6 +37,60 @@ _Avoid_: Wealth, assets, total balance
 The part of the change in Net worth over a stretch of time that comes from FX rates moving, not from money moving: each non-CHF Account's balance at the start, and each of its amounts in or out since, valued at the FX rate at the stretch's end instead of the rate on its own date; and what each cross-currency Transfer gained or lost against the FX rate on its date. An Account in the Base currency has none of the first. A loan's Balance snapshots and other changes of balance that are not FX never count in it.
 _Avoid_: Forex effect, currency gain, currency loss, exchange effect
 
+### Borrowing
+
+**Mortgage**:
+A debt secured on one of the household's homes, named by the user, made up of one or more Tranches, which may be at different Banks.
+_Avoid_: Hypothek, home loan
+
+**Tranche**:
+One part of a Mortgage, held as a loan Account of its own, with its own rate type, its rate (the fixed rate, or for SARON the bank's margin), start date and Maturity date. A loan Account outside any Mortgage is not a Tranche.
+_Avoid_: Loan part, slice, sub-loan
+
+**Maturity date**:
+The date a Tranche's term ends and it must be repaid or refinanced. A SARON Tranche may have none.
+_Avoid_: Renewal date, expiry, end date
+
+**Refinancing**:
+Replacing a Tranche at its Maturity date by a new Tranche of the same Mortgage, which repays the old one in full; the old one closes at zero.
+_Avoid_: Renewal, rollover, extension
+
+**Mortgage interest**:
+The part of a Mortgage payment that is the cost of borrowing, for one named Tranche: an expense, never a reduction of the debt.
+_Avoid_: Loan cost, financing cost
+
+**Principal repayment**:
+The part of a Mortgage payment that reduces a Tranche's balance: a Transfer to that Tranche, neither income nor expense.
+_Avoid_: Amortisation payment, capital repayment, direct amortisation
+
+**Pledged 3a**:
+A 3a Account pledged as a whole to one Mortgage, its balance set aside to pay the debt down later.
+_Avoid_: Collateral, linked 3a
+
+**Indirect amortisation**:
+Money moved into a Pledged 3a: it reduces the Mortgage's Net debt without moving any Tranche's balance. Growth inside the 3a is not counted as indirect amortisation.
+_Avoid_: 3a payment, pillar contribution
+
+**Outstanding balance**:
+What a Mortgage's Tranches owe on a date, the sum of their balances.
+_Avoid_: Principal, loan amount, mortgage balance
+
+**Net debt**:
+A Mortgage's Outstanding balance less the balances of its Pledged 3a Accounts.
+_Avoid_: Effective debt, real debt
+
+**Debt reduction**:
+Over a Period, the Principal repayments and the Indirect amortisation of a Mortgage, shown apart.
+_Avoid_: Amortisation, paydown
+
+**Effective rate**:
+Over a Period, the Mortgage interest paid on a Tranche or a Mortgage divided by its average Outstanding balance, as a yearly rate.
+_Avoid_: Real rate, actual rate, APR
+
+**Mortgage page**:
+The page of one Mortgage: each Tranche with its balance, rate type, rate, Maturity date and time left, the Outstanding balance and Net debt, and over a Period its Mortgage interest against its Debt reduction and its Effective rate.
+_Avoid_: Loan page, debt dashboard
+
 ### Transactions
 
 **Transaction**:
@@ -104,7 +158,7 @@ The state of an imported Account whose data ends too long ago, counted from the 
 _Avoid_: Outdated, old
 
 **Attention item**:
-A condition in the current data that asks the user to act, one per kind and subject: the FX rates are Stale; an Account fails the Completeness check (Stale, never imported, with Gaps, or not adding up to its Statement balance); Transactions are Unclassified; a Recurring payment is Missed or has a Price increase. It exists only while its condition holds and goes away by itself once fixed. It is never stored, and it links to where it is fixed.
+A condition in the current data that asks the user to act, one per kind and subject: the FX rates are Stale; an Account fails the Completeness check (Stale, never imported, with Gaps, or not adding up to its Statement balance); Transactions are Unclassified; a Recurring payment is Missed or has a Price increase; a Tranche reaches its Maturity date within six months, or has passed it with a balance left. It exists only while its condition holds and goes away by itself once fixed. It is never stored, and it links to where it is fixed.
 _Avoid_: Notification, alert, event, warning
 
 ### Classification

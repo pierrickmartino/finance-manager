@@ -7,6 +7,12 @@ import { completenessKind, type CompletenessAttentionItem } from './completeness
 import { fxRatesKind, type FxRatesAttentionItem } from './fx-rates';
 import type { AttentionKind, FormedAttentionItem } from './kind';
 import {
+  maturedKind,
+  maturingKind,
+  type MaturedAttentionItem,
+  type MaturingAttentionItem,
+} from './mortgages';
+import {
   missedKind,
   priceIncreaseKind,
   type MissedAttentionItem,
@@ -28,6 +34,7 @@ import { unclassifiedKind, type UnclassifiedAttentionItem } from './unclassified
 export type { CompletenessAttentionItem } from './completeness';
 export type { FxRatesAttentionItem } from './fx-rates';
 export type { AttentionTone } from './kind';
+export type { MaturedAttentionItem, MaturingAttentionItem } from './mortgages';
 export type { MissedAttentionItem, PriceIncreaseAttentionItem } from './recurring';
 export type { UnclassifiedAttentionItem } from './unclassified';
 
@@ -37,6 +44,8 @@ export type ListedAttentionItem =
   | CompletenessAttentionItem
   | MissedAttentionItem
   | PriceIncreaseAttentionItem
+  | MaturedAttentionItem
+  | MaturingAttentionItem
   | UnclassifiedAttentionItem;
 
 /**
@@ -47,13 +56,15 @@ export type AttentionItem = ListedAttentionItem & { key: string; unread: boolean
 
 /**
  * Every kind, in display order: FX rates, Completeness by severity, Missed, Price increase,
- * Unclassified.
+ * Matured and Maturing Tranches, Unclassified.
  */
 const KINDS: readonly AttentionKind<ListedAttentionItem>[] = [
   fxRatesKind,
   completenessKind,
   missedKind,
   priceIncreaseKind,
+  maturedKind,
+  maturingKind,
   unclassifiedKind,
 ];
 

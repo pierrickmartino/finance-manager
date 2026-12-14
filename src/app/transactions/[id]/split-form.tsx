@@ -8,9 +8,12 @@ import { BUTTON_CLASS } from '@/components/named-list';
 import { MAX_NOTES_LENGTH } from '@/lib/classification';
 import type { ActionResult } from '@/server/actions';
 import type { CategoryGroup } from '@/server/services/categories';
+import type { TrancheChoice } from '@/server/services/mortgages';
 import type { PayeeRef } from '@/server/services/payees';
 import { AllocationBar, lineColor } from './allocation-bar';
 import { editableAmount, splitAllocation, type SplitLineDraft } from './split-lines';
+import { TrancheSelect } from './tranche-field';
+import { canNameTranche } from './tranche-naming';
 
 const INPUT =
   'w-full min-w-0 rounded-md border border-rule-strong bg-surface px-2.5 py-1.5 text-sm';
@@ -44,6 +47,8 @@ interface SplitFormProps {
   transactionPayee: string | null;
   /** By Split line id: what a Transfer line shows in place of its Category, its other side. */
   transfers: Record<string, ReactNode>;
+  /** The Tranches a line in an Expense Category may name as paying Mortgage interest for. */
+  tranches?: readonly TrancheChoice[];
   action: (
     previous: ActionResult<unknown> | null,
     formData: FormData,
@@ -65,6 +70,7 @@ export function SplitForm({
   payees,
   transactionPayee,
   transfers,
+  tranches = [],
   action,
 }: SplitFormProps) {
   const fmt = useFormatter();
@@ -138,6 +144,7 @@ export function SplitForm({
               line={line.draft}
               index={index}
               groups={groups}
+              tranches={tranches}
               payees={payees}
               transactionPayee={transactionPayee}
               transfer={line.draft.isTransfer && (transfers[line.draft.id ?? ''] ?? 'Transfer')}
@@ -180,6 +187,7 @@ interface SplitLineFieldsProps {
   /** 0-based position; lines are numbered from 1. */
   index: number;
   groups: CategoryGroup[];
+  tranches: readonly TrancheChoice[];
   payees: PayeeRef[];
   transactionPayee: string | null;
   /** What a Transfer line shows in place of its Category and Payee; falsy for other lines. */
@@ -195,6 +203,7 @@ function SplitLineFields({
   line,
   index,
   groups,
+  tranches,
   payees,
   transactionPayee,
   transfer,
@@ -223,7 +232,13 @@ function SplitLineFields({
         </div>
       ) : (
         <>
-          <CategoryPicker line={line} number={number} groups={groups} onChange={onChange} />
+          <CategoryPicker
+            line={line}
+            number={number}
+            groups={groups}
+            tranches={tranches}
+            onChange={onChange}
+          />
           <PayeePicker
             line={line}
             number={number}
@@ -294,18 +309,50 @@ function SplitLineFields({
   );
 }
 
-type CategoryPickerProps = Pick<SplitLineFieldsProps, 'line' | 'groups' | 'onChange'> & {
+type CategoryPickerProps = Pick<
+  SplitLineFieldsProps,
+  'line' | 'groups' | 'tranches' | 'onChange'
+> & {
   number: number;
 };
 
-function CategoryPicker({ line, number, groups, onChange }: CategoryPickerProps) {
+/**
+ * A line's Category and, in an Expense Category, the Tranche it pays Mortgage interest for. A
+ * Category that can't name a Tranche drops the line's.
+ */
+function CategoryPicker({ line, number, groups, tranches, onChange }: CategoryPickerProps) {
+  const namesTranche = tranches.length > 0 && canNameTranche(groups, line.categoryId);
+  return (
+    <div className="flex flex-col gap-1">
+      <CategorySelect line={line} number={number} groups={groups} onChange={onChange} />
+      {namesTranche && (
+        <label className="flex flex-col gap-1">
+          <span className="text-xs text-muted">Mortgage interest for</span>
+          <TrancheSelect
+            aria-label={`Tranche of line ${number}`}
+            tranches={tranches}
+            value={line.trancheId ?? ''}
+            onChange={(trancheId) => onChange({ trancheId })}
+          />
+        </label>
+      )}
+    </div>
+  );
+}
+
+function CategorySelect({ line, number, groups, onChange }: Omit<CategoryPickerProps, 'tranches'>) {
   return (
     <label className="flex flex-col gap-1">
       <span className={FIELD_NAME}>Category</span>
       <select
         aria-label={`Category of line ${number}`}
         value={line.categoryId}
-        onChange={(event) => onChange({ categoryId: event.target.value })}
+        onChange={(event) => {
+          const categoryId = event.target.value;
+          onChange(
+            canNameTranche(groups, categoryId) ? { categoryId } : { categoryId, trancheId: '' },
+          );
+        }}
         className={`${INPUT} ${line.categoryId === '' ? 'text-muted' : ''}`}
       >
         <option value="">Choose a Category</option>

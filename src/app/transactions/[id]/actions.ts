@@ -53,6 +53,12 @@ function changedFields(current: Classification, formData: FormData): Classificat
   const categoryId = formText(formData, 'categoryId');
   if (categoryId !== (current.category?.id ?? '')) changes.categoryId = categoryId || null;
 
+  // Shown only for an Expense Category; when hidden, the service drops a Tranche it can't keep.
+  if (formData.has('trancheId')) {
+    const trancheId = formText(formData, 'trancheId');
+    if (trancheId !== (current.tranche?.id ?? '')) changes.trancheId = trancheId || null;
+  }
+
   const tags = readTags(formText(formData, 'tags'));
   const currentTags = current.tags.map((tag) => tag.name.toLowerCase()).sort();
   const typedTags = [...new Set(tags.map((name) => name.toLowerCase()))].sort();
@@ -75,6 +81,7 @@ const splitDraftsInput = z.array(
     amount: z.string(),
     categoryId: z.string(),
     payeeId: z.string().optional(),
+    trancheId: z.string().optional(),
     tags: z.string(),
     note: z.string(),
     isTransfer: z.literal(true).optional(),
@@ -107,6 +114,8 @@ async function readSplitLines(formData: FormData, currency: string): Promise<Spl
       categoryId: draft.isTransfer ? null : draft.categoryId,
       // Blank: the line takes its Transaction's Payee (ADR-0006).
       payeeId: draft.payeeId || null,
+      // Blank: the line pays no Mortgage interest.
+      trancheId: draft.trancheId || null,
       tagNames: readTags(draft.tags),
       note: draft.note,
     };
