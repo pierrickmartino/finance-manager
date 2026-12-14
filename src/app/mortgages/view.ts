@@ -3,10 +3,7 @@ import type { TrancheSummary } from '@/server/services/mortgages';
 
 const MONTHS_PER_YEAR = 12;
 
-/** Where the Mortgages pages live. */
-export const MORTGAGES_PATH = '/mortgages';
-
-export const mortgageHref = (id: string): string => `${MORTGAGES_PATH}/${id}`;
+export { MORTGAGES_PATH, mortgageHref } from '@/lib/mortgages/links';
 
 /**
  * A Tranche's time left on `date` until its Maturity date: years and months, "Under a month" in
