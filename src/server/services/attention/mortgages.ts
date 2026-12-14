@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { monthsEarlier } from '@/lib/dates';
 import { mortgagePath } from '@/lib/mortgages/links';
 import type { ServiceContext } from '../context';
-import { getMortgageSummary, listMortgages } from '../mortgages';
+import { listTrancheMaturities, type TrancheMaturity } from '../mortgages';
 import { attentionKind, type AttentionTone } from './kind';
 
 /** How long before its Maturity date a Tranche is Maturing: time to fix a new rate. */
@@ -28,41 +28,33 @@ export type MaturingAttentionItem = TrancheMaturityItem<'maturing'>;
 export type MaturedAttentionItem = TrancheMaturityItem<'matured'>;
 
 /** A Tranche with a Maturity date and a balance left today, as its Mortgage page shows it. */
-interface OwingTranche {
-  accountId: string;
-  trancheName: string;
-  mortgageId: string;
-  mortgageName: string;
-  maturityDate: string;
-}
+type OwingTranche = Omit<TrancheMaturity, 'balanceMinor'>;
 
 /**
  * The Tranches with a Maturity date and a balance left at the end of `today`, soonest Maturity
  * date first. A SARON Tranche with no Maturity date never matures; one repaid to zero (Refinanced)
  * is closed.
  */
-async function owingTranches(ctx: ServiceContext, today: string): Promise<OwingTranche[]> {
-  const mortgages = await listMortgages(ctx);
-  const summaries = await Promise.all(
-    mortgages.map((mortgage) => getMortgageSummary(ctx, mortgage.id, { date: today })),
-  );
-  return summaries
-    .flatMap((summary) =>
-      summary.tranches.flatMap((tranche) =>
-        tranche.maturityDate === null || tranche.balanceMinor === 0
-          ? []
-          : [
-              {
-                accountId: tranche.accountId,
-                trancheName: tranche.accountName,
-                mortgageId: summary.id,
-                mortgageName: summary.name,
-                maturityDate: tranche.maturityDate,
-              },
-            ],
-      ),
-    )
-    .toSorted((a, b) => a.maturityDate.localeCompare(b.maturityDate));
+async function readOwingTranches(ctx: ServiceContext, today: string): Promise<OwingTranche[]> {
+  const tranches = await listTrancheMaturities(ctx, today);
+  return tranches.filter(({ balanceMinor }) => balanceMinor !== 0);
+}
+
+/** The reads under way, by context and day: Maturing and Matured list together and share one. */
+const pendingReads = new WeakMap<ServiceContext, Map<string, Promise<OwingTranche[]>>>();
+
+/**
+ * The owing Tranches, read once for the kinds listing them at the same time. The read is shared
+ * only while it is under way, so a later listing sees any write made since.
+ */
+function owingTranches(ctx: ServiceContext, today: string): Promise<OwingTranche[]> {
+  const byDay = pendingReads.get(ctx) ?? new Map<string, Promise<OwingTranche[]>>();
+  pendingReads.set(ctx, byDay);
+  const pending = byDay.get(today);
+  if (pending) return pending;
+  const read = readOwingTranches(ctx, today).finally(() => byDay.delete(today));
+  byDay.set(today, read);
+  return read;
 }
 
 function itemOf<K extends 'maturing' | 'matured'>(
@@ -72,7 +64,7 @@ function itemOf<K extends 'maturing' | 'matured'>(
   return {
     kind,
     subject: tranche.accountId,
-    trancheName: tranche.trancheName,
+    trancheName: tranche.accountName,
     mortgageName: tranche.mortgageName,
     maturityDate: tranche.maturityDate,
     href: mortgagePath(tranche.mortgageId),

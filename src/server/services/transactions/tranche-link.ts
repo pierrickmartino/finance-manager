@@ -15,8 +15,11 @@ export interface TrancheRef {
   name: string;
 }
 
+/** The SQL aliases of the rows that name a Tranche: a Transaction (`t`) or a Split line (`sl`). */
+export type TrancheOwnerAlias = 't' | 'sl';
+
 /** SQL: the Tranche a row aliased `owner` names, as a TrancheRef, or NULL. */
-export const SELECT_TRANCHE_REF = (owner: string): string =>
+export const SELECT_TRANCHE_REF = (owner: TrancheOwnerAlias): string =>
   `(SELECT json_build_object('id', ta.id, 'name', ta.name)
       FROM tranche tr JOIN account ta ON ta.id = tr.account_id
      WHERE tr.account_id = ${owner}.tranche_id)`;

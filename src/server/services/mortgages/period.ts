@@ -6,7 +6,13 @@ import { loadDataStart } from '../analytics/data-start';
 import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
 import { loadRateTable, type RateTable } from '../fx';
-import { loadDailyBalances, mortgageEffectiveRate, trancheEffectiveRate } from './effective-rate';
+import { sumOrNull } from './chf';
+import {
+  loadDailyBalances,
+  mortgageEffectiveRate,
+  trancheEffectiveRate,
+  type DailyBalances,
+} from './effective-rate';
 import { loadIndirectAmortisation } from './indirect';
 import type { RateType } from './input';
 import { loadMortgageInterest } from './interest';
@@ -170,13 +176,6 @@ async function loadPrincipalRepayments(
   return result.rows;
 }
 
-function sumOrNull(values: readonly (number | null)[]): number | null {
-  return values.reduce<number | null>(
-    (total, value) => (total === null || value === null ? null : total + value),
-    0,
-  );
-}
-
 /** One Tranche's figure from the movements of all Tranches. */
 function trancheFigure(
   tranche: Pick<TrancheRow, 'accountId' | 'currency'>,
@@ -205,6 +204,49 @@ function totalOf(figures: readonly TrancheFigure[], movements: readonly Movement
   };
 }
 
+/** What the Period reads, for all of the Mortgage's Tranches and Pledged 3a at once. */
+interface PeriodReads {
+  tranches: TrancheRow[];
+  repayments: MovementRow[];
+  interest: MovementRow[];
+  pledgedAccounts: PledgedAccount[];
+  indirect: MovementRow[];
+  rates: RateTable;
+  daily: DailyBalances[];
+}
+
+async function readPeriod(
+  ctx: ServiceContext,
+  id: string,
+  range: { from: string; to: string },
+): Promise<PeriodReads> {
+  const [tranches, repayments, interest, pledgedAccounts, indirect, rates] = await Promise.all([
+    loadTranches(ctx.db, id),
+    loadPrincipalRepayments(ctx.db, id, range),
+    loadMortgageInterest(ctx.db, id, range),
+    loadPledgedAccounts(ctx.db, id),
+    loadIndirectAmortisation(ctx.db, id, range),
+    loadRateTable(ctx, range),
+  ]);
+  const daily = await loadDailyBalances(ctx, tranches, range);
+  return { tranches, repayments, interest, pledgedAccounts, indirect, rates, daily };
+}
+
+/** Each Tranche over the Period: its figures and its Effective rate. */
+function tranchePeriods(reads: PeriodReads): TranchePeriod[] {
+  const { tranches, repayments, interest, rates, daily } = reads;
+  return tranches.map((tranche, index): TranchePeriod => {
+    // Paid in the Tranche's Currency: naming a Tranche from another one is refused.
+    const mortgageInterest = trancheFigure(tranche, interest, rates);
+    return {
+      ...tranche,
+      principalRepayments: trancheFigure(tranche, repayments, rates),
+      mortgageInterest,
+      effectiveRateBasisPoints: trancheEffectiveRate(mortgageInterest.amountMinor, daily[index]!),
+    };
+  });
+}
+
 /**
  * The Mortgage over the Period `preset` names on `today` (default: today in Switzerland): from
  * the preset's start, cut to the first Transaction as Analytics does, to `today`.
@@ -217,55 +259,37 @@ export async function readMortgageOverPeriod(
   const { preset, today = swissToday() } = parseInput(periodInput, input);
   const mortgage = await findMortgage(ctx.db, id);
   const { firstTransaction } = await loadDataStart(ctx);
-  const from = readStart(presetPeriod(preset), today, firstTransaction);
-  const range = { from, to: today };
-  const [tranches, repayments, interest, pledgedAccounts, indirect, rates] = await Promise.all([
-    loadTranches(ctx.db, id),
-    loadPrincipalRepayments(ctx.db, id, range),
-    loadMortgageInterest(ctx.db, id, range),
-    loadPledgedAccounts(ctx.db, id),
-    loadIndirectAmortisation(ctx.db, id, range),
-    loadRateTable(ctx, range),
-  ]);
-  const daily = await loadDailyBalances(ctx, tranches, range);
-  const periods = tranches.map((tranche, index): TranchePeriod => {
-    // Paid in the Tranche's Currency: naming a Tranche from another one is refused.
-    const mortgageInterest = trancheFigure(tranche, interest, rates);
-    return {
-      ...tranche,
-      principalRepayments: trancheFigure(tranche, repayments, rates),
-      mortgageInterest,
-      effectiveRateBasisPoints: trancheEffectiveRate(mortgageInterest.amountMinor, daily[index]!),
-    };
-  });
+  const range = { from: readStart(presetPeriod(preset), today, firstTransaction), to: today };
+  const reads = await readPeriod(ctx, id, range);
+  const tranches = tranchePeriods(reads);
   const mortgageInterest = totalOf(
-    periods.map((tranche) => tranche.mortgageInterest),
-    interest,
+    tranches.map((tranche) => tranche.mortgageInterest),
+    reads.interest,
   );
-  const pledged = pledgedAccounts.map((account): PledgedPeriod => ({
+  const pledged = reads.pledgedAccounts.map((account): PledgedPeriod => ({
     ...account,
-    indirectAmortisation: trancheFigure(account, indirect, rates),
+    indirectAmortisation: trancheFigure(account, reads.indirect, reads.rates),
   }));
   return {
     ...mortgage,
     preset,
     ...range,
-    tranches: periods,
+    tranches,
     principalRepayments: totalOf(
-      periods.map((tranche) => tranche.principalRepayments),
-      repayments,
+      tranches.map((tranche) => tranche.principalRepayments),
+      reads.repayments,
     ),
     mortgageInterest,
     pledged,
     indirectAmortisation: totalOf(
       pledged.map((account) => account.indirectAmortisation),
-      indirect,
+      reads.indirect,
     ),
     effectiveRateBasisPoints: mortgageEffectiveRate(
       mortgageInterest.chfAmountMinor,
-      daily,
+      reads.daily,
       range,
-      rates,
+      reads.rates,
     ),
   };
 }

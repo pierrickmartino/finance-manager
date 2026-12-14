@@ -3,6 +3,7 @@ import { listAccounts } from '../accounts';
 import { nativeBalancesAt } from '../accounts/balances';
 import type { ServiceContext } from '../context';
 import type { RateTable } from '../fx';
+import { balanceInChf, sumOrNull } from './chf';
 
 /**
  * The Effective rate over a Period (GLOSSARY: Effective rate): the Mortgage interest paid divided
@@ -23,6 +24,14 @@ export interface DailyBalances {
 function periodDays(range: { from: string; to: string }): string[] {
   const count = daysBetween(range.from, range.to) + 1;
   return Array.from({ length: Math.max(count, 0) }, (_, index) => addDays(range.from, index));
+}
+
+/** `start` plus each of `amounts` in turn: the total after each one. */
+function runningTotals(start: number, amounts: readonly number[]): number[] {
+  return amounts.reduce<number[]>(
+    (totals, amount) => [...totals, (totals.at(-1) ?? start) + amount],
+    [],
+  );
 }
 
 /**
@@ -65,8 +74,8 @@ export async function loadDailyBalances(
     );
     const opening = (day: string) =>
       account.openingDate === day ? account.openingBalanceMinor : 0;
-    let balance = before[index]!;
-    const balances = days.map((day) => (balance += (booked.get(day) ?? 0) + opening(day)));
+    const booking = days.map((day) => (booked.get(day) ?? 0) + opening(day));
+    const balances = runningTotals(before[index]!, booking);
     return { accountId: tranche.accountId, currency: tranche.currency, balances };
   });
 }
@@ -107,12 +116,11 @@ export function mortgageEffectiveRate(
   if (tranches.length === 0) return null;
   const days = periodDays(range);
   const outstanding = days.map((day, index) =>
-    tranches.reduce<number | null>((total, { balances, currency }) => {
-      const balance = balances[index]!;
-      // A zero balance is zero in any Currency: it needs no rate.
-      const chf = balance === 0 ? 0 : (rates.toChf(balance, currency, day)?.amountMinor ?? null);
-      return total === null || chf === null ? null : total + chf;
-    }, 0),
+    sumOrNull(
+      tranches.map(({ balances, currency }) =>
+        balanceInChf(rates, balances[index]!, currency, day),
+      ),
+    ),
   );
   return annualised(interestChfMinor, outstanding);
 }
