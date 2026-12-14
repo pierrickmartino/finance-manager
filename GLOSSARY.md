@@ -40,11 +40,11 @@ _Avoid_: Forex effect, currency gain, currency loss, exchange effect
 ### Borrowing
 
 **Mortgage**:
-A debt secured on the household's home, made up of one or more Tranches. Its outstanding balance is the sum of its Tranches' balances.
+A debt secured on one of the household's homes, named by the user, made up of one or more Tranches, which may be at different Banks.
 _Avoid_: Hypothek, home loan
 
 **Tranche**:
-One part of a Mortgage, held as a loan Account of its own, with its own rate type (fixed or SARON), rate, start date and Maturity date.
+One part of a Mortgage, held as a loan Account of its own, with its own rate type, its rate (the fixed rate, or for SARON the bank's margin), start date and Maturity date. A loan Account outside any Mortgage is not a Tranche.
 _Avoid_: Loan part, slice, sub-loan
 
 **Maturity date**:
@@ -83,8 +83,12 @@ _Avoid_: Effective debt, real debt
 Over a Period, the Principal repayments and the Indirect amortisation of a Mortgage, shown apart.
 _Avoid_: Amortisation, paydown
 
+**Effective rate**:
+Over a Period, the Mortgage interest paid on a Tranche or a Mortgage divided by its average Outstanding balance, as a yearly rate.
+_Avoid_: Real rate, actual rate, APR
+
 **Mortgage page**:
-The page of one Mortgage: each Tranche with its balance, rate type, rate, Maturity date and time left, the Outstanding balance and Net debt, and over a Period its Mortgage interest against its Debt reduction.
+The page of one Mortgage: each Tranche with its balance, rate type, rate, Maturity date and time left, the Outstanding balance and Net debt, and over a Period its Mortgage interest against its Debt reduction and its Effective rate.
 _Avoid_: Loan page, debt dashboard
 
 ### Transactions
@@ -154,7 +158,7 @@ The state of an imported Account whose data ends too long ago, counted from the 
 _Avoid_: Outdated, old
 
 **Attention item**:
-A condition in the current data that asks the user to act, one per kind and subject: the FX rates are Stale; an Account fails the Completeness check (Stale, never imported, with Gaps, or not adding up to its Statement balance); Transactions are Unclassified; a Recurring payment is Missed or has a Price increase; a Tranche reaches its Maturity date within six months. It exists only while its condition holds and goes away by itself once fixed. It is never stored, and it links to where it is fixed.
+A condition in the current data that asks the user to act, one per kind and subject: the FX rates are Stale; an Account fails the Completeness check (Stale, never imported, with Gaps, or not adding up to its Statement balance); Transactions are Unclassified; a Recurring payment is Missed or has a Price increase; a Tranche reaches its Maturity date within six months, or has passed it with a balance left. It exists only while its condition holds and goes away by itself once fixed. It is never stored, and it links to where it is fixed.
 _Avoid_: Notification, alert, event, warning
 
 ### Classification
