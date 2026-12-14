@@ -1,11 +1,11 @@
 import { DEFAULT_PERIOD, isPeriodPreset, type PeriodPreset } from '@/lib/analytics/period';
+import { MORTGAGES_PATH, mortgageHref as mortgagePath } from '@/lib/mortgages/links';
 import { plural } from '@/lib/reporting/drill-summary';
 import type { MortgageFigure, TrancheSummary } from '@/server/services/mortgages';
 
 const MONTHS_PER_YEAR = 12;
 
-/** Where the Mortgages pages live. */
-export const MORTGAGES_PATH = '/mortgages';
+export { MORTGAGES_PATH };
 
 /** A Mortgage page's search parameters, as Next gives them. */
 export type MortgageParams = Readonly<Record<string, string | string[] | undefined>>;
@@ -30,7 +30,7 @@ function withSearch(path: string, params: [string, string][]): string {
 
 /** The Mortgage page, read over `period` (Last 12 months when absent). */
 export const mortgageHref = (id: string, period?: PeriodPreset): string =>
-  withSearch(`${MORTGAGES_PATH}/${id}`, periodParams(period));
+  withSearch(mortgagePath(id), periodParams(period));
 
 /** The figures of the Mortgage page that open a Drill-down (the service's `MORTGAGE_FIGURES`). */
 const DRILL_FIGURES = ['principalRepayments'] as const satisfies readonly MortgageFigure[];
@@ -52,7 +52,7 @@ export function mortgageDrillHref(
 ): string {
   const params: [string, string][] = [['figure', figure]];
   if (trancheId) params.push(['tranche', trancheId]);
-  return withSearch(`${MORTGAGES_PATH}/${id}/drill`, [...params, ...periodParams(period)]);
+  return withSearch(`${mortgagePath(id)}/drill`, [...params, ...periodParams(period)]);
 }
 
 /** The figure a Drill-down's URL names, or null when it names none known. */

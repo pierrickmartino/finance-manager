@@ -30,10 +30,12 @@ export const trancheInput = z
       .max(MAX_RATE_BASIS_POINTS, 'Rate must be at most 100%'),
     startDate: isoDate('Start date'),
     maturityDate: blankToNull(isoDate('Maturity date')),
-    openingBalanceMinor: z
-      .int({ error: 'Opening balance must be a whole number of minor units' })
-      .max(-1, 'Opening balance is the amount borrowed, so it must be negative')
-      .refine((value) => Number.isSafeInteger(value), 'Opening balance is too large'),
+    openingBalanceMinor: blankToNull(
+      z
+        .int({ error: 'Opening balance must be a whole number of minor units' })
+        .max(-1, 'Opening balance is the amount borrowed, so it must be negative')
+        .refine((value) => Number.isSafeInteger(value), 'Opening balance is too large'),
+    ),
     openingDate: blankToNull(isoDate('Opening date')),
   })
   .superRefine((input, issues) => {
@@ -64,7 +66,9 @@ export const trancheInput = z
  * What making a loan Account a Tranche takes. The rate is in basis points: the fixed rate, or
  * for SARON the bank's margin. The opening balance (the amount borrowed, negative, in minor
  * units) is on the opening date: the start date unless the Tranche began before the history
- * kept here. Blank optional fields mean "none".
+ * kept here. A loan Account that so far had only Balance snapshots leaves both blank: its
+ * earliest snapshot becomes its opening balance on that snapshot's date (ADR-0042). Blank
+ * optional fields mean "none".
  */
 export interface TrancheInput {
   accountId: string;
@@ -72,6 +76,6 @@ export interface TrancheInput {
   rateBasisPoints: number;
   startDate: string;
   maturityDate?: string | null;
-  openingBalanceMinor: number;
+  openingBalanceMinor?: number | null;
   openingDate?: string | null;
 }

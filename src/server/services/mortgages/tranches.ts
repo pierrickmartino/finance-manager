@@ -1,9 +1,11 @@
-import { refuseOpeningAfterTransactions, setOpeningBalance } from '../accounts';
+import type { Queryable } from '@/server/db/client';
+import { hasTransactions, refuseOpeningAfterTransactions, setOpeningBalance } from '../accounts';
 import { mutate, type ServiceContext } from '../context';
 import { ConflictError, NotFoundError, parseInput, ValidationError } from '../errors';
 import type { HistorySnapshot } from '../history';
 import { findMortgage, type Mortgage } from './mortgage';
 import { trancheInput, type RateType, type TrancheInput } from './input';
+import type { z } from 'zod';
 
 /** The terms that make a loan Account a Tranche of a Mortgage. */
 export interface TrancheTerms {
@@ -52,12 +54,9 @@ export async function addTranche(
     if (found.mortgageName !== null) {
       throw new ConflictError(`This Account is already a Tranche of "${found.mortgageName}"`);
     }
-    const openingDate = values.openingDate ?? values.startDate;
-    await refuseOpeningAfterTransactions(tx, values.accountId, openingDate);
-    await setOpeningBalance(scope, values.accountId, {
-      amountMinor: values.openingBalanceMinor,
-      date: openingDate,
-    });
+    const opening = await resolveOpening(tx, values);
+    await refuseOpeningAfterTransactions(tx, values.accountId, opening.date);
+    await setOpeningBalance(scope, values.accountId, opening);
     const inserted = await tx.query<TrancheTerms>(
       `INSERT INTO tranche AS tr
          (account_id, mortgage_id, rate_type, rate_basis_points, start_date, maturity_date)
@@ -76,6 +75,65 @@ export async function addTranche(
     await history.record('tranche', terms.accountId, null, snapshot(terms));
     return terms;
   });
+}
+
+interface Opening {
+  amountMinor: number;
+  date: string;
+}
+
+/**
+ * The Tranche's opening balance. A loan Account that so far had only Balance snapshots is
+ * converted (ADR-0042): its earliest snapshot becomes the opening balance on that date, and
+ * the later ones stay as checks. Any other loan Account takes the opening balance given.
+ */
+async function resolveOpening(
+  db: Queryable,
+  values: z.output<typeof trancheInput>,
+): Promise<Opening> {
+  const earliest = await earliestSnapshotOfSnapshotOnly(db, values.accountId);
+  if (earliest === null) {
+    if (values.openingBalanceMinor === null) {
+      throw new ValidationError('Opening balance is required', {
+        openingBalanceMinor: 'Opening balance is required',
+      });
+    }
+    return {
+      amountMinor: values.openingBalanceMinor,
+      date: values.openingDate ?? values.startDate,
+    };
+  }
+  if (values.openingBalanceMinor !== null || values.openingDate !== null) {
+    throw new ValidationError(
+      `This loan's earliest Balance snapshot (${earliest.date}) is its opening balance: leave the opening balance and date blank`,
+    );
+  }
+  if (earliest.date < values.startDate) {
+    throw new ValidationError(
+      `The start date must not be after this loan's earliest Balance snapshot (${earliest.date})`,
+    );
+  }
+  if (earliest.amountMinor >= 0) {
+    throw new ValidationError(
+      `This loan's earliest Balance snapshot (${earliest.date}) must be negative to open the Tranche`,
+    );
+  }
+  return earliest;
+}
+
+/** The earliest Balance snapshot of an Account with no Transactions; null otherwise. */
+async function earliestSnapshotOfSnapshotOnly(
+  db: Queryable,
+  accountId: string,
+): Promise<Opening | null> {
+  if (await hasTransactions(db, accountId)) return null;
+  const result = await db.query<Opening>(
+    `SELECT balance_minor AS "amountMinor", date
+     FROM balance_snapshot WHERE account_id = $1
+     ORDER BY date LIMIT 1`,
+    [accountId],
+  );
+  return result.rows[0] ?? null;
 }
 
 /** A loan Account that could become a Tranche. */

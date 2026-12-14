@@ -81,10 +81,9 @@ export function AddTrancheForm({ mortgageId, candidates }: AddTrancheFormProps) 
       <TextField
         label="Opening balance"
         name="openingBalance"
-        required
         inputMode="decimal"
         placeholder={fmt.amount(-50_000_000)}
-        hint="The amount borrowed, negative."
+        hint="The amount borrowed, negative. Blank for a loan with Balance snapshots: its earliest one opens the Tranche."
       />
       <TextField label="Start date" name="startDate" type="date" required />
       <TextField label="Maturity date" name="maturityDate" type="date" hint="Optional for SARON." />
@@ -92,7 +91,7 @@ export function AddTrancheForm({ mortgageId, candidates }: AddTrancheFormProps) 
         label="Opening date (optional)"
         name="openingDate"
         type="date"
-        hint="The day the opening balance stands at, when later than the start date."
+        hint="The day the opening balance stands at, when later than the start date. Blank for a loan with Balance snapshots."
       />
       <div className="self-end">
         <SubmitButton isPending={false}>Add Tranche</SubmitButton>
