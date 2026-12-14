@@ -1,4 +1,10 @@
-export { RATE_TYPE_LABELS, RATE_TYPES, type RateType, type TrancheInput } from './input';
+export {
+  RATE_TYPE_LABELS,
+  RATE_TYPES,
+  type RateType,
+  type TrancheInput,
+  type TrancheTermsInput,
+} from './input';
 export {
   createMortgage,
   listMortgages,
@@ -24,6 +30,7 @@ export {
   addTranche,
   findMortgageOfTranche,
   listTrancheCandidates,
+  updateTrancheTerms,
   type TrancheCandidate,
   type TrancheTerms,
 } from './tranches';

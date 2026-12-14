@@ -20,16 +20,44 @@ function blankToNull<S extends z.ZodType>(schema: S) {
   );
 }
 
+/** The terms of a Tranche: its rate, its start date and its Maturity date. */
+const termsShape = {
+  rateType: z.enum(RATE_TYPES, { error: 'Rate type must be fixed or SARON' }),
+  rateBasisPoints: z
+    .int({ error: 'Rate must be a whole number of basis points' })
+    .min(0, 'Rate must not be negative')
+    .max(MAX_RATE_BASIS_POINTS, 'Rate must be at most 100%'),
+  startDate: isoDate('Start date'),
+  maturityDate: blankToNull(isoDate('Maturity date')),
+};
+
+/** Whether the terms hold together: a fixed Tranche matures, and after it starts. */
+function refineTerms(
+  terms: { rateType: RateType; startDate: string; maturityDate: string | null },
+  issues: z.RefinementCtx,
+): void {
+  if (terms.rateType === 'fixed' && terms.maturityDate === null) {
+    issues.addIssue({
+      code: 'custom',
+      path: ['maturityDate'],
+      message: 'A fixed Tranche needs a Maturity date',
+    });
+  }
+  if (terms.maturityDate !== null && terms.maturityDate <= terms.startDate) {
+    issues.addIssue({
+      code: 'custom',
+      path: ['maturityDate'],
+      message: 'The Maturity date must be after the start date',
+    });
+  }
+}
+
+export const trancheTermsInput = z.object(termsShape).superRefine(refineTerms);
+
 export const trancheInput = z
   .object({
     accountId: z.uuid({ error: 'Account is required' }),
-    rateType: z.enum(RATE_TYPES, { error: 'Rate type must be fixed or SARON' }),
-    rateBasisPoints: z
-      .int({ error: 'Rate must be a whole number of basis points' })
-      .min(0, 'Rate must not be negative')
-      .max(MAX_RATE_BASIS_POINTS, 'Rate must be at most 100%'),
-    startDate: isoDate('Start date'),
-    maturityDate: blankToNull(isoDate('Maturity date')),
+    ...termsShape,
     openingBalanceMinor: blankToNull(
       z
         .int({ error: 'Opening balance must be a whole number of minor units' })
@@ -40,20 +68,7 @@ export const trancheInput = z
     openingDate: blankToNull(isoDate('Opening date')),
   })
   .superRefine((input, issues) => {
-    if (input.rateType === 'fixed' && input.maturityDate === null) {
-      issues.addIssue({
-        code: 'custom',
-        path: ['maturityDate'],
-        message: 'A fixed Tranche needs a Maturity date',
-      });
-    }
-    if (input.maturityDate !== null && input.maturityDate <= input.startDate) {
-      issues.addIssue({
-        code: 'custom',
-        path: ['maturityDate'],
-        message: 'The Maturity date must be after the start date',
-      });
-    }
+    refineTerms(input, issues);
     if (input.openingDate !== null && input.openingDate < input.startDate) {
       issues.addIssue({
         code: 'custom',
@@ -62,6 +77,17 @@ export const trancheInput = z
       });
     }
   });
+
+/**
+ * A Tranche's terms as edited: the rate type, the rate in basis points (the fixed rate, or for
+ * SARON the bank's margin), the start date and the Maturity date (blank: none, SARON only).
+ */
+export interface TrancheTermsInput {
+  rateType: RateType;
+  rateBasisPoints: number;
+  startDate: string;
+  maturityDate?: string | null;
+}
 
 /**
  * What making a loan Account a Tranche takes. The rate is in basis points: the fixed rate, or

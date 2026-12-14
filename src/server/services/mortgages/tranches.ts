@@ -4,8 +4,14 @@ import { mutate, type ServiceContext } from '../context';
 import { ConflictError, NotFoundError, parseInput, ValidationError } from '../errors';
 import type { HistorySnapshot } from '../history';
 import { findMortgage, type Mortgage } from './mortgage';
-import { trancheInput, type RateType, type TrancheInput } from './input';
-import type { z } from 'zod';
+import {
+  trancheInput,
+  trancheTermsInput,
+  type RateType,
+  type TrancheInput,
+  type TrancheTermsInput,
+} from './input';
+import { z } from 'zod';
 
 /** The terms that make a loan Account a Tranche of a Mortgage. */
 export interface TrancheTerms {
@@ -74,6 +80,57 @@ export async function addTranche(
     const terms = inserted.rows[0]!;
     await history.record('tranche', terms.accountId, null, snapshot(terms));
     return terms;
+  });
+}
+
+const TRANCHE_NOT_FOUND = 'Tranche not found';
+const trancheId = z.uuid();
+
+/** The Tranche's terms and its Account's opening date, locked for the edit. */
+async function findTrancheForUpdate(
+  db: Queryable,
+  accountId: string,
+): Promise<{ terms: TrancheTerms; openingDate: string | null }> {
+  if (!trancheId.safeParse(accountId).success) throw new NotFoundError(TRANCHE_NOT_FOUND);
+  const result = await db.query<TrancheTerms & { openingDate: string | null }>(
+    `SELECT ${TRANCHE_COLUMNS}, a.opening_date AS "openingDate"
+       FROM tranche tr JOIN account a ON a.id = tr.account_id
+      WHERE tr.account_id = $1 FOR UPDATE OF tr`,
+    [accountId],
+  );
+  const found = result.rows[0];
+  if (!found) throw new NotFoundError(TRANCHE_NOT_FOUND);
+  const { openingDate, ...terms } = found;
+  return { terms, openingDate };
+}
+
+/**
+ * Edits a Tranche's terms: its rate type, rate, start and Maturity dates, checked as when it was
+ * added. Its opening balance and Transactions stay as they are, so its balance does not change;
+ * its start date must stay on or before its opening date.
+ */
+export async function updateTrancheTerms(
+  ctx: ServiceContext,
+  accountId: string,
+  input: TrancheTermsInput,
+): Promise<TrancheTerms> {
+  const values = parseInput(trancheTermsInput, input);
+  return mutate(ctx, async ({ tx, history }) => {
+    const before = await findTrancheForUpdate(tx, accountId);
+    if (before.openingDate !== null && before.openingDate < values.startDate) {
+      const message = `The start date must not be after the opening date (${before.openingDate})`;
+      throw new ValidationError(message, { startDate: message });
+    }
+    const updated = await tx.query<TrancheTerms>(
+      `UPDATE tranche AS tr
+          SET rate_type = $2, rate_basis_points = $3, start_date = $4, maturity_date = $5
+        WHERE account_id = $1
+        RETURNING ${TRANCHE_COLUMNS}`,
+      [accountId, values.rateType, values.rateBasisPoints, values.startDate, values.maturityDate],
+    );
+    const after = updated.rows[0]!;
+    await history.record('tranche', accountId, snapshot(before.terms), snapshot(after));
+    return after;
   });
 }
 

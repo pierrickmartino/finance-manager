@@ -15,7 +15,9 @@ import {
   listMortgages,
   listTrancheCandidates,
   renameMortgage,
+  updateTrancheTerms,
   type TrancheInput,
+  type TrancheTermsInput,
 } from '.';
 
 const t = setupTestDatabase();
@@ -232,6 +234,80 @@ describe('Tranches', () => {
       openingDate: '2024-01-01',
       balanceMinor: -49_000_000,
     });
+  });
+});
+
+describe('Editing Tranche terms', () => {
+  it("changes a Tranche's rate type, rate, start and Maturity dates, keeping its balance", async () => {
+    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const loan = await seedLoan('Fixed 10y');
+    await addTranche(t.ctx, mortgage.id, fixedTerms(loan, { openingDate: '2024-02-01' }));
+
+    const terms = await updateTrancheTerms(t.ctx, loan, {
+      rateType: 'saron',
+      rateBasisPoints: 80,
+      startDate: '2024-02-01',
+      maturityDate: null,
+    });
+
+    expect(terms).toEqual({
+      accountId: loan,
+      mortgageId: mortgage.id,
+      rateType: 'saron',
+      rateBasisPoints: 80,
+      startDate: '2024-02-01',
+      maturityDate: null,
+    });
+    const summary = await getMortgageSummary(t.ctx, mortgage.id, { date: '2024-06-30' });
+    expect(summary.tranches[0]).toMatchObject({ ...terms, balanceMinor: -50_000_000 });
+  });
+
+  it('refuses terms that do not hold together, as when adding a Tranche', async () => {
+    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const loan = await seedLoan('Fixed 10y');
+    await addTranche(t.ctx, mortgage.id, fixedTerms(loan));
+    const edit = (overrides: Partial<TrancheTermsInput>) =>
+      updateTrancheTerms(t.ctx, loan, {
+        rateType: 'fixed',
+        rateBasisPoints: 125,
+        startDate: '2024-01-01',
+        maturityDate: '2034-01-01',
+        ...overrides,
+      });
+
+    await expect(edit({ maturityDate: null })).rejects.toMatchObject({
+      fieldErrors: { maturityDate: 'A fixed Tranche needs a Maturity date' },
+    });
+    await expect(edit({ maturityDate: '2023-12-31' })).rejects.toMatchObject({
+      fieldErrors: { maturityDate: 'The Maturity date must be after the start date' },
+    });
+    await expect(edit({ rateBasisPoints: -1 })).rejects.toMatchObject({ code: 'validation' });
+    await expect(edit({ startDate: '2024-01-02' })).rejects.toMatchObject({
+      fieldErrors: { startDate: 'The start date must not be after the opening date (2024-01-01)' },
+    });
+    const summary = await getMortgageSummary(t.ctx, mortgage.id, { date: '2024-06-30' });
+    expect(summary.tranches[0]).toMatchObject({ rateBasisPoints: 125, startDate: '2024-01-01' });
+  });
+
+  it('refuses an Account that is not a Tranche', async () => {
+    const loan = await seedLoan('Fixed 10y');
+
+    await expect(
+      updateTrancheTerms(t.ctx, loan, {
+        rateType: 'saron',
+        rateBasisPoints: 80,
+        startDate: '2024-01-01',
+        maturityDate: null,
+      }),
+    ).rejects.toMatchObject({ code: 'not_found', message: 'Tranche not found' });
+    await expect(
+      updateTrancheTerms(t.ctx, 'not-a-uuid', {
+        rateType: 'saron',
+        rateBasisPoints: 80,
+        startDate: '2024-01-01',
+        maturityDate: null,
+      }),
+    ).rejects.toMatchObject({ code: 'not_found' });
   });
 });
 
