@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { PeriodPendingProvider, PeriodPendingRegion } from '@/app/analytics/period-pending';
 import {
   CARD_CLASS,
   GROUP_LABEL_CLASS,
@@ -18,25 +19,46 @@ import {
   getMortgageSummary,
   listTrancheCandidates,
   RATE_TYPE_LABELS,
+  readMortgageOverPeriod,
+  type MortgagePeriod,
   type MortgageSummary,
   type TrancheSummary,
 } from '@/server/services/mortgages';
+import type { PeriodPreset } from '@/lib/analytics/period';
 import { AddTrancheForm, RenameMortgageForm } from '../mortgage-forms';
-import { MORTGAGES_PATH, timeLeftLabel } from '../view';
+import { MORTGAGES_PATH, mortgagePeriodOf, timeLeftLabel, type MortgageParams } from '../view';
+import { MortgagePeriodControl } from './mortgage-period-control';
+import { PeriodSection } from './period-section';
 
 export const metadata: Metadata = { title: 'Mortgage · Finance Manager' };
 
 interface MortgagePageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<MortgageParams>;
 }
 
-async function loadSummary(id: string, date: string): Promise<MortgageSummary> {
+/** What `read` returns, or the 404 page once the Mortgage is gone. */
+async function orNotFound<T>(read: Promise<T>): Promise<T> {
   try {
-    return await getMortgageSummary(await getServiceContext(), id, { date });
+    return await read;
   } catch (error: unknown) {
     if (error instanceof NotFoundError) notFound();
     throw error;
   }
+}
+
+async function loadMortgage(
+  id: string,
+  today: string,
+  preset: PeriodPreset,
+): Promise<[MortgageSummary, MortgagePeriod]> {
+  const ctx = await getServiceContext();
+  return orNotFound(
+    Promise.all([
+      getMortgageSummary(ctx, id, { date: today }),
+      readMortgageOverPeriod(ctx, id, { preset, today }),
+    ]),
+  );
 }
 
 const CELL = 'px-3 py-2 text-left font-medium';
@@ -44,67 +66,84 @@ const NUMBER_CELL = 'px-3 py-2 text-right tabular-nums';
 
 /**
  * The Mortgage page (GLOSSARY: Mortgage page): each Tranche with its balance, rate type, rate,
- * Maturity date and time left today, and the Mortgage's Outstanding balance.
+ * Maturity date and time left today, and the Mortgage's Outstanding balance; then, over the
+ * page's own Period (`?period=`, Last 12 months when absent), its Principal repayments.
  */
-export default async function MortgagePage({ params }: MortgagePageProps) {
+export default async function MortgagePage({ params, searchParams }: MortgagePageProps) {
   const { id } = await params;
+  const preset = mortgagePeriodOf(await searchParams);
   const today = swissToday();
-  const summary = await loadSummary(id, today);
+  const [summary, period] = await loadMortgage(id, today, preset);
   const ctx = await getServiceContext();
   const [candidates, fmt] = await Promise.all([listTrancheCandidates(ctx), getFormatter()]);
 
   return (
-    <section className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <Link href={MORTGAGES_PATH} className="text-sm text-muted hover:underline">
-          ← Mortgages
-        </Link>
-        <h1 className={PAGE_TITLE_CLASS}>{summary.name}</h1>
-      </div>
+    <PeriodPendingProvider>
+      <section className="flex flex-col gap-6">
+        <header className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+          <div className="flex flex-col gap-1">
+            <Link href={MORTGAGES_PATH} className="text-sm text-muted hover:underline">
+              ← Mortgages
+            </Link>
+            <h1 className={PAGE_TITLE_CLASS}>{summary.name}</h1>
+          </div>
+          {/* Keyed by Period, so More shows the Period read once a pick arrives. */}
+          <MortgagePeriodControl
+            key={preset}
+            mortgageId={summary.id}
+            period={preset}
+            today={today}
+          />
+        </header>
 
-      <div role="group" aria-labelledby="outstanding-balance" className="flex flex-col gap-1">
-        <span id="outstanding-balance" className={GROUP_LABEL_CLASS}>
-          Outstanding balance
-        </span>
-        <span className={HEADLINE_AMOUNT_CLASS}>
-          {summary.outstandingBalanceMinor === null ? (
-            <span className="text-muted">—</span>
-          ) : (
-            fmt.amount(summary.outstandingBalanceMinor, { currency: BASE_CURRENCY })
-          )}
-        </span>
-        {summary.outstandingBalanceMinor === null && (
-          <span className="text-sm text-muted">
-            No FX rate yet to convert every Tranche to {BASE_CURRENCY}.
+        <div role="group" aria-labelledby="outstanding-balance" className="flex flex-col gap-1">
+          <span id="outstanding-balance" className={GROUP_LABEL_CLASS}>
+            Outstanding balance
           </span>
-        )}
-      </div>
+          <span className={HEADLINE_AMOUNT_CLASS}>
+            {summary.outstandingBalanceMinor === null ? (
+              <span className="text-muted">—</span>
+            ) : (
+              fmt.amount(summary.outstandingBalanceMinor, { currency: BASE_CURRENCY })
+            )}
+          </span>
+          {summary.outstandingBalanceMinor === null && (
+            <span className="text-sm text-muted">
+              No FX rate yet to convert every Tranche to {BASE_CURRENCY}.
+            </span>
+          )}
+        </div>
 
-      <section aria-labelledby="tranches" className="flex flex-col gap-2">
-        <h2 id="tranches" className={SECTION_TITLE_CLASS}>
-          Tranches
-        </h2>
-        {summary.tranches.length === 0 ? (
-          <p className="text-sm text-muted">No Tranche yet. Add a loan Account below.</p>
-        ) : (
-          <TrancheTable tranches={summary.tranches} date={summary.date} fmt={fmt} />
-        )}
-      </section>
+        <section aria-labelledby="tranches" className="flex flex-col gap-2">
+          <h2 id="tranches" className={SECTION_TITLE_CLASS}>
+            Tranches
+          </h2>
+          {summary.tranches.length === 0 ? (
+            <p className="text-sm text-muted">No Tranche yet. Add a loan Account below.</p>
+          ) : (
+            <TrancheTable tranches={summary.tranches} date={summary.date} fmt={fmt} />
+          )}
+        </section>
 
-      <section aria-labelledby="add-tranche" className="flex max-w-2xl flex-col gap-2">
-        <h2 id="add-tranche" className={SECTION_TITLE_CLASS}>
-          Add a Tranche
-        </h2>
-        <AddTrancheForm mortgageId={summary.id} candidates={candidates} />
-      </section>
+        <PeriodPendingRegion>
+          <PeriodSection period={period} fmt={fmt} />
+        </PeriodPendingRegion>
 
-      <section aria-labelledby="rename" className="flex flex-col gap-2">
-        <h2 id="rename" className={SECTION_TITLE_CLASS}>
-          Rename
-        </h2>
-        <RenameMortgageForm mortgage={{ id: summary.id, name: summary.name }} />
+        <section aria-labelledby="add-tranche" className="flex max-w-2xl flex-col gap-2">
+          <h2 id="add-tranche" className={SECTION_TITLE_CLASS}>
+            Add a Tranche
+          </h2>
+          <AddTrancheForm mortgageId={summary.id} candidates={candidates} />
+        </section>
+
+        <section aria-labelledby="rename" className="flex flex-col gap-2">
+          <h2 id="rename" className={SECTION_TITLE_CLASS}>
+            Rename
+          </h2>
+          <RenameMortgageForm mortgage={{ id: summary.id, name: summary.name }} />
+        </section>
       </section>
-    </section>
+    </PeriodPendingProvider>
   );
 }
 

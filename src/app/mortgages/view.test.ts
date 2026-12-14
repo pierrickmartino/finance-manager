@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { timeLeftLabel } from './view';
+import {
+  mortgageDrillHref,
+  mortgageDrillOf,
+  mortgageHref,
+  mortgagePeriodOf,
+  timeLeftLabel,
+} from './view';
 
 describe('timeLeftLabel', () => {
   it.each([
@@ -13,5 +19,51 @@ describe('timeLeftLabel', () => {
     [{ maturityDate: null, monthsLeft: null }, 'No Maturity date'],
   ])('reads %o on 2024-06-30 as "%s"', (tranche, expected) => {
     expect(timeLeftLabel(tranche, '2024-06-30')).toBe(expected);
+  });
+});
+
+describe('the Mortgage page Period', () => {
+  it('reads a known preset, else Last 12 months', () => {
+    expect(mortgagePeriodOf({ period: 'year-to-date' })).toBe('year-to-date');
+    expect(mortgagePeriodOf({ period: 'forever' })).toBe('rolling-12-months');
+    expect(mortgagePeriodOf({ period: ['year-to-date', 'all-time'] })).toBe('rolling-12-months');
+    expect(mortgagePeriodOf({})).toBe('rolling-12-months');
+  });
+
+  it('keeps the Period in the URL, the default left out', () => {
+    expect(mortgageHref('m1')).toBe('/mortgages/m1');
+    expect(mortgageHref('m1', 'rolling-12-months')).toBe('/mortgages/m1');
+    expect(mortgageHref('m1', 'year-to-date')).toBe('/mortgages/m1?period=year-to-date');
+  });
+});
+
+describe("a Mortgage figure's Drill-down link", () => {
+  it('names the figure, the Tranche if any and the Period, and reads back the same', () => {
+    const tranche = mortgageDrillHref('m1', {
+      period: 'year-to-date',
+      figure: 'principalRepayments',
+      trancheId: 't1',
+    });
+    const total = mortgageDrillHref('m1', {
+      period: 'rolling-12-months',
+      figure: 'principalRepayments',
+    });
+
+    expect(tranche).toBe(
+      '/mortgages/m1/drill?figure=principalRepayments&tranche=t1&period=year-to-date',
+    );
+    expect(total).toBe('/mortgages/m1/drill?figure=principalRepayments');
+    expect(
+      mortgageDrillOf({ figure: 'principalRepayments', tranche: 't1', period: 'year-to-date' }),
+    ).toEqual({ period: 'year-to-date', figure: 'principalRepayments', trancheId: 't1' });
+    expect(mortgageDrillOf({ figure: 'principalRepayments' })).toEqual({
+      period: 'rolling-12-months',
+      figure: 'principalRepayments',
+    });
+  });
+
+  it('reads an unknown figure as no Drill-down', () => {
+    expect(mortgageDrillOf({ figure: 'everything' })).toBeNull();
+    expect(mortgageDrillOf({})).toBeNull();
   });
 });

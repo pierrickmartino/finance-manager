@@ -14,3 +14,14 @@ export {
   type TrancheCandidate,
   type TrancheTerms,
 } from './tranches';
+export {
+  MORTGAGE_FIGURES,
+  readMortgageOverPeriod,
+  type MortgageFigure,
+  type MortgageFigureTotal,
+  type MortgagePeriod,
+  type MortgagePeriodInput,
+  type TrancheFigure,
+  type TranchePeriod,
+} from './period';
+export { listMortgageDrill, type MortgageDrill, type MortgageDrillInput } from './drill';

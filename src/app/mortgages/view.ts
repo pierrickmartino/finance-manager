@@ -1,12 +1,67 @@
+import { DEFAULT_PERIOD, isPeriodPreset, type PeriodPreset } from '@/lib/analytics/period';
 import { plural } from '@/lib/reporting/drill-summary';
-import type { TrancheSummary } from '@/server/services/mortgages';
+import type { MortgageFigure, TrancheSummary } from '@/server/services/mortgages';
 
 const MONTHS_PER_YEAR = 12;
 
 /** Where the Mortgages pages live. */
 export const MORTGAGES_PATH = '/mortgages';
 
-export const mortgageHref = (id: string): string => `${MORTGAGES_PATH}/${id}`;
+/** A Mortgage page's search parameters, as Next gives them. */
+export type MortgageParams = Readonly<Record<string, string | string[] | undefined>>;
+
+/** The Period the Mortgage page opens on: Last 12 months, as Analytics. */
+export const DEFAULT_MORTGAGE_PERIOD: PeriodPreset = DEFAULT_PERIOD.preset;
+
+/** The page's own Period (`?period=`): a missing, unknown or repeated one reads as the default. */
+export function mortgagePeriodOf({ period }: MortgageParams): PeriodPreset {
+  return isPeriodPreset(period) ? period : DEFAULT_MORTGAGE_PERIOD;
+}
+
+/** `?period=` for this Period, empty for the default, which stays out of the URL. */
+function periodParams(period: PeriodPreset | undefined): [string, string][] {
+  return period && period !== DEFAULT_MORTGAGE_PERIOD ? [['period', period]] : [];
+}
+
+function withSearch(path: string, params: [string, string][]): string {
+  const search = new URLSearchParams(params).toString();
+  return search ? `${path}?${search}` : path;
+}
+
+/** The Mortgage page, read over `period` (Last 12 months when absent). */
+export const mortgageHref = (id: string, period?: PeriodPreset): string =>
+  withSearch(`${MORTGAGES_PATH}/${id}`, periodParams(period));
+
+/** The figures of the Mortgage page that open a Drill-down (the service's `MORTGAGE_FIGURES`). */
+const DRILL_FIGURES = ['principalRepayments'] as const satisfies readonly MortgageFigure[];
+
+const isDrillFigure = (value: unknown): value is MortgageFigure =>
+  (DRILL_FIGURES as readonly unknown[]).includes(value);
+
+/** One figure of the Mortgage page to drill into: a Tranche's, or the Mortgage's without one. */
+export interface MortgageDrillRef {
+  period: PeriodPreset;
+  figure: MortgageFigure;
+  trancheId?: string;
+}
+
+/** The Drill-down of a figure of the Mortgage page over its Period. */
+export function mortgageDrillHref(
+  id: string,
+  { period, figure, trancheId }: MortgageDrillRef,
+): string {
+  const params: [string, string][] = [['figure', figure]];
+  if (trancheId) params.push(['tranche', trancheId]);
+  return withSearch(`${MORTGAGES_PATH}/${id}/drill`, [...params, ...periodParams(period)]);
+}
+
+/** The figure a Drill-down's URL names, or null when it names none known. */
+export function mortgageDrillOf(params: MortgageParams): MortgageDrillRef | null {
+  const { figure, tranche } = params;
+  if (!isDrillFigure(figure)) return null;
+  const period = mortgagePeriodOf(params);
+  return typeof tranche === 'string' ? { period, figure, trancheId: tranche } : { period, figure };
+}
 
 /**
  * A Tranche's time left on `date` until its Maturity date: years and months, "Under a month" in
