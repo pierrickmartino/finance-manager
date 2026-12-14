@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { dateParts, monthIndex, swissToday } from '@/lib/dates';
-import { listAccounts } from '../accounts';
+import { listAccounts, type Account } from '../accounts';
 import { nativeBalancesAt } from '../accounts/balances';
 import type { Queryable } from '@/server/db/client';
 import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
-import { loadRateTable } from '../fx';
+import { loadRateTable, type RateTable } from '../fx';
+import { balanceInChf, sumOrNull } from './chf';
 import { findMortgage } from './mortgage';
 import { loadPledgedAccounts, type PledgedAccount } from './pledges';
 import { TRANCHE_COLUMNS, type TrancheTerms } from './tranches';
@@ -64,22 +65,29 @@ function monthsUntil(from: string, to: string): number {
   return Math.max(0, monthIndex(to) - monthIndex(from) - dayShort);
 }
 
-function sumOrNull(values: readonly (number | null)[]): number | null {
-  return values.reduce<number | null>(
-    (total, value) => (total === null || value === null ? null : total + value),
-    0,
-  );
-}
-
-/** The Accounts among `accountIds` with a Transaction booked on or before `date`. */
-async function withTransactionsBy(
+/**
+ * The Accounts among `accountIds` that owed something by the end of `date`: a negative opening
+ * balance opened by then, or a negative balance at the end of a day of their Transactions.
+ */
+async function owedBy(
   db: Queryable,
   accountIds: readonly string[],
   date: string,
 ): Promise<Set<string>> {
   const result = await db.query<{ accountId: string }>(
-    `SELECT DISTINCT account_id AS "accountId" FROM "transaction"
-     WHERE account_id = ANY($1::uuid[]) AND booking_date <= $2`,
+    `SELECT a.id AS "accountId" FROM account a
+     WHERE a.id = ANY($1::uuid[])
+       AND ((a.opening_balance_minor < 0 AND (a.opening_date IS NULL OR a.opening_date <= $2))
+         OR EXISTS (
+              SELECT 1 FROM (
+                SELECT t.booking_date,
+                       sum(sum(t.amount_minor)) OVER (ORDER BY t.booking_date) AS running
+                  FROM "transaction" t
+                 WHERE t.account_id = a.id AND t.booking_date <= $2
+                 GROUP BY t.booking_date) day
+               WHERE day.running
+                     + CASE WHEN a.opening_date IS NULL OR a.opening_date <= day.booking_date
+                            THEN a.opening_balance_minor ELSE 0 END < 0))`,
     [accountIds, date],
   );
   return new Set(result.rows.map((row) => row.accountId));
@@ -89,6 +97,79 @@ const summaryInput = z.object({
   date: z.iso.date({ error: 'Date must be a date (YYYY-MM-DD)' }).optional(),
 });
 
+interface DatedTranche {
+  terms: TrancheTerms;
+  account: Account;
+}
+
+/** The Mortgage's Tranche terms, by start date, then as added. */
+async function loadTrancheTerms(db: Queryable, mortgageId: string): Promise<TrancheTerms[]> {
+  const result = await db.query<TrancheTerms>(
+    `SELECT ${TRANCHE_COLUMNS} FROM tranche tr
+     JOIN account a ON a.id = tr.account_id
+     WHERE tr.mortgage_id = $1 ORDER BY tr.start_date, tr.created_at, lower(a.name), a.id`,
+    [mortgageId],
+  );
+  return result.rows;
+}
+
+/** Each Tranche on `date`, from its balance then and whether it owed anything by then. */
+async function summarizeTranches(
+  ctx: ServiceContext,
+  dated: readonly DatedTranche[],
+  rates: RateTable,
+  date: string,
+): Promise<TrancheSummary[]> {
+  const [balances, owed] = await Promise.all([
+    nativeBalancesAt(
+      ctx.db,
+      dated.map(({ account }) => ({ account, date })),
+    ),
+    owedBy(
+      ctx.db,
+      dated.map(({ account }) => account.id),
+      date,
+    ),
+  ]);
+  return dated.map(({ terms, account }, index): TrancheSummary => {
+    const balanceMinor = balances[index]!;
+    return {
+      ...terms,
+      accountName: account.name,
+      bankName: account.bankName,
+      currency: account.currency,
+      openingBalanceMinor: account.openingBalanceMinor,
+      openingDate: account.openingDate,
+      balanceMinor,
+      chfBalanceMinor: balanceInChf(rates, balanceMinor, account.currency, date),
+      monthsLeft: terms.maturityDate === null ? null : monthsUntil(date, terms.maturityDate),
+      // At zero after it owed: repaid in full or Refinanced. Never owed: it has not borrowed yet.
+      isClosed: balanceMinor === 0 && owed.has(account.id),
+    };
+  });
+}
+
+/** Each Pledged 3a on `date`, with its balance then. */
+async function summarizePledged(
+  ctx: ServiceContext,
+  pledged: readonly { pledged: PledgedAccount; account: Account }[],
+  rates: RateTable,
+  date: string,
+): Promise<PledgedSummary[]> {
+  const balances = await nativeBalancesAt(
+    ctx.db,
+    pledged.map(({ account }) => ({ account, date })),
+  );
+  return pledged.map(({ pledged: row }, index): PledgedSummary => {
+    const balanceMinor = balances[index]!;
+    return {
+      ...row,
+      balanceMinor,
+      chfBalanceMinor: balanceInChf(rates, balanceMinor, row.currency, date),
+    };
+  });
+}
+
 /** A Mortgage on `date` (default: today in Switzerland), its Tranches by start date, then as added. */
 export async function getMortgageSummary(
   ctx: ServiceContext,
@@ -97,61 +178,27 @@ export async function getMortgageSummary(
 ): Promise<MortgageSummary> {
   const date = parseInput(summaryInput, options).date ?? swissToday();
   const mortgage = await findMortgage(ctx.db, id);
-  const [terms, pledgedAccounts, accounts] = await Promise.all([
-    ctx.db.query<TrancheTerms>(
-      `SELECT ${TRANCHE_COLUMNS} FROM tranche tr
-       JOIN account a ON a.id = tr.account_id
-       WHERE tr.mortgage_id = $1 ORDER BY tr.start_date, tr.created_at, lower(a.name), a.id`,
-      [id],
-    ),
+  const [terms, pledgedAccounts, accounts, rates] = await Promise.all([
+    loadTrancheTerms(ctx.db, id),
     loadPledgedAccounts(ctx.db, id),
     listAccounts(ctx),
+    loadRateTable(ctx, { from: date, to: date }),
   ]);
   const accountById = new Map(accounts.map((account) => [account.id, account]));
-  const dated = terms.rows.map((row) => ({ terms: row, account: accountById.get(row.accountId)! }));
-  const pledgedDated = pledgedAccounts.map((pledged) => ({
-    pledged,
-    account: accountById.get(pledged.accountId)!,
-  }));
-  const [balances, pledgedBalances, rates, moved] = await Promise.all([
-    nativeBalancesAt(
-      ctx.db,
-      dated.map(({ account }) => ({ account, date })),
+  const [tranches, pledged] = await Promise.all([
+    summarizeTranches(
+      ctx,
+      terms.map((row) => ({ terms: row, account: accountById.get(row.accountId)! })),
+      rates,
+      date,
     ),
-    nativeBalancesAt(
-      ctx.db,
-      pledgedDated.map(({ account }) => ({ account, date })),
-    ),
-    loadRateTable(ctx, { from: date, to: date }),
-    withTransactionsBy(
-      ctx.db,
-      dated.map(({ account }) => account.id),
+    summarizePledged(
+      ctx,
+      pledgedAccounts.map((row) => ({ pledged: row, account: accountById.get(row.accountId)! })),
+      rates,
       date,
     ),
   ]);
-  // A zero balance (repaid, or not yet opened) is zero in any Currency: it needs no rate.
-  const toChf = (balanceMinor: number, currency: string): number | null =>
-    balanceMinor === 0 ? 0 : (rates.toChf(balanceMinor, currency, date)?.amountMinor ?? null);
-  const tranches = dated.map(({ terms: row, account }, index): TrancheSummary => {
-    const balanceMinor = balances[index]!;
-    return {
-      ...row,
-      accountName: account.name,
-      bankName: account.bankName,
-      currency: account.currency,
-      openingBalanceMinor: account.openingBalanceMinor,
-      openingDate: account.openingDate,
-      balanceMinor,
-      chfBalanceMinor: toChf(balanceMinor, account.currency),
-      monthsLeft: row.maturityDate === null ? null : monthsUntil(date, row.maturityDate),
-      // At zero with a Transaction by then, the Tranche was repaid: no Transaction, it has not borrowed.
-      isClosed: balanceMinor === 0 && moved.has(account.id),
-    };
-  });
-  const pledged = pledgedDated.map(({ pledged: row }, index): PledgedSummary => {
-    const balanceMinor = pledgedBalances[index]!;
-    return { ...row, balanceMinor, chfBalanceMinor: toChf(balanceMinor, row.currency) };
-  });
   const outstandingBalanceMinor = sumOrNull(tranches.map((tranche) => tranche.chfBalanceMinor));
   const netDebtMinor = sumOrNull([
     outstandingBalanceMinor,

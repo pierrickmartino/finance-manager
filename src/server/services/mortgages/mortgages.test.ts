@@ -483,6 +483,51 @@ describe('Mortgage summary', () => {
     expect(await monthsLeftOn('2024-05-02')).toEqual([115, null, 0]);
     expect(await monthsLeftOn('2024-06-30')).toEqual([114, null, 0]);
   });
+
+  it('shows a Tranche repaid to zero as closed, once it was owed', async () => {
+    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const loan = await seedLoan('Fixed 2y');
+    await addTranche(
+      t.ctx,
+      mortgage.id,
+      fixedTerms(loan, { maturityDate: '2025-01-01', openingBalanceMinor: -1_000_000 }),
+    );
+    await repay(loan, '2025-01-01', 1_000_000);
+
+    const closedOn = async (date: string) =>
+      (await getMortgageSummary(t.ctx, mortgage.id, { date })).tranches[0]!.isClosed;
+
+    expect(await closedOn('2024-12-31')).toBe(false);
+    expect(await closedOn('2025-01-01')).toBe(true);
+  });
+
+  it('does not close a Tranche at zero that never owed anything', async () => {
+    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const loan = await seedLoan('Refinancing tranche');
+    await addTranche(t.ctx, mortgage.id, fixedTerms(loan, { openingBalanceMinor: 0 }));
+    // A refund booked, then taken back: the balance moved, but never into debt.
+    await repay(loan, '2024-02-01', 50_000);
+    await repay(loan, '2024-02-15', -50_000);
+
+    const summary = await getMortgageSummary(t.ctx, mortgage.id, { date: '2024-03-31' });
+
+    expect(summary.tranches[0]).toMatchObject({ balanceMinor: 0, isClosed: false });
+  });
+
+  it('closes a Tranche that borrowed by its Transactions once they bring it back to zero', async () => {
+    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const loan = await seedLoan('Refinancing tranche');
+    await addTranche(t.ctx, mortgage.id, fixedTerms(loan, { openingBalanceMinor: 0 }));
+    await repay(loan, '2024-02-01', -1_000_000);
+    await repay(loan, '2024-06-01', 1_000_000);
+
+    const closedOn = async (date: string) =>
+      (await getMortgageSummary(t.ctx, mortgage.id, { date })).tranches[0]!.isClosed;
+
+    expect(await closedOn('2024-01-31')).toBe(false);
+    expect(await closedOn('2024-03-31')).toBe(false);
+    expect(await closedOn('2024-06-30')).toBe(true);
+  });
 });
 
 describe('Finding Tranches', () => {
