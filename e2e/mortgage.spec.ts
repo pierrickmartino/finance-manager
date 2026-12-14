@@ -3,7 +3,11 @@ import { createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
 import { createCategory, createCategoryGroup } from '../src/server/services/categories';
 import { addDays, swissToday } from '../src/server/services/fx/dates';
-import { listTrancheChoices } from '../src/server/services/mortgages';
+import {
+  addTranche as addTrancheService,
+  createMortgage,
+  listTrancheChoices,
+} from '../src/server/services/mortgages';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
 import { splitTransaction } from '../src/server/services/transactions/split';
 import { linkTransfer, splitLineSide, transactionSide } from '../src/server/services/transfers';
@@ -219,4 +223,70 @@ test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest
   await edit.getByLabel('Rate (%)').fill('0.90');
   await edit.getByRole('button', { name: 'Save terms' }).click();
   await expect(row(saron)).toContainText('SARON + 0.90%');
+});
+
+test('a Split line of a loan Account linked as a Transfer names the Tranche it repays', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  const household = await seedAccounts(suffix);
+  const fixed = `Mortgage account ${suffix} · ${OPENING_DATE}`;
+  const { payment, fixedId } = await withServices(async (ctx) => {
+    const mortgage = await createMortgage(ctx, { name: `Home ${suffix}` });
+    const terms = {
+      accountId: household.loan,
+      rateType: 'fixed',
+      maturityDate: '2031-01-01',
+    } as const;
+    await addTrancheService(ctx, mortgage.id, {
+      ...terms,
+      rateBasisPoints: 125,
+      startDate: OPENING_DATE,
+      amountBorrowedMinor: 500_000_00,
+    });
+    await addTrancheService(ctx, mortgage.id, {
+      ...terms,
+      rateBasisPoints: 80,
+      startDate: SARON_START,
+      amountBorrowedMinor: 300_000_00,
+    });
+    const group = await createCategoryGroup(ctx, { name: `Loan ${suffix}`, type: 'income' });
+    const refund = await createCategory(ctx, { groupId: group.id, name: 'Fee refund' });
+    const bookingDate = addDays(swissToday(), -10);
+    const manual = async (accountId: string, amountMinor: number) =>
+      (
+        await createManualTransaction(ctx, {
+          accountId,
+          bookingDate,
+          amountMinor,
+          description: `Repayment ${suffix}`,
+        })
+      ).id;
+    // CHF 5'000 repaid by a Transfer from the current Account, and a CHF 50 fee refunded.
+    const paidIn = await manual(household.loan, 5_050_00);
+    const split = await splitTransaction(ctx, paidIn, [
+      { amountMinor: 5_000_00, categoryId: refund.id },
+      { amountMinor: 50_00, categoryId: refund.id },
+    ]);
+    await linkTransfer(ctx, {
+      sides: [
+        splitLineSide(split.splitLines[0]!.id),
+        transactionSide(await manual(household.current, -5_000_00)),
+      ],
+    });
+    const choices = await listTrancheChoices(ctx, { currency: 'CHF' });
+    return { payment: paidIn, fixedId: choices.find((choice) => choice.name === fixed)!.id };
+  });
+
+  await page.goto(`/transactions/${payment}`);
+  await page.getByText('Edit Split').click();
+  const form = page.getByRole('form', { name: 'Split' });
+  await expect(form.getByTestId('transfer of line 1')).toBeVisible();
+  await form.getByLabel('Tranche of line 1').selectOption({ label: fixed });
+  await form.getByRole('button', { name: 'Save Split' }).click();
+  await expect(form.getByText('Saved.')).toBeVisible();
+
+  await page.reload();
+  await page.getByText('Edit Split').click();
+  await expect(form.getByLabel('Tranche of line 1')).toHaveValue(fixedId);
 });

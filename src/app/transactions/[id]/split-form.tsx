@@ -13,7 +13,7 @@ import type { PayeeRef } from '@/server/services/payees';
 import { AllocationBar, lineColor } from './allocation-bar';
 import { editableAmount, splitAllocation, type SplitLineDraft } from './split-lines';
 import { TrancheSelect } from './tranche-field';
-import { trancheField } from './tranche-naming';
+import { trancheField, type TrancheField } from './tranche-naming';
 
 const INPUT =
   'w-full min-w-0 rounded-md border border-rule-strong bg-surface px-2.5 py-1.5 text-sm';
@@ -235,9 +235,17 @@ function SplitLineFields({
         </span>
       </span>
       {transfer ? (
-        <div className="col-span-2 flex flex-col gap-1" data-testid={`transfer of line ${number}`}>
-          <span className={FIELD_NAME}>Transfer</span>
-          <span className="text-info">{transfer}</span>
+        <div className="col-span-2 flex flex-col gap-1">
+          <div className="flex flex-col gap-1" data-testid={`transfer of line ${number}`}>
+            <span className={FIELD_NAME}>Transfer</span>
+            <span className="text-info">{transfer}</span>
+          </div>
+          <TrancheNaming
+            line={line}
+            number={number}
+            field={trancheField(groups, '', accountId, tranches)}
+            onChange={onChange}
+          />
         </div>
       ) : (
         <>
@@ -333,22 +341,40 @@ type CategoryPickerProps = Pick<
  */
 function CategoryPicker(props: CategoryPickerProps) {
   const { line, number, groups, accountId, tranches, onChange } = props;
-  const field = trancheField(groups, line.categoryId, accountId, tranches);
   return (
     <div className="flex flex-col gap-1">
       <CategorySelect {...props} />
-      {field && (
-        <label className="flex flex-col gap-1">
-          <span className="text-xs text-muted">{field.label}</span>
-          <TrancheSelect
-            aria-label={`Tranche of line ${number}`}
-            tranches={field.tranches}
-            value={line.trancheId ?? ''}
-            onChange={(trancheId) => onChange({ trancheId })}
-          />
-        </label>
-      )}
+      <TrancheNaming
+        line={line}
+        number={number}
+        field={trancheField(groups, line.categoryId, accountId, tranches)}
+        onChange={onChange}
+      />
     </div>
+  );
+}
+
+/**
+ * The Tranche a line names, when `field` offers one: on a Transfer line of a loan Account, which
+ * has no Category, the one it repays.
+ */
+function TrancheNaming({
+  line,
+  number,
+  field,
+  onChange,
+}: Pick<CategoryPickerProps, 'line' | 'number' | 'onChange'> & { field: TrancheField | null }) {
+  if (!field) return null;
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-xs text-muted">{field.label}</span>
+      <TrancheSelect
+        aria-label={`Tranche of line ${number}`}
+        tranches={field.tranches}
+        value={line.trancheId ?? ''}
+        onChange={(trancheId) => onChange({ trancheId })}
+      />
+    </label>
   );
 }
 
