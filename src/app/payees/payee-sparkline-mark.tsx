@@ -11,7 +11,7 @@ const STROKE = {
 
 /**
  * The latest point's fill: solid in the line's colour for a complete Interval; hollow while the
- * Interval runs, taking the tile's fill (`ink` when selected, `surface`, `sunken` on hover).
+ * Interval runs, taking the row's fill (`ink` when selected, `surface`, `sunken` on hover).
  */
 function lastPointFill(isToDate: boolean, isActive: boolean): string {
   if (!isToDate) return 'bg-current';
@@ -20,16 +20,16 @@ function lastPointFill(isToDate: boolean, isActive: boolean): string {
 
 interface PayeeSparklineMarkProps {
   intervals: readonly PayeeSparklineInterval[];
-  /** The tile is selected (an `ink` fill): a hollow point takes the tile's fill. */
+  /** The row is selected (an `ink` fill): a hollow point takes the row's fill. */
   isActive: boolean;
 }
 
 /**
- * A Payee's sparkline across the foot of its tile in the Payees list (ticket #355): its net per Interval,
+ * A Payee's sparkline across the foot of its row in the Payees list (ticket #355): its net per Interval,
  * money out upward, scaled to its own largest Interval, over a faint `rule` zero line. Neutral ink: it
- * takes the tile's text colour, never `negative`, so it reads on a selected tile too. The Interval
+ * takes the row's text colour, never `negative`, so it reads on a selected row too. The Interval
  * to date is a dashed last segment ending in a hollow point. Hidden from assistive technology:
- * the tile is described by its Intervals as text (`payeeSparklineText`).
+ * the row is described by its Intervals as text (`payeeSparklineText`).
  */
 export function PayeeSparklineMark({ intervals, isActive }: PayeeSparklineMarkProps) {
   const shape = payeeSparkline(intervals);
