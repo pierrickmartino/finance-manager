@@ -1,3 +1,4 @@
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { createDatabase, databaseUrl, dropDatabase } from '@test/support/postgres';
 import { migrate } from './migrate';
@@ -18,5 +19,76 @@ describe('migrations', () => {
 
     expect(await migrate(url, { quiet: true })).toEqual(applied);
     expect(await migrate(url, { quiet: true })).toEqual([]);
+  });
+});
+
+describe('making a Tranche a part of its loan Account (ADR-0043)', () => {
+  const name = `${inject('testDatabase').prefix}_tranche_parts`;
+  const url = databaseUrl(name);
+  const MIGRATION = '20261214172802_tranche_part_of_loan_account';
+
+  beforeAll(() => createDatabase(name));
+  afterAll(() => dropDatabase(name));
+
+  async function withClient<T>(run: (client: pg.Client) => Promise<T>): Promise<T> {
+    const client = new pg.Client({ connectionString: url });
+    await client.connect();
+    try {
+      return await run(client);
+    } finally {
+      await client.end();
+    }
+  }
+
+  it('keeps each existing Tranche, borrowing what its Account opened at, and its links', async () => {
+    await migrate(url, { quiet: true });
+    expect(await migrate(url, { direction: 'down', quiet: true })).toEqual([MIGRATION]);
+    const accountId = await withClient(async (client) => {
+      const bank = await client.query<{ id: string }>(
+        `INSERT INTO bank (name) VALUES ('UBS') RETURNING id`,
+      );
+      const account = await client.query<{ id: string }>(
+        `INSERT INTO account (bank_id, name, kind, currency, opening_balance_minor, opening_date)
+         VALUES ($1, 'Fixed 10y', 'loan', 'CHF', -50000000, '2024-01-01') RETURNING id`,
+        [bank.rows[0]!.id],
+      );
+      const id = account.rows[0]!.id;
+      const mortgage = await client.query<{ id: string }>(
+        `INSERT INTO mortgage (name) VALUES ('Home') RETURNING id`,
+      );
+      await client.query(
+        `INSERT INTO tranche (account_id, mortgage_id, rate_type, rate_basis_points, start_date,
+                              maturity_date)
+         VALUES ($1, $2, 'fixed', 125, '2024-01-01', '2034-01-01')`,
+        [id, mortgage.rows[0]!.id],
+      );
+      await client.query(
+        `INSERT INTO "transaction" (account_id, is_manual, booking_date, amount_minor, currency,
+                                    raw_description, tranche_id)
+         VALUES ($1, true, '2024-03-31', -62500, 'CHF', 'Interest', $1)`,
+        [id],
+      );
+      return id;
+    });
+
+    expect(await migrate(url, { quiet: true })).toEqual([MIGRATION]);
+
+    await withClient(async (client) => {
+      const tranches = await client.query(
+        `SELECT id, account_id AS "accountId", amount_borrowed_minor AS "amountBorrowedMinor",
+                replaces_tranche_id AS "replacesTrancheId"
+           FROM tranche`,
+      );
+      expect(tranches.rows).toEqual([
+        {
+          id: expect.any(String),
+          accountId,
+          amountBorrowedMinor: '50000000',
+          replacesTrancheId: null,
+        },
+      ]);
+      const links = await client.query(`SELECT tranche_id AS "trancheId" FROM "transaction"`);
+      expect(links.rows).toEqual([{ trancheId: tranches.rows[0].id }]);
+    });
   });
 });

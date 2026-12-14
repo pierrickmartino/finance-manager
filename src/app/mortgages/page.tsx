@@ -18,7 +18,7 @@ export default async function MortgagesPage() {
       <header className="flex flex-col gap-1">
         <h1 className={PAGE_TITLE_CLASS}>Mortgages</h1>
         <p className="text-sm text-muted">
-          Each Mortgage groups the loan Accounts that are its Tranches.
+          Each Mortgage groups its Tranches, held in one or more loan Accounts.
         </p>
       </header>
       {mortgages.length === 0 ? (

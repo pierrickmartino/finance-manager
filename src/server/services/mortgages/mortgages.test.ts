@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
-import { createAccount, getAccount, type AccountKind } from '../accounts';
-import { listAccountBalances } from '../accounts/balances';
+import { createAccount, getAccount, updateAccount, type AccountKind } from '../accounts';
 import { listBalanceSnapshots, recordBalanceSnapshot } from '../balance-snapshots';
 import { checkCompleteness } from '../completeness';
 import { createBank } from '../banks';
@@ -22,17 +21,24 @@ import {
 
 const t = setupTestDatabase();
 
-async function seedLoan(
-  name: string,
-  options: { bank?: string; currency?: string; kind?: AccountKind } = {},
-): Promise<string> {
+interface LoanOptions {
+  bank?: string;
+  currency?: string;
+  kind?: AccountKind;
+  /** The Account's own opening balance: by default what its Tranche borrows, on its start. */
+  openingBalanceMinor?: number;
+  openingDate?: string | null;
+}
+
+async function seedLoan(name: string, options: LoanOptions = {}): Promise<string> {
   const bank = await createBank(t.ctx, { name: options.bank ?? `Bank of ${name}` });
   const account = await createAccount(t.ctx, {
     bankId: bank.id,
     name,
     kind: options.kind ?? 'loan',
     currency: options.currency ?? 'CHF',
-    openingBalanceMinor: 0,
+    openingBalanceMinor: options.openingBalanceMinor ?? -50_000_000,
+    openingDate: options.openingDate === undefined ? '2024-01-01' : options.openingDate,
   });
   return account.id;
 }
@@ -44,7 +50,7 @@ function fixedTerms(accountId: string, overrides: Partial<TrancheInput> = {}): T
     rateBasisPoints: 125,
     startDate: '2024-01-01',
     maturityDate: '2034-01-01',
-    openingBalanceMinor: -50_000_000,
+    amountBorrowedMinor: 50_000_000,
     ...overrides,
   };
 }
@@ -102,11 +108,11 @@ describe('Mortgages', () => {
 });
 
 describe('Tranches', () => {
-  it('adds a loan Account to a Mortgage as a Tranche with its terms and opening balance', async () => {
+  it('adds a Tranche held in a loan Account, with its terms and amount borrowed', async () => {
     const mortgage = await createMortgage(t.ctx, { name: 'Home' });
     const loan = await seedLoan('Fixed 10y');
 
-    await addTranche(t.ctx, mortgage.id, fixedTerms(loan));
+    const added = await addTranche(t.ctx, mortgage.id, fixedTerms(loan));
 
     const summary = await getMortgageSummary(t.ctx, mortgage.id, { date: '2024-06-30' });
     expect(summary).toMatchObject({
@@ -115,6 +121,8 @@ describe('Tranches', () => {
       date: '2024-06-30',
       tranches: [
         {
+          id: added.id,
+          name: 'Fixed 10y',
           accountId: loan,
           accountName: 'Fixed 10y',
           bankName: 'Bank of Fixed 10y',
@@ -123,15 +131,17 @@ describe('Tranches', () => {
           rateBasisPoints: 125,
           startDate: '2024-01-01',
           maturityDate: '2034-01-01',
-          openingBalanceMinor: -50_000_000,
-          openingDate: '2024-01-01',
+          amountBorrowedMinor: 50_000_000,
+          replacesTrancheId: null,
           balanceMinor: -50_000_000,
         },
       ],
+      notInTranche: [],
+      outstandingBalanceMinor: -50_000_000,
     });
   });
 
-  it("computes a Tranche's balance on a date from its opening balance and Transactions to then", async () => {
+  it("computes a Tranche's balance on a date from its amount borrowed and repayments to then", async () => {
     const mortgage = await createMortgage(t.ctx, { name: 'Home' });
     const loan = await seedLoan('Fixed 10y');
     await addTranche(t.ctx, mortgage.id, fixedTerms(loan));
@@ -173,7 +183,7 @@ describe('Tranches', () => {
     ]);
   });
 
-  it('adds a loan Account to at most one Mortgage', async () => {
+  it('holds Tranches of at most one Mortgage in a loan Account', async () => {
     const home = await createMortgage(t.ctx, { name: 'Home' });
     const chalet = await createMortgage(t.ctx, { name: 'Chalet' });
     const loan = await seedLoan('Fixed 10y');
@@ -181,12 +191,11 @@ describe('Tranches', () => {
 
     await expect(addTranche(t.ctx, chalet.id, fixedTerms(loan))).rejects.toMatchObject({
       code: 'conflict',
-      message: 'This Account is already a Tranche of "Home"',
+      message: 'This Account already holds a Tranche of "Home"',
     });
-    await expect(addTranche(t.ctx, home.id, fixedTerms(loan))).rejects.toMatchObject({
-      code: 'conflict',
-    });
+    await addTranche(t.ctx, home.id, fixedTerms(loan, { startDate: '2024-06-01' }));
     expect((await getMortgageSummary(t.ctx, chalet.id)).tranches).toEqual([]);
+    expect((await getMortgageSummary(t.ctx, home.id)).tranches).toHaveLength(2);
   });
 
   it('refuses an Account that is not a loan, and terms that do not hold together', async () => {
@@ -196,7 +205,7 @@ describe('Tranches', () => {
 
     await expect(addTranche(t.ctx, mortgage.id, fixedTerms(savings))).rejects.toMatchObject({
       code: 'validation',
-      message: 'Only a loan Account can be a Tranche',
+      message: 'Only a loan Account can hold a Tranche',
     });
     await expect(
       addTranche(t.ctx, mortgage.id, fixedTerms(loan, { maturityDate: null })),
@@ -209,69 +218,76 @@ describe('Tranches', () => {
       fieldErrors: { maturityDate: 'The Maturity date must be after the start date' },
     });
     await expect(
-      addTranche(t.ctx, mortgage.id, fixedTerms(loan, { openingBalanceMinor: 50_000_000 })),
-    ).rejects.toMatchObject({ code: 'validation' });
+      addTranche(t.ctx, mortgage.id, fixedTerms(loan, { amountBorrowedMinor: -50_000_000 })),
+    ).rejects.toMatchObject({
+      fieldErrors: { amountBorrowedMinor: 'Amount borrowed must be more than zero' },
+    });
+    await expect(
+      addTranche(t.ctx, mortgage.id, fixedTerms(loan, { amountBorrowedMinor: null })),
+    ).rejects.toMatchObject({
+      fieldErrors: { amountBorrowedMinor: 'Amount borrowed is required' },
+    });
     expect((await getMortgageSummary(t.ctx, mortgage.id)).tranches).toEqual([]);
   });
 
-  it('opens a Tranche on a later date when it began before the history kept here', async () => {
+  it("adds a Tranche starting after its Account's first Transactions, leaving the Account as it is", async () => {
     const mortgage = await createMortgage(t.ctx, { name: 'Home' });
-    const loan = await seedLoan('Fixed 10y');
-    await addTranche(
-      t.ctx,
-      mortgage.id,
-      fixedTerms(loan, {
-        startDate: '2015-01-01',
-        maturityDate: '2025-01-01',
-        openingDate: '2024-01-01',
-      }),
-    );
-    await repay(loan, '2024-03-31', 1_000_000);
+    const loan = await seedLoan('Fixed 10y', { openingDate: '2020-01-01' });
+    await repay(loan, '2021-03-31', 1_000_000);
 
-    const summary = await getMortgageSummary(t.ctx, mortgage.id, { date: '2024-12-31' });
-    expect(summary.tranches[0]).toMatchObject({
-      startDate: '2015-01-01',
-      openingDate: '2024-01-01',
+    await addTranche(t.ctx, mortgage.id, fixedTerms(loan, { startDate: '2023-01-01' }));
+
+    expect(await getAccount(t.ctx, loan)).toMatchObject({
+      openingBalanceMinor: -50_000_000,
+      openingDate: '2020-01-01',
       balanceMinor: -49_000_000,
     });
   });
 });
 
 describe('Editing Tranche terms', () => {
-  it("changes a Tranche's rate type, rate, start and Maturity dates, keeping its balance", async () => {
+  it("changes a Tranche's rate type, rate, dates and amount borrowed, leaving its Account", async () => {
     const mortgage = await createMortgage(t.ctx, { name: 'Home' });
     const loan = await seedLoan('Fixed 10y');
-    await addTranche(t.ctx, mortgage.id, fixedTerms(loan, { openingDate: '2024-02-01' }));
+    const tranche = await addTranche(t.ctx, mortgage.id, fixedTerms(loan));
 
-    const terms = await updateTrancheTerms(t.ctx, loan, {
+    const terms = await updateTrancheTerms(t.ctx, tranche.id, {
       rateType: 'saron',
       rateBasisPoints: 80,
       startDate: '2024-02-01',
       maturityDate: null,
+      amountBorrowedMinor: 40_000_000,
     });
 
     expect(terms).toEqual({
+      id: tranche.id,
       accountId: loan,
       mortgageId: mortgage.id,
       rateType: 'saron',
       rateBasisPoints: 80,
       startDate: '2024-02-01',
       maturityDate: null,
+      amountBorrowedMinor: 40_000_000,
+      replacesTrancheId: null,
     });
     const summary = await getMortgageSummary(t.ctx, mortgage.id, { date: '2024-06-30' });
-    expect(summary.tranches[0]).toMatchObject({ ...terms, balanceMinor: -50_000_000 });
+    expect(summary.tranches[0]).toMatchObject({ ...terms, balanceMinor: -40_000_000 });
+    // The Account still owes what the bank says: the rest is in no Tranche.
+    expect(summary.outstandingBalanceMinor).toBe(-50_000_000);
+    expect(summary.notInTranche).toMatchObject([{ accountId: loan, balanceMinor: -10_000_000 }]);
   });
 
   it('refuses terms that do not hold together, as when adding a Tranche', async () => {
     const mortgage = await createMortgage(t.ctx, { name: 'Home' });
     const loan = await seedLoan('Fixed 10y');
-    await addTranche(t.ctx, mortgage.id, fixedTerms(loan));
+    const tranche = await addTranche(t.ctx, mortgage.id, fixedTerms(loan));
     const edit = (overrides: Partial<TrancheTermsInput>) =>
-      updateTrancheTerms(t.ctx, loan, {
+      updateTrancheTerms(t.ctx, tranche.id, {
         rateType: 'fixed',
         rateBasisPoints: 125,
         startDate: '2024-01-01',
         maturityDate: '2034-01-01',
+        amountBorrowedMinor: 50_000_000,
         ...overrides,
       });
 
@@ -282,32 +298,32 @@ describe('Editing Tranche terms', () => {
       fieldErrors: { maturityDate: 'The Maturity date must be after the start date' },
     });
     await expect(edit({ rateBasisPoints: -1 })).rejects.toMatchObject({ code: 'validation' });
-    await expect(edit({ startDate: '2024-01-02' })).rejects.toMatchObject({
-      fieldErrors: { startDate: 'The start date must not be after the opening date (2024-01-01)' },
+    await expect(edit({ amountBorrowedMinor: 0 })).rejects.toMatchObject({
+      fieldErrors: { amountBorrowedMinor: 'Amount borrowed must be more than zero' },
     });
     const summary = await getMortgageSummary(t.ctx, mortgage.id, { date: '2024-06-30' });
     expect(summary.tranches[0]).toMatchObject({ rateBasisPoints: 125, startDate: '2024-01-01' });
   });
 
-  it('refuses an Account that is not a Tranche', async () => {
+  it('refuses a Tranche that does not exist, such as its loan Account', async () => {
+    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
     const loan = await seedLoan('Fixed 10y');
+    await addTranche(t.ctx, mortgage.id, fixedTerms(loan));
+    const saron = {
+      rateType: 'saron',
+      rateBasisPoints: 80,
+      startDate: '2024-01-01',
+      maturityDate: null,
+      amountBorrowedMinor: 50_000_000,
+    } as const;
 
-    await expect(
-      updateTrancheTerms(t.ctx, loan, {
-        rateType: 'saron',
-        rateBasisPoints: 80,
-        startDate: '2024-01-01',
-        maturityDate: null,
-      }),
-    ).rejects.toMatchObject({ code: 'not_found', message: 'Tranche not found' });
-    await expect(
-      updateTrancheTerms(t.ctx, 'not-a-uuid', {
-        rateType: 'saron',
-        rateBasisPoints: 80,
-        startDate: '2024-01-01',
-        maturityDate: null,
-      }),
-    ).rejects.toMatchObject({ code: 'not_found' });
+    await expect(updateTrancheTerms(t.ctx, loan, saron)).rejects.toMatchObject({
+      code: 'not_found',
+      message: 'Tranche not found',
+    });
+    await expect(updateTrancheTerms(t.ctx, 'not-a-uuid', saron)).rejects.toMatchObject({
+      code: 'not_found',
+    });
   });
 });
 
@@ -361,7 +377,7 @@ describe('Balance snapshots on a Tranche', () => {
 
   it('still set the balance of a loan Account outside any Mortgage', async () => {
     await createMortgage(t.ctx, { name: 'Home' });
-    const carLoan = await seedLoan('Car loan');
+    const carLoan = await seedLoan('Car loan', { openingBalanceMinor: 0, openingDate: null });
     await recordBalanceSnapshot(t.ctx, {
       accountId: carLoan,
       date: '2024-06-30',
@@ -379,124 +395,76 @@ describe('Balance snapshots on a Tranche', () => {
   });
 });
 
-describe('Converting a snapshot-only loan', () => {
-  async function snapshot(accountId: string, date: string, balanceMinor: number): Promise<void> {
-    await recordBalanceSnapshot(t.ctx, { accountId, date, balanceMinor });
-  }
-
-  async function balancesOn(accountId: string, dates: string[]): Promise<number[]> {
-    const balances = await Promise.all(dates.map((date) => listAccountBalances(t.ctx, { date })));
-    return balances.map((onDate) => onDate.find((b) => b.account.id === accountId)!.balanceMinor);
-  }
-
-  function convertedTerms(accountId: string): TrancheInput {
-    return { ...fixedTerms(accountId), openingBalanceMinor: null };
-  }
-
-  it('opens the Tranche at its only Balance snapshot', async () => {
+describe('A snapshot-only loan Account holding a Tranche', () => {
+  it('gets its balance computed, its Balance snapshots becoming checks, its opening balance untouched', async () => {
     const mortgage = await createMortgage(t.ctx, { name: 'Home' });
-    const loan = await seedLoan('Fixed 10y');
-    await snapshot(loan, '2024-03-31', -48_000_000);
-    const before = await balancesOn(loan, ['2024-03-31', '2024-12-31']);
-
-    await addTranche(t.ctx, mortgage.id, convertedTerms(loan));
-
-    const summary = await getMortgageSummary(t.ctx, mortgage.id, { date: '2024-12-31' });
-    expect(summary.tranches[0]).toMatchObject({
-      openingBalanceMinor: -48_000_000,
-      openingDate: '2024-03-31',
+    const loan = await seedLoan('Fixed 10y', { openingBalanceMinor: 0, openingDate: null });
+    await recordBalanceSnapshot(t.ctx, {
+      accountId: loan,
+      date: '2024-03-31',
       balanceMinor: -48_000_000,
     });
-    expect(await balancesOn(loan, ['2024-03-31', '2024-12-31'])).toEqual(before);
-    expect(await listBalanceSnapshots(t.ctx, loan)).toMatchObject([
-      { date: '2024-03-31', computedMinor: -48_000_000, isMismatch: false },
-    ]);
-    expect(await checkCompleteness(t.ctx, { today: '2024-12-31' })).toEqual([]);
-  });
+    expect(await getAccount(t.ctx, loan)).toMatchObject({ balanceMinor: -48_000_000 });
 
-  it('opens the Tranche at its earliest snapshot and checks the later ones', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
-    const loan = await seedLoan('Fixed 10y');
-    await snapshot(loan, '2024-06-30', -47_000_000);
-    await snapshot(loan, '2024-03-31', -48_000_000);
-    await snapshot(loan, '2024-09-30', -46_000_000);
+    await addTranche(
+      t.ctx,
+      mortgage.id,
+      fixedTerms(loan, { startDate: '2024-03-31', amountBorrowedMinor: 48_000_000 }),
+    );
 
-    await addTranche(t.ctx, mortgage.id, convertedTerms(loan));
-
-    const summary = await getMortgageSummary(t.ctx, mortgage.id, { date: '2024-12-31' });
-    expect(summary.tranches[0]).toMatchObject({
-      openingBalanceMinor: -48_000_000,
-      openingDate: '2024-03-31',
-      balanceMinor: -48_000_000,
+    expect(await getAccount(t.ctx, loan)).toMatchObject({
+      openingBalanceMinor: 0,
+      balanceMinor: 0,
+      balanceSnapshotDate: null,
     });
     expect(await listBalanceSnapshots(t.ctx, loan)).toMatchObject([
-      { date: '2024-09-30', computedMinor: -48_000_000, differenceMinor: -2_000_000 },
-      { date: '2024-06-30', computedMinor: -48_000_000, differenceMinor: -1_000_000 },
-      { date: '2024-03-31', computedMinor: -48_000_000, isMismatch: false },
+      { date: '2024-03-31', computedMinor: 0, differenceMinor: 48_000_000, isMismatch: true },
     ]);
-    expect(await checkCompleteness(t.ctx, { today: '2024-12-31' })).toMatchObject([
-      {
-        account: { id: loan },
-        problems: [{ kind: 'mismatch', differenceMinor: -2_000_000, statementDate: '2024-09-30' }],
-      },
-    ]);
+    const summary = await getMortgageSummary(t.ctx, mortgage.id, { date: '2024-12-31' });
+    expect(summary.tranches[0]!.balanceMinor).toBe(-48_000_000);
+    expect(summary.notInTranche).toMatchObject([{ accountId: loan, balanceMinor: 48_000_000 }]);
   });
 
-  it('keeps its Net worth on every snapshot date once the repayments are recorded', async () => {
+  it('agrees with its snapshots once its opening balance is set through its Account', async () => {
     const mortgage = await createMortgage(t.ctx, { name: 'Home' });
-    const loan = await seedLoan('Fixed 10y');
-    const dates = ['2024-03-31', '2024-06-30', '2024-09-30'];
-    await snapshot(loan, '2024-03-31', -48_000_000);
-    await snapshot(loan, '2024-06-30', -47_000_000);
-    await snapshot(loan, '2024-09-30', -46_000_000);
-    const before = await balancesOn(loan, dates);
+    const loan = await seedLoan('Fixed 10y', { openingBalanceMinor: 0, openingDate: null });
+    await recordBalanceSnapshot(t.ctx, {
+      accountId: loan,
+      date: '2024-03-31',
+      balanceMinor: -48_000_000,
+    });
+    await addTranche(
+      t.ctx,
+      mortgage.id,
+      fixedTerms(loan, { startDate: '2024-03-31', amountBorrowedMinor: 48_000_000 }),
+    );
+    const account = await getAccount(t.ctx, loan);
 
-    await addTranche(t.ctx, mortgage.id, convertedTerms(loan));
-    await repay(loan, '2024-06-15', 1_000_000);
-    await repay(loan, '2024-09-15', 1_000_000);
+    await updateAccount(t.ctx, loan, {
+      bankId: account.bankId,
+      name: account.name,
+      kind: 'loan',
+      currency: 'CHF',
+      openingBalanceMinor: -48_000_000,
+      openingDate: '2024-03-31',
+    });
 
-    expect(before).toEqual([-48_000_000, -47_000_000, -46_000_000]);
-    expect(await balancesOn(loan, dates)).toEqual(before);
     expect(await checkCompleteness(t.ctx, { today: '2024-12-31' })).toEqual([]);
-  });
-
-  it('refuses an opening balance given beside the snapshots, or snapshots before the start', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
-    const loan = await seedLoan('Fixed 10y');
-    await snapshot(loan, '2024-03-31', -48_000_000);
-
-    await expect(addTranche(t.ctx, mortgage.id, fixedTerms(loan))).rejects.toThrow(
-      /earliest Balance snapshot \(2024-03-31\) is its opening balance/,
-    );
-    await expect(
-      addTranche(t.ctx, mortgage.id, { ...convertedTerms(loan), startDate: '2024-04-01' }),
-    ).rejects.toThrow(/must not be after this loan's earliest Balance snapshot \(2024-03-31\)/);
-    expect(await findMortgageOfTranche(t.ctx, loan)).toBeNull();
-
-    const repaid = await seedLoan('Repaid');
-    await snapshot(repaid, '2024-03-31', 0);
-    await expect(addTranche(t.ctx, mortgage.id, convertedTerms(repaid))).rejects.toThrow(
-      /earliest Balance snapshot \(2024-03-31\) must be negative/,
-    );
-  });
-
-  it('needs an opening balance for a loan with no Balance snapshot', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
-    const loan = await seedLoan('Fixed 10y');
-
-    await expect(addTranche(t.ctx, mortgage.id, convertedTerms(loan))).rejects.toThrow(
-      'Opening balance is required',
-    );
+    const summary = await getMortgageSummary(t.ctx, mortgage.id, { date: '2024-12-31' });
+    expect(summary).toMatchObject({ outstandingBalanceMinor: -48_000_000, notInTranche: [] });
   });
 });
 
 describe('Mortgage summary', () => {
-  it('sums the Tranches into the Outstanding balance, in CHF at that date', async () => {
+  it('sums the loan Accounts into the Outstanding balance, in CHF at that date', async () => {
     const mortgage = await createMortgage(t.ctx, { name: 'Home' });
     const chf = await seedLoan('Fixed 10y');
-    const eur = await seedLoan('Euro tranche', { currency: 'EUR' });
+    const eur = await seedLoan('Euro tranche', {
+      currency: 'EUR',
+      openingBalanceMinor: -10_000_000,
+    });
     await addTranche(t.ctx, mortgage.id, fixedTerms(chf));
-    await addTranche(t.ctx, mortgage.id, fixedTerms(eur, { openingBalanceMinor: -10_000_000 }));
+    await addTranche(t.ctx, mortgage.id, fixedTerms(eur, { amountBorrowedMinor: 10_000_000 }));
     await repay(chf, '2024-03-31', 1_000_000);
     await seedEurRates(t.ctx, [['2024-06-28', '0.95']]);
 
@@ -562,11 +530,11 @@ describe('Mortgage summary', () => {
 
   it('shows a Tranche repaid to zero as closed, once it was owed', async () => {
     const mortgage = await createMortgage(t.ctx, { name: 'Home' });
-    const loan = await seedLoan('Fixed 2y');
+    const loan = await seedLoan('Fixed 2y', { openingBalanceMinor: -1_000_000 });
     await addTranche(
       t.ctx,
       mortgage.id,
-      fixedTerms(loan, { maturityDate: '2025-01-01', openingBalanceMinor: -1_000_000 }),
+      fixedTerms(loan, { maturityDate: '2025-01-01', amountBorrowedMinor: 1_000_000 }),
     );
     await repay(loan, '2025-01-01', 1_000_000);
 
@@ -577,52 +545,38 @@ describe('Mortgage summary', () => {
     expect(await closedOn('2025-01-01')).toBe(true);
   });
 
-  it('does not close a Tranche at zero that never owed anything', async () => {
+  it('does not close a Tranche before it starts', async () => {
     const mortgage = await createMortgage(t.ctx, { name: 'Home' });
-    const loan = await seedLoan('Refinancing tranche');
-    await addTranche(t.ctx, mortgage.id, fixedTerms(loan, { openingBalanceMinor: 0 }));
-    // A refund booked, then taken back: the balance moved, but never into debt.
-    await repay(loan, '2024-02-01', 50_000);
-    await repay(loan, '2024-02-15', -50_000);
+    const loan = await seedLoan('Fixed 10y');
+    await addTranche(t.ctx, mortgage.id, fixedTerms(loan));
 
-    const summary = await getMortgageSummary(t.ctx, mortgage.id, { date: '2024-03-31' });
+    const summary = await getMortgageSummary(t.ctx, mortgage.id, { date: '2023-12-31' });
 
     expect(summary.tranches[0]).toMatchObject({ balanceMinor: 0, isClosed: false });
-  });
-
-  it('closes a Tranche that borrowed by its Transactions once they bring it back to zero', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
-    const loan = await seedLoan('Refinancing tranche');
-    await addTranche(t.ctx, mortgage.id, fixedTerms(loan, { openingBalanceMinor: 0 }));
-    await repay(loan, '2024-02-01', -1_000_000);
-    await repay(loan, '2024-06-01', 1_000_000);
-
-    const closedOn = async (date: string) =>
-      (await getMortgageSummary(t.ctx, mortgage.id, { date })).tranches[0]!.isClosed;
-
-    expect(await closedOn('2024-01-31')).toBe(false);
-    expect(await closedOn('2024-03-31')).toBe(false);
-    expect(await closedOn('2024-06-30')).toBe(true);
   });
 });
 
 describe('Finding Tranches', () => {
-  it('offers the loan Accounts not yet in a Mortgage as Tranches', async () => {
+  it("offers the loan Accounts holding no other Mortgage's Tranche to hold a Tranche", async () => {
     const mortgage = await createMortgage(t.ctx, { name: 'Home' });
-    const taken = await seedLoan('Fixed 10y', { bank: 'UBS' });
+    const chalet = await createMortgage(t.ctx, { name: 'Chalet' });
+    const own = await seedLoan('Fixed 10y', { bank: 'UBS' });
     const free = await seedLoan('SARON', { bank: 'Raiffeisen' });
+    const taken = await seedLoan('Chalet loan', { bank: 'Cantonal bank' });
     await seedLoan('Savings', { kind: 'savings' });
-    await addTranche(t.ctx, mortgage.id, fixedTerms(taken));
+    await addTranche(t.ctx, mortgage.id, fixedTerms(own));
+    await addTranche(t.ctx, chalet.id, fixedTerms(taken));
 
-    expect(await listTrancheCandidates(t.ctx)).toEqual([
+    expect(await listTrancheCandidates(t.ctx, mortgage.id)).toEqual([
       { id: free, name: 'SARON', bankName: 'Raiffeisen', currency: 'CHF' },
+      { id: own, name: 'Fixed 10y', bankName: 'UBS', currency: 'CHF' },
     ]);
   });
 
-  it('finds the Mortgage a loan Account is a Tranche of, or none', async () => {
+  it('finds the Mortgage whose Tranches a loan Account holds, or none', async () => {
     const mortgage = await createMortgage(t.ctx, { name: 'Home' });
     const tranche = await seedLoan('Fixed 10y');
-    const carLoan = await seedLoan('Car loan');
+    const carLoan = await seedLoan('Car loan', { openingBalanceMinor: 0, openingDate: null });
     await addTranche(t.ctx, mortgage.id, fixedTerms(tranche));
 
     expect(await findMortgageOfTranche(t.ctx, tranche)).toEqual(mortgage);

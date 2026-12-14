@@ -68,7 +68,7 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
         </p>
         {mortgage && (
           <p className="text-sm text-ink-soft">
-            Tranche of{' '}
+            Holds Tranches of{' '}
             <Link href={mortgagePath(mortgage.id)} className="underline hover:no-underline">
               {mortgage.name}
             </Link>

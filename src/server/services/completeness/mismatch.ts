@@ -21,7 +21,8 @@ interface Closing {
   importedAt: Date;
 }
 
-// Accounts whose balance is computed: those with Transactions, and every Tranche (ADR-0042).
+// Accounts whose balance is computed: those with Transactions, and every loan Account holding a
+// Tranche (ADR-0042, ADR-0043).
 const SELECT_COMPUTED_ACCOUNTS = `
   SELECT account_id AS "accountId" FROM "transaction"
   UNION

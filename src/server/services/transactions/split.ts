@@ -38,7 +38,7 @@ const splitLineInput = z
       .nullish(),
     /** The line's own Payee (ADR-0006), an existing one; absent or null: its Transaction's. */
     payeeId: z.string().min(1).nullish(),
-    /** The Tranche the line pays Mortgage interest for; only in an Expense Category. */
+    /** The Tranche the line repays (on its loan Account) or pays Mortgage interest for. */
     trancheId: z.string().min(1).nullish(),
     tagIds: z.array(z.string()).optional(),
     /** Or Tags by name, creating the missing ones. */
@@ -168,7 +168,7 @@ async function resolveLinePayeeId(
  */
 async function writeLines(
   scope: MutationScope,
-  { id: transactionId, currency }: { id: string; currency: string },
+  { id: transactionId, accountId, currency }: { id: string; accountId: string; currency: string },
   lines: readonly ParsedLine[],
 ): Promise<void> {
   const transfers = await lineTransfers(scope, transactionId);
@@ -181,6 +181,7 @@ async function writeLines(
   const trancheIds = await mapInOrder(lines, (line, index) => {
     const categoryId = categoryIds[index] ?? null;
     return resolveTrancheId(scope.tx, line.trancheId, {
+      accountId,
       groupType: categoryId === null ? null : (groupTypes.get(categoryId) ?? null),
       currency,
       what: 'Split line',

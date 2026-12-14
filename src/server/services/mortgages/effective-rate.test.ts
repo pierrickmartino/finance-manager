@@ -20,33 +20,39 @@ const t = setupTestDatabase();
 
 const TODAY = '2024-06-30';
 
-async function seedAccount(name: string, kind: 'current' | 'loan'): Promise<string> {
+async function seedAccount(
+  name: string,
+  kind: 'current' | 'loan',
+  openingBalanceMinor = 100_000_000,
+): Promise<string> {
   const bank = await createBank(t.ctx, { name: `Bank of ${name}` });
   const account = await createAccount(t.ctx, {
     bankId: bank.id,
     name,
     kind,
     currency: 'CHF',
-    openingBalanceMinor: kind === 'current' ? 100_000_000 : 0,
+    openingBalanceMinor,
     openingDate: '2023-01-01',
   });
   return account.id;
 }
 
+/** A loan Account holding one Tranche, which borrowed what the Account opened at. */
 async function seedTranche(
   mortgageId: string,
   name: string,
-  terms: Pick<TrancheInput, 'rateType' | 'rateBasisPoints' | 'openingBalanceMinor'>,
-): Promise<string> {
-  const loan = await seedAccount(name, 'loan');
-  await addTranche(t.ctx, mortgageId, {
+  terms: Pick<TrancheInput, 'rateType' | 'rateBasisPoints'> & { amountBorrowedMinor: number },
+) {
+  const loan = await seedAccount(name, 'loan', -terms.amountBorrowedMinor);
+  return addTranche(t.ctx, mortgageId, {
     accountId: loan,
     startDate: '2023-01-01',
     maturityDate: terms.rateType === 'fixed' ? '2034-01-01' : null,
     ...terms,
   });
-  return loan;
 }
+
+type Tranche = Awaited<ReturnType<typeof seedTranche>>;
 
 async function manual(accountId: string, bookingDate: string, amountMinor: number) {
   return createManualTransaction(t.ctx, {
@@ -65,24 +71,24 @@ async function interestCategory(): Promise<Category> {
 /** A whole debit classified as Mortgage interest for `tranche`. */
 async function payInterest(
   from: string,
-  tranche: string,
+  tranche: Tranche,
   interest: Category,
   bookingDate: string,
   amountMinor: number,
 ): Promise<void> {
   const debit = await manual(from, bookingDate, -amountMinor);
-  await editClassification(t.ctx, debit.id, { categoryId: interest.id, trancheId: tranche });
+  await editClassification(t.ctx, debit.id, { categoryId: interest.id, trancheId: tranche.id });
 }
 
-/** A whole debit linked as a Principal repayment Transfer to `tranche`. */
+/** A whole debit linked as a Principal repayment Transfer to `tranche`'s loan Account. */
 async function repay(
   from: string,
-  tranche: string,
+  tranche: Tranche,
   bookingDate: string,
   amountMinor: number,
 ): Promise<void> {
   const debit = await manual(from, bookingDate, -amountMinor);
-  const credit = await manual(tranche, bookingDate, amountMinor);
+  const credit = await manual(tranche.accountId, bookingDate, amountMinor);
   await linkTransfer(t.ctx, { sides: [transactionSide(debit.id), transactionSide(credit.id)] });
 }
 
@@ -93,12 +99,12 @@ async function household() {
   const fixed = await seedTranche(mortgage.id, 'Fixed 10y', {
     rateType: 'fixed',
     rateBasisPoints: 125,
-    openingBalanceMinor: -50_000_000,
+    amountBorrowedMinor: 50_000_000,
   });
   const saron = await seedTranche(mortgage.id, 'SARON', {
     rateType: 'saron',
     rateBasisPoints: 60,
-    openingBalanceMinor: -30_000_000,
+    amountBorrowedMinor: 30_000_000,
   });
   const interest = await interestCategory();
   // Interest paid before the Period: the data starts in 2023, so the Period is not cut.
@@ -122,7 +128,7 @@ describe('Effective rate over a Period', () => {
     expect(period).toMatchObject({ from: '2024-01-01', to: TODAY });
     // 280,479 / 45,000,000 × 365 / 182 = 1.2500%; on the end balance it would read 1.41%.
     expect(period.tranches[0]).toMatchObject({
-      accountId: fixed,
+      id: fixed.id,
       rateType: 'fixed',
       rateBasisPoints: 125,
       effectiveRateBasisPoints: 125,
@@ -138,7 +144,7 @@ describe('Effective rate over a Period', () => {
 
     // 97,000 / 30,000,000 × 365 / 182 = 0.6484%.
     expect(period.tranches[1]).toMatchObject({
-      accountId: saron,
+      id: saron.id,
       rateType: 'saron',
       rateBasisPoints: 60,
       effectiveRateBasisPoints: 65,
@@ -173,6 +179,37 @@ describe('Effective rate over a Period', () => {
       null,
     ]);
     expect(period.effectiveRateBasisPoints).toBeNull();
+  });
+
+  it('rates each Tranche of one loan Account on its own balance', async () => {
+    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const current = await seedAccount('Current', 'current');
+    const loan = await seedAccount('Mortgage account', 'loan', -80_000_000);
+    const terms = {
+      accountId: loan,
+      rateType: 'fixed',
+      startDate: '2023-01-01',
+      maturityDate: '2034-01-01',
+    } as const;
+    const fixed = await addTranche(t.ctx, mortgage.id, {
+      ...terms,
+      rateBasisPoints: 125,
+      amountBorrowedMinor: 50_000_000,
+    });
+    const other = await addTranche(t.ctx, mortgage.id, {
+      ...terms,
+      rateBasisPoints: 200,
+      amountBorrowedMinor: 30_000_000,
+    });
+    const interest = await interestCategory();
+    await payInterest(current, fixed, interest, '2023-12-31', 1);
+    // 0.0125 × 50,000,000 × 182 / 365 and 0.02 × 30,000,000 × 182 / 365.
+    await payInterest(current, fixed, interest, '2024-06-30', 311_644);
+    await payInterest(current, other, interest, '2024-06-30', 299_178);
+
+    const period = await read(mortgage.id);
+
+    expect(period.tranches.map((tranche) => tranche.effectiveRateBasisPoints)).toEqual([125, 200]);
   });
 
   it('shows no Effective rate for a Mortgage without Tranches', async () => {

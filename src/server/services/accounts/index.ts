@@ -45,13 +45,14 @@ export interface Account {
   /**
    * Set when the Account has no Transactions and its balance is its latest Balance snapshot's
    * (a snapshot-only loan Account): that snapshot's date. Null when computed from Transactions,
-   * as a Tranche's always is.
+   * as a loan Account holding a Tranche's always is.
    */
   balanceSnapshotDate: string | null;
 }
 
 // Whether the Account is tracked through its Balance snapshots only: it has no Transactions but
-// has snapshots (a loan), and it is not a Tranche, whose balance is always computed (ADR-0042).
+// has snapshots (a loan), and it holds no Tranche: then its balance is always computed (ADR-0042,
+// ADR-0043).
 const IS_SNAPSHOT_ONLY = `tx.count = 0 AND latest.balance_minor IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM tranche tr WHERE tr.account_id = a.id)`;
 

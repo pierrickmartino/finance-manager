@@ -36,24 +36,26 @@ async function seedAccount(name: string, kind: 'current' | 'loan', currency = 'C
     name,
     kind,
     currency,
-    openingBalanceMinor: kind === 'current' ? 10_000_000 : 0,
+    openingBalanceMinor: kind === 'current' ? 10_000_000 : -50_000_000,
     openingDate: '2023-01-01',
   });
   return account.id;
 }
 
-async function seedTranche(mortgageId: string, name: string, currency = 'CHF'): Promise<string> {
+/** A loan Account holding one Tranche, which borrowed what the Account opened at. */
+async function seedTranche(mortgageId: string, name: string, currency = 'CHF') {
   const loan = await seedAccount(name, 'loan', currency);
-  await addTranche(t.ctx, mortgageId, {
+  return addTranche(t.ctx, mortgageId, {
     accountId: loan,
     rateType: 'fixed',
     rateBasisPoints: 125,
     startDate: '2023-01-01',
     maturityDate: '2034-01-01',
-    openingBalanceMinor: -50_000_000,
+    amountBorrowedMinor: 50_000_000,
   });
-  return loan;
 }
+
+type Tranche = Awaited<ReturnType<typeof seedTranche>>;
 
 async function category(type: 'income' | 'expense' | 'capital', name: string): Promise<Category> {
   const group = await createCategoryGroup(t.ctx, { name: `${name} group`, type });
@@ -83,30 +85,30 @@ async function household() {
 /** A whole debit classified as Mortgage interest for `tranche`. */
 async function payInterest(
   from: string,
-  tranche: string,
+  tranche: Tranche,
   interest: Category,
   bookingDate: string,
   amountMinor: number,
 ): Promise<string> {
   const id = await debit(from, bookingDate, -amountMinor);
-  await editClassification(t.ctx, id, { categoryId: interest.id, trancheId: tranche });
+  await editClassification(t.ctx, id, { categoryId: interest.id, trancheId: tranche.id });
   return id;
 }
 
 /** A combined debit split into a Mortgage interest line and a Principal repayment line. */
 async function payCombined(
   from: string,
-  tranche: string,
+  tranche: Tranche,
   interest: Category,
   bookingDate: string,
   { interestMinor, principalMinor }: { interestMinor: number; principalMinor: number },
 ): Promise<string> {
   const id = await debit(from, bookingDate, -(interestMinor + principalMinor));
   const split = await splitTransaction(t.ctx, id, [
-    { amountMinor: -interestMinor, categoryId: interest.id, trancheId: tranche },
+    { amountMinor: -interestMinor, categoryId: interest.id, trancheId: tranche.id },
     { amountMinor: -principalMinor, categoryId: interest.id },
   ]);
-  const credit = await debit(tranche, bookingDate, principalMinor);
+  const credit = await debit(tranche.accountId, bookingDate, principalMinor);
   await linkTransfer(t.ctx, {
     sides: [splitLineSide(split.splitLines[1]!.id), transactionSide(credit)],
   });
@@ -121,9 +123,9 @@ describe('Naming a Tranche on a Transaction', () => {
     await seedTranche(mortgage.id, 'Euro tranche', 'EUR');
 
     expect(await listTrancheChoices(t.ctx, { currency: 'CHF' })).toEqual([
-      { id: alpine, name: 'Alpine', mortgageName: 'Chalet' },
-      { id: fixed, name: 'Fixed 10y', mortgageName: 'Home' },
-      { id: saron, name: 'SARON', mortgageName: 'Home' },
+      { id: alpine.id, name: 'Alpine', accountId: alpine.accountId, mortgageName: 'Chalet' },
+      { id: fixed.id, name: 'Fixed 10y', accountId: fixed.accountId, mortgageName: 'Home' },
+      { id: saron.id, name: 'SARON', accountId: saron.accountId, mortgageName: 'Home' },
     ]);
   });
 
@@ -133,11 +135,15 @@ describe('Naming a Tranche on a Transaction', () => {
 
     const classification = await editClassification(t.ctx, id, {
       categoryId: interest.id,
-      trancheId: fixed,
+      trancheId: fixed.id,
     });
 
     expect(classification.category?.id).toBe(interest.id);
-    expect(classification.tranche).toEqual({ id: fixed, name: 'Fixed 10y' });
+    expect(classification.tranche).toEqual({
+      id: fixed.id,
+      name: 'Fixed 10y',
+      accountId: fixed.accountId,
+    });
   });
 
   it('refuses a Tranche outside an Expense Category, or without a Category', async () => {
@@ -147,18 +153,19 @@ describe('Naming a Tranche on a Transaction', () => {
     const id = await debit(current, '2024-03-31', -62_500);
 
     for (const changes of [
-      { categoryId: salary.id, trancheId: fixed },
-      { categoryId: property.id, trancheId: fixed },
-      { trancheId: fixed },
+      { categoryId: salary.id, trancheId: fixed.id },
+      { categoryId: property.id, trancheId: fixed.id },
+      { trancheId: fixed.id },
     ]) {
       await expect(editClassification(t.ctx, id, changes)).rejects.toMatchObject({
         code: 'validation',
-        message: 'Only a Transaction in an Expense Category can name a Tranche',
+        message:
+          "Only a Transaction in an Expense Category, or on the Tranche's loan Account, can name a Tranche",
       });
     }
   });
 
-  it('refuses a loan Account that is no Tranche, and a Tranche in another Currency', async () => {
+  it('refuses a loan Account, which is no Tranche, and a Tranche in another Currency', async () => {
     const { mortgage, current, interest } = await household();
     const carLoan = await seedAccount('Car loan', 'loan');
     const euros = await seedTranche(mortgage.id, 'Euro tranche', 'EUR');
@@ -168,7 +175,7 @@ describe('Naming a Tranche on a Transaction', () => {
       editClassification(t.ctx, id, { categoryId: interest.id, trancheId: carLoan }),
     ).rejects.toMatchObject({ code: 'validation', message: 'Choose a Tranche of a Mortgage' });
     await expect(
-      editClassification(t.ctx, id, { categoryId: interest.id, trancheId: euros }),
+      editClassification(t.ctx, id, { categoryId: interest.id, trancheId: euros.id }),
     ).rejects.toMatchObject({
       code: 'validation',
       message: "Mortgage interest must be paid in its Tranche's Currency",
@@ -194,22 +201,23 @@ describe('Naming a Tranche on a Transaction', () => {
     const id = await debit(current, '2024-03-31', -1_062_500);
 
     const split = await splitTransaction(t.ctx, id, [
-      { amountMinor: -62_500, categoryId: interest.id, trancheId: fixed },
+      { amountMinor: -62_500, categoryId: interest.id, trancheId: fixed.id },
       { amountMinor: -1_000_000, categoryId: property.id },
     ]);
 
     expect(split.splitLines.map((line) => line.tranche)).toEqual([
-      { id: fixed, name: 'Fixed 10y' },
+      { id: fixed.id, name: 'Fixed 10y', accountId: fixed.accountId },
       null,
     ]);
     await expect(
       splitTransaction(t.ctx, id, [
         { amountMinor: -62_500, categoryId: interest.id },
-        { amountMinor: -1_000_000, categoryId: property.id, trancheId: fixed },
+        { amountMinor: -1_000_000, categoryId: property.id, trancheId: fixed.id },
       ]),
     ).rejects.toMatchObject({
       code: 'validation',
-      message: 'Only a Split line in an Expense Category can name a Tranche',
+      message:
+        "Only a Split line in an Expense Category, or on the Tranche's loan Account, can name a Tranche",
     });
   });
 
@@ -242,12 +250,12 @@ describe('Mortgage interest over a Period', () => {
       principalMinor: 500_000,
     });
     const refund = await debit(current, '2024-05-15', 2_500);
-    await editClassification(t.ctx, refund, { categoryId: interest.id, trancheId: fixed });
+    await editClassification(t.ctx, refund, { categoryId: interest.id, trancheId: fixed.id });
     // Interest paid for both Tranches in one debit counts once in the Mortgage's Drill-down.
     const both = await debit(current, '2024-06-30', -100_000);
     await splitTransaction(t.ctx, both, [
-      { amountMinor: -60_000, categoryId: interest.id, trancheId: fixed },
-      { amountMinor: -40_000, categoryId: interest.id, trancheId: saron },
+      { amountMinor: -60_000, categoryId: interest.id, trancheId: fixed.id },
+      { amountMinor: -40_000, categoryId: interest.id, trancheId: saron.id },
     ]);
 
     const period = await readMortgageOverPeriod(t.ctx, mortgage.id, {
@@ -257,7 +265,7 @@ describe('Mortgage interest over a Period', () => {
 
     expect(period.tranches).toEqual([
       expect.objectContaining({
-        accountId: fixed,
+        id: fixed.id,
         mortgageInterest: {
           amountMinor: 62_500 - 2_500 + 60_000,
           chfAmountMinor: 120_000,
@@ -265,7 +273,7 @@ describe('Mortgage interest over a Period', () => {
         },
       }),
       expect.objectContaining({
-        accountId: saron,
+        id: saron.id,
         mortgageInterest: {
           amountMinor: 70_000,
           chfAmountMinor: 70_000,
@@ -306,7 +314,7 @@ describe('Mortgage interest over a Period', () => {
     const tranche = await listMortgageDrill(t.ctx, mortgage.id, {
       ...reading,
       figure: 'mortgageInterest',
-      trancheId: saron,
+      trancheId: saron.id,
     });
     const total = await listMortgageDrill(t.ctx, mortgage.id, {
       ...reading,

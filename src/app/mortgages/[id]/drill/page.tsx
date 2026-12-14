@@ -66,7 +66,7 @@ export default async function MortgageDrillPage({ params, searchParams }: Mortga
   const today = swissToday();
   const [drill, fmt] = await Promise.all([loadDrill(id, ref, today), getFormatter()]);
   const { period, tranche, pledged, chfAmountMinor, transactions } = drill;
-  const subject = (tranche ?? pledged)?.accountName ?? period.name;
+  const subject = tranche?.name ?? pledged?.accountName ?? period.name;
 
   return (
     <section className="flex flex-col gap-6">

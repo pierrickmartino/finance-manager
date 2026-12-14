@@ -27,6 +27,7 @@ import {
   readMortgageOverPeriod,
   type MortgagePeriod,
   type MortgageSummary,
+  type NotInTranche,
   type PledgedSummary,
   type TrancheCandidate,
   type PledgeCandidate,
@@ -90,7 +91,7 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
   const [summary, period] = await loadMortgage(id, today, preset);
   const ctx = await getServiceContext();
   const [candidates, pledgeCandidates, fmt] = await Promise.all([
-    listTrancheCandidates(ctx),
+    listTrancheCandidates(ctx, summary.id),
     listPledgeCandidates(ctx),
     getFormatter(),
   ]);
@@ -173,7 +174,7 @@ function HeadlineFigures({ summary, fmt }: SummaryProps) {
         href="#tranches"
         note={
           summary.outstandingBalanceMinor === null
-            ? `No FX rate yet to convert every Tranche to ${BASE_CURRENCY}.`
+            ? `No FX rate yet to convert every loan Account to ${BASE_CURRENCY}.`
             : null
         }
         fmt={fmt}
@@ -202,10 +203,10 @@ function TranchesSection({ summary, fmt }: SummaryProps) {
         Tranches
       </h2>
       {summary.tranches.length === 0 ? (
-        <p className="text-sm text-muted">No Tranche yet. Add a loan Account below.</p>
+        <p className="text-sm text-muted">No Tranche yet. Add one below.</p>
       ) : (
         <>
-          <TrancheTable tranches={summary.tranches} date={summary.date} fmt={fmt} />
+          <TrancheTable summary={summary} fmt={fmt} />
           <EditTermsList mortgageId={summary.id} tranches={summary.tranches} />
         </>
       )}
@@ -223,11 +224,11 @@ function EditTermsList({ mortgageId, tranches }: EditTermsListProps) {
   return (
     <div className="flex flex-col gap-2">
       {tranches.map((tranche) => (
-        <details key={tranche.accountId} className="group">
+        <details key={tranche.id} className="group">
           <summary
             className={`${SMALL_BUTTON_CLASS} inline-block cursor-pointer list-none group-open:bg-sunken`}
           >
-            Edit {tranche.accountName} terms
+            Edit {tranche.name} terms
           </summary>
           <div className="mt-3 max-w-2xl">
             <EditTrancheTermsForm mortgageId={mortgageId} tranche={tranche} />
@@ -272,7 +273,11 @@ function ManageSections({ summary, candidates }: ManageSectionsProps) {
         <h2 id="add-tranche" className={SECTION_TITLE_CLASS}>
           Add a Tranche
         </h2>
-        <AddTrancheForm mortgageId={summary.id} candidates={candidates} />
+        <AddTrancheForm
+          mortgageId={summary.id}
+          candidates={candidates}
+          tranches={summary.tranches}
+        />
       </section>
       <section aria-labelledby="rename" className="flex flex-col gap-2">
         <h2 id="rename" className={SECTION_TITLE_CLASS}>
@@ -284,13 +289,11 @@ function ManageSections({ summary, candidates }: ManageSectionsProps) {
   );
 }
 
-interface TrancheTableProps {
-  tranches: readonly TrancheSummary[];
-  date: string;
-  fmt: Formatter;
-}
-
-function TrancheTable({ tranches, date, fmt }: TrancheTableProps) {
+/**
+ * The Tranches on the summary's date, and under them what of their loan Accounts' balances no
+ * Tranche accounts for (ADR-0043), so the rows add up to the Outstanding balance.
+ */
+function TrancheTable({ summary, fmt }: SummaryProps) {
   return (
     <div className={`${CARD_CLASS} overflow-x-auto`}>
       <table aria-label="Tranches" className="w-full text-sm">
@@ -305,8 +308,11 @@ function TrancheTable({ tranches, date, fmt }: TrancheTableProps) {
           </tr>
         </thead>
         <tbody className="divide-y divide-rule">
-          {tranches.map((tranche) => (
-            <TrancheRow key={tranche.accountId} tranche={tranche} date={date} fmt={fmt} />
+          {summary.tranches.map((tranche) => (
+            <TrancheRow key={tranche.id} tranche={tranche} date={summary.date} fmt={fmt} />
+          ))}
+          {summary.notInTranche.map((rest) => (
+            <NotInTrancheRow key={rest.accountId} rest={rest} fmt={fmt} />
           ))}
         </tbody>
       </table>
@@ -330,7 +336,7 @@ function TrancheRow({ tranche, date, fmt }: TrancheRowProps) {
             href={accountHref(tranche.accountId)}
             className="font-medium underline hover:no-underline"
           >
-            {tranche.accountName}
+            {tranche.name}
           </Link>
           {tranche.isClosed && <span className={BADGE_CLASS.neutral}>Closed</span>}
         </span>
@@ -353,6 +359,28 @@ function TrancheRow({ tranche, date, fmt }: TrancheRowProps) {
         )}
       </td>
       <td className="px-3 py-2">{timeLeftLabel(tranche, date)}</td>
+    </tr>
+  );
+}
+
+/** What a loan Account owes, or is owed, beyond its Tranches: linking to the Account. */
+function NotInTrancheRow({ rest, fmt }: { rest: NotInTranche; fmt: Formatter }) {
+  return (
+    <tr>
+      <td className="px-3 py-2">
+        <span className="font-medium">Not in any Tranche</span>
+        <span className="block text-xs text-muted">
+          {rest.accountName} · {rest.bankName}
+        </span>
+      </td>
+      <td className={NUMBER_CELL}>
+        <FigureLink href={accountHref(rest.accountId)}>
+          {fmt.amount(rest.balanceMinor, { currency: rest.currency })}
+        </FigureLink>
+      </td>
+      <td className="px-3 py-2 text-muted" colSpan={4}>
+        Name the Tranche each repayment is for, or check the amounts borrowed.
+      </td>
     </tr>
   );
 }

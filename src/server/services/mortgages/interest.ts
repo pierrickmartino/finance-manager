@@ -3,8 +3,7 @@ import type { Queryable } from '@/server/db/client';
 /** One Transaction's Mortgage interest for one Tranche: a cost, positive (a refund negative). */
 export interface InterestRow {
   id: string;
-  /** The Tranche's loan Account. */
-  accountId: string;
+  trancheId: string;
   bookingDate: string;
   amountMinor: number;
 }
@@ -29,11 +28,11 @@ export async function loadMortgageInterest(
          FROM split_line sl
         WHERE sl.tranche_id IS NOT NULL
      )
-     SELECT t.id, n.tranche_id AS "accountId",
+     SELECT t.id, n.tranche_id AS "trancheId",
             to_char(t.booking_date, 'YYYY-MM-DD') AS "bookingDate",
             -sum(n.amount_minor)::bigint AS "amountMinor"
        FROM named n
-       JOIN tranche tr ON tr.account_id = n.tranche_id
+       JOIN tranche tr ON tr.id = n.tranche_id
        JOIN category c ON c.id = n.category_id
        JOIN category_group g ON g.id = c.group_id AND g.type = 'expense'
        JOIN "transaction" t ON t.id = n.transaction_id

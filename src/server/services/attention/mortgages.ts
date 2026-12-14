@@ -11,7 +11,7 @@ const MATURING_MONTHS = 6;
 /** A Tranche with a balance left whose Maturity date is near (`maturing`) or passed (`matured`). */
 interface TrancheMaturityItem<K extends 'maturing' | 'matured'> {
   kind: K;
-  /** The Tranche's loan Account. */
+  /** The Tranche. */
   subject: string;
   trancheName: string;
   mortgageName: string;
@@ -63,8 +63,8 @@ function itemOf<K extends 'maturing' | 'matured'>(
 ): TrancheMaturityItem<K> {
   return {
     kind,
-    subject: tranche.accountId,
-    trancheName: tranche.accountName,
+    subject: tranche.trancheId,
+    trancheName: tranche.trancheName,
     mortgageName: tranche.mortgageName,
     maturityDate: tranche.maturityDate,
     href: mortgagePath(tranche.mortgageId),

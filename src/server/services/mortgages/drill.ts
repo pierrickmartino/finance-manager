@@ -19,7 +19,7 @@ import {
  */
 export interface MortgageDrillInput extends MortgagePeriodInput {
   figure: MortgageFigure;
-  /** The Tranche's loan Account; the whole Mortgage when absent. */
+  /** The Tranche; the whole Mortgage when absent. */
   trancheId?: string;
   /** The Pledged 3a Account, for its Indirect amortisation; the whole Mortgage when absent. */
   pledgedId?: string;
@@ -52,13 +52,14 @@ function figureOn(
   return (holder as Partial<Record<MortgageFigure, MortgageFigureTotal>>)[figure];
 }
 
-function findOrThrow<T extends { accountId: string }>(
+function findOrThrow<T>(
   candidates: readonly T[],
-  accountId: string | undefined,
+  id: string | undefined,
+  idOf: (candidate: T) => string,
   message: string,
 ): T | null {
-  if (accountId === undefined) return null;
-  const found = candidates.find((candidate) => candidate.accountId === accountId);
+  if (id === undefined) return null;
+  const found = candidates.find((candidate) => idOf(candidate) === id);
   if (!found) throw new NotFoundError(message);
   return found;
 }
@@ -75,8 +76,13 @@ export async function listMortgageDrill(
     pledgedId: input.pledgedId,
   });
   const period = await readMortgageOverPeriod(ctx, id, input);
-  const tranche = findOrThrow(period.tranches, trancheId, 'Tranche not found');
-  const pledged = findOrThrow(period.pledged, pledgedId, 'Pledged 3a not found');
+  const tranche = findOrThrow(period.tranches, trancheId, (row) => row.id, 'Tranche not found');
+  const pledged = findOrThrow(
+    period.pledged,
+    pledgedId,
+    (row) => row.accountId,
+    'Pledged 3a not found',
+  );
   const values = figureOn(tranche ?? pledged ?? period, figure);
   if (!values) throw new NotFoundError('Figure not found');
   const { chfAmountMinor, transactionIds } = values;

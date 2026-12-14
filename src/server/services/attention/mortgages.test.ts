@@ -10,31 +10,32 @@ const t = setupTestDatabase();
 
 const TODAY = '2025-12-14';
 
-/** A Mortgage named `mortgageName` with one Tranche, a loan Account named `trancheName`. */
+/** A Mortgage named `mortgageName` with one Tranche, in a loan Account named `trancheName`. */
 async function seedTranche(
   mortgageName: string,
   trancheName: string,
   terms: Partial<TrancheInput> = {},
-): Promise<{ mortgageId: string; accountId: string }> {
+): Promise<{ mortgageId: string; accountId: string; trancheId: string }> {
   const bank = await createBank(t.ctx, { name: `${trancheName} bank` });
   const account = await createAccount(t.ctx, {
     bankId: bank.id,
     name: trancheName,
     kind: 'loan',
     currency: 'CHF',
-    openingBalanceMinor: 0,
+    openingBalanceMinor: -40_000_000,
+    openingDate: '2020-01-01',
   });
   const mortgage = await createMortgage(t.ctx, { name: mortgageName });
-  await addTranche(t.ctx, mortgage.id, {
+  const tranche = await addTranche(t.ctx, mortgage.id, {
     accountId: account.id,
     rateType: 'fixed',
     rateBasisPoints: 150,
     startDate: '2020-01-01',
     maturityDate: '2030-01-01',
-    openingBalanceMinor: -40_000_000,
+    amountBorrowedMinor: 40_000_000,
     ...terms,
   });
-  return { mortgageId: mortgage.id, accountId: account.id };
+  return { mortgageId: mortgage.id, accountId: account.id, trancheId: tranche.id };
 }
 
 /** Repays the Tranche in full on `date`, leaving its balance at zero. */
@@ -59,20 +60,20 @@ async function trancheItems(today: string): Promise<TrancheItem[]> {
 
 describe('Maturing Tranche item', () => {
   it('lists a Tranche from six months before its Maturity date, linking to its Mortgage page', async () => {
-    const { mortgageId, accountId } = await seedTranche('Lake house', 'Fixed 5y', {
+    const { mortgageId, trancheId } = await seedTranche('Lake house', 'Fixed 5y', {
       maturityDate: '2026-06-14',
     });
 
     expect(await trancheItems(TODAY)).toEqual([
       {
         kind: 'maturing',
-        subject: accountId,
+        subject: trancheId,
         trancheName: 'Fixed 5y',
         mortgageName: 'Lake house',
         maturityDate: '2026-06-14',
         href: `/mortgages/${mortgageId}`,
         tone: 'warning',
-        key: JSON.stringify(['maturing', accountId]),
+        key: JSON.stringify(['maturing', trancheId]),
         unread: true,
       },
     ]);
@@ -119,20 +120,20 @@ describe('Maturing Tranche item', () => {
 
 describe('Matured Tranche item', () => {
   it('lists a Tranche the day after its Maturity date with a balance left', async () => {
-    const { mortgageId, accountId } = await seedTranche('Lake house', 'Fixed 5y', {
+    const { mortgageId, trancheId } = await seedTranche('Lake house', 'Fixed 5y', {
       maturityDate: '2025-12-13',
     });
 
     expect(await trancheItems(TODAY)).toEqual([
       {
         kind: 'matured',
-        subject: accountId,
+        subject: trancheId,
         trancheName: 'Fixed 5y',
         mortgageName: 'Lake house',
         maturityDate: '2025-12-13',
         href: `/mortgages/${mortgageId}`,
         tone: 'warning',
-        key: JSON.stringify(['matured', accountId]),
+        key: JSON.stringify(['matured', trancheId]),
         unread: true,
       },
     ]);

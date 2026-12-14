@@ -182,7 +182,7 @@ function TranchePeriodTable({ tranches, href, fmt }: TranchePeriodTableProps) {
         </thead>
         <tbody className="divide-y divide-rule">
           {tranches.map((tranche) => (
-            <TranchePeriodRow key={tranche.accountId} tranche={tranche} href={href} fmt={fmt} />
+            <TranchePeriodRow key={tranche.id} tranche={tranche} href={href} fmt={fmt} />
           ))}
         </tbody>
       </table>
@@ -197,10 +197,10 @@ interface TranchePeriodRowProps {
 }
 
 function TranchePeriodRow({ tranche, href, fmt }: TranchePeriodRowProps) {
-  const drill = (figure: MortgageFigure) => href({ figure, trancheId: tranche.accountId });
+  const drill = (figure: MortgageFigure) => href({ figure, trancheId: tranche.id });
   return (
     <tr>
-      <td className="px-3 py-2 font-medium">{tranche.accountName}</td>
+      <td className="px-3 py-2 font-medium">{tranche.name}</td>
       <td className={NUMBER_CELL}>
         <FigureLink href={drill('mortgageInterest')}>
           {fmt.amount(tranche.mortgageInterest.amountMinor, { currency: tranche.currency })}

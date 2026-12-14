@@ -15,6 +15,7 @@ export {
 export {
   getMortgageSummary,
   type MortgageSummary,
+  type NotInTranche,
   type PledgedSummary,
   type TrancheSummary,
 } from './summary';
