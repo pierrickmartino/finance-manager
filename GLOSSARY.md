@@ -51,13 +51,41 @@ _Avoid_: Loan part, slice, sub-loan
 The date a Tranche's term ends and it must be repaid or refinanced. A SARON Tranche may have none.
 _Avoid_: Renewal date, expiry, end date
 
+**Refinancing**:
+Replacing a Tranche at its Maturity date by a new Tranche of the same Mortgage, which repays the old one in full; the old one closes at zero.
+_Avoid_: Renewal, rollover, extension
+
 **Mortgage interest**:
-The part of a Mortgage payment that is the cost of borrowing: an expense, never a reduction of the debt.
+The part of a Mortgage payment that is the cost of borrowing, for one named Tranche: an expense, never a reduction of the debt.
 _Avoid_: Loan cost, financing cost
 
 **Principal repayment**:
 The part of a Mortgage payment that reduces a Tranche's balance: a Transfer to that Tranche, neither income nor expense.
-_Avoid_: Amortisation payment, capital repayment
+_Avoid_: Amortisation payment, capital repayment, direct amortisation
+
+**Pledged 3a**:
+A 3a Account pledged as a whole to one Mortgage, its balance set aside to pay the debt down later.
+_Avoid_: Collateral, linked 3a
+
+**Indirect amortisation**:
+Money moved into a Pledged 3a: it reduces the Mortgage's Net debt without moving any Tranche's balance. Growth inside the 3a is not counted as indirect amortisation.
+_Avoid_: 3a payment, pillar contribution
+
+**Outstanding balance**:
+What a Mortgage's Tranches owe on a date, the sum of their balances.
+_Avoid_: Principal, loan amount, mortgage balance
+
+**Net debt**:
+A Mortgage's Outstanding balance less the balances of its Pledged 3a Accounts.
+_Avoid_: Effective debt, real debt
+
+**Debt reduction**:
+Over a Period, the Principal repayments and the Indirect amortisation of a Mortgage, shown apart.
+_Avoid_: Amortisation, paydown
+
+**Mortgage page**:
+The page of one Mortgage: each Tranche with its balance, rate type, rate, Maturity date and time left, the Outstanding balance and Net debt, and over a Period its Mortgage interest against its Debt reduction.
+_Avoid_: Loan page, debt dashboard
 
 ### Transactions
 
@@ -126,7 +154,7 @@ The state of an imported Account whose data ends too long ago, counted from the 
 _Avoid_: Outdated, old
 
 **Attention item**:
-A condition in the current data that asks the user to act, one per kind and subject: the FX rates are Stale; an Account fails the Completeness check (Stale, never imported, with Gaps, or not adding up to its Statement balance); Transactions are Unclassified; a Recurring payment is Missed or has a Price increase. It exists only while its condition holds and goes away by itself once fixed. It is never stored, and it links to where it is fixed.
+A condition in the current data that asks the user to act, one per kind and subject: the FX rates are Stale; an Account fails the Completeness check (Stale, never imported, with Gaps, or not adding up to its Statement balance); Transactions are Unclassified; a Recurring payment is Missed or has a Price increase; a Tranche reaches its Maturity date within six months. It exists only while its condition holds and goes away by itself once fixed. It is never stored, and it links to where it is fixed.
 _Avoid_: Notification, alert, event, warning
 
 ### Classification
