@@ -7,10 +7,10 @@ import {
   SECTION_TITLE_CLASS,
 } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
+import { wholeChf } from '@/lib/real-estate/format';
 import { realEstatePath } from '@/lib/real-estate/links';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import { swissToday } from '@/server/services/fx/dates';
 import { listMortgages } from '@/server/services/mortgages';
 import { listRealEstate, type RealEstateValue } from '@/server/services/real-estate';
@@ -101,7 +101,7 @@ function RealEstateSection({ realEstate, fmt }: RealEstateSectionProps) {
                   {item.isSold && <span className={BADGE_CLASS.neutral}>Sold</span>}
                 </span>
                 <span className={`tabular-nums ${item.isSold ? 'text-muted' : ''}`}>
-                  {fmt.amount(item.valueMinor, { currency: BASE_CURRENCY, isWhole: true })}
+                  {wholeChf(item.valueMinor, fmt)}
                 </span>
               </Link>
             </li>

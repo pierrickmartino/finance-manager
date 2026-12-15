@@ -7,6 +7,7 @@ import {
   SECONDARY_BUTTON_CLASS,
   SECTION_TITLE_CLASS,
 } from '@/components/surface';
+import { SignedChange } from '@/components/signed-change';
 import { accountHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
 import { ACCOUNT_KIND_LABELS, IMPORT_FORMAT_LABELS } from '@/server/services/accounts';
@@ -156,7 +157,7 @@ export function AccountDetail({ balance, earlier, mismatches, today, fmt }: Acco
                 </td>
                 <td className="py-1.5 text-right tabular-nums">
                   {wasOpen && isOpen ? (
-                    <Change
+                    <SignedChange
                       minor={balance.balanceMinor - then.balanceMinor}
                       currency={account.currency}
                       fmt={fmt}
@@ -189,16 +190,4 @@ function ChfValue({ balance, fmt }: { balance: AccountBalance; fmt: Formatter })
       {fmt.date(rate.rateDate)})
     </p>
   );
-}
-
-/**
- * A change in the Account's Currency, signed as every amount on the page is written: the code, then
- * the number with its sign ("CHF +250.00", "CHF -250.00"). A change is coloured by its direction; a
- * balance never is, a loan's included (docs/design-system.md, "Signed amounts").
- */
-function Change({ minor, currency, fmt }: { minor: number; currency: string; fmt: Formatter }) {
-  if (minor === 0) return <span className="text-muted">±0</span>;
-  const tone = minor > 0 ? 'text-positive' : 'text-negative';
-  const number = fmt.amount(minor, { currency, hasCurrencyCode: false });
-  return <span className={tone}>{`${currency} ${minor > 0 ? '+' : ''}${number}`}</span>;
 }

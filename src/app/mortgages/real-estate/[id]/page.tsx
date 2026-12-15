@@ -14,7 +14,9 @@ import {
   SMALL_BUTTON_CLASS,
 } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
-import { REAL_ESTATE_SECTION_HREF } from '@/lib/real-estate/links';
+import { SignedChange } from '@/components/signed-change';
+import { wholeChf } from '@/lib/real-estate/format';
+import { REAL_ESTATE_SECTION_HREF, realEstatePath } from '@/lib/real-estate/links';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { NotFoundError } from '@/server/services/errors';
@@ -33,7 +35,7 @@ import {
   RecordValuationForm,
   RenameRealEstateForm,
 } from '../real-estate-forms';
-import { realEstateDateOf, realEstateHref, realEstatePath, type RealEstateParams } from '../view';
+import { realEstateDateOf, realEstateHref, type RealEstateParams } from '../view';
 import { EquityFigures, SecuredMortgagesSection } from './secured-mortgages';
 
 export const metadata: Metadata = { title: 'Real Estate · Finance Manager' };
@@ -51,10 +53,6 @@ async function loadRealEstate(id: string, date: string): Promise<RealEstateSumma
     throw error;
   }
 }
-
-/** Whole CHF, as every Real Estate amount is shown. */
-const wholeChf = (minor: number, fmt: Formatter): string =>
-  fmt.amount(minor, { currency: BASE_CURRENCY, isWhole: true });
 
 /**
  * A Real Estate page (ADR-0045): its value, Equity and Loan-to-value on the page's date (`?date=`,
@@ -205,7 +203,12 @@ function ValuationRow({ valuation, fmt }: { valuation: ValuationChange; fmt: For
       <td className="px-3 py-2 tabular-nums">{fmt.date(valuation.date)}</td>
       <td className={NUMBER_CELL}>{wholeChf(valuation.amountMinor, fmt)}</td>
       <td className={NUMBER_CELL}>
-        <Change minor={valuation.changeMinor} fmt={fmt} />
+        {/* A change since the Valuation before; a dash on the first. */}
+        {valuation.changeMinor === null ? (
+          <span className="text-muted">—</span>
+        ) : (
+          <SignedChange minor={valuation.changeMinor} currency={BASE_CURRENCY} fmt={fmt} isWhole />
+        )}
       </td>
       <td className="px-3 py-2">
         <div className="flex flex-wrap items-start justify-end gap-3">
@@ -224,16 +227,4 @@ function ValuationRow({ valuation, fmt }: { valuation: ValuationChange; fmt: For
       </td>
     </tr>
   );
-}
-
-/**
- * A change since the Valuation before, signed as amounts are written ("CHF +250", "CHF -250") and
- * coloured by its direction (docs/design-system.md, "Signed amounts"); a dash on the first.
- */
-function Change({ minor, fmt }: { minor: number | null; fmt: Formatter }) {
-  if (minor === null) return <span className="text-muted">—</span>;
-  if (minor === 0) return <span className="text-muted">±0</span>;
-  const tone = minor > 0 ? 'text-positive' : 'text-negative';
-  const number = fmt.amount(minor, { isWhole: true });
-  return <span className={tone}>{`${BASE_CURRENCY} ${minor > 0 ? '+' : ''}${number}`}</span>;
 }

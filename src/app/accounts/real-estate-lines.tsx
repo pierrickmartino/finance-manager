@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { BADGE_CLASS, GROUP_LABEL_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
+import { wholeChf } from '@/lib/real-estate/format';
 import { realEstatePath } from '@/lib/real-estate/links';
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import type { RealEstateValue } from '@/server/services/real-estate';
 import { rowClass, totalChfMinor } from './view';
 
@@ -23,7 +23,6 @@ export function RealEstateLines({
 }) {
   if (realEstate.length === 0) return null;
   const { amountMinor } = totalChfMinor([], realEstate);
-  const whole = (minor: number) => fmt.amount(minor, { currency: BASE_CURRENCY, isWhole: true });
   return (
     <section aria-labelledby={HEADING_ID} className="flex flex-col">
       <div
@@ -32,7 +31,9 @@ export function RealEstateLines({
         <h2 id={HEADING_ID} className="truncate">
           Real Estate
         </h2>
-        <span className="shrink-0 whitespace-nowrap tabular-nums">{whole(amountMinor)}</span>
+        <span className="shrink-0 whitespace-nowrap tabular-nums">
+          {wholeChf(amountMinor, fmt)}
+        </span>
       </div>
       <ul className="flex flex-col">
         {realEstate.map((item) => (
@@ -45,7 +46,7 @@ export function RealEstateLines({
                 {item.isSold && <span className={`shrink-0 ${BADGE_CLASS.neutral}`}>Sold</span>}
               </span>
               <span className="shrink-0 whitespace-nowrap tabular-nums">
-                {whole(item.valueMinor)}
+                {wholeChf(item.valueMinor, fmt)}
               </span>
             </Link>
           </li>

@@ -8,6 +8,7 @@ import {
 } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { mortgagePath } from '@/lib/mortgages/links';
+import { wholeChf } from '@/lib/real-estate/format';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import type { RealEstateSummary } from '@/server/services/real-estate';
 import { HEAD_CELL, NUMBER_CELL, NUMBER_HEAD_CELL } from '../../[id]/table-cells';
@@ -15,7 +16,7 @@ import { HEAD_CELL, NUMBER_CELL, NUMBER_HEAD_CELL } from '../../[id]/table-cells
 /** Whole CHF, as every Real Estate amount is shown; a dash when unknown. */
 function WholeChf({ minor, fmt }: { minor: number | null; fmt: Formatter }) {
   if (minor === null) return <span className="text-muted">—</span>;
-  return <>{fmt.amount(minor, { currency: BASE_CURRENCY, isWhole: true })}</>;
+  return <>{wholeChf(minor, fmt)}</>;
 }
 
 interface FigureProps {

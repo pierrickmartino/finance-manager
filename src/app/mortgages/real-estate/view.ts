@@ -1,8 +1,6 @@
 import { z } from 'zod';
 import { realEstatePath } from '@/lib/real-estate/links';
 
-export { realEstatePath };
-
 /** A Real Estate page's search parameters, as Next gives them. */
 export type RealEstateParams = Readonly<Record<string, string | string[] | undefined>>;
 
