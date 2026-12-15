@@ -154,7 +154,7 @@ export const CHOICE_PILL_CLASS = {
 /**
  * A segmented control: a few exclusive choices side by side in one thin `rule` frame (the Period
  * control's presets). `SEGMENT_CLASS` is one segment, by state: `on` (the chosen one,
- * `aria-current`) a solid ink segment under dark `on-ink` text, as a selected list item; `off` quiet until
+ * `aria-current`) a solid ink segment under dark `on-ink` text; `off` quiet until
  * hovered. A segment that lays a native dropdown invisibly over itself shows its focus ring.
  */
 export const SEGMENTED_CONTROL_CLASS =
@@ -193,13 +193,17 @@ export const TITLE_ROW_CLASS = 'flex flex-wrap items-center justify-between gap-
 export const PRIMARY_BUTTON_CLASS =
   'rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-paper hover:bg-ink-hover disabled:opacity-50';
 /**
- * A master list's row (Categories, Rules, Tags, Payees, Accounts, Banks): the selected one a solid
- * `ink` fill under `on-ink` text, the others `sunken` on hover. Quiet text in a row takes
- * `LIST_ITEM_QUIET_CLASS`, which drops to 70% of the row's text on the fill, where `muted` fails.
+ * A master list's row (Categories, Rules, Tags, Payees, Accounts, Banks): the selected one in the
+ * accent, as the sidebar's current link is (an `accent-tint` fill under `ink` text, ADR-0044), the
+ * others `sunken` on hover. Quiet text in a row takes `LIST_ITEM_QUIET_CLASS`: `muted` in both
+ * states, which reads on `accent-tint` too.
  */
-export const LIST_ITEM_CLASS = { selected: 'bg-ink text-on-ink', idle: 'hover:bg-sunken' } as const;
+export const LIST_ITEM_CLASS = {
+  selected: 'bg-accent-tint text-ink',
+  idle: 'hover:bg-sunken',
+} as const;
 /** Quiet text in a list row, by the row's state (`LIST_ITEM_CLASS`). */
-export const LIST_ITEM_QUIET_CLASS = { selected: 'opacity-70', idle: 'text-muted' } as const;
+export const LIST_ITEM_QUIET_CLASS = { selected: 'text-muted', idle: 'text-muted' } as const;
 /** Any other action; also links styled as buttons. */
 export const SECONDARY_BUTTON_CLASS =
   'rounded-md border border-rule-strong bg-surface px-3 py-1.5 text-sm font-medium text-ink hover:bg-sunken disabled:opacity-40';

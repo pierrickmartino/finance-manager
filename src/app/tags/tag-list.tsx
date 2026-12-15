@@ -2,7 +2,12 @@ import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
 import { Menu } from '@/components/menu';
 import { INPUT_CLASS } from '@/components/named-list';
-import { CARD_CLASS, GHOST_BUTTON_CLASS, PRIMARY_BUTTON_CLASS } from '@/components/surface';
+import {
+  CARD_CLASS,
+  GHOST_BUTTON_CLASS,
+  LIST_ITEM_CLASS,
+  PRIMARY_BUTTON_CLASS,
+} from '@/components/surface';
 import type { Tag } from '@/server/services/tags';
 import { createTagAction } from './actions';
 import { tagHref } from './view';
@@ -76,18 +81,16 @@ function TagLink({ tag, isActive, query }: { tag: Tag; isActive: boolean; query:
       scroll={false}
       aria-current={isActive ? 'page' : undefined}
       className={`flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm ${
-        isActive ? 'bg-ink text-on-ink' : 'hover:bg-sunken'
+        isActive ? LIST_ITEM_CLASS.selected : LIST_ITEM_CLASS.idle
       }`}
     >
       <span className="truncate">
-        <span aria-hidden="true" className={isActive ? 'opacity-60' : 'text-faint'}>
+        <span aria-hidden="true" className="text-faint">
           #{' '}
         </span>
         {tag.name}
       </span>
-      <span className={`text-xs tabular-nums ${isActive ? 'opacity-70' : 'text-muted'}`}>
-        {tag.transactionCount}
-      </span>
+      <span className="text-xs text-muted tabular-nums">{tag.transactionCount}</span>
     </Link>
   );
 }

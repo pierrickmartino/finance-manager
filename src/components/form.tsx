@@ -1,9 +1,13 @@
 import { useId, type ComponentProps, type ReactNode } from 'react';
 import { PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from './surface';
 
-/** A text input's look: solid `surface` in a control border, `negative` while it is invalid. */
+/**
+ * A text input's look: solid `surface` in a control border, `negative` while it is invalid. Every
+ * control takes one height (`min-h-8.5`, a text input's own), so a select or a date input beside a
+ * text input lines up with it.
+ */
 export const INPUT_CLASS =
-  'rounded-md border border-rule-strong bg-surface px-3 py-1.5 text-sm placeholder:text-muted aria-invalid:border-negative';
+  'min-h-8.5 rounded-md border border-rule-strong bg-surface px-3 py-1.5 text-sm placeholder:text-muted aria-invalid:border-negative';
 
 /** A `<label>` that wraps its control: the label's words, then the field below them. */
 export const FIELD_LABEL_CLASS = 'flex flex-col gap-1 text-sm font-medium';

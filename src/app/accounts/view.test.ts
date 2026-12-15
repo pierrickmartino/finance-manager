@@ -7,8 +7,10 @@ import {
   filtersHref,
   groupByBank,
   invalidDateMessage,
+  isFoldedArchived,
   isFutureDate,
   isOpenOn,
+  rowsWithoutRate,
   selectAccount,
   totalChfMinor,
   totalLabel,
@@ -264,5 +266,52 @@ describe('filtersHref', () => {
 
   test('drops a kind it does not know', () => {
     expect(filtersHref({ account: undefined, date: '', kind: 'shares' }, today)).toBe('/accounts');
+  });
+});
+
+describe('selectAccount remembers the last selection', () => {
+  const rows = [row('a1'), row('a2')];
+
+  test('falls back to the remembered Account when the URL names none', () => {
+    expect(selectAccount(rows, undefined, 'a2')).toEqual({ type: 'account', row: rows[1] });
+  });
+
+  test('prefers the URL over the remembered Account', () => {
+    expect(selectAccount(rows, 'a1', 'a2')).toEqual({ type: 'account', row: rows[0] });
+  });
+
+  test('ignores a remembered Account that is no longer listed', () => {
+    expect(selectAccount(rows, undefined, 'gone')).toEqual({ type: 'account', row: rows[0] });
+  });
+});
+
+describe('rowsWithoutRate', () => {
+  test('names the open Accounts holding money without an FX rate', () => {
+    const missing = row('eur', {}, null, { balanceMinor: 500 });
+    expect(rowsWithoutRate([row('chf'), missing])).toEqual([missing]);
+  });
+
+  test('leaves out a zero balance and an Account not open yet, as the total does', () => {
+    const empty = row('zero', {}, null, { balanceMinor: 0 });
+    const notOpen = row('later', { openingDate: '2026-12-01' }, null, { balanceMinor: 500 });
+    expect(rowsWithoutRate([empty, notOpen])).toEqual([]);
+  });
+
+  test('counts as many rows as totalChfMinor leaves out', () => {
+    const rows = [row('a'), row('b', {}, null, { balanceMinor: 7 }), row('c', {}, null)];
+    expect(rowsWithoutRate(rows)).toHaveLength(totalChfMinor(rows).missingRates);
+  });
+});
+
+describe('isFoldedArchived', () => {
+  test('folds an archived Account that holds nothing', () => {
+    expect(isFoldedArchived(row('a', { archivedAt: new Date() }, 0, { balanceMinor: 0 }))).toBe(
+      true,
+    );
+  });
+
+  test('keeps an archived Account that still holds money, and any active one', () => {
+    expect(isFoldedArchived(row('a', { archivedAt: new Date() }))).toBe(false);
+    expect(isFoldedArchived(row('b', {}, 0, { balanceMinor: 0 }))).toBe(false);
   });
 });
