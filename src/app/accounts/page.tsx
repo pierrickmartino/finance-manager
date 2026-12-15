@@ -11,16 +11,11 @@ import {
 import type { Formatter } from '@/lib/format';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
-import {
-  listAccountBalances,
-  listNetWorthLines,
-  type AccountBalance,
-  type NetWorthLines,
-} from '@/server/services/accounts/balances';
+import { listAccountBalances, type AccountBalance } from '@/server/services/accounts/balances';
 import { ACCOUNT_KIND_LABELS, type AccountKind } from '@/server/services/accounts/input';
 import { listSnapshotMismatches } from '@/server/services/balance-snapshots';
 import { listBanks, type Bank } from '@/server/services/banks';
-import type { RealEstateValue } from '@/server/services/real-estate';
+import { listRealEstate, type RealEstateValue } from '@/server/services/real-estate';
 import type { ServiceContext } from '@/server/services/context';
 import { ServiceError } from '@/server/services/errors';
 import { getRateStatus } from '@/server/services/fx';
@@ -61,6 +56,31 @@ interface AccountsPageProps {
 const param = (value: string | string[] | undefined) =>
   typeof value === 'string' ? value : undefined;
 
+/** What the page sums into Net worth on a date. */
+interface NetWorthLines {
+  /** Every Account, as `listAccountBalances` lists them: the page narrows its list itself. */
+  accounts: AccountBalance[];
+  /** Each Real Estate (by name) with its value on the date; none when narrowed to a kind. */
+  realEstate: RealEstateValue[];
+}
+
+/**
+ * The page's lines on `date`: every Account's balance and, listed under them, each Real Estate's
+ * value, both counted in Net worth (ADR-0045). Narrowed to one Account `kind`, the total is only
+ * that kind's, so Real Estate is left out.
+ */
+async function listNetWorthLines(
+  ctx: ServiceContext,
+  date: string,
+  kind: AccountKind | null,
+): Promise<NetWorthLines> {
+  const [accounts, realEstate] = await Promise.all([
+    listAccountBalances(ctx, { date }),
+    kind ? [] : listRealEstate(ctx, { date }),
+  ]);
+  return { accounts, realEstate };
+}
+
 /** Net worth's lines on the requested date; on an invalid date, today's, with the error to show. */
 async function loadBalances(
   ctx: ServiceContext,
@@ -68,10 +88,10 @@ async function loadBalances(
   kind: AccountKind | null,
 ): Promise<NetWorthLines & { error: string | null }> {
   try {
-    return { ...(await listNetWorthLines(ctx, { date: date || undefined, kind })), error: null };
+    return { ...(await listNetWorthLines(ctx, date || swissToday(), kind)), error: null };
   } catch (error: unknown) {
     if (!(error instanceof ServiceError)) throw error;
-    return { ...(await listNetWorthLines(ctx, { kind })), error: error.message };
+    return { ...(await listNetWorthLines(ctx, swissToday(), kind)), error: error.message };
   }
 }
 

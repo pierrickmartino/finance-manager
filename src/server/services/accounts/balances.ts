@@ -4,9 +4,7 @@ import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
 import { loadRateTable, type ChfValue } from '../fx';
 import { swissToday } from '../fx/dates';
-import { listRealEstate, type RealEstateValue } from '../real-estate';
 import { listAccounts, type Account } from '.';
-import type { AccountKind } from './input';
 
 /** An Account's balance on a date, in its own Currency and valued in CHF on that date. */
 export interface AccountBalance {
@@ -163,29 +161,4 @@ export async function listAccountBalances(
       chf: rates.toChf(balanceMinor, account.currency, date),
     };
   });
-}
-
-/** What the Accounts page sums into Net worth on a date. */
-export interface NetWorthLines {
-  /** Every Account, as `listAccountBalances` lists them: the page narrows its list itself. */
-  accounts: AccountBalance[];
-  /** Each Real Estate (by name) with its value on the date; none when narrowed to a kind. */
-  realEstate: RealEstateValue[];
-}
-
-/**
- * The Accounts page's lines on `date` (default: today in Switzerland): every Account's balance and,
- * listed under them, each Real Estate's value, both counted in Net worth (ADR-0045). Narrowed to
- * one Account `kind`, the total is only that kind's, so Real Estate is left out.
- */
-export async function listNetWorthLines(
-  ctx: ServiceContext,
-  options: { date?: string; kind?: AccountKind | null } = {},
-): Promise<NetWorthLines> {
-  const date = parseInput(balancesInput, { date: options.date }).date ?? swissToday();
-  const [accounts, realEstate] = await Promise.all([
-    listAccountBalances(ctx, { date }),
-    options.kind ? [] : listRealEstate(ctx, { date }),
-  ]);
-  return { accounts, realEstate };
 }

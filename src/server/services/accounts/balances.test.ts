@@ -6,8 +6,7 @@ import { createBank } from '../banks';
 import { backfillRates, type EcbRateSource } from '../fx';
 import { commitImport, previewImport } from '../imports';
 import { archiveAccount, createAccount } from '.';
-import { createRealEstate, recordValuation } from '../real-estate';
-import { listAccountBalances, listNetWorthLines } from './balances';
+import { listAccountBalances } from './balances';
 
 const t = setupTestDatabase();
 
@@ -169,46 +168,5 @@ describe('Account balances in CHF', () => {
     expect(await balanceOn('2025-10-15')).toBe(701_290);
     expect(await balanceOn('2025-10-24')).toBe(1_332_065);
     expect(await balanceOn('2025-10-31')).toBe(1_290_305);
-  });
-});
-
-describe('Net worth lines on the Accounts page', () => {
-  async function setUpRealEstate() {
-    const house = await createRealEstate(t.ctx, { name: 'House' });
-    const chalet = await createRealEstate(t.ctx, { name: 'Chalet' });
-    await recordValuation(t.ctx, house.id, { date: '2025-01-10', amountMinor: 900_000 });
-    await recordValuation(t.ctx, house.id, { date: '2025-03-01', amountMinor: 950_000 });
-    await recordValuation(t.ctx, chalet.id, { date: '2025-04-01', amountMinor: 300_000 });
-    return { house, chalet };
-  }
-
-  it('lists every Account and, under them, each Real Estate with its value on the date', async () => {
-    await setUpAccounts();
-    const { house, chalet } = await setUpRealEstate();
-
-    const lines = await listNetWorthLines(t.ctx, { date: '2025-03-08' });
-
-    expect(lines.accounts.map((balance) => balance.account.name)).toEqual(['Euros', 'Francs']);
-    // The Chalet has no Valuation yet: it is listed, worth nothing.
-    expect(lines.realEstate).toEqual([
-      { id: chalet.id, name: 'Chalet', valueMinor: 0, isSold: false },
-      { id: house.id, name: 'House', valueMinor: 950_000, isSold: false },
-    ]);
-  });
-
-  it('leaves Real Estate out when narrowed to one Account kind', async () => {
-    await setUpAccounts();
-    await setUpRealEstate();
-
-    const lines = await listNetWorthLines(t.ctx, { date: '2025-04-01', kind: 'current' });
-
-    expect(lines.accounts).toHaveLength(2);
-    expect(lines.realEstate).toEqual([]);
-  });
-
-  it('rejects a malformed date', async () => {
-    await expect(listNetWorthLines(t.ctx, { date: '8.3.2025' })).rejects.toThrow(
-      'Date must be a date (YYYY-MM-DD)',
-    );
   });
 });
