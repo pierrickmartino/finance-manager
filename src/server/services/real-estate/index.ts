@@ -3,6 +3,7 @@ export {
   deleteRealEstate,
   listRealEstate,
   realEstateTotalsOn,
+  realEstateValuedBetween,
   renameRealEstate,
   type OnDateInput,
   type RealEstate,

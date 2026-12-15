@@ -30,8 +30,8 @@ import { isIncomplete, type AnalyticsReading } from './reading';
  * Analytics' Profit and loss (GLOSSARY: Profit and loss; spec #247): a short statement of the
  * whole Period, totals only. Income, Expense (shown positive), Profit (Income − Expense), Capital
  * netted over all its groups, Unclassified (only when the Period has any) and Net cash flow
- * (Profit + Capital + Unclassified), then the bridge to Net worth: the FX effect, Other balance
- * changes and the change in Net worth (`./profit-and-loss-bridge.ts`). Its flows read the Net cash flow section's query by Category group
+ * (Profit + Capital + Unclassified), then the bridge to Net worth: the FX effect, the Valuation
+ * effect, Other balance changes and the change in Net worth (`./profit-and-loss-bridge.ts`). Its flows read the Net cash flow section's query by Category group
  * type (every non-Transfer flow, Capital included), so its Net cash flow is that section's total;
  * Transfers, whole or Split-line sides, are left out and Split lines count by their own Category.
  *
@@ -50,6 +50,7 @@ export type ProfitAndLossRowId =
   | 'unclassified'
   | 'netCashFlow'
   | 'fxEffect'
+  | 'valuationEffect'
   | 'otherBalanceChanges'
   | 'netWorthChange';
 
@@ -68,7 +69,8 @@ export interface ProfitAndLossRow {
   value: number;
   /**
    * What the amount opens: a flow its Drill-down over the Period, or for Unclassified the
-   * Transactions list filtered to Unclassified over the Period's dates; a balance the Accounts.
+   * Transactions list filtered to Unclassified over the Period's dates; a balance the Accounts,
+   * the Valuation effect its Real Estate (or the Real Estate section when several have a value).
    */
   href: string;
   /** A flow's Transactions, or a balance's Accounts, left out for want of an FX rate. */

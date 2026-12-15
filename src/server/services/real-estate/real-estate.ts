@@ -158,6 +158,33 @@ export async function realEstateTotalsOn(
   return dates.map((_, index) => byIndex.get(index) ?? 0);
 }
 
+/**
+ * The ids of every Real Estate with a value above zero at some time from `from` to `to`, both
+ * included: valued above zero on `from`, or by a Valuation dated after it up to `to`. Sorted.
+ */
+export async function realEstateValuedBetween(
+  db: Queryable,
+  from: string,
+  to: string,
+): Promise<string[]> {
+  const result = await db.query<{ id: string }>(
+    `SELECT r.id FROM real_estate r
+     WHERE (
+       SELECT amount_minor FROM valuation
+       WHERE real_estate_id = r.id AND date <= $1
+       ORDER BY date DESC
+       LIMIT 1
+     ) > 0
+     OR EXISTS (
+       SELECT 1 FROM valuation
+       WHERE real_estate_id = r.id AND date > $1 AND date <= $2 AND amount_minor > 0
+     )
+     ORDER BY r.id`,
+    [from, to],
+  );
+  return result.rows.map((row) => row.id);
+}
+
 /** Every Real Estate, by name, with its value on the date. */
 export async function listRealEstate(
   ctx: ServiceContext,

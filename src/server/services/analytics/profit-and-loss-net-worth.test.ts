@@ -7,6 +7,7 @@ import { presetPeriod } from '@/lib/analytics/period';
 import { createAccount } from '../accounts';
 import { recordBalanceSnapshot } from '../balance-snapshots';
 import { createBank } from '../banks';
+import { createRealEstate, recordValuation } from '../real-estate';
 import type { ProfitAndLossRow } from './profit-and-loss';
 
 /**
@@ -223,5 +224,130 @@ describe('Profit and loss change in Net worth', () => {
     expect(row.value).toBe(30_000);
     expect(row.unconverted).toBe(1);
     expect(row.kind).toBe('balance');
+  });
+});
+
+/**
+ * The household, plus a house valued at 1,000,000.00 on 1 June 2024, 1,020,000.00 on 31 January
+ * 2025 and 1,080,000.00 on 15 April 2025. Returns its id.
+ */
+async function householdWithHouse(): Promise<string> {
+  await household();
+  const house = await createRealEstate(t.ctx, { name: 'House' });
+  for (const [date, amountMinor] of [
+    ['2024-06-01', 100_000_000],
+    ['2025-01-31', 102_000_000],
+    ['2025-04-15', 108_000_000],
+  ] as const) {
+    await recordValuation(t.ctx, house.id, { date, amountMinor });
+  }
+  return house.id;
+}
+
+describe('Profit and loss Valuation effect', () => {
+  it('measures the change in Real Estate values after the FX effect, kept out of Other balance changes', async () => {
+    fixToday('2025-05-20');
+    await householdWithHouse();
+
+    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+
+    expect(rows.map((row) => row.id).slice(-4)).toEqual([
+      'fxEffect',
+      'valuationEffect',
+      'otherBalanceChanges',
+      'netWorthChange',
+    ]);
+    const row = rowOf(rows, 'valuationEffect')!;
+    expect(row.label).toBe('Valuation effect');
+    expect(row.kind).toBe('balance');
+    // 1,020,000.00 on 31 March to 1,080,000.00 today.
+    expect(row.value).toBe(6_000_000);
+    // The euro alone moves the FX effect, and only the loan's snapshot of 15 April is left over.
+    expect(rowOf(rows, 'fxEffect')?.value).toBe(1_000);
+    expect(rowOf(rows, 'otherBalanceChanges')?.value).toBe(10_000);
+    expect(rowOf(rows, 'netWorthChange')?.value).toBe(6_041_000);
+  });
+
+  it('adds up from Net cash flow to the change in Net worth, over each interval too', async () => {
+    fixToday('2025-05-20');
+    await householdWithHouse();
+
+    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+
+    const bridge = ['netCashFlow', 'fxEffect', 'valuationEffect', 'otherBalanceChanges'] as const;
+    const netWorth = rowOf(rows, 'netWorthChange')!;
+    expect(bridge.reduce((total, id) => total + rowOf(rows, id)!.value, 0)).toBe(netWorth.value);
+    expect(rowOf(rows, 'valuationEffect')?.sparkline.map((point) => point.value)).toEqual([
+      6_000_000, 0,
+    ]);
+    netWorth.sparkline.forEach((point, index) => {
+      const steps = bridge.map((id) => rowOf(rows, id)!.sparkline[index]!.value);
+      expect(steps.reduce((total, step) => total + step, 0)).toBe(point.value);
+    });
+  });
+
+  it('compares with the Comparison period, as neither good nor bad', async () => {
+    fixToday('2025-05-20');
+    await householdWithHouse();
+
+    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+
+    // 1 Jan – 19 Feb: 1,000,000.00 to 1,020,000.00.
+    const row = rowOf(rows, 'valuationEffect')!;
+    expect(row.earlier).toBe(2_000_000);
+    expect(row.change).toMatchObject({ amount: 4_000_000, direction: 'up', isGood: null });
+    expect(rowOf(rows, 'otherBalanceChanges')?.earlier).toBe(10_000);
+  });
+
+  it('opens its Real Estate, or the Real Estate section when there are several', async () => {
+    fixToday('2025-05-20');
+    const houseId = await householdWithHouse();
+
+    const one = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+    const flat = await createRealEstate(t.ctx, { name: 'Flat' });
+    await recordValuation(t.ctx, flat.id, { date: '2025-01-01', amountMinor: 50_000_000 });
+    const several = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+
+    const row = rowOf(one.rows, 'valuationEffect')!;
+    expect(row.href).toBe(`/mortgages/real-estate/${houseId}`);
+    expect(row.change?.href).toBe(`/mortgages/real-estate/${houseId}`);
+    expect(rowOf(several.rows, 'valuationEffect')?.href).toBe('/mortgages#real-estate');
+  });
+
+  it('is hidden when no Real Estate has a value in the Period or its Comparison period', async () => {
+    fixToday('2025-05-20');
+    await household();
+    await createRealEstate(t.ctx, { name: 'Plot' });
+    const later = await createRealEstate(t.ctx, { name: 'Chalet' });
+    // Valued only after today, at zero before: no value in either stretch.
+    await recordValuation(t.ctx, later.id, { date: '2025-06-01', amountMinor: 10_000_000 });
+
+    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+
+    expect(rowOf(rows, 'valuationEffect')).toBeUndefined();
+  });
+
+  it('is shown at zero when a Real Estate kept its value through both stretches', async () => {
+    fixToday('2025-05-20');
+    await household();
+    const house = await createRealEstate(t.ctx, { name: 'House' });
+    await recordValuation(t.ctx, house.id, { date: '2020-01-01', amountMinor: 100_000_000 });
+
+    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+
+    expect(rowOf(rows, 'valuationEffect')).toMatchObject({ value: 0, earlier: 0 });
+  });
+
+  it('is shown for a Real Estate valued only in the Comparison period', async () => {
+    fixToday('2025-05-20');
+    await household();
+    const house = await createRealEstate(t.ctx, { name: 'House' });
+    await recordValuation(t.ctx, house.id, { date: '2025-01-10', amountMinor: 100_000_000 });
+    await recordValuation(t.ctx, house.id, { date: '2025-02-10', amountMinor: 0 });
+
+    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+
+    // Bought and sold within 1 Jan – 19 Feb: no change over either stretch, yet it had a value.
+    expect(rowOf(rows, 'valuationEffect')).toMatchObject({ value: 0, earlier: 0 });
   });
 });

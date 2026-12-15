@@ -7,6 +7,7 @@ import { presetPeriod } from '@/lib/analytics/period';
 import { createAccount, type Account } from '../accounts';
 import { createBank } from '../banks';
 import { createCategory, createCategoryGroup } from '../categories';
+import { createRealEstate, recordValuation } from '../real-estate';
 import { buildCritiquePrompt } from './critique-prompt';
 import { changeInWords, chf } from './critique-prompt/format';
 
@@ -193,6 +194,30 @@ describe('Critique prompt', () => {
       ].join('\n'),
     );
     expect(profitAndLoss).not.toContain('Other balance changes');
+    expect(profitAndLoss).not.toContain('Valuation effect');
+  });
+
+  it('carries the Valuation effect when a Real Estate has a value, naming no Real Estate', async () => {
+    fixToday('2025-05-20');
+    await householdWithEuros();
+    const house = await createRealEstate(t.ctx, { name: 'Qwv House' });
+    await recordValuation(t.ctx, house.id, { date: '2023-01-01', amountMinor: 50_000_000 });
+    await recordValuation(t.ctx, house.id, { date: '2025-03-01', amountMinor: 52_000_000 });
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY);
+
+    // The house went from 500,000.00 to 520,000.00 within the Period, and kept its value over
+    // the Comparison period. It explains its part of Net worth's change, leaving nothing else.
+    const profitAndLoss = section(text, 'Profit and loss');
+    expect(profitAndLoss).toContain(
+      [
+        '| FX effect | CHF 20 | CHF 50 | -CHF 30 (-60.0%) |',
+        "| Valuation effect | CHF 20'000 | CHF 0 |",
+      ].join('\n'),
+    );
+    expect(profitAndLoss).toContain("| Change in Net worth | CHF 21'420 | CHF 850 |");
+    expect(profitAndLoss).not.toContain('Other balance changes');
+    expect(profitAndLoss).not.toMatch(/Qwv/);
   });
 
   it('carries Other balance changes when not zero, naming no Account or Bank', async () => {
