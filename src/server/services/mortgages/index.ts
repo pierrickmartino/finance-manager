@@ -29,6 +29,7 @@ export {
 } from './pledges';
 export {
   addTranche,
+  deleteTranche,
   findMortgageOfTranche,
   listTrancheCandidates,
   updateTrancheTerms,
