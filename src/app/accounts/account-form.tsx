@@ -23,11 +23,13 @@ import {
   ACCOUNT_KINDS,
   IMPORT_FORMAT_LABELS,
   IMPORT_FORMATS,
+  type AccountKind,
 } from '@/server/services/accounts/input';
 import type { Account } from '@/server/services/accounts';
 import type { Bank } from '@/server/services/banks';
 import { accountFormErrors, missingFieldErrors, withoutField } from './form-errors';
 
+/** The Currencies the app has FX rates for (the ECB's EUR rate): CHF and EUR. */
 const OFFERED_CURRENCIES = [BASE_CURRENCY, 'EUR'];
 
 const KIND_OPTIONS = ACCOUNT_KINDS.map((kind) => ({
@@ -53,9 +55,22 @@ interface AccountFormProps {
   submitTone?: SubmitTone;
   /** Prefills the form for editing. */
   account?: Account;
+  /** A new Account's kind to start with (the kind the list is narrowed to); Current without one. */
+  defaultKind?: AccountKind;
 }
 
-export function AccountForm({ banks, action, submitLabel, submitTone, account }: AccountFormProps) {
+/**
+ * An Account's fields in the order it is set up: where it is and what it is, then where its
+ * balance starts, then, apart, what only a statement import needs. Optional fields say so.
+ */
+export function AccountForm({
+  banks,
+  action,
+  submitLabel,
+  submitTone,
+  account,
+  defaultKind,
+}: AccountFormProps) {
   const fmt = useFormatter();
   const formRef = useRef<HTMLFormElement>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -137,23 +152,45 @@ export function AccountForm({ banks, action, submitLabel, submitTone, account }:
           error={errors.name}
         />
         <SelectField
+          label="Kind"
+          name="kind"
+          defaultValue={account?.kind ?? defaultKind}
+          options={KIND_OPTIONS}
+          error={errors.kind}
+        />
+        <SelectField
           label="Currency"
           name="currency"
           defaultValue={account?.currency ?? BASE_CURRENCY}
           options={currencies.map((code) => ({ value: code, label: code }))}
           error={errors.currency}
         />
-        <SelectField
-          label="Kind"
-          name="kind"
-          defaultValue={account?.kind}
-          options={KIND_OPTIONS}
-          error={errors.kind}
+        <TextField
+          label="Opening balance (optional)"
+          name="openingBalance"
+          inputMode="decimal"
+          placeholder={fmt.amount(0)}
+          hint="Before its first Transaction; 0 when blank. Negative for a loan or a credit card."
+          defaultValue={account ? fmt.amount(account.openingBalanceMinor) : ''}
+          error={errors.openingBalance}
         />
+        <TextField
+          label="Opening date (optional)"
+          name="openingDate"
+          type="date"
+          hint="The day that balance stands at. Before it, the Account shows as not open yet."
+          defaultValue={account?.openingDate ?? ''}
+          error={errors.openingDate}
+        />
+      </div>
+      <fieldset className="grid gap-3 border-t border-rule pt-3 sm:grid-cols-2">
+        <legend className="float-left mb-1 text-sm text-muted sm:col-span-2">
+          Statement import (optional): for an Account whose bank statements are imported.
+        </legend>
         <TextField
           label="IBAN"
           name="iban"
-          hint="Optional. For example CH93 0076 2011 6238 5295 7; spaces are fine."
+          hint="For example CH93 0076 2011 6238 5295 7; spaces are fine."
           defaultValue={account?.iban ?? ''}
           error={errors.iban}
         />
@@ -164,24 +201,7 @@ export function AccountForm({ banks, action, submitLabel, submitTone, account }:
           options={FORMAT_OPTIONS}
           error={errors.importFormat}
         />
-        <TextField
-          label="Opening balance"
-          name="openingBalance"
-          inputMode="decimal"
-          placeholder={fmt.amount(0)}
-          hint="The balance before its first Transaction. Negative for a loan or a credit card."
-          defaultValue={account ? fmt.amount(account.openingBalanceMinor) : ''}
-          error={errors.openingBalance}
-        />
-        <TextField
-          label="Opening date"
-          name="openingDate"
-          type="date"
-          hint="The day that balance stands at. Before it, the Account shows as not open yet."
-          defaultValue={account?.openingDate ?? ''}
-          error={errors.openingDate}
-        />
-      </div>
+      </fieldset>
       <div>
         <SubmitButton isPending={isPending} tone={submitTone}>
           {submitLabel}

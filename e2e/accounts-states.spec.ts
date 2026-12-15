@@ -58,11 +58,11 @@ test('the New Account form asks for a Bank, and shows each error beside its fiel
   const openingBalance = form.getByLabel('Opening balance');
   await openingBalance.fill('12x');
   await form.getByRole('button', { name: 'Add Account' }).click();
-  // Every error in one go, focus on the first.
+  // Every error in one go, focus on the first (the opening balance comes before the IBAN).
   await expect(openingBalance).toHaveAttribute('aria-invalid', 'true');
   await expect(iban).toHaveAttribute('aria-invalid', 'true');
   await expect(iban).toHaveAccessibleDescription(/check digits don't match/);
-  await expect(iban).toBeFocused();
+  await expect(openingBalance).toBeFocused();
   await expect(name).not.toHaveAttribute('aria-invalid', 'true');
 });
 
@@ -94,7 +94,7 @@ test('Show leaves today out of the URL', async ({ page }) => {
   await page.goto('/accounts?date=2025-06-30');
   await page.getByRole('link', { name: 'Today' }).click();
   await expect(page).toHaveURL(/\/accounts$/);
-  await page.getByRole('button', { name: 'Show' }).click();
+  await page.getByRole('button', { name: 'Show balances' }).click();
   await expect(page).toHaveURL(/\/accounts$/);
 });
 

@@ -6,6 +6,7 @@ import { INPUT_CLASS } from '@/components/named-list';
 import {
   CARD_CLASS,
   GHOST_BUTTON_CLASS,
+  LIST_ITEM_CLASS,
   SEGMENTED_CONTROL_CLASS,
   SEGMENT_CLASS,
 } from '@/components/surface';
@@ -215,13 +216,10 @@ function RuleLink({
       scroll={false}
       aria-current={isActive ? 'page' : undefined}
       className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${
-        isActive ? 'bg-ink text-on-ink' : 'hover:bg-sunken'
+        isActive ? LIST_ITEM_CLASS.selected : LIST_ITEM_CLASS.idle
       }`}
     >
-      <span
-        title="Run order"
-        className={`w-8 shrink-0 text-right text-xs tabular-nums ${isActive ? '' : 'text-muted'}`}
-      >
+      <span title="Run order" className="w-8 shrink-0 text-right text-xs text-muted tabular-nums">
         #{rule.position}
       </span>
       <span

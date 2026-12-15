@@ -84,11 +84,10 @@ test('enters several Manual transactions in a row with the keyboard, then checks
     "On 31.03.2025 the Balance snapshot says CHF 2'900.00, but the computed balance is CHF 2'942.10",
   );
   await page.goto('/accounts');
+  // The overview names the Account in one line; its figures are in its own pane.
   await expect(
-    page.getByRole('status').filter({ hasText: 'differ' }).getByRole('listitem').filter({
-      hasText: accountName,
-    }),
-  ).toContainText("the Balance snapshot says CHF 2'900.00");
+    page.getByRole('status').filter({ hasText: 'differ' }).getByRole('link', { name: accountName }),
+  ).toBeVisible();
   await expect(accountListEntry(page, accountName)).toContainText('Mismatch');
 
   // The Account's own pane says so too, with the way to its Ledger around the snapshot's date

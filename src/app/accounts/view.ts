@@ -43,15 +43,19 @@ export function filterByKind<T extends { account: { kind: AccountKind } }>(
 export type Selection<T> = { type: 'new' } | { type: 'account'; row: T };
 
 /**
- * What the detail pane shows: the Account the URL names, else the first one listed; the New
- * Account form when asked for, or when there is no Account yet.
+ * What the detail pane shows: the Account the URL names, else the one last selected (`remembered`,
+ * while it is still listed), else the first one listed; the New Account form when asked for, or
+ * when there is no Account yet.
  */
 export function selectAccount<T extends BalanceRow>(
   rows: readonly T[],
   accountParam: string | undefined,
+  remembered?: string,
 ): Selection<T> {
   if (accountParam === NEW_ACCOUNT) return { type: 'new' };
-  const row = rows.find((candidate) => candidate.account.id === accountParam) ?? rows[0];
+  const byId = (id: string | undefined) =>
+    id === undefined ? undefined : rows.find((candidate) => candidate.account.id === id);
+  const row = byId(accountParam) ?? byId(remembered) ?? rows[0];
   return row ? { type: 'account', row } : { type: 'new' };
 }
 
@@ -100,9 +104,31 @@ export function totalChfMinor(rows: readonly BalanceRow[]): {
   };
 }
 
+/**
+ * The rows `totalChfMinor` leaves out for want of an FX rate: open on the date and holding money in
+ * a Currency the date has no rate for. The page names them.
+ */
+export function rowsWithoutRate<T extends BalanceRow>(rows: readonly T[]): T[] {
+  return rows.filter((row) => isOpenOn(row) && row.chf === null && row.balanceMinor !== 0);
+}
+
+/**
+ * Whether the list folds the row away under "Archived": an archived Account that holds nothing on
+ * the date. One still holding money stays among the others, as Net worth still counts it.
+ */
+export function isFoldedArchived(row: Pick<BalanceRow, 'account' | 'balanceMinor'>): boolean {
+  return row.account.archivedAt !== null && row.balanceMinor === 0;
+}
+
+/** The cookie the Accounts page keeps the last selected Account in, its default selection. */
+export const SELECTED_ACCOUNT_COOKIE = 'accounts-selected';
+
+/** The page total over every kind (GLOSSARY). */
+export const NET_WORTH = 'Net worth';
+
 /** What the page total is: Net worth over every kind, else the total of the kind shown. */
 export function totalLabel(kind: AccountKind | null): string {
-  return kind ? `Total of ${ACCOUNT_KIND_LABELS[kind].toLowerCase()} Accounts` : 'Net worth';
+  return kind ? `Total of ${ACCOUNT_KIND_LABELS[kind].toLowerCase()} Accounts` : NET_WORTH;
 }
 
 const MAX_QUOTED_LENGTH = 20;
@@ -156,17 +182,14 @@ export function filtersHref(
 /**
  * An Account row's look in the list: a master list's row (`LIST_ITEM_CLASS`), an archived one in
  * `muted` until selected. Rows stack, so on a touch screen each grows its own padding to 44px
- * (ADR-0034) rather than an overlapping hit area. It is a `group`, so the quiet text inside it
- * (`ROW_QUIET_CLASS`) follows its selection, which the list may show before the page arrives.
+ * (ADR-0034) rather than an overlapping hit area.
  */
 export function rowClass(isSelected: boolean, isArchived: boolean): string {
   const state = isSelected
     ? LIST_ITEM_CLASS.selected
     : `${LIST_ITEM_CLASS.idle} ${isArchived ? 'text-muted' : ''}`;
-  return `group items-center justify-between gap-3 rounded-md px-2 py-2 text-sm pointer-coarse:py-3 ${state}`;
+  return `items-center justify-between gap-3 rounded-md px-2 py-2 text-sm pointer-coarse:py-3 ${state}`;
 }
 
-/** Quiet text in an Account row: `muted`, or 70% of the row's text while the row is selected. */
-// Written out in full: Tailwind only generates the classes it finds as literal strings.
-export const ROW_QUIET_CLASS =
-  'text-muted group-aria-[current=true]:text-current group-aria-[current=true]:opacity-70';
+/** Quiet text in an Account row: `muted`, which reads on the selected row's `accent-tint` too. */
+export const ROW_QUIET_CLASS = 'text-muted';

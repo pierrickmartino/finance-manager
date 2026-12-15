@@ -59,9 +59,10 @@ function FigureCell({ figure, fmt }: FigureCellProps) {
         <p className="mt-2 text-sm text-muted">No Account holds money yet.</p>
       ) : (
         <>
+          {/* A flow below zero is `negative`; Net worth is a balance, stated in ink (ADR-0044). */}
           <Link
             href={figure.href}
-            className={`${KEY_FIGURE_AMOUNT_CLASS} touch-target mt-2 hover:underline ${figure.value < 0 ? 'text-negative' : ''}`}
+            className={`${KEY_FIGURE_AMOUNT_CLASS} touch-target mt-2 hover:underline ${figure.id !== 'netWorth' && figure.value < 0 ? 'text-negative' : ''}`}
           >
             {fmt.amount(figure.value, { currency: BASE_CURRENCY, isWhole: true })}
           </Link>

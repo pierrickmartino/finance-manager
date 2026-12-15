@@ -6,12 +6,12 @@ import type { FieldErrors } from '@/server/services/errors';
 export const ACCOUNT_FORM_FIELDS = [
   'bankId',
   'name',
-  'currency',
   'kind',
-  'iban',
-  'importFormat',
+  'currency',
   'openingBalance',
   'openingDate',
+  'iban',
+  'importFormat',
 ] as const;
 
 /** Where a field the service names is typed in the form, when its name differs. */

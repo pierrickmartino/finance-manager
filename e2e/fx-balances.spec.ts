@@ -52,7 +52,7 @@ test('shows Account balances in CHF at the rate of the chosen date, and warns of
   // Saturday 8 March 2025: valued at Friday's rate. The date keeps the selected Account.
   await accountListEntry(page, `Euros ${suffix}`).click();
   await page.getByLabel('Balances on').fill('2025-03-08');
-  await page.getByRole('button', { name: 'Show' }).click();
+  await page.getByRole('button', { name: 'Show balances' }).click();
   await expect(page).toHaveURL(/date=2025-03-08/);
   const euros = accountDetail(page, `Euros ${suffix}`);
   await expect(euros).toContainText("EUR 1'000.00");
@@ -60,25 +60,30 @@ test('shows Account balances in CHF at the rate of the chosen date, and warns of
   await expect(euros).toContainText('at 0.9324 (07.03.2025)');
   await expect(accountListEntry(page, `Francs ${suffix}`)).toContainText('CHF 500.00');
 
-  // Open, but before any EUR rate: the Bank's total sums its francs and names what it leaves out.
+  // Open, but before any EUR rate: the Bank's total sums its francs, marked partial, and the row
+  // left out says why.
   await page.getByLabel('Balances on').fill('2024-06-30');
-  await page.getByRole('button', { name: 'Show' }).click();
+  await page.getByRole('button', { name: 'Show balances' }).click();
   await expect(euros).toContainText("EUR 1'000.00");
   await expect(euros).toContainText('No FX rate');
   const bankGroup = page
     .getByRole('navigation', { name: 'Account list' })
     .getByRole('region', { name: `Crédit Agricole ${suffix}` });
-  await expect(bankGroup.getByRole('heading')).toContainText('CHF 500.00');
-  await expect(bankGroup).toContainText('1 without an FX rate, left out');
+  await expect(bankGroup.getByRole('heading')).toHaveText(`Crédit Agricole ${suffix}`);
+  await expect(bankGroup).toContainText('CHF 500.00 (partial)');
+  await expect(accountListEntry(page, `Euros ${suffix}`)).toContainText('No FX rate');
+  await expect(
+    page.getByRole('group', { name: 'Net worth' }).getByRole('link', { name: `Euros ${suffix}` }),
+  ).toBeVisible();
 
   // Before the opening date: not open yet, neither an amount nor a change.
   await page.getByLabel('Balances on').fill('2020-12-31');
-  await page.getByRole('button', { name: 'Show' }).click();
+  await page.getByRole('button', { name: 'Show balances' }).click();
   await expect(euros).toContainText('Not open yet');
   await expect(euros).toContainText("Opens on 01.01.2021 with EUR 1'000.00");
   await expect(euros).not.toContainText('EUR 0.00');
   await expect(accountListEntry(page, `Euros ${suffix}`)).toContainText('Not open yet');
-  await expect(bankGroup.getByRole('heading')).toContainText('No CHF total');
+  await expect(bankGroup).toContainText('No CHF total');
 });
 
 test('shows today’s balances for a date still to come, and says so', async ({ page }) => {

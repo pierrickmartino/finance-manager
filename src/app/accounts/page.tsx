@@ -1,23 +1,34 @@
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import Link from 'next/link';
-import { CARD_CLASS, KEY_FIGURE_AMOUNT_CLASS, PAGE_TITLE_CLASS } from '@/components/surface';
+import {
+  CARD_CLASS,
+  KEY_FIGURE_AMOUNT_CLASS,
+  PAGE_TITLE_CLASS,
+  SECONDARY_BUTTON_CLASS,
+} from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { listAccountBalances, type AccountBalance } from '@/server/services/accounts/balances';
-import { ACCOUNT_KIND_LABELS } from '@/server/services/accounts/input';
+import { ACCOUNT_KIND_LABELS, type AccountKind } from '@/server/services/accounts/input';
 import { listSnapshotMismatches } from '@/server/services/balance-snapshots';
-import { listBanks } from '@/server/services/banks';
+import { listBanks, type Bank } from '@/server/services/banks';
 import type { ServiceContext } from '@/server/services/context';
 import { ServiceError } from '@/server/services/errors';
 import { getRateStatus } from '@/server/services/fx';
 import { swissToday } from '@/server/services/fx/dates';
 import { AccountDetail, type EarlierBalance } from './account-detail';
-import { AccountsPendingProvider, AccountsPendingRegion, BalanceFilters } from './accounts-pending';
+import {
+  AccountsPendingProvider,
+  AccountsPendingRegion,
+  BalanceFilters,
+  RememberSelection,
+} from './accounts-pending';
 import { AccountList } from './account-list';
 import { NewAccountPanel } from './new-account-panel';
-import { RateStatusNotice } from './rate-status';
+import { RateStatusLine, RateStatusNotice } from './rate-status';
 import { SnapshotMismatches } from './snapshot-mismatches';
 import {
   accountKindOf,
@@ -25,9 +36,13 @@ import {
   filterByKind,
   invalidDateMessage,
   isFutureDate,
+  accountsHref,
   NEW_ACCOUNT,
+  rowsWithoutRate,
+  SELECTED_ACCOUNT_COOKIE,
   selectAccount,
   totalChfMinor,
+  NET_WORTH,
   totalLabel,
 } from './view';
 
@@ -69,8 +84,9 @@ async function loadEarlier(
 
 /**
  * Accounts (story 95, spec 43) as master / detail: the Accounts grouped by Bank on the left,
- * the selected one (`?account=`, else the first; `new` for the New Account form) on the right.
- * Balances are on `?date=`, today by default; `?kind=` narrows the list to one account kind.
+ * the selected one (`?account=`, else the one last selected, else the first; `new` for the New
+ * Account form) on the right. Balances are on `?date=`, today by default; `?kind=` narrows the list
+ * to one account kind. With no Account yet, the page is only the way to the first one.
  */
 export default async function AccountsPage({ searchParams }: AccountsPageProps) {
   const ctx = await getServiceContext();
@@ -80,21 +96,28 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
   const today = swissToday();
   // Nothing is booked after today yet: a future date would show today's balances under its name.
   const isFuture = isFutureDate(requestedDate, today);
-  const [{ balances: allBalances, error }, rateStatus, banks, mismatches, fmt] = await Promise.all([
-    loadBalances(ctx, isFuture ? '' : requestedDate),
-    getRateStatus(ctx),
-    listBanks(ctx),
-    listSnapshotMismatches(ctx),
-    getFormatter(),
-  ]);
+  const [{ balances: allBalances, error }, rateStatus, banks, mismatches, fmt, cookieStore] =
+    await Promise.all([
+      loadBalances(ctx, isFuture ? '' : requestedDate),
+      getRateStatus(ctx),
+      listBanks(ctx),
+      listSnapshotMismatches(ctx),
+      getFormatter(),
+      cookies(),
+    ]);
+  if (allBalances.length === 0) return <FirstAccount banks={banks} />;
+
   const shownDate = allBalances[0]?.date ?? (isFuture ? today : requestedDate);
-  const dateError = isFuture
+  // Not an error: the date was read as today, and the page says so.
+  const dateNotice = isFuture
     ? `${fmt.date(requestedDate)} is still to come, so these are today's balances.`
     : error && invalidDateMessage(requestedDate);
   const balances = filterByKind(allBalances, kind);
-  const selection = selectAccount(balances, param(params.account));
+  const remembered = cookieStore.get(SELECTED_ACCOUNT_COOKIE)?.value;
+  const selection = selectAccount(balances, param(params.account), remembered);
   const selected = selection.type === 'new' ? NEW_ACCOUNT : selection.row.account.id;
   const earlier = selection.type === 'account' ? await loadEarlier(ctx, selected, shownDate) : [];
+  const listParams = { date: requestedDate, kind: kind ?? undefined };
 
   return (
     <AccountsPendingProvider>
@@ -109,23 +132,42 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
                   label={totalLabel(kind)}
                   date={shownDate}
                   isToday={shownDate === today}
+                  links={listParams}
                   fmt={fmt}
                 />
               </AccountsPendingRegion>
             )}
+            <RateStatusLine status={rateStatus} fmt={fmt} />
           </div>
-          <BalanceFilters
-            // Remounted with each page, so its fields show the page's date and kind.
-            key={`${shownDate}|${kind ?? ''}`}
-            shownDate={shownDate}
-            requestedDate={requestedDate}
-            // Only what the URL asked for: the Account selected by default stays out of it.
-            selected={param(params.account)}
-            kind={kind}
-            today={today}
-            error={dateError}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <BalanceFilters
+              // Remounted with each page, so its fields show the page's date and kind.
+              key={`${shownDate}|${kind ?? ''}`}
+              shownDate={shownDate}
+              requestedDate={requestedDate}
+              // Only what the URL asked for: the Account selected by default stays out of it.
+              selected={param(params.account)}
+              kind={kind}
+              today={today}
+            />
+            {banks.length > 0 && (
+              <Link
+                href={accountsHref({ account: NEW_ACCOUNT, ...listParams })}
+                scroll={false}
+                aria-current={selected === NEW_ACCOUNT ? 'true' : undefined}
+                className={`touch-target ${SECONDARY_BUTTON_CLASS} aria-[current=true]:bg-accent-tint`}
+              >
+                New Account
+              </Link>
+            )}
+          </div>
         </header>
+
+        {dateNotice && (
+          <p role="status" className="-mt-3 text-sm text-muted">
+            {dateNotice}
+          </p>
+        )}
 
         <RateStatusNotice status={rateStatus} fmt={fmt} />
 
@@ -137,26 +179,33 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
           today={today}
         />
 
-        <div className="grid items-start gap-6 md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)]">
+        {/* One column on a phone that never grows past the screen (minmax(0, 1fr)), so a long name
+            truncates instead of pushing the balances out of view. */}
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)]">
           {balances.length > 0 ? (
-            <AccountsPendingRegion part="list">
+            <AccountsPendingRegion part="list" className="min-w-0">
               <AccountList
                 balances={balances}
                 selected={selected}
                 date={requestedDate}
                 kind={kind ?? undefined}
                 mismatchedAccounts={new Set(mismatches.map((check) => check.accountId))}
+                bankWebsites={new Map(banks.map((bank) => [bank.id, bank.website]))}
                 fmt={fmt}
               />
             </AccountsPendingRegion>
           ) : (
             <p className="text-sm text-muted">
-              {kind ? `No ${ACCOUNT_KIND_LABELS[kind]} Accounts.` : 'No Accounts yet.'}
+              No {kind ? ACCOUNT_KIND_LABELS[kind] : ''} Accounts.{' '}
+              <Link href={accountsHref({ date: requestedDate })} className="underline">
+                Show every kind
+              </Link>
             </p>
           )}
           {selection.type === 'account' ? (
             // On a phone the list's rows open the Account itself, so the pane is left out there.
-            <AccountsPendingRegion part="detail" className="hidden md:block">
+            <AccountsPendingRegion part="detail" className="hidden min-w-0 md:block">
+              <RememberSelection accountId={selected} />
               <AccountDetail
                 key={selected}
                 balance={selection.row}
@@ -166,20 +215,42 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
                 fmt={fmt}
               />
             </AccountsPendingRegion>
-          ) : banks.length > 0 ? (
-            <AccountsPendingRegion part="detail">
-              <NewAccountPanel banks={banks} date={requestedDate} />
-            </AccountsPendingRegion>
           ) : (
-            <p className={`${CARD_CLASS} p-5 text-sm text-muted`}>
-              Create a{' '}
-              <Link href="/banks" className="underline">
-                Bank
-              </Link>{' '}
-              first, then add its Accounts here.
-            </p>
+            <AccountsPendingRegion part="detail" className="min-w-0">
+              <NewAccountPanel
+                banks={banks}
+                date={requestedDate}
+                kind={kind ?? undefined}
+                canCancel={balances.length > 0}
+              />
+            </AccountsPendingRegion>
           )}
         </div>
+      </section>
+    </AccountsPendingProvider>
+  );
+}
+
+/**
+ * The page before the first Account: no filters, total or FX notices over nothing, only the next
+ * step: the New Account form, or, with no Bank yet, the way to create one.
+ */
+function FirstAccount({ banks }: { banks: Bank[] }) {
+  return (
+    <AccountsPendingProvider>
+      <section className="flex max-w-3xl flex-col gap-6">
+        <h1 className={PAGE_TITLE_CLASS}>Accounts</h1>
+        {banks.length > 0 ? (
+          <NewAccountPanel banks={banks} date="" canCancel={false} />
+        ) : (
+          <p className={`${CARD_CLASS} p-5 text-sm`}>
+            An Account is held at a Bank.{' '}
+            <Link href="/banks" className="font-medium underline">
+              Create a Bank
+            </Link>{' '}
+            first, then add its Accounts here.
+          </p>
+        )}
       </section>
     </AccountsPendingProvider>
   );
@@ -193,16 +264,22 @@ interface TotalProps {
   label: string;
   date: string;
   isToday: boolean;
+  /** The date and kind the links to the left-out Accounts keep. */
+  links: { date: string; kind?: AccountKind };
   fmt: Formatter;
 }
 
 /**
- * The page's figure, drawn as Analytics' Key figures are: its name and when it stands, the CHF
- * total of the Accounts open on the date (in `negative` below zero), and what it leaves out. With
- * nothing to sum it shows a dash and says why, never CHF 0.00.
+ * The page's figure, drawn as Analytics' Key figures are: its name and when it stands, then the CHF
+ * total of the Accounts open on the date. A balance is stated, not judged: the figure stays `ink`
+ * below zero too (a mortgage makes Net worth negative by design). The Accounts it leaves out for
+ * want of an FX rate are named, each linked to its row. With nothing to sum it shows a dash and
+ * says why, never CHF 0.00.
  */
-function Total({ balances, label, date, isToday, fmt }: TotalProps) {
-  const { amountMinor, missingRates, counted } = totalChfMinor(balances);
+function Total({ balances, label, date, isToday, links, fmt }: TotalProps) {
+  const { amountMinor, counted } = totalChfMinor(balances);
+  const leftOut = rowsWithoutRate(balances);
+  const isNetWorth = label === NET_WORTH;
   return (
     <div role="group" aria-labelledby={TOTAL_LABEL_ID} className="flex flex-col gap-0.5">
       <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
@@ -212,8 +289,9 @@ function Total({ balances, label, date, isToday, fmt }: TotalProps) {
         <span className="text-muted">{isToday ? 'Today' : `On ${fmt.date(date)}`}</span>
       </p>
       {counted > 0 ? (
-        <p className={`${KEY_FIGURE_AMOUNT_CLASS} ${amountMinor < 0 ? 'text-negative' : ''}`}>
+        <p className={KEY_FIGURE_AMOUNT_CLASS}>
           {fmt.amount(amountMinor, { currency: BASE_CURRENCY })}
+          {leftOut.length > 0 && <span className="text-base text-muted"> (partial)</span>}
         </p>
       ) : (
         <p className={`${KEY_FIGURE_AMOUNT_CLASS} text-muted`}>
@@ -221,9 +299,24 @@ function Total({ balances, label, date, isToday, fmt }: TotalProps) {
           <span className="sr-only">No total</span>
         </p>
       )}
-      {missingRates > 0 ? (
+      {isNetWorth && counted > 0 && (
+        <p className="text-xs text-muted">Every Account in CHF; a loan counts against it.</p>
+      )}
+      {leftOut.length > 0 ? (
         <p className="text-sm text-warning">
-          {missingRates} Account{missingRates === 1 ? '' : 's'} without an FX rate left out
+          Left out, no FX rate:{' '}
+          {leftOut.map((row, index) => (
+            <span key={row.account.id}>
+              {index > 0 && ', '}
+              <Link
+                href={accountsHref({ account: row.account.id, ...links })}
+                scroll={false}
+                className="underline"
+              >
+                {row.account.name}
+              </Link>
+            </span>
+          ))}
         </p>
       ) : (
         counted === 0 && <p className="text-sm text-muted">No Account was open yet</p>
