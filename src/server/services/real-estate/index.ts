@@ -2,6 +2,7 @@ export {
   createRealEstate,
   deleteRealEstate,
   listRealEstate,
+  realEstateTotalsOn,
   renameRealEstate,
   type OnDateInput,
   type RealEstate,

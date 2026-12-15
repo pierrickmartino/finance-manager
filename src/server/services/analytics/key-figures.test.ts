@@ -12,6 +12,7 @@ import { MONTHLY } from '@test/support/periods';
 import { setupTestDatabase } from '@test/support/db';
 import { presetPeriod, type Period } from '@/lib/analytics/period';
 import { createCategory, createCategoryGroup, type Category } from '../categories';
+import { createRealEstate, recordValuation } from '../real-estate';
 import { linkTransfer, transactionSide } from '../transfers';
 import type { KeyFigure } from './key-figures';
 
@@ -198,6 +199,23 @@ describe('Key figures', () => {
 
     expect(netCashFlow.value).toBe(-30_000);
     expect(await drilled(netCashFlow)).toBe(-30_000);
+  });
+
+  it('counts each Real Estate in Net worth, its sparkline and its change', async () => {
+    fixToday('2025-05-20');
+    await dataset();
+    const house = await createRealEstate(t.ctx, { name: 'House' });
+    await recordValuation(t.ctx, house.id, { date: '2025-03-01', amountMinor: 600_000 });
+    await recordValuation(t.ctx, house.id, { date: '2025-05-15', amountMinor: 650_000 });
+
+    const [netWorth] = await figuresOf(MONTHLY);
+
+    expect(netWorth.value).toBe(NET_WORTH_TODAY + 650_000);
+    // February ends before the first Valuation; March holds the house at 6,000.00.
+    const points = new Map(netWorth.sparkline.map((point) => [point.label, point.value]));
+    expect([points.get('Feb 2025'), points.get('Mar 2025')]).toEqual([90_000, 90_000 + 600_000]);
+    // Since 30 April: May's bookings (-1,120.00) and the house's 500.00 rise.
+    expect(netWorth.change).toMatchObject({ amount: -112_000 + 50_000, label: 'vs 30 Apr' });
   });
 
   it('with no Accounts, has no Net worth to show and CHF 0 for the Period', async () => {

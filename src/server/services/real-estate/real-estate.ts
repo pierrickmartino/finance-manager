@@ -152,6 +152,33 @@ const SELECT_VALUES = `
     LIMIT 1
   ) v ON true`;
 
+/**
+ * The value of every Real Estate together on each of `dates`, in CHF minor units, in the order
+ * asked: each one's latest Valuation on or before the date, zero before its first. What Real
+ * Estate adds to Net worth on each date (ADR-0045).
+ */
+export async function realEstateTotalsOn(
+  db: Queryable,
+  dates: readonly string[],
+): Promise<number[]> {
+  if (dates.length === 0) return [];
+  const result = await db.query<{ n: number; totalMinor: number }>(
+    `SELECT d.n::int AS n, coalesce(sum(v.amount_minor), 0)::bigint AS "totalMinor"
+     FROM unnest($1::date[]) WITH ORDINALITY AS d(date, n)
+     CROSS JOIN real_estate r
+     CROSS JOIN LATERAL (
+       SELECT amount_minor FROM valuation
+       WHERE real_estate_id = r.id AND date <= d.date
+       ORDER BY date DESC
+       LIMIT 1
+     ) v
+     GROUP BY d.n`,
+    [dates],
+  );
+  const byIndex = new Map(result.rows.map((row) => [row.n - 1, row.totalMinor]));
+  return dates.map((_, index) => byIndex.get(index) ?? 0);
+}
+
 /** Every Real Estate, by name, with its value on the date. */
 export async function listRealEstate(
   ctx: ServiceContext,

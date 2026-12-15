@@ -8,6 +8,7 @@ import { archiveAccount, createAccount } from '../accounts';
 import { listAccountBalances } from '../accounts/balances';
 import { recordBalanceSnapshot } from '../balance-snapshots';
 import { createBank } from '../banks';
+import { createRealEstate, recordValuation } from '../real-estate';
 import { presetPeriod, type Period } from '@/lib/analytics/period';
 import type { ReportTable } from '../reporting';
 import { swissToday } from '../fx/dates';
@@ -224,6 +225,40 @@ describe('Net worth trend valuation (ADR-0014)', () => {
     const trend = await trendFrom('2024-12-01');
 
     expect(monthEnds(trend)).toEqual([-500_000, -480_000, -480_000, -480_000, -450_000, -450_000]);
+  });
+
+  it("adds each Real Estate's value on the point's date, stepping at each Valuation", async () => {
+    fixToday('2025-05-31');
+    const bank = await createBank(t.ctx, { name: 'BCGE' });
+    await createAccount(t.ctx, {
+      bankId: bank.id,
+      importFormat: null,
+      kind: 'loan',
+      name: 'Mortgage',
+      currency: 'CHF',
+      openingBalanceMinor: -500_000,
+      openingDate: '2024-12-01',
+    });
+    const house = await createRealEstate(t.ctx, { name: 'House' });
+    const flat = await createRealEstate(t.ctx, { name: 'Flat' });
+    await recordValuation(t.ctx, house.id, { date: '2025-01-15', amountMinor: 600_000 });
+    await recordValuation(t.ctx, house.id, { date: '2025-03-31', amountMinor: 650_000 });
+    await recordValuation(t.ctx, flat.id, { date: '2025-02-01', amountMinor: 200_000 });
+    // The Flat is sold in May: a last Valuation of zero.
+    await recordValuation(t.ctx, flat.id, { date: '2025-05-10', amountMinor: 0 });
+
+    const trend = await trendFrom('2024-12-01');
+
+    // December: no Valuation yet, so the Real Estate adds nothing.
+    expect(monthEnds(trend)).toEqual([
+      -500_000,
+      -500_000 + 600_000,
+      -500_000 + 600_000 + 200_000,
+      // A Valuation on the point's own date counts.
+      -500_000 + 650_000 + 200_000,
+      -500_000 + 650_000 + 200_000,
+      -500_000 + 650_000,
+    ]);
   });
 
   it("counts a credit card's negative balance against Net worth, as a loan's", async () => {

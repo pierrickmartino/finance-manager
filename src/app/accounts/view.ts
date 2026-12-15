@@ -19,6 +19,12 @@ export interface BalanceRow {
   chf: { amountMinor: number } | null;
 }
 
+/** The field of a Real Estate line the total reads (a `RealEstateValue` fits). */
+export interface RealEstateLine {
+  /** Its value on the page's date, in CHF minor units. */
+  valueMinor: number;
+}
+
 /** `?account=new` shows the New Account form in the detail pane. */
 export const NEW_ACCOUNT = 'new';
 
@@ -83,11 +89,15 @@ export function isOpenOn(row: Pick<BalanceRow, 'account' | 'date' | 'snapshotDat
 /**
  * The CHF total of the Accounts open on the date, as Net worth sums them (GLOSSARY): an archived
  * Account counts while it still holds money, and a zero balance needs no FX rate. Accounts without
- * one cannot be summed: they are left out and counted, so the page can say so. `counted` is how
- * many Accounts the total sums; with none, there is no total to show (never a CHF 0.00 that means
+ * one cannot be summed: they are left out and counted, so the page can say so. Each Real Estate
+ * listed under the Accounts adds its value on the date, in CHF (ADR-0045). `counted` is how many
+ * lines the total sums; with none, there is no total to show (never a CHF 0.00 that means
  * nothing).
  */
-export function totalChfMinor(rows: readonly BalanceRow[]): {
+export function totalChfMinor(
+  rows: readonly BalanceRow[],
+  realEstate: readonly RealEstateLine[] = [],
+): {
   amountMinor: number;
   missingRates: number;
   counted: number;
@@ -97,10 +107,11 @@ export function totalChfMinor(rows: readonly BalanceRow[]): {
   );
   const values = summable.map((row) => row.chf?.amountMinor ?? (row.balanceMinor === 0 ? 0 : null));
   const rated = values.filter((value) => value !== null);
+  const summed = [...rated, ...realEstate.map((line) => line.valueMinor)];
   return {
-    amountMinor: rated.reduce((sum, value) => sum + value, 0),
+    amountMinor: summed.reduce((sum, value) => sum + value, 0),
     missingRates: values.length - rated.length,
-    counted: rated.length,
+    counted: summed.length,
   };
 }
 
