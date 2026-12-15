@@ -1,4 +1,4 @@
-import { GROUP_LABEL_CLASS, SMALL_BUTTON_CLASS } from '@/components/surface';
+import { GROUP_LABEL_CLASS } from '@/components/surface';
 import type {
   MortgageSummary,
   PledgeCandidate,
@@ -6,10 +6,12 @@ import type {
 } from '@/server/services/mortgages';
 import {
   AddTrancheForm,
+  DeleteTrancheButton,
   EditTrancheTermsForm,
   PledgeForm,
   RenameMortgageForm,
 } from '../mortgage-forms';
+import { ManageFold } from './manage-fold';
 
 interface ManageMortgageProps {
   summary: MortgageSummary;
@@ -18,7 +20,7 @@ interface ManageMortgageProps {
 }
 
 /**
- * Every form of the Mortgage page, folded away at its foot so the figures lead: each Tranche's
+ * Every form of the Mortgage page, folded away at its foot so the figures lead (open on arrival while there is no Tranche): each Tranche's
  * terms (opened one at a time), adding a Tranche, pledging a 3a Account and renaming.
  */
 export function ManageMortgage({
@@ -27,12 +29,7 @@ export function ManageMortgage({
   pledgeCandidates,
 }: ManageMortgageProps) {
   return (
-    <details id="manage" className="group border-t border-rule pt-4">
-      <summary
-        className={`${SMALL_BUTTON_CLASS} inline-block cursor-pointer list-none group-open:bg-sunken`}
-      >
-        Manage this Mortgage
-      </summary>
+    <ManageFold isOpenAtFirst={summary.tranches.length === 0}>
       <div className="mt-5 grid max-w-5xl items-start gap-10 lg:grid-cols-2">
         <div className="flex flex-col gap-4">
           {summary.tranches.length > 0 && (
@@ -43,8 +40,9 @@ export function ManageMortgage({
                   <summary className="cursor-pointer py-1 text-sm font-medium">
                     Edit {tranche.name} terms
                   </summary>
-                  <div className="mt-3">
+                  <div className="mt-3 flex flex-col gap-4">
                     <EditTrancheTermsForm mortgageId={summary.id} tranche={tranche} />
+                    <DeleteTrancheButton mortgageId={summary.id} tranche={tranche} />
                   </div>
                 </details>
               ))}
@@ -76,6 +74,6 @@ export function ManageMortgage({
           </section>
         </div>
       </div>
-    </details>
+    </ManageFold>
   );
 }

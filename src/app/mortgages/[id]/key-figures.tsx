@@ -63,7 +63,10 @@ export function KeyFigures({ summary, period, fmt }: KeyFiguresProps) {
       <KeyFigure
         id="outstanding-balance"
         label="Outstanding balance"
-        note={noRate(summary.outstandingBalanceMinor, `${open} open Tranches`)}
+        note={noRate(
+          summary.outstandingBalanceMinor,
+          `${open} open Tranche${open === 1 ? '' : 's'}`,
+        )}
       >
         <FigureLink href="#tranches">{chf(summary.outstandingBalanceMinor)}</FigureLink>
       </KeyFigure>
