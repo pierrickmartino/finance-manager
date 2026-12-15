@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   axisPercent,
+  maturityLabelSide,
   nextMaturity,
   timelineAxis,
   trancheSpan,
@@ -38,6 +39,16 @@ describe('timelineAxis', () => {
 
     expect(axisPercent(axis, '2028-12-14')).toBeLessThan(100);
     expect(axisPercent(axis, '2029-06-01')).toBe(100);
+  });
+
+  test('reaches two years past the start of a SARON Tranche that starts after today', () => {
+    const axis = timelineAxis([tranche('2030-01-01', null)], TODAY);
+    const span = trancheSpan(axis, tranche('2030-01-01', null), TODAY);
+
+    expect(axisPercent(axis, '2031-12-31')).toBeLessThan(100);
+    expect(span.leftPercent).toBeLessThan(80);
+    expect(span.widthPercent).toBeGreaterThan(15);
+    expect(span.elapsedPercent).toBe(0);
   });
 
   test('always shows today, even when every Tranche ended before it', () => {
@@ -128,5 +139,16 @@ describe('nextMaturity', () => {
 
   test('is null when no open Tranche has a Maturity date ahead', () => {
     expect(nextMaturity([tranche('2022-07-01', null)], TODAY)).toBeNull();
+  });
+});
+
+describe('maturityLabelSide', () => {
+  test('puts the label before the end of a bar that ends past the middle', () => {
+    expect(maturityLabelSide({ leftPercent: 10, widthPercent: 80 })).toBe('before');
+  });
+
+  test('puts the label after the end of a bar that ends early, so it stays on the axis', () => {
+    // A 2020–2021 Tranche beside a 2020–2040 one ends at about 7% of the axis.
+    expect(maturityLabelSide({ leftPercent: 2, widthPercent: 5 })).toBe('after');
   });
 });

@@ -11,6 +11,7 @@ import { getAccount } from '@/server/services/accounts';
 import { ValidationError } from '@/server/services/errors';
 import {
   addTranche,
+  deleteTranche,
   createMortgage,
   pledgeAccount,
   renameMortgage,
@@ -158,6 +159,23 @@ export async function updateTrancheTermsAction(
       amountBorrowedMinor,
     });
   }, [mortgagePath(mortgageId)]);
+}
+
+/**
+ * Deletes a Tranche entered by mistake, refused while a Transaction, Split line or Refinancing
+ * still names it. Its loan Account's pages show it in no Tranche from then on.
+ */
+export async function deleteTrancheAction(
+  mortgageId: string,
+  trancheId: string,
+  _previous: unknown,
+  _formData: FormData,
+): Promise<ActionResult<void>> {
+  return runAndRevalidate(
+    async () => deleteTranche(await getServiceContext(), trancheId),
+    [mortgagePath(mortgageId)],
+    ['/accounts', 'layout'],
+  );
 }
 
 /** Pledges the chosen 3a Account to the Mortgage: Net worth stays as it is. */

@@ -4,7 +4,7 @@ import { ActionForm } from '@/components/action-form';
 import { SelectField, SubmitButton, TextField } from '@/components/form';
 import { useFormatter } from '@/components/formatter-provider';
 import { RATE_TYPE_LABELS, RATE_TYPES } from '@/server/services/mortgages/input';
-import { SMALL_BUTTON_CLASS } from '@/components/surface';
+import { DANGER_BUTTON_CLASS, SMALL_BUTTON_CLASS } from '@/components/surface';
 import { basisPointsText } from '@/lib/mortgages/basis-points';
 import type {
   Mortgage,
@@ -15,6 +15,7 @@ import type {
 import {
   addTrancheAction,
   createMortgageAction,
+  deleteTrancheAction,
   pledgeAccountAction,
   renameMortgageAction,
   unpledgeAccountAction,
@@ -246,6 +247,29 @@ export function UnpledgeButton({ mortgageId, account }: UnpledgeButtonProps) {
     >
       <button type="submit" className={SMALL_BUTTON_CLASS}>
         Unpledge
+      </button>
+    </ActionForm>
+  );
+}
+
+interface DeleteTrancheButtonProps {
+  mortgageId: string;
+  tranche: { id: string; name: string };
+}
+
+/**
+ * Deletes a Tranche entered by mistake, after a confirmation; says why when something still
+ * names it.
+ */
+export function DeleteTrancheButton({ mortgageId, tranche }: DeleteTrancheButtonProps) {
+  return (
+    <ActionForm
+      action={deleteTrancheAction.bind(null, mortgageId, tranche.id)}
+      label={`Delete ${tranche.name}`}
+      confirmMessage={`Delete the Tranche ${tranche.name}? Its loan Account and Transactions stay as they are.`}
+    >
+      <button type="submit" className={DANGER_BUTTON_CLASS}>
+        Delete Tranche
       </button>
     </ActionForm>
   );

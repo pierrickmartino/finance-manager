@@ -5,6 +5,7 @@ import { accountHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
 import {
   axisPercent,
+  maturityLabelSide,
   timelineAxis,
   trancheSpan,
   yearTicks,
@@ -151,6 +152,9 @@ function TrancheRow({ tranche, axis, today, date, fmt }: TrancheRowProps) {
 function TermBar({ tranche, axis, today, date, fmt }: TrancheRowProps) {
   const span = trancheSpan(axis, tranche, date);
   const end = percent(span.leftPercent + span.widthPercent);
+  // Before the bar's end when it ends past the middle, after it otherwise: never off the axis.
+  const labelSide =
+    maturityLabelSide(span) === 'before' ? '-translate-x-full pl-1' : 'translate-x-1 pr-1';
   const frame = span.isOpenEnded ? 'rounded-l-sm border-r-0 border-dashed' : 'rounded-sm';
   return (
     <>
@@ -168,7 +172,7 @@ function TermBar({ tranche, axis, today, date, fmt }: TrancheRowProps) {
         />
       </span>
       <span
-        className="absolute top-[calc(50%+0.6rem)] -translate-x-full bg-paper pl-1 text-xs whitespace-nowrap text-muted tabular-nums"
+        className={`absolute top-[calc(50%+0.6rem)] ${labelSide} bg-paper text-xs whitespace-nowrap text-muted tabular-nums`}
         style={{ left: end }}
       >
         <span className="sr-only">From {fmt.date(tranche.startDate)} to </span>
