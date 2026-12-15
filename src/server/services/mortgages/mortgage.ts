@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Queryable } from '@/server/db/client';
 import { mutate, type ServiceContext } from '../context';
 import { ConflictError, isUniqueViolation, NotFoundError, parseInput } from '../errors';
-import { findRealEstate } from '../real-estate/real-estate';
+import { findRealEstate } from '../real-estate';
 
 /** A debt secured on one of the household's Real Estate, named by the user. */
 export interface Mortgage {
@@ -47,10 +47,19 @@ async function withUniqueName<T>(name: string, write: () => Promise<T>): Promise
   }
 }
 
-export async function findMortgage(db: Queryable, id: string, lock = false): Promise<Mortgage> {
+/** A Mortgage as stored, with the Real Estate it is secured on; null for one created before it named one. */
+export interface MortgageRecord extends Mortgage {
+  realEstateId: string | null;
+}
+
+export async function findMortgage(
+  db: Queryable,
+  id: string,
+  lock = false,
+): Promise<MortgageRecord> {
   if (!mortgageId.safeParse(id).success) throw new NotFoundError(MORTGAGE_NOT_FOUND);
-  const result = await db.query<Mortgage>(
-    `SELECT id, name FROM mortgage WHERE id = $1${lock ? ' FOR UPDATE' : ''}`,
+  const result = await db.query<MortgageRecord>(
+    `SELECT id, name, real_estate_id AS "realEstateId" FROM mortgage WHERE id = $1${lock ? ' FOR UPDATE' : ''}`,
     [id],
   );
   const mortgage = result.rows[0];
@@ -84,14 +93,10 @@ export async function changeMortgageRealEstate(
 ): Promise<void> {
   const { realEstateId } = parseInput(realEstateInput, input);
   await mutate(ctx, async ({ tx, history }) => {
-    await findMortgage(tx, id, true);
+    const before = await findMortgage(tx, id, true);
     await findRealEstate(tx, realEstateId, true);
-    const before = await tx.query<{ realEstateId: string | null }>(
-      'SELECT real_estate_id AS "realEstateId" FROM mortgage WHERE id = $1',
-      [id],
-    );
     await tx.query('UPDATE mortgage SET real_estate_id = $1 WHERE id = $2', [realEstateId, id]);
-    await history.record('mortgage', id, before.rows[0]!, { realEstateId });
+    await history.record('mortgage', id, { realEstateId: before.realEstateId }, { realEstateId });
   });
 }
 

@@ -3,10 +3,10 @@ import type { Queryable } from '@/server/db/client';
 import { mutate, type ServiceContext } from '../context';
 import {
   ConflictError,
+  isForeignKeyViolation,
   isUniqueViolation,
   NotFoundError,
   parseInput,
-  ValidationError,
 } from '../errors';
 import type { Valuation } from './valuations';
 
@@ -107,25 +107,13 @@ export async function renameRealEstate(
   );
 }
 
-/** Refuses to delete a Real Estate while a Mortgage names it: no Mortgage loses its Real Estate. */
-async function refuseIfNamedByMortgage(db: Queryable, realEstate: RealEstate): Promise<void> {
-  const result = await db.query<{ name: string }>(
-    'SELECT name FROM mortgage WHERE real_estate_id = $1 ORDER BY lower(name), name',
-    [realEstate.id],
-  );
-  if (result.rows.length === 0) return;
-  const names = result.rows.map(({ name }) => name).join(', ');
-  const which = result.rows.length === 1 ? "that Mortgage's" : "those Mortgages'";
-  throw new ValidationError(
-    `"${realEstate.name}" can't be deleted while a Mortgage names it (${names}). Change ${which} Real Estate first.`,
-  );
-}
-
-/** Deletes a Real Estate with its Valuations, unless a Mortgage names it. */
+/**
+ * Deletes a Real Estate with its Valuations. A Mortgage naming it holds a foreign key on it
+ * (ON DELETE RESTRICT), so the delete is refused while one does: no Mortgage loses its Real Estate.
+ */
 export async function deleteRealEstate(ctx: ServiceContext, id: string): Promise<void> {
   await mutate(ctx, async ({ tx, history }) => {
     const before = await findRealEstate(tx, id, true);
-    await refuseIfNamedByMortgage(tx, before);
     const valuations = await tx.query<Valuation>(
       `DELETE FROM valuation WHERE real_estate_id = $1
        RETURNING id, real_estate_id AS "realEstateId", date, amount_minor AS "amountMinor"`,
@@ -134,23 +122,43 @@ export async function deleteRealEstate(ctx: ServiceContext, id: string): Promise
     for (const { id: valuationId, ...valuation } of valuations.rows) {
       await history.record('valuation', valuationId, valuation, null);
     }
-    await tx.query('DELETE FROM real_estate WHERE id = $1', [id]);
+    await refuseIfReferenced(before, () => tx.query('DELETE FROM real_estate WHERE id = $1', [id]));
     await history.record('real_estate', id, { name: before.name }, null);
   });
 }
 
-// Each Real Estate's latest Valuation on or before $1, if any.
+/** Runs the delete of a Real Estate, mapping a row still referencing it to a user message. */
+async function refuseIfReferenced<T>(realEstate: RealEstate, write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error: unknown) {
+    if (isForeignKeyViolation(error)) {
+      throw new ConflictError(
+        `"${realEstate.name}" can't be deleted while a Mortgage names it. Change the Real Estate of every Mortgage naming it first.`,
+      );
+    }
+    throw error;
+  }
+}
+
+/**
+ * A scalar subquery: the amount of the latest Valuation of Real Estate `r` on or before the SQL
+ * date expression `date`, NULL before its first. The one place a value on a date is read.
+ */
+const latestValuationOn = (date: string): string => `(
+  SELECT amount_minor FROM valuation
+  WHERE real_estate_id = r.id AND date <= ${date}
+  ORDER BY date DESC
+  LIMIT 1
+)`;
+
+// Each Real Estate with its value on $1: zero before its first Valuation, sold at a zero one.
 const SELECT_VALUES = `
   SELECT r.id, r.name,
          COALESCE(v.amount_minor, 0)::bigint AS "valueMinor",
          COALESCE(v.amount_minor = 0, false) AS "isSold"
   FROM real_estate r
-  LEFT JOIN LATERAL (
-    SELECT amount_minor FROM valuation
-    WHERE real_estate_id = r.id AND date <= $1
-    ORDER BY date DESC
-    LIMIT 1
-  ) v ON true`;
+  CROSS JOIN LATERAL (SELECT ${latestValuationOn('$1')} AS amount_minor) v`;
 
 /**
  * The value of every Real Estate together on each of `dates`, in CHF minor units, in the order
@@ -166,12 +174,7 @@ export async function realEstateTotalsOn(
     `SELECT d.n::int AS n, coalesce(sum(v.amount_minor), 0)::bigint AS "totalMinor"
      FROM unnest($1::date[]) WITH ORDINALITY AS d(date, n)
      CROSS JOIN real_estate r
-     CROSS JOIN LATERAL (
-       SELECT amount_minor FROM valuation
-       WHERE real_estate_id = r.id AND date <= d.date
-       ORDER BY date DESC
-       LIMIT 1
-     ) v
+     CROSS JOIN LATERAL (SELECT ${latestValuationOn('d.date')} AS amount_minor) v
      GROUP BY d.n`,
     [dates],
   );
@@ -190,12 +193,7 @@ export async function realEstateValuedBetween(
 ): Promise<string[]> {
   const result = await db.query<{ id: string }>(
     `SELECT r.id FROM real_estate r
-     WHERE (
-       SELECT amount_minor FROM valuation
-       WHERE real_estate_id = r.id AND date <= $1
-       ORDER BY date DESC
-       LIMIT 1
-     ) > 0
+     WHERE ${latestValuationOn('$1')} > 0
      OR EXISTS (
        SELECT 1 FROM valuation
        WHERE real_estate_id = r.id AND date > $1 AND date <= $2 AND amount_minor > 0
@@ -204,6 +202,19 @@ export async function realEstateValuedBetween(
     [from, to],
   );
   return result.rows.map((row) => row.id);
+}
+
+/** A Real Estate with its value on `date`. */
+export async function findRealEstateValue(
+  db: Queryable,
+  id: string,
+  date: string,
+): Promise<RealEstateValue> {
+  if (!realEstateId.safeParse(id).success) throw new NotFoundError(REAL_ESTATE_NOT_FOUND);
+  const result = await db.query<RealEstateValue>(`${SELECT_VALUES} WHERE r.id = $2`, [date, id]);
+  const found = result.rows[0];
+  if (!found) throw new NotFoundError(REAL_ESTATE_NOT_FOUND);
+  return found;
 }
 
 /** Every Real Estate, by name, with its value on the date. */

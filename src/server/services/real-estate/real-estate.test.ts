@@ -3,13 +3,12 @@ import { setupTestDatabase } from '@test/support/db';
 import { createAccount } from '../accounts';
 import { createBank } from '../banks';
 import { listHistory } from '../history';
-import { addTranche, createMortgage } from '../mortgages';
+import { addTranche, createMortgage, getRealEstateSummary } from '../mortgages';
 import { createManualTransaction } from '../transactions/manual';
 import {
   createRealEstate,
   deleteRealEstate,
   deleteValuation,
-  getRealEstate,
   listRealEstate,
   recordValuation,
   renameRealEstate,
@@ -139,7 +138,7 @@ describe('Real Estate', () => {
     const done = await recordValuation(t.ctx, home.id, { date: '2025-06-30', amountMinor: 2_100 });
     const later = await recordValuation(t.ctx, home.id, { date: '2026-06-30', amountMinor: 2_000 });
 
-    expect(await getRealEstate(t.ctx, home.id, { date: '2026-01-01' })).toEqual({
+    expect(await getRealEstateSummary(t.ctx, home.id, { date: '2026-01-01' })).toEqual({
       id: home.id,
       name: 'Home',
       date: '2026-01-01',
@@ -154,7 +153,7 @@ describe('Real Estate', () => {
         { ...built, changeMinor: null },
       ],
     });
-    await expect(getRealEstate(t.ctx, 'nope', { date: TODAY })).rejects.toMatchObject({
+    await expect(getRealEstateSummary(t.ctx, 'nope', { date: TODAY })).rejects.toMatchObject({
       code: 'not_found',
     });
   });
@@ -167,7 +166,7 @@ describe('Real Estate', () => {
     await deleteRealEstate(t.ctx, home.id);
 
     expect(await listRealEstate(t.ctx, { date: TODAY })).toMatchObject([{ id: keep.id }]);
-    await expect(getRealEstate(t.ctx, home.id, { date: TODAY })).rejects.toMatchObject({
+    await expect(getRealEstateSummary(t.ctx, home.id, { date: TODAY })).rejects.toMatchObject({
       code: 'not_found',
       message: 'Real Estate not found',
     });
@@ -182,11 +181,11 @@ describe('Real Estate', () => {
     await createMortgage(t.ctx, { name: 'Fixed 10y', realEstateId: home.id });
 
     await expect(deleteRealEstate(t.ctx, home.id)).rejects.toMatchObject({
-      code: 'validation',
+      code: 'conflict',
       message:
-        '"Home" can\'t be deleted while a Mortgage names it (Fixed 10y). Change that Mortgage\'s Real Estate first.',
+        '"Home" can\'t be deleted while a Mortgage names it. Change the Real Estate of every Mortgage naming it first.',
     });
-    expect(await getRealEstate(t.ctx, home.id, { date: TODAY })).toMatchObject({
+    expect(await getRealEstateSummary(t.ctx, home.id, { date: TODAY })).toMatchObject({
       valueMinor: 100,
     });
   });
@@ -302,8 +301,8 @@ describe('Equity and Loan-to-value', () => {
       description: 'Amortisation',
     });
 
-    const before = await getRealEstate(t.ctx, home.id, { date: '2025-06-29' });
-    const after = await getRealEstate(t.ctx, home.id, { date: '2025-06-30' });
+    const before = await getRealEstateSummary(t.ctx, home.id, { date: '2025-06-29' });
+    const after = await getRealEstateSummary(t.ctx, home.id, { date: '2025-06-30' });
 
     expect(before).toMatchObject({
       mortgages: [{ id: mortgageId, name: 'Fixed 10y', outstandingBalanceMinor: -150_000_000 }],
@@ -325,7 +324,7 @@ describe('Equity and Loan-to-value', () => {
     await seedMortgage(home.id, 'First', 120_000_000);
     await seedMortgage(other.id, 'Elsewhere', 90_000_000);
 
-    expect(await getRealEstate(t.ctx, home.id, { date: TODAY })).toMatchObject({
+    expect(await getRealEstateSummary(t.ctx, home.id, { date: TODAY })).toMatchObject({
       mortgages: [
         { name: 'First', outstandingBalanceMinor: -120_000_000 },
         { name: 'Second', outstandingBalanceMinor: -40_000_000 },
@@ -340,7 +339,7 @@ describe('Equity and Loan-to-value', () => {
     await recordValuation(t.ctx, home.id, { date: '2025-01-01', amountMinor: 200_000_000 });
     await seedMortgage(home.id, 'Fixed 10y', 150_000_000);
 
-    expect(await getRealEstate(t.ctx, home.id, { date: '2024-06-30' })).toMatchObject({
+    expect(await getRealEstateSummary(t.ctx, home.id, { date: '2024-06-30' })).toMatchObject({
       valueMinor: 0,
       equityMinor: -150_000_000,
       loanToValue: null,

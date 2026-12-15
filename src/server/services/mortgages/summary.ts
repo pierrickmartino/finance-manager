@@ -6,6 +6,7 @@ import type { Queryable } from '@/server/db/client';
 import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
 import { loadRateTable, type RateTable } from '../fx';
+import { findRealEstate } from '../real-estate';
 import { balanceInChf, sumOrNull } from './chf';
 import { findMortgage } from './mortgage';
 import { loadPledgedAccounts, type PledgedAccount } from './pledges';
@@ -83,19 +84,6 @@ export interface MortgageSummary {
    * while the 3a do not cover the debt); null when a balance has no rate to CHF.
    */
   netDebtMinor: number | null;
-}
-
-/** The Real Estate the Mortgage is secured on, if it names one. */
-async function loadSecuringRealEstate(
-  db: Queryable,
-  mortgageId: string,
-): Promise<SecuringRealEstate | null> {
-  const result = await db.query<SecuringRealEstate>(
-    `SELECT r.id, r.name FROM mortgage m JOIN real_estate r ON r.id = m.real_estate_id
-      WHERE m.id = $1`,
-    [mortgageId],
-  );
-  return result.rows[0] ?? null;
 }
 
 /** Whole months from `from` until `to`, never below 0. */
@@ -228,9 +216,9 @@ export async function getMortgageSummary(
   options: { date?: string } = {},
 ): Promise<MortgageSummary> {
   const date = parseInput(summaryInput, options).date ?? swissToday();
-  const mortgage = await findMortgage(ctx.db, id);
+  const { realEstateId, ...mortgage } = await findMortgage(ctx.db, id);
   const [realEstate, rows, pledgedAccounts, accounts, rates] = await Promise.all([
-    loadSecuringRealEstate(ctx.db, id),
+    realEstateId === null ? null : findRealEstate(ctx.db, realEstateId),
     loadTrancheRows(ctx.db, id),
     loadPledgedAccounts(ctx.db, id),
     listAccounts(ctx),

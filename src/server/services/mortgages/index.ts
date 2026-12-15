@@ -25,6 +25,11 @@ export {
   type TrancheSummary,
 } from './summary';
 export {
+  getRealEstateSummary,
+  type RealEstateSummary,
+  type SecuredMortgage,
+} from './real-estate-summary';
+export {
   listPledgeCandidates,
   pledgeAccount,
   unpledgeAccount,

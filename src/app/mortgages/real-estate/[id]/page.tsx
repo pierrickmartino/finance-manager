@@ -22,11 +22,8 @@ import { getFormatter } from '@/server/formatter';
 import { NotFoundError } from '@/server/services/errors';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import { swissToday } from '@/server/services/fx/dates';
-import {
-  getRealEstate,
-  type RealEstateSummary,
-  type ValuationChange,
-} from '@/server/services/real-estate';
+import { getRealEstateSummary, type RealEstateSummary } from '@/server/services/mortgages';
+import type { ValuationChange } from '@/server/services/real-estate';
 import { HEAD_CELL, NUMBER_CELL, NUMBER_HEAD_CELL } from '../../[id]/table-cells';
 import {
   DeleteRealEstateButton,
@@ -47,7 +44,7 @@ interface RealEstatePageProps {
 
 async function loadRealEstate(id: string, date: string): Promise<RealEstateSummary> {
   try {
-    return await getRealEstate(await getServiceContext(), id, { date });
+    return await getRealEstateSummary(await getServiceContext(), id, { date });
   } catch (error: unknown) {
     if (error instanceof NotFoundError) notFound();
     throw error;

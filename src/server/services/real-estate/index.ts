@@ -1,6 +1,7 @@
 export {
   createRealEstate,
   deleteRealEstate,
+  findRealEstate,
   listRealEstate,
   realEstateTotalsOn,
   realEstateValuedBetween,
@@ -17,9 +18,4 @@ export {
   type Valuation,
   type ValuationInput,
 } from './valuations';
-export {
-  getRealEstate,
-  type RealEstateSummary,
-  type SecuredMortgage,
-  type ValuationChange,
-} from './summary';
+export { getRealEstate, type RealEstateDetail, type ValuationChange } from './summary';

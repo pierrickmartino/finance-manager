@@ -287,7 +287,8 @@ export async function readMortgageOverPeriod(
     ),
   }));
   return {
-    ...mortgage,
+    id: mortgage.id,
+    name: mortgage.name,
     preset,
     ...range,
     tranches,
