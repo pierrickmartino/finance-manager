@@ -10,7 +10,13 @@ import {
   type FormEvent,
 } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
-import { FieldError, SelectField, SubmitButton, TextField } from '@/components/form';
+import {
+  FieldError,
+  SelectField,
+  SubmitButton,
+  TextField,
+  type SubmitTone,
+} from '@/components/form';
 import type { ActionResult } from '@/server/actions';
 import {
   ACCOUNT_KIND_LABELS,
@@ -43,11 +49,13 @@ interface AccountFormProps {
   banks: Bank[];
   action: AccountAction;
   submitLabel: string;
+  /** The submit button's weight; secondary where another form holds the view's main action. */
+  submitTone?: SubmitTone;
   /** Prefills the form for editing. */
   account?: Account;
 }
 
-export function AccountForm({ banks, action, submitLabel, account }: AccountFormProps) {
+export function AccountForm({ banks, action, submitLabel, submitTone, account }: AccountFormProps) {
   const fmt = useFormatter();
   const formRef = useRef<HTMLFormElement>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -175,7 +183,9 @@ export function AccountForm({ banks, action, submitLabel, account }: AccountForm
         />
       </div>
       <div>
-        <SubmitButton isPending={isPending}>{submitLabel}</SubmitButton>
+        <SubmitButton isPending={isPending} tone={submitTone}>
+          {submitLabel}
+        </SubmitButton>
       </div>
       {generalError && <FieldError message={generalError} />}
       {state?.ok && account && (

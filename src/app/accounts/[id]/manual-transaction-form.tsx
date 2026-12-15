@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, useRef, type FormEvent } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
-import { FieldError, SubmitButton, TextField } from '@/components/form';
+import { FieldError, SubmitButton, TextField, type SubmitTone } from '@/components/form';
 import type { ActionResult } from '@/server/actions';
 import type { Transaction } from '@/server/services/transactions/model';
 
@@ -15,6 +15,8 @@ interface ManualTransactionFormProps {
   action: TransactionAction;
   currency: string;
   submitLabel: string;
+  /** The submit button's weight; secondary where another form holds the view's main action. */
+  submitTone?: SubmitTone;
   /** Prefills the form for editing. Without it, the form is a quick-entry form. */
   transaction?: Transaction;
   /** Quick entry: the date the first row starts with. */
@@ -29,6 +31,7 @@ export function ManualTransactionForm({
   action,
   currency,
   submitLabel,
+  submitTone,
   transaction,
   defaultDate,
 }: ManualTransactionFormProps) {
@@ -97,7 +100,9 @@ export function ManualTransactionForm({
           defaultValue={transaction?.counterpartyName ?? ''}
         />
         <div>
-          <SubmitButton isPending={isPending}>{submitLabel}</SubmitButton>
+          <SubmitButton isPending={isPending} tone={submitTone}>
+            {submitLabel}
+          </SubmitButton>
         </div>
       </div>
       {state && !state.ok && <FieldError message={state.error} />}

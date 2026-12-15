@@ -1,13 +1,16 @@
 import Link from 'next/link';
 import { BADGE_CLASS } from '@/components/surface';
-import { accountHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
 import type { LedgerGapRow, LedgerStatementBalanceRow } from '@/server/services/accounts/ledger';
-
-/** The Ledger table's cells, as its Transaction rows lay them out (solid rows on the card). */
-const CELL = 'px-3 py-2 align-top';
-const AMOUNT_CELL = `${CELL} text-right whitespace-nowrap tabular-nums`;
-const ROW_CLASS = 'bg-surface';
+import {
+  AMOUNT_CELL,
+  CELL,
+  manageSectionHref,
+  PHONE,
+  ROW_CLASS,
+  SpanningCell,
+  WIDE,
+} from './ledger-cells';
 
 interface LedgerCheckRowProps {
   row: LedgerStatementBalanceRow | LedgerGapRow;
@@ -31,8 +34,9 @@ const SOURCE_TEXT: Record<LedgerStatementBalanceRow['source'], string> = {
 };
 
 /**
- * The Bank's balance at the end of its day, beside the computed balance it is checked against;
- * flagged with the difference (computed − Bank) when they disagree (ADR-0014: never re-anchored).
+ * The Bank's balance at the end of its day, named and shown in the row, beside the computed
+ * balance it is checked against in the Balance column; flagged with the difference
+ * (computed − Bank) when they disagree (ADR-0014: never re-anchored). Neither is money in or out.
  */
 function StatementBalanceRow({
   row,
@@ -45,7 +49,9 @@ function StatementBalanceRow({
 }) {
   return (
     <tr className={ROW_CLASS}>
-      <td className={`${CELL} whitespace-nowrap text-muted tabular-nums`}>{fmt.date(row.date)}</td>
+      <td className={`${WIDE} ${CELL} whitespace-nowrap text-muted tabular-nums`}>
+        {fmt.date(row.date)}
+      </td>
       <td className={`${CELL} max-w-0 w-full`}>
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium text-ink-soft">Statement balance</span>
@@ -53,39 +59,45 @@ function StatementBalanceRow({
             <span className={BADGE_CLASS.warning}>Differs by {amount(row.differenceMinor)}</span>
           )}
         </div>
-        <div className="truncate text-xs text-muted">{SOURCE_TEXT[row.source]}</div>
+        <div className="text-xs text-muted">
+          <span className={`${PHONE} tabular-nums`}>{fmt.date(row.date)} · </span>
+          {SOURCE_TEXT[row.source]}:{' '}
+          <span className={`tabular-nums ${row.isMismatch ? 'text-warning' : 'text-ink-soft'}`}>
+            {amount(row.balanceMinor)}
+          </span>
+        </div>
       </td>
-      <td
-        colSpan={2}
-        className={`${AMOUNT_CELL} ${row.isMismatch ? 'text-warning' : 'text-muted'}`}
-      >
-        <span className="sr-only">Bank: </span>
-        {amount(row.balanceMinor)}
+      <td className={WIDE} />
+      <td className={WIDE} />
+      <td className={`${AMOUNT_CELL} text-ink-soft`}>
+        <span className="sr-only">Computed: </span>
+        {amount(row.computedMinor)}
       </td>
-      <td className={`${AMOUNT_CELL} text-ink-soft`}>{amount(row.computedMinor)}</td>
     </tr>
   );
 }
 
-/** A Gap's days: the balance after it may be missing Transactions; fixed on the Manage tab. */
+/** A Gap's days: the balance after it may be missing Transactions; fixed on the Manage tab's Import form. */
 function GapRow({ row, accountId, fmt }: { row: LedgerGapRow; accountId: string; fmt: Formatter }) {
   const days =
     row.from === row.to ? fmt.date(row.from) : `${fmt.date(row.from)} – ${fmt.date(row.to)}`;
   return (
     <tr className={ROW_CLASS}>
-      <td className={`${CELL} whitespace-nowrap text-muted tabular-nums`}>{fmt.date(row.date)}</td>
-      <td colSpan={4} className={CELL}>
+      <td className={`${WIDE} ${CELL} whitespace-nowrap text-muted tabular-nums`}>
+        {fmt.date(row.date)}
+      </td>
+      <SpanningCell wide={4} phone={2} className={CELL}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className={BADGE_CLASS.warning}>Gap</span>
           <span className="text-ink-soft">No Import covers {days}.</span>
           <Link
-            href={accountHref(accountId, { tab: 'manage' })}
+            href={manageSectionHref(accountId, 'import-file')}
             className="font-medium text-accent-ink hover:underline"
           >
             Import a file or add Manual transactions →
           </Link>
         </div>
-      </td>
+      </SpanningCell>
     </tr>
   );
 }

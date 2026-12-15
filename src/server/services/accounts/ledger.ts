@@ -102,6 +102,8 @@ export interface Ledger {
   presets: PeriodPreset[];
   /** The Period's first and last day, both included. */
   period: DateSpan;
+  /** The Account's latest Transaction's or Balance snapshot's date, in or out of the Period. */
+  latestDate: string | null;
   /** The balance at the end of the day before the Period. */
   opening: LedgerBalance;
   /** The balance at the end of the Period's last day. */
@@ -425,7 +427,7 @@ export async function readLedger(ctx: ServiceContext, options: LedgerInput): Pro
   const input = parseInput(ledgerInput, options);
   const account = await getAccount(ctx, input.accountId);
   const today = input.today ?? swissToday();
-  const { presets, preset, period } = await resolveLedgerPeriod(
+  const { presets, preset, period, latestDate } = await resolveLedgerPeriod(
     ctx.db,
     account,
     input.preset,
@@ -447,6 +449,7 @@ export async function readLedger(ctx: ServiceContext, options: LedgerInput): Pro
     mode,
     presets,
     period,
+    latestDate,
     opening,
     closing,
     chf: await chfOf(ctx, account.currency, opening, closing),

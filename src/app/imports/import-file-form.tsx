@@ -20,7 +20,13 @@ export function ImportFileForm({ formatLabel, action }: ImportFileFormProps) {
         <label htmlFor={id} className="text-sm font-medium">
           Bank file ({formatLabel})
         </label>
-        <input id={id} name="file" type="file" required className="text-sm" />
+        <input
+          id={id}
+          name="file"
+          type="file"
+          required
+          className="text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-rule-strong file:bg-surface file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-ink hover:file:bg-sunken"
+        />
       </div>
       <div>
         <SubmitButton isPending={isPending}>Preview import</SubmitButton>

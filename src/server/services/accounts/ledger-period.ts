@@ -1,5 +1,6 @@
 import {
   PERIOD_PRESETS,
+  QUICK_PERIOD_PRESETS,
   periodStart,
   presetPeriod,
   type PeriodPreset,
@@ -14,19 +15,28 @@ import type { Account } from '.';
  * Balance snapshot. All time starts there, and presets that would start before it are not offered.
  */
 
-/** The preset a Ledger opens on: Last 30 days, or All time for an archived Account. */
-const OPENING_PRESET: PeriodPreset = 'rolling-30-days';
+/** An archived Account's Ledger opens on All time. */
 const ARCHIVED_OPENING_PRESET: PeriodPreset = 'all-time';
 
-/** The Account's first Transaction's or Balance snapshot's date, the earlier one; null for none. */
-async function ledgerDataStart(db: Queryable, accountId: string): Promise<string | null> {
-  const result = await db.query<{ start: string | null }>(
+/** The days the Account's Transactions and Balance snapshots span; nulls for none. */
+interface LedgerDataSpan {
+  /** The first Transaction's or Balance snapshot's date, the earlier one. */
+  start: string | null;
+  /** The last Transaction's or Balance snapshot's date, the later one. */
+  end: string | null;
+}
+
+async function ledgerDataSpan(db: Queryable, accountId: string): Promise<LedgerDataSpan> {
+  const result = await db.query<LedgerDataSpan>(
     `SELECT least(
        (SELECT min(booking_date) FROM "transaction" WHERE account_id = $1),
-       (SELECT min(date) FROM balance_snapshot WHERE account_id = $1)) AS start`,
+       (SELECT min(date) FROM balance_snapshot WHERE account_id = $1)) AS start,
+     greatest(
+       (SELECT max(booking_date) FROM "transaction" WHERE account_id = $1),
+       (SELECT max(date) FROM balance_snapshot WHERE account_id = $1)) AS "end"`,
     [accountId],
   );
-  return result.rows[0]?.start ?? null;
+  return result.rows[0] ?? { start: null, end: null };
 }
 
 /**
@@ -42,19 +52,37 @@ function ledgerPresets(today: string, dataStart: string | null): PeriodPreset[] 
 }
 
 /**
+ * The preset a Ledger opens on: the shortest offered quick preset (the control's segments, in
+ * their order) whose Period holds the latest Transaction or Balance snapshot, so it never opens
+ * on an empty table while there is data; All time when none does, or for an archived Account.
+ */
+function openingPreset(
+  account: Pick<Account, 'archivedAt'>,
+  offered: readonly PeriodPreset[],
+  today: string,
+  dataEnd: string | null,
+): PeriodPreset {
+  if (account.archivedAt || dataEnd === null) return ARCHIVED_OPENING_PRESET;
+  const holdsLatest = QUICK_PERIOD_PRESETS.find(
+    (preset) => offered.includes(preset) && periodStart(presetPeriod(preset), today) <= dataEnd,
+  );
+  return holdsLatest ?? 'all-time';
+}
+
+/**
  * The preset a Ledger is read over: the one asked for when it is offered, else the one it opens
- * on (All time for an archived Account), or All time when that one is not offered either. A
- * preset that is not offered would start before the Account's data, so it is read as an unknown
- * one is.
+ * on (`openingPreset`). A preset that is not offered would start before the Account's data, so it
+ * is read as an unknown one is.
  */
 function ledgerPreset(
   account: Pick<Account, 'archivedAt'>,
   offered: readonly PeriodPreset[],
   asked: PeriodPreset | undefined,
+  today: string,
+  dataEnd: string | null,
 ): PeriodPreset {
   if (asked && offered.includes(asked)) return asked;
-  const opening = account.archivedAt ? ARCHIVED_OPENING_PRESET : OPENING_PRESET;
-  return offered.includes(opening) ? opening : 'all-time';
+  return openingPreset(account, offered, today, dataEnd);
 }
 
 /** A Ledger's Period as resolved: the presets offered, the one read over and its days. */
@@ -62,6 +90,8 @@ export interface LedgerPeriodChoice {
   presets: PeriodPreset[];
   preset: PeriodPreset;
   period: DateSpan;
+  /** The Account's latest Transaction's or Balance snapshot's date; null for none. */
+  latestDate: string | null;
 }
 
 /**
@@ -75,10 +105,10 @@ export async function resolveLedgerPeriod(
   asked: PeriodPreset | undefined,
   today: string,
 ): Promise<LedgerPeriodChoice> {
-  const dataStart = await ledgerDataStart(db, account.id);
-  const presets = ledgerPresets(today, dataStart);
-  const preset = ledgerPreset(account, presets, asked);
-  return { presets, preset, period: ledgerPeriod(preset, today, dataStart) };
+  const { start, end } = await ledgerDataSpan(db, account.id);
+  const presets = ledgerPresets(today, start);
+  const preset = ledgerPreset(account, presets, asked, today, end);
+  return { presets, preset, period: ledgerPeriod(preset, today, start), latestDate: end };
 }
 
 /** The Period a preset gives on `today`: All time from the data's start, never past today. */

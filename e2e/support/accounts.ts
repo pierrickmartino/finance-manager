@@ -36,3 +36,9 @@ export async function openAccountManage(page: Page, name: string): Promise<void>
     .click();
   await expect(page).toHaveURL(/\?tab=manage$/);
 }
+
+/** On the Manage tab: unfolds the Account's Settings (its form and Archive), folded by default. */
+export async function openAccountSettings(page: Page): Promise<void> {
+  await page.getByRole('heading', { name: 'Settings', level: 2 }).click();
+  await expect(page.getByRole('button', { name: 'Save' })).toBeVisible();
+}

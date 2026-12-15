@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react';
 import { FieldError } from '@/components/form';
+import { SECONDARY_BUTTON_CLASS } from '@/components/surface';
 import type { ActionResult } from '@/server/actions';
 import type { Account } from '@/server/services/accounts';
 
@@ -9,6 +10,7 @@ interface ArchiveAccountButtonProps {
   action: (previous: ActionResult<Account> | null) => Promise<ActionResult<Account>>;
 }
 
+/** Archives the Account, after saying what that keeps and that it can't be undone. */
 export function ArchiveAccountButton({ action }: ArchiveAccountButtonProps) {
   const [state, formAction, isPending] = useActionState(action, null);
 
@@ -20,17 +22,15 @@ export function ArchiveAccountButton({ action }: ArchiveAccountButtonProps) {
           event.preventDefault();
         }
       }}
-      className="flex flex-col gap-2 border-t border-rule pt-4"
+      className="flex flex-col items-start gap-2 border-t border-rule pt-4"
     >
-      <div>
-        <button
-          type="submit"
-          disabled={isPending}
-          className="rounded-md border border-rule-strong px-3 py-1.5 text-sm font-medium hover:bg-sunken disabled:opacity-50"
-        >
-          Archive Account
-        </button>
-      </div>
+      <p className="max-w-prose text-sm text-pretty text-muted">
+        An archived Account keeps its Transactions, its History and its place in past reports, but
+        takes no new Imports or Manual transactions. Archiving can&apos;t be undone.
+      </p>
+      <button type="submit" disabled={isPending} className={SECONDARY_BUTTON_CLASS}>
+        Archive Account
+      </button>
       {state && !state.ok && <FieldError message={state.error} />}
     </form>
   );

@@ -45,7 +45,7 @@ export async function LedgerTab({ account, preset, selected, fmt }: LedgerTabPro
           Open in Transactions list
         </Link>
       </div>
-      <LedgerTable ledger={ledger} fmt={fmt} />
+      <LedgerTable ledger={ledger} selected={opened ? selected : ''} fmt={fmt} />
       {opened && <LedgerDrawerPanel view={opened} fmt={fmt} ledger={list} />}
     </div>
   );

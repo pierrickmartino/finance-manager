@@ -22,9 +22,22 @@ interface ManageTabProps {
   fmt: Formatter;
 }
 
+/** The Manage tab's sections, as its index links to them (their headings' ids). */
+function sectionsOf(account: Account): { id: string; label: string }[] {
+  const canImport = account.importFormat !== null && account.archivedAt === null;
+  return [
+    ...(canImport ? [{ id: 'import-file', label: 'Import a file' }] : []),
+    { id: 'imports', label: 'Imports' },
+    { id: 'manual-transactions', label: 'Manual transactions' },
+    { id: 'balance-snapshots', label: 'Balance snapshots' },
+    { id: 'settings', label: 'Settings' },
+  ];
+}
+
 /**
- * The Account page's Manage tab: its Imports, Manual transactions, Balance snapshots, settings
- * and Archive, in that order.
+ * The Account page's Manage tab: an index of its sections, then its Import form, Imports, Manual
+ * transactions and Balance snapshots, the work that fills the Ledger. Its settings and Archive,
+ * rarely needed, wait folded at the end. Only the Import form's button is primary.
  */
 export async function ManageTab({ account, snapshots, fmt }: ManageTabProps) {
   const ctx = await getServiceContext();
@@ -35,6 +48,18 @@ export async function ManageTab({ account, snapshots, fmt }: ManageTabProps) {
   ]);
   return (
     <>
+      <nav aria-label="Manage sections" className="-mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        {sectionsOf(account).map((section) => (
+          <a
+            key={section.id}
+            href={`#${section.id}`}
+            className="text-ink-soft hover:text-ink hover:underline"
+          >
+            {section.label}
+          </a>
+        ))}
+      </nav>
+
       {account.importFormat && !account.archivedAt && (
         <section aria-labelledby="import-file" className="flex flex-col gap-3">
           <h2 id="import-file" className={SECTION_TITLE_CLASS}>
@@ -63,17 +88,29 @@ export async function ManageTab({ account, snapshots, fmt }: ManageTabProps) {
 
       <BalanceSnapshotsSection account={account} snapshots={snapshots} fmt={fmt} />
 
-      <AccountForm
-        key={JSON.stringify(account)}
-        banks={banks}
-        account={account}
-        action={updateAccountAction.bind(null, account.id)}
-        submitLabel="Save"
-      />
-
-      {!account.archivedAt && (
-        <ArchiveAccountButton action={archiveAccountAction.bind(null, account.id)} />
-      )}
+      <details className="group flex flex-col gap-3">
+        <summary className="cursor-pointer marker:text-muted">
+          <h2 id="settings" className={`${SECTION_TITLE_CLASS} inline`}>
+            Settings
+          </h2>
+          <span className="ml-2 text-sm text-muted group-open:hidden">
+            Bank, name, Currency, IBAN, Import format, opening balance, Archive
+          </span>
+        </summary>
+        <div className="flex flex-col gap-6 pt-3">
+          <AccountForm
+            key={JSON.stringify(account)}
+            banks={banks}
+            account={account}
+            action={updateAccountAction.bind(null, account.id)}
+            submitLabel="Save"
+            submitTone="secondary"
+          />
+          {!account.archivedAt && (
+            <ArchiveAccountButton action={archiveAccountAction.bind(null, account.id)} />
+          )}
+        </div>
+      </details>
     </>
   );
 }
