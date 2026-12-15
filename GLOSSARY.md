@@ -30,25 +30,33 @@ The rate on a given date for converting one Currency into the Base currency.
 _Avoid_: Exchange rate, conversion rate
 
 **Net worth**:
-The sum, in the Base currency, of every Account's balance on a date, each converted at that date's FX rate, plus every Home's value on that date. A loan's balance counts against it. It moves with FX rates even when no money moves.
+The sum, in the Base currency, of every Account's balance on a date, each converted at that date's FX rate, plus every Real Estate's value on that date. A loan's balance counts against it. It moves with FX rates even when no money moves.
 _Avoid_: Wealth, assets, total balance
 
 **FX effect**:
-The part of the change in Net worth over a stretch of time that comes from FX rates moving, not from money moving: each non-CHF Account's balance at the start, and each of its amounts in or out since, valued at the FX rate at the stretch's end instead of the rate on its own date; and what each cross-currency Transfer gained or lost against the FX rate on its date. An Account in the Base currency has none of the first. A loan's Balance snapshots, a Home's Valuations and other changes that are not FX never count in it.
+The part of the change in Net worth over a stretch of time that comes from FX rates moving, not from money moving: each non-CHF Account's balance at the start, and each of its amounts in or out since, valued at the FX rate at the stretch's end instead of the rate on its own date; and what each cross-currency Transfer gained or lost against the FX rate on its date. An Account in the Base currency has none of the first. A loan's Balance snapshots, a Real Estate's Valuations and other changes that are not FX never count in it.
 _Avoid_: Forex effect, currency gain, currency loss, exchange effect
 
 ### Borrowing
 
-**Home**:
+**Real Estate**:
 A property the household owns, named by the user, valued in the Base currency. It is not an Account: it has no Bank, no Transactions and no Import. Its value on a date is its latest Valuation on or before that date, and nothing before its first one.
-_Avoid_: Property, real estate, house, asset
+_Avoid_: Home, property, house, asset
 
 **Valuation**:
-What a Home is worth on a date, entered by hand.
-_Avoid_: Estimate, appraisal, home value snapshot
+What a Real Estate is worth on a date, entered by hand.
+_Avoid_: Estimate, appraisal, value snapshot
+
+**Equity**:
+A Real Estate's value on a date less the Outstanding balance of the Mortgages secured on it.
+_Avoid_: Net equity, own funds
+
+**Loan-to-value**:
+The Outstanding balance of the Mortgages secured on a Real Estate divided by its value on a date, as a percentage.
+_Avoid_: LTV ratio, loan ratio, mortgage ratio
 
 **Mortgage**:
-A debt secured on one Home, named by the user, made up of one or more Tranches, which may be at different Banks.
+A debt secured on one Real Estate, named by the user, made up of one or more Tranches, which may be at different Banks.
 _Avoid_: Hypothek, home loan
 
 **Tranche**:
