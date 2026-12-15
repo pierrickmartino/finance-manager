@@ -15,4 +15,9 @@ export {
   type Valuation,
   type ValuationInput,
 } from './valuations';
-export { getRealEstate, type RealEstateSummary, type ValuationChange } from './summary';
+export {
+  getRealEstate,
+  type RealEstateSummary,
+  type SecuredMortgage,
+  type ValuationChange,
+} from './summary';

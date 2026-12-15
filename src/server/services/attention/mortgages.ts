@@ -2,7 +2,11 @@ import { z } from 'zod';
 import { monthsEarlier } from '@/lib/dates';
 import { mortgagePath } from '@/lib/mortgages/links';
 import type { ServiceContext } from '../context';
-import { listTrancheMaturities, type TrancheMaturity } from '../mortgages';
+import {
+  listMortgagesWithoutRealEstate,
+  listTrancheMaturities,
+  type TrancheMaturity,
+} from '../mortgages';
 import { attentionKind, type AttentionTone } from './kind';
 
 /** How long before its Maturity date a Tranche is Maturing: time to fix a new rate. */
@@ -102,4 +106,32 @@ export const maturedKind = attentionKind<MaturedAttentionItem, string>({
   form: (item) => item.maturityDate,
   formSchema: z.iso.date(),
   gotWorse: (now, seen) => now < seen,
+});
+
+/** A Mortgage naming no Real Estate, as each created before Real Estate existed was left. */
+export interface NoRealEstateAttentionItem {
+  kind: 'no-real-estate';
+  /** The Mortgage. */
+  subject: string;
+  mortgageName: string;
+  /** The Mortgage page, where its Real Estate is chosen. */
+  href: ReturnType<typeof mortgagePath>;
+  tone: AttentionTone;
+}
+
+/** It has no form: it never gets worse, and goes away once the Mortgage names a Real Estate. */
+export const noRealEstateKind = attentionKind<NoRealEstateAttentionItem, null>({
+  async list(ctx) {
+    const mortgages = await listMortgagesWithoutRealEstate(ctx);
+    return mortgages.map(({ id, name }) => ({
+      kind: 'no-real-estate',
+      subject: id,
+      mortgageName: name,
+      href: mortgagePath(id),
+      tone: 'warning',
+    }));
+  },
+  form: () => null,
+  formSchema: z.null(),
+  gotWorse: () => false,
 });

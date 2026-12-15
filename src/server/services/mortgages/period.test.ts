@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
+import { createSecuredMortgage } from '@test/support/mortgages';
 import { createAccount } from '../accounts';
 import { listAccountBalances } from '../accounts/balances';
 import { createBank } from '../banks';
@@ -11,7 +12,6 @@ import { linkTransfer, splitLineSide, transactionSide } from '../transfers';
 import { seedEurRates } from '@test/support/fx';
 import {
   addTranche,
-  createMortgage,
   getMortgageSummary,
   listMortgageDrill,
   readMortgageOverPeriod,
@@ -112,7 +112,7 @@ async function netWorthOn(date: string): Promise<number> {
 
 describe('Principal repayments', () => {
   it("lower the Tranche's balance and leave Net worth unchanged, whole or by Split line", async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const current = await seedAccount('Current', 'current');
     const tranche = await seedTranche(mortgage.id, 'Fixed 10y');
     const before = await netWorthOn('2024-01-31');
@@ -129,7 +129,7 @@ describe('Principal repayments', () => {
 
 describe('A Mortgage over a Period', () => {
   it("reads from the preset's start, cut to the first Transaction, to today", async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const current = await seedAccount('Current', 'current');
     const tranche = await seedTranche(mortgage.id, 'Fixed 10y');
     await repayWhole(current, tranche, '2023-11-30', 1_000_000);
@@ -148,7 +148,7 @@ describe('A Mortgage over a Period', () => {
   });
 
   it('sums the Principal repayments in the Period per Tranche and in total, whole and split', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const current = await seedAccount('Current', 'current');
     const fixed = await seedTranche(mortgage.id, 'Fixed 10y');
     const saron = await seedTranche(mortgage.id, 'SARON');
@@ -194,7 +194,7 @@ describe('A Mortgage over a Period', () => {
   });
 
   it('counts the repayments naming each Tranche of one loan Account, and none naming no Tranche', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const current = await seedAccount('Current', 'current');
     const loan = await seedAccount('Mortgage account', 'loan');
     const first = await addTranche(t.ctx, mortgage.id, fixedTerms(loan));
@@ -225,7 +225,7 @@ describe('A Mortgage over a Period', () => {
   });
 
   it('converts each repayment to CHF at its booking date, unknown without a rate', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const euros = await seedAccount('Euros', 'current', 'EUR');
     const tranche = await seedTranche(mortgage.id, 'Euro tranche', 'EUR');
     await seedEurRates(t.ctx, [
@@ -252,7 +252,7 @@ describe('A Mortgage over a Period', () => {
   });
 
   it('refuses an unknown Mortgage and an unknown preset', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
 
     await expect(
       readMortgageOverPeriod(t.ctx, 'nope', { preset: 'all-time', today: '2024-06-30' }),
@@ -268,7 +268,7 @@ describe('A Mortgage over a Period', () => {
 
 describe("A Mortgage figure's Drill-down", () => {
   it("lists the Transactions behind a Tranche's figure, or the whole Mortgage's", async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const current = await seedAccount('Current', 'current');
     const fixed = await seedTranche(mortgage.id, 'Fixed 10y');
     const saron = await seedTranche(mortgage.id, 'SARON');
@@ -299,8 +299,8 @@ describe("A Mortgage figure's Drill-down", () => {
   });
 
   it('refuses a Tranche of another Mortgage and an unknown figure', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
-    const other = await createMortgage(t.ctx, { name: 'Chalet' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
+    const other = await createSecuredMortgage(t.ctx, { name: 'Chalet' });
     const elsewhere = await seedTranche(other.id, 'Chalet tranche');
     const reading = { preset: 'year-to-date', today: '2024-06-30' } as const;
 

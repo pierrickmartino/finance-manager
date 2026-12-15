@@ -55,10 +55,18 @@ export interface PledgedSummary extends PledgedAccount {
   chfBalanceMinor: number | null;
 }
 
+/** The Real Estate a Mortgage is secured on, as its page names and links it. */
+export interface SecuringRealEstate {
+  id: string;
+  name: string;
+}
+
 /** A Mortgage on a date: its Tranches, its Pledged 3a Accounts, its Outstanding balance and Net debt. */
 export interface MortgageSummary {
   id: string;
   name: string;
+  /** The Real Estate it is secured on; null for a Mortgage created before it named one. */
+  realEstate: SecuringRealEstate | null;
   date: string;
   tranches: TrancheSummary[];
   /** Each of its loan Accounts whose balance its Tranches' balances do not add up to. */
@@ -75,6 +83,19 @@ export interface MortgageSummary {
    * while the 3a do not cover the debt); null when a balance has no rate to CHF.
    */
   netDebtMinor: number | null;
+}
+
+/** The Real Estate the Mortgage is secured on, if it names one. */
+async function loadSecuringRealEstate(
+  db: Queryable,
+  mortgageId: string,
+): Promise<SecuringRealEstate | null> {
+  const result = await db.query<SecuringRealEstate>(
+    `SELECT r.id, r.name FROM mortgage m JOIN real_estate r ON r.id = m.real_estate_id
+      WHERE m.id = $1`,
+    [mortgageId],
+  );
+  return result.rows[0] ?? null;
 }
 
 /** Whole months from `from` until `to`, never below 0. */
@@ -208,7 +229,8 @@ export async function getMortgageSummary(
 ): Promise<MortgageSummary> {
   const date = parseInput(summaryInput, options).date ?? swissToday();
   const mortgage = await findMortgage(ctx.db, id);
-  const [rows, pledgedAccounts, accounts, rates] = await Promise.all([
+  const [realEstate, rows, pledgedAccounts, accounts, rates] = await Promise.all([
+    loadSecuringRealEstate(ctx.db, id),
     loadTrancheRows(ctx.db, id),
     loadPledgedAccounts(ctx.db, id),
     listAccounts(ctx),
@@ -238,6 +260,7 @@ export async function getMortgageSummary(
   ]);
   return {
     ...mortgage,
+    realEstate,
     date,
     tranches,
     notInTranche,

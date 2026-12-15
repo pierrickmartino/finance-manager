@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
+import { createSecuredMortgage } from '@test/support/mortgages';
 import { createAccount } from '../accounts';
 import { listAccountBalances } from '../accounts/balances';
 import { createBank } from '../banks';
@@ -7,13 +8,7 @@ import { createCategory, createCategoryGroup } from '../categories';
 import { createManualTransaction } from '../transactions/manual';
 import { splitTransaction } from '../transactions/split';
 import { linkTransfer, splitLineSide, transactionSide } from '../transfers';
-import {
-  addTranche,
-  createMortgage,
-  getMortgageSummary,
-  readMortgageOverPeriod,
-  type TrancheInput,
-} from '.';
+import { addTranche, getMortgageSummary, readMortgageOverPeriod, type TrancheInput } from '.';
 
 /**
  * A Refinancing (spec #445, GLOSSARY: Refinancing, ADR-0043): at a Maturity date, a new Tranche of
@@ -104,7 +99,7 @@ async function netWorthOn(date: string): Promise<number> {
  * takes the debt out of it.
  */
 async function refinance(newBank: string) {
-  const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+  const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
   const oldBank = await createBank(t.ctx, { name: 'Cantonal Bank' });
   const renewedBank =
     newBank === oldBank.name ? oldBank : await createBank(t.ctx, { name: newBank });
@@ -182,7 +177,7 @@ describe.each([
 
 describe('A Refinancing whose Transfer is a Split line of the new Tranche', () => {
   it('is no Principal repayment either', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const bank = await createBank(t.ctx, { name: 'Cantonal Bank' });
     const old = await seedTranche(mortgage.id, 'Fixed 5y', bank.id);
     const renewed = await seedTranche(mortgage.id, 'Fixed 10y', bank.id, RENEWED_TERMS, 0);
@@ -223,7 +218,7 @@ describe('A Refinancing whose Transfer is a Split line of the new Tranche', () =
 describe('A Refinancing within the same loan Account', () => {
   /** One loan Account holding the old Tranche, 1'000'000 of it repaid in 2020. */
   async function seedOld() {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const bank = await createBank(t.ctx, { name: 'Cantonal Bank' });
     const loan = await seedLoan('Mortgage account', bank.id, -BORROWED);
     const old = await addTranche(t.ctx, mortgage.id, fixedTerms(loan));
