@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
+import { createSecuredMortgage } from '@test/support/mortgages';
 import { createAccount } from '../accounts';
 import { listAccountBalances } from '../accounts/balances';
 import { createBank } from '../banks';
@@ -9,7 +10,6 @@ import { linkTransfer, transactionSide } from '../transfers';
 import { seedEurRates } from '@test/support/fx';
 import {
   addTranche,
-  createMortgage,
   getMortgageSummary,
   listMortgageDrill,
   listPledgeCandidates,
@@ -89,7 +89,7 @@ async function netWorthOn(date: string): Promise<number> {
 
 describe('Net debt', () => {
   it('equals the Outstanding balance when no 3a is pledged', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     await seedTranche(mortgage.id, 'Fixed 10y');
 
     const summary = await getMortgageSummary(t.ctx, mortgage.id, { date: '2024-01-31' });
@@ -99,7 +99,7 @@ describe('Net debt', () => {
   });
 
   it('adds the balance of a CHF Pledged 3a to the Outstanding balance', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     await seedTranche(mortgage.id, 'Fixed 10y');
     const pillar = await seedAccount('Pillar 3a', '3a', { openingBalanceMinor: 3_000_000 });
     await createManualTransaction(t.ctx, {
@@ -131,7 +131,7 @@ describe('Net debt', () => {
       ['2024-01-02', '0.95'],
       ['2024-02-01', '0.90'],
     ]);
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     await seedTranche(mortgage.id, 'Fixed 10y');
     const pillar = await seedAccount('Euro 3a', '3a', {
       currency: 'EUR',
@@ -151,7 +151,7 @@ describe('Net debt', () => {
   });
 
   it('is unknown while a Pledged 3a has no rate to CHF on the date', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     await seedTranche(mortgage.id, 'Fixed 10y');
     const pillar = await seedAccount('Euro 3a', '3a', {
       currency: 'EUR',
@@ -169,7 +169,7 @@ describe('Net debt', () => {
 
 describe('Pledging a 3a', () => {
   it('leaves Net worth unchanged', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     await seedTranche(mortgage.id, 'Fixed 10y');
     const pillar = await seedAccount('Pillar 3a', '3a', { openingBalanceMinor: 3_000_000 });
     const before = await netWorthOn('2024-01-31');
@@ -180,8 +180,8 @@ describe('Pledging a 3a', () => {
   });
 
   it('pledges a 3a to at most one Mortgage', async () => {
-    const home = await createMortgage(t.ctx, { name: 'Home' });
-    const chalet = await createMortgage(t.ctx, { name: 'Chalet' });
+    const home = await createSecuredMortgage(t.ctx, { name: 'Home' });
+    const chalet = await createSecuredMortgage(t.ctx, { name: 'Chalet' });
     const pillar = await seedAccount('Pillar 3a', '3a');
     await pledgeAccount(t.ctx, home.id, { accountId: pillar });
 
@@ -195,7 +195,7 @@ describe('Pledging a 3a', () => {
   });
 
   it('refuses an Account that is not a 3a', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const savings = await seedAccount('Savings', 'savings');
 
     await expect(pledgeAccount(t.ctx, mortgage.id, { accountId: savings })).rejects.toThrow(
@@ -204,7 +204,7 @@ describe('Pledging a 3a', () => {
   });
 
   it('refuses an unknown Mortgage or Account', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const pillar = await seedAccount('Pillar 3a', '3a');
 
     await expect(
@@ -216,7 +216,7 @@ describe('Pledging a 3a', () => {
   });
 
   it('offers only the active 3a Accounts not pledged yet', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const pledged = await seedAccount('Pledged 3a', '3a');
     const free = await seedAccount('Free 3a', '3a');
     await seedAccount('Savings', 'savings');
@@ -230,8 +230,8 @@ describe('Pledging a 3a', () => {
 
 describe('Unpledging a 3a', () => {
   it('takes its balance out of Net debt and frees it for another Mortgage', async () => {
-    const home = await createMortgage(t.ctx, { name: 'Home' });
-    const chalet = await createMortgage(t.ctx, { name: 'Chalet' });
+    const home = await createSecuredMortgage(t.ctx, { name: 'Home' });
+    const chalet = await createSecuredMortgage(t.ctx, { name: 'Chalet' });
     await seedTranche(home.id, 'Fixed 10y');
     const pillar = await seedAccount('Pillar 3a', '3a', { openingBalanceMinor: 3_000_000 });
     await pledgeAccount(t.ctx, home.id, { accountId: pillar });
@@ -257,7 +257,7 @@ describe('Unpledging a 3a', () => {
 
 describe('Indirect amortisation', () => {
   it('counts the money moved into a Pledged 3a in the Period, Transfer or not', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const current = await seedAccount('Current', 'current', { openingBalanceMinor: 10_000_000 });
     await seedTranche(mortgage.id, 'Fixed 10y');
     const pillar = await seedAccount('Pillar 3a', '3a');
@@ -287,7 +287,7 @@ describe('Indirect amortisation', () => {
   });
 
   it('excludes growth inside a Pledged 3a', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const pillar = await seedAccount('Pillar 3a', '3a', { openingBalanceMinor: 3_000_000 });
     await pledgeAccount(t.ctx, mortgage.id, { accountId: pillar });
     await recordBalanceSnapshot(t.ctx, {
@@ -306,7 +306,7 @@ describe('Indirect amortisation', () => {
   });
 
   it('does not count money moved between two Pledged 3a of the Mortgage', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const first = await seedAccount('First 3a', '3a', { openingBalanceMinor: 1_000_000 });
     const second = await seedAccount('Second 3a', '3a');
     await pledgeAccount(t.ctx, mortgage.id, { accountId: first });
@@ -323,7 +323,7 @@ describe('Indirect amortisation', () => {
       ['2024-01-02', '0.95'],
       ['2024-03-01', '0.90'],
     ]);
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const pillar = await seedAccount('Euro 3a', '3a', { currency: 'EUR' });
     await pledgeAccount(t.ctx, mortgage.id, { accountId: pillar });
     await manual(pillar, '2024-02-15', 100_000);
@@ -345,7 +345,7 @@ describe('Indirect amortisation', () => {
   });
 
   it('is shown apart from the Principal repayments, each with its Drill-down', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const current = await seedAccount('Current', 'current', { openingBalanceMinor: 10_000_000 });
     const tranche = await seedTranche(mortgage.id, 'Fixed 10y');
     const pillar = await seedAccount('Pillar 3a', '3a');
@@ -380,7 +380,7 @@ describe('Indirect amortisation', () => {
   });
 
   it("refuses a Drill-down of a figure its Tranche or 3a doesn't have", async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const tranche = await seedTranche(mortgage.id, 'Fixed 10y');
     const pillar = await seedAccount('Pillar 3a', '3a');
     await pledgeAccount(t.ctx, mortgage.id, { accountId: pillar });

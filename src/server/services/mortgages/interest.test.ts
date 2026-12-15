@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
+import { createSecuredMortgage } from '@test/support/mortgages';
 import { fixToday, loadSection } from '@test/support/analytics';
 import { presetPeriod } from '@/lib/analytics/period';
 import { createAccount } from '../accounts';
@@ -11,7 +12,6 @@ import { splitTransaction } from '../transactions/split';
 import { linkTransfer, splitLineSide, transactionSide } from '../transfers';
 import {
   addTranche,
-  createMortgage,
   getMortgageSummary,
   listMortgageDrill,
   listTrancheChoices,
@@ -74,7 +74,7 @@ async function debit(accountId: string, bookingDate: string, amountMinor: number
 
 /** A household with a Mortgage of two CHF Tranches, a current Account and an interest Category. */
 async function household() {
-  const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+  const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
   const current = await seedAccount('Current', 'current');
   const fixed = await seedTranche(mortgage.id, 'Fixed 10y');
   const saron = await seedTranche(mortgage.id, 'SARON');
@@ -118,7 +118,7 @@ async function payCombined(
 describe('Naming a Tranche on a Transaction', () => {
   it("offers the Tranches in the Transaction's Currency, by Mortgage", async () => {
     const { mortgage, fixed, saron } = await household();
-    const chalet = await createMortgage(t.ctx, { name: 'Chalet' });
+    const chalet = await createSecuredMortgage(t.ctx, { name: 'Chalet' });
     const alpine = await seedTranche(chalet.id, 'Alpine');
     await seedTranche(mortgage.id, 'Euro tranche', 'EUR');
 

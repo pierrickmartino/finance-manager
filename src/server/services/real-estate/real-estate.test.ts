@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
+import { createAccount } from '../accounts';
+import { createBank } from '../banks';
 import { listHistory } from '../history';
+import { addTranche, createMortgage } from '../mortgages';
+import { createManualTransaction } from '../transactions/manual';
 import {
   createRealEstate,
   deleteRealEstate,
@@ -141,6 +145,9 @@ describe('Real Estate', () => {
       date: '2026-01-01',
       valueMinor: 2_100,
       isSold: false,
+      mortgages: [],
+      equityMinor: 2_100,
+      loanToValue: 0,
       valuations: [
         { ...later, changeMinor: -100 },
         { ...done, changeMinor: 1_700 },
@@ -167,6 +174,21 @@ describe('Real Estate', () => {
     const deleted = await listHistory(t.ctx, { entityType: 'valuation' });
     expect(deleted[0]).toMatchObject({ field: expect.any(String), after: null });
     await expect(deleteRealEstate(t.ctx, home.id)).rejects.toMatchObject({ code: 'not_found' });
+  });
+
+  it('refuses to delete a Real Estate a Mortgage names, keeping its Valuations', async () => {
+    const home = await createRealEstate(t.ctx, { name: 'Home' });
+    await recordValuation(t.ctx, home.id, { date: '2025-01-01', amountMinor: 100 });
+    await createMortgage(t.ctx, { name: 'Fixed 10y', realEstateId: home.id });
+
+    await expect(deleteRealEstate(t.ctx, home.id)).rejects.toMatchObject({
+      code: 'validation',
+      message:
+        '"Home" can\'t be deleted while a Mortgage names it (Fixed 10y). Change that Mortgage\'s Real Estate first.',
+    });
+    expect(await getRealEstate(t.ctx, home.id, { date: TODAY })).toMatchObject({
+      valueMinor: 100,
+    });
   });
 
   it('records every change in History', async () => {
@@ -234,6 +256,94 @@ describe('Real Estate', () => {
     await expect(renameRealEstate(t.ctx, 'nope', { name: 'X' })).rejects.toMatchObject({
       code: 'not_found',
       message: 'Real Estate not found',
+    });
+  });
+});
+
+/**
+ * A Mortgage named `name` secured on the Real Estate, with one fixed Tranche borrowing
+ * `borrowedMinor` CHF from 2024-01-01 in a loan Account of the same name.
+ */
+async function seedMortgage(
+  realEstateId: string,
+  name: string,
+  borrowedMinor: number,
+): Promise<{ mortgageId: string; accountId: string }> {
+  const bank = await createBank(t.ctx, { name: `Bank of ${name}` });
+  const account = await createAccount(t.ctx, {
+    bankId: bank.id,
+    name,
+    kind: 'loan',
+    currency: 'CHF',
+    openingBalanceMinor: -borrowedMinor,
+    openingDate: '2024-01-01',
+  });
+  const mortgage = await createMortgage(t.ctx, { name, realEstateId });
+  await addTranche(t.ctx, mortgage.id, {
+    accountId: account.id,
+    rateType: 'fixed',
+    rateBasisPoints: 150,
+    startDate: '2024-01-01',
+    maturityDate: '2034-01-01',
+    amountBorrowedMinor: borrowedMinor,
+  });
+  return { mortgageId: mortgage.id, accountId: account.id };
+}
+
+describe('Equity and Loan-to-value', () => {
+  it('reads them on the date from the Outstanding balance of its one Mortgage', async () => {
+    const home = await createRealEstate(t.ctx, { name: 'Home' });
+    await recordValuation(t.ctx, home.id, { date: '2024-01-01', amountMinor: 200_000_000 });
+    const { mortgageId, accountId } = await seedMortgage(home.id, 'Fixed 10y', 150_000_000);
+    await createManualTransaction(t.ctx, {
+      accountId,
+      bookingDate: '2025-06-30',
+      amountMinor: 10_000_000,
+      description: 'Amortisation',
+    });
+
+    const before = await getRealEstate(t.ctx, home.id, { date: '2025-06-29' });
+    const after = await getRealEstate(t.ctx, home.id, { date: '2025-06-30' });
+
+    expect(before).toMatchObject({
+      mortgages: [{ id: mortgageId, name: 'Fixed 10y', outstandingBalanceMinor: -150_000_000 }],
+      equityMinor: 50_000_000,
+      loanToValue: 0.75,
+    });
+    expect(after).toMatchObject({
+      mortgages: [{ id: mortgageId, outstandingBalanceMinor: -140_000_000 }],
+      equityMinor: 60_000_000,
+      loanToValue: 0.7,
+    });
+  });
+
+  it('adds up the Outstanding balances of two Mortgages, listed by name', async () => {
+    const home = await createRealEstate(t.ctx, { name: 'Home' });
+    const other = await createRealEstate(t.ctx, { name: 'Chalet' });
+    await recordValuation(t.ctx, home.id, { date: '2024-01-01', amountMinor: 200_000_000 });
+    await seedMortgage(home.id, 'Second', 40_000_000);
+    await seedMortgage(home.id, 'First', 120_000_000);
+    await seedMortgage(other.id, 'Elsewhere', 90_000_000);
+
+    expect(await getRealEstate(t.ctx, home.id, { date: TODAY })).toMatchObject({
+      mortgages: [
+        { name: 'First', outstandingBalanceMinor: -120_000_000 },
+        { name: 'Second', outstandingBalanceMinor: -40_000_000 },
+      ],
+      equityMinor: 40_000_000,
+      loanToValue: 0.8,
+    });
+  });
+
+  it('shows no Loan-to-value when the Real Estate has no value on the date', async () => {
+    const home = await createRealEstate(t.ctx, { name: 'Home' });
+    await recordValuation(t.ctx, home.id, { date: '2025-01-01', amountMinor: 200_000_000 });
+    await seedMortgage(home.id, 'Fixed 10y', 150_000_000);
+
+    expect(await getRealEstate(t.ctx, home.id, { date: '2024-06-30' })).toMatchObject({
+      valueMinor: 0,
+      equityMinor: -150_000_000,
+      loanToValue: null,
     });
   });
 });

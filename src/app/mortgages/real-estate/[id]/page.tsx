@@ -34,6 +34,7 @@ import {
   RenameRealEstateForm,
 } from '../real-estate-forms';
 import { realEstateDateOf, realEstateHref, realEstatePath, type RealEstateParams } from '../view';
+import { EquityFigures, SecuredMortgagesSection } from './secured-mortgages';
 
 export const metadata: Metadata = { title: 'Real Estate · Finance Manager' };
 
@@ -56,8 +57,9 @@ const wholeChf = (minor: number, fmt: Formatter): string =>
   fmt.amount(minor, { currency: BASE_CURRENCY, isWhole: true });
 
 /**
- * A Real Estate page (ADR-0045): its value on the page's date (`?date=`, today when absent), then
- * its Valuations, newest first, each with its change since the one before, to add, edit and delete.
+ * A Real Estate page (ADR-0045): its value, Equity and Loan-to-value on the page's date (`?date=`,
+ * today when absent), the Mortgages secured on it with their Outstanding balances, then its
+ * Valuations, newest first, each with its change since the one before, to add, edit and delete.
  */
 export default async function RealEstatePage({ params, searchParams }: RealEstatePageProps) {
   const { id } = await params;
@@ -76,7 +78,11 @@ export default async function RealEstatePage({ params, searchParams }: RealEstat
         </div>
         <DateControl id={summary.id} date={date} today={today} />
       </header>
-      <Value summary={summary} today={today} fmt={fmt} />
+      <div className="flex flex-wrap gap-x-10 gap-y-4">
+        <Value summary={summary} today={today} fmt={fmt} />
+        <EquityFigures summary={summary} fmt={fmt} />
+      </div>
+      <SecuredMortgagesSection summary={summary} fmt={fmt} />
       <ValuationsSection summary={summary} fmt={fmt} />
       <section aria-labelledby="manage" className="flex flex-col gap-3">
         <h2 id="manage" className={SECTION_TITLE_CLASS}>

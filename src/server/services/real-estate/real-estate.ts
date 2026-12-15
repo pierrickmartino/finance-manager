@@ -1,7 +1,13 @@
 import { z } from 'zod';
 import type { Queryable } from '@/server/db/client';
 import { mutate, type ServiceContext } from '../context';
-import { ConflictError, isUniqueViolation, NotFoundError, parseInput } from '../errors';
+import {
+  ConflictError,
+  isUniqueViolation,
+  NotFoundError,
+  parseInput,
+  ValidationError,
+} from '../errors';
 import type { Valuation } from './valuations';
 
 /** A property the household owns, named by the user (ADR-0045). Valued in CHF only. */
@@ -101,10 +107,25 @@ export async function renameRealEstate(
   );
 }
 
-/** Deletes a Real Estate with its Valuations. */
+/** Refuses to delete a Real Estate while a Mortgage names it: no Mortgage loses its Real Estate. */
+async function refuseIfNamedByMortgage(db: Queryable, realEstate: RealEstate): Promise<void> {
+  const result = await db.query<{ name: string }>(
+    'SELECT name FROM mortgage WHERE real_estate_id = $1 ORDER BY lower(name), name',
+    [realEstate.id],
+  );
+  if (result.rows.length === 0) return;
+  const names = result.rows.map(({ name }) => name).join(', ');
+  const which = result.rows.length === 1 ? "that Mortgage's" : "those Mortgages'";
+  throw new ValidationError(
+    `"${realEstate.name}" can't be deleted while a Mortgage names it (${names}). Change ${which} Real Estate first.`,
+  );
+}
+
+/** Deletes a Real Estate with its Valuations, unless a Mortgage names it. */
 export async function deleteRealEstate(ctx: ServiceContext, id: string): Promise<void> {
   await mutate(ctx, async ({ tx, history }) => {
     const before = await findRealEstate(tx, id, true);
+    await refuseIfNamedByMortgage(tx, before);
     const valuations = await tx.query<Valuation>(
       `DELETE FROM valuation WHERE real_estate_id = $1
        RETURNING id, real_estate_id AS "realEstateId", date, amount_minor AS "amountMinor"`,

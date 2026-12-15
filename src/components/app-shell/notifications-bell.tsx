@@ -35,6 +35,8 @@ function itemLine(item: AttentionItem, fmt: Formatter): string {
       return `${item.trancheName} (${item.mortgageName}) passed its Maturity date ${fmt.date(item.maturityDate)} with a balance left`;
     case 'maturing':
       return `${item.trancheName} (${item.mortgageName}) reaches its Maturity date ${fmt.date(item.maturityDate)}`;
+    case 'no-real-estate':
+      return `${item.mortgageName} names no Real Estate: choose the one it is secured on`;
     case 'unclassified':
       return `${transactionCountLabel(item.count)} ${item.count === 1 ? 'is' : 'are'} Unclassified`;
   }
@@ -48,6 +50,7 @@ const BADGES: Record<AttentionItem['kind'], string> = {
   'price-increase': 'Price increase',
   matured: 'Matured',
   maturing: 'Maturing',
+  'no-real-estate': 'No Real Estate',
   unclassified: 'Unclassified',
 };
 

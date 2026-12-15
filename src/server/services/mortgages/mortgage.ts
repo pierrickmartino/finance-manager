@@ -2,8 +2,9 @@ import { z } from 'zod';
 import type { Queryable } from '@/server/db/client';
 import { mutate, type ServiceContext } from '../context';
 import { ConflictError, isUniqueViolation, NotFoundError, parseInput } from '../errors';
+import { findRealEstate } from '../real-estate/real-estate';
 
-/** A debt secured on one of the household's homes, named by the user. */
+/** A debt secured on one of the household's Real Estate, named by the user. */
 export interface Mortgage {
   id: string;
   name: string;
@@ -13,7 +14,7 @@ const MAX_NAME_LENGTH = 100;
 const MORTGAGE_NOT_FOUND = 'Mortgage not found';
 const mortgageId = z.uuid();
 
-const mortgageInput = z.object({
+const nameInput = z.object({
   name: z
     .string()
     .trim()
@@ -21,7 +22,18 @@ const mortgageInput = z.object({
     .max(MAX_NAME_LENGTH, `Mortgage name must be at most ${MAX_NAME_LENGTH} characters`),
 });
 
+const realEstateInput = z.object({
+  realEstateId: z.uuid({ error: 'Choose the Real Estate the Mortgage is secured on' }),
+});
+
+const mortgageInput = nameInput.extend(realEstateInput.shape);
+
+/** What creating a Mortgage takes: its name and the Real Estate it is secured on. */
 export type MortgageInput = z.input<typeof mortgageInput>;
+/** A Mortgage's new name. */
+export type MortgageNameInput = z.input<typeof nameInput>;
+/** The Real Estate a Mortgage is secured on, as changed. */
+export type MortgageRealEstateInput = z.input<typeof realEstateInput>;
 
 /** Runs a write that may reuse another Mortgage's name, mapping that to a user message. */
 async function withUniqueName<T>(name: string, write: () => Promise<T>): Promise<T> {
@@ -46,27 +58,49 @@ export async function findMortgage(db: Queryable, id: string, lock = false): Pro
   return mortgage;
 }
 
+/** Creates a Mortgage secured on a Real Estate: a new Mortgage always names one. */
 export async function createMortgage(ctx: ServiceContext, input: MortgageInput): Promise<Mortgage> {
-  const { name } = parseInput(mortgageInput, input);
+  const { name, realEstateId } = parseInput(mortgageInput, input);
   return withUniqueName(name, () =>
     mutate(ctx, async ({ tx, history }) => {
+      // Locked so it can't be deleted before the Mortgage names it.
+      await findRealEstate(tx, realEstateId, true);
       const result = await tx.query<Mortgage>(
-        'INSERT INTO mortgage (name) VALUES ($1) RETURNING id, name',
-        [name],
+        'INSERT INTO mortgage (name, real_estate_id) VALUES ($1, $2) RETURNING id, name',
+        [name, realEstateId],
       );
       const mortgage = result.rows[0]!;
-      await history.record('mortgage', mortgage.id, null, { name: mortgage.name });
+      await history.record('mortgage', mortgage.id, null, { name: mortgage.name, realEstateId });
       return mortgage;
     }),
   );
 }
 
+/** Changes the Real Estate a Mortgage is secured on, or links one created before it had one. */
+export async function changeMortgageRealEstate(
+  ctx: ServiceContext,
+  id: string,
+  input: MortgageRealEstateInput,
+): Promise<void> {
+  const { realEstateId } = parseInput(realEstateInput, input);
+  await mutate(ctx, async ({ tx, history }) => {
+    await findMortgage(tx, id, true);
+    await findRealEstate(tx, realEstateId, true);
+    const before = await tx.query<{ realEstateId: string | null }>(
+      'SELECT real_estate_id AS "realEstateId" FROM mortgage WHERE id = $1',
+      [id],
+    );
+    await tx.query('UPDATE mortgage SET real_estate_id = $1 WHERE id = $2', [realEstateId, id]);
+    await history.record('mortgage', id, before.rows[0]!, { realEstateId });
+  });
+}
+
 export async function renameMortgage(
   ctx: ServiceContext,
   id: string,
-  input: MortgageInput,
+  input: MortgageNameInput,
 ): Promise<Mortgage> {
-  const { name } = parseInput(mortgageInput, input);
+  const { name } = parseInput(nameInput, input);
   return withUniqueName(name, () =>
     mutate(ctx, async ({ tx, history }) => {
       const before = await findMortgage(tx, id, true);
@@ -85,6 +119,14 @@ export async function renameMortgage(
 export async function listMortgages(ctx: ServiceContext): Promise<Mortgage[]> {
   const result = await ctx.db.query<Mortgage>(
     'SELECT id, name FROM mortgage ORDER BY lower(name), name, id',
+  );
+  return result.rows;
+}
+
+/** Every Mortgage naming no Real Estate, as the migration that linked them left each, by name. */
+export async function listMortgagesWithoutRealEstate(ctx: ServiceContext): Promise<Mortgage[]> {
+  const result = await ctx.db.query<Mortgage>(
+    `SELECT id, name FROM mortgage WHERE real_estate_id IS NULL ORDER BY lower(name), name, id`,
   );
   return result.rows;
 }

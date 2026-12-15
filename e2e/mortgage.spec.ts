@@ -8,6 +8,7 @@ import {
   createMortgage,
   listTrancheChoices,
 } from '../src/server/services/mortgages';
+import { createRealEstate } from '../src/server/services/real-estate';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
 import { splitTransaction } from '../src/server/services/transactions/split';
 import { linkTransfer, splitLineSide, transactionSide } from '../src/server/services/transfers';
@@ -148,15 +149,23 @@ test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest
   const fixed = `${loan} · ${OPENING_DATE}`;
   const saron = `${loan} · ${SARON_START}`;
 
+  const realEstateName = `House ${suffix}`;
+  await withServices((ctx) => createRealEstate(ctx, { name: realEstateName }));
+
   await page.goto('/mortgages');
   const create = page.getByRole('form', { name: 'New Mortgage' });
   await create.getByLabel('Mortgage name').fill(mortgageName);
+  await create.getByLabel('Real Estate').selectOption({ label: realEstateName });
   await create.getByRole('button', { name: 'Add Mortgage' }).click();
   await page
     .getByRole('list', { name: 'Mortgages' })
     .getByRole('link', { name: mortgageName })
     .click();
   await expect(page.getByRole('heading', { level: 1, name: mortgageName })).toBeVisible();
+  await expect(page.getByRole('link', { name: realEstateName })).toHaveAttribute(
+    'href',
+    /\/mortgages\/real-estate\//,
+  );
 
   await addTranche(page, {
     account: `${loan} · ${bankName} (CHF)`,
@@ -232,7 +241,11 @@ test('a Split line of a loan Account linked as a Transfer names the Tranche it r
   const household = await seedAccounts(suffix);
   const fixed = `Mortgage account ${suffix} · ${OPENING_DATE}`;
   const { payment, fixedId } = await withServices(async (ctx) => {
-    const mortgage = await createMortgage(ctx, { name: `Home ${suffix}` });
+    const realEstate = await createRealEstate(ctx, { name: `Home ${suffix}` });
+    const mortgage = await createMortgage(ctx, {
+      name: `Home ${suffix}`,
+      realEstateId: realEstate.id,
+    });
     const terms = {
       accountId: household.loan,
       rateType: 'fixed',
@@ -307,7 +320,11 @@ test('editing a Tranche in a Currency without decimals keeps its amount borrowed
       openingBalanceMinor: -50_000_000,
       openingDate: OPENING_DATE,
     });
-    const mortgage = await createMortgage(ctx, { name: `Tokyo flat ${suffix}` });
+    const realEstate = await createRealEstate(ctx, { name: `Tokyo flat ${suffix}` });
+    const mortgage = await createMortgage(ctx, {
+      name: `Tokyo flat ${suffix}`,
+      realEstateId: realEstate.id,
+    });
     await addTrancheService(ctx, mortgage.id, {
       accountId: account.id,
       rateType: 'fixed',

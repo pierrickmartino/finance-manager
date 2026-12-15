@@ -66,7 +66,7 @@ export default async function MortgagesPage() {
         <h2 id="new-mortgage" className={SECTION_TITLE_CLASS}>
           New Mortgage
         </h2>
-        <CreateMortgageForm />
+        <CreateMortgageForm realEstate={realEstate} />
       </section>
     </section>
   );

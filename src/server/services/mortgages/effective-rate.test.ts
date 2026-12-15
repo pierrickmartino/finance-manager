@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
+import { createSecuredMortgage } from '@test/support/mortgages';
 import { createAccount } from '../accounts';
 import { createBank } from '../banks';
 import { createCategory, createCategoryGroup, type Category } from '../categories';
 import { editClassification } from '../transactions/classification';
 import { createManualTransaction } from '../transactions/manual';
 import { linkTransfer, transactionSide } from '../transfers';
-import { addTranche, createMortgage, readMortgageOverPeriod, type TrancheInput } from '.';
+import { addTranche, readMortgageOverPeriod, type TrancheInput } from '.';
 
 /**
  * Effective rate (spec #445, #450): over a Period, the Mortgage interest paid divided by the
@@ -94,7 +95,7 @@ async function repay(
 
 /** A Mortgage with a fixed and a SARON Tranche, a current Account and data from 2023. */
 async function household() {
-  const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+  const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
   const current = await seedAccount('Current', 'current');
   const fixed = await seedTranche(mortgage.id, 'Fixed 10y', {
     rateType: 'fixed',
@@ -182,7 +183,7 @@ describe('Effective rate over a Period', () => {
   });
 
   it('rates each Tranche of one loan Account on its own balance', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const current = await seedAccount('Current', 'current');
     const loan = await seedAccount('Mortgage account', 'loan', -80_000_000);
     const terms = {
@@ -213,7 +214,7 @@ describe('Effective rate over a Period', () => {
   });
 
   it('rates the Mortgage on its loan Accounts’ balance, a repayment naming no Tranche included', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const current = await seedAccount('Current', 'current');
     const loan = await seedAccount('Mortgage account', 'loan', -80_000_000);
     const terms = {
@@ -245,7 +246,7 @@ describe('Effective rate over a Period', () => {
   });
 
   it('shows no Effective rate for a Mortgage without Tranches', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Empty' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Empty' });
 
     const period = await read(mortgage.id);
 

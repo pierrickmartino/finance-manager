@@ -6,17 +6,22 @@ export {
   type TrancheTermsInput,
 } from './input';
 export {
+  changeMortgageRealEstate,
   createMortgage,
   listMortgages,
+  listMortgagesWithoutRealEstate,
   renameMortgage,
   type Mortgage,
   type MortgageInput,
+  type MortgageNameInput,
+  type MortgageRealEstateInput,
 } from './mortgage';
 export {
   getMortgageSummary,
   type MortgageSummary,
   type NotInTranche,
   type PledgedSummary,
+  type SecuringRealEstate,
   type TrancheSummary,
 } from './summary';
 export {
