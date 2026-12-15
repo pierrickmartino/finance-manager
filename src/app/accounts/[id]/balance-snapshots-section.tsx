@@ -4,9 +4,13 @@ import type { Account } from '@/server/services/accounts';
 import type { SnapshotCheck } from '@/server/services/balance-snapshots';
 import { deleteBalanceSnapshotAction, recordBalanceSnapshotAction } from './actions';
 import { BalanceSnapshotForm } from './balance-snapshot-form';
+import {
+  DATA_CELL_CLASS as CELL,
+  DATA_HEAD_CLASS as HEAD,
+  DATA_WIDE_CLASS as WIDE,
+  DataTable,
+} from '@/components/data-table';
 import { SECTION_TITLE_CLASS } from '@/components/surface';
-
-const CELL = 'px-3 py-2 text-left';
 
 interface BalanceSnapshotsSectionProps {
   account: Account;
@@ -31,47 +35,49 @@ export function BalanceSnapshotsSection({ account, snapshots, fmt }: BalanceSnap
       {snapshots.length === 0 ? (
         <p className="text-sm text-muted">No Balance snapshots yet.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table aria-label="Balance snapshots" className="w-full text-sm">
-            <thead className="border-b border-rule">
-              <tr>
-                <th className={CELL}>Date</th>
-                <th className={`${CELL} text-right`}>Snapshot</th>
-                <th className={`${CELL} text-right`}>Computed</th>
-                <th className={CELL}>Check</th>
-                <th className={CELL}>
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-rule">
-              {snapshots.map((check) => (
-                <tr key={check.id}>
-                  <td className={CELL}>{fmt.date(check.date)}</td>
-                  <td className={`${CELL} text-right tabular-nums`}>
-                    {fmt.amount(check.balanceMinor, { currency })}
-                  </td>
-                  <td className={`${CELL} text-right tabular-nums`}>
-                    {check.computedMinor === null
-                      ? '—'
-                      : fmt.amount(check.computedMinor, { currency })}
-                  </td>
-                  <td className={`${CELL} ${check.isMismatch ? 'font-medium text-warning' : ''}`}>
-                    {checkLabel(check, fmt, currency)}
-                  </td>
-                  <td className={CELL}>
-                    <ConfirmActionButton
-                      label="Delete"
-                      ariaLabel={`Delete Balance snapshot of ${fmt.date(check.date)}`}
-                      confirmMessage="Delete this Balance snapshot?"
-                      action={deleteBalanceSnapshotAction.bind(null, account.id, check.id)}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          label="Balance snapshots"
+          head={
+            <>
+              <th className={HEAD}>Date</th>
+              <th className={`${HEAD} text-right`}>Snapshot</th>
+              <th className={`${WIDE} ${HEAD} text-right`}>Computed</th>
+              <th className={HEAD}>Check</th>
+              <th className={HEAD}>
+                <span className="sr-only">Actions</span>
+              </th>
+            </>
+          }
+        >
+          {snapshots.map((check) => (
+            <tr key={check.id}>
+              <td className={`${CELL} whitespace-nowrap text-muted tabular-nums`}>
+                {fmt.date(check.date)}
+              </td>
+              <td className={`${CELL} text-right whitespace-nowrap tabular-nums`}>
+                {fmt.amount(check.balanceMinor, { currency })}
+              </td>
+              <td className={`${WIDE} ${CELL} text-right whitespace-nowrap tabular-nums`}>
+                {check.computedMinor === null ? (
+                  <span className="text-muted">—</span>
+                ) : (
+                  fmt.amount(check.computedMinor, { currency })
+                )}
+              </td>
+              <td className={`${CELL} ${check.isMismatch ? 'font-medium text-warning' : ''}`}>
+                {checkLabel(check, fmt, currency)}
+              </td>
+              <td className={`${CELL} text-right`}>
+                <ConfirmActionButton
+                  label="Delete"
+                  ariaLabel={`Delete Balance snapshot of ${fmt.date(check.date)}`}
+                  confirmMessage="Delete this Balance snapshot?"
+                  action={deleteBalanceSnapshotAction.bind(null, account.id, check.id)}
+                />
+              </td>
+            </tr>
+          ))}
+        </DataTable>
       )}
       <BalanceSnapshotForm
         action={recordBalanceSnapshotAction.bind(null, account.id)}

@@ -23,21 +23,27 @@ test("reads an Account's Ledger over its Period, opens a row and keeps the Perio
   const ledger = page.getByRole('table', { name: 'Ledger' });
   const rows = ledger.locator('[data-transaction-row]');
 
-  // It opens on Last 30 days, long after the file: no Transactions, balances on both ends
-  await expect(ledgerPeriod(page).getByRole('link', { name: /^30D,/ })).toHaveAttribute(
-    'aria-current',
-    'true',
-  );
-  await expect(ledger.getByText('No Transactions in this Period.')).toBeVisible();
-  await expect(ledger.getByRole('row', { name: /Opening balance/ })).toBeVisible();
-
-  // All time shows the file's 14 Transactions, oldest first, by month, each with its balance
-  await ledgerPeriod(page).getByRole('link', { name: /^All,/ }).click();
-  await expect(page).toHaveURL(/[?&]period=all-time/);
+  // It opens on the shortest Period holding the file's latest Transaction: all 14 of them,
+  // oldest first, by month, each with its balance
   await expect(rows).toHaveCount(14);
   await expect(ledger.getByRole('rowheader', { name: 'Oct 2025', exact: true })).toBeVisible();
-  // The running month is set apart, "to date"
-  await expect(ledger.getByRole('rowheader', { name: 'Dec 2026 · to date' })).toBeVisible();
+  // The Account opens within it: its opening balance is a figure of its own, so the summary adds up
+  await expect(page.getByRole('definition').filter({ hasText: "8'450.35" })).toBeVisible();
+  await expect(ledger.getByRole('row', { name: /Account opened/ })).toBeVisible();
+
+  // Last 30 days, long after the file: no Transactions, and the way back to them
+  await ledgerPeriod(page).getByRole('link', { name: /^30D,/ }).click();
+  await expect(
+    ledger.getByRole('cell', { name: /^No Transactions in this Period\./ }),
+  ).toBeVisible();
+  await expect(ledger.getByRole('row', { name: /Opening balance/ })).toBeVisible();
+  await ledger.getByRole('link', { name: 'See All time →' }).click();
+  await expect(page).toHaveURL(/[?&]period=all-time/);
+  await expect(rows).toHaveCount(14);
+  // The months since the file hold no rows: folded into one quiet row, the running one "to date"
+  await expect(
+    ledger.getByRole('rowheader', { name: /· to date · no Transactions$/ }),
+  ).toBeVisible();
   const closing = ledger.getByRole('row', { name: /Closing balance/ });
   await expect(closing).toContainText("12'903.05");
   const transactionRows = ledger

@@ -4,6 +4,8 @@ import { notFound } from 'next/navigation';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { getAccount, type Account } from '@/server/services/accounts';
+import { checkCompleteness } from '@/server/services/completeness';
+import { swissToday } from '@/lib/dates';
 import { listBalanceSnapshots } from '@/server/services/balance-snapshots';
 import { NotFoundError } from '@/server/services/errors';
 import { findMortgageOfTranche } from '@/server/services/mortgages';
@@ -11,9 +13,10 @@ import { mortgagePath } from '@/app/mortgages/view';
 import { accountTabOf, ledgerPresetOf } from '@/lib/accounts/links';
 import { SnapshotMismatches } from '../snapshot-mismatches';
 import { AccountTabs } from './account-tabs';
+import { CompletenessNotice } from './completeness-notice';
 import { LedgerTab } from './ledger-tab';
 import { ManageTab } from './manage-tab';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
+import { HEADLINE_AMOUNT_CLASS, PAGE_TITLE_CLASS } from '@/components/surface';
 
 export const metadata: Metadata = { title: 'Account · Finance Manager' };
 
@@ -32,8 +35,8 @@ async function loadAccount(id: string): Promise<Account> {
 }
 
 /**
- * An Account's page: its header and snapshot mismatch notice, then two tabs kept in the URL,
- * its Ledger (the default) and Manage.
+ * An Account's page: its name over its balance, the notices of what its Completeness check found,
+ * then two tabs kept in the URL, its Ledger (the default) and Manage, with its History beside them.
  */
 export default async function AccountPage({ params, searchParams }: AccountPageProps) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
@@ -41,10 +44,11 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
   const preset = ledgerPresetOf(query.period);
   const account = await loadAccount(id);
   const ctx = await getServiceContext();
-  const [snapshots, mortgage, fmt] = await Promise.all([
+  const [snapshots, mortgage, fmt, completeness] = await Promise.all([
     listBalanceSnapshots(ctx, account.id),
     findMortgageOfTranche(ctx, account.id),
     getFormatter(),
+    checkCompleteness(ctx, { today: swissToday() }),
   ]);
   const mismatches = snapshots.filter((check) => check.isMismatch);
   const historyHref = `/history?entityType=account&entityId=${encodeURIComponent(account.id)}`;
@@ -56,32 +60,51 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
           ← Accounts
         </Link>
         <h1 className={PAGE_TITLE_CLASS}>{account.name}</h1>
-        <p className="text-sm text-ink-soft">
-          {account.bankName} · Balance{' '}
-          <span className="tabular-nums">
+        <p className="mt-1">
+          <span className="sr-only">Balance </span>
+          <span className={HEADLINE_AMOUNT_CLASS}>
             {fmt.amount(account.balanceMinor, { currency: account.currency })}
           </span>
+        </p>
+        <p className="text-sm text-muted">
+          {account.bankName}
           {account.balanceSnapshotDate && (
-            <> (Balance snapshot of {fmt.date(account.balanceSnapshotDate)})</>
+            <> · per the Balance snapshot of {fmt.date(account.balanceSnapshotDate)}</>
           )}
           {account.archivedAt && <> · Archived on {fmt.date(account.archivedAt)}</>}
+          {mortgage && (
+            <>
+              {' '}
+              · Holds Tranches of{' '}
+              <Link href={mortgagePath(mortgage.id)} className="underline hover:no-underline">
+                {mortgage.name}
+              </Link>
+            </>
+          )}
         </p>
-        {mortgage && (
-          <p className="text-sm text-ink-soft">
-            Holds Tranches of{' '}
-            <Link href={mortgagePath(mortgage.id)} className="underline hover:no-underline">
-              {mortgage.name}
-            </Link>
-          </p>
-        )}
-        <Link href={historyHref} className="text-sm underline">
-          History of this Account
-        </Link>
       </div>
 
       <SnapshotMismatches mismatches={mismatches} accounts={[account]} fmt={fmt} />
+      <CompletenessNotice
+        accountId={account.id}
+        entry={completeness.find((entry) => entry.account.id === account.id)}
+        fmt={fmt}
+      />
 
-      <AccountTabs accountId={account.id} tab={tab} period={preset} />
+      <AccountTabs
+        accountId={account.id}
+        tab={tab}
+        period={preset}
+        aside={
+          <Link
+            href={historyHref}
+            aria-label="History of this Account"
+            className="text-ink-soft hover:text-ink hover:underline"
+          >
+            History
+          </Link>
+        }
+      />
 
       {tab === 'ledger' ? (
         <LedgerTab

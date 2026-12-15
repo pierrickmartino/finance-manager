@@ -1,5 +1,5 @@
 import { useId, type ComponentProps, type ReactNode } from 'react';
-import { PRIMARY_BUTTON_CLASS } from './surface';
+import { PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from './surface';
 
 /** A text input's look: solid `surface` in a control border, `negative` while it is invalid. */
 export const INPUT_CLASS =
@@ -50,7 +50,7 @@ export function TextField({ label, hint, error, className, ...inputProps }: Text
         {...inputProps}
       />
       {hintId && (
-        <p id={hintId} className="text-xs text-muted">
+        <p id={hintId} className="text-xs text-pretty text-muted">
           {hint}
         </p>
       )}
@@ -98,14 +98,19 @@ export function SelectField({
   );
 }
 
+/** A submit button's weight: the view's main action, or one of its other forms' (one primary per view). */
+export type SubmitTone = 'primary' | 'secondary';
+
 interface SubmitButtonProps {
   isPending: boolean;
+  tone?: SubmitTone;
   children: ReactNode;
 }
 
-export function SubmitButton({ isPending, children }: SubmitButtonProps) {
+export function SubmitButton({ isPending, tone = 'primary', children }: SubmitButtonProps) {
+  const className = tone === 'primary' ? PRIMARY_BUTTON_CLASS : SECONDARY_BUTTON_CLASS;
   return (
-    <button type="submit" disabled={isPending} className={PRIMARY_BUTTON_CLASS}>
+    <button type="submit" disabled={isPending} className={className}>
       {children}
     </button>
   );

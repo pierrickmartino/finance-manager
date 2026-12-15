@@ -77,7 +77,9 @@ Breakpoints: the **page** lays out by the window, with Tailwind's screen breakpo
 | `LINK_BUTTON_CLASS` | A button that reads as a link within a sentence or notice ("Select all 120 matching this filter"). |
 | `DANGER_BUTTON_CLASS` | Delete and remove: text only, so it never reads as the main action. |
 
-Form fields come from `src/components/form.tsx` (`TextField`, `SubmitButton`, `FieldError`, and `FIELD_LABEL_CLASS` for a `<label>` that wraps its own control) and the list pages' `INPUT_CLASS` / `BUTTON_CLASS` in `src/components/named-list.tsx`.
+Form fields come from `src/components/form.tsx` (`TextField`, `SubmitButton` (primary by default; `tone="secondary"` where another form on the view holds its one primary action, as on an Account's Manage tab), `FieldError`, and `FIELD_LABEL_CLASS` for a `<label>` that wraps its own control) and the list pages' `INPUT_CLASS` / `BUTTON_CLASS` in `src/components/named-list.tsx`.
+
+A table of records outside the Ledger (an Account's Imports, Manual transactions and Balance snapshots) is a `DataTable` (`src/components/data-table.tsx`): a card, `muted` column heads over a hairline, rows divided by `rule`. On a phone, columns marked `DATA_WIDE_CLASS` hide and the row's second line (`DATA_PHONE_LINE_CLASS`) carries what they held, so the table never scrolls sideways; the Ledger does the same with its own cells (`ledger-cells.tsx`).
 
 ## The app shell
 

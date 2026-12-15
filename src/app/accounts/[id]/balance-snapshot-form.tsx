@@ -46,7 +46,9 @@ export function BalanceSnapshotForm({ action, currency }: BalanceSnapshotFormPro
           placeholder={fmt.amount(0)}
         />
         <div>
-          <SubmitButton isPending={isPending}>Add Balance snapshot</SubmitButton>
+          <SubmitButton isPending={isPending} tone="secondary">
+            Add Balance snapshot
+          </SubmitButton>
         </div>
       </div>
       {state && !state.ok && <FieldError message={state.error} />}

@@ -3,6 +3,7 @@ import type {
   LedgerClassification,
   LedgerMode,
   LedgerMonth,
+  LedgerRow,
 } from '@/server/services/accounts/ledger';
 
 /** A Ledger row's classification in words: "Groceries", "Split (3)", "Transfer · to Savings". */
@@ -41,4 +42,32 @@ export function monthNote(
  */
 export function showsMoneyInOut(mode: LedgerMode): boolean {
   return mode === 'transactions';
+}
+
+/** A month of the Ledger as shown: a month with rows, or a run of months without any, folded. */
+export type LedgerMonthGroup =
+  { kind: 'month'; month: LedgerMonth } | { kind: 'quiet'; first: LedgerMonth; last: LedgerMonth };
+
+/**
+ * The Ledger's months, each run of months without rows folded into one quiet group, so a long
+ * Period with little data reads as its data, not as a column of zeros.
+ */
+export function foldQuietMonths(months: readonly LedgerMonth[]): LedgerMonthGroup[] {
+  return months.reduce<LedgerMonthGroup[]>((groups, month) => {
+    if (month.rows.length > 0) return [...groups, { kind: 'month', month }];
+    const previous = groups.at(-1);
+    if (previous?.kind === 'quiet') {
+      return [...groups.slice(0, -1), { ...previous, last: month }];
+    }
+    return [...groups, { kind: 'quiet', first: month, last: month }];
+  }, []);
+}
+
+/**
+ * The Account's opening balance when it opens within the rows (its `accountOpening` row), else
+ * null. It counts in the balance, not as money in, so the summary shows it as its own figure.
+ */
+export function accountOpeningMinor(rows: readonly LedgerRow[]): number | null {
+  const opening = rows.find((row) => row.kind === 'accountOpening');
+  return opening ? opening.amountMinor : null;
 }
