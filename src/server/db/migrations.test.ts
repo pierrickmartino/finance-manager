@@ -42,7 +42,11 @@ describe('making a Tranche a part of its loan Account (ADR-0043)', () => {
 
   it('keeps each existing Tranche, borrowing what its Account opened at, and its links', async () => {
     await migrate(url, { quiet: true });
-    expect(await migrate(url, { direction: 'down', quiet: true })).toEqual([MIGRATION]);
+    // Rolls back every later migration too, so the test holds as new ones are added.
+    for (;;) {
+      const [rolledBack] = await migrate(url, { direction: 'down', quiet: true });
+      if (!rolledBack || rolledBack === MIGRATION) break;
+    }
     const accountId = await withClient(async (client) => {
       const bank = await client.query<{ id: string }>(
         `INSERT INTO bank (name) VALUES ('UBS') RETURNING id`,
@@ -71,7 +75,7 @@ describe('making a Tranche a part of its loan Account (ADR-0043)', () => {
       return id;
     });
 
-    expect(await migrate(url, { quiet: true })).toEqual([MIGRATION]);
+    expect((await migrate(url, { quiet: true }))[0]).toBe(MIGRATION);
 
     await withClient(async (client) => {
       const tranches = await client.query(
