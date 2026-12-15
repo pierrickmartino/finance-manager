@@ -10,7 +10,7 @@ import {
 } from '../errors';
 import type { Valuation } from './valuations';
 
-/** A property the household owns, named by the user (ADR-0045). Valued in CHF only. */
+/** Land or a building the household owns, named by the user (ADR-0045). Valued in CHF only. */
 export interface RealEstate {
   id: string;
   name: string;

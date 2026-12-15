@@ -86,7 +86,7 @@ function RealEstateSection({ realEstate, fmt }: RealEstateSectionProps) {
       </h2>
       {realEstate.length === 0 ? (
         <p className="text-sm text-muted">
-          No Real Estate yet. Name the property a Mortgage is secured on below.
+          No Real Estate yet. Name the Real Estate a Mortgage is secured on below.
         </p>
       ) : (
         <ul aria-label="Real Estate" className={`${CARD_CLASS} divide-y divide-rule`}>

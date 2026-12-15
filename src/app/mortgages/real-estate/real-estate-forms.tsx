@@ -4,6 +4,7 @@ import { ActionForm } from '@/components/action-form';
 import { SubmitButton, TextField } from '@/components/form';
 import { useFormatter } from '@/components/formatter-provider';
 import { DANGER_BUTTON_CLASS } from '@/components/surface';
+import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import type { RealEstate, Valuation } from '@/server/services/real-estate';
 import {
   createRealEstateAction,
@@ -15,8 +16,6 @@ import {
 } from './actions';
 
 const NAME_MAX_LENGTH = 100;
-/** Real Estate is valued in CHF only (ADR-0045). */
-const CURRENCY = 'CHF';
 
 export function CreateRealEstateForm() {
   return (
@@ -61,7 +60,7 @@ export function DeleteRealEstateButton({ realEstate }: { realEstate: RealEstate 
   );
 }
 
-/** Records a Valuation: what the Real Estate is worth on a date, in CHF. */
+/** Records a Valuation: what the Real Estate is worth on a date, in CHF only (ADR-0045). */
 export function RecordValuationForm({ realEstateId }: { realEstateId: string }) {
   const fmt = useFormatter();
   return (
@@ -72,7 +71,7 @@ export function RecordValuationForm({ realEstateId }: { realEstateId: string }) 
     >
       <TextField label="Date" name="date" type="date" required />
       <TextField
-        label={`Valuation (${CURRENCY})`}
+        label={`Valuation (${BASE_CURRENCY})`}
         name="amount"
         required
         inputMode="decimal"
@@ -95,12 +94,12 @@ export function EditValuationForm({ valuation }: { valuation: Valuation }) {
     >
       <TextField label="Date" name="date" type="date" required defaultValue={valuation.date} />
       <TextField
-        label={`Valuation (${CURRENCY})`}
+        label={`Valuation (${BASE_CURRENCY})`}
         name="amount"
         required
         inputMode="decimal"
         defaultValue={fmt.amount(valuation.amountMinor, {
-          currency: CURRENCY,
+          currency: BASE_CURRENCY,
           hasCurrencyCode: false,
         })}
       />
