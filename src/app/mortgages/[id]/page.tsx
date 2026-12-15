@@ -44,6 +44,12 @@ import {
 import { MORTGAGES_PATH, mortgagePeriodOf, timeLeftLabel, type MortgageParams } from '../view';
 import { MortgagePeriodControl } from './mortgage-period-control';
 import { PeriodSection } from './period-section';
+// PROTOTYPE, throwaway: the redesign variants and their switcher (`?variant=`).
+import { PrototypeSwitcher } from '@/components/prototype-switcher';
+import type { PrototypeData } from './prototype-shared';
+import { VariantFocus } from './prototype-variant-focus';
+import { VariantStatement } from './prototype-variant-statement';
+import { VariantTimeline } from './prototype-variant-timeline';
 import { ContractRate, HEAD_CELL, NUMBER_CELL, NUMBER_HEAD_CELL } from './table-cells';
 
 export const metadata: Metadata = { title: 'Mortgage · Finance Manager' };
@@ -84,9 +90,18 @@ async function loadMortgage(
  * (`?period=`, Last 12 months when absent), its Debt reduction: Principal repayments and
  * Indirect amortisation, shown apart.
  */
+// PROTOTYPE, throwaway.
+const PROTOTYPE_VARIANTS = [
+  { key: 'A', name: 'Current' },
+  { key: 'B', name: 'Statement' },
+  { key: 'C', name: 'Timeline' },
+  { key: 'D', name: 'Focus' },
+] as const;
+
 export default async function MortgagePage({ params, searchParams }: MortgagePageProps) {
   const { id } = await params;
-  const preset = mortgagePeriodOf(await searchParams);
+  const search = await searchParams;
+  const preset = mortgagePeriodOf(search);
   const today = swissToday();
   const [summary, period] = await loadMortgage(id, today, preset);
   const ctx = await getServiceContext();
@@ -96,8 +111,42 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
     getFormatter(),
   ]);
 
+  // PROTOTYPE, throwaway: B, C and D swap the whole rendered page; A is the page as it is.
+  const variant = PROTOTYPE_VARIANTS.find((v) => v.key === search.variant)?.key ?? 'A';
+  const data: PrototypeData = {
+    summary,
+    period,
+    trancheCandidates: candidates,
+    pledgeCandidates,
+    fmt,
+    preset,
+    today,
+    variant,
+    params: search,
+  };
+  const switcher = (
+    <PrototypeSwitcher
+      variants={PROTOTYPE_VARIANTS}
+      current={variant}
+      storageKey="prototype:mortgage-variant"
+    />
+  );
+  if (variant !== 'A') {
+    return (
+      <PeriodPendingProvider>
+        <PeriodPendingRegion>
+          {variant === 'B' && <VariantStatement data={data} />}
+          {variant === 'C' && <VariantTimeline data={data} />}
+          {variant === 'D' && <VariantFocus data={data} />}
+        </PeriodPendingRegion>
+        {switcher}
+      </PeriodPendingProvider>
+    );
+  }
+
   return (
     <PeriodPendingProvider>
+      {switcher}
       <section className="flex flex-col gap-6">
         <header className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
           <div className="flex flex-col gap-1">
