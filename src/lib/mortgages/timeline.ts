@@ -5,7 +5,10 @@
  */
 
 const DAY_MS = 86_400_000;
-/** How far past today the axis runs for a Tranche with no Maturity date (SARON). */
+/**
+ * How far past today, or past its start when that is later, the axis runs for a Tranche with no
+ * Maturity date (SARON).
+ */
 const OPEN_END_DAYS = 365 * 2;
 /** The least the axis shows after today, so today's mark never sits on its edge. */
 const MIN_FUTURE_DAYS = 180;
@@ -50,7 +53,9 @@ export function timelineAxis(tranches: readonly TimelineTerms[], today: string):
   if (tranches.length === 0) return { startDay: todayDay, endDay: todayDay + EMPTY_DAYS };
   const starts = tranches.map((tranche) => dayOf(tranche.startDate));
   const ends = tranches.map((tranche) =>
-    tranche.maturityDate === null ? todayDay + OPEN_END_DAYS : dayOf(tranche.maturityDate),
+    tranche.maturityDate === null
+      ? Math.max(todayDay, dayOf(tranche.startDate)) + OPEN_END_DAYS
+      : dayOf(tranche.maturityDate),
   );
   const start = Math.min(todayDay, ...starts);
   const end = Math.max(todayDay + MIN_FUTURE_DAYS, ...ends);
@@ -94,6 +99,19 @@ export function trancheSpan(
   const widthPercent = percentOfDay(axis, end) - leftPercent;
   const elapsed = end > start ? (dayOf(today) - start) / (end - start) : 1;
   return { leftPercent, widthPercent, elapsedPercent: clamp(elapsed * 100, 0, 100), isOpenEnded };
+}
+
+/** Past this share of the axis, a bar's label fits before its end; short of it, after. */
+const LABEL_FLIP_PERCENT = 50;
+
+/**
+ * Which side of a bar's end its label sits on, so the label stays on the axis: before the end
+ * (right-aligned to it) when the bar ends past the middle, after it otherwise.
+ */
+export function maturityLabelSide(
+  span: Pick<TrancheSpan, 'leftPercent' | 'widthPercent'>,
+): 'before' | 'after' {
+  return span.leftPercent + span.widthPercent > LABEL_FLIP_PERCENT ? 'before' : 'after';
 }
 
 /** The open Tranche maturing soonest after today, or null when none has a Maturity date ahead. */
