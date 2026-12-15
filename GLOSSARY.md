@@ -37,11 +37,15 @@ _Avoid_: Wealth, assets, total balance
 The part of the change in Net worth over a stretch of time that comes from FX rates moving, not from money moving: each non-CHF Account's balance at the start, and each of its amounts in or out since, valued at the FX rate at the stretch's end instead of the rate on its own date; and what each cross-currency Transfer gained or lost against the FX rate on its date. An Account in the Base currency has none of the first. A loan's Balance snapshots, a Real Estate's Valuations and other changes that are not FX never count in it.
 _Avoid_: Forex effect, currency gain, currency loss, exchange effect
 
+**Valuation effect**:
+The part of the change in Net worth over a stretch of time that comes from Real Estate values moving: each Real Estate's value at the stretch's end less its value at its start.
+_Avoid_: Revaluation, appreciation, property gain
+
 ### Borrowing
 
 **Real Estate**:
-A property the household owns, named by the user, valued in the Base currency. It is not an Account: it has no Bank, no Transactions and no Import. Its value on a date is its latest Valuation on or before that date, and nothing before its first one.
-_Avoid_: Home, property, house, asset
+A property the household owns, named by the user, valued in the Base currency. It is not an Account: it has no Bank, no Transactions and no Import. Its value on a date is its latest Valuation on or before that date, and nothing before its first one; once sold, its last Valuation is zero. It is never written in the plural: "Real Estate" names the list too.
+_Avoid_: Home, property, house, asset, Real Estates
 
 **Valuation**:
 What a Real Estate is worth on a date, entered by hand.
