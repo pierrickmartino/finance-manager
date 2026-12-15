@@ -88,7 +88,7 @@ Over a Period, the Mortgage interest paid on a Tranche or a Mortgage divided by 
 _Avoid_: Real rate, actual rate, APR
 
 **Mortgage page**:
-The page of one Mortgage: each Tranche with its balance, rate type, rate, Maturity date and time left, what is not in any Tranche, the Outstanding balance and Net debt, and over a Period its Mortgage interest against its Debt reduction and its Effective rate.
+The page of one Mortgage: each Tranche with its balance, rate type, rate, Maturity date and time left, drawn from its start to its Maturity date on one time axis with today marked; what is not in any Tranche; the Outstanding balance, Net debt and the time left to the next Maturity date of an open Tranche; and over a Period its Mortgage interest against its Debt reduction and its Effective rate.
 _Avoid_: Loan page, debt dashboard
 
 ### Transactions

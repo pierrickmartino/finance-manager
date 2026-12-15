@@ -115,7 +115,16 @@ interface TrancheFields {
   maturityDate?: string;
 }
 
+/** Opens the Mortgage page's folded forms, unless already open. */
+async function openManage(page: Page): Promise<void> {
+  const manage = page.locator('details#manage');
+  if (!(await manage.evaluate((details: HTMLDetailsElement) => details.open))) {
+    await page.getByText('Manage this Mortgage', { exact: true }).click();
+  }
+}
+
 async function addTranche(page: Page, fields: TrancheFields): Promise<void> {
+  await openManage(page);
   const form = page.getByRole('form', { name: 'Add a Tranche' });
   await form.getByLabel('Loan Account').selectOption({ label: fields.account });
   await form.getByLabel('Rate type').selectOption({ label: fields.rateType });
@@ -177,6 +186,7 @@ test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest
     startDate: SARON_START,
   });
 
+  await openManage(page);
   const pledge = page.getByRole('form', { name: 'Pledge a 3a' });
   await pledge
     .getByLabel('3a Account')
@@ -218,6 +228,7 @@ test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest
   await expect(figure(debtReduction, 'Principal repayments')).toContainText("CHF 5'000.00");
   await expect(figure(debtReduction, 'Indirect amortisation')).toContainText("CHF 7'000.00");
 
+  await openManage(page);
   await page.getByText(`Edit ${saron} terms`).click();
   const edit = page.getByRole('form', { name: `Edit ${saron} terms` });
   await edit.getByLabel('Rate (%)').fill('0.90');
@@ -320,6 +331,7 @@ test('editing a Tranche in a Currency without decimals keeps its amount borrowed
   });
 
   await page.goto(`/mortgages/${mortgageId}`);
+  await openManage(page);
   await page.getByText(`Edit ${loan} terms`).click();
   const edit = page.getByRole('form', { name: `Edit ${loan} terms` });
   // JPY has no minor unit: 50'000'000 yen, not 500'000.00.
