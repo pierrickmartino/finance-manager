@@ -12,8 +12,10 @@ import type {
   TrancheCandidate,
   TrancheTerms,
 } from '@/server/services/mortgages';
+import type { RealEstate } from '@/server/services/real-estate';
 import {
   addTrancheAction,
+  changeMortgageRealEstateAction,
   createMortgageAction,
   pledgeAccountAction,
   renameMortgageAction,
@@ -23,11 +25,75 @@ import {
 
 const NAME_MAX_LENGTH = 100;
 
-export function CreateMortgageForm() {
+/** Each Real Estate as an option, by name. */
+function realEstateOptions(realEstate: readonly RealEstate[]): { value: string; label: string }[] {
+  return realEstate.map((item) => ({ value: item.id, label: item.name }));
+}
+
+/** Names a new Mortgage and the Real Estate it is secured on: required, so there must be one. */
+export function CreateMortgageForm({ realEstate }: { realEstate: readonly RealEstate[] }) {
+  if (realEstate.length === 0) {
+    return (
+      <p className="text-sm text-muted">
+        A Mortgage is secured on a Real Estate. Name the Real Estate above first.
+      </p>
+    );
+  }
   return (
     <ActionForm action={createMortgageAction} label="New Mortgage">
       <TextField label="Mortgage name" name="name" required maxLength={NAME_MAX_LENGTH} />
+      <SelectField
+        label="Real Estate"
+        name="realEstateId"
+        required
+        defaultValue=""
+        options={[
+          { value: '', label: 'Choose the Real Estate it is secured on' },
+          ...realEstateOptions(realEstate),
+        ]}
+      />
       <SubmitButton isPending={false}>Add Mortgage</SubmitButton>
+    </ActionForm>
+  );
+}
+
+interface ChangeRealEstateFormProps {
+  mortgageId: string;
+  /** The Real Estate it names now; null for a Mortgage that names none yet. */
+  currentId: string | null;
+  realEstate: readonly RealEstate[];
+}
+
+/** Chooses the Real Estate a Mortgage is secured on, or links one that names none yet. */
+export function ChangeRealEstateForm({
+  mortgageId,
+  currentId,
+  realEstate,
+}: ChangeRealEstateFormProps) {
+  if (realEstate.length === 0) {
+    return (
+      <p className="text-sm text-muted">
+        No Real Estate yet. Name one in the Real Estate section of the Mortgages page first.
+      </p>
+    );
+  }
+  return (
+    <ActionForm
+      action={changeMortgageRealEstateAction.bind(null, mortgageId)}
+      label="Real Estate of the Mortgage"
+      successMessage={currentId === null ? 'Linked.' : 'Changed.'}
+    >
+      <SelectField
+        label="Real Estate"
+        name="realEstateId"
+        required
+        defaultValue={currentId ?? ''}
+        options={[
+          ...(currentId === null ? [{ value: '', label: 'Choose the Real Estate' }] : []),
+          ...realEstateOptions(realEstate),
+        ]}
+      />
+      <SubmitButton isPending={false}>{currentId === null ? 'Link' : 'Change'}</SubmitButton>
     </ActionForm>
   );
 }

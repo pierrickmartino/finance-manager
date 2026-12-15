@@ -14,6 +14,7 @@ import {
 } from '@/components/surface';
 import { accountHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
+import { realEstatePath } from '@/lib/real-estate/links';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { NotFoundError } from '@/server/services/errors';
@@ -33,9 +34,11 @@ import {
   type PledgeCandidate,
   type TrancheSummary,
 } from '@/server/services/mortgages';
+import { listRealEstate, type RealEstate } from '@/server/services/real-estate';
 import type { PeriodPreset } from '@/lib/analytics/period';
 import {
   AddTrancheForm,
+  ChangeRealEstateForm,
   EditTrancheTermsForm,
   PledgeForm,
   RenameMortgageForm,
@@ -90,9 +93,10 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
   const today = swissToday();
   const [summary, period] = await loadMortgage(id, today, preset);
   const ctx = await getServiceContext();
-  const [candidates, pledgeCandidates, fmt] = await Promise.all([
+  const [candidates, pledgeCandidates, realEstate, fmt] = await Promise.all([
     listTrancheCandidates(ctx, summary.id),
     listPledgeCandidates(ctx),
+    listRealEstate(ctx, { date: today }),
     getFormatter(),
   ]);
 
@@ -105,6 +109,7 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
               ← Mortgages
             </Link>
             <h1 className={PAGE_TITLE_CLASS}>{summary.name}</h1>
+            <SecuredOn realEstate={summary.realEstate} />
           </div>
           {/* Keyed by Period, so More shows the Period read once a pick arrives. */}
           <MortgagePeriodControl
@@ -120,9 +125,31 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
         <PeriodPendingRegion>
           <PeriodSection period={period} fmt={fmt} />
         </PeriodPendingRegion>
-        <ManageSections summary={summary} candidates={candidates} />
+        <ManageSections summary={summary} candidates={candidates} realEstate={realEstate} />
       </section>
     </PeriodPendingProvider>
+  );
+}
+
+/** The Real Estate the Mortgage is secured on, linked; or a prompt to choose one. */
+function SecuredOn({ realEstate }: { realEstate: MortgageSummary['realEstate'] }) {
+  if (realEstate === null) {
+    return (
+      <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
+        <span className={BADGE_CLASS.warning}>No Real Estate</span>
+        <a href="#real-estate-of-mortgage" className="text-ink-soft hover:underline">
+          Choose the Real Estate it is secured on
+        </a>
+      </p>
+    );
+  }
+  return (
+    <p className="text-sm text-muted">
+      Secured on{' '}
+      <Link href={realEstatePath(realEstate.id)} className="font-medium text-ink hover:underline">
+        {realEstate.name}
+      </Link>
+    </p>
   );
 }
 
@@ -263,10 +290,11 @@ function PledgedSection({ summary, candidates, fmt }: PledgedSectionProps) {
 interface ManageSectionsProps {
   summary: MortgageSummary;
   candidates: readonly TrancheCandidate[];
+  realEstate: readonly RealEstate[];
 }
 
-/** Adding a Tranche and renaming the Mortgage. */
-function ManageSections({ summary, candidates }: ManageSectionsProps) {
+/** Adding a Tranche, choosing the Real Estate and renaming the Mortgage. */
+function ManageSections({ summary, candidates, realEstate }: ManageSectionsProps) {
   return (
     <>
       <section aria-labelledby="add-tranche" className="flex max-w-2xl flex-col gap-2">
@@ -277,6 +305,19 @@ function ManageSections({ summary, candidates }: ManageSectionsProps) {
           mortgageId={summary.id}
           candidates={candidates}
           tranches={summary.tranches}
+        />
+      </section>
+      <section
+        aria-labelledby="real-estate-of-mortgage"
+        className="flex scroll-mt-4 flex-col gap-2"
+      >
+        <h2 id="real-estate-of-mortgage" className={SECTION_TITLE_CLASS}>
+          Real Estate
+        </h2>
+        <ChangeRealEstateForm
+          mortgageId={summary.id}
+          currentId={summary.realEstate?.id ?? null}
+          realEstate={realEstate}
         />
       </section>
       <section aria-labelledby="rename" className="flex flex-col gap-2">
