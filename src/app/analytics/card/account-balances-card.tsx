@@ -1,13 +1,14 @@
 import type { AccountBalancesCard as Card } from '@/lib/analytics/cards';
 import type { CardDeclaration, CardProps } from './card-declaration';
-import { BankStrip } from './bank-strip';
+import { AccountBalancesPrototype } from './account-balances.prototype';
 import { CardTile } from './card-tile';
 
 /** Account balances today by Bank: its strip says it all, amounts and total row, no headline. */
 export function AccountBalancesCard({ card, className, heading }: CardProps<Card>) {
   return (
     <CardTile id={card.id} card={card} className={className} heading={heading} counted="Account">
-      <BankStrip mark={card.strip} />
+      {/* PROTOTYPE (accounts split): was <BankStrip mark={card.strip} /> */}
+      <AccountBalancesPrototype card={card} />
     </CardTile>
   );
 }

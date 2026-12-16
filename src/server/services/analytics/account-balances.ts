@@ -89,5 +89,17 @@ export async function accountBalances(
     isEmpty: report.rows.length === 0,
     unconvertedCount: report.unconvertedCount,
     strip: bankStripMark(toChartSource(report, BANK_BALANCE_LINKS), rowBanks),
+    // PROTOTYPE (accounts split): the variants' per-Account rows.
+    prototypeAccounts: groups.flatMap(({ bank, balances: held }) =>
+      held.map(({ account, chf }) => ({
+        id: account.id,
+        name: account.name,
+        kind: account.kind,
+        bankId: bank.id,
+        bankName: bank.name,
+        logoUrl: logoUrl(bank.website),
+        chfMinor: chf ? chf.amountMinor : null,
+      })),
+    ),
   };
 }
