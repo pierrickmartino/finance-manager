@@ -131,6 +131,23 @@ test('Esc, Cancel, the dimmed page and Back close the drawer, focus back on Add 
   await expect(page).toHaveURL(/\/banks$/);
 });
 
+test('on a phone, swiping the drawer down closes it', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto('/banks');
+  const drawer = await openAddBank(page);
+  const sheet = await settledBox(drawer);
+
+  // Drag the sheet down by its title, as a finger would.
+  const start = { x: sheet.x + sheet.width / 2, y: sheet.y + 30 };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x, start.y + sheet.height * 0.8, { steps: 12 });
+  await page.mouse.up();
+
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(/\/banks$/);
+});
+
 test('asks "Discard unsaved changes?" before closing a started form', async ({ page }) => {
   await page.goto('/banks');
   const drawer = await openAddBank(page);
