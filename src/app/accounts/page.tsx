@@ -2,12 +2,11 @@ import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
-import {
-  CARD_CLASS,
-  KEY_FIGURE_AMOUNT_CLASS,
-  PAGE_TITLE_CLASS,
-  SECONDARY_BUTTON_CLASS,
-} from '@/components/surface';
+import { AddButton } from '@/components/add-button';
+import { AddDrawer } from '@/components/add-drawer';
+import { KEY_FIGURE_AMOUNT_CLASS, PAGE_TITLE_CLASS } from '@/components/surface';
+import { TitleRow } from '@/components/title-row';
+import { addHref } from '@/lib/add-param';
 import type { Formatter } from '@/lib/format';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
@@ -21,6 +20,7 @@ import { ServiceError } from '@/server/services/errors';
 import { getRateStatus } from '@/server/services/fx';
 import { swissToday } from '@/server/services/fx/dates';
 import { AccountDetail, type EarlierBalance } from './account-detail';
+import { CreateAccountForm } from './account-form';
 import {
   AccountsPendingProvider,
   AccountsPendingRegion,
@@ -28,7 +28,6 @@ import {
   RememberSelection,
 } from './accounts-pending';
 import { AccountList } from './account-list';
-import { NewAccountPanel } from './new-account-panel';
 import { RateStatusLine, RateStatusNotice } from './rate-status';
 import { SnapshotMismatches } from './snapshot-mismatches';
 import {
@@ -38,7 +37,6 @@ import {
   invalidDateMessage,
   isFutureDate,
   accountsHref,
-  NEW_ACCOUNT,
   rowsWithoutRate,
   SELECTED_ACCOUNT_COOKIE,
   selectAccount,
@@ -111,9 +109,10 @@ async function loadEarlier(
 
 /**
  * Accounts (story 95, spec 43) as master / detail: the Accounts grouped by Bank on the left,
- * the selected one (`?account=`, else the one last selected, else the first; `new` for the New
- * Account form) on the right. Balances are on `?date=`, today by default; `?kind=` narrows the list
- * to one account kind. With no Account yet, the page is only the way to the first one.
+ * the selected one (`?account=`, else the one last selected, else the first) on the right.
+ * Balances are on `?date=`, today by default; `?kind=` narrows the list to one account kind. An
+ * Account is added from the Add button, in the Add drawer (`?add=account`, ADR-0046); with no
+ * Account yet, the page says so beside it.
  */
 export default async function AccountsPage({ searchParams }: AccountsPageProps) {
   const ctx = await getServiceContext();
@@ -138,7 +137,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
     getFormatter(),
     cookies(),
   ]);
-  if (allBalances.length === 0) return <FirstAccount banks={banks} />;
+  if (allBalances.length === 0) return <FirstAccount banks={banks} kind={kind} />;
 
   const shownDate = allBalances[0]?.date ?? (isFuture ? today : requestedDate);
   // Not an error: the date was read as today, and the page says so.
@@ -148,16 +147,18 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
   const balances = filterByKind(allBalances, kind);
   const remembered = cookieStore.get(SELECTED_ACCOUNT_COOKIE)?.value;
   const selection = selectAccount(balances, param(params.account), remembered);
-  const selected = selection.type === 'new' ? NEW_ACCOUNT : selection.row.account.id;
-  const earlier = selection.type === 'account' ? await loadEarlier(ctx, selected, shownDate) : [];
+  const selected = selection?.account.id;
+  const earlier = selected ? await loadEarlier(ctx, selected, shownDate) : [];
   const listParams = { date: requestedDate, kind: kind ?? undefined };
 
   return (
     <AccountsPendingProvider>
       <section className="flex flex-col gap-6">
-        <header className="flex flex-wrap items-end justify-between gap-4">
+        <TitleRow aside={<AddAccountButton />}>
+          <h1 className={PAGE_TITLE_CLASS}>Accounts</h1>
+        </TitleRow>
+        <header className="-mt-3 flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1">
-            <h1 className={PAGE_TITLE_CLASS}>Accounts</h1>
             {balances.length > 0 && (
               <AccountsPendingRegion part="list">
                 <Total
@@ -184,16 +185,6 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
               kind={kind}
               today={today}
             />
-            {banks.length > 0 && (
-              <Link
-                href={accountsHref({ account: NEW_ACCOUNT, ...listParams })}
-                scroll={false}
-                aria-current={selected === NEW_ACCOUNT ? 'true' : undefined}
-                className={`touch-target ${SECONDARY_BUTTON_CLASS} aria-[current=true]:bg-accent-tint`}
-              >
-                New Account
-              </Link>
-            )}
           </div>
         </header>
 
@@ -237,55 +228,78 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
               </Link>
             </p>
           )}
-          {selection.type === 'account' ? (
+          {selection && (
             // On a phone the list's rows open the Account itself, so the pane is left out there.
             <AccountsPendingRegion part="detail" className="hidden min-w-0 md:block">
-              <RememberSelection accountId={selected} />
+              <RememberSelection accountId={selection.account.id} />
               <AccountDetail
-                key={selected}
-                balance={selection.row}
+                key={selection.account.id}
+                balance={selection}
                 earlier={earlier}
                 mismatches={mismatches.filter((check) => check.accountId === selected)}
                 today={today}
                 fmt={fmt}
               />
             </AccountsPendingRegion>
-          ) : (
-            <AccountsPendingRegion part="detail" className="min-w-0">
-              <NewAccountPanel
-                banks={banks}
-                date={requestedDate}
-                kind={kind ?? undefined}
-                canCancel={balances.length > 0}
-              />
-            </AccountsPendingRegion>
           )}
         </div>
+        <AddAccountDrawer banks={banks} kind={kind} />
       </section>
     </AccountsPendingProvider>
   );
 }
 
+function AddAccountButton() {
+  return <AddButton choices={[{ kind: 'account', item: 'Account' }]} />;
+}
+
+interface AddAccountDrawerProps {
+  banks: Bank[];
+  /** The kind the list is narrowed to: the new Account's kind to start with. */
+  kind: AccountKind | null;
+}
+
 /**
- * The page before the first Account: no filters, total or FX notices over nothing, only the next
- * step: the New Account form, or, with no Bank yet, the way to create one.
+ * The Add drawer creating an Account (`?add=account`): its form, or, with no Bank yet, what is
+ * missing and the way to add it.
  */
-function FirstAccount({ banks }: { banks: Bank[] }) {
+function AddAccountDrawer({ banks, kind }: AddAccountDrawerProps) {
+  return (
+    <AddDrawer
+      kind="account"
+      title="Add Account"
+      description="Where money is held at a Bank, with the balance it starts from."
+    >
+      {banks.length > 0 ? (
+        <CreateAccountForm banks={banks} defaultKind={kind ?? undefined} />
+      ) : (
+        <p className="text-sm">
+          An Account is held at a Bank, and there is none yet.{' '}
+          <Link href={addHref('/banks', '', 'bank')} className="font-medium underline">
+            Add a Bank
+          </Link>{' '}
+          first, then add its Accounts here.
+        </p>
+      )}
+    </AddDrawer>
+  );
+}
+
+/**
+ * The page before the first Account: no filters, total or FX notices over nothing, only the
+ * Add button and a line saying there is no Account yet.
+ */
+function FirstAccount({ banks, kind }: AddAccountDrawerProps) {
   return (
     <AccountsPendingProvider>
-      <section className="flex max-w-3xl flex-col gap-6">
-        <h1 className={PAGE_TITLE_CLASS}>Accounts</h1>
-        {banks.length > 0 ? (
-          <NewAccountPanel banks={banks} date="" canCancel={false} />
-        ) : (
-          <p className={`${CARD_CLASS} p-5 text-sm`}>
-            An Account is held at a Bank.{' '}
-            <Link href="/banks" className="font-medium underline">
-              Create a Bank
-            </Link>{' '}
-            first, then add its Accounts here.
-          </p>
-        )}
+      <section className="flex flex-col gap-6">
+        <TitleRow aside={<AddAccountButton />}>
+          <h1 className={PAGE_TITLE_CLASS}>Accounts</h1>
+        </TitleRow>
+        <p className="text-sm text-muted">
+          No Accounts yet. An Account holds a balance at a Bank: add one to follow it here.
+        </p>
+        <AddAccountDrawer banks={banks} kind={kind} />
       </section>
     </AccountsPendingProvider>
   );

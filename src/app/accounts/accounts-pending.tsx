@@ -33,6 +33,8 @@ interface Arrival {
   announce?: string;
   /** Moves focus to the detail pane's heading. */
   focusDetail?: boolean;
+  /** Replaces the current history entry rather than adding one (closing the Add drawer). */
+  replace?: boolean;
 }
 
 interface AccountsPending {
@@ -60,7 +62,11 @@ export function AccountsPendingProvider({ children }: { children: ReactNode }) {
   const go = (href: string, next: Target, nextArrival?: Arrival) => {
     setTarget(next);
     arrival.current = nextArrival ?? null;
-    startTransition(() => router.push(href, { scroll: false }));
+    startTransition(() =>
+      nextArrival?.replace
+        ? router.replace(href, { scroll: false })
+        : router.push(href, { scroll: false }),
+    );
   };
   // Once the page asked for is up: say what happened, and take focus where it asked.
   useEffect(() => {
@@ -78,7 +84,7 @@ export function AccountsPendingProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** The `go` of the page's pending state, for a client part that navigates (the New Account form). */
+/** The `go` of the page's pending state, for a client part that navigates (the Add drawer's form). */
 export function usePendingGo(): AccountsPending['go'] | null {
   return useContext(AccountsPendingContext)?.go ?? null;
 }
@@ -221,7 +227,7 @@ const SHOW_BUTTON = `${SECONDARY_BUTTON_CLASS} pointer-coarse:min-h-11`;
 interface BalanceFiltersProps {
   shownDate: string;
   requestedDate: string;
-  /** The selected Account's id, or `new` for the New Account form: kept by the filters. */
+  /** The selected Account's id: kept by the filters. */
   selected: string | undefined;
   kind: AccountKind | null;
   /** Today in Switzerland: the latest date balances can be asked for, and left out of the URL. */
@@ -230,8 +236,8 @@ interface BalanceFiltersProps {
 
 /**
  * The `?date=` picker and the `?kind=` filter. The kind applies as soon as it is picked; the date,
- * which a picker changes a part at a time, applies on Show balances (or Enter). Both keep the selected Account (or the
- * New Account form) and leave today out of the URL. Without script it is a plain GET form.
+ * which a picker changes a part at a time, applies on Show balances (or Enter). Both keep the selected Account and
+ * leave today out of the URL. Without script it is a plain GET form.
  */
 export function BalanceFilters({
   shownDate,

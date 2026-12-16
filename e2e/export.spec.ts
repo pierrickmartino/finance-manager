@@ -3,7 +3,7 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { openMoreFilters } from './support/transactions';
 import { SIGNED_OUT } from './support/auth';
-import { openAccountManage, openNewAccountForm } from './support/accounts';
+import { chooseOption, openAccountManage, openAddAccount } from './support/accounts';
 
 const UBS_OCTOBER = path.join(
   import.meta.dirname,
@@ -21,10 +21,10 @@ test('exports the filtered Transaction list as CSV for Excel', async ({ page }) 
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();
 
-  const form = await openNewAccountForm(page);
-  await form.getByLabel('Bank').selectOption({ label: bankName });
+  const form = await openAddAccount(page);
+  await chooseOption(form.getByLabel('Bank'), bankName);
   await form.getByLabel('Account name').fill(accountName);
-  await form.getByLabel('Import format').selectOption({ label: 'UBS CSV' });
+  await chooseOption(form.getByLabel('Import format'), 'UBS CSV');
   await form.getByRole('button', { name: 'Add Account' }).click();
   await openAccountManage(page, accountName);
   await page.getByLabel('Bank file (UBS CSV)').setInputFiles(UBS_OCTOBER);

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { addExpenseCategory } from './support/categories';
-import { openAccountManage, openNewAccountForm } from './support/accounts';
+import { chooseOption, openAccountManage, openAddAccount } from './support/accounts';
 
 /** A unique word with letters only: a suggested Rule's description fragment skips numbers. */
 function uniqueWord(): string {
@@ -15,8 +15,8 @@ async function openNewManualAccount(page: Page, accountName: string, bankName: s
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();
 
-  const form = await openNewAccountForm(page);
-  await form.getByLabel('Bank').selectOption({ label: bankName });
+  const form = await openAddAccount(page);
+  await chooseOption(form.getByLabel('Bank'), bankName);
   await form.getByLabel('Account name').fill(accountName);
   await form.getByRole('button', { name: 'Add Account' }).click();
   await openAccountManage(page, accountName);

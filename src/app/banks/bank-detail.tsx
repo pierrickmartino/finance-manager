@@ -11,7 +11,8 @@ import {
 import type { Formatter } from '@/lib/format';
 import type { AccountBalance } from '@/server/services/accounts/balances';
 import { ACCOUNT_KIND_LABELS } from '@/server/services/accounts/input';
-import { accountsHref, NEW_ACCOUNT } from '../accounts/view';
+import { addHref } from '@/lib/add-param';
+import { accountsHref } from '../accounts/view';
 import { BankWebsiteForm } from './bank-website-form';
 import type { BankSummary } from './view';
 
@@ -62,7 +63,7 @@ export function BankDetail({ summary, fmt }: BankDetailProps) {
       )}
 
       <footer className="border-t border-rule pt-4 text-sm">
-        <Link href={accountsHref({ account: NEW_ACCOUNT })} className="underline">
+        <Link href={addHref('/accounts', '', 'account')} className="underline">
           Add an Account
         </Link>
       </footer>

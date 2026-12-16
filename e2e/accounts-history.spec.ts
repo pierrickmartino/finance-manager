@@ -2,10 +2,11 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   accountDetail,
   accountListEntry,
+  chooseOption,
   openAccountManage,
-  openAccountSettings,
   openAccountPage,
-  openNewAccountForm,
+  openAccountSettings,
+  openAddAccount,
 } from './support/accounts';
 
 async function createBank(page: Page, name: string): Promise<void> {
@@ -32,11 +33,11 @@ test('creates, edits and archives an Account, then finds each change in History'
   await createBank(page, bankName);
 
   // Create
-  const form = await openNewAccountForm(page);
-  await form.getByLabel('Bank').selectOption({ label: bankName });
+  const form = await openAddAccount(page);
+  await chooseOption(form.getByLabel('Bank'), bankName);
   await form.getByLabel('Account name').fill(accountName);
-  await form.getByLabel('Kind').selectOption({ label: 'Savings' });
-  await form.getByLabel('Import format').selectOption({ label: 'BCGE CAMT.053' });
+  await chooseOption(form.getByLabel('Kind'), 'Savings');
+  await chooseOption(form.getByLabel('Import format'), 'BCGE CAMT.053');
   await form.getByLabel('Opening balance').fill("1'234.50");
   await form.getByLabel('Opening date').fill('2021-01-01');
   await form.getByRole('button', { name: 'Add Account' }).click();

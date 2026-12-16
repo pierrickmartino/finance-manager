@@ -19,7 +19,7 @@ function describedBy(hintId: string | null, errorId: string | null): string | un
  * A field's error, beside it (under its hint): read as the field's description, so focusing the
  * field says it. Not an alert: the form moves focus to the first invalid field instead.
  */
-function FieldMessage({ id, message }: { id: string; message: string }) {
+export function FieldMessage({ id, message }: { id: string; message: string }) {
   return (
     <p id={id} className="text-sm text-negative">
       {message}

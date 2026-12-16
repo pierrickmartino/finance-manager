@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { openNewAccountForm } from './support/accounts';
+import { chooseOption, openAddAccount } from './support/accounts';
 import { withServices } from './support/services';
 
 function bankListEntry(page: Page, name: string) {
@@ -244,10 +244,10 @@ test("lists a Bank's Accounts with their balances and its CHF total", async ({ p
   const name = `BCGE ${Date.now()}`;
   await addBank(page, name);
 
-  const form = await openNewAccountForm(page);
-  await form.getByLabel('Bank').selectOption({ label: name });
+  const form = await openAddAccount(page);
+  await chooseOption(form.getByLabel('Bank'), name);
   await form.getByLabel('Account name').fill('Savings');
-  await form.getByLabel('Kind').selectOption({ label: 'Savings' });
+  await chooseOption(form.getByLabel('Kind'), 'Savings');
   await form.getByLabel('Opening balance').fill("1'250.50");
   await form.getByRole('button', { name: 'Add Account' }).click();
   await expect(page).toHaveURL(/account=(?!new)/);

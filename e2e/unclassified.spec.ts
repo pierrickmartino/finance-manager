@@ -13,7 +13,7 @@ import {
 import { addExpenseCategory } from './support/categories';
 import { withServices } from './support/services';
 import { openTransaction } from './support/transactions';
-import { openAccountManage, openNewAccountForm } from './support/accounts';
+import { chooseOption, openAccountManage, openAddAccount } from './support/accounts';
 
 /** Creates a Bank and a manual Account (no Import format) and opens the Account page. */
 async function openNewManualAccount(page: Page, accountName: string, bankName: string) {
@@ -22,8 +22,8 @@ async function openNewManualAccount(page: Page, accountName: string, bankName: s
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();
 
-  const form = await openNewAccountForm(page);
-  await form.getByLabel('Bank').selectOption({ label: bankName });
+  const form = await openAddAccount(page);
+  await chooseOption(form.getByLabel('Bank'), bankName);
   await form.getByLabel('Account name').fill(accountName);
   await form.getByRole('button', { name: 'Add Account' }).click();
   await openAccountManage(page, accountName);

@@ -2,8 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   accountDetail,
   accountListEntry,
+  chooseOption,
   openAccountManage,
-  openNewAccountForm,
+  openAddAccount,
 } from './support/accounts';
 
 /** Creates a Bank and a manual Account (no Import format) and opens the Account page. */
@@ -13,8 +14,8 @@ async function openNewManualAccount(page: Page, accountName: string, bankName: s
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();
 
-  const form = await openNewAccountForm(page);
-  await form.getByLabel('Bank').selectOption({ label: bankName });
+  const form = await openAddAccount(page);
+  await chooseOption(form.getByLabel('Bank'), bankName);
   await form.getByLabel('Account name').fill(accountName);
   await form.getByLabel('Opening balance').fill('1000');
   await form.getByLabel('Opening date').fill('2025-01-01');

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { openAccountManage, openNewAccountForm } from './support/accounts';
+import { chooseOption, openAccountManage, openAddAccount } from './support/accounts';
 
 const CA_OCTOBER = path.join(
   import.meta.dirname,
@@ -20,11 +20,11 @@ test('imports a Crédit Agricole OFX and proposes the opening balance derived fr
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();
 
-  const form = await openNewAccountForm(page);
-  await form.getByLabel('Bank').selectOption({ label: bankName });
+  const form = await openAddAccount(page);
+  await chooseOption(form.getByLabel('Bank'), bankName);
   await form.getByLabel('Account name').fill(accountName);
-  await form.getByLabel('Currency').selectOption('EUR');
-  await form.getByLabel('Import format').selectOption({ label: 'Crédit Agricole OFX' });
+  await chooseOption(form.getByLabel('Currency'), 'EUR');
+  await chooseOption(form.getByLabel('Import format'), 'Crédit Agricole OFX');
   await form.getByRole('button', { name: 'Add Account' }).click();
   await openAccountManage(page, accountName);
   await expect(page.getByRole('heading', { name: accountName })).toBeVisible();

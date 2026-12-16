@@ -30,6 +30,12 @@ export interface AddedItem {
    * the new item (`{ bank: id }`). The others are kept.
    */
   params?: Readonly<Record<string, string | null>>;
+  /**
+   * Goes to the page's URL with the drawer closed, when the page navigates its own way (the
+   * Accounts page holds itself as pending, then focuses the new Account). Focus is then the
+   * page's to place; without it, the drawer replaces the URL and focus goes back to the Add button.
+   */
+  navigate?: ((href: string) => void) | null;
 }
 
 interface AddDrawerContextValue {
@@ -103,7 +109,12 @@ function AddDrawerSheet({ kind, title, description, children }: AddDrawerProps) 
   const [isPending, setPending] = useState(false);
   const [hasForm, setHasForm] = useState(false);
   const [announcement, setAnnouncement] = useState('');
+  // The query the drawer was finished on: until the URL moves on, nothing more is sent.
+  const [finishedOn, setFinishedOn] = useState<string | null>(null);
+  // Set when the page places focus itself once the drawer has closed.
+  const isFocusThePage = useRef(false);
   const isOpen = readAddKind(searchParams) === kind;
+  const isFinished = finishedOn === searchParams.toString();
 
   const close = useCallback(
     (params?: AddedItem['params']) => {
@@ -115,14 +126,17 @@ function AddDrawerSheet({ kind, title, description, children }: AddDrawerProps) 
   const context = useMemo<AddDrawerContextValue>(
     () => ({
       formId,
-      finish: ({ announce, params }) => {
+      finish: ({ announce, params, navigate }) => {
         setAnnouncement(announce);
-        close(params);
+        setFinishedOn(searchParams.toString());
+        if (!navigate) return close(params);
+        isFocusThePage.current = true;
+        navigate(closeAddHref(pathname, searchParams, params));
       },
       setPending,
       setHasForm,
     }),
-    [formId, close],
+    [formId, close, pathname, searchParams],
   );
 
   function requestClose() {
@@ -145,7 +159,8 @@ function AddDrawerSheet({ kind, title, description, children }: AddDrawerProps) 
           {...(description ? {} : { 'aria-describedby': undefined })}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            focusAddButton();
+            if (isFocusThePage.current) isFocusThePage.current = false;
+            else focusAddButton();
           }}
         >
           <header className="mx-auto flex w-full max-w-xl flex-col gap-1 px-4 pt-3 pb-2">
@@ -163,7 +178,7 @@ function AddDrawerSheet({ kind, title, description, children }: AddDrawerProps) 
                 Cancel
               </Button>
               {hasForm && (
-                <Button type="submit" form={formId} disabled={isPending}>
+                <Button type="submit" form={formId} disabled={isPending || isFinished}>
                   {title}
                 </Button>
               )}
@@ -194,6 +209,8 @@ interface AddDrawerFormProps {
   isPending: boolean;
   /** An accessible name for the form, when the drawer's title isn't enough. */
   label?: string;
+  /** Leaves required fields to the form's own checks, shown beside them, not the browser's. */
+  noValidate?: boolean;
   /** The fields, and a `FieldError` under them for the create's error. */
   children: ReactNode;
 }
@@ -204,7 +221,13 @@ interface AddDrawerFormProps {
  * from those it opened with. The fields keep what was typed when the create fails, so the error
  * can be fixed in place.
  */
-export function AddDrawerForm({ action, isPending, label, children }: AddDrawerFormProps) {
+export function AddDrawerForm({
+  action,
+  isPending,
+  label,
+  noValidate,
+  children,
+}: AddDrawerFormProps) {
   const { formId, setPending, setHasForm } = useAddDrawerContext();
   const formRef = useRef<HTMLFormElement>(null);
   const [draft, setDraft] = useState<string | null>(null);
@@ -239,6 +262,7 @@ export function AddDrawerForm({ action, isPending, label, children }: AddDrawerF
       ref={formRef}
       id={formId}
       aria-label={label}
+      noValidate={noValidate}
       aria-busy={isBusy || undefined}
       onSubmit={onSubmit}
       onInput={onChange}

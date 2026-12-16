@@ -13,7 +13,7 @@ import {
   WIDE,
 } from './support/transactions';
 import { viewTransitionMotionDuring } from './support/view-transitions';
-import { openAccountManage, openNewAccountForm } from './support/accounts';
+import { chooseOption, openAccountManage, openAddAccount } from './support/accounts';
 import { addExpenseCategory } from './support/categories';
 
 test('searches imported Transactions and opens one with its bank fields and History', async ({
@@ -385,8 +385,8 @@ test('a one-Account list names no Account and no "Manual", and shows a Payee row
   await page.getByLabel('Bank name').fill(bankName);
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();
-  const form = await openNewAccountForm(page);
-  await form.getByLabel('Bank').selectOption({ label: bankName });
+  const form = await openAddAccount(page);
+  await chooseOption(form.getByLabel('Bank'), bankName);
   await form.getByLabel('Account name').fill(accountName);
   await form.getByLabel('Opening balance').fill('1000');
   await form.getByLabel('Opening date').fill('2025-01-01');

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { accountDetail, openAccountManage, openNewAccountForm } from './support/accounts';
+import { accountDetail, chooseOption, openAccountManage, openAddAccount } from './support/accounts';
 import { addExpenseCategory } from './support/categories';
 import { addTag } from './support/tags';
 import { chooseCategory, openMoreFilters, openTransaction } from './support/transactions';
@@ -29,10 +29,10 @@ test('manages Tags as master / detail, with each Tag’s totals and latest Trans
   await page.getByLabel('Bank name').fill(bankName);
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();
-  const accountForm = await openNewAccountForm(page);
-  await accountForm.getByLabel('Bank').selectOption({ label: bankName });
+  const accountForm = await openAddAccount(page);
+  await chooseOption(accountForm.getByLabel('Bank'), bankName);
   await accountForm.getByLabel('Account name').fill(accountName);
-  await accountForm.getByLabel('Import format').selectOption({ label: 'UBS CSV' });
+  await chooseOption(accountForm.getByLabel('Import format'), 'UBS CSV');
   await accountForm.getByRole('button', { name: 'Add Account' }).click();
   await expect(accountDetail(page, accountName)).toBeVisible();
   await openAccountManage(page, accountName);

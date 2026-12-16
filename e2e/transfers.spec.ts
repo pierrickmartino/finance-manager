@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { openFullPage, openTransaction } from './support/transactions';
-import { openAccountManage, openNewAccountForm } from './support/accounts';
+import { chooseOption, openAccountManage, openAddAccount } from './support/accounts';
 import { addCategory, addCategoryGroup } from './support/categories';
 
 const FIXTURES = path.join(import.meta.dirname, '../test/fixtures/import');
@@ -15,10 +15,10 @@ async function createAccount(page: Page, name: string, format: string): Promise<
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: `${name} bank` })).toBeVisible();
 
-  const form = await openNewAccountForm(page);
-  await form.getByLabel('Bank').selectOption({ label: `${name} bank` });
+  const form = await openAddAccount(page);
+  await chooseOption(form.getByLabel('Bank'), `${name} bank`);
   await form.getByLabel('Account name').fill(name);
-  await form.getByLabel('Import format').selectOption({ label: format });
+  await chooseOption(form.getByLabel('Import format'), format);
   await form.getByRole('button', { name: 'Add Account' }).click();
   await openAccountManage(page, name);
   await expect(page.getByRole('heading', { name })).toBeVisible();
@@ -111,8 +111,8 @@ async function manualAccountWith(
   await page.getByLabel('Bank name').fill(`${name} bank`);
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: `${name} bank` })).toBeVisible();
-  const form = await openNewAccountForm(page);
-  await form.getByLabel('Bank').selectOption({ label: `${name} bank` });
+  const form = await openAddAccount(page);
+  await chooseOption(form.getByLabel('Bank'), `${name} bank`);
   await form.getByLabel('Account name').fill(name);
   await form.getByLabel('Opening balance').fill('0');
   await form.getByLabel('Opening date').fill('2025-01-01');

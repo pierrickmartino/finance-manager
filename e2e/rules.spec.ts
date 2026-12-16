@@ -3,7 +3,7 @@ import { expect, test, type Locator } from '@playwright/test';
 import { addExpenseCategory } from './support/categories';
 import { addPayee } from './support/payees';
 import { addTag } from './support/tags';
-import { accountDetail, openAccountManage, openNewAccountForm } from './support/accounts';
+import { accountDetail, chooseOption, openAccountManage, openAddAccount } from './support/accounts';
 
 const UBS_OCTOBER = path.join(
   import.meta.dirname,
@@ -35,10 +35,10 @@ test('creates and orders Rules, and the import preview shows what each Rule sets
   await page.getByLabel('Bank name').fill(bankName);
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();
-  const accountForm = await openNewAccountForm(page);
-  await accountForm.getByLabel('Bank').selectOption({ label: bankName });
+  const accountForm = await openAddAccount(page);
+  await chooseOption(accountForm.getByLabel('Bank'), bankName);
   await accountForm.getByLabel('Account name').fill(accountName);
-  await accountForm.getByLabel('Import format').selectOption({ label: 'UBS CSV' });
+  await chooseOption(accountForm.getByLabel('Import format'), 'UBS CSV');
   await accountForm.getByRole('button', { name: 'Add Account' }).click();
   await expect(accountDetail(page, accountName)).toBeVisible();
 

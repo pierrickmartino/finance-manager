@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
+import { addAccountButton, addAccountDrawer, chooseOption } from './support/accounts';
 import { withServices } from './support/services';
 
 /** The Accounts page on a phone (ADR-0034): a tap opens the Account, every control is 44px. */
@@ -70,4 +71,35 @@ test("the page's controls offer a 44px target", async ({ page }) => {
     expect(Math.round(target.width), target.name).toBeGreaterThanOrEqual(44);
     expect(Math.round(target.height), target.name).toBeGreaterThanOrEqual(44);
   }
+});
+
+test('Add Account sits in the title row and adds an Account from the bottom drawer', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedAccount(suffix);
+  const name = `Touch added ${suffix}`;
+  await page.goto('/accounts');
+
+  const title = (await page.getByRole('heading', { name: 'Accounts', level: 1 }).boundingBox())!;
+  const button = (await addAccountButton(page).boundingBox())!;
+  expect(button.x, 'right of the title').toBeGreaterThan(title.x + title.width);
+  expect(Math.abs(button.y + button.height / 2 - (title.y + title.height / 2))).toBeLessThan(
+    title.height,
+  );
+
+  await addAccountButton(page).tap();
+  const drawer = addAccountDrawer(page);
+  await expect(drawer).toBeVisible();
+  await chooseOption(drawer.getByLabel('Bank'), `Touch Bank ${suffix}`);
+  await drawer.getByLabel('Account name').fill(name);
+  await drawer.getByRole('button', { name: 'Add Account' }).tap();
+
+  await expect(drawer).toBeHidden();
+  await expect(page.getByRole('status').filter({ hasText: `Account ${name} added.` })).toHaveCount(
+    1,
+  );
+  await expect(
+    page.getByRole('navigation', { name: 'Account list' }).getByRole('link', { name }),
+  ).toBeVisible();
 });

@@ -8,8 +8,8 @@ import type { LedgerPlace } from '@/server/services/transactions/locate';
 export type { LedgerList };
 
 /**
- * An Accounts page link: the selected Account (or the New Account form), the date and the
- * account kind the list is narrowed to.
+ * An Accounts page link: the selected Account, the date and the account kind the list is
+ * narrowed to.
  */
 export function accountsHref(params: {
   account?: string;

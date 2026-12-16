@@ -2,7 +2,7 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { addCategory, addCategoryGroup } from './support/categories';
 import { chooseCategory, openMoreFilters, openTransaction } from './support/transactions';
-import { openAccountManage, openNewAccountForm } from './support/accounts';
+import { chooseOption, openAccountManage, openAddAccount } from './support/accounts';
 
 const UBS_OCTOBER = path.join(
   import.meta.dirname,
@@ -39,10 +39,10 @@ test('categorises a Transaction from its detail view, locking and unlocking the 
   await page.getByLabel('Bank name').fill(bankName);
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();
-  const accountForm = await openNewAccountForm(page);
-  await accountForm.getByLabel('Bank').selectOption({ label: bankName });
+  const accountForm = await openAddAccount(page);
+  await chooseOption(accountForm.getByLabel('Bank'), bankName);
   await accountForm.getByLabel('Account name').fill(accountName);
-  await accountForm.getByLabel('Import format').selectOption({ label: 'UBS CSV' });
+  await chooseOption(accountForm.getByLabel('Import format'), 'UBS CSV');
   await accountForm.getByRole('button', { name: 'Add Account' }).click();
   await openAccountManage(page, accountName);
   await page.getByLabel('Bank file (UBS CSV)').setInputFiles(UBS_OCTOBER);
