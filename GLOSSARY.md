@@ -111,6 +111,10 @@ _Avoid_: Real rate, actual rate, APR
 The page of one Mortgage: each Tranche with its balance, rate type, rate, Maturity date and time left, drawn from its start to its Maturity date on one time axis with today marked; what is not in any Tranche; the Outstanding balance, Net debt and the time left to the next Maturity date of an open Tranche; and over a Period its Mortgage interest against its Debt reduction and its Effective rate.
 _Avoid_: Loan page, debt dashboard
 
+**Mortgages page**:
+The page of every Real Estate and Mortgage together, on today: their totals (the Real Estate's value, the Mortgages' Outstanding balance and Net debt, and the Loan-to-value of the Mortgages secured on Real Estate against that value); then each Real Estate with its value, Outstanding balance, Equity and Loan-to-value, the Mortgages secured on it under it, each with its Outstanding balance, Net debt, open Tranches and next Maturity date.
+_Avoid_: Mortgage list, debt overview, portfolio
+
 ### Transactions
 
 **Transaction**:

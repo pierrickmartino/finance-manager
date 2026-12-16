@@ -1,42 +1,12 @@
-import type { ReactNode } from 'react';
 import { FigureLink } from '@/app/analytics/card/figure-link';
-import { GROUP_LABEL_CLASS, KEY_FIGURE_AMOUNT_CLASS } from '@/components/surface';
 import { presetLabel } from '@/lib/analytics/period';
 import type { Formatter } from '@/lib/format';
 import { nextMaturity } from '@/lib/mortgages/timeline';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import type { MortgagePeriod, MortgageSummary } from '@/server/services/mortgages';
+import { KeyFigure } from '../key-figure';
 import { timeLeftLabel } from '../view';
 import { Rate } from './table-cells';
-
-interface KeyFigureProps {
-  id: string;
-  label: string;
-  /** Said under the figure. */
-  note: string | null;
-  children: ReactNode;
-}
-
-/** One of the Mortgage's key figures: a group, not a landmark, as Analytics' are. */
-function KeyFigure({ id, label, note, children }: KeyFigureProps) {
-  return (
-    <div
-      role="group"
-      aria-labelledby={id}
-      className="flex min-w-0 flex-col gap-1 lg:px-5 lg:first:pl-0"
-    >
-      <span id={id} className={GROUP_LABEL_CLASS}>
-        {label}
-      </span>
-      <span className={KEY_FIGURE_AMOUNT_CLASS}>{children}</span>
-      {note && (
-        <span title={note} className="truncate text-xs text-muted">
-          {note}
-        </span>
-      )}
-    </div>
-  );
-}
 
 const MISSING = <span className="text-muted">—</span>;
 

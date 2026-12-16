@@ -1,114 +1,133 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import {
-  BADGE_CLASS,
-  CARD_CLASS,
-  PAGE_TITLE_CLASS,
-  SECTION_TITLE_CLASS,
-} from '@/components/surface';
+import { PAGE_TITLE_CLASS, SECTION_TITLE_CLASS, SMALL_BUTTON_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
+import { loanToValueTone } from '@/lib/mortgages/loan-to-value';
 import { wholeChf } from '@/lib/real-estate/format';
-import { realEstatePath } from '@/lib/real-estate/links';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { swissToday } from '@/server/services/fx/dates';
-import { listMortgages } from '@/server/services/mortgages';
-import { listRealEstate, type RealEstateValue } from '@/server/services/real-estate';
+import { listMortgagesOverview, type MortgagesTotals } from '@/server/services/mortgages';
+import { KeyFigure } from './key-figure';
 import { CreateMortgageForm } from './mortgage-forms';
+import { LOAN_TO_VALUE_TONE_CLASS, MortgagesLedger } from './mortgages-ledger';
 import { CreateRealEstateForm } from './real-estate/real-estate-forms';
-import { mortgagePath } from './view';
 
 export const metadata: Metadata = { title: 'Mortgages · Finance Manager' };
 
-/**
- * The Real Estate, each with its value today and linking to its page, then the Mortgages, each
- * linking to its Mortgage page; a new one of either is named here.
- */
-export default async function MortgagesPage() {
-  const ctx = await getServiceContext();
-  const [realEstate, mortgages, fmt] = await Promise.all([
-    listRealEstate(ctx, { date: swissToday() }),
-    listMortgages(ctx),
-    getFormatter(),
-  ]);
+const MISSING = <span className="text-muted">—</span>;
+const NO_RATE = 'No FX rate yet to convert every balance to CHF.';
 
-  return (
-    <section className="flex max-w-2xl flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className={PAGE_TITLE_CLASS}>Mortgages</h1>
-        <p className="text-sm text-muted">
-          Each Mortgage groups its Tranches, held in one or more loan Accounts.
-        </p>
-      </header>
-      <RealEstateSection realEstate={realEstate} fmt={fmt} />
-      <section aria-labelledby="mortgages" className="flex flex-col gap-3">
-        <h2 id="mortgages" className={SECTION_TITLE_CLASS}>
-          Mortgages
-        </h2>
-        {mortgages.length === 0 ? (
-          <p className="text-sm text-muted">No Mortgage yet. Name one below to start.</p>
-        ) : (
-          <ul aria-label="Mortgages" className={`${CARD_CLASS} divide-y divide-rule`}>
-            {mortgages.map((mortgage) => (
-              <li key={mortgage.id}>
-                <Link
-                  href={mortgagePath(mortgage.id)}
-                  className="block px-4 py-3 font-medium hover:bg-sunken"
-                >
-                  {mortgage.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <section aria-labelledby="new-mortgage" className="flex flex-col gap-2">
-        <h2 id="new-mortgage" className={SECTION_TITLE_CLASS}>
-          New Mortgage
-        </h2>
-        <CreateMortgageForm realEstate={realEstate} />
-      </section>
-    </section>
-  );
-}
-
-interface RealEstateSectionProps {
-  realEstate: readonly RealEstateValue[];
+interface TotalsProps {
+  totals: MortgagesTotals;
+  mortgageCount: number;
   fmt: Formatter;
 }
 
-/** Each Real Estate with its value today in whole CHF, a sold one marked, and a form to add one. */
-function RealEstateSection({ realEstate, fmt }: RealEstateSectionProps) {
+/**
+ * The household's totals in one ruled row, as a Mortgage page's: the Real Estate's value, the
+ * Mortgages' Outstanding balance and Net debt (owed, read positive), and the Loan-to-value.
+ */
+function TotalsRow({ totals, mortgageCount, fmt }: TotalsProps) {
+  const owed = (minor: number | null) => (minor === null ? MISSING : wholeChf(0 - minor, fmt));
+  const tone = loanToValueTone(totals.loanToValue);
   return (
-    <section aria-labelledby="real-estate" className="flex scroll-mt-4 flex-col gap-3">
-      <h2 id="real-estate" className={SECTION_TITLE_CLASS}>
-        Real Estate
-      </h2>
-      {realEstate.length === 0 ? (
-        <p className="text-sm text-muted">
-          No Real Estate yet. Name the Real Estate a Mortgage is secured on below.
-        </p>
-      ) : (
-        <ul aria-label="Real Estate" className={`${CARD_CLASS} divide-y divide-rule`}>
-          {realEstate.map((item) => (
-            <li key={item.id}>
-              <Link
-                href={realEstatePath(item.id)}
-                className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-sunken"
-              >
-                <span className="flex items-center gap-2 font-medium">
-                  {item.name}
-                  {item.isSold && <span className={BADGE_CLASS.neutral}>Sold</span>}
-                </span>
-                <span className={`tabular-nums ${item.isSold ? 'text-muted' : ''}`}>
-                  {wholeChf(item.valueMinor, fmt)}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      <CreateRealEstateForm />
+    <div className="grid grid-cols-2 gap-y-4 border-y border-rule py-4 lg:grid-cols-4 lg:divide-x lg:divide-rule">
+      <KeyFigure id="total-value" label="Value" note="Every Real Estate today">
+        {wholeChf(totals.valueMinor, fmt)}
+      </KeyFigure>
+      <KeyFigure
+        id="total-outstanding"
+        label="Outstanding balance"
+        note={
+          totals.outstandingBalanceMinor === null
+            ? NO_RATE
+            : `${mortgageCount} Mortgage${mortgageCount === 1 ? '' : 's'}`
+        }
+      >
+        {owed(totals.outstandingBalanceMinor)}
+      </KeyFigure>
+      <KeyFigure
+        id="total-net-debt"
+        label="Net debt"
+        note={totals.netDebtMinor === null ? NO_RATE : 'Less the Pledged 3a balances'}
+      >
+        {owed(totals.netDebtMinor)}
+      </KeyFigure>
+      <KeyFigure
+        id="total-loan-to-value"
+        label="Loan-to-value"
+        note={tone === 'missing' ? null : 'Above ⅔ in amber, above 80% in coral'}
+      >
+        <span className={LOAN_TO_VALUE_TONE_CLASS[tone]}>
+          {totals.loanToValue === null ? MISSING : fmt.percent(totals.loanToValue)}
+        </span>
+      </KeyFigure>
+    </div>
+  );
+}
+
+/**
+ * The household's Real Estate and Mortgages on one ledger (GLOSSARY: Mortgages page): their
+ * totals in a ruled row, then each Real Estate with the Mortgages secured on it, then the forms
+ * to name a new one of either.
+ */
+export default async function MortgagesPage() {
+  const ctx = await getServiceContext();
+  const [overview, fmt] = await Promise.all([
+    listMortgagesOverview(ctx, { date: swissToday() }),
+    getFormatter(),
+  ]);
+  const mortgageCount =
+    overview.realEstate.reduce((count, item) => count + item.mortgages.length, 0) +
+    overview.unsecured.length;
+  const isEmpty = overview.realEstate.length === 0 && mortgageCount === 0;
+
+  return (
+    <section className="flex flex-col gap-6">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className={PAGE_TITLE_CLASS}>Mortgages</h1>
+          <p className="text-sm text-muted">
+            Each Mortgage is secured on one Real Estate and groups its Tranches. On{' '}
+            {fmt.date(overview.date)}.
+          </p>
+        </div>
+        <nav aria-label="Add" className="flex gap-2">
+          <a href="#new-real-estate" className={SMALL_BUTTON_CLASS}>
+            New Real Estate
+          </a>
+          <a href="#new-mortgage" className={SMALL_BUTTON_CLASS}>
+            New Mortgage
+          </a>
+        </nav>
+      </header>
+
+      {!isEmpty && <TotalsRow totals={overview.totals} mortgageCount={mortgageCount} fmt={fmt} />}
+
+      <section id="real-estate" aria-label="Real Estate" className="scroll-mt-4">
+        {isEmpty ? (
+          <p className="text-sm text-muted">
+            No Real Estate yet. Name the Real Estate a Mortgage is secured on below.
+          </p>
+        ) : (
+          <MortgagesLedger overview={overview} fmt={fmt} />
+        )}
+      </section>
+
+      <div className="grid max-w-4xl gap-8 md:grid-cols-2">
+        <section aria-labelledby="new-real-estate" className="flex flex-col gap-2">
+          <h2 id="new-real-estate" className={`${SECTION_TITLE_CLASS} scroll-mt-4`}>
+            New Real Estate
+          </h2>
+          <CreateRealEstateForm />
+        </section>
+        <section aria-labelledby="new-mortgage" className="flex flex-col gap-2">
+          <h2 id="new-mortgage" className={`${SECTION_TITLE_CLASS} scroll-mt-4`}>
+            New Mortgage
+          </h2>
+          <CreateMortgageForm realEstate={overview.realEstate} />
+        </section>
+      </div>
     </section>
   );
 }
