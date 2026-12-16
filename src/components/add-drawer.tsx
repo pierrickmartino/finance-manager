@@ -1,0 +1,252 @@
+'use client';
+
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
+import { closeAddHref, readAddKind, type AddKind } from '@/lib/add-param';
+import { ADD_BUTTON_ATTRIBUTE } from './add-button';
+import { SECTION_TITLE_CLASS } from './surface';
+import { Button } from './ui/button';
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from './ui/drawer';
+import { UnsavedChangesGuard, useConfirmLeave, useUnsavedDraft } from './unsaved-changes';
+
+/** What a form in the Add drawer tells the drawer once its item is created. */
+export interface AddedItem {
+  /** Said by the page's status region once the drawer closes: "<Item> <name> added." */
+  announce: string;
+  /**
+   * Query parameters to set (a string) or remove (null) as the drawer closes, such as selecting
+   * the new item (`{ bank: id }`). The others are kept.
+   */
+  params?: Readonly<Record<string, string | null>>;
+}
+
+interface AddDrawerContextValue {
+  formId: string;
+  /** Closes the drawer after a create, without asking: nothing is left unsaved. */
+  finish: (added: AddedItem) => void;
+  setPending: (isPending: boolean) => void;
+  setHasForm: (hasForm: boolean) => void;
+}
+
+const AddDrawerContext = createContext<AddDrawerContextValue | null>(null);
+
+function useAddDrawerContext(): AddDrawerContextValue {
+  const context = useContext(AddDrawerContext);
+  if (!context) throw new Error('An Add drawer form must sit inside an AddDrawer.');
+  return context;
+}
+
+/**
+ * For a form in the Add drawer: `finish` closes the drawer once the item is created, announcing it
+ * and, through `params`, selecting it on the page.
+ */
+export function useAddDrawer(): Pick<AddDrawerContextValue, 'finish'> {
+  return { finish: useAddDrawerContext().finish };
+}
+
+/** Focuses the page's Add button, where focus goes back to as the drawer closes. */
+function focusAddButton(): void {
+  document.querySelector<HTMLElement>(`[${ADD_BUTTON_ATTRIBUTE}]`)?.focus();
+}
+
+interface AddDrawerProps {
+  /** The kind this drawer creates: it is open while the page's URL reads `?add=<kind>`. */
+  kind: AddKind;
+  /** The drawer's title and accessible name, and its submit button's label: "Add Bank". */
+  title: string;
+  /** A line under the title saying what the item is. */
+  description?: ReactNode;
+  /**
+   * What the drawer holds: an `AddDrawerForm` with the item's fields, or, while a prerequisite is
+   * missing, a notice linking to the prerequisite's own Add drawer (then the footer offers only
+   * Cancel).
+   */
+  children: ReactNode;
+}
+
+/**
+ * The Add drawer (GLOSSARY, ADR-0046): the only place an item is created. A bottom sheet on every
+ * width, open while the URL reads `?add=<kind>`, its form in a centred `max-w-xl` column that
+ * scrolls inside at most 90% of the screen, Cancel and the submit button always in view at its
+ * foot. Esc, the dimmed page, a swipe down, Cancel and the browser's Back close it, asking
+ * "Discard unsaved changes?" first when the form was changed; closing drops `?add` and keeps the
+ * other parameters, and focus goes back to the Add button. A create closes it through
+ * `useAddDrawer().finish`, and the page's status region, drawn here, announces the new item.
+ * Place it once per kind on the page, beside its `AddButton`.
+ */
+export function AddDrawer(props: AddDrawerProps) {
+  return (
+    <UnsavedChangesGuard>
+      <AddDrawerSheet {...props} />
+    </UnsavedChangesGuard>
+  );
+}
+
+function AddDrawerSheet({ kind, title, description, children }: AddDrawerProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const confirmLeave = useConfirmLeave();
+  const formId = useId();
+  const [isPending, setPending] = useState(false);
+  const [hasForm, setHasForm] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
+  const isOpen = readAddKind(searchParams) === kind;
+
+  const close = useCallback(
+    (params?: AddedItem['params']) => {
+      router.replace(closeAddHref(pathname, searchParams, params), { scroll: false });
+    },
+    [router, pathname, searchParams],
+  );
+
+  const context = useMemo<AddDrawerContextValue>(
+    () => ({
+      formId,
+      finish: ({ announce, params }) => {
+        setAnnouncement(announce);
+        close(params);
+      },
+      setPending,
+      setHasForm,
+    }),
+    [formId, close],
+  );
+
+  function requestClose() {
+    if (confirmLeave()) close();
+  }
+
+  return (
+    <>
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
+      <Drawer
+        open={isOpen}
+        onOpenChange={(open) => {
+          if (!open) requestClose();
+        }}
+      >
+        <DrawerContent
+          // Without a description, say so, or Radix warns that the dialog has none.
+          {...(description ? {} : { 'aria-describedby': undefined })}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            focusAddButton();
+          }}
+        >
+          <header className="mx-auto flex w-full max-w-xl flex-col gap-1 px-4 pt-3 pb-2">
+            <DrawerTitle className={SECTION_TITLE_CLASS}>{title}</DrawerTitle>
+            {description && <DrawerDescription>{description}</DrawerDescription>}
+          </header>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div className="mx-auto w-full max-w-xl px-4 py-3">
+              <AddDrawerContext value={context}>{children}</AddDrawerContext>
+            </div>
+          </div>
+          <footer className="border-t border-rule">
+            <div className="mx-auto flex w-full max-w-xl justify-end gap-2 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              <Button type="button" variant="secondary" onClick={requestClose}>
+                Cancel
+              </Button>
+              {hasForm && (
+                <Button type="submit" form={formId} disabled={isPending}>
+                  {title}
+                </Button>
+              )}
+            </div>
+          </footer>
+        </DrawerContent>
+      </Drawer>
+    </>
+  );
+}
+
+/** A form's values as one string, to tell whether they changed. Files are left out. */
+function serialize(form: HTMLFormElement): string {
+  return JSON.stringify(
+    [...new FormData(form)].filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string',
+    ),
+  );
+}
+
+interface AddDrawerFormProps {
+  /**
+   * Runs the create with the form's values. Called in a transition, so a server action (or a
+   * `useActionState` dispatch) fits; call `useAddDrawer().finish` once the item exists.
+   */
+  action: (formData: FormData) => void | Promise<void>;
+  /** True while the create runs: the fields and the submit button are disabled meanwhile. */
+  isPending: boolean;
+  /** An accessible name for the form, when the drawer's title isn't enough. */
+  label?: string;
+  /** The fields, and a `FieldError` under them for the create's error. */
+  children: ReactNode;
+}
+
+/**
+ * The item's form in the Add drawer, submitted by the drawer's footer button. A second click while
+ * the create runs sends nothing. The drawer asks before discarding its values once they differ
+ * from those it opened with. The fields keep what was typed when the create fails, so the error
+ * can be fixed in place.
+ */
+export function AddDrawerForm({ action, isPending, label, children }: AddDrawerFormProps) {
+  const { formId, setPending, setHasForm } = useAddDrawerContext();
+  const formRef = useRef<HTMLFormElement>(null);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [isSubmitting, startTransition] = useTransition();
+  const isBusy = isPending || isSubmitting;
+  useUnsavedDraft(`add-drawer:${formId}`, draft, null);
+
+  useLayoutEffect(() => {
+    setHasForm(true);
+    if (formRef.current) setDraft(serialize(formRef.current));
+    return () => setHasForm(false);
+  }, [setHasForm]);
+  useLayoutEffect(() => setPending(isBusy), [isBusy, setPending]);
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    // Submitted by hand rather than through `action`, which would reset the fields afterwards,
+    // even on an error the user is meant to fix.
+    event.preventDefault();
+    if (isBusy) return;
+    const formData = new FormData(event.currentTarget);
+    startTransition(async () => {
+      await action(formData);
+    });
+  }
+
+  function onChange(event: FormEvent<HTMLFormElement>) {
+    setDraft(serialize(event.currentTarget));
+  }
+
+  return (
+    <form
+      ref={formRef}
+      id={formId}
+      aria-label={label}
+      aria-busy={isBusy || undefined}
+      onSubmit={onSubmit}
+      onInput={onChange}
+      onChange={onChange}
+    >
+      <fieldset disabled={isBusy} className="flex flex-col gap-4">
+        {children}
+      </fieldset>
+    </form>
+  );
+}

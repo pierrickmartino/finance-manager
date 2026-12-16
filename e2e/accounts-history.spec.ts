@@ -9,7 +9,7 @@ import {
 } from './support/accounts';
 
 async function createBank(page: Page, name: string): Promise<void> {
-  await page.goto('/banks?bank=new');
+  await page.goto('/banks?add=bank');
   await page.getByLabel('Bank name').fill(name);
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: name })).toBeVisible();

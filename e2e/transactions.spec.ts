@@ -381,7 +381,7 @@ test('a one-Account list names no Account and no "Manual", and shows a Payee row
   const bankName = `Rows bank ${suffix}`;
   const accountName = `Rows current ${suffix}`;
   const payee = `Netflix ${suffix}`;
-  await page.goto('/banks?bank=new');
+  await page.goto('/banks?add=bank');
   await page.getByLabel('Bank name').fill(bankName);
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();

@@ -1,13 +1,11 @@
 import { useId, type ComponentProps, type ReactNode } from 'react';
-import { PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from './surface';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
+import { INPUT_CLASS } from './surface';
 
-/**
- * A text input's look: solid `surface` in a control border, `negative` while it is invalid. Every
- * control takes one height (`min-h-8.5`, a text input's own), so a select or a date input beside a
- * text input lines up with it.
- */
-export const INPUT_CLASS =
-  'min-h-8.5 rounded-md border border-rule-strong bg-surface px-3 py-1.5 text-sm placeholder:text-muted aria-invalid:border-negative';
+/** A form control's look; kept here for the forms that still draw their own controls. */
+export { INPUT_CLASS };
 
 /** A `<label>` that wraps its control: the label's words, then the field below them. */
 export const FIELD_LABEL_CLASS = 'flex flex-col gap-1 text-sm font-medium';
@@ -43,14 +41,12 @@ export function TextField({ label, hint, error, className, ...inputProps }: Text
   const errorId = error ? `${id}-error` : null;
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
-      <input
+      <Label htmlFor={id}>{label}</Label>
+      <Input
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(hintId, errorId)}
-        className={`${INPUT_CLASS} ${className ?? ''}`}
+        className={className}
         {...inputProps}
       />
       {hintId && (
@@ -112,11 +108,14 @@ interface SubmitButtonProps {
 }
 
 export function SubmitButton({ isPending, tone = 'primary', children }: SubmitButtonProps) {
-  const className = tone === 'primary' ? PRIMARY_BUTTON_CLASS : SECONDARY_BUTTON_CLASS;
   return (
-    <button type="submit" disabled={isPending} className={className}>
+    <Button
+      type="submit"
+      disabled={isPending}
+      variant={tone === 'primary' ? 'default' : 'secondary'}
+    >
       {children}
-    </button>
+    </Button>
   );
 }
 

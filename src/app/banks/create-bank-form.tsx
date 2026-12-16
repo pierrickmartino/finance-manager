@@ -1,26 +1,26 @@
 'use client';
 
-import { useActionState, useState } from 'react';
-import { FieldError, SubmitButton, TextField } from '@/components/form';
+import { useActionState } from 'react';
+import { AddDrawerForm, useAddDrawer } from '@/components/add-drawer';
+import { FieldError, TextField } from '@/components/form';
 import type { ActionResult } from '@/server/actions';
 import type { Bank } from '@/server/services/banks';
 import { createBankAction } from './actions';
 
-interface CreateBankFormProps {
-  /** Called with the Bank once it is created. */
-  onCreated?: (bank: Bank) => void;
-}
-
-export function CreateBankForm({ onCreated }: CreateBankFormProps) {
-  const [name, setName] = useState('');
-  const [website, setWebsite] = useState('');
+/**
+ * The Add drawer's Bank form: its name and, optionally, its website (where its logo comes from).
+ * Once created, the drawer closes on the new Bank, selected, and the page announces it.
+ */
+export function CreateBankForm() {
+  const { finish } = useAddDrawer();
   const [state, formAction, isPending] = useActionState(
     async (previous: ActionResult<Bank> | null, formData: FormData) => {
       const result = await createBankAction(previous, formData);
       if (result.ok) {
-        setName('');
-        setWebsite('');
-        onCreated?.(result.data);
+        finish({
+          announce: `Bank ${result.data.name} added.`,
+          params: { bank: result.data.id },
+        });
       }
       return result;
     },
@@ -28,27 +28,16 @@ export function CreateBankForm({ onCreated }: CreateBankFormProps) {
   );
 
   return (
-    <form action={formAction} className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-end gap-2">
-        <TextField
-          label="Bank name"
-          name="name"
-          required
-          maxLength={100}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <TextField
-          label="Website (optional)"
-          name="website"
-          inputMode="url"
-          placeholder="ubs.com"
-          value={website}
-          onChange={(event) => setWebsite(event.target.value)}
-        />
-        <SubmitButton isPending={isPending}>Add Bank</SubmitButton>
-      </div>
+    <AddDrawerForm action={formAction} isPending={isPending}>
+      <TextField label="Bank name" name="name" required maxLength={100} autoComplete="off" />
+      <TextField
+        label="Website (optional)"
+        name="website"
+        inputMode="url"
+        placeholder="ubs.com"
+        autoComplete="off"
+      />
       {state && !state.ok && <FieldError message={state.error} />}
-    </form>
+    </AddDrawerForm>
   );
 }

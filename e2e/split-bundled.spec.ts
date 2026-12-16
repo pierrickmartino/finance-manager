@@ -39,7 +39,7 @@ test('splits a bundled CAMT entry from its pre-filled bundled payments', async (
   await addCategoryGroup(page, groupName, 'Expense');
   for (const category of categories) await addCategory(page, groupName, category);
 
-  await page.goto('/banks?bank=new');
+  await page.goto('/banks?add=bank');
   await page.getByLabel('Bank name').fill(bankName);
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();

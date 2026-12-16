@@ -1,19 +1,86 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openNewAccountForm } from './support/accounts';
+import { withServices } from './support/services';
 
 function bankListEntry(page: Page, name: string) {
   return page.getByRole('navigation', { name: 'Bank list' }).getByRole('link', { name });
 }
 
-test('creates a Bank from the New Bank pane and selects it', async ({ page }) => {
+function addBankButton(page: Page): Locator {
+  return page.getByRole('link', { name: 'Add Bank' });
+}
+
+function addBankDrawer(page: Page): Locator {
+  return page.getByRole('dialog', { name: 'Add Bank' });
+}
+
+/** Opens the Add drawer from the Add button, as a user does. */
+async function openAddBank(page: Page): Promise<Locator> {
+  await addBankButton(page).click();
+  const drawer = addBankDrawer(page);
+  await expect(drawer).toBeVisible();
+  return drawer;
+}
+
+/** Adds a Bank through the Add drawer and waits for it in the list. */
+async function addBank(page: Page, name: string): Promise<void> {
+  await page.goto('/banks?add=bank');
+  await addBankDrawer(page).getByLabel('Bank name').fill(name);
+  await addBankDrawer(page).getByRole('button', { name: 'Add Bank' }).click();
+  await expect(bankListEntry(page, name)).toBeVisible();
+}
+
+/** Where the drawer's sheet sits once it has risen. */
+async function settledBox(drawer: Locator) {
+  await drawer.evaluate((element) =>
+    Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );
+  return (await drawer.boundingBox())!;
+}
+
+const PHONE = { width: 390, height: 844 };
+
+for (const [width, viewport] of [
+  ['a desktop', { width: 1280, height: 800 }],
+  ['a phone', PHONE],
+] as const) {
+  test(`on ${width}, Add Bank sits at the right of the title row and opens the drawer from the bottom`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/banks');
+
+    const title = (await page.getByRole('heading', { name: 'Banks', level: 1 }).boundingBox())!;
+    const button = (await addBankButton(page).boundingBox())!;
+    expect(button.x, 'right of the title').toBeGreaterThan(title.x + title.width);
+    expect(button.x + button.width, 'at the right edge').toBeGreaterThan(viewport.width * 0.6);
+    expect(Math.abs(button.y + button.height / 2 - (title.y + title.height / 2))).toBeLessThan(
+      title.height,
+    );
+
+    const drawer = await openAddBank(page);
+    await expect(page).toHaveURL(/\/banks\?add=bank$/);
+    const sheet = await settledBox(drawer);
+    expect(Math.round(sheet.y + sheet.height), 'rests on the bottom edge').toBe(viewport.height);
+    expect(Math.round(sheet.width), 'spans the screen').toBe(viewport.width);
+    expect(sheet.height, 'never taller than 90% of the screen').toBeLessThanOrEqual(
+      viewport.height * 0.9 + 1,
+    );
+  });
+}
+
+test('creates a Bank from the Add drawer, announces it and selects it', async ({ page }) => {
   // The E2E database is shared by the whole run: use a name no other test creates.
   const name = `UBS ${Date.now()}`;
-
   await page.goto('/banks');
-  await page.getByRole('link', { name: '+ New Bank' }).click();
-  await page.getByLabel('Bank name').fill(name);
-  await page.getByRole('button', { name: 'Add Bank' }).click();
 
+  const drawer = await openAddBank(page);
+  await drawer.getByLabel('Bank name').fill(name);
+  await drawer.getByLabel('Website (optional)').fill('ubs.com');
+  await drawer.getByRole('button', { name: 'Add Bank' }).click();
+
+  await expect(drawer).toBeHidden();
+  await expect(page.getByRole('status').filter({ hasText: `Bank ${name} added.` })).toHaveCount(1);
   await expect(page).toHaveURL(/\/banks\?bank=[0-9a-f-]+$/);
   await expect(bankListEntry(page, name)).toHaveAttribute('aria-current', 'true');
   const detail = page.getByRole('article', { name });
@@ -24,27 +91,141 @@ test('creates a Bank from the New Bank pane and selects it', async ({ page }) =>
   await expect(bankListEntry(page, name)).toBeVisible();
 });
 
-test('shows why a Bank could not be created', async ({ page }) => {
+test('keeps the drawer open with the reason a Bank could not be created', async ({ page }) => {
   const name = `Cler ${Date.now()}`;
-  await page.goto('/banks?bank=new');
+  await addBank(page, name);
 
-  await page.getByLabel('Bank name').fill(name);
-  await page.getByRole('button', { name: 'Add Bank' }).click();
-  await expect(bankListEntry(page, name)).toBeVisible();
+  await page.goto('/banks?add=bank');
+  const drawer = addBankDrawer(page);
+  await drawer.getByLabel('Bank name').fill(name);
+  await drawer.getByRole('button', { name: 'Add Bank' }).click();
 
-  await page.goto('/banks?bank=new');
-  await page.getByLabel('Bank name').fill(name);
-  await page.getByRole('button', { name: 'Add Bank' }).click();
+  await expect(drawer.getByText(`A Bank named "${name}" already exists`)).toHaveRole('alert');
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByLabel('Bank name')).toHaveValue(name);
+});
 
-  await expect(page.getByText(`A Bank named "${name}" already exists`)).toHaveRole('alert');
+test('Esc, Cancel, the dimmed page and Back close the drawer, focus back on Add Bank', async ({
+  page,
+}) => {
+  await page.goto('/banks');
+
+  await openAddBank(page);
+  await page.keyboard.press('Escape');
+  await expect(addBankDrawer(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/banks$/);
+  await expect(addBankButton(page)).toBeFocused();
+
+  await (await openAddBank(page)).getByRole('button', { name: 'Cancel' }).click();
+  await expect(addBankDrawer(page)).toBeHidden();
+  await expect(addBankButton(page)).toBeFocused();
+
+  await openAddBank(page);
+  await page.mouse.click(10, 10);
+  await expect(addBankDrawer(page)).toBeHidden();
+  await expect(addBankButton(page)).toBeFocused();
+
+  await openAddBank(page);
+  await page.goBack();
+  await expect(addBankDrawer(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/banks$/);
+});
+
+test('asks "Discard unsaved changes?" before closing a started form', async ({ page }) => {
+  await page.goto('/banks');
+  const drawer = await openAddBank(page);
+  await drawer.getByLabel('Bank name').fill('Half typed');
+
+  const asked: string[] = [];
+  page.once('dialog', (dialog) => {
+    asked.push(dialog.message());
+    return dialog.dismiss();
+  });
+  await drawer.getByRole('button', { name: 'Cancel' }).click();
+  await expect.poll(() => asked).toEqual(['Discard unsaved changes?']);
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByLabel('Bank name')).toHaveValue('Half typed');
+
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(addBankButton(page)).toBeFocused();
+});
+
+test('a link opens the drawer directly, and closing keeps the other parameters', async ({
+  page,
+}) => {
+  const name = `Raiffeisen ${Date.now()}`;
+  await addBank(page, name);
+  const bankUrl = page.url();
+  const bankId = new URL(bankUrl).searchParams.get('bank')!;
+
+  await page.goto(`/banks?bank=${bankId}&add=bank`);
+  await expect(addBankDrawer(page)).toBeVisible();
+
+  await addBankDrawer(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(addBankDrawer(page)).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`/banks\\?bank=${bankId}$`));
+  await expect(bankListEntry(page, name)).toHaveAttribute('aria-current', 'true');
+  await expect(addBankButton(page)).toBeFocused();
+
+  await addBankButton(page).click();
+  await expect(page).toHaveURL(new RegExp(`/banks\\?bank=${bankId}&add=bank$`));
+});
+
+test('an unknown kind in the link opens nothing', async ({ page }) => {
+  await page.goto('/banks?add=spaceship');
+  await expect(page.getByRole('heading', { name: 'Banks', level: 1 })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('with no Bank yet, the page says so beside Add Bank and opens no form', async ({ page }) => {
+  // The E2E database is shared: set every Bank aside, as `setAsideTransactions` does, then put
+  // them back whatever happens.
+  await withServices((ctx) =>
+    ctx.db.query(
+      `BEGIN;
+       ALTER TABLE bank RENAME TO bank_set_aside;
+       CREATE TABLE bank (LIKE bank_set_aside INCLUDING ALL);
+       COMMIT;`,
+    ),
+  );
+  try {
+    await page.goto('/banks');
+    await expect(page.getByText('No Banks yet.')).toBeVisible();
+    await expect(addBankButton(page)).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByLabel('Bank name')).toHaveCount(0);
+  } finally {
+    await withServices((ctx) =>
+      ctx.db.query(
+        `BEGIN;
+         DROP TABLE bank;
+         ALTER TABLE bank_set_aside RENAME TO bank;
+         COMMIT;`,
+      ),
+    );
+  }
+});
+
+test("saves a Bank's website from its detail", async ({ page }) => {
+  const name = `PostFinance ${Date.now()}`;
+  await addBank(page, name);
+
+  const detail = page.getByRole('article', { name });
+  await detail.getByLabel('Website').fill('postfinance.ch');
+  await detail.getByRole('button', { name: 'Save website' }).click();
+  await expect(detail.locator('img')).toHaveAttribute('src', '/api/logos/postfinance.ch');
+
+  await page.reload();
+  await expect(page.getByRole('article', { name }).getByLabel('Website')).toHaveValue(
+    'postfinance.ch',
+  );
 });
 
 test("lists a Bank's Accounts with their balances and its CHF total", async ({ page }) => {
   const name = `BCGE ${Date.now()}`;
-  await page.goto('/banks?bank=new');
-  await page.getByLabel('Bank name').fill(name);
-  await page.getByRole('button', { name: 'Add Bank' }).click();
-  await expect(bankListEntry(page, name)).toBeVisible();
+  await addBank(page, name);
 
   const form = await openNewAccountForm(page);
   await form.getByLabel('Bank').selectOption({ label: name });
