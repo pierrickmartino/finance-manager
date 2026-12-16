@@ -3,9 +3,10 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PeriodPendingProvider, PeriodPendingRegion } from '@/app/analytics/period-pending';
 import { FigureLink } from '@/app/analytics/card/figure-link';
-import { PAGE_TITLE_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
+import { BADGE_CLASS, PAGE_TITLE_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import { accountHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
+import { realEstatePath } from '@/lib/real-estate/links';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { NotFoundError } from '@/server/services/errors';
@@ -19,6 +20,7 @@ import {
   type MortgageSummary,
   type PledgedSummary,
 } from '@/server/services/mortgages';
+import { listRealEstate } from '@/server/services/real-estate';
 import type { PeriodPreset } from '@/lib/analytics/period';
 import { UnpledgeButton } from '../mortgage-forms';
 import { MORTGAGES_PATH, mortgagePeriodOf, type MortgageParams } from '../view';
@@ -75,9 +77,10 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
   const today = swissToday();
   const [summary, period] = await loadMortgage(id, today, preset);
   const ctx = await getServiceContext();
-  const [trancheCandidates, pledgeCandidates, fmt] = await Promise.all([
+  const [trancheCandidates, pledgeCandidates, realEstate, fmt] = await Promise.all([
     listTrancheCandidates(ctx, summary.id),
     listPledgeCandidates(ctx),
+    listRealEstate(ctx, { date: today }),
     getFormatter(),
   ]);
 
@@ -90,6 +93,7 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
               ← Mortgages
             </Link>
             <h1 className={PAGE_TITLE_CLASS}>{summary.name}</h1>
+            <SecuredOn realEstate={summary.realEstate} />
           </div>
           {/* Keyed by Period, so More shows the Period read once a pick arrives. */}
           <MortgagePeriodControl
@@ -114,9 +118,32 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
           summary={summary}
           trancheCandidates={trancheCandidates}
           pledgeCandidates={pledgeCandidates}
+          realEstate={realEstate}
         />
       </section>
     </PeriodPendingProvider>
+  );
+}
+
+/** The Real Estate the Mortgage is secured on, linked; or a prompt to choose one. */
+function SecuredOn({ realEstate }: { realEstate: MortgageSummary['realEstate'] }) {
+  if (realEstate === null) {
+    return (
+      <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
+        <span className={BADGE_CLASS.warning}>No Real Estate</span>
+        <a href="#real-estate-of-mortgage" className="text-ink-soft hover:underline">
+          Choose the Real Estate it is secured on
+        </a>
+      </p>
+    );
+  }
+  return (
+    <p className="text-sm text-muted">
+      Secured on{' '}
+      <Link href={realEstatePath(realEstate.id)} className="font-medium text-ink hover:underline">
+        {realEstate.name}
+      </Link>
+    </p>
   );
 }
 

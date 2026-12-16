@@ -4,8 +4,10 @@ import type {
   PledgeCandidate,
   TrancheCandidate,
 } from '@/server/services/mortgages';
+import type { RealEstate } from '@/server/services/real-estate';
 import {
   AddTrancheForm,
+  ChangeRealEstateForm,
   DeleteTrancheButton,
   EditTrancheTermsForm,
   PledgeForm,
@@ -17,19 +19,22 @@ interface ManageMortgageProps {
   summary: MortgageSummary;
   trancheCandidates: readonly TrancheCandidate[];
   pledgeCandidates: readonly PledgeCandidate[];
+  realEstate: readonly RealEstate[];
 }
 
 /**
  * Every form of the Mortgage page, folded away at its foot so the figures lead (open on arrival while there is no Tranche): each Tranche's
- * terms (opened one at a time), adding a Tranche, pledging a 3a Account and renaming.
+ * terms (opened one at a time), adding a Tranche, pledging a 3a Account, choosing the Real Estate
+ * it is secured on and renaming. Also open on arrival while it names no Real Estate.
  */
 export function ManageMortgage({
   summary,
   trancheCandidates,
   pledgeCandidates,
+  realEstate,
 }: ManageMortgageProps) {
   return (
-    <ManageFold isOpenAtFirst={summary.tranches.length === 0}>
+    <ManageFold isOpenAtFirst={summary.tranches.length === 0 || summary.realEstate === null}>
       <div className="mt-5 grid max-w-5xl items-start gap-10 lg:grid-cols-2">
         <div className="flex flex-col gap-4">
           {summary.tranches.length > 0 && (
@@ -65,6 +70,19 @@ export function ManageMortgage({
               Pledge a 3a Account
             </h3>
             <PledgeForm mortgageId={summary.id} candidates={pledgeCandidates} />
+          </section>
+          <section
+            aria-labelledby="real-estate-of-mortgage"
+            className="flex scroll-mt-4 flex-col gap-2"
+          >
+            <h3 id="real-estate-of-mortgage" className={GROUP_LABEL_CLASS}>
+              Real Estate
+            </h3>
+            <ChangeRealEstateForm
+              mortgageId={summary.id}
+              currentId={summary.realEstate?.id ?? null}
+              realEstate={realEstate}
+            />
           </section>
           <section aria-labelledby="rename" className="flex flex-col gap-2">
             <h3 id="rename" className={GROUP_LABEL_CLASS}>

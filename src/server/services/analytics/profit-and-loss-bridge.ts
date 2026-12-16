@@ -1,4 +1,5 @@
 import { accountsHref } from '@/lib/accounts/links';
+import { REAL_ESTATE_SECTION_HREF, realEstatePath } from '@/lib/real-estate/links';
 import type { ServiceContext } from '../context';
 import { addDays } from '../fx/dates';
 import { runNetWorthPoints, type ReportTable } from '../reporting';
@@ -8,19 +9,23 @@ import { balanceChange, type Comparison, type GoodDirection } from './key-figure
 import { netWorthTrendDates } from './net-worth';
 import type { ProfitAndLossRow, ProfitAndLossRowId } from './profit-and-loss';
 import { isIncomplete, type AnalyticsReading } from './reading';
+import { measureValuationEffect } from './valuation-effect';
 
 /**
  * The Profit and loss's bridge from Net cash flow to Net worth (spec #421): the rows after Net
  * cash flow, read from balances rather than flows. Each opens the Accounts rather than a
- * Drill-down, has no Category group, counts the Accounts left out for want of an FX rate, and is
- * compared whenever the Account data reaches back to the Comparison period's start
- * (`balanceChange`).
+ * Drill-down (the Valuation effect opens its Real Estate), has no Category group, counts the
+ * Accounts left out for want of an FX rate, and is compared whenever the Account data reaches back
+ * to the Comparison period's start (`balanceChange`).
  *
  * - The FX effect, measured (`./fx-effect.ts`, ADR-0041), shown when an Account outside the Base
  *   currency holds or moves money in the Period or its Comparison period, even at zero.
- * - Other balance changes: the change in Net worth less Net cash flow less the FX effect, shown
- *   only when not zero in the Period or its Comparison period (opening balances, Balance
- *   snapshots, Accounts with no FX rate).
+ * - The Valuation effect, measured (`./valuation-effect.ts`, ADR-0045), shown when any Real Estate
+ *   has a value in the Period or its Comparison period, even at zero. It opens its Real Estate, or
+ *   the Real Estate section of the Mortgages page when several have a value.
+ * - Other balance changes: the change in Net worth less Net cash flow, the FX effect and the
+ *   Valuation effect, shown only when not zero in the Period or its Comparison period (opening
+ *   balances, Balance snapshots, Accounts with no FX rate).
  * - The change in Net worth: Net worth at the end of the Period less Net worth at its start, the
  *   computed balances Net worth reads (ADR-0014), each date's at that date's FX rate (ADR-0002).
  */
@@ -49,6 +54,8 @@ interface BridgeRow {
   unconverted: number;
   isShown: (figures: BridgeFigures) => boolean;
   figures: BridgeFigures;
+  /** What the row and its change open, when not the Accounts on their stretch's last day. */
+  href?: string;
 }
 
 /** The Comparison period's start (the end of the day before) and its end. */
@@ -83,14 +90,14 @@ function balanceRow(
 ): ProfitAndLossRow {
   const change = balanceChange(comparison, [value, earlier], {
     goodDirection: row.goodDirection,
-    href: accountsHref({ date: comparison.period.to }),
+    href: row.href ?? accountsHref({ date: comparison.period.to }),
   });
   return {
     id: row.id,
     kind: 'balance',
     label: row.label,
     value,
-    href: accountsHref({ date: reading.to }),
+    href: row.href ?? accountsHref({ date: reading.to }),
     unconverted: row.unconverted,
     earlier: change === null ? null : earlier,
     change,
@@ -110,13 +117,17 @@ export async function bridgeRows(
   netCashFlowLoad: Promise<BridgeFigures>,
 ): Promise<ProfitAndLossRow[]> {
   const comparison = await loads.comparison;
-  const [trend, earlierTrend, fx, earlierFx, netCashFlow] = await Promise.all([
-    loads.trend,
-    comparisonTrend(ctx, comparison),
-    measureFxEffect(ctx, netWorthTrendDates(reading)),
-    measureFxEffect(ctx, comparisonDates(comparison)),
-    netCashFlowLoad,
-  ]);
+  const dates = netWorthTrendDates(reading);
+  const [trend, earlierTrend, fx, earlierFx, valuations, earlierValuations, netCashFlow] =
+    await Promise.all([
+      loads.trend,
+      comparisonTrend(ctx, comparison),
+      measureFxEffect(ctx, dates),
+      measureFxEffect(ctx, comparisonDates(comparison)),
+      measureValuationEffect(ctx, dates),
+      measureValuationEffect(ctx, comparisonDates(comparison)),
+      netCashFlowLoad,
+    ]);
   const count = reading.intervals.length;
   const netWorth: BridgeFigures = {
     value: changeOver(trend),
@@ -128,15 +139,21 @@ export async function bridgeRows(
     earlier: sum(earlierFx.steps),
     perInterval: fx.steps,
   };
+  const valuationEffect: BridgeFigures = {
+    value: sum(valuations.steps),
+    earlier: sum(earlierValuations.steps),
+    perInterval: valuations.steps,
+  };
+  const explained = [netCashFlow, fxEffect, valuationEffect];
   // Whatever else moved Net worth, so the rows add up to its change by construction.
   const other: BridgeFigures = {
-    value: netWorth.value - netCashFlow.value - fxEffect.value,
-    earlier: netWorth.earlier - netCashFlow.earlier - fxEffect.earlier,
-    perInterval: netWorth.perInterval.map(
-      (step, index) =>
-        step - (netCashFlow.perInterval[index] ?? 0) - (fxEffect.perInterval[index] ?? 0),
+    value: explained.reduce((rest, figures) => rest - figures.value, netWorth.value),
+    earlier: explained.reduce((rest, figures) => rest - figures.earlier, netWorth.earlier),
+    perInterval: netWorth.perInterval.map((step, index) =>
+      explained.reduce((rest, figures) => rest - (figures.perInterval[index] ?? 0), step),
     ),
   };
+  const valued = new Set([...valuations.valued, ...earlierValuations.valued]);
   const context = { reading, comparison };
   const unconverted = trend.unconvertedCount;
   const rows: BridgeRow[] = [
@@ -147,6 +164,15 @@ export async function bridgeRows(
       unconverted: fx.unconverted,
       isShown: () => fx.isExposed || earlierFx.isExposed,
       figures: fxEffect,
+    },
+    {
+      id: 'valuationEffect',
+      label: 'Valuation effect',
+      goodDirection: 'neither',
+      unconverted: 0,
+      isShown: () => valued.size > 0,
+      figures: valuationEffect,
+      href: valued.size === 1 ? realEstatePath([...valued][0]!) : REAL_ESTATE_SECTION_HREF,
     },
     {
       id: 'otherBalanceChanges',

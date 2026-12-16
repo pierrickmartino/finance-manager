@@ -172,6 +172,26 @@ describe('totalChfMinor', () => {
       counted: 0,
     });
   });
+
+  test('adds each Real Estate listed under the Accounts, as Net worth does', () => {
+    const realEstate = [{ valueMinor: 900_000 }, { valueMinor: 0 }];
+
+    expect(totalChfMinor([row('a1', {}, 1_000), row('a2', {}, null)], realEstate)).toEqual({
+      amountMinor: 901_000,
+      missingRates: 1,
+      counted: 3,
+    });
+  });
+
+  test('sums Real Estate even before any Account was open', () => {
+    const notYetOpen = row('a1', { openingDate: '2027-01-01' }, 0);
+
+    expect(totalChfMinor([notYetOpen], [{ valueMinor: 500_000 }])).toEqual({
+      amountMinor: 500_000,
+      missingRates: 0,
+      counted: 1,
+    });
+  });
 });
 
 describe('isOpenOn', () => {

@@ -15,6 +15,7 @@ import { listAccountBalances, type AccountBalance } from '@/server/services/acco
 import { ACCOUNT_KIND_LABELS, type AccountKind } from '@/server/services/accounts/input';
 import { listSnapshotMismatches } from '@/server/services/balance-snapshots';
 import { listBanks, type Bank } from '@/server/services/banks';
+import { listRealEstate, type RealEstateValue } from '@/server/services/real-estate';
 import type { ServiceContext } from '@/server/services/context';
 import { ServiceError } from '@/server/services/errors';
 import { getRateStatus } from '@/server/services/fx';
@@ -55,16 +56,42 @@ interface AccountsPageProps {
 const param = (value: string | string[] | undefined) =>
   typeof value === 'string' ? value : undefined;
 
-/** Balances on the requested date; on an invalid date, today's, with the error to show. */
+/** What the page sums into Net worth on a date. */
+interface NetWorthLines {
+  /** Every Account, as `listAccountBalances` lists them: the page narrows its list itself. */
+  accounts: AccountBalance[];
+  /** Each Real Estate (by name) with its value on the date; none when narrowed to a kind. */
+  realEstate: RealEstateValue[];
+}
+
+/**
+ * The page's lines on `date`: every Account's balance and, listed under them, each Real Estate's
+ * value, both counted in Net worth (ADR-0045). Narrowed to one Account `kind`, the total is only
+ * that kind's, so Real Estate is left out.
+ */
+async function listNetWorthLines(
+  ctx: ServiceContext,
+  date: string,
+  kind: AccountKind | null,
+): Promise<NetWorthLines> {
+  const [accounts, realEstate] = await Promise.all([
+    listAccountBalances(ctx, { date }),
+    kind ? [] : listRealEstate(ctx, { date }),
+  ]);
+  return { accounts, realEstate };
+}
+
+/** Net worth's lines on the requested date; on an invalid date, today's, with the error to show. */
 async function loadBalances(
   ctx: ServiceContext,
   date: string,
-): Promise<{ balances: AccountBalance[]; error: string | null }> {
+  kind: AccountKind | null,
+): Promise<NetWorthLines & { error: string | null }> {
   try {
-    return { balances: await listAccountBalances(ctx, { date: date || undefined }), error: null };
+    return { ...(await listNetWorthLines(ctx, date || swissToday(), kind)), error: null };
   } catch (error: unknown) {
     if (!(error instanceof ServiceError)) throw error;
-    return { balances: await listAccountBalances(ctx), error: error.message };
+    return { ...(await listNetWorthLines(ctx, swissToday(), kind)), error: error.message };
   }
 }
 
@@ -96,15 +123,21 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
   const today = swissToday();
   // Nothing is booked after today yet: a future date would show today's balances under its name.
   const isFuture = isFutureDate(requestedDate, today);
-  const [{ balances: allBalances, error }, rateStatus, banks, mismatches, fmt, cookieStore] =
-    await Promise.all([
-      loadBalances(ctx, isFuture ? '' : requestedDate),
-      getRateStatus(ctx),
-      listBanks(ctx),
-      listSnapshotMismatches(ctx),
-      getFormatter(),
-      cookies(),
-    ]);
+  const [
+    { accounts: allBalances, realEstate, error },
+    rateStatus,
+    banks,
+    mismatches,
+    fmt,
+    cookieStore,
+  ] = await Promise.all([
+    loadBalances(ctx, isFuture ? '' : requestedDate, kind),
+    getRateStatus(ctx),
+    listBanks(ctx),
+    listSnapshotMismatches(ctx),
+    getFormatter(),
+    cookies(),
+  ]);
   if (allBalances.length === 0) return <FirstAccount banks={banks} />;
 
   const shownDate = allBalances[0]?.date ?? (isFuture ? today : requestedDate);
@@ -129,6 +162,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
               <AccountsPendingRegion part="list">
                 <Total
                   balances={balances}
+                  realEstate={realEstate}
                   label={totalLabel(kind)}
                   date={shownDate}
                   isToday={shownDate === today}
@@ -186,6 +220,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
             <AccountsPendingRegion part="list" className="min-w-0">
               <AccountList
                 balances={balances}
+                realEstate={realEstate}
                 selected={selected}
                 date={requestedDate}
                 kind={kind ?? undefined}
@@ -260,6 +295,8 @@ const TOTAL_LABEL_ID = 'accounts-total-label';
 
 interface TotalProps {
   balances: AccountBalance[];
+  /** Each Real Estate counted in Net worth; none for a kind's total. */
+  realEstate: readonly RealEstateValue[];
   /** "Net worth", or the total of the kind the list is narrowed to. */
   label: string;
   date: string;
@@ -271,13 +308,13 @@ interface TotalProps {
 
 /**
  * The page's figure, drawn as Analytics' Key figures are: its name and when it stands, then the CHF
- * total of the Accounts open on the date. A balance is stated, not judged: the figure stays `ink`
+ * total of the Accounts open on the date and, over every kind, of each Real Estate. A balance is stated, not judged: the figure stays `ink`
  * below zero too (a mortgage makes Net worth negative by design). The Accounts it leaves out for
  * want of an FX rate are named, each linked to its row. With nothing to sum it shows a dash and
  * says why, never CHF 0.00.
  */
-function Total({ balances, label, date, isToday, links, fmt }: TotalProps) {
-  const { amountMinor, counted } = totalChfMinor(balances);
+function Total({ balances, realEstate, label, date, isToday, links, fmt }: TotalProps) {
+  const { amountMinor, counted } = totalChfMinor(balances, realEstate);
   const leftOut = rowsWithoutRate(balances);
   const isNetWorth = label === NET_WORTH;
   return (
@@ -300,7 +337,11 @@ function Total({ balances, label, date, isToday, links, fmt }: TotalProps) {
         </p>
       )}
       {isNetWorth && counted > 0 && (
-        <p className="text-xs text-muted">Every Account in CHF; a loan counts against it.</p>
+        <p className="text-xs text-muted">
+          {realEstate.length > 0
+            ? 'Every Account and Real Estate in CHF; a loan counts against it.'
+            : 'Every Account in CHF; a loan counts against it.'}
+        </p>
       )}
       {leftOut.length > 0 ? (
         <p className="text-sm text-warning">

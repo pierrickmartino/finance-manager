@@ -23,6 +23,8 @@ export const HISTORY_ENTITY_TYPES = [
   'mortgage',
   'tranche',
   'pledge',
+  'real_estate',
+  'valuation',
 ] as const;
 export type HistoryEntityType = (typeof HISTORY_ENTITY_TYPES)[number];
 

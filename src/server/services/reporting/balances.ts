@@ -3,6 +3,7 @@ import { nativeBalancesAt, type AccountBalance, type DatedAccount } from '../acc
 import type { ServiceContext } from '../context';
 import { loadRateTable } from '../fx';
 import { swissToday } from '../fx/dates';
+import { listRealEstate, realEstateTotalsOn } from '../real-estate';
 import type { ReportTable } from './engine';
 import type { ReportHeader } from './headers';
 import { periodSpan } from './periods';
@@ -75,7 +76,8 @@ export interface NetWorthPoint extends ReportHeader {
 /**
  * Net worth at each of `points` (oldest first) on every Account (ADR-0014): each Account's
  * balance at the end of the point's date, as the Accounts page computes it, converted at that
- * day's FX rate (ADR-0002), loans counting against it. One row per point and one column, each
+ * day's FX rate (ADR-0002), loans counting against it, plus every Real Estate's value on that
+ * date, so it steps at each Valuation (ADR-0045). One row per point and one column, each
  * row's total its Net worth and the range's value its latest point's (a stock): the trend of a
  * fixed stretch whose points the caller dates, as Analytics' Period does (ADR-0016). With no
  * Account, no points at all. Accounts with no FX rate on a date are left out of that point and
@@ -88,14 +90,21 @@ export async function runNetWorthPoints(
 ): Promise<ReportTable> {
   const first = points[0]?.date ?? swissToday();
   const last = points.at(-1)?.date ?? first;
-  const accounts = await listAccounts(ctx);
-  const shown = accounts.length === 0 ? [] : points;
+  const [accounts, realEstate] = await Promise.all([
+    listAccounts(ctx),
+    listRealEstate(ctx, { date: last }),
+  ]);
+  // Nothing to count until an Account or a Real Estate exists (ADR-0045).
+  const shown = accounts.length === 0 && realEstate.length === 0 ? [] : points;
   const dates = shown.map((point) => point.date);
-  const valued = await valueBalances(ctx, accounts, dates);
-  const totals = dates.map((date) =>
+  const [valued, realEstateTotals] = await Promise.all([
+    valueBalances(ctx, accounts, dates),
+    realEstateTotalsOn(ctx.db, dates),
+  ]);
+  const totals = dates.map((date, index) =>
     valued
       .filter((balance) => balance.date === date)
-      .reduce((sum, balance) => sum + (balance.chfMinor ?? 0), 0),
+      .reduce((sum, balance) => sum + (balance.chfMinor ?? 0), realEstateTotals[index]!),
   );
   const unconverted = valued.filter((balance) => balance.chfMinor === null);
   return {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
+import { createSecuredMortgage } from '@test/support/mortgages';
 import { seedTransactions } from '@test/support/transactions';
 import { createAccount, getAccount } from '../accounts';
 import { createBank } from '../banks';
@@ -8,7 +9,7 @@ import { editClassification } from '../transactions/classification';
 import { createManualTransaction } from '../transactions/manual';
 import { splitTransaction } from '../transactions/split';
 import { linkTransfer, transactionSide } from '../transfers';
-import { addTranche, createMortgage, getMortgageSummary, readMortgageOverPeriod } from '.';
+import { addTranche, getMortgageSummary, readMortgageOverPeriod } from '.';
 
 /**
  * A loan Account holding several Tranches (ADR-0043): a Swiss bank books every Tranche of a
@@ -49,7 +50,7 @@ function terms(accountId: string, startDate: string, amountBorrowedMinor: number
 
 describe('A loan Account holding several Tranches', () => {
   it('adds a second Tranche starting after the Account’s imported Transactions, each with its own balance', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const account = await seedLoanAccount(-60_000_000, '2020-01-01');
     const [repaidA2020, drawnB, repaidB, repaidA2023] = await seedTransactions(t.ctx.db, account, [
       { bookingDate: '2020-06-30', amountMinor: 1_000_000 },
@@ -87,7 +88,7 @@ describe('A loan Account holding several Tranches', () => {
   });
 
   it('shows what no Tranche accounts for as not in any Tranche', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const account = await seedLoanAccount(-80_000_000, '2020-01-01');
     await addTranche(t.ctx, mortgage.id, terms(account.id, '2020-01-01', 60_000_000));
     await addTranche(t.ctx, mortgage.id, terms(account.id, '2020-01-01', 20_000_000));
@@ -115,7 +116,7 @@ describe('A loan Account holding several Tranches', () => {
   });
 
   it('counts a repayment naming no Tranche for the only Tranche its Account holds', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const account = await seedLoanAccount(-50_000_000, '2024-01-01');
     await addTranche(t.ctx, mortgage.id, terms(account.id, '2024-01-01', 50_000_000));
     await seedTransactions(t.ctx.db, account, [
@@ -137,7 +138,7 @@ describe('A loan Account holding several Tranches', () => {
 describe('Naming the Tranche a repayment is for', () => {
   /** A Mortgage of two Tranches in one loan Account, and a current Account paying them. */
   async function household() {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const account = await seedLoanAccount(-80_000_000, '2020-01-01');
     const current = await seedLoanAccount(10_000_000, '2020-01-01', {
       name: 'Current',

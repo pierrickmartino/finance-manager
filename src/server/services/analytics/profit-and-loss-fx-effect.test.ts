@@ -8,6 +8,7 @@ import { createAccount, type Account } from '../accounts';
 import { recordBalanceSnapshot } from '../balance-snapshots';
 import { createBank } from '../banks';
 import { createCategory, createCategoryGroup } from '../categories';
+import { createRealEstate, recordValuation } from '../real-estate';
 import { splitTransaction } from '../transactions';
 import { linkTransfer, splitLineSide, transactionSide } from '../transfers';
 import type { ProfitAndLossRow } from './profit-and-loss';
@@ -159,6 +160,26 @@ describe('Profit and loss FX effect and Other balance changes', () => {
     expect(rowOf(rows, 'netCashFlow')?.value).toBe(29_800);
     expect(rowOf(rows, 'netWorthChange')?.value).toBe(30_100);
     expect(rowOf(rows, 'otherBalanceChanges')).toBeUndefined();
+  });
+
+  it('keeps the FX effect at zero when only a Valuation moves (story 41)', async () => {
+    fixToday('2025-05-20');
+    await earlyFrancs();
+    await account({ name: 'Euros', currency: 'EUR', openingBalanceMinor: 100_000 });
+    await seedEurRates(t.ctx, [
+      ['2024-12-31', '0.9600'],
+      ['2025-05-20', '0.9600'],
+    ]);
+    const house = await createRealEstate(t.ctx, { name: 'House' });
+    await recordValuation(t.ctx, house.id, { date: '2025-01-01', amountMinor: 100_000_000 });
+    await recordValuation(t.ctx, house.id, { date: '2025-04-15', amountMinor: 105_000_000 });
+
+    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+
+    // The euro holds at 0.96: the house's 50,000.00 is its Valuation effect, never FX.
+    expect(rowOf(rows, 'fxEffect')).toMatchObject({ value: 0, unconverted: 0 });
+    expect(rowOf(rows, 'valuationEffect')?.value).toBe(5_000_000);
+    expect(rowOf(rows, 'netWorthChange')?.value).toBe(5_000_000);
   });
 
   it("puts a EUR loan's Balance snapshot change in Other balance changes, its balance still revalued", async () => {

@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
+import { createSecuredMortgage } from '@test/support/mortgages';
 import { seedEurRates } from '@test/support/fx';
 import { createAccount, getAccount, updateAccount, type AccountKind } from '../accounts';
 import { listBalanceSnapshots, recordBalanceSnapshot } from '../balance-snapshots';
 import { checkCompleteness } from '../completeness';
 import { createBank } from '../banks';
+import { listHistory } from '../history';
+import { createRealEstate } from '../real-estate';
 import { createManualTransaction } from '../transactions/manual';
 import {
   addTranche,
+  changeMortgageRealEstate,
   createMortgage,
   findMortgageOfTranche,
   getMortgageSummary,
@@ -66,15 +70,15 @@ async function repay(accountId: string, bookingDate: string, amountMinor: number
 
 describe('Mortgages', () => {
   it('creates several named Mortgages, listed by name', async () => {
-    const lake = await createMortgage(t.ctx, { name: ' Lake house ' });
-    const flat = await createMortgage(t.ctx, { name: 'City flat' });
+    const lake = await createSecuredMortgage(t.ctx, { name: ' Lake house ' });
+    const flat = await createSecuredMortgage(t.ctx, { name: 'City flat' });
 
     expect(lake).toEqual({ id: expect.any(String), name: 'Lake house' });
     expect(await listMortgages(t.ctx)).toEqual([flat, lake]);
   });
 
   it('renames a Mortgage', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
 
     const renamed = await renameMortgage(t.ctx, mortgage.id, { name: 'Chalet' });
 
@@ -83,14 +87,19 @@ describe('Mortgages', () => {
   });
 
   it('rejects a blank name and a name already used, ignoring case', async () => {
-    await createMortgage(t.ctx, { name: 'Home' });
-    const other = await createMortgage(t.ctx, { name: 'Chalet' });
+    const house = await createRealEstate(t.ctx, { name: 'House' });
+    await createMortgage(t.ctx, { name: 'Home', realEstateId: house.id });
+    const other = await createMortgage(t.ctx, { name: 'Chalet', realEstateId: house.id });
 
-    await expect(createMortgage(t.ctx, { name: '  ' })).rejects.toMatchObject({
+    await expect(
+      createMortgage(t.ctx, { name: '  ', realEstateId: house.id }),
+    ).rejects.toMatchObject({
       code: 'validation',
       message: 'Mortgage name is required',
     });
-    await expect(createMortgage(t.ctx, { name: 'home' })).rejects.toMatchObject({
+    await expect(
+      createMortgage(t.ctx, { name: 'home', realEstateId: house.id }),
+    ).rejects.toMatchObject({
       code: 'conflict',
       message: 'A Mortgage named "home" already exists',
     });
@@ -107,9 +116,76 @@ describe('Mortgages', () => {
   });
 });
 
+describe("a Mortgage's Real Estate", () => {
+  it('names the Real Estate the Mortgage is created on, on its summary', async () => {
+    const house = await createRealEstate(t.ctx, { name: 'House' });
+
+    const mortgage = await createMortgage(t.ctx, { name: 'Home', realEstateId: house.id });
+
+    expect(await getMortgageSummary(t.ctx, mortgage.id, { date: '2025-01-01' })).toMatchObject({
+      realEstate: { id: house.id, name: 'House' },
+    });
+  });
+
+  it('refuses to create a Mortgage without a Real Estate, or on one that does not exist', async () => {
+    await expect(createMortgage(t.ctx, { name: 'Home', realEstateId: '' })).rejects.toMatchObject({
+      code: 'validation',
+      message: 'Choose the Real Estate the Mortgage is secured on',
+    });
+    await expect(
+      createMortgage(t.ctx, { name: 'Home', realEstateId: crypto.randomUUID() }),
+    ).rejects.toMatchObject({ code: 'not_found', message: 'Real Estate not found' });
+    expect(await listMortgages(t.ctx)).toEqual([]);
+  });
+
+  it("changes a Mortgage's Real Estate, recording it in History", async () => {
+    const house = await createRealEstate(t.ctx, { name: 'House' });
+    const chalet = await createRealEstate(t.ctx, { name: 'Chalet' });
+    const mortgage = await createMortgage(t.ctx, { name: 'Home', realEstateId: house.id });
+
+    await changeMortgageRealEstate(t.ctx, mortgage.id, { realEstateId: chalet.id });
+
+    expect(await getMortgageSummary(t.ctx, mortgage.id, { date: '2025-01-01' })).toMatchObject({
+      realEstate: { id: chalet.id, name: 'Chalet' },
+    });
+    const entries = await listHistory(t.ctx, { entityType: 'mortgage' });
+    expect(entries[0]).toMatchObject({
+      entityId: mortgage.id,
+      field: 'realEstateId',
+      before: house.id,
+      after: chalet.id,
+    });
+  });
+
+  it('lets several Mortgages name the same Real Estate', async () => {
+    const house = await createRealEstate(t.ctx, { name: 'House' });
+
+    const first = await createMortgage(t.ctx, { name: 'First', realEstateId: house.id });
+    const second = await createMortgage(t.ctx, { name: 'Second', realEstateId: house.id });
+
+    for (const { id } of [first, second]) {
+      expect(await getMortgageSummary(t.ctx, id, { date: '2025-01-01' })).toMatchObject({
+        realEstate: { id: house.id },
+      });
+    }
+  });
+
+  it('refuses to change to a Real Estate that does not exist, or on a missing Mortgage', async () => {
+    const house = await createRealEstate(t.ctx, { name: 'House' });
+    const mortgage = await createMortgage(t.ctx, { name: 'Home', realEstateId: house.id });
+
+    await expect(
+      changeMortgageRealEstate(t.ctx, mortgage.id, { realEstateId: crypto.randomUUID() }),
+    ).rejects.toMatchObject({ code: 'not_found', message: 'Real Estate not found' });
+    await expect(
+      changeMortgageRealEstate(t.ctx, 'nope', { realEstateId: house.id }),
+    ).rejects.toMatchObject({ code: 'not_found', message: 'Mortgage not found' });
+  });
+});
+
 describe('Tranches', () => {
   it('adds a Tranche held in a loan Account, with its terms and amount borrowed', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const loan = await seedLoan('Fixed 10y');
 
     const added = await addTranche(t.ctx, mortgage.id, fixedTerms(loan));
@@ -142,7 +218,7 @@ describe('Tranches', () => {
   });
 
   it("computes a Tranche's balance on a date from its amount borrowed and repayments to then", async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const loan = await seedLoan('Fixed 10y');
     await addTranche(t.ctx, mortgage.id, fixedTerms(loan));
     await repay(loan, '2024-03-31', 1_000_000);
@@ -159,7 +235,7 @@ describe('Tranches', () => {
   });
 
   it('accepts Tranches of one Mortgage at different Banks', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const ubs = await seedLoan('Fixed 5y', { bank: 'UBS' });
     const raiffeisen = await seedLoan('SARON', { bank: 'Raiffeisen' });
 
@@ -184,8 +260,8 @@ describe('Tranches', () => {
   });
 
   it('holds Tranches of at most one Mortgage in a loan Account', async () => {
-    const home = await createMortgage(t.ctx, { name: 'Home' });
-    const chalet = await createMortgage(t.ctx, { name: 'Chalet' });
+    const home = await createSecuredMortgage(t.ctx, { name: 'Home' });
+    const chalet = await createSecuredMortgage(t.ctx, { name: 'Chalet' });
     const loan = await seedLoan('Fixed 10y');
     await addTranche(t.ctx, home.id, fixedTerms(loan));
 
@@ -199,7 +275,7 @@ describe('Tranches', () => {
   });
 
   it('refuses an Account that is not a loan, and terms that do not hold together', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const savings = await seedLoan('Savings', { kind: 'savings' });
     const loan = await seedLoan('Fixed 10y');
 
@@ -231,7 +307,7 @@ describe('Tranches', () => {
   });
 
   it("adds a Tranche starting after its Account's first Transactions, leaving the Account as it is", async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const loan = await seedLoan('Fixed 10y', { openingDate: '2020-01-01' });
     await repay(loan, '2021-03-31', 1_000_000);
 
@@ -247,7 +323,7 @@ describe('Tranches', () => {
 
 describe('Editing Tranche terms', () => {
   it("changes a Tranche's rate type, rate, dates and amount borrowed, leaving its Account", async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const loan = await seedLoan('Fixed 10y');
     const tranche = await addTranche(t.ctx, mortgage.id, fixedTerms(loan));
 
@@ -278,7 +354,7 @@ describe('Editing Tranche terms', () => {
   });
 
   it('refuses terms that do not hold together, as when adding a Tranche', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const loan = await seedLoan('Fixed 10y');
     const tranche = await addTranche(t.ctx, mortgage.id, fixedTerms(loan));
     const edit = (overrides: Partial<TrancheTermsInput>) =>
@@ -306,7 +382,7 @@ describe('Editing Tranche terms', () => {
   });
 
   it('refuses a Tranche that does not exist, such as its loan Account', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const loan = await seedLoan('Fixed 10y');
     await addTranche(t.ctx, mortgage.id, fixedTerms(loan));
     const saron = {
@@ -329,7 +405,7 @@ describe('Editing Tranche terms', () => {
 
 describe('Balance snapshots on a Tranche', () => {
   it('are checks: a Tranche with no Transactions keeps its computed balance', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const loan = await seedLoan('Fixed 10y');
     await addTranche(t.ctx, mortgage.id, fixedTerms(loan));
     await recordBalanceSnapshot(t.ctx, {
@@ -362,7 +438,7 @@ describe('Balance snapshots on a Tranche', () => {
   });
 
   it('agreeing with the computed balance raise no mismatch', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const loan = await seedLoan('Fixed 10y');
     await addTranche(t.ctx, mortgage.id, fixedTerms(loan));
     await repay(loan, '2024-03-31', 1_000_000);
@@ -376,7 +452,7 @@ describe('Balance snapshots on a Tranche', () => {
   });
 
   it('still set the balance of a loan Account outside any Mortgage', async () => {
-    await createMortgage(t.ctx, { name: 'Home' });
+    await createSecuredMortgage(t.ctx, { name: 'Home' });
     const carLoan = await seedLoan('Car loan', { openingBalanceMinor: 0, openingDate: null });
     await recordBalanceSnapshot(t.ctx, {
       accountId: carLoan,
@@ -397,7 +473,7 @@ describe('Balance snapshots on a Tranche', () => {
 
 describe('A snapshot-only loan Account holding a Tranche', () => {
   it('gets its balance computed, its Balance snapshots becoming checks, its opening balance untouched', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const loan = await seedLoan('Fixed 10y', { openingBalanceMinor: 0, openingDate: null });
     await recordBalanceSnapshot(t.ctx, {
       accountId: loan,
@@ -426,7 +502,7 @@ describe('A snapshot-only loan Account holding a Tranche', () => {
   });
 
   it('agrees with its snapshots once its opening balance is set through its Account', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const loan = await seedLoan('Fixed 10y', { openingBalanceMinor: 0, openingDate: null });
     await recordBalanceSnapshot(t.ctx, {
       accountId: loan,
@@ -457,7 +533,7 @@ describe('A snapshot-only loan Account holding a Tranche', () => {
 
 describe('Mortgage summary', () => {
   it('sums the loan Accounts into the Outstanding balance, in CHF at that date', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const chf = await seedLoan('Fixed 10y');
     const eur = await seedLoan('Euro tranche', {
       currency: 'EUR',
@@ -477,7 +553,7 @@ describe('Mortgage summary', () => {
   });
 
   it('leaves the Outstanding balance unknown when a Tranche has no rate to CHF', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const eur = await seedLoan('Euro tranche', { currency: 'EUR' });
     await addTranche(t.ctx, mortgage.id, fixedTerms(eur));
 
@@ -488,7 +564,7 @@ describe('Mortgage summary', () => {
   });
 
   it('needs no rate to CHF for a Tranche not yet opened on the date', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const eur = await seedLoan('Euro tranche', { currency: 'EUR' });
     await addTranche(t.ctx, mortgage.id, fixedTerms(eur));
 
@@ -498,7 +574,7 @@ describe('Mortgage summary', () => {
   });
 
   it('is zero for a Mortgage with no Tranches yet', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
 
     const summary = await getMortgageSummary(t.ctx, mortgage.id, { date: '2024-06-30' });
 
@@ -506,7 +582,7 @@ describe('Mortgage summary', () => {
   });
 
   it('gives each Tranche the whole months left until its Maturity date', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const fixed = await seedLoan('Fixed 10y');
     const saron = await seedLoan('SARON');
     const due = await seedLoan('Fixed 2y');
@@ -529,7 +605,7 @@ describe('Mortgage summary', () => {
   });
 
   it('shows a Tranche repaid to zero as closed, once it was owed', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const loan = await seedLoan('Fixed 2y', { openingBalanceMinor: -1_000_000 });
     await addTranche(
       t.ctx,
@@ -546,7 +622,7 @@ describe('Mortgage summary', () => {
   });
 
   it('does not close a Tranche before it starts', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const loan = await seedLoan('Fixed 10y');
     await addTranche(t.ctx, mortgage.id, fixedTerms(loan));
 
@@ -558,8 +634,8 @@ describe('Mortgage summary', () => {
 
 describe('Finding Tranches', () => {
   it("offers the loan Accounts holding no other Mortgage's Tranche to hold a Tranche", async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
-    const chalet = await createMortgage(t.ctx, { name: 'Chalet' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
+    const chalet = await createSecuredMortgage(t.ctx, { name: 'Chalet' });
     const own = await seedLoan('Fixed 10y', { bank: 'UBS' });
     const free = await seedLoan('SARON', { bank: 'Raiffeisen' });
     const taken = await seedLoan('Chalet loan', { bank: 'Cantonal bank' });
@@ -574,7 +650,7 @@ describe('Finding Tranches', () => {
   });
 
   it('finds the Mortgage whose Tranches a loan Account holds, or none', async () => {
-    const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+    const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
     const tranche = await seedLoan('Fixed 10y');
     const carLoan = await seedLoan('Car loan', { openingBalanceMinor: 0, openingDate: null });
     await addTranche(t.ctx, mortgage.id, fixedTerms(tranche));

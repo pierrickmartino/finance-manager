@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
+import { createSecuredMortgage } from '@test/support/mortgages';
 import { createAccount } from '../accounts';
 import { createBank } from '../banks';
-import { addTranche, createMortgage, type TrancheInput } from '../mortgages';
+import { addTranche, changeMortgageRealEstate, type TrancheInput } from '../mortgages';
+import { createRealEstate } from '../real-estate';
 import { createManualTransaction } from '../transactions/manual';
 import { listAttentionItems, markAttentionSeen, type AttentionItem } from '.';
 
@@ -25,7 +27,7 @@ async function seedTranche(
     openingBalanceMinor: -40_000_000,
     openingDate: '2020-01-01',
   });
-  const mortgage = await createMortgage(t.ctx, { name: mortgageName });
+  const mortgage = await createSecuredMortgage(t.ctx, { name: mortgageName });
   const tranche = await addTranche(t.ctx, mortgage.id, {
     accountId: account.id,
     rateType: 'fixed',
@@ -180,5 +182,70 @@ describe('Tranche with no Maturity date', () => {
 
     expect(await trancheItems(TODAY)).toEqual([]);
     expect(await trancheItems('2099-12-31')).toEqual([]);
+  });
+});
+
+/**
+ * A Mortgage named `name` that names no Real Estate, as the migration that linked Mortgages to
+ * Real Estate left each existing one. The service can't create one any more, so it is inserted.
+ */
+async function seedUnlinkedMortgage(name: string): Promise<string> {
+  const result = await t.ctx.db.query<{ id: string }>(
+    'INSERT INTO mortgage (name) VALUES ($1) RETURNING id',
+    [name],
+  );
+  return result.rows[0]!.id;
+}
+
+type NoRealEstateItem = Extract<AttentionItem, { kind: 'no-real-estate' }>;
+
+async function noRealEstateItems(): Promise<NoRealEstateItem[]> {
+  const items = await listAttentionItems(t.ctx, { today: TODAY });
+  return items.filter((item): item is NoRealEstateItem => item.kind === 'no-real-estate');
+}
+
+describe('Mortgage naming no Real Estate item', () => {
+  it('lists each Mortgage naming no Real Estate, by name, linking to its Mortgage page', async () => {
+    const lake = await seedUnlinkedMortgage('Lake house');
+    const flat = await seedUnlinkedMortgage('City flat');
+    await createSecuredMortgage(t.ctx, { name: 'Linked' });
+
+    expect(await noRealEstateItems()).toEqual([
+      {
+        kind: 'no-real-estate',
+        subject: flat,
+        mortgageName: 'City flat',
+        href: `/mortgages/${flat}`,
+        tone: 'warning',
+        key: JSON.stringify(['no-real-estate', flat]),
+        unread: true,
+      },
+      {
+        kind: 'no-real-estate',
+        subject: lake,
+        mortgageName: 'Lake house',
+        href: `/mortgages/${lake}`,
+        tone: 'warning',
+        key: JSON.stringify(['no-real-estate', lake]),
+        unread: true,
+      },
+    ]);
+  });
+
+  it('goes away once the Mortgage names a Real Estate', async () => {
+    const mortgageId = await seedUnlinkedMortgage('Lake house');
+    const house = await createRealEstate(t.ctx, { name: 'House' });
+
+    await changeMortgageRealEstate(t.ctx, mortgageId, { realEstateId: house.id });
+
+    expect(await noRealEstateItems()).toEqual([]);
+  });
+
+  it('is read once the bell is opened', async () => {
+    await seedUnlinkedMortgage('Lake house');
+
+    await markAttentionSeen(t.ctx, { today: TODAY });
+
+    expect((await noRealEstateItems()).map((item) => item.unread)).toEqual([false]);
   });
 });

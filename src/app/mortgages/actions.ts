@@ -11,6 +11,7 @@ import { getAccount } from '@/server/services/accounts';
 import { ValidationError } from '@/server/services/errors';
 import {
   addTranche,
+  changeMortgageRealEstate,
   deleteTranche,
   createMortgage,
   pledgeAccount,
@@ -45,7 +46,26 @@ export async function createMortgageAction(
   formData: FormData,
 ): Promise<ActionResult<Mortgage>> {
   return runAndRevalidate(
-    async () => createMortgage(await getServiceContext(), { name: formText(formData, 'name') }),
+    async () =>
+      createMortgage(await getServiceContext(), {
+        name: formText(formData, 'name'),
+        realEstateId: formText(formData, 'realEstateId'),
+      }),
+    [MORTGAGES_PATH, 'layout'],
+  );
+}
+
+/** Changes the Real Estate a Mortgage is secured on; its page and the Real Estate pages show it. */
+export async function changeMortgageRealEstateAction(
+  id: string,
+  _previous: unknown,
+  formData: FormData,
+): Promise<ActionResult<void>> {
+  return runAndRevalidate(
+    async () =>
+      changeMortgageRealEstate(await getServiceContext(), id, {
+        realEstateId: formText(formData, 'realEstateId'),
+      }),
     [MORTGAGES_PATH, 'layout'],
   );
 }

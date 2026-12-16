@@ -30,17 +30,37 @@ The rate on a given date for converting one Currency into the Base currency.
 _Avoid_: Exchange rate, conversion rate
 
 **Net worth**:
-The sum, in the Base currency, of every Account's balance on a date, each converted at that date's FX rate. A loan's balance counts against it. It moves with FX rates even when no money moves.
+The sum, in the Base currency, of every Account's balance on a date, each converted at that date's FX rate, plus every Real Estate's value on that date. A loan's balance counts against it. It moves with FX rates even when no money moves.
 _Avoid_: Wealth, assets, total balance
 
 **FX effect**:
-The part of the change in Net worth over a stretch of time that comes from FX rates moving, not from money moving: each non-CHF Account's balance at the start, and each of its amounts in or out since, valued at the FX rate at the stretch's end instead of the rate on its own date; and what each cross-currency Transfer gained or lost against the FX rate on its date. An Account in the Base currency has none of the first. A loan's Balance snapshots and other changes of balance that are not FX never count in it.
+The part of the change in Net worth over a stretch of time that comes from FX rates moving, not from money moving: each non-CHF Account's balance at the start, and each of its amounts in or out since, valued at the FX rate at the stretch's end instead of the rate on its own date; and what each cross-currency Transfer gained or lost against the FX rate on its date. An Account in the Base currency has none of the first. A loan's Balance snapshots, a Real Estate's Valuations and other changes that are not FX never count in it.
 _Avoid_: Forex effect, currency gain, currency loss, exchange effect
+
+**Valuation effect**:
+The part of the change in Net worth over a stretch of time that comes from Real Estate values moving: each Real Estate's value at the stretch's end less its value at its start.
+_Avoid_: Revaluation, appreciation, property gain
 
 ### Borrowing
 
+**Real Estate**:
+A property the household owns, named by the user, valued in the Base currency. It is not an Account: it has no Bank, no Transactions and no Import. Its value on a date is its latest Valuation on or before that date, and nothing before its first one; once sold, its last Valuation is zero. It is never written in the plural: "Real Estate" names the list too.
+_Avoid_: Home, property, house, asset, Real Estates
+
+**Valuation**:
+What a Real Estate is worth on a date, entered by hand.
+_Avoid_: Estimate, appraisal, value snapshot
+
+**Equity**:
+A Real Estate's value on a date less the Outstanding balance of the Mortgages secured on it.
+_Avoid_: Net equity, own funds
+
+**Loan-to-value**:
+The Outstanding balance of the Mortgages secured on a Real Estate divided by its value on a date, as a percentage.
+_Avoid_: LTV ratio, loan ratio, mortgage ratio
+
 **Mortgage**:
-A debt secured on one of the household's homes, named by the user, made up of one or more Tranches, which may be at different Banks.
+A debt secured on one Real Estate, named by the user, made up of one or more Tranches, which may be at different Banks.
 _Avoid_: Hypothek, home loan
 
 **Tranche**:
@@ -158,7 +178,7 @@ The state of an imported Account whose data ends too long ago, counted from the 
 _Avoid_: Outdated, old
 
 **Attention item**:
-A condition in the current data that asks the user to act, one per kind and subject: the FX rates are Stale; an Account fails the Completeness check (Stale, never imported, with Gaps, or not adding up to its Statement balance); Transactions are Unclassified; a Recurring payment is Missed or has a Price increase; a Tranche reaches its Maturity date within six months, or has passed it with a balance left. It exists only while its condition holds and goes away by itself once fixed. It is never stored, and it links to where it is fixed.
+A condition in the current data that asks the user to act, one per kind and subject: the FX rates are Stale; an Account fails the Completeness check (Stale, never imported, with Gaps, or not adding up to its Statement balance); Transactions are Unclassified; a Recurring payment is Missed or has a Price increase; a Tranche reaches its Maturity date within six months, or has passed it with a balance left; a Mortgage names no Real Estate. It exists only while its condition holds and goes away by itself once fixed. It is never stored, and it links to where it is fixed.
 _Avoid_: Notification, alert, event, warning
 
 ### Classification
@@ -298,7 +318,7 @@ All the money that moved in and out over a stretch of time, Transfers left out: 
 _Avoid_: Net incl. Capital, net profit, net result, bottom line
 
 **Profit and loss**:
-The statement of a Period on Analytics: its Income, Expense, Profit, Capital, Unclassified (when there is any) and Net cash flow, then the FX effect (when any Account outside the Base currency holds money or moves it in the Period or its Comparison period), Other balance changes (when there are any in the Period or its Comparison period) and the change in Net worth over the Period, which they add up to from Net cash flow; each beside its value over the Comparison period and the change. Capital, Unclassified, the FX effect and Other balance changes are neither good nor bad. The FX effect, Other balance changes and the change in Net worth open the Accounts, not a Drill-down.
+The statement of a Period on Analytics: its Income, Expense, Profit, Capital, Unclassified (when there is any) and Net cash flow, then the FX effect (when any Account outside the Base currency holds money or moves it in the Period or its Comparison period), the Valuation effect (when any Real Estate has a value in the Period or its Comparison period), Other balance changes (when there are any in the Period or its Comparison period) and the change in Net worth over the Period, which they add up to from Net cash flow; each beside its value over the Comparison period and the change. Capital, Unclassified, the FX effect, the Valuation effect and Other balance changes are neither good nor bad. The FX effect, Other balance changes and the change in Net worth open the Accounts, and the Valuation effect its Real Estate, not a Drill-down.
 _Avoid_: P&L, income statement, statement, summary
 
 **Other balance changes**:

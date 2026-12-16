@@ -44,7 +44,7 @@ interface FigureCellProps {
 
 /**
  * One figure in the row: its label with when it stands top right, then its amount opening what is
- * behind it, its change in the Base currency and as a % (Net worth's noted as including currency moves), and
+ * behind it, its change in the Base currency and as a % (Net worth's noted as including currency moves and Real Estate Valuations), and
  * its smooth sparkline at the foot.
  */
 function FigureCell({ figure, fmt }: FigureCellProps) {
@@ -75,8 +75,11 @@ function FigureCell({ figure, fmt }: FigureCellProps) {
             <p className="text-sm text-muted">{figure.changeNote}</p>
           )}
           {figure.change && figure.id === 'netWorth' && (
-            // Net worth moves with FX rates even when no money moves (GLOSSARY: Net worth).
-            <p className="text-sm text-muted">Includes currency moves.</p>
+            // Net worth moves with FX rates and Valuations even when no money moves (GLOSSARY: Net
+            // worth).
+            <p className="text-sm text-muted">
+              Includes currency moves and Real Estate Valuations.
+            </p>
           )}
         </>
       )}

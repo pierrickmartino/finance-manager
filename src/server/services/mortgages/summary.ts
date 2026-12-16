@@ -6,6 +6,7 @@ import type { Queryable } from '@/server/db/client';
 import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
 import { loadRateTable, type RateTable } from '../fx';
+import { findRealEstate } from '../real-estate';
 import { balanceInChf, sumOrNull } from './chf';
 import { findMortgage } from './mortgage';
 import { loadPledgedAccounts, type PledgedAccount } from './pledges';
@@ -55,10 +56,18 @@ export interface PledgedSummary extends PledgedAccount {
   chfBalanceMinor: number | null;
 }
 
+/** The Real Estate a Mortgage is secured on, as its page names and links it. */
+export interface SecuringRealEstate {
+  id: string;
+  name: string;
+}
+
 /** A Mortgage on a date: its Tranches, its Pledged 3a Accounts, its Outstanding balance and Net debt. */
 export interface MortgageSummary {
   id: string;
   name: string;
+  /** The Real Estate it is secured on; null for a Mortgage created before it named one. */
+  realEstate: SecuringRealEstate | null;
   date: string;
   tranches: TrancheSummary[];
   /** Each of its loan Accounts whose balance its Tranches' balances do not add up to. */
@@ -207,8 +216,9 @@ export async function getMortgageSummary(
   options: { date?: string } = {},
 ): Promise<MortgageSummary> {
   const date = parseInput(summaryInput, options).date ?? swissToday();
-  const mortgage = await findMortgage(ctx.db, id);
-  const [rows, pledgedAccounts, accounts, rates] = await Promise.all([
+  const { realEstateId, ...mortgage } = await findMortgage(ctx.db, id);
+  const [realEstate, rows, pledgedAccounts, accounts, rates] = await Promise.all([
+    realEstateId === null ? null : findRealEstate(ctx.db, realEstateId),
     loadTrancheRows(ctx.db, id),
     loadPledgedAccounts(ctx.db, id),
     listAccounts(ctx),
@@ -238,6 +248,7 @@ export async function getMortgageSummary(
   ]);
   return {
     ...mortgage,
+    realEstate,
     date,
     tranches,
     notInTranche,

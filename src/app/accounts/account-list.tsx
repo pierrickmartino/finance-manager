@@ -7,7 +7,9 @@ import type { Formatter } from '@/lib/format';
 import { logoUrl } from '@/lib/website';
 import type { AccountBalance } from '@/server/services/accounts/balances';
 import type { AccountKind } from '@/server/services/accounts/input';
+import type { RealEstateValue } from '@/server/services/real-estate';
 import { AccountListNav, AccountRowLink } from './accounts-pending';
+import { RealEstateLines } from './real-estate-lines';
 import {
   accountsHref,
   groupByBank,
@@ -21,6 +23,8 @@ import {
 
 interface AccountListProps {
   balances: AccountBalance[];
+  /** Each Real Estate, listed under the Accounts; none when the list is narrowed to a kind. */
+  realEstate: readonly RealEstateValue[];
   /** The selected Account's id, or `NEW_ACCOUNT`. */
   selected: string;
   /** The requested `?date=`, kept by every link. */
@@ -47,9 +51,10 @@ interface ListContext {
 /**
  * The master list: Accounts grouped by Bank, each Bank with its logo and its CHF total, each
  * Account with its balance in its own Currency. Archived Accounts that hold nothing on the date are
- * folded away under "Archived" at the end, open while one of them is selected.
+ * folded away under "Archived" at the end, open while one of them is selected. Each Real Estate
+ * follows the Accounts, as Net worth counts it too.
  */
-export function AccountList({ balances, ...context }: AccountListProps) {
+export function AccountList({ balances, realEstate, ...context }: AccountListProps) {
   const list: ListContext = {
     ...context,
     withoutRate: new Set(rowsWithoutRate(balances).map((row) => row.account.id)),
@@ -59,6 +64,7 @@ export function AccountList({ balances, ...context }: AccountListProps) {
   return (
     <AccountListNav className={`${CARD_CLASS} flex min-w-0 flex-col p-2`}>
       <BankGroups rows={shown} list={list} />
+      <RealEstateLines realEstate={realEstate} date={context.date} fmt={context.fmt} />
       {folded.length > 0 && (
         <details
           open={folded.some((row) => row.account.id === context.selected)}

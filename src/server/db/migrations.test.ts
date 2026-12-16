@@ -42,7 +42,11 @@ describe('making a Tranche a part of its loan Account (ADR-0043)', () => {
 
   it('keeps each existing Tranche, borrowing what its Account opened at, and its links', async () => {
     await migrate(url, { quiet: true });
-    expect(await migrate(url, { direction: 'down', quiet: true })).toEqual([MIGRATION]);
+    // Rolls back every later migration too, so the test holds as new ones are added.
+    for (;;) {
+      const [rolledBack] = await migrate(url, { direction: 'down', quiet: true });
+      if (!rolledBack || rolledBack === MIGRATION) break;
+    }
     const accountId = await withClient(async (client) => {
       const bank = await client.query<{ id: string }>(
         `INSERT INTO bank (name) VALUES ('UBS') RETURNING id`,
@@ -71,7 +75,7 @@ describe('making a Tranche a part of its loan Account (ADR-0043)', () => {
       return id;
     });
 
-    expect(await migrate(url, { quiet: true })).toEqual([MIGRATION]);
+    expect((await migrate(url, { quiet: true }))[0]).toBe(MIGRATION);
 
     await withClient(async (client) => {
       const tranches = await client.query(
@@ -89,6 +93,51 @@ describe('making a Tranche a part of its loan Account (ADR-0043)', () => {
       ]);
       const links = await client.query(`SELECT tranche_id AS "trancheId" FROM "transaction"`);
       expect(links.rows).toEqual([{ trancheId: tranches.rows[0].id }]);
+    });
+  });
+});
+
+describe('linking each Mortgage to its Real Estate (ADR-0045)', () => {
+  const name = `${inject('testDatabase').prefix}_mortgage_real_estate`;
+  const url = databaseUrl(name);
+  const MIGRATION = '20261215230000_link_mortgage_to_real_estate';
+
+  beforeAll(() => createDatabase(name));
+  afterAll(() => dropDatabase(name));
+
+  async function withClient<T>(run: (client: pg.Client) => Promise<T>): Promise<T> {
+    const client = new pg.Client({ connectionString: url });
+    await client.connect();
+    try {
+      return await run(client);
+    } finally {
+      await client.end();
+    }
+  }
+
+  it('keeps each existing Mortgage, naming no Real Estate, and keeps a named one from deletion', async () => {
+    await migrate(url, { quiet: true });
+    // Rolls back every later migration too, so the test holds as new ones are added.
+    for (;;) {
+      const [rolledBack] = await migrate(url, { direction: 'down', quiet: true });
+      if (!rolledBack || rolledBack === MIGRATION) break;
+    }
+    await withClient((client) => client.query(`INSERT INTO mortgage (name) VALUES ('Home')`));
+
+    await migrate(url, { quiet: true });
+
+    await withClient(async (client) => {
+      const mortgages = await client.query(
+        `SELECT name, real_estate_id AS "realEstateId" FROM mortgage`,
+      );
+      expect(mortgages.rows).toEqual([{ name: 'Home', realEstateId: null }]);
+      const house = await client.query<{ id: string }>(
+        `INSERT INTO real_estate (name) VALUES ('House') RETURNING id`,
+      );
+      await client.query(`UPDATE mortgage SET real_estate_id = $1`, [house.rows[0]!.id]);
+      await expect(client.query(`DELETE FROM real_estate`)).rejects.toMatchObject({
+        code: '23503',
+      });
     });
   });
 });

@@ -1,23 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
+import { createSecuredMortgage } from '@test/support/mortgages';
 import { createAccount } from '../accounts';
 import { createBank } from '../banks';
 import { createCategory, createCategoryGroup } from '../categories';
 import { editClassification } from '../transactions/classification';
 import { createManualTransaction } from '../transactions/manual';
 import { splitTransaction } from '../transactions/split';
-import {
-  addTranche,
-  createMortgage,
-  deleteTranche,
-  getMortgageSummary,
-  type TrancheInput,
-} from '.';
+import { addTranche, deleteTranche, getMortgageSummary, type TrancheInput } from '.';
 
 const t = setupTestDatabase();
 
 async function seedTranche(overrides: Partial<TrancheInput> = {}) {
-  const mortgage = await createMortgage(t.ctx, { name: 'Home' });
+  const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
   const bank = await createBank(t.ctx, { name: 'Cantonal Bank' });
   const loan = await createAccount(t.ctx, {
     bankId: bank.id,

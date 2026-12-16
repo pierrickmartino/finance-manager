@@ -76,6 +76,7 @@ export function parseInput<S extends z.ZodType>(schema: S, input: unknown): z.ou
 }
 
 const UNIQUE_VIOLATION = '23505';
+const FOREIGN_KEY_VIOLATION = '23503';
 
 /** True when a Postgres error is a unique-constraint violation (optionally on a named constraint). */
 export function isUniqueViolation(error: unknown, constraint?: string): boolean {
@@ -85,4 +86,10 @@ export function isUniqueViolation(error: unknown, constraint?: string): boolean 
     pgError.code === UNIQUE_VIOLATION &&
     (constraint === undefined || pgError.constraint === constraint)
   );
+}
+
+/** True when a Postgres error is a foreign-key violation: a row still referenced, or a missing one. */
+export function isForeignKeyViolation(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  return (error as { code?: string }).code === FOREIGN_KEY_VIOLATION;
 }
