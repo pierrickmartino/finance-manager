@@ -471,6 +471,54 @@ test('walks the list from the keyboard, past a skip link, and filters dates as t
   await expect(search.getByRole('link', { name: 'Remove filter From 15.10.2025' })).toBeVisible();
 });
 
+test('picks a date on a calendar, by keyboard or by pointer, and Escape closes only the calendar', async ({
+  page,
+}) => {
+  await page.goto('/transactions');
+  const search = await openMoreFilters(page);
+  const from = search.getByLabel('From', { exact: true });
+  await from.fill('15.10.2025');
+
+  // The calendar opens on the typed date's month, the typed day chosen and focused
+  await search.getByRole('button', { name: 'From on a calendar' }).click();
+  const calendar = page.getByRole('dialog', { name: 'From on a calendar' });
+  await expect(calendar).toBeVisible();
+  await expect(calendar.getByText('October 2025')).toBeVisible();
+  const typedDay = calendar.getByRole('button', { name: /October 15th, 2025/ });
+  await expect(typedDay).toBeFocused();
+
+  // The arrows walk the days and Enter picks one: the field shows it, focus goes back
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(calendar).toBeHidden();
+  await expect(from).toHaveValue('16.10.2025');
+  await expect(search.getByRole('button', { name: 'From on a calendar' })).toBeFocused();
+
+  // Escape closes the calendar alone: the filters stay open and the date unchanged
+  await search.getByRole('button', { name: 'From on a calendar' }).click();
+  await expect(calendar).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(calendar).toBeHidden();
+  await expect(from).toBeVisible();
+  await expect(from).toHaveValue('16.10.2025');
+
+  // A day clicked fills the field, and the filters still stay open
+  await search.getByRole('button', { name: 'To on a calendar' }).click();
+  const toCalendar = page.getByRole('dialog', { name: 'To on a calendar' });
+  await toCalendar.getByRole('button', { name: 'Go to the Previous Month' }).click();
+  const firstDay = toCalendar.locator('[role="gridcell"]:not([data-outside]) button').first();
+  await firstDay.click();
+  await expect(toCalendar).toBeHidden();
+  const to = search.getByLabel('To', { exact: true });
+  await expect(to).toHaveValue(/^01\.\d\d\.\d{4}$/);
+
+  // The field still submits the ISO date
+  await to.fill('31.10.2025');
+  await search.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(page).toHaveURL(/from=2025-10-16/);
+  await expect(page).toHaveURL(/to=2025-10-31/);
+});
+
 test('suggests a Payee, picks a Category by searching, and saves and goes to the next', async ({
   page,
 }) => {

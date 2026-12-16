@@ -22,7 +22,7 @@ interface MenuProps {
 
 /**
  * A disclosure that drops a panel under its toggle. It closes on a click outside it or on
- * Escape, which leaves focus on the toggle; it stays open after a form inside it is submitted,
+ * Escape, which leaves focus on the toggle, unless they are for a popover opened from inside it; it stays open after a form inside it is submitted,
  * so its error shows there.
  */
 export function Menu({
@@ -39,8 +39,15 @@ export function Menu({
     function close(event: Event) {
       const details = ref.current;
       if (!details?.open) return;
-      const isEscape = event instanceof KeyboardEvent && event.key === 'Escape';
-      const isOutside = event.type === 'pointerdown' && !details.contains(event.target as Node);
+      // A layer inside the panel (a date field's Calendar) closes alone: it handles its own
+      // Escape, and it floats outside the panel, so a click in it is not a click outside.
+      const isEscape =
+        event instanceof KeyboardEvent && event.key === 'Escape' && !event.defaultPrevented;
+      const target = event.target as Element;
+      const isOutside =
+        event.type === 'pointerdown' &&
+        !details.contains(target) &&
+        !target.closest?.('[data-radix-popper-content-wrapper]');
       if (!isEscape && !isOutside) return;
       // Escape from inside the panel hands focus back to the toggle rather than to the page.
       const hadFocus = details.contains(document.activeElement);
