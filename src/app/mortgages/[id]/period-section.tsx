@@ -1,10 +1,5 @@
 import { FigureLink } from '@/app/analytics/card/figure-link';
-import {
-  CARD_CLASS,
-  GROUP_LABEL_CLASS,
-  KEY_FIGURE_AMOUNT_CLASS,
-  SECTION_TITLE_CLASS,
-} from '@/components/surface';
+import { CARD_CLASS, GROUP_LABEL_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import { presetLabel } from '@/lib/analytics/period';
 import type { Formatter } from '@/lib/format';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
@@ -23,40 +18,42 @@ interface PeriodSectionProps {
   fmt: Formatter;
 }
 
-interface PeriodFigureProps {
+/** A figure's Drill-down over the page's Period. */
+type DrillHref = (ref: Omit<MortgageDrillRef, 'period'>) => string;
+
+const drillHrefOf =
+  ({ id, preset }: MortgagePeriod): DrillHref =>
+  (ref) =>
+    mortgageDrillHref(id, { period: preset, ...ref });
+
+interface PeriodLineProps {
   id: string;
   label: string;
   figure: MortgageFigureTotal;
   href: string;
   /** Said when a Transaction has no rate to CHF yet. */
   noRate: string;
+  fmt: Formatter;
 }
 
-/** One figure of the Mortgage over the Period, in CHF, opening its Drill-down. */
-function PeriodFigure({
-  id,
-  label,
-  figure,
-  href,
-  noRate,
-  fmt,
-}: PeriodFigureProps & { fmt: Formatter }) {
+/** One figure of the Mortgage over the Period, in CHF, as a ruled line opening its Drill-down. */
+function PeriodLine({ id, label, figure, href, noRate, fmt }: PeriodLineProps) {
   return (
-    <div role="group" aria-labelledby={id} className="flex flex-col gap-1">
-      <span id={id} className={GROUP_LABEL_CLASS}>
-        {label}
-      </span>
-      <span className={KEY_FIGURE_AMOUNT_CLASS}>
-        {figure.chfAmountMinor === null ? (
-          <span className="text-muted">—</span>
-        ) : (
-          <FigureLink href={href}>
-            {fmt.amount(figure.chfAmountMinor, { currency: BASE_CURRENCY })}
-          </FigureLink>
-        )}
-      </span>
+    <div role="group" aria-labelledby={id} className="flex flex-col border-t border-rule py-2">
+      <div className="flex items-baseline justify-between gap-4 text-sm">
+        <span id={id}>{label}</span>
+        <span className="tabular-nums">
+          {figure.chfAmountMinor === null ? (
+            <span className="text-muted">—</span>
+          ) : (
+            <FigureLink href={href}>
+              {fmt.amount(figure.chfAmountMinor, { currency: BASE_CURRENCY })}
+            </FigureLink>
+          )}
+        </span>
+      </div>
       {figure.chfAmountMinor === null && (
-        <span className="text-sm text-muted">
+        <span className="text-xs text-muted">
           No FX rate yet to convert every {noRate} to {BASE_CURRENCY}.
         </span>
       )}
@@ -65,51 +62,24 @@ function PeriodFigure({
 }
 
 /**
- * The Mortgage over the page's Period (GLOSSARY: Mortgage page): the Mortgage interest, and the
- * Debt reduction, the Principal repayments and the Indirect amortisation shown apart, in total and
- * per Tranche or Pledged 3a, each figure opening its Drill-down.
+ * The Mortgage over the page's Period (GLOSSARY: Mortgage page), as ruled lines: the Mortgage
+ * interest, then the Debt reduction, the Principal repayments and the Indirect amortisation
+ * shown apart, each figure opening its Drill-down.
  */
 export function PeriodSection({ period, fmt }: PeriodSectionProps) {
-  const { id, preset, from, to } = period;
-  const href = (ref: Omit<MortgageDrillRef, 'period'>) =>
-    mortgageDrillHref(id, { period: preset, ...ref });
-
+  const { preset, from, to } = period;
+  const href = drillHrefOf(period);
   return (
-    <section aria-labelledby="over-period" className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
+    <section aria-labelledby="over-period" className="flex flex-col">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 pb-2">
         <h2 id="over-period" className={SECTION_TITLE_CLASS}>
           {presetLabel(preset, to)}
         </h2>
-        <p className="text-sm text-muted tabular-nums">
+        <p className="text-xs text-muted tabular-nums">
           {fmt.date(from)} – {fmt.date(to)}
         </p>
       </div>
-      <InterestFigures period={period} href={href} fmt={fmt} />
-      <DebtReduction period={period} href={href} fmt={fmt} />
-      {period.tranches.length > 0 && (
-        <TranchePeriodTable tranches={period.tranches} href={href} fmt={fmt} />
-      )}
-      {period.pledged.length > 0 && (
-        <PledgedPeriodTable pledged={period.pledged} href={href} fmt={fmt} />
-      )}
-    </section>
-  );
-}
-
-/** A figure's Drill-down over the page's Period. */
-type DrillHref = (ref: Omit<MortgageDrillRef, 'period'>) => string;
-
-interface PeriodPartProps {
-  period: MortgagePeriod;
-  href: DrillHref;
-  fmt: Formatter;
-}
-
-/** The Mortgage interest over the Period, and the Effective rate when the Mortgage owed anything. */
-function InterestFigures({ period, href, fmt }: PeriodPartProps) {
-  return (
-    <div className="flex flex-wrap gap-x-10 gap-y-4">
-      <PeriodFigure
+      <PeriodLine
         id="mortgage-interest"
         label="Mortgage interest"
         figure={period.mortgageInterest}
@@ -117,29 +87,11 @@ function InterestFigures({ period, href, fmt }: PeriodPartProps) {
         noRate="interest payment"
         fmt={fmt}
       />
-      {period.effectiveRateBasisPoints !== null && (
-        <div role="group" aria-labelledby="effective-rate" className="flex flex-col gap-1">
-          <span id="effective-rate" className={GROUP_LABEL_CLASS}>
-            Effective rate
-          </span>
-          <span className={KEY_FIGURE_AMOUNT_CLASS}>
-            <Rate basisPoints={period.effectiveRateBasisPoints} fmt={fmt} />
-          </span>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** The Debt reduction: the Principal repayments and the Indirect amortisation, shown apart. */
-function DebtReduction({ period, href, fmt }: PeriodPartProps) {
-  return (
-    <section aria-labelledby="debt-reduction" className="flex flex-col gap-3">
-      <h3 id="debt-reduction" className={GROUP_LABEL_CLASS}>
-        Debt reduction
-      </h3>
-      <div className="flex flex-wrap gap-x-10 gap-y-4">
-        <PeriodFigure
+      <section aria-labelledby="debt-reduction" className="flex flex-col pt-4">
+        <h3 id="debt-reduction" className={`${GROUP_LABEL_CLASS} pb-1`}>
+          Debt reduction
+        </h3>
+        <PeriodLine
           id="principal-repayments"
           label="Principal repayments"
           figure={period.principalRepayments}
@@ -147,7 +99,7 @@ function DebtReduction({ period, href, fmt }: PeriodPartProps) {
           noRate="repayment"
           fmt={fmt}
         />
-        <PeriodFigure
+        <PeriodLine
           id="indirect-amortisation"
           label="Indirect amortisation"
           figure={period.indirectAmortisation}
@@ -155,8 +107,24 @@ function DebtReduction({ period, href, fmt }: PeriodPartProps) {
           noRate="contribution"
           fmt={fmt}
         />
-      </div>
+      </section>
     </section>
+  );
+}
+
+/** Each Tranche and Pledged 3a over the Period, its figures opening their Drill-downs. */
+export function PeriodBreakdown({ period, fmt }: PeriodSectionProps) {
+  const href = drillHrefOf(period);
+  if (period.tranches.length === 0 && period.pledged.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-3">
+      {period.tranches.length > 0 && (
+        <TranchePeriodTable tranches={period.tranches} href={href} fmt={fmt} />
+      )}
+      {period.pledged.length > 0 && (
+        <PledgedPeriodTable pledged={period.pledged} href={href} fmt={fmt} />
+      )}
+    </div>
   );
 }
 

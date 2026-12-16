@@ -24,7 +24,10 @@ test('searches imported Transactions and opens one with its bank fields and Hist
   const accountName = await importUbsAccount(page, 'Transactions');
 
   // The Account's Transactions, newest first
-  await page.getByRole('navigation').getByRole('link', { name: 'Transactions' }).click();
+  await page
+    .getByRole('navigation')
+    .getByRole('link', { name: 'Transactions', exact: true })
+    .click();
   await expect(page.getByRole('heading', { name: 'Transactions', exact: true })).toBeVisible();
   const search = await openMoreFilters(page);
   await search.getByLabel('Account', { exact: true }).selectOption({ label: accountName });

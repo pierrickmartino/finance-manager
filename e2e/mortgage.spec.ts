@@ -116,7 +116,16 @@ interface TrancheFields {
   maturityDate?: string;
 }
 
+/** Opens the Mortgage page's folded forms, unless already open. */
+async function openManage(page: Page): Promise<void> {
+  const manage = page.locator('details#manage');
+  if (!(await manage.evaluate((details: HTMLDetailsElement) => details.open))) {
+    await page.getByText('Manage this Mortgage', { exact: true }).click();
+  }
+}
+
 async function addTranche(page: Page, fields: TrancheFields): Promise<void> {
+  await openManage(page);
   const form = page.getByRole('form', { name: 'Add a Tranche' });
   await form.getByLabel('Loan Account').selectOption({ label: fields.account });
   await form.getByLabel('Rate type').selectOption({ label: fields.rateType });
@@ -186,6 +195,7 @@ test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest
     startDate: SARON_START,
   });
 
+  await openManage(page);
   const pledge = page.getByRole('form', { name: 'Pledge a 3a' });
   await pledge
     .getByLabel('3a Account')
@@ -227,6 +237,7 @@ test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest
   await expect(figure(debtReduction, 'Principal repayments')).toContainText("CHF 5'000.00");
   await expect(figure(debtReduction, 'Indirect amortisation')).toContainText("CHF 7'000.00");
 
+  await openManage(page);
   await page.getByText(`Edit ${saron} terms`).click();
   const edit = page.getByRole('form', { name: `Edit ${saron} terms` });
   await edit.getByLabel('Rate (%)').fill('0.90');
@@ -337,10 +348,70 @@ test('editing a Tranche in a Currency without decimals keeps its amount borrowed
   });
 
   await page.goto(`/mortgages/${mortgageId}`);
+  await openManage(page);
   await page.getByText(`Edit ${loan} terms`).click();
   const edit = page.getByRole('form', { name: `Edit ${loan} terms` });
   // JPY has no minor unit: 50'000'000 yen, not 500'000.00.
   await expect(edit.getByLabel('Amount borrowed')).toHaveValue("50'000'000");
   await edit.getByRole('button', { name: 'Save terms' }).click();
   await expect(edit.getByText('Terms saved.')).toBeVisible();
+});
+
+/** A Mortgage holding one fixed Tranche of a fresh loan Account; returns its id and the Tranche's name. */
+async function seedOneTranche(suffix: number): Promise<{ mortgageId: string; tranche: string }> {
+  return withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `One-tranche bank ${suffix}` });
+    const loan = `One-tranche loan ${suffix}`;
+    const account = await createAccount(ctx, {
+      bankId: bank.id,
+      kind: 'loan',
+      importFormat: null,
+      name: loan,
+      currency: 'CHF',
+      openingBalanceMinor: -400_000_00,
+      openingDate: OPENING_DATE,
+    });
+    const realEstate = await createRealEstate(ctx, { name: `Flat ${suffix}` });
+    const mortgage = await createMortgage(ctx, {
+      name: `Flat ${suffix}`,
+      realEstateId: realEstate.id,
+    });
+    await addTrancheService(ctx, mortgage.id, {
+      accountId: account.id,
+      rateType: 'fixed',
+      rateBasisPoints: 110,
+      startDate: OPENING_DATE,
+      maturityDate: '2031-01-01',
+      amountBorrowedMinor: 400_000_00,
+    });
+    return { mortgageId: mortgage.id, tranche: loan };
+  });
+}
+
+test('opening Manage this Mortgage at the foot of the page brings its forms into view', async ({
+  page,
+}) => {
+  const { mortgageId } = await seedOneTranche(Date.now());
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await page.goto(`/mortgages/${mortgageId}`);
+  await page.getByText('Manage this Mortgage', { exact: true }).click();
+
+  await expect(page.getByRole('form', { name: 'Add a Tranche' })).toBeInViewport();
+});
+
+test('deletes a Tranche entered by mistake', async ({ page }) => {
+  const { mortgageId, tranche } = await seedOneTranche(Date.now());
+
+  await page.goto(`/mortgages/${mortgageId}`);
+  await openManage(page);
+  await page.getByText(`Edit ${tranche} terms`).click();
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page
+    .getByRole('form', { name: `Delete ${tranche}` })
+    .getByRole('button', { name: 'Delete Tranche' })
+    .click();
+
+  await expect(page.getByText('No Tranche yet.')).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Tranches', exact: true })).toHaveCount(0);
 });

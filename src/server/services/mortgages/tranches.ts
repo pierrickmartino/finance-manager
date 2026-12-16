@@ -236,6 +236,43 @@ export async function updateTrancheTerms(
   });
 }
 
+const plural = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`;
+
+/**
+ * Deletes a Tranche entered by mistake. Its loan Account and Transactions are left as they are.
+ * Refused while anything still names it, as a Category with Transactions is: a Transaction or
+ * Split line (name another Tranche first), or the Tranche that replaces it in a Refinancing
+ * (delete that one first), so nothing loses its Tranche silently.
+ */
+export async function deleteTranche(ctx: ServiceContext, id: string): Promise<void> {
+  await mutate(ctx, async ({ tx, history }) => {
+    const { terms, replacedOn } = await findTrancheForUpdate(tx, id);
+    if (replacedOn !== null) {
+      throw new ConflictError(
+        'Another Tranche replaces this one in a Refinancing: delete that one first',
+      );
+    }
+    const named = await tx.query<{ transactions: number; splitLines: number }>(
+      `SELECT (SELECT count(*)::int FROM "transaction" WHERE tranche_id = $1) AS transactions,
+              (SELECT count(*)::int FROM split_line WHERE tranche_id = $1) AS "splitLines"`,
+      [id],
+    );
+    const { transactions, splitLines } = named.rows[0]!;
+    if (transactions + splitLines > 0) {
+      const parts = [
+        transactions > 0 && plural(transactions, 'Transaction'),
+        splitLines > 0 && plural(splitLines, 'Split line'),
+      ].filter(Boolean);
+      const verb = transactions + splitLines === 1 ? 'names' : 'name';
+      throw new ConflictError(
+        `${parts.join(' and ')} ${verb} it: name another Tranche for them first`,
+      );
+    }
+    await tx.query('DELETE FROM tranche WHERE id = $1', [id]);
+    await history.record('tranche', id, snapshot(terms), null);
+  });
+}
+
 /** A loan Account that could become a Tranche. */
 export interface TrancheCandidate {
   id: string;
