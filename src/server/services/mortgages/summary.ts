@@ -87,7 +87,7 @@ export interface MortgageSummary {
 }
 
 /** Whole months from `from` until `to`, never below 0. */
-function monthsUntil(from: string, to: string): number {
+export function monthsUntil(from: string, to: string): number {
   const dayShort = dateParts(to).day < dateParts(from).day ? 1 : 0;
   return Math.max(0, monthIndex(to) - monthIndex(from) - dayShort);
 }
@@ -97,7 +97,7 @@ const summaryInput = z.object({
 });
 
 /** A Tranche's terms, its name and its basis for a balance. */
-type TrancheRow = TrancheTerms & TrancheBasis & { name: string };
+export type TrancheRow = TrancheTerms & TrancheBasis & { name: string };
 
 /** The Mortgage's Tranches, by start date, then as added. */
 async function loadTrancheRows(db: Queryable, mortgageId: string): Promise<TrancheRow[]> {
@@ -112,7 +112,7 @@ async function loadTrancheRows(db: Queryable, mortgageId: string): Promise<Tranc
 }
 
 /** Whether a Tranche at `balanceMinor` on `date` is closed: at zero once it owed. */
-function isClosedOn(row: TrancheRow, balanceMinor: number, date: string): boolean {
+export function isClosedOn(row: TrancheRow, balanceMinor: number, date: string): boolean {
   if (balanceMinor !== 0 || date < row.startDate) return false;
   return row.amountBorrowedMinor > 0 || (row.replacedOn !== null && date >= row.replacedOn);
 }

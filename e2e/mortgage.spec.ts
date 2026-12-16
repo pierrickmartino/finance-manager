@@ -167,7 +167,7 @@ test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest
   await create.getByLabel('Real Estate').selectOption({ label: realEstateName });
   await create.getByRole('button', { name: 'Add Mortgage' }).click();
   await page
-    .getByRole('list', { name: 'Mortgages' })
+    .getByRole('table', { name: 'Real Estate and Mortgages' })
     .getByRole('link', { name: mortgageName })
     .click();
   await expect(page.getByRole('heading', { level: 1, name: mortgageName })).toBeVisible();

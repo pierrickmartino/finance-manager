@@ -73,9 +73,9 @@ async function loadSecuredMortgages(
 }
 
 /** Equity and Loan-to-value from the value and the Mortgages' Outstanding balances (negative). */
-function equityAndLoanToValue(
+export function equityAndLoanToValue(
   valueMinor: number,
-  mortgages: readonly SecuredMortgage[],
+  mortgages: readonly Pick<SecuredMortgage, 'outstandingBalanceMinor'>[],
 ): Pick<RealEstateSummary, 'equityMinor' | 'loanToValue'> {
   const owedMinor = sumOrNull(mortgages.map((mortgage) => mortgage.outstandingBalanceMinor));
   if (owedMinor === null) return { equityMinor: null, loanToValue: null };
