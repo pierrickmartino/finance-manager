@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import { addHref } from '@/lib/add-param';
 import { presetLabel } from '@/lib/analytics/period';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
@@ -14,9 +16,14 @@ import { PeriodPendingProvider, PeriodPendingRegion } from '@/app/analytics/peri
 import { CategoriesPeriodControl } from './categories-period-control';
 import { GroupDetail } from './group-detail';
 import { GroupList } from './group-list';
-import { categoriesHref, categoriesLocationOf } from './location';
-import { selectCategory, selectGroup } from './view';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
+import { categoriesHref, categoriesLocationOf, categoriesSearchParams } from './location';
+import { CreateCategoryForm, CreateCategoryGroupForm } from './add-forms';
+import { TYPE_OPTIONS } from './styles';
+import { groupsByType, selectCategory, selectGroup } from './view';
+import { AddButton } from '@/components/add-button';
+import { AddDrawer } from '@/components/add-drawer';
+import { INFO_NOTICE_CLASS, PAGE_TITLE_CLASS } from '@/components/surface';
+import { TitleRow } from '@/components/title-row';
 
 export const metadata: Metadata = { title: 'Categories · Finance Manager' };
 
@@ -32,6 +39,8 @@ interface CategoriesPageProps {
  * (`?period=`, Last 12 months by default): the groups by type on the left, each with its total; the
  * selected group (`?group=`, else the first) on the right, with its bars by Interval stacked by
  * Category, its Categories and its latest Transactions, narrowed to one Category by `?category=`.
+ * The Add button's menu adds a Category (`?add=category`) or a Category group
+ * (`?add=category-group`), each in its Add drawer (ADR-0046).
  */
 export default async function CategoriesPage({ searchParams }: CategoriesPageProps) {
   const ctx = await getServiceContext();
@@ -68,20 +77,31 @@ export default async function CategoriesPage({ searchParams }: CategoriesPagePro
   return (
     <PeriodPendingProvider>
       <section className="flex flex-col gap-6">
-        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <div>
+        <header className="flex flex-col gap-1">
+          <TitleRow
+            aside={
+              <AddButton
+                choices={[
+                  { kind: 'category', item: 'Category' },
+                  { kind: 'category-group', item: 'Category group' },
+                ]}
+              />
+            }
+          >
             <h1 className={PAGE_TITLE_CLASS}>Categories</h1>
+          </TitleRow>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <p className="text-sm text-muted">
               {groups.length} group{groups.length === 1 ? '' : 's'} · {categories.length}{' '}
               {categories.length === 1 ? 'Category' : 'Categories'}
             </p>
+            {/* Keyed by location, so More shows the Period read once a pick arrives. */}
+            <CategoriesPeriodControl
+              key={categoriesHref(location)}
+              location={location}
+              today={today}
+            />
           </div>
-          {/* Keyed by location, so More shows the Period read once a pick arrives. */}
-          <CategoriesPeriodControl
-            key={categoriesHref(location)}
-            location={location}
-            today={today}
-          />
         </header>
         <PeriodPendingRegion className="grid items-start gap-6 md:grid-cols-[16rem_1fr] lg:grid-cols-[18rem_1fr]">
           <GroupList groups={groups} totals={byGroup} location={location} fmt={fmt} />
@@ -108,6 +128,39 @@ export default async function CategoriesPage({ searchParams }: CategoriesPagePro
             <p className="text-sm text-muted">No Category groups yet.</p>
           )}
         </PeriodPendingRegion>
+        <AddDrawer
+          kind="category"
+          title="Add Category"
+          description="What a Transaction is classified as, within a Category group."
+        >
+          {selected ? (
+            <CreateCategoryForm
+              groups={groupsByType(groups).flatMap((section) =>
+                section.groups.map((group) => ({ value: group.id, label: group.name })),
+              )}
+              defaultGroupId={selected.id}
+            />
+          ) : (
+            <p className={INFO_NOTICE_CLASS}>
+              A Category sits in a Category group, and there is none yet.{' '}
+              <Link
+                href={addHref('/categories', categoriesSearchParams(location), 'category-group')}
+                scroll={false}
+                className="font-medium text-accent-ink hover:underline"
+              >
+                Add a Category group
+              </Link>{' '}
+              first.
+            </p>
+          )}
+        </AddDrawer>
+        <AddDrawer
+          kind="category-group"
+          title="Add Category group"
+          description="Gathers Categories of one type: Income, Expense or Capital."
+        >
+          <CreateCategoryGroupForm types={TYPE_OPTIONS} />
+        </AddDrawer>
       </section>
     </PeriodPendingProvider>
   );

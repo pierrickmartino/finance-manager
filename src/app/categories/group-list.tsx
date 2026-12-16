@@ -1,6 +1,4 @@
 import Link from 'next/link';
-import { ActionForm } from '@/components/action-form';
-import { INPUT_CLASS } from '@/components/named-list';
 import type { Formatter } from '@/lib/format';
 import {
   CATEGORY_GROUP_TYPE_LABELS,
@@ -9,18 +7,13 @@ import {
 } from '@/server/services/categories';
 import { payeeSparklineText } from '@/app/payees/payee-sparkline';
 import { PayeeSparklineMark } from '@/app/payees/payee-sparkline-mark';
-import { createGroupAction } from './actions';
-import { Menu } from '@/components/menu';
 import {
   CARD_CLASS,
-  GHOST_BUTTON_CLASS,
   GROUP_LABEL_CLASS,
   LIST_ITEM_CLASS,
   LIST_ITEM_QUIET_CLASS,
-  PRIMARY_BUTTON_CLASS,
 } from '@/components/surface';
 import { categoriesHref, type CategoriesPageLocation } from './location';
-import { TypeSelect } from './styles';
 import { categoryTotalText, groupsByType, sparklineIntervals } from './view';
 
 interface GroupListProps {
@@ -56,24 +49,6 @@ export function GroupList({ groups, totals, location, fmt }: GroupListProps) {
           </ul>
         </div>
       ))}
-      <div className="border-t border-rule pt-3">
-        <Menu trigger="+ New group" triggerClassName={`${GHOST_BUTTON_CLASS} inline-block`}>
-          <ActionForm
-            action={createGroupAction}
-            label="New Category group"
-            className="flex flex-col gap-2"
-          >
-            <label className="flex flex-col gap-1 text-sm font-medium">
-              Group name
-              <input name="name" required maxLength={100} className={INPUT_CLASS} />
-            </label>
-            <TypeSelect />
-            <button type="submit" className={PRIMARY_BUTTON_CLASS}>
-              Add group
-            </button>
-          </ActionForm>
-        </Menu>
-      </div>
     </nav>
   );
 }
