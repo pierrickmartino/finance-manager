@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { formText, runAction, type ActionResult } from '@/server/actions';
 import { getServiceContext } from '@/server/app-context';
-import { createTag, deleteTag, mergeTags, renameTag } from '@/server/services/tags';
+import { createTag, deleteTag, mergeTags, renameTag, type Tag } from '@/server/services/tags';
 
 async function run<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
   const result = await runAction(fn);
@@ -15,16 +15,12 @@ async function run<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
   return result;
 }
 
-/** Creates a Tag and opens it. */
+/** Creates a Tag; the Add drawer then opens it (ADR-0046). */
 export async function createTagAction(
-  _previous: ActionResult<unknown> | null,
+  _previous: ActionResult<Tag> | null,
   formData: FormData,
-): Promise<ActionResult<unknown>> {
-  const result = await run(async () =>
-    createTag(await getServiceContext(), formText(formData, 'name')),
-  );
-  if (!result.ok) return result;
-  redirect(`/tags?tag=${result.data.id}`);
+): Promise<ActionResult<Tag>> {
+  return run(async () => createTag(await getServiceContext(), formText(formData, 'name')));
 }
 
 export async function renameTagAction(
