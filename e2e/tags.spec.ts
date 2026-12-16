@@ -1,14 +1,75 @@
 import path from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { accountDetail, openAccountManage, openNewAccountForm } from './support/accounts';
 import { addExpenseCategory } from './support/categories';
-import { addTag } from './support/tags';
+import { addTag, addTagDrawer } from './support/tags';
 import { chooseCategory, openMoreFilters, openTransaction } from './support/transactions';
 
 const UBS_OCTOBER = path.join(
   import.meta.dirname,
   '../test/fixtures/import/ubs/ubs-chf-2025-10.csv',
 );
+
+function addTagButton(page: Page): Locator {
+  return page.getByRole('link', { name: 'Add Tag' });
+}
+
+test('Add Tag sits at the right of the title row; the old New Tag form is gone', async ({
+  page,
+}) => {
+  await page.goto('/tags');
+
+  const title = (await page.getByRole('heading', { name: 'Tags', level: 1 }).boundingBox())!;
+  const button = (await addTagButton(page).boundingBox())!;
+  expect(button.x, 'right of the title').toBeGreaterThan(title.x + title.width);
+  await expect(page.getByText('+ New Tag')).toHaveCount(0);
+  await expect(page.getByRole('form', { name: 'New Tag' })).toHaveCount(0);
+
+  await addTagButton(page).click();
+  await expect(addTagDrawer(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/tags\?add=tag$/);
+  await page.keyboard.press('Escape');
+  await expect(addTagDrawer(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/tags$/);
+  await expect(addTagButton(page)).toBeFocused();
+});
+
+test('creates a Tag from the Add drawer, announces it and shows it, the filter kept', async ({
+  page,
+}) => {
+  const suffix = Date.now().toString(36);
+  const name = `Holidays ${suffix}`;
+  await page.goto(`/tags?q=${suffix}`);
+
+  await addTagButton(page).click();
+  const drawer = addTagDrawer(page);
+  await drawer.getByLabel('Tag name').fill(name);
+  await drawer.getByRole('button', { name: 'Add Tag' }).click();
+
+  await expect(drawer).toBeHidden();
+  await expect(page.getByRole('status').filter({ hasText: `Tag ${name} added.` })).toHaveCount(1);
+  await expect(page).toHaveURL(new RegExp(`/tags\\?q=${suffix}&tag=[0-9a-f-]+$`));
+  const list = page.getByRole('navigation', { name: 'Tags' });
+  await expect(list.getByRole('link', { name: new RegExp(name) })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(page.getByRole('region', { name: `Tag ${name}` })).toContainText('Unused');
+});
+
+test('keeps the drawer open with the reason a Tag could not be created', async ({ page }) => {
+  const name = `Dup ${Date.now().toString(36)}`;
+  await addTag(page, name);
+
+  await page.goto('/tags?add=tag');
+  const drawer = addTagDrawer(page);
+  await drawer.getByLabel('Tag name').fill(name);
+  await drawer.getByRole('button', { name: 'Add Tag' }).click();
+
+  await expect(drawer.getByText(`A Tag named "${name}" already exists`)).toHaveRole('alert');
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByLabel('Tag name')).toHaveValue(name);
+});
 
 test('manages Tags as master / detail, with each Tag’s totals and latest Transactions', async ({
   page,
@@ -89,7 +150,11 @@ test('manages Tags as master / detail, with each Tag’s totals and latest Trans
   await page.goto('/tags?q=' + suffix);
   await list.getByRole('link', { name: new RegExp(telecom) }).click();
   await telecomPane.getByText('Edit Tag', { exact: true }).click();
-  await telecomPane.getByLabel(`Merge ${telecom} into`).selectOption({ label: work });
+  await telecomPane.getByRole('combobox', { name: `Merge ${telecom} into` }).click();
+  await page.getByRole('option', { name: work }).click();
+  await expect(telecomPane.getByRole('combobox', { name: `Merge ${telecom} into` })).toHaveText(
+    work,
+  );
   await telecomPane.getByRole('button', { name: 'Merge' }).click();
   const workPane = page.getByRole('region', { name: `Tag ${work}` });
   await expect(workPane.getByRole('link', { name: '1 Transaction' })).toBeVisible();

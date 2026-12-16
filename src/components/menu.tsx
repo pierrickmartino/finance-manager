@@ -3,6 +3,9 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { FLOATING_CLASS } from './surface';
 
+/** Where Radix draws a floating layer (a Select's list) outside the menu, in a portal. */
+const FLOATING_LAYER_SELECTOR = '[data-radix-popper-content-wrapper]';
+
 interface MenuProps {
   /** What the toggle shows. */
   trigger: ReactNode;
@@ -38,9 +41,15 @@ export function Menu({
   useEffect(() => {
     function close(event: Event) {
       const details = ref.current;
-      if (!details?.open) return;
+      // A floating layer opened from inside the menu (a Select's list, in a portal) handles its
+      // own Esc and clicks: closing it leaves the menu open.
+      if (!details?.open || event.defaultPrevented) return;
+      const target = event.target as Element;
       const isEscape = event instanceof KeyboardEvent && event.key === 'Escape';
-      const isOutside = event.type === 'pointerdown' && !details.contains(event.target as Node);
+      const isOutside =
+        event.type === 'pointerdown' &&
+        !details.contains(target) &&
+        !target.closest?.(FLOATING_LAYER_SELECTOR);
       if (!isEscape && !isOutside) return;
       // Escape from inside the panel hands focus back to the toggle rather than to the page.
       const hadFocus = details.contains(document.activeElement);
