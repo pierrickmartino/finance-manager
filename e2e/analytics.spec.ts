@@ -576,6 +576,47 @@ test('Recent transactions and Account balances by Bank stay the same whatever th
   await expect(page).toHaveURL(/\/banks\?bank=[0-9a-f-]{36}$/);
 });
 
+test('Account balances splits loan Accounts into Debt, each side closed by its subtotal, then the Net', async ({
+  page,
+}) => {
+  const bank = `Split bank ${Date.now()}`;
+  await withServices(async (ctx) => {
+    const { id: bankId } = await createBank(ctx, { name: bank });
+    const account = (name: string, kind: 'current' | 'loan', openingBalanceMinor: number) =>
+      createAccount(ctx, {
+        bankId,
+        kind,
+        importFormat: null,
+        name: `${bank} ${name}`,
+        currency: 'CHF',
+        openingBalanceMinor,
+        openingDate: '2021-01-01',
+      });
+    await account('current', 'current', 2_500_00);
+    await account('mortgage', 'loan', -300_000_00);
+  });
+
+  await page.goto('/analytics');
+  const balances = region(page, 'Account balances in CHF');
+  // The Bank stands on both sides, each with only that side's Account.
+  await expect(
+    balances
+      .getByRole('list', { name: 'Liquid assets' })
+      .getByRole('link', { name: new RegExp(`^${bank} 1 Account.*2\\D?500`) }),
+  ).toBeVisible();
+  await expect(
+    balances
+      .getByRole('list', { name: 'Debt' })
+      .getByRole('link', { name: new RegExp(`^${bank} 1 Account.*300\\D?000`) }),
+  ).toBeVisible();
+  await expect(balances.getByText('Liquid assets subtotal')).toBeVisible();
+  await expect(balances.getByText('Debt subtotal')).toBeVisible();
+  await expect(balances.getByRole('link', { name: /^Net · \d+ Accounts/ })).toHaveAttribute(
+    'href',
+    '/banks',
+  );
+});
+
 test('Recent transactions says which way each row moved money, a Transfer on both its sides, and View all opens the Transactions', async ({
   page,
 }) => {

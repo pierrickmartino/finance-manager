@@ -33,6 +33,14 @@ _Avoid_: Exchange rate, conversion rate
 The sum, in the Base currency, of every Account's balance on a date, each converted at that date's FX rate, plus every Real Estate's value on that date. A loan's balance counts against it. It moves with FX rates even when no money moves.
 _Avoid_: Wealth, assets, total balance
 
+**Liquid assets**:
+On the Account balances Card, the sum in the Base currency of every shown Account's balance today except a loan's, each converted at today's FX rate. Every kind but loan counts, a 3a or credit card Account included.
+_Avoid_: Cash, available money
+
+**Debt**:
+On the Account balances Card, the sum in the Base currency of every shown loan Account's balance today, each converted at today's FX rate. Liquid assets plus Debt is the Card's Net.
+_Avoid_: Liabilities, loans total
+
 **FX effect**:
 The part of the change in Net worth over a stretch of time that comes from FX rates moving, not from money moving: each non-CHF Account's balance at the start, and each of its amounts in or out since, valued at the FX rate at the stretch's end instead of the rate on its own date; and what each cross-currency Transfer gained or lost against the FX rate on its date. An Account in the Base currency has none of the first. A loan's Balance snapshots, a Real Estate's Valuations and other changes that are not FX never count in it.
 _Avoid_: Forex effect, currency gain, currency loss, exchange effect

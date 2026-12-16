@@ -636,11 +636,12 @@ describe('Critique prompt', () => {
         '- Travel money: CHF 117',
         '- Trip fund: no FX rate today, so left out of the total',
         '',
-        "Total: CHF 2'317",
+        "Liquid assets: CHF 2'317",
+        "Net: CHF 2'317",
       ].join('\n'),
     );
     const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
-    expect(card.strip.total).toBe(231_678);
+    expect(card.net.total).toBe(231_678);
     expect(withoutEurFxRate(text)).not.toMatch(/EUR|USD|123|457|Qwv|FR76|DE89/);
   });
 

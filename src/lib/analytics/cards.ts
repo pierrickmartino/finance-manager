@@ -62,21 +62,21 @@ export interface ProfitPerIntervalCard extends CardBase {
  */
 export interface AccountBalancesCard extends CardBase {
   id: 'account-balances';
-  strip: BankStripMark;
-  /** PROTOTYPE (accounts split, ?variant=): every shown Account with its kind and CHF balance. */
-  prototypeAccounts?: PrototypeAccountRow[];
+  /** Liquid assets (GLOSSARY): every shown Account but the loans, by Bank, its total the subtotal. */
+  liquidAssets: BankStripMark;
+  /** Debt (GLOSSARY): the shown loan Accounts, by Bank, its total the subtotal; no items when none. */
+  debt: BankStripMark;
+  /** Liquid assets plus Debt, the Card's foot. */
+  net: AccountBalancesNet;
 }
 
-/** PROTOTYPE (accounts split): one shown Account as the variants draw it. */
-export interface PrototypeAccountRow {
-  id: string;
-  name: string;
-  kind: string;
-  bankId: string;
-  bankName: string;
-  logoUrl: string | null;
-  /** CHF minor units today; null for want of an FX rate. */
-  chfMinor: number | null;
+/** The Account balances Card's foot: both sides together. */
+export interface AccountBalancesNet {
+  /** CHF minor units; null when no balance could be converted. */
+  total: number | null;
+  href: string;
+  /** The Accounts counted on both sides. */
+  accountCount: number;
 }
 
 /** What the EUR FX rate is quoted in: under its Card's title, in its line's words and its prompt. */

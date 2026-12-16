@@ -1,14 +1,22 @@
 import type { AccountBalancesCard as Card } from '@/lib/analytics/cards';
 import type { CardDeclaration, CardProps } from './card-declaration';
-import { AccountBalancesPrototype } from './account-balances.prototype';
+import { BankStrip, NetRow } from './bank-strip';
 import { CardTile } from './card-tile';
 
-/** Account balances today by Bank: its strip says it all, amounts and total row, no headline. */
+/**
+ * Account balances today by Bank, no headline: the Liquid assets strip and the Debt strip, each
+ * when an Account counts on it and closed by its subtotal, then the Net.
+ */
 export function AccountBalancesCard({ card, className, heading }: CardProps<Card>) {
   return (
     <CardTile id={card.id} card={card} className={className} heading={heading} counted="Account">
-      {/* PROTOTYPE (accounts split): was <BankStrip mark={card.strip} /> */}
-      <AccountBalancesPrototype card={card} />
+      <div className="flex flex-col gap-5">
+        {card.liquidAssets.items.length > 0 && (
+          <BankStrip mark={card.liquidAssets} label="Liquid assets" />
+        )}
+        {card.debt.items.length > 0 && <BankStrip mark={card.debt} label="Debt" />}
+        <NetRow net={card.net} />
+      </div>
     </CardTile>
   );
 }

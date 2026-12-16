@@ -2,13 +2,15 @@
 
 import Link from 'next/link';
 import { Logo } from '@/components/logo';
+import type { AccountBalancesNet } from '@/lib/analytics/cards';
 import type { BankStripItem, BankStripMark } from '@/lib/reporting/bank-strip';
 import { useMoney } from './marks';
 
 /**
- * Analytics' Account balances by Bank (docs/design-system.md, "Bank logo"): every Bank in one
- * stacked bar, then a key of the Banks, largest first (a colour tick matching its segment, its
- * logo, its name, a dot per Account and its balance), and the total row at the foot.
+ * Analytics' Account balances by Bank (docs/design-system.md, "Bank logo"), one strip per side,
+ * Liquid assets then Debt: its label, every Bank in one stacked bar, then a key of the Banks,
+ * largest first (a colour tick matching its segment, its logo, its name, a dot per Account and
+ * its balance), and the side's subtotal at its foot. The Net row closes the Card.
  */
 
 type Money = (minor: number) => string;
@@ -49,10 +51,19 @@ function AccountDots({ count }: { count: number }) {
   );
 }
 
-export function BankStrip({ mark }: { mark: BankStripMark }) {
+const toneOfAmount = (value: number | null): string => ((value ?? 0) < 0 ? 'text-negative' : '');
+
+interface BankStripProps {
+  mark: BankStripMark;
+  /** The side it draws: "Liquid assets" or "Debt". */
+  label: string;
+}
+
+export function BankStrip({ mark, label }: BankStripProps) {
   const money = useMoney();
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2">
+      <p className="text-xs font-semibold tracking-wide text-muted uppercase">{label}</p>
       <div
         aria-hidden
         data-testid="bank-strip-bar"
@@ -66,7 +77,7 @@ export function BankStrip({ mark }: { mark: BankStripMark }) {
           />
         ))}
       </div>
-      <ul className="flex flex-col">
+      <ul aria-label={label} className="flex flex-col">
         {mark.items.map((item, rank) => (
           <li key={item.key}>
             <Link
@@ -86,18 +97,30 @@ export function BankStrip({ mark }: { mark: BankStripMark }) {
           </li>
         ))}
       </ul>
-      <Link
-        href={mark.totalHref}
-        className="flex items-baseline justify-between gap-3 border-t border-rule-strong pt-2 font-semibold hover:underline pointer-coarse:py-3"
-      >
-        <span>
-          Total{' '}
-          <span className="text-xs font-normal text-muted">· {accounts(mark.accountCount)}</span>
-        </span>
-        <span className={`tabular-nums ${(mark.total ?? 0) < 0 ? 'text-negative' : ''}`}>
+      <p className="flex items-baseline justify-between gap-3 border-t border-rule pt-1.5 text-sm font-medium">
+        <span>{label} subtotal</span>
+        <span className={`tabular-nums ${toneOfAmount(mark.total)}`}>
           {amountText(mark.total, money)}
         </span>
-      </Link>
+      </p>
     </div>
+  );
+}
+
+/** The Card's foot: Liquid assets plus Debt, opening the Banks page. */
+export function NetRow({ net }: { net: AccountBalancesNet }) {
+  const money = useMoney();
+  return (
+    <Link
+      href={net.href}
+      className="flex items-baseline justify-between gap-3 border-t border-rule-strong pt-2 font-semibold hover:underline pointer-coarse:py-3"
+    >
+      <span>
+        Net <span className="text-xs font-normal text-muted">· {accounts(net.accountCount)}</span>
+      </span>
+      <span className={`tabular-nums ${toneOfAmount(net.total)}`}>
+        {amountText(net.total, money)}
+      </span>
+    </Link>
   );
 }
