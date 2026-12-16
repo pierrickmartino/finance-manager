@@ -1,6 +1,6 @@
 import { logoUrl } from '@/lib/website';
 import type { AccountBalancesCard } from '@/lib/analytics/cards';
-import { bankStripMark, type RowBank } from '@/lib/reporting/bank-strip';
+import { bankStripMark, type BankStripMark, type RowBank } from '@/lib/reporting/bank-strip';
 import { BANK_BALANCE_LINKS, toChartSource } from '@/lib/reporting/pivot-source';
 import { listAccountBalances, type AccountBalance } from '../accounts/balances';
 import { listBanks, type Bank } from '../banks';
@@ -11,11 +11,13 @@ import type { ReportTable } from '../reporting/engine';
 import { reportQueryInput, type ReportQuery } from '../reporting/query';
 
 /**
- * Analytics' Account balances in CHF, drawn as a strip of Banks: each Bank's
- * Accounts' balances today, converted to the Base currency at today's FX rate (an archived
- * Account only while it still holds money), with the Bank's logo and how many Accounts it
- * holds, each opening its Bank. It doesn't depend on the Period. Its `unconvertedCount` counts
- * Accounts left out of the totals for want of an FX rate.
+ * Analytics' Account balances in CHF, drawn as two strips of Banks, Liquid assets then Debt (the
+ * loan Accounts): each Bank's Accounts' balances today on that side, converted to the Base
+ * currency at today's FX rate (an archived Account only while it still holds money), with the
+ * Bank's logo and how many Accounts it holds there, each opening its Bank. A Bank holding both
+ * stands on both sides. Each strip's total is its subtotal, and the Net adds the two. It doesn't
+ * depend on the Period. Its `unconvertedCount` counts Accounts left out of the totals for want of
+ * an FX rate.
  */
 
 export const ACCOUNT_BALANCES = `Account balances in ${BASE_CURRENCY}`;
@@ -69,6 +71,23 @@ function bankTable(groups: readonly BankGroup[], date: string): ReportTable {
   };
 }
 
+/** Debt (GLOSSARY): a loan Account's balance; every other kind is a Liquid asset. */
+const isDebt = (balance: AccountBalance): boolean => balance.account.kind === 'loan';
+
+/** One side's strip: its Banks, largest first, its total the side's subtotal. */
+function sideStrip(
+  banks: readonly Bank[],
+  balances: readonly AccountBalance[],
+  date: string,
+): BankStripMark {
+  const groups = groupByBank(banks, balances);
+  const rowBanks: RowBank[] = groups.map(({ bank, balances: held }) => ({
+    logoUrl: logoUrl(bank.website),
+    accountCount: held.length,
+  }));
+  return bankStripMark(toChartSource(bankTable(groups, date), BANK_BALANCE_LINKS), rowBanks);
+}
+
 export async function accountBalances(
   ctx: ServiceContext,
   today: string,
@@ -77,17 +96,25 @@ export async function accountBalances(
     listBanks(ctx),
     listAccountBalances(ctx, { date: today }),
   ]);
-  const groups = groupByBank(banks, balances.filter(isShown));
-  const report = bankTable(groups, today);
-  const rowBanks: RowBank[] = groups.map(({ bank, balances: held }) => ({
-    logoUrl: logoUrl(bank.website),
-    accountCount: held.length,
-  }));
+  const shown = balances.filter(isShown);
+  const liquidAssets = sideStrip(
+    banks,
+    shown.filter((balance) => !isDebt(balance)),
+    today,
+  );
+  const debt = sideStrip(banks, shown.filter(isDebt), today);
+  const counted = groupByBank(banks, shown).flatMap((group) => group.balances);
   return {
     id: 'account-balances',
     name: ACCOUNT_BALANCES,
-    isEmpty: report.rows.length === 0,
-    unconvertedCount: report.unconvertedCount,
-    strip: bankStripMark(toChartSource(report, BANK_BALANCE_LINKS), rowBanks),
+    isEmpty: counted.length === 0,
+    unconvertedCount: counted.filter((balance) => balance.chf === null).length,
+    liquidAssets,
+    debt,
+    net: {
+      total: convertedSum(counted),
+      href: liquidAssets.totalHref,
+      accountCount: counted.length,
+    },
   };
 }

@@ -4,7 +4,7 @@ import { MONTHLY, QUARTERLY, YEARLY } from '@test/support/periods';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
 import { archiveAccount, createAccount } from '@/server/services/accounts';
-import { updateBankWebsite } from '@/server/services/banks';
+import { createBank, updateBankWebsite } from '@/server/services/banks';
 
 /** Analytics' Account balances in CHF, a share Card grouped by Bank (spec #170). */
 
@@ -43,7 +43,7 @@ describe('Account balances in CHF', () => {
 
     expect(card.name).toBe('Account balances in CHF');
     expect(card.unconvertedCount).toBe(0);
-    expect(card.strip).toEqual({
+    expect(card.liquidAssets).toEqual({
       type: 'bankStrip',
       items: [
         {
@@ -69,6 +69,8 @@ describe('Account balances in CHF', () => {
       totalHref: '/banks',
       accountCount: 2,
     });
+    expect(card.debt.items).toEqual([]);
+    expect(card.net).toEqual({ total: 118_800, href: '/banks', accountCount: 2 });
   });
 
   it("adds up a Bank's Accounts, counts them, and shows its website's logo", async () => {
@@ -96,7 +98,7 @@ describe('Account balances in CHF', () => {
     const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
 
     // The archived Account holds nothing, so it isn't counted.
-    expect(card.strip).toMatchObject({
+    expect(card.liquidAssets).toMatchObject({
       type: 'bankStrip',
       items: [
         {
@@ -121,7 +123,7 @@ describe('Account balances in CHF', () => {
     const quarter = await loadSection(t.ctx, QUARTERLY, 'accountBalances');
     const month = await loadSection(t.ctx, MONTHLY, 'accountBalances');
 
-    expect(month.strip.items).toHaveLength(2);
+    expect(month.liquidAssets.items).toHaveLength(2);
     expect(quarter).toEqual(month);
     expect(year).toEqual(month);
   });
@@ -137,7 +139,7 @@ describe('Account balances in CHF', () => {
 
     expect(card.unconvertedCount).toBe(1);
     // Every Bank stays listed, the one without a rate as "—", last.
-    expect(card.strip).toMatchObject({
+    expect(card.liquidAssets).toMatchObject({
       type: 'bankStrip',
       total: 5_000,
       items: [
@@ -147,13 +149,54 @@ describe('Account balances in CHF', () => {
     });
   });
 
+  it('splits loan Accounts into Debt, each side with its subtotal, and nets the two', async () => {
+    fixToday('2025-03-20');
+    const ubs = await seedAccount(t.ctx, 'UBS');
+    const mortgage = await createAccount(t.ctx, {
+      bankId: ubs.bankId,
+      name: 'Mortgage',
+      currency: 'CHF',
+      kind: 'loan',
+      openingBalanceMinor: -50_000_00,
+    });
+    const other = await createBank(t.ctx, { name: 'Bank Raiffeisen' });
+    await createAccount(t.ctx, {
+      bankId: other.id,
+      name: 'SARON',
+      currency: 'CHF',
+      kind: 'loan',
+      openingBalanceMinor: -20_000_00,
+    });
+    await seedClassified(t.ctx, ubs, [{ bookingDate: '2025-03-01', amountMinor: 3_000_00 }]);
+
+    const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
+
+    // UBS holds a current Account and a loan: it stands on both sides, each with its own.
+    expect(card.liquidAssets).toMatchObject({
+      items: [{ key: ubs.bankId, value: 3_000_00, share: 1, accountCount: 1 }],
+      total: 3_000_00,
+      accountCount: 1,
+    });
+    expect(card.debt).toMatchObject({
+      items: [
+        { key: mortgage.bankId, value: -50_000_00, share: 50 / 70, accountCount: 1 },
+        { key: other.id, value: -20_000_00, share: 20 / 70, accountCount: 1 },
+      ],
+      total: -70_000_00,
+      accountCount: 2,
+    });
+    expect(card.net).toEqual({ total: -67_000_00, href: '/banks', accountCount: 3 });
+    expect(card.isEmpty).toBe(false);
+  });
+
   it('is empty with no Accounts yet', async () => {
     fixToday('2025-03-20');
 
     const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
 
-    expect(card.strip.items).toEqual([]);
-    expect(card.strip.total).toBeNull();
+    expect(card.liquidAssets.items).toEqual([]);
+    expect(card.debt.items).toEqual([]);
+    expect(card.net.total).toBeNull();
     expect(card.isEmpty).toBe(true);
   });
 });
