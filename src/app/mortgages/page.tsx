@@ -17,6 +17,19 @@ import { listRealEstate, type RealEstateValue } from '@/server/services/real-est
 import { CreateMortgageForm } from './mortgage-forms';
 import { CreateRealEstateForm } from './real-estate/real-estate-forms';
 import { mortgagePath } from './view';
+// PROTOTYPE — throwaway: `?variant=` swaps the page's rendering (see ./_prototype).
+import { PrototypeSwitcher } from '@/components/prototype-switcher';
+import { loadProtoData } from './_prototype/data';
+import { VARIANT_A_NAME, VariantA } from './_prototype/variant-a';
+import { VARIANT_B_NAME, VariantB } from './_prototype/variant-b';
+import { VARIANT_C_NAME, VariantC } from './_prototype/variant-c';
+
+const VARIANTS = [
+  { key: 'current', name: 'Current page' },
+  { key: 'A', name: VARIANT_A_NAME },
+  { key: 'B', name: VARIANT_B_NAME },
+  { key: 'C', name: VARIANT_C_NAME },
+] as const;
 
 export const metadata: Metadata = { title: 'Mortgages · Finance Manager' };
 
@@ -24,8 +37,25 @@ export const metadata: Metadata = { title: 'Mortgages · Finance Manager' };
  * The Real Estate, each with its value today and linking to its page, then the Mortgages, each
  * linking to its Mortgage page; a new one of either is named here.
  */
-export default async function MortgagesPage() {
+export default async function MortgagesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { variant: raw } = await searchParams;
+  const variant = VARIANTS.find((v) => v.key === raw)?.key ?? 'A';
   const ctx = await getServiceContext();
+  if (variant !== 'current') {
+    const data = await loadProtoData(ctx, swissToday(), await getFormatter());
+    return (
+      <>
+        {variant === 'A' && <VariantA data={data} />}
+        {variant === 'B' && <VariantB data={data} />}
+        {variant === 'C' && <VariantC data={data} />}
+        <PrototypeSwitcher variants={VARIANTS} current={variant} />
+      </>
+    );
+  }
   const [realEstate, mortgages, fmt] = await Promise.all([
     listRealEstate(ctx, { date: swissToday() }),
     listMortgages(ctx),
@@ -68,6 +98,7 @@ export default async function MortgagesPage() {
         </h2>
         <CreateMortgageForm realEstate={realEstate} />
       </section>
+      <PrototypeSwitcher variants={VARIANTS} current={variant} />
     </section>
   );
 }
