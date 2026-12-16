@@ -1,15 +1,22 @@
 import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
 import { Menu } from '@/components/menu';
-import { INPUT_CLASS } from '@/components/named-list';
 import {
   BADGE_CLASS,
   CARD_CLASS,
-  DANGER_BUTTON_CLASS,
   GHOST_BUTTON_CLASS,
   GROUP_LABEL_CLASS,
   SECTION_TITLE_CLASS,
 } from '@/components/surface';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import type { Formatter } from '@/lib/format';
 import { transactionCountLabel } from '@/lib/text';
 import type { Tag, TagActivity } from '@/server/services/tags';
@@ -143,17 +150,18 @@ function TagMenu({ tag, tags }: { tag: Tag; tags: Tag[] }) {
   return (
     <Menu trigger="Edit Tag" triggerClassName={GHOST_BUTTON_CLASS}>
       <ActionForm action={renameTagAction.bind(null, id)} label={`Rename ${name}`}>
-        <input
+        <Input
           name="name"
           aria-label={`Name of ${name}`}
           defaultValue={name}
           required
           maxLength={100}
-          className={`${INPUT_CLASS} min-w-0 flex-1`}
+          autoComplete="off"
+          className="min-w-0 flex-1"
         />
-        <button type="submit" className={GHOST_BUTTON_CLASS}>
+        <Button type="submit" variant="ghost">
           Rename
-        </button>
+        </Button>
       </ActionForm>
       {others.length > 0 && (
         <ActionForm
@@ -161,22 +169,21 @@ function TagMenu({ tag, tags }: { tag: Tag; tags: Tag[] }) {
           label={`Merge ${name}`}
           confirmMessage={`Give every Transaction of "${name}" the chosen Tag instead, and delete "${name}"?`}
         >
-          <select
-            name="targetId"
-            aria-label={`Merge ${name} into`}
-            required
-            className={`${INPUT_CLASS} min-w-0 flex-1`}
-          >
-            <option value="">Merge into…</option>
-            {others.map((other) => (
-              <option key={other.id} value={other.id}>
-                {other.name}
-              </option>
-            ))}
-          </select>
-          <button type="submit" className={GHOST_BUTTON_CLASS}>
+          <Select name="targetId" required>
+            <SelectTrigger aria-label={`Merge ${name} into`} className="min-w-0 flex-1">
+              <SelectValue placeholder="Merge into…" />
+            </SelectTrigger>
+            <SelectContent>
+              {others.map((other) => (
+                <SelectItem key={other.id} value={other.id}>
+                  {other.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button type="submit" variant="ghost">
             Merge
-          </button>
+          </Button>
         </ActionForm>
       )}
       <div className="border-t border-rule pt-3">
@@ -189,9 +196,9 @@ function TagMenu({ tag, tags }: { tag: Tag; tags: Tag[] }) {
               : `Delete "${name}"? It is removed from ${transactionCountLabel(transactionCount)}.`
           }
         >
-          <button type="submit" className={DANGER_BUTTON_CLASS}>
+          <Button type="submit" variant="destructive">
             Delete Tag
-          </button>
+          </Button>
         </ActionForm>
       </div>
     </Menu>
