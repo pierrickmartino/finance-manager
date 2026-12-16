@@ -1,15 +1,7 @@
 import Link from 'next/link';
-import { ActionForm } from '@/components/action-form';
-import { Menu } from '@/components/menu';
 import { INPUT_CLASS } from '@/components/named-list';
-import {
-  CARD_CLASS,
-  GHOST_BUTTON_CLASS,
-  LIST_ITEM_CLASS,
-  PRIMARY_BUTTON_CLASS,
-} from '@/components/surface';
+import { CARD_CLASS, GHOST_BUTTON_CLASS, LIST_ITEM_CLASS } from '@/components/surface';
 import type { Tag } from '@/server/services/tags';
-import { createTagAction } from './actions';
 import { tagHref } from './view';
 
 interface TagListProps {
@@ -19,7 +11,7 @@ interface TagListProps {
   query: string;
 }
 
-/** The master list: a filter, the Tags A-Z with their Transaction counts, and adding one. */
+/** The master list: a filter and the Tags A-Z with their Transaction counts. */
 export function TagList({ tags, selectedId, query }: TagListProps) {
   return (
     <nav aria-label="Tags" className={`${CARD_CLASS} flex flex-col gap-3 p-3`}>
@@ -56,20 +48,6 @@ export function TagList({ tags, selectedId, query }: TagListProps) {
           </li>
         )}
       </ul>
-
-      <div className="border-t border-rule pt-3">
-        <Menu trigger="+ New Tag" triggerClassName={`${GHOST_BUTTON_CLASS} inline-block`}>
-          <ActionForm action={createTagAction} label="New Tag" className="flex flex-col gap-2">
-            <label className="flex flex-col gap-1 text-sm font-medium">
-              Tag name
-              <input name="name" required maxLength={100} className={INPUT_CLASS} />
-            </label>
-            <button type="submit" className={PRIMARY_BUTTON_CLASS}>
-              Add Tag
-            </button>
-          </ActionForm>
-        </Menu>
-      </div>
     </nav>
   );
 }

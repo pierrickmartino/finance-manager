@@ -3,10 +3,14 @@ import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { getTagActivity, listTags } from '@/server/services/tags';
 import { listTransactions } from '@/server/services/transactions';
+import { CreateTagForm } from './create-tag-form';
 import { TagDetail } from './tag-detail';
 import { TagList } from './tag-list';
 import { filterTags, selectTag } from './view';
+import { AddButton } from '@/components/add-button';
+import { AddDrawer } from '@/components/add-drawer';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
+import { TitleRow } from '@/components/title-row';
 
 export const metadata: Metadata = { title: 'Tags · Finance Manager' };
 
@@ -20,7 +24,8 @@ interface TagsPageProps {
 /**
  * The managed list of Tags (spec 58-59), as master / detail: the Tags A-Z on the left
  * (filtered by `?q=`), the selected one (`?tag=`, else the first shown) on the right with what
- * its Transactions add up to and the latest of them.
+ * its Transactions add up to and the latest of them. A Tag is added from the Add button, in the
+ * Add drawer (`?add=tag`, ADR-0046), or typed on a Transaction.
  */
 export default async function TagsPage({ searchParams }: TagsPageProps) {
   const ctx = await getServiceContext();
@@ -42,7 +47,9 @@ export default async function TagsPage({ searchParams }: TagsPageProps) {
   return (
     <section className="flex flex-col gap-6">
       <header>
-        <h1 className={PAGE_TITLE_CLASS}>Tags</h1>
+        <TitleRow aside={<AddButton choices={[{ kind: 'tag', item: 'Tag' }]} />}>
+          <h1 className={PAGE_TITLE_CLASS}>Tags</h1>
+        </TitleRow>
         <p className="text-sm text-muted">
           {tags.length} Tag{tags.length === 1 ? '' : 's'}
         </p>
@@ -60,11 +67,18 @@ export default async function TagsPage({ searchParams }: TagsPageProps) {
         ) : (
           <p className="text-sm text-muted">
             {tags.length === 0
-              ? 'No Tags yet. Add one here, or type a new one on a Transaction.'
+              ? 'No Tags yet. Add one, or type a new one on a Transaction.'
               : 'Pick a Tag.'}
           </p>
         )}
       </div>
+      <AddDrawer
+        kind="tag"
+        title="Add Tag"
+        description="A free label cutting across Categories, such as “Vacation 2024”. A Transaction can carry several."
+      >
+        <CreateTagForm />
+      </AddDrawer>
     </section>
   );
 }
