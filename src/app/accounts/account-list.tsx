@@ -64,7 +64,7 @@ export function AccountList({ balances, realEstate, ...context }: AccountListPro
   return (
     <AccountListNav className={`${CARD_CLASS} flex min-w-0 flex-col p-2`}>
       <BankGroups rows={shown} list={list} />
-      <RealEstateLines realEstate={realEstate} fmt={context.fmt} />
+      <RealEstateLines realEstate={realEstate} date={context.date} fmt={context.fmt} />
       {folded.length > 0 && (
         <details
           open={folded.some((row) => row.account.id === context.selected)}

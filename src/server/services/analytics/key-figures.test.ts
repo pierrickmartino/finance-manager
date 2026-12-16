@@ -229,6 +229,16 @@ describe('Key figures', () => {
     ]);
   });
 
+  it('with Real Estate but no Account, shows Net worth as the Real Estate value', async () => {
+    fixToday('2025-05-20');
+    const house = await createRealEstate(t.ctx, { name: 'House' });
+    await recordValuation(t.ctx, house.id, { date: '2025-03-01', amountMinor: 600_000 });
+
+    const [netWorth] = await figuresOf(MONTHLY);
+
+    expect([netWorth.value, netWorth.isEmpty]).toEqual([600_000, false]);
+  });
+
   it('flags an unconverted Transaction on Net cash flow, and an unconverted Account on Net worth', async () => {
     fixToday('2025-05-20');
     const { salary, groceries } = await categories();

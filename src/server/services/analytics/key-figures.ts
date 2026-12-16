@@ -106,7 +106,8 @@ export async function keyFigures(
         label: 'Net worth',
         caption: 'Today',
         value: netWorthValue,
-        isEmpty: balances.isEmpty,
+        // Real Estate counts in Net worth even with no Account (ADR-0045).
+        isEmpty: balances.isEmpty && trend.rows.length === 0,
         href: accountsHref({ date: today }),
         unconverted: { count: balances.unconvertedCount, counted: 'Account' },
         change: netWorthChange(comparison, trend, netWorthValue),

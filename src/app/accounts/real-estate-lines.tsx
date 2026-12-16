@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { BADGE_CLASS, GROUP_LABEL_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { wholeChf } from '@/lib/real-estate/format';
-import { realEstatePath } from '@/lib/real-estate/links';
+import { realEstateHref } from '@/lib/real-estate/links';
 import type { RealEstateValue } from '@/server/services/real-estate';
 import { rowClass, totalChfMinor } from './view';
 
@@ -11,14 +11,17 @@ const HEADING_ID = 'accounts-real-estate';
 /**
  * Each Real Estate under the Accounts, as Net worth counts it (ADR-0045): its name, a sold one
  * marked and muted, and its value on the page's date in whole CHF, each linking to its Real
- * Estate page.
+ * Estate page on that date.
  * The heading carries their CHF total, as a Bank's does. Nothing when there is none.
  */
 export function RealEstateLines({
   realEstate,
+  date,
   fmt,
 }: {
   realEstate: readonly RealEstateValue[];
+  /** The requested `?date=`, kept by each link so the Real Estate page reads the same day. */
+  date: string;
   fmt: Formatter;
 }) {
   if (realEstate.length === 0) return null;
@@ -38,7 +41,10 @@ export function RealEstateLines({
       <ul className="flex flex-col">
         {realEstate.map((item) => (
           <li key={item.id}>
-            <Link href={realEstatePath(item.id)} className={`flex ${rowClass(false, item.isSold)}`}>
+            <Link
+              href={realEstateHref(item.id, date)}
+              className={`flex ${rowClass(false, item.isSold)}`}
+            >
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="truncate" title={item.name}>
                   {item.name}

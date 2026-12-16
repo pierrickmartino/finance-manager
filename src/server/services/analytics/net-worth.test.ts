@@ -261,6 +261,16 @@ describe('Net worth trend valuation (ADR-0014)', () => {
     ]);
   });
 
+  it('counts Real Estate even before any Account exists', async () => {
+    fixToday('2025-03-31');
+    const house = await createRealEstate(t.ctx, { name: 'House' });
+    await recordValuation(t.ctx, house.id, { date: '2025-02-01', amountMinor: 600_000 });
+
+    const trend = await trendFrom('2025-01-01');
+
+    expect(monthEnds(trend)).toEqual([0, 600_000, 600_000]);
+  });
+
   it("counts a credit card's negative balance against Net worth, as a loan's", async () => {
     fixToday('2025-02-28');
     const bank = await createBank(t.ctx, { name: 'Viseca' });

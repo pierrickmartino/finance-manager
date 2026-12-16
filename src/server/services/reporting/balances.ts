@@ -3,7 +3,7 @@ import { nativeBalancesAt, type AccountBalance, type DatedAccount } from '../acc
 import type { ServiceContext } from '../context';
 import { loadRateTable } from '../fx';
 import { swissToday } from '../fx/dates';
-import { realEstateTotalsOn } from '../real-estate';
+import { listRealEstate, realEstateTotalsOn } from '../real-estate';
 import type { ReportTable } from './engine';
 import type { ReportHeader } from './headers';
 import { periodSpan } from './periods';
@@ -90,17 +90,21 @@ export async function runNetWorthPoints(
 ): Promise<ReportTable> {
   const first = points[0]?.date ?? swissToday();
   const last = points.at(-1)?.date ?? first;
-  const accounts = await listAccounts(ctx);
-  const shown = accounts.length === 0 ? [] : points;
+  const [accounts, realEstate] = await Promise.all([
+    listAccounts(ctx),
+    listRealEstate(ctx, { date: last }),
+  ]);
+  // Nothing to count until an Account or a Real Estate exists (ADR-0045).
+  const shown = accounts.length === 0 && realEstate.length === 0 ? [] : points;
   const dates = shown.map((point) => point.date);
-  const [valued, realEstate] = await Promise.all([
+  const [valued, realEstateTotals] = await Promise.all([
     valueBalances(ctx, accounts, dates),
     realEstateTotalsOn(ctx.db, dates),
   ]);
   const totals = dates.map((date, index) =>
     valued
       .filter((balance) => balance.date === date)
-      .reduce((sum, balance) => sum + (balance.chfMinor ?? 0), realEstate[index]!),
+      .reduce((sum, balance) => sum + (balance.chfMinor ?? 0), realEstateTotals[index]!),
   );
   const unconverted = valued.filter((balance) => balance.chfMinor === null);
   return {
