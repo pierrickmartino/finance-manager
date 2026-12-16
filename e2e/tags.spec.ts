@@ -150,7 +150,11 @@ test('manages Tags as master / detail, with each Tag’s totals and latest Trans
   await page.goto('/tags?q=' + suffix);
   await list.getByRole('link', { name: new RegExp(telecom) }).click();
   await telecomPane.getByText('Edit Tag', { exact: true }).click();
-  await telecomPane.getByLabel(`Merge ${telecom} into`).selectOption({ label: work });
+  await telecomPane.getByRole('combobox', { name: `Merge ${telecom} into` }).click();
+  await page.getByRole('option', { name: work }).click();
+  await expect(telecomPane.getByRole('combobox', { name: `Merge ${telecom} into` })).toHaveText(
+    work,
+  );
   await telecomPane.getByRole('button', { name: 'Merge' }).click();
   const workPane = page.getByRole('region', { name: `Tag ${work}` });
   await expect(workPane.getByRole('link', { name: '1 Transaction' })).toBeVisible();
