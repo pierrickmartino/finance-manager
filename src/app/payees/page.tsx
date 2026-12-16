@@ -12,7 +12,11 @@ import { PayeesPeriodControl } from './payees-period-control';
 import { payeesHref, payeesLocationOf } from './location';
 import { orderBySpend } from './sort';
 import { filterPayees, selectPayee } from './view';
+import { CreatePayeeForm } from './create-payee-form';
+import { AddButton } from '@/components/add-button';
+import { AddDrawer } from '@/components/add-drawer';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
+import { TitleRow } from '@/components/title-row';
 
 export const metadata: Metadata = { title: 'Payees · Finance Manager' };
 
@@ -27,7 +31,8 @@ interface PayeesPageProps {
  * The managed list of Payees (spec 45-47), as master / detail, read over the page's own Period
  * (`?period=`, Last 12 months by default): the Payees on the left, A-Z or by largest spend in the
  * Period (`?sort=spend`) and filtered by `?q=`, each with its Payee total; the selected one
- * (`?payee=`, else the first shown) and its latest Transactions on the right.
+ * (`?payee=`, else the first shown) and its latest Transactions on the right. A Payee is added
+ * from the Add button, in the Add drawer (`?add=payee`, ADR-0046).
  */
 export default async function PayeesPage({ searchParams }: PayeesPageProps) {
   const ctx = await getServiceContext();
@@ -51,16 +56,18 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
   return (
     <PeriodPendingProvider>
       <section className="flex flex-col gap-6">
-        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <div>
+        <header className="flex flex-col gap-2">
+          <TitleRow aside={<AddButton choices={[{ kind: 'payee', item: 'Payee' }]} />}>
             <h1 className={PAGE_TITLE_CLASS}>Payees</h1>
+          </TitleRow>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <p className="text-sm text-muted">
               {payees.length} Payee{payees.length === 1 ? '' : 's'} · {total} Transaction
               {total === 1 ? '' : 's'}
             </p>
+            {/* Keyed by location, so More shows the Period read once a pick arrives. */}
+            <PayeesPeriodControl key={payeesHref(location)} location={location} today={today} />
           </div>
-          {/* Keyed by location, so More shows the Period read once a pick arrives. */}
-          <PayeesPeriodControl key={payeesHref(location)} location={location} today={today} />
         </header>
         <PeriodPendingRegion className="grid items-start gap-6 md:grid-cols-[18rem_1fr] lg:grid-cols-[20rem_1fr]">
           <PayeeList payees={visible} totals={totals} location={location} fmt={fmt} />
@@ -80,11 +87,18 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
           ) : (
             <p className="text-sm text-muted">
               {payees.length === 0
-                ? 'No Payees yet. Add one here, or type a new one on a Transaction.'
+                ? 'No Payees yet. Add one, or type a new one on a Transaction.'
                 : 'Pick a Payee.'}
             </p>
           )}
         </PeriodPendingRegion>
+        <AddDrawer
+          kind="payee"
+          title="Add Payee"
+          description="Who a Transaction was paid to or received from. Add its website from its detail once it exists."
+        >
+          <CreatePayeeForm />
+        </AddDrawer>
       </section>
     </PeriodPendingProvider>
   );

@@ -29,6 +29,7 @@ const PATHS = {
   chevronUp: 'M6 15l6-6 6 6',
   check: 'M5 12l5 5 9-10',
   plus: 'M12 5v14M5 12h14',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4.5-4.5',
 } as const;
 
 export type IconName = keyof typeof PATHS;

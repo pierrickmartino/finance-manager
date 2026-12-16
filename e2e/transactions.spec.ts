@@ -14,7 +14,7 @@ import {
 } from './support/transactions';
 import { viewTransitionMotionDuring } from './support/view-transitions';
 import { openAccountManage, openNewAccountForm } from './support/accounts';
-import { addExpenseCategory } from './support/categories';
+import { addCategory, addExpenseCategory } from './support/categories';
 
 test('searches imported Transactions and opens one with its bank fields and History', async ({
   page,
@@ -475,9 +475,12 @@ test('suggests a Payee, picks a Category by searching, and saves and goes to the
   page,
 }) => {
   const suffix = Date.now();
+  const groupName = `Group ${suffix}`;
   const categoryName = `Keyed ${suffix}`;
+  const otherName = `Keyed too ${suffix}`;
   await page.goto('/categories');
-  await addExpenseCategory(page, `Group ${suffix}`, categoryName);
+  await addExpenseCategory(page, groupName, categoryName);
+  await addCategory(page, groupName, otherName);
   const accountName = await importUbsAccount(page, 'Suggest');
   const rows = await listAccount(page, accountName);
   const drawer = await openTransaction(page, rows.first());
@@ -487,13 +490,51 @@ test('suggests a Payee, picks a Category by searching, and saves and goes to the
   await form.getByRole('button', { name: /^Use / }).click();
   await expect(form.getByLabel('Payee', { exact: true })).not.toHaveValue('');
 
-  // The Category field searches, as the dock's picker does; Escape closes only the picker
-  await form.getByLabel(/^Category/).click();
+  // The Category field is a combobox: its list is grouped by Category group, Unclassified first
+  const field = form.getByLabel(/^Category/);
+  await expect(field).toHaveRole('combobox');
+  await field.click();
   const picker = form.getByRole('dialog', { name: 'Choose a Category' });
-  await picker.getByRole('textbox').fill(categoryName.slice(0, 5));
+  const search = picker.getByRole('combobox', { name: 'Find a Category' });
+  await expect(search).toBeFocused();
+  const list = picker.getByRole('listbox');
+  await expect(list.getByRole('option').first()).toHaveText('Unclassified');
+  await expect(list.getByRole('group', { name: groupName }).getByRole('option')).toHaveText([
+    categoryName,
+    otherName,
+  ]);
+
+  // Typing narrows the list as it goes; Escape closes only the picker, back on the field
+  await search.fill(`too ${suffix}`);
+  await expect(list.getByRole('option')).toHaveText([otherName]);
+  await search.fill(String(suffix));
+  await expect(list.getByRole('option')).toHaveText([categoryName, otherName]);
   await page.keyboard.press('Escape');
   await expect(picker).toBeHidden();
   await expect(drawer).toBeVisible();
+  await expect(field).toBeFocused();
+
+  // The arrow keys walk the matches and Enter takes the one reached
+  await page.keyboard.press('Enter');
+  await search.fill(String(suffix));
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(picker).toBeHidden();
+  await expect(field).toHaveText(otherName);
+  await expect(field).toBeFocused();
+
+  // Enter alone takes the first match; Unclassified clears the field
+  await field.click();
+  await search.fill(String(suffix));
+  await page.keyboard.press('Enter');
+  await expect(field).toHaveText(categoryName);
+  await field.click();
+  await list.getByRole('option', { name: 'Unclassified' }).click();
+  await expect(field).toHaveText('Unclassified');
+  await field.click();
+  await search.fill('no such Category');
+  await expect(picker.getByText('No Category matches.')).toBeVisible();
+  await page.keyboard.press('Escape');
   await chooseCategory(form, categoryName);
 
   // Save and next saves, then opens the next Transaction of the list
