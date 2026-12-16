@@ -10,6 +10,7 @@ import {
   mergePayees,
   renamePayee,
   updatePayeeWebsite,
+  type Payee,
 } from '@/server/services/payees';
 import { payeesHrefAfterForm } from './form-location';
 
@@ -23,16 +24,12 @@ async function run<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
   return result;
 }
 
-/** Creates a Payee and opens it, keeping the list's filter and order. */
+/** Creates a Payee; the Add drawer then opens it, keeping the list's filter and order. */
 export async function createPayeeAction(
-  _previous: ActionResult<unknown> | null,
+  _previous: ActionResult<Payee> | null,
   formData: FormData,
-): Promise<ActionResult<unknown>> {
-  const result = await run(async () =>
-    createPayee(await getServiceContext(), formText(formData, 'name')),
-  );
-  if (!result.ok) return result;
-  redirect(payeesHrefAfterForm(formData, result.data.id));
+): Promise<ActionResult<Payee>> {
+  return run(async () => createPayee(await getServiceContext(), formText(formData, 'name')));
 }
 
 export async function renamePayeeAction(
