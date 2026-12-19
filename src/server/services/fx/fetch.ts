@@ -4,7 +4,13 @@ import type { Queryable } from '@/server/db/client';
 import { withTransaction } from '@/server/db/transaction';
 import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
-import { BASE_CURRENCY, ECB_QUOTE_CURRENCY, ECB_SOURCE_NAME, isoDate } from './constants';
+import {
+  BASE_CURRENCY,
+  ECB_QUOTE_CURRENCY,
+  ECB_SOURCE_NAME,
+  isoDate,
+  PEGGED_CURRENCIES,
+} from './constants';
 import { addDays, swissToday } from './dates';
 import type { EcbRateSource, ReferenceRateDay } from './source';
 
@@ -25,13 +31,44 @@ export interface FetchResult {
   updated: number;
 }
 
-/** Currencies to ask the ECB for: CHF, plus every Account Currency other than CHF and EUR. */
-async function wantedCurrencies(db: Queryable): Promise<string[]> {
+/** Every Account Currency other than CHF and EUR: the ones whose rates must be stored. */
+async function accountCurrencies(db: Queryable): Promise<string[]> {
   const result = await db.query<{ currency: string }>(
     `SELECT DISTINCT currency FROM account WHERE currency NOT IN ($1, $2) ORDER BY currency`,
     [BASE_CURRENCY, ECB_QUOTE_CURRENCY],
   );
-  return [BASE_CURRENCY, ...result.rows.map((row) => row.currency)];
+  return result.rows.map((row) => row.currency);
+}
+
+/**
+ * Currencies to ask the ECB for: CHF, plus every Account Currency, a pegged one replaced by the
+ * Currency it is pegged to (the ECB does not quote it, and an unknown code fails the request).
+ */
+function ecbCurrencies(currencies: string[]): string[] {
+  const quoted = currencies.map((currency) => PEGGED_CURRENCIES[currency]?.anchor ?? currency);
+  return [...new Set([BASE_CURRENCY, ...quoted])];
+}
+
+/** The pegged Currencies among these, each with its anchor's units per EUR on the day. */
+function peggedQuotes(currencies: string[], perEur: Record<string, string>): [string, string][] {
+  return currencies.flatMap((currency): [string, string][] => {
+    const peg = PEGGED_CURRENCIES[currency];
+    const anchorUnits = peg && perEur[peg.anchor];
+    return peg && anchorUnits
+      ? [[currency, multiplyDecimals(anchorUnits, peg.unitsPerAnchor)]]
+      : [];
+  });
+}
+
+/** The exact product of two decimal texts ("1.1" × "3.6725" → "4.03975"). */
+function multiplyDecimals(a: string, b: string): string {
+  const [aWhole, aFraction = ''] = a.split('.');
+  const [bWhole, bFraction = ''] = b.split('.');
+  const digits = aFraction.length + bFraction.length;
+  const product = (BigInt(aWhole + aFraction) * BigInt(bWhole + bFraction))
+    .toString()
+    .padStart(digits + 1, '0');
+  return digits === 0 ? product : `${product.slice(0, -digits)}.${product.slice(-digits)}`;
 }
 
 const positiveDecimal = /^\d+(\.\d+)?$/;
@@ -58,8 +95,14 @@ interface RateRows {
 /**
  * Turns ECB days into rows of (date, Currency, CHF per EUR, units of the Currency per EUR).
  * Days outside the range or without a CHF rate are skipped: nothing can be derived from them.
+ * Each of the `pegged` Currencies gets a row from its anchor's quote that day, when there is one.
  */
-function toRateRows(days: ReferenceRateDay[], from: string, to: string): RateRows {
+function toRateRows(
+  days: ReferenceRateDay[],
+  from: string,
+  to: string,
+  pegged: string[],
+): RateRows {
   const parsed = referenceRateDays.safeParse(days);
   if (!parsed.success) {
     throw new Error(`Malformed ECB rates: ${z.prettifyError(parsed.error)}`);
@@ -75,8 +118,12 @@ function toRateRows(days: ReferenceRateDay[], from: string, to: string): RateRow
     const quotes: [string, string][] = [
       [ECB_QUOTE_CURRENCY, '1'],
       ...Object.entries(perEur).filter(
-        ([currency]) => currency !== BASE_CURRENCY && currency !== ECB_QUOTE_CURRENCY,
+        ([currency]) =>
+          currency !== BASE_CURRENCY &&
+          currency !== ECB_QUOTE_CURRENCY &&
+          !PEGGED_CURRENCIES[currency],
       ),
+      ...peggedQuotes(pegged, perEur),
     ];
     for (const [currency, units] of quotes) {
       rows.dates.push(date);
@@ -135,10 +182,10 @@ async function fetchRange(
   from: string,
   to: string,
 ): Promise<FetchResult> {
-  const currencies = await wantedCurrencies(ctx.db);
+  const stored = await accountCurrencies(ctx.db);
   try {
-    const days = await source.fetchReferenceRates({ currencies, from, to });
-    const rows = toRateRows(days, from, to);
+    const days = await source.fetchReferenceRates({ currencies: ecbCurrencies(stored), from, to });
+    const rows = toRateRows(days, from, to, stored);
     return await withTransaction(ctx.db, async (tx) => {
       const counts = await storeRates(tx, rows);
       await recordAttempt(tx, null);
@@ -175,9 +222,7 @@ export async function backfillRates(
  * Currencies in use, or 2021-01-01 when one of them has none yet (a new Account's Currency).
  */
 async function dailyFetchStart(db: Queryable): Promise<string> {
-  const stored = (await wantedCurrencies(db)).map((currency) =>
-    currency === BASE_CURRENCY ? ECB_QUOTE_CURRENCY : currency,
-  );
+  const stored = [ECB_QUOTE_CURRENCY, ...(await accountCurrencies(db))];
   const result = await db.query<{ currency: string; latest: string }>(
     `SELECT currency, max(date) AS latest FROM fx_rate
      WHERE currency = ANY($1::text[]) GROUP BY currency`,

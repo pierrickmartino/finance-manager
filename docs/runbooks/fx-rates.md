@@ -6,6 +6,7 @@ How ECB reference rates get into the app, how the daily fetch is scheduled on Ra
 
 - Rates come from the ECB Data Portal API (`https://data-api.ecb.europa.eu/service/data/EXR/D.CHF.EUR.SP00.A`, CSV), which publishes euro reference rates on TARGET business days at around 16:00 CET. Nothing is published on weekends and ECB holidays, so a lookup on those days uses the most recent earlier rate.
 - `fx_rate(date, currency, rate_to_chf)` holds CHF per unit of each Currency. EUR is the ECB's CHF-per-EUR rate. Any other Account Currency (USD, GBP and so on) is derived from its EUR quote and rounded to 10 decimals. CHF is never stored: its rate is always 1.
+- A Currency the ECB doesn't quote but that is pegged to one it does (`PEGGED_CURRENCIES` in `src/server/services/fx/constants.ts`) is never requested from the ECB. Its anchor is requested in its place. AED, for example, is stored from the day's USD quote times 3.6725 AED per USD. If the peg ever changes, update the constant and run `pnpm fx:backfill` from the day it changed.
 - Amounts are never stored in CHF (ADR-0002). Pages and reports convert when they read, rounding half away from zero to the cent.
 - FX fetches don't write History (spec story 117). The last fetch is recorded in `fx_fetch_status` and shown on the Accounts page.
 
