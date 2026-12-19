@@ -27,10 +27,8 @@ import type { Account } from '@/server/services/accounts';
 import type { Bank } from '@/server/services/banks';
 import { usePendingGo } from './accounts-pending';
 import { createAccountAction } from './actions';
+import { currencyChoices } from './currencies';
 import { accountFormErrors, missingFieldErrors, withoutField } from './form-errors';
-
-/** The Currencies the app has FX rates for (the ECB's EUR rate): CHF and EUR. */
-const OFFERED_CURRENCIES = [BASE_CURRENCY, 'EUR'];
 
 const KIND_OPTIONS = ACCOUNT_KINDS.map((kind) => ({
   value: kind,
@@ -131,7 +129,7 @@ interface AccountFieldsProps {
  */
 function AccountFields({ banks, errors, account, defaultKind }: AccountFieldsProps) {
   const fmt = useFormatter();
-  const currencies = [...new Set([...OFFERED_CURRENCIES, account?.currency ?? BASE_CURRENCY])];
+  const currencies = currencyChoices(account?.currency);
   // A new Account asks for its Bank, unless there is only one to choose from.
   const asksForBank = !account && banks.length > 1;
 

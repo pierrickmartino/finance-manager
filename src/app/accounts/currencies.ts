@@ -1,0 +1,12 @@
+import { BASE_CURRENCY } from '@/server/services/fx/constants';
+
+/** The Currencies a new Account can be opened in: the Base currency first, then EUR and GBP. */
+const OFFERED_CURRENCIES: readonly string[] = [BASE_CURRENCY, 'EUR', 'GBP'];
+
+/**
+ * The Currencies the Account form offers: the offered ones, plus an existing Account's own
+ * Currency when it is not among them, so editing never changes it unasked.
+ */
+export function currencyChoices(current?: string): string[] {
+  return [...new Set([...OFFERED_CURRENCIES, current ?? BASE_CURRENCY])];
+}
