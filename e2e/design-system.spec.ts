@@ -580,6 +580,40 @@ test('the Category field and its list are drawn in the tokens only', async ({ pa
   }
 });
 
+test('a choice field, the filters and the Classification are drawn in the tokens only', async ({
+  page,
+}) => {
+  const accountId = await seedTransactions();
+  await page.goto(`/transactions?accountId=${accountId}`);
+  const search = await openMoreFilters(page);
+  await search.getByLabel('Account', { exact: true }).click();
+  const list = page.getByRole('listbox');
+  await expect(list.getByRole('option').first()).toBeVisible();
+  // A highlighted option, so its fill is checked too.
+  await page.keyboard.press('ArrowDown');
+  await settle(page);
+  const panel = await fillOf(list, { isOwn: true });
+  expect(panel.hasShadow, 'the list floats').toBe(true);
+  // While the list is open the rest of the page is hidden from assistive technology: check it,
+  // then the filters once it closes.
+  for (const target of [list, search]) {
+    const { used, offToken } = await coloursOffToken(page, target);
+    expect(used).toBeGreaterThan(1);
+    expect(offToken).toEqual([]);
+    if (target === list) await page.keyboard.press('Escape');
+  }
+
+  await page.goto(`/transactions?accountId=${accountId}`);
+  const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');
+  await rows.first().getByRole('link').first().click();
+  const form = page.locator('dialog[open]').getByRole('form', { name: 'Classification' });
+  await expect(form.getByLabel('Notes')).toBeVisible();
+  await settle(page);
+  const { used, offToken } = await coloursOffToken(page, form);
+  expect(used).toBeGreaterThan(5);
+  expect(offToken).toEqual([]);
+});
+
 test('the Add drawer rises with the navigation motion, and under reduced motion is simply there', async ({
   page,
 }) => {
