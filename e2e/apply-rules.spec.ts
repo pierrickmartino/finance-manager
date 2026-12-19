@@ -70,6 +70,10 @@ test('creates a Rule from an Unclassified Transaction and applies it to existing
   await expect(preview.getByRole('status')).toHaveText('Applied to 2 Transactions.');
   await expect(preview).toContainText(/Nothing to change/);
 
+  // Back leaves the preview for the page the Rule was created from, not for the spent drawer
+  await page.goBack();
+  await expect(page).toHaveURL(/\/unclassified\?group=/);
+
   // The group is gone from Unclassified
   for (const suffix of ['0612', '0613']) {
     await page.goto(`/unclassified?group=${encodeURIComponent(`${groupKey} ${suffix}`)}`);

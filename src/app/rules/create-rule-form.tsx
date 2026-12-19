@@ -34,7 +34,8 @@ export function CreateRuleForm({ initial, options, isFromTransaction }: CreateRu
       const result = await createRuleAction(previous, formData);
       if (!result.ok) return result;
       if (isFromTransaction) {
-        router.push(`/rules/apply?ruleId=${encodeURIComponent(result.data.id)}`);
+        // In the drawer's place: Back then leaves the preview for the Transaction, not the drawer.
+        router.replace(`/rules/apply?ruleId=${encodeURIComponent(result.data.id)}`);
       } else {
         finish({ announce: `Rule ${result.data.name} added.`, params: { rule: result.data.id } });
       }
