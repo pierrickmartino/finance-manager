@@ -5,6 +5,7 @@ import {
   mortgagePeriodHref,
   mortgagePeriodOf,
   timeLeftLabel,
+  trancheAddedMessage,
 } from './view';
 
 describe('timeLeftLabel', () => {
@@ -94,5 +95,16 @@ describe("a Pledged 3a's Indirect amortisation Drill-down link", () => {
       period: 'rolling-12-months',
       figure: 'indirectAmortisation',
     });
+  });
+});
+
+describe('trancheAddedMessage', () => {
+  it('names the Tranche after its loan Account', () => {
+    expect(trancheAddedMessage('UBS fixed 2034')).toBe('Tranche UBS fixed 2034 added.');
+  });
+
+  it('says a Tranche was added when its Account is not known', () => {
+    expect(trancheAddedMessage(undefined)).toBe('Tranche added.');
+    expect(trancheAddedMessage('  ')).toBe('Tranche added.');
   });
 });

@@ -1,11 +1,9 @@
 'use client';
 
-import { useActionState } from 'react';
 import { ActionForm } from '@/components/action-form';
-import { AddDrawerForm, useAddDrawer } from '@/components/add-drawer';
+import { AddDrawerForm, useCreateAction } from '@/components/add-drawer';
 import { DateInputField } from '@/components/date-field';
 import { FieldError, SubmitButton, TextField } from '@/components/form';
-import type { ActionResult } from '@/server/actions';
 import { useFormatter } from '@/components/formatter-provider';
 import { DANGER_BUTTON_CLASS } from '@/components/surface';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
@@ -26,15 +24,9 @@ const NAME_MAX_LENGTH = 100;
  * announces it, the new Real Estate on its ledger.
  */
 export function CreateRealEstateForm() {
-  const { finish } = useAddDrawer();
-  const [state, formAction, isPending] = useActionState(
-    async (previous: ActionResult<RealEstate> | null, formData: FormData) => {
-      const result = await createRealEstateAction(previous, formData);
-      if (result.ok) finish({ announce: `Real Estate ${result.data.name} added.` });
-      return result;
-    },
-    null,
-  );
+  const [state, formAction, isPending] = useCreateAction(createRealEstateAction, (realEstate) => ({
+    announce: `Real Estate ${realEstate.name} added.`,
+  }));
   return (
     <AddDrawerForm action={formAction} isPending={isPending}>
       <TextField
@@ -93,14 +85,9 @@ export function RecordValuationForm({
   realEstate: Pick<RealEstate, 'id' | 'name'>;
 }) {
   const fmt = useFormatter();
-  const { finish } = useAddDrawer();
-  const [state, formAction, isPending] = useActionState(
-    async (previous: ActionResult<Valuation> | null, formData: FormData) => {
-      const result = await recordValuationAction(realEstate.id, previous, formData);
-      if (result.ok) finish({ announce: `Valuation of ${fmt.date(result.data.date)} added.` });
-      return result;
-    },
-    null,
+  const [state, formAction, isPending] = useCreateAction(
+    recordValuationAction.bind(null, realEstate.id),
+    (valuation) => ({ announce: `Valuation of ${fmt.date(valuation.date)} added.` }),
   );
   return (
     <AddDrawerForm action={formAction} isPending={isPending}>

@@ -1,12 +1,9 @@
 'use client';
 
-import { useActionState } from 'react';
-import { AddDrawerForm, useAddDrawer } from '@/components/add-drawer';
+import { AddDrawerForm, useCreateAction } from '@/components/add-drawer';
 import { DateInputField } from '@/components/date-field';
 import { FieldError, TextField } from '@/components/form';
 import { useFormatter } from '@/components/formatter-provider';
-import type { ActionResult } from '@/server/actions';
-import type { BalanceSnapshot } from '@/server/services/balance-snapshots';
 import { recordBalanceSnapshotAction } from './actions';
 import { FixedAccountField, type AccountChoice } from './fixed-account-field';
 
@@ -17,16 +14,9 @@ import { FixedAccountField, type AccountChoice } from './fixed-account-field';
  */
 export function CreateBalanceSnapshotForm({ account }: { account: AccountChoice }) {
   const fmt = useFormatter();
-  const { finish } = useAddDrawer();
-  const [state, formAction, isPending] = useActionState(
-    async (previous: ActionResult<BalanceSnapshot> | null, formData: FormData) => {
-      const result = await recordBalanceSnapshotAction(account.id, previous, formData);
-      if (result.ok) {
-        finish({ announce: `Balance snapshot of ${fmt.date(result.data.date)} added.` });
-      }
-      return result;
-    },
-    null,
+  const [state, formAction, isPending] = useCreateAction(
+    recordBalanceSnapshotAction.bind(null, account.id),
+    (snapshot) => ({ announce: `Balance snapshot of ${fmt.date(snapshot.date)} added.` }),
   );
 
   return (

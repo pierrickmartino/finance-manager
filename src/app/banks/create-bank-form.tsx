@@ -1,10 +1,7 @@
 'use client';
 
-import { useActionState } from 'react';
-import { AddDrawerForm, useAddDrawer } from '@/components/add-drawer';
+import { AddDrawerForm, useCreateAction } from '@/components/add-drawer';
 import { FieldError, TextField } from '@/components/form';
-import type { ActionResult } from '@/server/actions';
-import type { Bank } from '@/server/services/banks';
 import { createBankAction } from './actions';
 
 /**
@@ -12,20 +9,10 @@ import { createBankAction } from './actions';
  * Once created, the drawer closes on the new Bank, selected, and the page announces it.
  */
 export function CreateBankForm() {
-  const { finish } = useAddDrawer();
-  const [state, formAction, isPending] = useActionState(
-    async (previous: ActionResult<Bank> | null, formData: FormData) => {
-      const result = await createBankAction(previous, formData);
-      if (result.ok) {
-        finish({
-          announce: `Bank ${result.data.name} added.`,
-          params: { bank: result.data.id },
-        });
-      }
-      return result;
-    },
-    null,
-  );
+  const [state, formAction, isPending] = useCreateAction(createBankAction, (bank) => ({
+    announce: `Bank ${bank.name} added.`,
+    params: { bank: bank.id },
+  }));
 
   return (
     <AddDrawerForm action={formAction} isPending={isPending}>

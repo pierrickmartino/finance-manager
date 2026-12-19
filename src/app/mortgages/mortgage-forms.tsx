@@ -1,8 +1,7 @@
 'use client';
 
-import { useActionState } from 'react';
 import { ActionForm } from '@/components/action-form';
-import { AddDrawerForm, useAddDrawer } from '@/components/add-drawer';
+import { AddDrawerForm, useCreateAction } from '@/components/add-drawer';
 import { ChoiceField } from '@/components/choice-field';
 import { DateInputField } from '@/components/date-field';
 import { FieldError, SubmitButton, TextField } from '@/components/form';
@@ -10,7 +9,6 @@ import { Button } from '@/components/ui/button';
 import { useFormatter } from '@/components/formatter-provider';
 import { addAccountHref } from '@/lib/accounts/links';
 import { addHref } from '@/lib/add-param';
-import type { ActionResult } from '@/server/actions';
 import { RATE_TYPE_LABELS, RATE_TYPES } from '@/server/services/mortgages/input';
 import { basisPointsText } from '@/lib/mortgages/basis-points';
 import type {
@@ -32,6 +30,7 @@ import {
 } from './actions';
 import { MissingPrerequisite } from '@/components/missing-prerequisite';
 import { MORTGAGES_PATH } from '@/lib/mortgages/links';
+import { trancheAddedMessage } from './view';
 
 const NAME_MAX_LENGTH = 100;
 
@@ -60,15 +59,9 @@ export function CreateMortgageForm({ realEstate }: { realEstate: readonly RealEs
 }
 
 function CreateMortgageFields({ realEstate }: { realEstate: readonly RealEstate[] }) {
-  const { finish } = useAddDrawer();
-  const [state, formAction, isPending] = useActionState(
-    async (previous: ActionResult<Mortgage> | null, formData: FormData) => {
-      const result = await createMortgageAction(previous, formData);
-      if (result.ok) finish({ announce: `Mortgage ${result.data.name} added.` });
-      return result;
-    },
-    null,
-  );
+  const [state, formAction, isPending] = useCreateAction(createMortgageAction, (mortgage) => ({
+    announce: `Mortgage ${mortgage.name} added.`,
+  }));
   return (
     <AddDrawerForm action={formAction} isPending={isPending}>
       <TextField
@@ -191,17 +184,13 @@ export function AddTrancheForm({ mortgage, candidates, tranches }: AddTrancheFor
 
 function AddTrancheFields({ mortgage, candidates, tranches }: AddTrancheFormProps) {
   const fmt = useFormatter();
-  const { finish } = useAddDrawer();
-  const [state, formAction, isPending] = useActionState(
-    async (previous: ActionResult<TrancheTerms> | null, formData: FormData) => {
-      const result = await addTrancheAction(mortgage.id, previous, formData);
-      if (result.ok) {
-        const account = candidates.find((candidate) => candidate.id === result.data.accountId);
-        finish({ announce: `Tranche ${account?.name ?? ''} added.` });
-      }
-      return result;
-    },
-    null,
+  const [state, formAction, isPending] = useCreateAction(
+    addTrancheAction.bind(null, mortgage.id),
+    (tranche) => ({
+      announce: trancheAddedMessage(
+        candidates.find((candidate) => candidate.id === tranche.accountId)?.name,
+      ),
+    }),
   );
   const accountOptions = candidates.map((account) => ({
     value: account.id,

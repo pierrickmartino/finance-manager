@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   createContext,
+  useActionState,
   useCallback,
   useContext,
   useId,
@@ -15,6 +16,7 @@ import {
   type ReactNode,
 } from 'react';
 import { closeAddHref, readAddKind, type AddKind } from '@/lib/add-param';
+import type { ActionResult } from '@/server/actions';
 import { ADD_BUTTON_ATTRIBUTE } from './add-button';
 import { SECTION_TITLE_CLASS } from './surface';
 import { Button } from './ui/button';
@@ -110,6 +112,30 @@ function useOpenedFrom(
     }
   }, [isOpen, href]);
   return useCallback(() => openedFrom.current, []);
+}
+
+/** A create's server action, as `useActionState` calls it. */
+type CreateAction<T> = (
+  previous: ActionResult<T> | null,
+  formData: FormData,
+) => Promise<ActionResult<T>>;
+
+/**
+ * `useActionState` for an Add drawer form's create: runs `create` and, once the item exists,
+ * closes the drawer with what `added` says of it (its announcement, the parameters selecting it).
+ * Returns the create's last result (its error for a `FieldError`), the action for `AddDrawerForm`
+ * and whether the create runs.
+ */
+export function useCreateAction<T>(
+  create: CreateAction<T>,
+  added: (item: T) => AddedItem,
+): [state: ActionResult<T> | null, action: (formData: FormData) => void, isPending: boolean] {
+  const { finish } = useAddDrawer();
+  return useActionState(async (previous: ActionResult<T> | null, formData: FormData) => {
+    const result = await create(previous, formData);
+    if (result.ok) finish(added(result.data));
+    return result;
+  }, null);
 }
 
 /** Focuses the page's Add button, where focus goes back to as the drawer closes. */
@@ -304,7 +330,8 @@ function serialize(form: HTMLFormElement): string {
 interface AddDrawerFormProps {
   /**
    * Runs the create with the form's values. Called in a transition, so a server action (or a
-   * `useActionState` dispatch) fits; call `useAddDrawer().finish` once the item exists.
+   * `useActionState` dispatch) fits; call `useAddDrawer().finish` once the item exists, as
+   * `useCreateAction`'s action does.
    */
   action: (formData: FormData) => void | Promise<void>;
   /** True while the create runs: the fields and the submit button are disabled meanwhile. */

@@ -1,10 +1,7 @@
 'use client';
 
-import { useActionState } from 'react';
-import { AddDrawerForm, useAddDrawer } from '@/components/add-drawer';
+import { AddDrawerForm, useCreateAction } from '@/components/add-drawer';
 import { FieldError, TextField } from '@/components/form';
-import type { ActionResult } from '@/server/actions';
-import type { Tag } from '@/server/services/tags';
 import { createTagAction } from './actions';
 
 /**
@@ -12,20 +9,10 @@ import { createTagAction } from './actions';
  * detail pane (the list's filter kept), and the page announces it.
  */
 export function CreateTagForm() {
-  const { finish } = useAddDrawer();
-  const [state, formAction, isPending] = useActionState(
-    async (previous: ActionResult<Tag> | null, formData: FormData) => {
-      const result = await createTagAction(previous, formData);
-      if (result.ok) {
-        finish({
-          announce: `Tag ${result.data.name} added.`,
-          params: { tag: result.data.id },
-        });
-      }
-      return result;
-    },
-    null,
-  );
+  const [state, formAction, isPending] = useCreateAction(createTagAction, (tag) => ({
+    announce: `Tag ${tag.name} added.`,
+    params: { tag: tag.id },
+  }));
 
   return (
     <AddDrawerForm action={formAction} isPending={isPending}>
