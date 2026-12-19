@@ -114,12 +114,13 @@ function AddDrawerSheet({ kind, title, description, children, ownParams }: AddDr
   const [isPending, setPending] = useState(false);
   const [hasForm, setHasForm] = useState(false);
   const [announcement, setAnnouncement] = useState('');
-  // The query the drawer was finished on: until the URL moves on, nothing more is sent.
-  const [finishedOn, setFinishedOn] = useState<string | null>(null);
+  // Set once the item is created: nothing more is sent until the drawer has closed.
+  const [isFinished, setFinished] = useState(false);
   // Set when the page places focus itself once the drawer has closed.
   const isFocusThePage = useRef(false);
   const isOpen = readAddKind(searchParams) === kind;
-  const isFinished = finishedOn === searchParams.toString();
+  // Closed, it starts afresh the next time it opens.
+  if (!isOpen && isFinished) setFinished(false);
 
   /** The page's URL with the drawer closed: its own parameters dropped, `params` applied. */
   const closedHref = useCallback(
@@ -139,7 +140,7 @@ function AddDrawerSheet({ kind, title, description, children, ownParams }: AddDr
       formId,
       finish: ({ announce, params, navigate }) => {
         setAnnouncement(announce);
-        setFinishedOn(searchParams.toString());
+        setFinished(true);
         if (!navigate) return close(params);
         isFocusThePage.current = true;
         navigate(closedHref(params));
@@ -147,7 +148,7 @@ function AddDrawerSheet({ kind, title, description, children, ownParams }: AddDr
       setPending,
       setHasForm,
     }),
-    [formId, close, closedHref, searchParams],
+    [formId, close, closedHref],
   );
 
   function requestClose() {
