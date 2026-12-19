@@ -53,9 +53,16 @@ export function DateField({
   const fmt = useFormatter();
   const { dateFormat } = fmt.settings;
   const [text, setText] = useState(value ? fmt.date(value) : '');
+  const [shownValue, setShownValue] = useState(value);
   const [isPicking, setIsPicking] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const iso = text.trim() === '' ? '' : parseDate(text, dateFormat);
+  // A new value from outside (a Rule's conditions moving up) replaces what is shown; the value
+  // this field reported itself leaves the text as typed.
+  if (value !== shownValue) {
+    setShownValue(value);
+    if ((value ?? '') !== (iso ?? '')) setText(value ? fmt.date(value) : '');
+  }
   const isInvalid = iso === null;
   // The Calendar works in local midnights; the typed date, when it reads, is the one it shows.
   const chosen = iso ? parseISO(iso) : undefined;
@@ -70,7 +77,11 @@ export function DateField({
   }
 
   function pick(day: Date | undefined) {
-    if (day) edit(fmt.date(format(day, 'yyyy-MM-dd')));
+    if (day) {
+      edit(fmt.date(format(day, 'yyyy-MM-dd')));
+      // A pick is an edit like a typed one: tell the form, as typing would (its unsaved changes).
+      field.current?.dispatchEvent(new Event('input', { bubbles: true }));
+    }
     setIsPicking(false);
   }
 
@@ -92,7 +103,8 @@ export function DateField({
             aria-describedby={describedBy}
             className={cn(className, 'pr-9')}
           />
-          {name !== undefined && <input type="hidden" name={name} value={iso ?? ''} />}
+          {/* An unreadable date submits as typed, for the server to refuse, never as no date. */}
+          {name !== undefined && <input type="hidden" name={name} value={iso ?? text} />}
           <PopoverTrigger
             type="button"
             aria-label={`${label} on a calendar`}

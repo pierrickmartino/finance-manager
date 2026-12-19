@@ -282,3 +282,16 @@ test('edits a Rule with the same fields as the Add drawer', async ({ page }) => 
   await edited.getByRole('button', { name: 'Delete' }).click();
   await expect(edited).toHaveCount(0);
 });
+
+test('a date condition shows its own date after the one above it is removed', async ({ page }) => {
+  await page.goto('/rules?add=rule');
+  const form = page.getByRole('form', { name: 'Rule' });
+  await chooseOption(form.getByLabel('Condition 1 field'), 'Booking date');
+  await form.getByLabel('Condition 1 value', { exact: true }).fill('01.01.2025');
+  await form.getByRole('button', { name: 'Add condition' }).click();
+  await chooseOption(form.getByLabel('Condition 2 field'), 'Booking date');
+  await form.getByLabel('Condition 2 value', { exact: true }).fill('15.06.2025');
+
+  await form.getByRole('button', { name: 'Remove condition 1' }).click();
+  await expect(form.getByLabel('Condition 1 value', { exact: true })).toHaveValue('15.06.2025');
+});
