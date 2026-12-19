@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
-import { INPUT_CLASS } from '@/components/named-list';
+import { INPUT_CLASS } from '@/components/surface';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import type { Formatter } from '@/lib/format';
 import { transactionCountLabel } from '@/lib/text';
 import {
@@ -181,17 +183,18 @@ function CategoryMenu({ category, groups, categories, isFirst, isLast }: Categor
         isClosingMenuOnSuccess
         successMessage="Category renamed."
       >
-        <input
+        <Input
           name="name"
           aria-label={`Name of ${name}`}
           defaultValue={name}
           required
           maxLength={100}
-          className={`${INPUT_CLASS} min-w-0 flex-1`}
+          autoComplete="off"
+          className="min-w-0 flex-1"
         />
-        <button type="submit" className={GHOST_BUTTON_CLASS}>
+        <Button type="submit" variant="ghost">
           Rename
-        </button>
+        </Button>
       </ActionForm>
       <div className="flex gap-1">
         <ActionForm
