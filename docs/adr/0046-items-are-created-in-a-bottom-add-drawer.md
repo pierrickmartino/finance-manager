@@ -22,3 +22,5 @@ ADR-0024 rejected a bottom sheet for viewing a Transaction: on a wide screen it 
 - After a create the drawer closes, the page's status region announces "<Item> <name> added." and the page shows the item, selecting it where the page selects items.
 - A page with nothing yet shows a one-line empty state beside the Add button; no form opens on its own. A missing prerequisite is said inside the drawer, with a link to the prerequisite's own Add drawer; the Add button is never disabled.
 - Editing stays where it is; it only takes the same fields. The Transaction drawer stays a side drawer.
+- The create server actions return the created item instead of redirecting, so the drawer owns closing, announcing and selecting; Rule's save action is split in two, a create and an update, for the same reason.
+- Like Accounts, Tags, Payees and Category groups open the created item after a create, so the user carries on with it.
