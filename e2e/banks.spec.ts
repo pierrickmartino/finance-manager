@@ -131,6 +131,40 @@ test('Esc, Cancel, the dimmed page and Back close the drawer, focus back on Add 
   await expect(page).toHaveURL(/\/banks$/);
 });
 
+test('closing a drawer opened from Add Bank leaves no extra step for Back', async ({ page }) => {
+  await page.goto('/accounts');
+  await page.goto('/banks');
+
+  await openAddBank(page);
+  await page.keyboard.press('Escape');
+  await expect(addBankDrawer(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/banks$/);
+  await expect(addBankButton(page)).toBeFocused();
+
+  await (await openAddBank(page)).getByRole('button', { name: 'Cancel' }).click();
+  await expect(addBankDrawer(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/banks$/);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/accounts$/);
+});
+
+test('after a create, Back goes to the page as it was before the drawer opened', async ({
+  page,
+}) => {
+  const name = `Valiant ${Date.now()}`;
+  await page.goto('/banks');
+
+  const drawer = await openAddBank(page);
+  await drawer.getByLabel('Bank name').fill(name);
+  await drawer.getByRole('button', { name: 'Add Bank' }).click();
+  await expect(page).toHaveURL(/\/banks\?bank=[0-9a-f-]+$/);
+  // At once: the created item leaves nothing unsaved behind to ask about.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/banks$/);
+  await expect(addBankDrawer(page)).toBeHidden();
+});
+
 test('on a phone, swiping the drawer down closes it', async ({ page }) => {
   await page.setViewportSize(PHONE);
   await page.goto('/banks');

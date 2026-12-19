@@ -19,7 +19,12 @@ import { ADD_BUTTON_ATTRIBUTE } from './add-button';
 import { SECTION_TITLE_CLASS } from './surface';
 import { Button } from './ui/button';
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from './ui/drawer';
-import { UnsavedChangesGuard, useConfirmLeave, useUnsavedDraft } from './unsaved-changes';
+import {
+  UnsavedChangesGuard,
+  useBackUnasked,
+  useConfirmLeave,
+  useUnsavedDraft,
+} from './unsaved-changes';
 
 /** What a form in the Add drawer tells the drawer once its item is created. */
 export interface AddedItem {
@@ -55,6 +60,11 @@ interface AddDrawerContextValue {
   finish: (added: AddedItem) => void;
   /** Says an item was created while the drawer stays open for the next one. */
   announce: (text: string) => void;
+  /**
+   * False once the item is created or the drawer is closing: whatever the form holds is then no
+   * longer unsaved, so leaving asks nothing.
+   */
+  isEditing: boolean;
   setPending: (isPending: boolean) => void;
   setHasForm: (hasForm: boolean) => void;
 }
@@ -75,6 +85,31 @@ function useAddDrawerContext(): AddDrawerContextValue {
 export function useAddDrawer(): Pick<AddDrawerContextValue, 'finish' | 'announce'> {
   const { finish, announce } = useAddDrawerContext();
   return { finish, announce };
+}
+
+/**
+ * Reads the page's URL the drawer was opened from in the app, while it is open: the URL the page showed,
+ * closed, right before `?add=<kind>` was pushed onto it (the Add button's link). Null for a drawer
+ * open from the start (a deep link), where no entry of the page's own precedes it in the history.
+ */
+function useOpenedFrom(
+  isOpen: boolean,
+  pathname: string,
+  searchParams: URLSearchParams,
+): () => string | null {
+  const openedFrom = useRef<string | null>(null);
+  const lastClosedHref = useRef<string | null>(null);
+  const href = closeAddHref(pathname, searchParams);
+  useLayoutEffect(() => {
+    if (isOpen) {
+      openedFrom.current ??= lastClosedHref.current;
+      lastClosedHref.current = null;
+    } else {
+      openedFrom.current = null;
+      lastClosedHref.current = href;
+    }
+  }, [isOpen, href]);
+  return useCallback(() => openedFrom.current, []);
 }
 
 /** Focuses the page's Add button, where focus goes back to as the drawer closes. */
@@ -137,6 +172,7 @@ function AddDrawerSheet({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const confirmLeave = useConfirmLeave();
+  const back = useBackUnasked();
   const formId = useId();
   const [isPending, setPending] = useState(false);
   const [hasForm, setHasForm] = useState(false);
@@ -146,10 +182,11 @@ function AddDrawerSheet({
   // Set once the item is created: nothing more is sent until the drawer has closed.
   const [isFinished, setFinished] = useState(false);
   // Set when the page places focus itself once the drawer has closed.
-  const isFocusThePage = useRef(false);
+  const hasPageTakenFocus = useRef(false);
   const isOpen = readAddKind(searchParams) === kind;
   // Closed, it starts afresh the next time it opens.
   if (!isOpen && isFinished) setFinished(false);
+  const openedFrom = useOpenedFrom(isOpen, pathname, searchParams);
 
   /** The page's URL with the drawer closed: its own parameters dropped, `params` applied. */
   const closedHref = useCallback(
@@ -162,9 +199,12 @@ function AddDrawerSheet({
   const close = useCallback(
     (params?: AddedItem['params']) => {
       setDrawerAnnouncement('');
-      router.replace(closedHref(params), { scroll: false });
+      const href = closedHref(params);
+      // Opened from this very URL in the app: step back to it, so Back has no dead step after.
+      if (href === openedFrom()) back();
+      else router.replace(href, { scroll: false });
     },
-    [router, closedHref],
+    [router, back, closedHref, openedFrom],
   );
 
   const context = useMemo<AddDrawerContextValue>(
@@ -175,14 +215,15 @@ function AddDrawerSheet({
         setFinished(true);
         if (!navigate) return close(params);
         setDrawerAnnouncement('');
-        isFocusThePage.current = true;
+        hasPageTakenFocus.current = true;
         navigate(closedHref(params));
       },
       announce: setDrawerAnnouncement,
+      isEditing: isOpen && !isFinished,
       setPending,
       setHasForm,
     }),
-    [formId, close, closedHref],
+    [formId, close, closedHref, isOpen, isFinished],
   );
 
   function requestClose() {
@@ -205,7 +246,7 @@ function AddDrawerSheet({
           {...(description ? {} : { 'aria-describedby': undefined })}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            if (isFocusThePage.current) isFocusThePage.current = false;
+            if (hasPageTakenFocus.current) hasPageTakenFocus.current = false;
             else focusAddButton();
           }}
         >
@@ -289,13 +330,13 @@ export function AddDrawerForm({
   noValidate,
   children,
 }: AddDrawerFormProps) {
-  const { formId, setPending, setHasForm } = useAddDrawerContext();
+  const { formId, isEditing, setPending, setHasForm } = useAddDrawerContext();
   const formRef = useRef<HTMLFormElement>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const [changes, setChanges] = useState(0);
   const [isSubmitting, startTransition] = useTransition();
   const isBusy = isPending || isSubmitting;
-  useUnsavedDraft(`add-drawer:${formId}`, draft, null);
+  useUnsavedDraft(`add-drawer:${formId}`, isEditing ? draft : null, null);
 
   useLayoutEffect(() => {
     setHasForm(true);
