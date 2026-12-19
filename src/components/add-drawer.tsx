@@ -121,14 +121,17 @@ function AddDrawerSheet({ kind, title, description, children, ownParams }: AddDr
   const isOpen = readAddKind(searchParams) === kind;
   const isFinished = finishedOn === searchParams.toString();
 
-  const close = useCallback(
+  /** The page's URL with the drawer closed: its own parameters dropped, `params` applied. */
+  const closedHref = useCallback(
     (params?: AddedItem['params']) => {
       const dropped = Object.fromEntries((ownParams ?? []).map((name) => [name, null]));
-      router.replace(closeAddHref(pathname, searchParams, { ...dropped, ...params }), {
-        scroll: false,
-      });
+      return closeAddHref(pathname, searchParams, { ...dropped, ...params });
     },
-    [router, pathname, searchParams, ownParams],
+    [pathname, searchParams, ownParams],
+  );
+  const close = useCallback(
+    (params?: AddedItem['params']) => router.replace(closedHref(params), { scroll: false }),
+    [router, closedHref],
   );
 
   const context = useMemo<AddDrawerContextValue>(
@@ -139,12 +142,12 @@ function AddDrawerSheet({ kind, title, description, children, ownParams }: AddDr
         setFinishedOn(searchParams.toString());
         if (!navigate) return close(params);
         isFocusThePage.current = true;
-        navigate(closeAddHref(pathname, searchParams, params));
+        navigate(closedHref(params));
       },
       setPending,
       setHasForm,
     }),
-    [formId, close, pathname, searchParams],
+    [formId, close, closedHref, searchParams],
   );
 
   function requestClose() {
