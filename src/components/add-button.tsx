@@ -25,7 +25,8 @@ export interface AddChoice {
 interface AddButtonProps {
   /**
    * What the page creates. One choice: a link reading "Add <Item>" to its `?add=<kind>`. Several:
-   * a button reading "Add" that opens a menu of them, each a link to its own `?add=<kind>`.
+   * a button reading "Add" that opens a menu of them, each a link reading "Add <Item>" to its own
+   * `?add=<kind>`.
    */
   choices: readonly [AddChoice, ...AddChoice[]];
 }
@@ -65,7 +66,7 @@ export function AddButton({ choices }: AddButtonProps) {
         {choices.map(({ kind, item }) => (
           <DropdownMenuItem key={kind} asChild>
             <Link href={addHref(pathname, searchParams, kind)} scroll={false}>
-              {item}
+              Add {item}
             </Link>
           </DropdownMenuItem>
         ))}

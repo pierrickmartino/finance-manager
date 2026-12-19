@@ -12,7 +12,7 @@ export function addDrawer(page: Page, item: AccountAddItem): Locator {
 /** On an Account page: opens its Add menu, picks the item and returns its Add drawer. */
 export async function openAccountAdd(page: Page, item: AccountAddItem): Promise<Locator> {
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await page.getByRole('menuitem', { name: item }).click();
+  await page.getByRole('menuitem', { name: `Add ${item}`, exact: true }).click();
   const drawer = addDrawer(page, item);
   await expect(drawer).toBeVisible();
   return drawer;

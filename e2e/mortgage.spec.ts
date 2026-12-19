@@ -127,7 +127,7 @@ function addDrawer(page: Page, title: string): Locator {
 /** Opens the Mortgages page's Add menu and picks `item`, opening its Add drawer. */
 async function openAddMenu(page: Page, item: 'Mortgage' | 'Real Estate'): Promise<void> {
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await page.getByRole('menuitem', { name: item, exact: true }).click();
+  await page.getByRole('menuitem', { name: `Add ${item}`, exact: true }).click();
 }
 
 /** Opens the Mortgage page's folded forms, unless already open. */
@@ -452,8 +452,8 @@ test('the Mortgages page adds Real Estate from its Add menu; the inline forms ar
   await expect(page.getByRole('navigation', { name: 'Add' })).toHaveCount(0);
 
   await add.click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Mortgage', 'Real Estate']);
-  await page.getByRole('menuitem', { name: 'Real Estate', exact: true }).click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Add Mortgage', 'Add Real Estate']);
+  await page.getByRole('menuitem', { name: 'Add Real Estate', exact: true }).click();
   await expect(page).toHaveURL(/\/mortgages\?add=real-estate$/);
   const drawer = addDrawer(page, 'Add Real Estate');
   await drawer.getByLabel('Real Estate name').fill(name);

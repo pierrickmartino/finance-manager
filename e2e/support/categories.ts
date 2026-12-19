@@ -11,7 +11,7 @@ export async function openAddDrawer(
   item: 'Category' | 'Category group',
 ): Promise<Locator> {
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await page.getByRole('menuitem', { name: item, exact: true }).click();
+  await page.getByRole('menuitem', { name: `Add ${item}`, exact: true }).click();
   const drawer = page.getByRole('dialog', { name: `Add ${item}` });
   await expect(drawer).toBeVisible();
   return drawer;

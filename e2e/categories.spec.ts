@@ -29,7 +29,7 @@ test('Add offers a Category or a Category group, in the title row; the old creat
 
   await add.click();
   const menu = page.getByRole('menu');
-  await expect(menu.getByRole('menuitem')).toHaveText(['Category', 'Category group']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['Add Category', 'Add Category group']);
   await page.keyboard.press('Escape');
 
   await expect(page.getByText('+ New group')).toHaveCount(0);
