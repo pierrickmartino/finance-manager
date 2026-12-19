@@ -1,4 +1,4 @@
-import { SelectField } from '@/components/form';
+import { ChoiceField } from '@/components/choice-field';
 import { BADGE_CLASS } from '@/components/surface';
 import {
   CATEGORY_GROUP_TYPE_LABELS,
@@ -14,7 +14,7 @@ export const TYPE_OPTIONS = CATEGORY_GROUP_TYPES.map((type) => ({
 
 export function TypeSelect({ value }: { value?: CategoryGroupType }) {
   return (
-    <SelectField
+    <ChoiceField
       label="Type"
       name="type"
       options={TYPE_OPTIONS}

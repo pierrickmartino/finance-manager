@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
-import { INPUT_CLASS } from '@/components/form';
+import { DateField } from '@/components/date-field';
+import { Button } from '@/components/ui/button';
 import { TitleRow } from '@/components/title-row';
 import {
   BADGE_CLASS,
@@ -12,7 +13,6 @@ import {
   HEADLINE_AMOUNT_CLASS,
   LINK_BUTTON_CLASS,
   PAGE_TITLE_CLASS,
-  SECONDARY_BUTTON_CLASS,
   SECTION_TITLE_CLASS,
   SMALL_BUTTON_CLASS,
 } from '@/components/surface';
@@ -104,10 +104,9 @@ export default async function RealEstatePage({ params, searchParams }: RealEstat
   );
 }
 
-// The shared input and secondary button, which share a height; on a touch screen they grow to
-// 44px tall (ADR-0034).
-const CONTROL = `${INPUT_CLASS} pointer-coarse:min-h-11`;
-const SHOW_BUTTON = `${SECONDARY_BUTTON_CLASS} pointer-coarse:min-h-11`;
+// The date field and its button share a height; on a touch screen they grow to 44px tall
+// (ADR-0034).
+const TOUCH_HEIGHT = 'pointer-coarse:min-h-11';
 
 interface DateControlProps {
   id: string;
@@ -124,13 +123,20 @@ function DateControl({ id, date, today }: DateControlProps) {
       aria-label="Value date"
       className="flex flex-wrap items-center gap-2 text-sm"
     >
-      <label className="flex items-center gap-2">
-        <span className="text-muted">Value on</span>
-        <input type="date" name="date" required defaultValue={date} className={CONTROL} />
+      <label htmlFor="value-date" className="text-muted">
+        Value on
       </label>
-      <button type="submit" className={SHOW_BUTTON}>
+      <DateField
+        id="value-date"
+        label="Value on"
+        name="date"
+        value={date}
+        required
+        className={TOUCH_HEIGHT}
+      />
+      <Button type="submit" variant="secondary" className={TOUCH_HEIGHT}>
         Show value
-      </button>
+      </Button>
       {date !== today && (
         <Link
           href={realEstateHref(id, today, today)}

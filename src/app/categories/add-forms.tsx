@@ -2,7 +2,8 @@
 
 import { useActionState } from 'react';
 import { AddDrawerForm, useAddDrawer } from '@/components/add-drawer';
-import { FieldError, SelectField, TextField } from '@/components/form';
+import { ChoiceField } from '@/components/choice-field';
+import { FieldError, TextField } from '@/components/form';
 import type { ActionResult } from '@/server/actions';
 import type { Category, CategoryGroup } from '@/server/services/categories';
 import { createCategoryAction, createGroupAction } from './actions';
@@ -42,11 +43,12 @@ export function CreateCategoryForm({ groups, defaultGroupId }: CreateCategoryFor
 
   return (
     <AddDrawerForm action={formAction} isPending={isPending}>
-      <SelectField
+      <ChoiceField
         label="Category group"
         name="groupId"
         options={groups}
         defaultValue={defaultGroupId}
+        placeholder="Choose a Category group"
         required
       />
       <TextField label="Category name" name="name" required maxLength={100} autoComplete="off" />
@@ -83,7 +85,7 @@ export function CreateCategoryGroupForm({ types }: CreateCategoryGroupFormProps)
   return (
     <AddDrawerForm action={formAction} isPending={isPending}>
       <TextField label="Group name" name="name" required maxLength={100} autoComplete="off" />
-      <SelectField label="Type" name="type" options={types} defaultValue="expense" />
+      <ChoiceField label="Type" name="type" options={types} defaultValue="expense" />
       {state && !state.ok && <FieldError message={state.error} />}
     </AddDrawerForm>
   );

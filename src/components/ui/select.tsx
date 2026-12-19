@@ -53,15 +53,19 @@ export function SelectTrigger({
   );
 }
 
-/** The floating list of options, under the trigger and at least as wide. */
+/**
+ * The floating list of options, under the trigger and at least as wide. Drawn in `container`
+ * when given (inside a modal `<dialog>`, which makes the rest of the page inert), else in `body`.
+ */
 export function SelectContent({
   className,
   children,
   position = 'popper',
+  container,
   ...props
-}: ComponentProps<typeof SelectPrimitive.Content>) {
+}: ComponentProps<typeof SelectPrimitive.Content> & { container?: HTMLElement | null }) {
   return (
-    <SelectPrimitive.Portal>
+    <SelectPrimitive.Portal container={container}>
       <SelectPrimitive.Content
         data-slot="select-content"
         className={cn(

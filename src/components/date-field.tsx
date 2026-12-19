@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { format, parseISO } from 'date-fns';
 import { Icon } from '@/components/app-shell/icon';
 import { useFormatter } from '@/components/formatter-provider';
+import { FieldMessage } from '@/components/form';
 import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { parseDate } from '@/lib/format/parse-date';
 import { cn } from '@/lib/utils';
@@ -19,7 +21,14 @@ interface DateFieldProps {
   name: string;
   /** The ISO date it starts with; blank for none. */
   value: string;
-  className: string;
+  className?: string;
+  required?: boolean;
+  /** Marks the field invalid for a reason found outside it (the server's), beside it. */
+  isInvalid?: boolean;
+  /** The ids of the lines describing the field (its hint, its error). */
+  describedBy?: string;
+  /** After each edit, with the ISO date it now reads (blank, or null while it reads none). */
+  onValueChange?: (iso: string | null) => void;
 }
 
 /**
@@ -27,7 +36,17 @@ interface DateFieldProps {
  * behind a button. The form submits the ISO date under `name`. A date it cannot read keeps the
  * form from submitting and says how to type one.
  */
-export function DateField({ id, label, name, value, className }: DateFieldProps) {
+export function DateField({
+  id,
+  label,
+  name,
+  value,
+  className,
+  required,
+  isInvalid: isInvalidElsewhere = false,
+  describedBy,
+  onValueChange,
+}: DateFieldProps) {
   const fmt = useFormatter();
   const { dateFormat } = fmt.settings;
   const [text, setText] = useState(value ? fmt.date(value) : '');
@@ -42,8 +61,13 @@ export function DateField({ id, label, name, value, className }: DateFieldProps)
     field.current?.setCustomValidity(isInvalid ? `Type a date like ${dateFormat}.` : '');
   }, [isInvalid, dateFormat]);
 
+  function edit(next: string) {
+    setText(next);
+    onValueChange?.(next.trim() === '' ? '' : parseDate(next, dateFormat));
+  }
+
   function pick(day: Date | undefined) {
-    if (day) setText(fmt.date(format(day, 'yyyy-MM-dd')));
+    if (day) edit(fmt.date(format(day, 'yyyy-MM-dd')));
     setIsPicking(false);
   }
 
@@ -55,11 +79,13 @@ export function DateField({ id, label, name, value, className }: DateFieldProps)
             ref={field}
             id={id}
             value={text}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => edit(event.target.value)}
             placeholder={dateFormat}
             inputMode="numeric"
             autoComplete="off"
-            aria-invalid={isInvalid || undefined}
+            required={required}
+            aria-invalid={isInvalid || isInvalidElsewhere || undefined}
+            aria-describedby={describedBy}
             className={cn(className, 'pr-9')}
           />
           <input type="hidden" name={name} value={iso ?? ''} />
@@ -82,5 +108,61 @@ export function DateField({ id, label, name, value, className }: DateFieldProps)
         <Calendar mode="single" selected={chosen} defaultMonth={chosen} onSelect={pick} autoFocus />
       </PopoverContent>
     </Popover>
+  );
+}
+
+interface DateInputFieldProps {
+  label: string;
+  /** The name the ISO date submits under. */
+  name: string;
+  /** The ISO date it starts with; blank for none. */
+  defaultValue?: string;
+  required?: boolean;
+  /** A line under the field answering what it asks for, read with it. */
+  hint?: string;
+  /** What is wrong with the date, shown under the field and marking it invalid. */
+  error?: string;
+  /** After each edit, with the ISO date it now reads (blank, or null while it reads none). */
+  onValueChange?: (iso: string | null) => void;
+  className?: string;
+}
+
+/**
+ * A form's date field: a `Label` over a `DateField`, its hint and error under it as `TextField`
+ * has. It submits the ISO date under `name`.
+ */
+export function DateInputField({
+  label,
+  name,
+  defaultValue = '',
+  required,
+  hint,
+  error,
+  onValueChange,
+  className,
+}: DateInputFieldProps) {
+  const id = useId();
+  const hintId = hint ? `${id}-hint` : null;
+  const errorId = error ? `${id}-error` : null;
+  return (
+    <div className={cn('flex flex-col gap-1', className)}>
+      <Label htmlFor={id}>{label}</Label>
+      <DateField
+        id={id}
+        label={label}
+        name={name}
+        value={defaultValue}
+        required={required}
+        isInvalid={Boolean(error)}
+        describedBy={[hintId, errorId].filter(Boolean).join(' ') || undefined}
+        onValueChange={onValueChange}
+      />
+      {hintId && (
+        <p id={hintId} className="text-xs font-normal text-pretty text-muted">
+          {hint}
+        </p>
+      )}
+      {errorId && <FieldMessage id={errorId} message={error!} />}
+    </div>
   );
 }

@@ -1,3 +1,4 @@
+import { MissingPrerequisite } from '@/components/missing-prerequisite';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
@@ -273,13 +274,13 @@ function AddAccountDrawer({ banks, kind }: AddAccountDrawerProps) {
       {banks.length > 0 ? (
         <CreateAccountForm banks={banks} defaultKind={kind ?? undefined} />
       ) : (
-        <p className="text-sm">
-          An Account is held at a Bank, and there is none yet.{' '}
-          <Link href={addHref('/banks', '', 'bank')} className="font-medium underline">
-            Add a Bank
-          </Link>{' '}
-          first, then add its Accounts here.
-        </p>
+        <MissingPrerequisite
+          href={addHref('/banks', '', 'bank')}
+          action="Add a Bank"
+          after="first, then add its Accounts here."
+        >
+          An Account is held at a Bank, and there is none yet.
+        </MissingPrerequisite>
       )}
     </AddDrawer>
   );

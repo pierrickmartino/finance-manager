@@ -3,6 +3,7 @@
 import { useActionState } from 'react';
 import { ActionForm } from '@/components/action-form';
 import { AddDrawerForm, useAddDrawer } from '@/components/add-drawer';
+import { DateInputField } from '@/components/date-field';
 import { FieldError, SubmitButton, TextField } from '@/components/form';
 import type { ActionResult } from '@/server/actions';
 import { useFormatter } from '@/components/formatter-provider';
@@ -104,7 +105,7 @@ export function RecordValuationForm({
   return (
     <AddDrawerForm action={formAction} isPending={isPending}>
       <TextField label="Real Estate" value={realEstate.name} readOnly />
-      <TextField label="Date" name="date" type="date" required />
+      <DateInputField label="Date" name="date" required />
       <TextField
         label={`Valuation (${BASE_CURRENCY})`}
         name="amount"
@@ -127,7 +128,7 @@ export function EditValuationForm({ valuation }: { valuation: Valuation }) {
       label={`Edit the Valuation of ${fmt.date(valuation.date)}`}
       successMessage="Valuation saved."
     >
-      <TextField label="Date" name="date" type="date" required defaultValue={valuation.date} />
+      <DateInputField label="Date" name="date" required defaultValue={valuation.date} />
       <TextField
         label={`Valuation (${BASE_CURRENCY})`}
         name="amount"

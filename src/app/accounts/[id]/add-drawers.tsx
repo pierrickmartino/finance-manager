@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { MissingPrerequisite } from '@/components/missing-prerequisite';
 import { AddDrawer } from '@/components/add-drawer';
 import { INFO_NOTICE_CLASS } from '@/components/surface';
 import { addHref } from '@/lib/add-param';
@@ -69,15 +69,9 @@ export function ManualTransactionDrawer({ accounts, today }: ManualTransactionDr
       {accounts.length > 0 ? (
         <CreateManualTransactionForm accounts={accounts} today={today} />
       ) : (
-        <p className={INFO_NOTICE_CLASS}>
-          No Account takes a Manual transaction: there is none that isn’t archived.{' '}
-          <Link
-            href={addHref('/accounts', '', 'account')}
-            className="font-medium text-ink underline hover:no-underline"
-          >
-            Add Account
-          </Link>
-        </p>
+        <MissingPrerequisite href={addHref('/accounts', '', 'account')} action="Add Account">
+          No Account takes a Manual transaction: there is none that isn’t archived.
+        </MissingPrerequisite>
       )}
     </AddDrawer>
   );

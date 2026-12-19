@@ -1,5 +1,5 @@
+import { MissingPrerequisite } from '@/components/missing-prerequisite';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { addHref } from '@/lib/add-param';
 import { presetLabel } from '@/lib/analytics/period';
 import { getServiceContext } from '@/server/app-context';
@@ -22,7 +22,7 @@ import { TYPE_OPTIONS } from './styles';
 import { groupsByType, selectCategory, selectGroup } from './view';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
-import { INFO_NOTICE_CLASS, PAGE_TITLE_CLASS } from '@/components/surface';
+import { PAGE_TITLE_CLASS } from '@/components/surface';
 import { TitleRow } from '@/components/title-row';
 
 export const metadata: Metadata = { title: 'Categories · Finance Manager' };
@@ -141,17 +141,13 @@ export default async function CategoriesPage({ searchParams }: CategoriesPagePro
               defaultGroupId={selected.id}
             />
           ) : (
-            <p className={INFO_NOTICE_CLASS}>
-              A Category sits in a Category group, and there is none yet.{' '}
-              <Link
-                href={addHref('/categories', categoriesSearchParams(location), 'category-group')}
-                scroll={false}
-                className="font-medium text-accent-ink hover:underline"
-              >
-                Add a Category group
-              </Link>{' '}
-              first.
-            </p>
+            <MissingPrerequisite
+              href={addHref('/categories', categoriesSearchParams(location), 'category-group')}
+              action="Add a Category group"
+              after="first."
+            >
+              A Category sits in a Category group, and there is none yet.
+            </MissingPrerequisite>
           )}
         </AddDrawer>
         <AddDrawer
