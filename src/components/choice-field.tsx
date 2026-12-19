@@ -31,7 +31,10 @@ interface ChoiceFieldProps {
   label: string;
   /** Names the field for assistive technology only, where a column header or the row says it. */
   isLabelHidden?: boolean;
-  /** The name the choice submits under; leave it out for a field a form reads from its state. */
+  /**
+   * The name the choice submits under; leave it out for a field a form reads from its state (its
+   * changes still reach the form, as `change` events).
+   */
   name?: string;
   options: ReadonlyArray<ChoiceOption>;
   /** The value chosen to start with; `''` shows `placeholder` unless an option has that value. */
@@ -154,25 +157,23 @@ export function ChoiceField({
           )}
         </SelectContent>
       </Select>
-      {name !== undefined && (
-        <select
-          ref={nativeRef}
-          name={name}
-          value={value}
-          disabled={disabled}
-          onChange={() => {}}
-          hidden
-          aria-hidden="true"
-          tabIndex={-1}
-        >
-          <option value="" />
-          {options
-            .filter((option) => option.value !== '')
-            .map((option) => (
-              <option key={option.value} value={option.value} />
-            ))}
-        </select>
-      )}
+      <select
+        ref={nativeRef}
+        name={name}
+        value={value}
+        disabled={disabled}
+        onChange={() => {}}
+        hidden
+        aria-hidden="true"
+        tabIndex={-1}
+      >
+        <option value="" />
+        {options
+          .filter((option) => option.value !== '')
+          .map((option) => (
+            <option key={option.value} value={option.value} />
+          ))}
+      </select>
       {hintId && (
         <p id={hintId} className="text-xs font-normal text-pretty text-muted">
           {hint}

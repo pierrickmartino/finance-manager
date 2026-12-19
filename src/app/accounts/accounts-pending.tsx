@@ -14,8 +14,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { INPUT_CLASS } from '@/components/form';
-import { LINK_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from '@/components/surface';
+import { INPUT_CLASS, LINK_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from '@/components/surface';
 import {
   ACCOUNT_KIND_LABELS,
   ACCOUNT_KINDS,

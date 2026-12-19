@@ -1,8 +1,9 @@
 'use client';
 
-import { useActionState, useState, type ReactNode } from 'react';
+import { useActionState, useId, useState, type ReactNode } from 'react';
 import { FieldError, TextField } from '@/components/form';
-import { INPUT_CLASS } from '@/components/surface';
+import { ChoiceField } from '@/components/choice-field';
+import { DateField } from '@/components/date-field';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -50,6 +51,40 @@ function CheckField({ checked, onCheckedChange, children }: CheckFieldProps) {
   );
 }
 
+interface ConditionValueProps {
+  label: string;
+  isDate: boolean;
+  isAmount: boolean;
+  value: string;
+  onChange: (value: string) => void;
+}
+
+/** A condition's value: a date typed in the user's format or picked, an amount, or text. */
+function ConditionValue({ label, isDate, isAmount, value, onChange }: ConditionValueProps) {
+  const id = useId();
+  if (isDate) {
+    return (
+      <DateField
+        id={id}
+        label={label}
+        ariaLabel={label}
+        value={value}
+        required
+        onValueChange={(iso) => onChange(iso ?? '')}
+      />
+    );
+  }
+  return (
+    <Input
+      aria-label={label}
+      inputMode={isAmount ? 'decimal' : undefined}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      required
+    />
+  );
+}
+
 interface ConditionRowProps {
   index: number;
   condition: ConditionDraft;
@@ -67,65 +102,54 @@ function ConditionRow({ index, condition, accounts, onChange, onRemove }: Condit
 
   return (
     <li className="flex flex-wrap items-center gap-2" aria-label={label}>
-      <select
-        aria-label={`${label} field`}
+      <ChoiceField
+        label={`${label} field`}
+        isLabelHidden
         value={condition.kind}
-        onChange={(event) => onChange(emptyCondition(event.target.value as ConditionKind))}
-        className={INPUT_CLASS}
-      >
-        {KINDS.map((kind) => (
-          <option key={kind} value={kind}>
-            {CONDITION_KIND_LABELS[kind]}
-          </option>
-        ))}
-      </select>
+        onValueChange={(kind) => onChange(emptyCondition(kind as ConditionKind))}
+        options={KINDS.map((kind) => ({ value: kind, label: CONDITION_KIND_LABELS[kind] }))}
+      />
       {operators && (
-        <select
-          aria-label={`${label} operator`}
+        <ChoiceField
+          label={`${label} operator`}
+          isLabelHidden
           value={condition.operator}
-          onChange={(event) => set({ operator: event.target.value })}
-          className={INPUT_CLASS}
-        >
-          {operators.map((operator) => (
-            <option key={operator.value} value={operator.value}>
-              {operator.label}
-            </option>
-          ))}
-        </select>
+          onValueChange={(operator) => set({ operator })}
+          options={operators}
+        />
       )}
       {operators && (
-        <Input
-          aria-label={`${label} value`}
-          type={isDate ? 'date' : 'text'}
-          inputMode={condition.kind === 'amount' ? 'decimal' : undefined}
+        <ConditionValue
+          label={`${label} value`}
+          isDate={isDate}
+          isAmount={condition.kind === 'amount'}
           value={condition.value}
-          onChange={(event) => set({ value: event.target.value })}
-          required
+          onChange={(value) => set({ value })}
         />
       )}
       {operators && isBetween && (
         <>
           <span className="text-sm">and</span>
-          <Input
-            aria-label={`${label} to`}
-            type={isDate ? 'date' : 'text'}
-            inputMode={condition.kind === 'amount' ? 'decimal' : undefined}
+          <ConditionValue
+            label={`${label} to`}
+            isDate={isDate}
+            isAmount={condition.kind === 'amount'}
             value={condition.to}
-            onChange={(event) => set({ to: event.target.value })}
-            required
+            onChange={(to) => set({ to })}
           />
         </>
       )}
       {condition.kind === 'direction' && (
-        <select
-          aria-label={`${label} direction`}
+        <ChoiceField
+          label={`${label} direction`}
+          isLabelHidden
           value={condition.direction}
-          onChange={(event) => set({ direction: event.target.value as 'in' | 'out' })}
-          className={INPUT_CLASS}
-        >
-          <option value="out">is money out</option>
-          <option value="in">is money in</option>
-        </select>
+          onValueChange={(direction) => set({ direction: direction as 'in' | 'out' })}
+          options={[
+            { value: 'out', label: 'is money out' },
+            { value: 'in', label: 'is money in' },
+          ]}
+        />
       )}
       {condition.kind === 'account' && (
         <fieldset className="flex flex-wrap gap-2 text-sm">
@@ -213,40 +237,30 @@ export function RuleFields({ draft, onDraftChange, options }: RuleFieldsProps) {
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-medium">Then</legend>
         <div className="flex flex-wrap gap-4">
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            Set Payee
-            <select
-              value={draft.payeeId}
-              onChange={(event) => set({ payeeId: event.target.value })}
-              className={INPUT_CLASS}
-            >
-              <option value="">(don’t set)</option>
-              {options.payees.map((payee) => (
-                <option key={payee.id} value={payee.id}>
-                  {payee.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            Set Category
-            <select
-              value={draft.categoryId}
-              onChange={(event) => set({ categoryId: event.target.value })}
-              className={INPUT_CLASS}
-            >
-              <option value="">(don’t set)</option>
-              {options.categoryGroups.map((group) => (
-                <optgroup key={group.id} label={group.name}>
-                  {group.categories.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </label>
+          <ChoiceField
+            label="Set Payee"
+            value={draft.payeeId}
+            onValueChange={(payeeId) => set({ payeeId })}
+            options={[
+              { value: '', label: '(don’t set)' },
+              ...options.payees.map((payee) => ({ value: payee.id, label: payee.name })),
+            ]}
+          />
+          <ChoiceField
+            label="Set Category"
+            value={draft.categoryId}
+            onValueChange={(categoryId) => set({ categoryId })}
+            options={[
+              { value: '', label: '(don’t set)' },
+              ...options.categoryGroups.flatMap((group) =>
+                group.categories.map((category) => ({
+                  value: category.id,
+                  label: category.name,
+                  group: group.name,
+                })),
+              ),
+            ]}
+          />
         </div>
         {options.tags.length > 0 && (
           <fieldset className="flex flex-wrap gap-3">

@@ -200,7 +200,7 @@ test('manages Category groups and Categories as master / detail', async ({ page 
   await addCategoryGroup(page, leisure, 'Expense');
   await groupList.getByRole('link', { name: travel }).click();
   await travelGroup.getByLabel(`Actions for ${flights}`).click();
-  await travelGroup.getByLabel(`Move ${flights} to`).selectOption({ label: leisure });
+  await chooseOption(travelGroup.getByLabel(`Move ${flights} to`), leisure);
   await travelGroup.getByRole('button', { name: 'Move', exact: true }).click();
   await expect(travelGroup.getByRole('listitem', { name: flights })).toHaveCount(0);
   await groupList.getByRole('link', { name: leisure }).click();
@@ -209,9 +209,7 @@ test('manages Category groups and Categories as master / detail', async ({ page 
 
   // Merge it back into the renamed Category, which empties this group
   await leisureGroup.getByLabel(`Actions for ${flights}`).click();
-  await leisureGroup
-    .getByLabel(`Merge ${flights} into`)
-    .selectOption({ label: `${hotels} and B&B` });
+  await chooseOption(leisureGroup.getByLabel(`Merge ${flights} into`), `${hotels} and B&B`);
   await leisureGroup.getByRole('button', { name: 'Merge' }).click();
   await expect(leisureGroup.getByText('No Categories yet.')).toBeVisible();
 

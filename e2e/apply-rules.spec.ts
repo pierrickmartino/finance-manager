@@ -56,7 +56,7 @@ test('creates a Rule from an Unclassified Transaction and applies it to existing
   const form = drawer.getByRole('form', { name: 'Rule' });
   await expect(form.getByLabel('Name', { exact: true })).toHaveValue(groupKey);
   await expect(form.getByLabel('Condition 2 value')).toHaveValue(groupKey);
-  await form.getByLabel('Set Category').selectOption({ label: categoryName });
+  await chooseOption(form.getByLabel('Set Category'), categoryName);
   await drawer.getByRole('button', { name: 'Add Rule' }).click();
 
   // The apply preview: both Transactions would get the Category

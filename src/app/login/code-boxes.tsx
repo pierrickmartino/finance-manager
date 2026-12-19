@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef } from 'react';
-import { INPUT_CLASS } from '@/components/form';
+import { Input } from '@/components/ui/input';
 import { CODE_LENGTH, enterDigits, typedIntoBox } from '@/lib/code-entry';
 
 interface CodeBoxesProps {
@@ -28,7 +28,7 @@ export function CodeBoxes({ value, onChange }: CodeBoxesProps) {
       {Array.from({ length: CODE_LENGTH }, (_, index) => {
         const digit = (value[index] ?? '').trim();
         return (
-          <input
+          <Input
             key={index}
             ref={(element) => {
               boxes.current[index] = element;
@@ -52,7 +52,7 @@ export function CodeBoxes({ value, onChange }: CodeBoxesProps) {
                 enter(index - 1, '');
               }
             }}
-            className={`${INPUT_CLASS} h-12 w-full max-w-12 px-0 text-center font-display text-xl tabular-nums`}
+            className="h-12 w-full max-w-12 px-0 text-center font-display text-xl tabular-nums"
           />
         );
       })}

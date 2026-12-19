@@ -2,13 +2,6 @@ import { useId, type ComponentProps, type ReactNode } from 'react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
-import { INPUT_CLASS } from './surface';
-
-/** A form control's look; kept here for the forms that still draw their own controls. */
-export { INPUT_CLASS };
-
-/** A `<label>` that wraps its control: the label's words, then the field below them. */
-export const FIELD_LABEL_CLASS = 'flex flex-col gap-1 text-sm font-medium';
 
 /** The ids a field's description reads: its hint, then its error. Undefined when it has neither. */
 function describedBy(hintId: string | null, errorId: string | null): string | undefined {

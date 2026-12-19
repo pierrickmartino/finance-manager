@@ -53,20 +53,20 @@ test('creates and orders Rules, and the import preview shows what each Rule sets
 
   // A catastrophic regex is refused when the Rule is saved, the drawer staying open
   await form.getByLabel('Name', { exact: true }).fill(migrosRule);
-  await form.getByLabel('Condition 1 operator').selectOption({ label: 'matches regex' });
+  await chooseOption(form.getByLabel('Condition 1 operator'), 'matches regex');
   await form.getByLabel('Condition 1 value').fill('(a+)+');
-  await form.getByLabel('Set Payee').selectOption({ label: payeeName });
+  await chooseOption(form.getByLabel('Set Payee'), payeeName);
   await submit.click();
   await expect(form.getByRole('alert')).toContainText('nested repetition');
   await expect(drawer).toBeVisible();
 
   // The first Rule: Migros card payments on this Account get a Payee and a Category
-  await form.getByLabel('Condition 1 operator').selectOption({ label: 'contains' });
+  await chooseOption(form.getByLabel('Condition 1 operator'), 'contains');
   await form.getByLabel('Condition 1 value').fill('MIGROS exemple');
   await form.getByRole('button', { name: 'Add condition' }).click();
-  await form.getByLabel('Condition 2 field').selectOption({ label: 'Account' });
+  await chooseOption(form.getByLabel('Condition 2 field'), 'Account');
   await form.getByRole('checkbox', { name: accountLabel }).check();
-  await form.getByLabel('Set Category').selectOption({ label: categoryName });
+  await chooseOption(form.getByLabel('Set Category'), categoryName);
   await submit.click();
   // The drawer closes on the new Rule, selected in the detail pane, and the page says so
   await expect(drawer).toBeHidden();
@@ -79,11 +79,11 @@ test('creates and orders Rules, and the import preview shows what each Rule sets
   // The second Rule, from a link that opens the drawer: payments of 10 to 100 get a Tag
   await page.goto('/rules?add=rule');
   await form.getByLabel('Name', { exact: true }).fill(cardRule);
-  await form.getByLabel('Condition 1 field').selectOption({ label: 'Account' });
+  await chooseOption(form.getByLabel('Condition 1 field'), 'Account');
   await form.getByRole('checkbox', { name: accountLabel }).check();
   await form.getByRole('button', { name: 'Add condition' }).click();
-  await form.getByLabel('Condition 2 field').selectOption({ label: 'Amount' });
-  await form.getByLabel('Condition 2 operator').selectOption({ label: 'between' });
+  await chooseOption(form.getByLabel('Condition 2 field'), 'Amount');
+  await chooseOption(form.getByLabel('Condition 2 operator'), 'between');
   await form.getByLabel('Condition 2 value').fill('-100.00');
   await form.getByLabel('Condition 2 to').fill('-10');
   await form.getByRole('checkbox', { name: tagName }).check();

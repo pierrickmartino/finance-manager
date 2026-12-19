@@ -17,11 +17,13 @@ interface DateFieldProps {
   id: string;
   /** What the date is, for the calendar button's name ("From", "To"). */
   label: string;
-  /** The name the ISO date submits under. */
-  name: string;
+  /** The name the ISO date submits under; leave it out for a field a form reads from its state. */
+  name?: string;
   /** The ISO date it starts with; blank for none. */
   value: string;
   className?: string;
+  /** The field's name for assistive technology, when no label names it (a Rule condition's). */
+  ariaLabel?: string;
   required?: boolean;
   /** Marks the field invalid for a reason found outside it (the server's), beside it. */
   isInvalid?: boolean;
@@ -46,6 +48,7 @@ export function DateField({
   isInvalid: isInvalidElsewhere = false,
   describedBy,
   onValueChange,
+  ariaLabel,
 }: DateFieldProps) {
   const fmt = useFormatter();
   const { dateFormat } = fmt.settings;
@@ -78,6 +81,7 @@ export function DateField({
           <Input
             ref={field}
             id={id}
+            aria-label={ariaLabel}
             value={text}
             onChange={(event) => edit(event.target.value)}
             placeholder={dateFormat}
@@ -88,7 +92,7 @@ export function DateField({
             aria-describedby={describedBy}
             className={cn(className, 'pr-9')}
           />
-          <input type="hidden" name={name} value={iso ?? ''} />
+          {name !== undefined && <input type="hidden" name={name} value={iso ?? ''} />}
           <PopoverTrigger
             type="button"
             aria-label={`${label} on a calendar`}

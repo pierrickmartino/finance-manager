@@ -2,13 +2,13 @@ import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
 import { Logo } from '@/components/logo';
 import { Menu } from '@/components/menu';
+import { ChoiceField } from '@/components/choice-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
   BADGE_CLASS,
   CARD_CLASS,
   DETAIL_GRID_CLASS,
-  INPUT_CLASS,
   GHOST_BUTTON_CLASS,
   GROUP_LABEL_CLASS,
   SECTION_TITLE_CLASS,
@@ -214,19 +214,15 @@ function PayeeMenu({ payee, payees, location }: PayeeMenuProps) {
           confirmByValue={{ field: 'targetId', messages: mergeConfirmations(payee, payees) }}
         >
           <LocationFields location={location} omit={['payee']} />
-          <select
+          <ChoiceField
+            label={`Merge ${name} into`}
+            isLabelHidden
             name="targetId"
-            aria-label={`Merge ${name} into`}
             required
-            className={`${INPUT_CLASS} min-w-0 flex-1`}
-          >
-            <option value="">Merge into…</option>
-            {others.map((other) => (
-              <option key={other.id} value={other.id}>
-                {other.name}
-              </option>
-            ))}
-          </select>
+            placeholder="Merge into…"
+            className="min-w-0 flex-1"
+            options={others.map((other) => ({ value: other.id, label: other.name }))}
+          />
           <Button type="submit" variant="ghost">
             Merge
           </Button>

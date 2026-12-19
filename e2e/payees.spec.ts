@@ -88,7 +88,7 @@ test('manages Payees as master / detail, with each Payee’s latest Transactions
   await page.goto('/payees?q=' + suffix);
   await list.getByRole('link', { name: new RegExp(telecom) }).click();
   await telecomPane.getByText('Edit Payee', { exact: true }).click();
-  await telecomPane.getByLabel(`Merge ${telecom} into`).selectOption({ label: swisscom });
+  await chooseOption(telecomPane.getByLabel(`Merge ${telecom} into`), swisscom);
   await telecomPane.getByRole('button', { name: 'Merge' }).click();
   const swisscomPane = page.getByRole('region', { name: `Payee ${swisscom}` });
   await expect(
@@ -369,7 +369,7 @@ test('orders the Payees by largest spend, keeping the order through filter and s
   // So does the Payee a merge opens.
   page.on('dialog', (dialog) => dialog.accept());
   await addedPane.getByText('Edit Payee', { exact: true }).click();
-  await addedPane.getByLabel(`Merge ${added} into`).selectOption({ label: names.small });
+  await chooseOption(addedPane.getByLabel(`Merge ${added} into`), names.small);
   await addedPane.getByRole('button', { name: 'Merge' }).click();
   await expect(page.getByRole('region', { name: `Payee ${names.small}` })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`payee=.*&q=${suffix}&sort=spend`));
@@ -527,7 +527,7 @@ test('reads the Payees page over the Period picked in its header, keeping it as 
   page.on('dialog', (dialog) => dialog.accept());
   await expect(renamedPane.getByLabel(`Merge ${renamed} into`)).toBeHidden();
   await renamedPane.getByText('Edit Payee', { exact: true }).click();
-  await renamedPane.getByLabel(`Merge ${renamed} into`).selectOption({ label: former });
+  await chooseOption(renamedPane.getByLabel(`Merge ${renamed} into`), former);
   await renamedPane.getByRole('button', { name: 'Merge' }).click();
   await expect(formerPane).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`payee=[^&]+&q=${suffix}&period=rolling-30-days$`));

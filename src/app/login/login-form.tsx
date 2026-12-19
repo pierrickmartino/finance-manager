@@ -2,19 +2,16 @@
 
 import { useActionState, useState } from 'react';
 import { FieldError, TextField } from '@/components/form';
-import {
-  GHOST_BUTTON_CLASS,
-  LINK_BUTTON_CLASS,
-  PAGE_TITLE_CLASS,
-  PRIMARY_BUTTON_CLASS,
-} from '@/components/surface';
+import { PAGE_TITLE_CLASS } from '@/components/surface';
+import { Button } from '@/components/ui/button';
 import { isCodeComplete } from '@/lib/code-entry';
 import { loginAction } from './actions';
 import { CodeBoxes } from './code-boxes';
 
 type Step = 'password' | 'code';
 
-const WIDE_BUTTON_CLASS = `${PRIMARY_BUTTON_CLASS} py-2.5`;
+/** Continue and Sign in: full-width primary buttons, as tall as the fields. */
+const WIDE_BUTTON = 'py-2.5';
 
 /**
  * Sign in, in two steps: the password, then the authenticator code (one box per digit) or a
@@ -61,9 +58,9 @@ export function LoginForm() {
             onChange={(event) => setPassword(event.target.value)}
             className="py-2.5 text-base"
           />
-          <button type="submit" className={WIDE_BUTTON_CLASS}>
+          <Button type="submit" className={WIDE_BUTTON}>
             Continue
-          </button>
+          </Button>
         </form>
       ) : (
         <form action={formAction} className="flex flex-col gap-4">
@@ -96,35 +93,35 @@ export function LoginForm() {
               <CodeBoxes value={code} onChange={setCode} />
             </>
           )}
-          <button
+          <Button
             type="submit"
             disabled={isPending || (isRecovery ? code.trim() === '' : !isCodeComplete(code))}
-            className={WIDE_BUTTON_CLASS}
+            className={WIDE_BUTTON}
           >
             {isPending ? 'Signing in…' : 'Sign in'}
-          </button>
+          </Button>
           {state && !state.ok && <FieldError message={state.error} />}
           <div className="flex items-center justify-between gap-3 text-sm">
-            <button
+            <Button
               type="button"
-              className={GHOST_BUTTON_CLASS}
+              variant="ghost"
               onClick={() => {
                 setStep('password');
                 setCode('');
               }}
             >
               ← Back
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className={LINK_BUTTON_CLASS}
+              variant="link"
               onClick={() => {
                 setIsRecovery(!isRecovery);
                 setCode('');
               }}
             >
               {isRecovery ? 'Use your authenticator instead' : 'Use a recovery code'}
-            </button>
+            </Button>
           </div>
         </form>
       )}
