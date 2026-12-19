@@ -48,16 +48,20 @@ test('creates a Rule from an Unclassified Transaction and applies it to existing
   await addManualTransaction(page, '-4.50', `BOULANGERIE ${word.toUpperCase()} LAUSANNE 0612`);
   await addManualTransaction(page, '-6.10', `Boulangerie ${word} Lausanne 0613`);
 
-  // Create a Rule from one Transaction of the Unclassified group; the editor is prefilled
+  // Create a Rule from one Transaction of the Unclassified group: the Rules page's Add drawer
+  // opens prefilled from it
   await page.goto(`/unclassified?group=${encodeURIComponent(`${groupKey} 0612`)}`);
   await page
     .getByRole('link', { name: new RegExp(`^Create rule from BOULANGERIE ${word}`, 'i') })
     .click();
-  const form = page.getByRole('form', { name: 'Rule' });
+  await expect(page).toHaveURL(/\/rules\?add=rule&fromTransaction=[0-9a-f-]+$/);
+  const drawer = page.getByRole('dialog', { name: 'Add Rule' });
+  await expect(drawer).toContainText('Prefilled from the Transaction');
+  const form = drawer.getByRole('form', { name: 'Rule' });
   await expect(form.getByLabel('Name', { exact: true })).toHaveValue(groupKey);
   await expect(form.getByLabel('Condition 2 value')).toHaveValue(groupKey);
   await form.getByLabel('Set Category').selectOption({ label: categoryName });
-  await form.getByRole('button', { name: 'Create Rule' }).click();
+  await drawer.getByRole('button', { name: 'Add Rule' }).click();
 
   // The apply preview: both Transactions would get the Category
   await expect(page.getByRole('heading', { name: `Apply “${groupKey}”` })).toBeVisible();

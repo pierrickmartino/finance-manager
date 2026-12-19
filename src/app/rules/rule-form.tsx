@@ -1,9 +1,11 @@
 'use client';
 
-import { useActionState, useState } from 'react';
-import { FieldError } from '@/components/form';
-import { BUTTON_CLASS, INPUT_CLASS } from '@/components/named-list';
-import { PRIMARY_BUTTON_CLASS } from '@/components/surface';
+import { useActionState, useState, type ReactNode } from 'react';
+import { FieldError, TextField } from '@/components/form';
+import { INPUT_CLASS } from '@/components/surface';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 import type { ActionResult } from '@/server/actions';
 import {
   CONDITION_KIND_LABELS,
@@ -26,20 +28,26 @@ export interface RuleFormOptions {
   tags: Option[];
 }
 
-interface RuleFormProps {
-  initial: RuleDraft;
-  options: RuleFormOptions;
-  action: (
-    previous: ActionResult<unknown> | null,
-    formData: FormData,
-  ) => Promise<ActionResult<unknown>>;
-  submitLabel: string;
-}
-
 const KINDS = Object.keys(CONDITION_KIND_LABELS) as ConditionKind[];
 
 function toggle(ids: readonly string[], id: string, isOn: boolean): string[] {
   return isOn ? [...ids.filter((other) => other !== id), id] : ids.filter((other) => other !== id);
+}
+
+interface CheckFieldProps {
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  children: ReactNode;
+}
+
+/** A shadcn Checkbox named by the words beside it. */
+function CheckField({ checked, onCheckedChange, children }: CheckFieldProps) {
+  return (
+    <label className="flex items-center gap-1.5 text-sm">
+      <Checkbox checked={checked} onCheckedChange={(state) => onCheckedChange(state === true)} />
+      {children}
+    </label>
+  );
 }
 
 interface ConditionRowProps {
@@ -86,27 +94,25 @@ function ConditionRow({ index, condition, accounts, onChange, onRemove }: Condit
         </select>
       )}
       {operators && (
-        <input
+        <Input
           aria-label={`${label} value`}
           type={isDate ? 'date' : 'text'}
           inputMode={condition.kind === 'amount' ? 'decimal' : undefined}
           value={condition.value}
           onChange={(event) => set({ value: event.target.value })}
           required
-          className={INPUT_CLASS}
         />
       )}
       {operators && isBetween && (
         <>
           <span className="text-sm">and</span>
-          <input
+          <Input
             aria-label={`${label} to`}
             type={isDate ? 'date' : 'text'}
             inputMode={condition.kind === 'amount' ? 'decimal' : undefined}
             value={condition.to}
             onChange={(event) => set({ to: event.target.value })}
             required
-            className={INPUT_CLASS}
           />
         </>
       )}
@@ -126,57 +132,60 @@ function ConditionRow({ index, condition, accounts, onChange, onRemove }: Condit
           <legend className="sr-only">{`${label} Accounts`}</legend>
           <span>is one of</span>
           {accounts.map((account) => (
-            <label key={account.id} className="flex items-center gap-1">
-              <input
-                type="checkbox"
-                checked={condition.accountIds.includes(account.id)}
-                onChange={(event) =>
-                  set({
-                    accountIds: toggle(condition.accountIds, account.id, event.target.checked),
-                  })
-                }
-              />
+            <CheckField
+              key={account.id}
+              checked={condition.accountIds.includes(account.id)}
+              onCheckedChange={(isOn) =>
+                set({ accountIds: toggle(condition.accountIds, account.id, isOn) })
+              }
+            >
               {account.name}
-            </label>
+            </CheckField>
           ))}
         </fieldset>
       )}
-      <button
+      <Button
         type="button"
+        variant="secondary"
+        size="sm"
         onClick={onRemove}
-        className={BUTTON_CLASS}
         aria-label={`Remove ${label.toLowerCase()}`}
       >
         Remove
-      </button>
+      </Button>
     </li>
   );
 }
 
-/** Creates or edits a Rule: name, AND-ed conditions, actions (spec 69-74). */
-export function RuleForm({ initial, options, action, submitLabel }: RuleFormProps) {
-  const [draft, setDraft] = useState(initial);
-  const [state, formAction, isPending] = useActionState(action, null);
-  const set = (changes: Partial<RuleDraft>) => setDraft((current) => ({ ...current, ...changes }));
+interface RuleFieldsProps {
+  draft: RuleDraft;
+  onDraftChange: (draft: RuleDraft) => void;
+  options: RuleFormOptions;
+}
+
+/**
+ * A Rule's fields, the same in the Add drawer and on the Rule's page: name, AND-ed conditions,
+ * actions (spec 69-74). The whole draft submits as JSON under `rule`.
+ */
+export function RuleFields({ draft, onDraftChange, options }: RuleFieldsProps) {
+  const set = (changes: Partial<RuleDraft>) => onDraftChange({ ...draft, ...changes });
   const setCondition = (index: number, condition: ConditionDraft) =>
     set({ conditions: draft.conditions.map((old, i) => (i === index ? condition : old)) });
 
   return (
-    <form action={formAction} aria-label="Rule" className="flex flex-col gap-5">
+    <>
       <input type="hidden" name="rule" value={JSON.stringify(draft)} />
-      <label className="flex flex-col gap-1 text-sm font-medium">
-        Name
-        <input
-          value={draft.name}
-          onChange={(event) => set({ name: event.target.value })}
-          required
-          maxLength={100}
-          className={INPUT_CLASS}
-        />
-      </label>
+      <TextField
+        label="Name"
+        value={draft.name}
+        onChange={(event) => set({ name: event.target.value })}
+        required
+        maxLength={100}
+        autoComplete="off"
+      />
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm font-medium">When all of these match</legend>
+        <legend className="mb-1 text-sm font-medium">When all of these match</legend>
         <ol className="flex flex-col gap-2">
           {draft.conditions.map((condition, index) => (
             <ConditionRow
@@ -190,20 +199,21 @@ export function RuleForm({ initial, options, action, submitLabel }: RuleFormProp
           ))}
         </ol>
         <div>
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={() => set({ conditions: [...draft.conditions, emptyCondition()] })}
-            className={BUTTON_CLASS}
           >
             Add condition
-          </button>
+          </Button>
         </div>
       </fieldset>
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm font-medium">Then</legend>
+        <legend className="mb-1 text-sm font-medium">Then</legend>
         <div className="flex flex-wrap gap-4">
-          <label className="flex flex-col gap-1 text-sm">
+          <label className="flex flex-col gap-1 text-sm font-medium">
             Set Payee
             <select
               value={draft.payeeId}
@@ -218,7 +228,7 @@ export function RuleForm({ initial, options, action, submitLabel }: RuleFormProp
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-sm">
+          <label className="flex flex-col gap-1 text-sm font-medium">
             Set Category
             <select
               value={draft.categoryId}
@@ -239,38 +249,50 @@ export function RuleForm({ initial, options, action, submitLabel }: RuleFormProp
           </label>
         </div>
         {options.tags.length > 0 && (
-          <fieldset className="flex flex-wrap gap-3 text-sm">
-            <legend className="mb-1">Add Tags</legend>
+          <fieldset className="flex flex-wrap gap-3">
+            <legend className="mb-1 text-sm">Add Tags</legend>
             {options.tags.map((tag) => (
-              <label key={tag.id} className="flex items-center gap-1">
-                <input
-                  type="checkbox"
-                  checked={draft.tagIds.includes(tag.id)}
-                  onChange={(event) =>
-                    set({ tagIds: toggle(draft.tagIds, tag.id, event.target.checked) })
-                  }
-                />
+              <CheckField
+                key={tag.id}
+                checked={draft.tagIds.includes(tag.id)}
+                onCheckedChange={(isOn) => set({ tagIds: toggle(draft.tagIds, tag.id, isOn) })}
+              >
                 {tag.name}
-              </label>
+              </CheckField>
             ))}
           </fieldset>
         )}
       </fieldset>
 
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={draft.enabled}
-          onChange={(event) => set({ enabled: event.target.checked })}
-        />
+      <CheckField checked={draft.enabled} onCheckedChange={(enabled) => set({ enabled })}>
         Enabled
-      </label>
+      </CheckField>
+    </>
+  );
+}
 
+interface EditRuleFormProps {
+  initial: RuleDraft;
+  options: RuleFormOptions;
+  action: (
+    previous: ActionResult<unknown> | null,
+    formData: FormData,
+  ) => Promise<ActionResult<unknown>>;
+}
+
+/** Edits a Rule on its own page, with the Add drawer's fields. */
+export function EditRuleForm({ initial, options, action }: EditRuleFormProps) {
+  const [draft, setDraft] = useState(initial);
+  const [state, formAction, isPending] = useActionState(action, null);
+
+  return (
+    <form action={formAction} aria-label="Rule" className="flex flex-col gap-5">
+      <RuleFields draft={draft} onDraftChange={setDraft} options={options} />
       {state && !state.ok && <FieldError message={state.error} />}
       <div>
-        <button type="submit" disabled={isPending} className={PRIMARY_BUTTON_CLASS}>
-          {submitLabel}
-        </button>
+        <Button type="submit" disabled={isPending}>
+          Save Rule
+        </Button>
       </div>
     </form>
   );
