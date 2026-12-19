@@ -7,10 +7,10 @@ import { getFormatter } from '@/server/formatter';
 import type { ServiceContext } from '@/server/services/context';
 import { NotFoundError } from '@/server/services/errors';
 import { getRule, type Rule } from '@/server/services/rules';
-import { saveRuleAction } from '../actions';
+import { updateRuleAction } from '../actions';
 import { loadRuleOptions } from '../load';
 import { ruleToDraft } from '../rule-draft';
-import { RuleForm } from '../rule-form';
+import { EditRuleForm } from '../rule-form';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
 
 export const metadata: Metadata = { title: 'Edit Rule · Finance Manager' };
@@ -48,11 +48,10 @@ export default async function EditRulePage({ params }: { params: Promise<{ id: s
           Changes made by this Rule
         </Link>
       </p>
-      <RuleForm
+      <EditRuleForm
         initial={ruleToDraft(rule, fmt)}
         options={options}
-        action={saveRuleAction.bind(null, rule.id)}
-        submitLabel="Save Rule"
+        action={updateRuleAction.bind(null, rule.id)}
       />
     </section>
   );

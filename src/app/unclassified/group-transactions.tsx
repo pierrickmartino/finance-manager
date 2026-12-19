@@ -154,7 +154,7 @@ export function GroupTransactions({
                         </Link>{' '}
                         ·{' '}
                         <Link
-                          href={`/rules/new?fromTransaction=${transaction.id}`}
+                          href={`/rules?add=rule&fromTransaction=${transaction.id}`}
                           aria-label={`Create rule from ${name} on ${date}`}
                           className="hover:underline"
                         >

@@ -64,7 +64,10 @@ export function ClassificationPanel({ view, nextHref = null }: ClassificationPan
         tranches={view.tranches}
       />
       <LockedFields classification={classification} />
-      <Link href={`/rules/new?fromTransaction=${transaction.id}`} className="text-sm underline">
+      <Link
+        href={`/rules?add=rule&fromTransaction=${transaction.id}`}
+        className="text-sm underline"
+      >
         Create rule from this Transaction
       </Link>
     </section>
