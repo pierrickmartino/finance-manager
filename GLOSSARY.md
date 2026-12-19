@@ -26,7 +26,7 @@ The single currency, CHF, in which all amounts are reported and shown. It never 
 _Avoid_: Reporting currency, home currency
 
 **FX rate**:
-The rate on a given date for converting one Currency into the Base currency.
+The rate on a given date for converting one Currency into the Base currency. A Currency the ECB does not quote but that is pegged to one it does, such as AED to USD, takes its rate from that Currency's rate and the peg.
 _Avoid_: Exchange rate, conversion rate
 
 **Net worth**:

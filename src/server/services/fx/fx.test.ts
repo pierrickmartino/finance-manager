@@ -253,6 +253,33 @@ describe('daily fetch', () => {
     ]);
     expect((await getRate(t.ctx, 'GBP', '2021-01-04')).rateToChf).toBe('1.1');
   });
+
+  it('derives AED, which the ECB does not quote, from USD at its fixed peg', async () => {
+    setNow('2025-01-14T16:30:00Z');
+    await addAccount('Dirhams', 'AED');
+    const { source, requests } = stubEcb({ CHF: '0.9350', USD: '1.1000', AED: '4.0000' });
+
+    await fetchDailyRates(t.ctx, source);
+
+    expect(requests).toEqual([
+      { currencies: ['CHF', 'USD'], from: '2020-12-25', to: '2025-01-14' },
+    ]);
+    // 0.9350 CHF per EUR / (1.1000 USD per EUR × 3.6725 AED per USD), to 10 decimals.
+    expect((await getRate(t.ctx, 'AED', '2021-01-04')).rateToChf).toBe('0.231449966');
+  });
+
+  it('does not refetch from 2021 once a pegged Currency has its rates', async () => {
+    setNow('2025-01-14T16:30:00Z');
+    await addAccount('Dirhams', 'AED');
+    await fetchDailyRates(t.ctx, stubEcb({ CHF: '0.9350', USD: '1.1000' }).source);
+    const { source, requests } = stubEcb({ CHF: '0.9350', USD: '1.1000' });
+
+    await fetchDailyRates(t.ctx, source);
+
+    expect(requests).toEqual([
+      { currencies: ['CHF', 'USD'], from: '2025-01-07', to: '2025-01-14' },
+    ]);
+  });
 });
 
 describe('rate status', () => {
