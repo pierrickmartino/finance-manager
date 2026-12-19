@@ -585,3 +585,35 @@ test('with no loan Account to hold it, the Add Tranche drawer says so and links 
     await withServices((ctx) => restoreAccounts(ctx, setAside));
   }
 });
+
+test('adds a Valuation to the Real Estate from its Add drawer, the Real Estate fixed', async ({
+  page,
+}) => {
+  const name = `Villa ${Date.now()}`;
+  const realEstate = await withServices((ctx) => createRealEstate(ctx, { name }));
+  await page.goto(`/mortgages/real-estate/${realEstate.id}?date=2025-01-01`);
+  await expect(page.getByRole('form', { name: 'Add a Valuation' })).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Add Valuation' }).click();
+  await expect(page).toHaveURL(/\?date=2025-01-01&add=valuation$/);
+  const drawer = addDrawer(page, 'Add Valuation');
+  const fixedRealEstate = drawer.getByLabel('Real Estate', { exact: true });
+  await expect(fixedRealEstate).toHaveValue(name);
+  await expect(fixedRealEstate).not.toBeEditable();
+
+  await drawer.getByLabel('Date').fill('2024-06-30');
+  await drawer.getByLabel('Valuation (CHF)').fill('much');
+  await drawer.getByRole('button', { name: 'Add Valuation' }).click();
+  await expect(drawer.getByText('Valuation "much" is not a number')).toHaveRole('alert');
+  await expect(drawer).toBeVisible();
+
+  await drawer.getByLabel('Valuation (CHF)').fill('1500000');
+  await drawer.getByRole('button', { name: 'Add Valuation' }).click();
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(/\?date=2025-01-01$/);
+  await expect(
+    page.getByRole('status').filter({ hasText: /^Valuation of .+ added\.$/ }),
+  ).toHaveCount(1);
+  await expect(page.getByRole('table', { name: 'Valuations' })).toContainText("1'500'000");
+  await expect(page.getByRole('group', { name: 'Value on' })).toContainText("1'500'000");
+});
