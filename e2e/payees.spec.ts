@@ -9,7 +9,7 @@ import { editClassification } from '../src/server/services/transactions';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
 import { seedLogo } from './support/logos';
 import { withServices } from './support/services';
-import { addPayee } from './support/payees';
+import { addPayee, addPayeeDrawer } from './support/payees';
 import { openMoreFilters, openTransaction } from './support/transactions';
 import { chooseOption, openAccountManage, openAddAccount } from './support/accounts';
 
@@ -114,6 +114,76 @@ test('manages Payees as master / detail, with each Payee’s latest Transactions
   await expect(list.getByRole('link', { name: new RegExp(unused) })).toHaveCount(0);
   // The list stays as it was, without the deleted Payee in the URL
   await expect(page).toHaveURL(/\/payees$/);
+});
+
+test('Add Payee sits at the right of the title row; the old New Payee menu is gone', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/payees');
+
+  const title = (await page.getByRole('heading', { name: 'Payees', level: 1 }).boundingBox())!;
+  const button = (await page.getByRole('link', { name: 'Add Payee' }).boundingBox())!;
+  expect(button.x, 'right of the title').toBeGreaterThan(title.x + title.width);
+  expect(button.x + button.width, 'at the right edge').toBeGreaterThan(1280 * 0.6);
+  expect(Math.abs(button.y + button.height / 2 - (title.y + title.height / 2))).toBeLessThan(
+    title.height,
+  );
+  await expect(page.getByText('+ New Payee')).toHaveCount(0);
+  await expect(page.getByRole('form', { name: 'New Payee' })).toHaveCount(0);
+});
+
+test('creates a Payee from the Add drawer, announces it and opens it', async ({ page }) => {
+  const name = `Galaxus ${Date.now()}`;
+  await page.goto('/payees');
+
+  await page.getByRole('link', { name: 'Add Payee' }).click();
+  await expect(page).toHaveURL(/\/payees\?add=payee$/);
+  const drawer = addPayeeDrawer(page);
+  await drawer.getByLabel('Payee name').fill(name);
+  await drawer.getByRole('button', { name: 'Add Payee' }).click();
+
+  await expect(drawer).toBeHidden();
+  await expect(page.getByRole('status').filter({ hasText: `Payee ${name} added.` })).toHaveCount(1);
+  await expect(page).toHaveURL(/\/payees\?payee=[0-9a-f-]+$/);
+  await expect(
+    page.getByRole('navigation', { name: 'Payees' }).getByRole('link', { name: new RegExp(name) }),
+  ).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('region', { name: `Payee ${name}` })).toBeVisible();
+});
+
+test('keeps the drawer open with the reason a Payee could not be created', async ({ page }) => {
+  const name = `Migros ${Date.now()}`;
+  await addPayee(page, name);
+
+  await page.goto('/payees?add=payee');
+  const drawer = addPayeeDrawer(page);
+  await drawer.getByLabel('Payee name').fill(name);
+  await drawer.getByRole('button', { name: 'Add Payee' }).click();
+
+  await expect(drawer.getByText(`A Payee named "${name}" already exists`)).toHaveRole('alert');
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByLabel('Payee name')).toHaveValue(name);
+});
+
+test('a link opens the drawer directly; Esc and Cancel close it, keeping the list as it stands', async ({
+  page,
+}) => {
+  const suffix = Date.now().toString(36);
+  await page.goto(`/payees?q=${suffix}&sort=spend&add=payee`);
+  const drawer = addPayeeDrawer(page);
+  await expect(drawer).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`/payees\\?q=${suffix}&sort=spend$`));
+  await expect(page.getByRole('link', { name: 'Add Payee' })).toBeFocused();
+
+  await page.getByRole('link', { name: 'Add Payee' }).click();
+  await expect(page).toHaveURL(new RegExp(`/payees\\?q=${suffix}&sort=spend&add=payee$`));
+  await drawer.getByRole('button', { name: 'Cancel' }).click();
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`/payees\\?q=${suffix}&sort=spend$`));
 });
 
 test('shows each Payee’s total over the last 12 months, and its Transaction count in the detail pane', async ({
@@ -284,13 +354,17 @@ test('orders the Payees by largest spend, keeping the order through filter and s
 
   // A new Payee opens in the list as it stands: filtered and by spend.
   const added = `Ccc added ${suffix}`;
-  await list.getByText('+ New Payee').click();
-  const newPayee = page.getByRole('form', { name: 'New Payee' });
-  await newPayee.getByLabel('Payee name').fill(added);
-  await newPayee.getByRole('button', { name: 'Add Payee' }).click();
+  await page.getByRole('link', { name: 'Add Payee' }).click();
+  const drawer = addPayeeDrawer(page);
+  await drawer.getByLabel('Payee name').fill(added);
+  await drawer.getByRole('button', { name: 'Add Payee' }).click();
+  await expect(drawer).toBeHidden();
   const addedPane = page.getByRole('region', { name: `Payee ${added}` });
   await expect(addedPane).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`payee=.*&q=${suffix}&sort=spend`));
+  await expect(page).toHaveURL(/[?&]payee=/);
+  await expect(page).toHaveURL(new RegExp(`[?&]q=${suffix}(&|$)`));
+  await expect(page).toHaveURL(/[?&]sort=spend(&|$)/);
+  await expect(page).not.toHaveURL(/add=/);
 
   // So does the Payee a merge opens.
   page.on('dialog', (dialog) => dialog.accept());

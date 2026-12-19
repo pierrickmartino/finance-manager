@@ -14,7 +14,7 @@ import {
 } from './support/transactions';
 import { viewTransitionMotionDuring } from './support/view-transitions';
 import { chooseOption, openAccountManage, openAddAccount } from './support/accounts';
-import { addExpenseCategory } from './support/categories';
+import { addCategory, addExpenseCategory } from './support/categories';
 
 test('searches imported Transactions and opens one with its bank fields and History', async ({
   page,
@@ -471,13 +471,64 @@ test('walks the list from the keyboard, past a skip link, and filters dates as t
   await expect(search.getByRole('link', { name: 'Remove filter From 15.10.2025' })).toBeVisible();
 });
 
+test('picks a date on a calendar, by keyboard or by pointer, and Escape closes only the calendar', async ({
+  page,
+}) => {
+  await page.goto('/transactions');
+  const search = await openMoreFilters(page);
+  const from = search.getByLabel('From', { exact: true });
+  await from.fill('15.10.2025');
+
+  // The calendar opens on the typed date's month, the typed day chosen and focused
+  await search.getByRole('button', { name: 'From on a calendar' }).click();
+  const calendar = page.getByRole('dialog', { name: 'From on a calendar' });
+  await expect(calendar).toBeVisible();
+  await expect(calendar.getByText('October 2025')).toBeVisible();
+  const typedDay = calendar.getByRole('button', { name: /October 15th, 2025/ });
+  await expect(typedDay).toBeFocused();
+
+  // The arrows walk the days and Enter picks one: the field shows it, focus goes back
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(calendar).toBeHidden();
+  await expect(from).toHaveValue('16.10.2025');
+  await expect(search.getByRole('button', { name: 'From on a calendar' })).toBeFocused();
+
+  // Escape closes the calendar alone: the filters stay open and the date unchanged
+  await search.getByRole('button', { name: 'From on a calendar' }).click();
+  await expect(calendar).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(calendar).toBeHidden();
+  await expect(from).toBeVisible();
+  await expect(from).toHaveValue('16.10.2025');
+
+  // A day clicked fills the field, and the filters still stay open
+  await search.getByRole('button', { name: 'To on a calendar' }).click();
+  const toCalendar = page.getByRole('dialog', { name: 'To on a calendar' });
+  await toCalendar.getByRole('button', { name: 'Go to the Previous Month' }).click();
+  const firstDay = toCalendar.locator('[role="gridcell"]:not([data-outside]) button').first();
+  await firstDay.click();
+  await expect(toCalendar).toBeHidden();
+  const to = search.getByLabel('To', { exact: true });
+  await expect(to).toHaveValue(/^01\.\d\d\.\d{4}$/);
+
+  // The field still submits the ISO date
+  await to.fill('31.10.2025');
+  await search.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(page).toHaveURL(/from=2025-10-16/);
+  await expect(page).toHaveURL(/to=2025-10-31/);
+});
+
 test('suggests a Payee, picks a Category by searching, and saves and goes to the next', async ({
   page,
 }) => {
   const suffix = Date.now();
+  const groupName = `Group ${suffix}`;
   const categoryName = `Keyed ${suffix}`;
+  const otherName = `Keyed too ${suffix}`;
   await page.goto('/categories');
-  await addExpenseCategory(page, `Group ${suffix}`, categoryName);
+  await addExpenseCategory(page, groupName, categoryName);
+  await addCategory(page, groupName, otherName);
   const accountName = await importUbsAccount(page, 'Suggest');
   const rows = await listAccount(page, accountName);
   const drawer = await openTransaction(page, rows.first());
@@ -487,13 +538,51 @@ test('suggests a Payee, picks a Category by searching, and saves and goes to the
   await form.getByRole('button', { name: /^Use / }).click();
   await expect(form.getByLabel('Payee', { exact: true })).not.toHaveValue('');
 
-  // The Category field searches, as the dock's picker does; Escape closes only the picker
-  await form.getByLabel(/^Category/).click();
+  // The Category field is a combobox: its list is grouped by Category group, Unclassified first
+  const field = form.getByLabel(/^Category/);
+  await expect(field).toHaveRole('combobox');
+  await field.click();
   const picker = form.getByRole('dialog', { name: 'Choose a Category' });
-  await picker.getByRole('textbox').fill(categoryName.slice(0, 5));
+  const search = picker.getByRole('combobox', { name: 'Find a Category' });
+  await expect(search).toBeFocused();
+  const list = picker.getByRole('listbox');
+  await expect(list.getByRole('option').first()).toHaveText('Unclassified');
+  await expect(list.getByRole('group', { name: groupName }).getByRole('option')).toHaveText([
+    categoryName,
+    otherName,
+  ]);
+
+  // Typing narrows the list as it goes; Escape closes only the picker, back on the field
+  await search.fill(`too ${suffix}`);
+  await expect(list.getByRole('option')).toHaveText([otherName]);
+  await search.fill(String(suffix));
+  await expect(list.getByRole('option')).toHaveText([categoryName, otherName]);
   await page.keyboard.press('Escape');
   await expect(picker).toBeHidden();
   await expect(drawer).toBeVisible();
+  await expect(field).toBeFocused();
+
+  // The arrow keys walk the matches and Enter takes the one reached
+  await page.keyboard.press('Enter');
+  await search.fill(String(suffix));
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(picker).toBeHidden();
+  await expect(field).toHaveText(otherName);
+  await expect(field).toBeFocused();
+
+  // Enter alone takes the first match; Unclassified clears the field
+  await field.click();
+  await search.fill(String(suffix));
+  await page.keyboard.press('Enter');
+  await expect(field).toHaveText(categoryName);
+  await field.click();
+  await list.getByRole('option', { name: 'Unclassified' }).click();
+  await expect(field).toHaveText('Unclassified');
+  await field.click();
+  await search.fill('no such Category');
+  await expect(picker.getByText('No Category matches.')).toBeVisible();
+  await page.keyboard.press('Escape');
   await chooseCategory(form, categoryName);
 
   // Save and next saves, then opens the next Transaction of the list

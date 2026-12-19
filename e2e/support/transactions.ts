@@ -125,12 +125,12 @@ export async function listShown(rows: Locator): Promise<void> {
 
 /**
  * Picks a Category in a Classification form: its field opens the searchable picker, where the
- * Category's own button sets it.
+ * Category's own option sets it.
  */
 export async function chooseCategory(form: Locator, categoryName: string): Promise<void> {
   await form.getByLabel(/^Category/).click();
   await form
     .getByRole('dialog', { name: 'Choose a Category' })
-    .getByRole('button', { name: categoryName, exact: true })
+    .getByRole('option', { name: categoryName, exact: true })
     .click();
 }
