@@ -19,7 +19,7 @@ An Account's Transactions over one Period chosen by preset, oldest first, each w
 _Avoid_: Statement, account statement, register
 
 **Currency**:
-The ISO currency in which an Account holds its amounts (CHF, EUR).
+The ISO currency in which an Account holds its amounts (such as CHF, EUR or GBP).
 
 **Base currency**:
 The single currency, CHF, in which all amounts are reported and shown. It never changes.
