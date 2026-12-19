@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { addManualTransaction } from './support/manual-transactions';
 import {
   backToList,
   chooseCategory,
@@ -394,17 +395,12 @@ test('a one-Account list names no Account and no "Manual", and shows a Payee row
   await openAccountManage(page, accountName);
 
   // Two Manual transactions: one will get a Payee, one keeps the bank's text as its name
-  const entry = page.getByRole('region', { name: 'Manual transactions' });
   const manual: [date: string, description: string][] = [
     ['2025-03-01', 'PAYPAL *NETFLIX 4029357733'],
     ['2025-03-02', 'TWINT PAYMENT 0791234567'],
   ];
   for (const [date, description] of manual) {
-    await entry.getByLabel('Date').fill(date);
-    await entry.getByLabel('Amount (CHF)').fill('-15.90');
-    await entry.getByLabel('Description').fill(description);
-    await entry.getByLabel('Description').press('Enter');
-    await expect(entry.getByRole('status')).toContainText(description);
+    await addManualTransaction(page, { date, amount: '-15.90', description });
   }
 
   const rows = await listAccountRows(page, accountName, 2);

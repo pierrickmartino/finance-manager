@@ -46,7 +46,7 @@ export function TrancheTimeline({ summary, fmt }: TrancheTimelineProps) {
         )}
       </div>
       {summary.tranches.length === 0 ? (
-        <p className="text-sm text-muted">No Tranche yet. Add one under Manage this Mortgage.</p>
+        <p className="text-sm text-muted">No Tranche yet. Add one with Add Tranche.</p>
       ) : (
         <TimelineTable summary={summary} fmt={fmt} />
       )}

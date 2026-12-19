@@ -2,8 +2,6 @@ import Link from 'next/link';
 import type { Formatter } from '@/lib/format';
 import type { Account } from '@/server/services/accounts';
 import type { Transaction } from '@/server/services/transactions/model';
-import { createManualTransactionAction } from './actions';
-import { ManualTransactionForm } from './manual-transaction-form';
 import {
   DATA_CELL_CLASS as CELL,
   DATA_HEAD_CLASS as HEAD,
@@ -17,16 +15,16 @@ interface ManualTransactionsSectionProps {
   account: Account;
   transactions: Transaction[];
   fmt: Formatter;
-  /** Today in Swiss time: the quick-entry form's first date. */
-  today: string;
 }
 
-/** Quick entry and the list of an Account's Manual transactions (spec 39–40). */
+/**
+ * The list of an Account's Manual transactions (spec 39–40), each edited on its own page. They
+ * are added from the Account page's Add button, in the Add drawer.
+ */
 export function ManualTransactionsSection({
   account,
   transactions,
   fmt,
-  today,
 }: ManualTransactionsSectionProps) {
   const { currency } = account;
   return (
@@ -34,15 +32,6 @@ export function ManualTransactionsSection({
       <h2 id="manual-transactions" className={SECTION_TITLE_CLASS}>
         Manual transactions
       </h2>
-      {!account.archivedAt && (
-        <ManualTransactionForm
-          action={createManualTransactionAction.bind(null, account.id)}
-          currency={currency}
-          submitLabel="Add"
-          submitTone="secondary"
-          defaultDate={transactions.at(-1)?.bookingDate ?? today}
-        />
-      )}
       {transactions.length === 0 ? (
         <p className="text-sm text-muted">No Manual transactions yet.</p>
       ) : (

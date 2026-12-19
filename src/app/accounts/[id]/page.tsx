@@ -16,7 +16,10 @@ import { AccountTabs } from './account-tabs';
 import { CompletenessNotice } from './completeness-notice';
 import { LedgerTab } from './ledger-tab';
 import { ManageTab } from './manage-tab';
+import { AddDrawers } from './add-drawers';
+import { AddButton } from '@/components/add-button';
 import { HEADLINE_AMOUNT_CLASS, PAGE_TITLE_CLASS } from '@/components/surface';
+import { TitleRow } from '@/components/title-row';
 
 export const metadata: Metadata = { title: 'Account · Finance Manager' };
 
@@ -37,6 +40,8 @@ async function loadAccount(id: string): Promise<Account> {
 /**
  * An Account's page: its name over its balance, the notices of what its Completeness check found,
  * then two tabs kept in the URL, its Ledger (the default) and Manage, with its History beside them.
+ * Its Add button adds a Manual transaction or a Balance snapshot to it, in the Add drawer
+ * (`?add=manual-transaction`, `?add=balance-snapshot`, ADR-0046).
  */
 export default async function AccountPage({ params, searchParams }: AccountPageProps) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
@@ -59,7 +64,18 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
         <Link href="/accounts" className="text-sm text-muted hover:underline">
           ← Accounts
         </Link>
-        <h1 className={PAGE_TITLE_CLASS}>{account.name}</h1>
+        <TitleRow
+          aside={
+            <AddButton
+              choices={[
+                { kind: 'manual-transaction', item: 'Manual transaction' },
+                { kind: 'balance-snapshot', item: 'Balance snapshot' },
+              ]}
+            />
+          }
+        >
+          <h1 className={PAGE_TITLE_CLASS}>{account.name}</h1>
+        </TitleRow>
         <p className="mt-1">
           <span className="sr-only">Balance </span>
           <span className={HEADLINE_AMOUNT_CLASS}>
@@ -116,6 +132,7 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
       ) : (
         <ManageTab account={account} snapshots={snapshots} fmt={fmt} />
       )}
+      <AddDrawers account={account} today={swissToday()} />
     </section>
   );
 }

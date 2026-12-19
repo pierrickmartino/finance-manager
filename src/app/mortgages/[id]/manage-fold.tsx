@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { SMALL_BUTTON_CLASS } from '@/components/surface';
 
 interface ManageFoldProps {
-  /** Open on arrival: a Mortgage with no Tranche yet has nothing else to show. */
+  /** Open on arrival: a Mortgage naming no Real Estate yet needs one chosen here. */
   isOpenAtFirst: boolean;
   children: ReactNode;
 }

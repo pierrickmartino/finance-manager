@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { addManualTransaction } from './support/manual-transactions';
 import { createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
 import { createCategory, createCategoryGroup } from '../src/server/services/categories';
@@ -30,13 +31,8 @@ async function openNewManualAccount(page: Page, accountName: string, bankName: s
   await expect(page.getByRole('heading', { name: accountName })).toBeVisible();
 }
 
-async function addManualTransaction(page: Page, amount: string, description: string) {
-  const entry = page.getByRole('region', { name: 'Manual transactions' });
-  await entry.getByLabel('Date').fill('2025-04-02');
-  await entry.getByLabel('Amount (CHF)').fill(amount);
-  await entry.getByLabel('Description').fill(description);
-  await entry.getByLabel('Description').press('Enter');
-  await expect(entry.getByRole('status')).toContainText(`Added ${description}`);
+async function addManualTransactionOn(page: Page, amount: string, description: string) {
+  await addManualTransaction(page, { date: '2025-04-02', amount, description });
 }
 
 test('classifies a whole group and selected Transactions from the Unclassified view', async ({
@@ -53,11 +49,11 @@ test('classifies a whole group and selected Transactions from the Unclassified v
 
   // Two spellings of one description, and a group of three others
   await openNewManualAccount(page, `Unclassified account ${suffix}`, `Unclassified bank ${suffix}`);
-  await addManualTransaction(page, '-4.50', `CAFÉ ROSE ${suffix}`);
-  await addManualTransaction(page, '-5.20', `Cafe  Rose ${suffix}`);
-  await addManualTransaction(page, '-2.00', `Kiosk ${suffix}`);
-  await addManualTransaction(page, '-3.00', `Kiosk ${suffix}`);
-  await addManualTransaction(page, '-4.00', `Kiosk ${suffix}`);
+  await addManualTransactionOn(page, '-4.50', `CAFÉ ROSE ${suffix}`);
+  await addManualTransactionOn(page, '-5.20', `Cafe  Rose ${suffix}`);
+  await addManualTransactionOn(page, '-2.00', `Kiosk ${suffix}`);
+  await addManualTransactionOn(page, '-3.00', `Kiosk ${suffix}`);
+  await addManualTransactionOn(page, '-4.00', `Kiosk ${suffix}`);
 
   // The progress figure
   await page.goto('/unclassified');

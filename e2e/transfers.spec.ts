@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { addManualTransaction } from './support/manual-transactions';
 import { openFullPage, openTransaction } from './support/transactions';
 import { chooseOption, openAccountManage, openAddAccount } from './support/accounts';
 import { addCategory, addCategoryGroup } from './support/categories';
@@ -119,14 +120,12 @@ async function manualAccountWith(
   await form.getByRole('button', { name: 'Add Account' }).click();
   await openAccountManage(page, name);
 
-  const entry = page.getByRole('region', { name: 'Manual transactions' });
-  await entry.getByLabel('Date').fill('2025-10-10');
-  await entry.getByLabel('Amount (CHF)').fill(amount);
-  await entry.getByLabel('Description').fill(description);
-  await entry.getByLabel('Description').press('Enter');
-  await expect(entry.getByRole('table', { name: 'Manual transactions' })).toContainText(
-    description,
-  );
+  await addManualTransaction(page, { date: '2025-10-10', amount, description });
+  await expect(
+    page
+      .getByRole('region', { name: 'Manual transactions' })
+      .getByRole('table', { name: 'Manual transactions' }),
+  ).toContainText(description);
   return new URL(page.url()).pathname.split('/').at(-1)!;
 }
 

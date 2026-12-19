@@ -1,7 +1,10 @@
 'use client';
 
+import { useActionState } from 'react';
 import { ActionForm } from '@/components/action-form';
-import { SubmitButton, TextField } from '@/components/form';
+import { AddDrawerForm, useAddDrawer } from '@/components/add-drawer';
+import { FieldError, SubmitButton, TextField } from '@/components/form';
+import type { ActionResult } from '@/server/actions';
 import { useFormatter } from '@/components/formatter-provider';
 import { DANGER_BUTTON_CLASS } from '@/components/surface';
 import { BASE_CURRENCY } from '@/server/services/fx/constants';
@@ -17,12 +20,31 @@ import {
 
 const NAME_MAX_LENGTH = 100;
 
+/**
+ * The Add drawer's Real Estate form: its name. Once created, the drawer closes and the page
+ * announces it, the new Real Estate on its ledger.
+ */
 export function CreateRealEstateForm() {
+  const { finish } = useAddDrawer();
+  const [state, formAction, isPending] = useActionState(
+    async (previous: ActionResult<RealEstate> | null, formData: FormData) => {
+      const result = await createRealEstateAction(previous, formData);
+      if (result.ok) finish({ announce: `Real Estate ${result.data.name} added.` });
+      return result;
+    },
+    null,
+  );
   return (
-    <ActionForm action={createRealEstateAction} label="New Real Estate" successMessage="Added.">
-      <TextField label="Real Estate name" name="name" required maxLength={NAME_MAX_LENGTH} />
-      <SubmitButton isPending={false}>Add Real Estate</SubmitButton>
-    </ActionForm>
+    <AddDrawerForm action={formAction} isPending={isPending}>
+      <TextField
+        label="Real Estate name"
+        name="name"
+        required
+        maxLength={NAME_MAX_LENGTH}
+        autoComplete="off"
+      />
+      {state && !state.ok && <FieldError message={state.error} />}
+    </AddDrawerForm>
   );
 }
 
@@ -60,15 +82,28 @@ export function DeleteRealEstateButton({ realEstate }: { realEstate: RealEstate 
   );
 }
 
-/** Records a Valuation: what the Real Estate is worth on a date, in CHF only (ADR-0045). */
-export function RecordValuationForm({ realEstateId }: { realEstateId: string }) {
+/**
+ * The Add drawer's Valuation form, the Real Estate fixed: what it is worth on a date, in CHF only
+ * (ADR-0045). Once recorded, the drawer closes and the page announces it.
+ */
+export function RecordValuationForm({
+  realEstate,
+}: {
+  realEstate: Pick<RealEstate, 'id' | 'name'>;
+}) {
   const fmt = useFormatter();
+  const { finish } = useAddDrawer();
+  const [state, formAction, isPending] = useActionState(
+    async (previous: ActionResult<Valuation> | null, formData: FormData) => {
+      const result = await recordValuationAction(realEstate.id, previous, formData);
+      if (result.ok) finish({ announce: `Valuation of ${fmt.date(result.data.date)} added.` });
+      return result;
+    },
+    null,
+  );
   return (
-    <ActionForm
-      action={recordValuationAction.bind(null, realEstateId)}
-      label="Add a Valuation"
-      successMessage="Valuation added."
-    >
+    <AddDrawerForm action={formAction} isPending={isPending}>
+      <TextField label="Real Estate" value={realEstate.name} readOnly />
       <TextField label="Date" name="date" type="date" required />
       <TextField
         label={`Valuation (${BASE_CURRENCY})`}
@@ -78,8 +113,8 @@ export function RecordValuationForm({ realEstateId }: { realEstateId: string }) 
         placeholder={fmt.amount(150_000_000, { isWhole: true })}
         hint="Zero records a sale."
       />
-      <SubmitButton isPending={false}>Add Valuation</SubmitButton>
-    </ActionForm>
+      {state && !state.ok && <FieldError message={state.error} />}
+    </AddDrawerForm>
   );
 }
 

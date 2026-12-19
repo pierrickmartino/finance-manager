@@ -38,10 +38,23 @@ export interface AddedItem {
   navigate?: ((href: string) => void) | null;
 }
 
+/**
+ * The name the footer's "Add and add another" button submits under: a form tells with
+ * `isAddAnother` which of the two buttons sent it.
+ */
+const ADD_ANOTHER_FIELD = 'addAnother';
+
+/** True when the form was sent by the drawer's "Add and add another" button. */
+export function isAddAnother(formData: FormData): boolean {
+  return formData.get(ADD_ANOTHER_FIELD) !== null;
+}
+
 interface AddDrawerContextValue {
   formId: string;
   /** Closes the drawer after a create, without asking: nothing is left unsaved. */
   finish: (added: AddedItem) => void;
+  /** Says an item was created while the drawer stays open for the next one. */
+  announce: (text: string) => void;
   setPending: (isPending: boolean) => void;
   setHasForm: (hasForm: boolean) => void;
 }
@@ -56,10 +69,12 @@ function useAddDrawerContext(): AddDrawerContextValue {
 
 /**
  * For a form in the Add drawer: `finish` closes the drawer once the item is created, announcing it
- * and, through `params`, selecting it on the page.
+ * and, through `params`, selecting it on the page. After "Add and add another", `announce` says
+ * the item was added and the drawer stays open.
  */
-export function useAddDrawer(): Pick<AddDrawerContextValue, 'finish'> {
-  return { finish: useAddDrawerContext().finish };
+export function useAddDrawer(): Pick<AddDrawerContextValue, 'finish' | 'announce'> {
+  const { finish, announce } = useAddDrawerContext();
+  return { finish, announce };
 }
 
 /** Focuses the page's Add button, where focus goes back to as the drawer closes. */
@@ -74,6 +89,11 @@ interface AddDrawerProps {
   title: string;
   /** A line under the title saying what the item is. */
   description?: ReactNode;
+  /**
+   * Offers "Add and add another" beside the submit button, for items entered in batches (Manual
+   * transactions): the form, told by `isAddAnother`, keeps the drawer open for the next one.
+   */
+  canAddAnother?: boolean;
   /**
    * What the drawer holds: an `AddDrawerForm` with the item's fields, or, while a prerequisite is
    * missing, a notice linking to the prerequisite's own Add drawer (then the footer offers only
@@ -105,7 +125,14 @@ export function AddDrawer(props: AddDrawerProps) {
   );
 }
 
-function AddDrawerSheet({ kind, title, description, children, ownParams }: AddDrawerProps) {
+function AddDrawerSheet({
+  kind,
+  title,
+  description,
+  canAddAnother,
+  children,
+  ownParams,
+}: AddDrawerProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -114,6 +141,8 @@ function AddDrawerSheet({ kind, title, description, children, ownParams }: AddDr
   const [isPending, setPending] = useState(false);
   const [hasForm, setHasForm] = useState(false);
   const [announcement, setAnnouncement] = useState('');
+  // Said inside the open drawer: the page around it is hidden from assistive technology meanwhile.
+  const [drawerAnnouncement, setDrawerAnnouncement] = useState('');
   // Set once the item is created: nothing more is sent until the drawer has closed.
   const [isFinished, setFinished] = useState(false);
   // Set when the page places focus itself once the drawer has closed.
@@ -131,7 +160,10 @@ function AddDrawerSheet({ kind, title, description, children, ownParams }: AddDr
     [pathname, searchParams, ownParams],
   );
   const close = useCallback(
-    (params?: AddedItem['params']) => router.replace(closedHref(params), { scroll: false }),
+    (params?: AddedItem['params']) => {
+      setDrawerAnnouncement('');
+      router.replace(closedHref(params), { scroll: false });
+    },
     [router, closedHref],
   );
 
@@ -142,9 +174,11 @@ function AddDrawerSheet({ kind, title, description, children, ownParams }: AddDr
         setAnnouncement(announce);
         setFinished(true);
         if (!navigate) return close(params);
+        setDrawerAnnouncement('');
         isFocusThePage.current = true;
         navigate(closedHref(params));
       },
+      announce: setDrawerAnnouncement,
       setPending,
       setHasForm,
     }),
@@ -179,6 +213,9 @@ function AddDrawerSheet({ kind, title, description, children, ownParams }: AddDr
             <DrawerTitle className={SECTION_TITLE_CLASS}>{title}</DrawerTitle>
             {description && <DrawerDescription>{description}</DrawerDescription>}
           </header>
+          <p role="status" className="sr-only">
+            {drawerAnnouncement}
+          </p>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <div className="mx-auto w-full max-w-xl px-4 py-3">
               <AddDrawerContext value={context}>{children}</AddDrawerContext>
@@ -189,6 +226,18 @@ function AddDrawerSheet({ kind, title, description, children, ownParams }: AddDr
               <Button type="button" variant="secondary" onClick={requestClose}>
                 Cancel
               </Button>
+              {hasForm && canAddAnother && (
+                <Button
+                  type="submit"
+                  form={formId}
+                  name={ADD_ANOTHER_FIELD}
+                  value="1"
+                  variant="secondary"
+                  disabled={isPending}
+                >
+                  Add and add another
+                </Button>
+              )}
               {hasForm && (
                 <Button type="submit" form={formId} disabled={isPending || isFinished}>
                   {title}
@@ -265,7 +314,11 @@ export function AddDrawerForm({
     // even on an error the user is meant to fix.
     event.preventDefault();
     if (isBusy) return;
-    const formData = new FormData(event.currentTarget);
+    // With the button that sent it, so the form can tell "Add and add another" from Add.
+    const formData = new FormData(
+      event.currentTarget,
+      (event.nativeEvent as SubmitEvent).submitter,
+    );
     startTransition(async () => {
       await action(formData);
     });

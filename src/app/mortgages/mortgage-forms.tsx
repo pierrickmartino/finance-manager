@@ -1,8 +1,12 @@
 'use client';
 
+import { useActionState } from 'react';
 import { ActionForm } from '@/components/action-form';
-import { SelectField, SubmitButton, TextField } from '@/components/form';
+import { AddDrawerForm, useAddDrawer } from '@/components/add-drawer';
+import { FieldError, SelectField, SubmitButton, TextField } from '@/components/form';
 import { useFormatter } from '@/components/formatter-provider';
+import { addHref } from '@/lib/add-param';
+import type { ActionResult } from '@/server/actions';
 import { RATE_TYPE_LABELS, RATE_TYPES } from '@/server/services/mortgages/input';
 import { DANGER_BUTTON_CLASS, SMALL_BUTTON_CLASS } from '@/components/surface';
 import { basisPointsText } from '@/lib/mortgages/basis-points';
@@ -23,6 +27,8 @@ import {
   unpledgeAccountAction,
   updateTrancheTermsAction,
 } from './actions';
+import { MissingPrerequisite } from './missing-prerequisite';
+import { MORTGAGES_PATH } from '@/lib/mortgages/links';
 
 const NAME_MAX_LENGTH = 100;
 
@@ -31,18 +37,44 @@ function realEstateOptions(realEstate: readonly RealEstate[]): { value: string; 
   return realEstate.map((item) => ({ value: item.id, label: item.name }));
 }
 
-/** Names a new Mortgage and the Real Estate it is secured on: required, so there must be one. */
+/**
+ * The Add drawer's Mortgage form: its name and the Real Estate it is secured on, required, so with
+ * no Real Estate yet the drawer links to adding one instead. Once created, the drawer closes and
+ * the page announces it.
+ */
 export function CreateMortgageForm({ realEstate }: { realEstate: readonly RealEstate[] }) {
   if (realEstate.length === 0) {
     return (
-      <p className="text-sm text-muted">
-        A Mortgage is secured on a Real Estate. Name the Real Estate above first.
-      </p>
+      <MissingPrerequisite
+        href={addHref(MORTGAGES_PATH, '', 'real-estate')}
+        action="Add Real Estate"
+      >
+        A Mortgage is secured on a Real Estate, and there is none yet.
+      </MissingPrerequisite>
     );
   }
+  return <CreateMortgageFields realEstate={realEstate} />;
+}
+
+function CreateMortgageFields({ realEstate }: { realEstate: readonly RealEstate[] }) {
+  const { finish } = useAddDrawer();
+  const [state, formAction, isPending] = useActionState(
+    async (previous: ActionResult<Mortgage> | null, formData: FormData) => {
+      const result = await createMortgageAction(previous, formData);
+      if (result.ok) finish({ announce: `Mortgage ${result.data.name} added.` });
+      return result;
+    },
+    null,
+  );
   return (
-    <ActionForm action={createMortgageAction} label="New Mortgage">
-      <TextField label="Mortgage name" name="name" required maxLength={NAME_MAX_LENGTH} />
+    <AddDrawerForm action={formAction} isPending={isPending}>
+      <TextField
+        label="Mortgage name"
+        name="name"
+        required
+        maxLength={NAME_MAX_LENGTH}
+        autoComplete="off"
+      />
       <SelectField
         label="Real Estate"
         name="realEstateId"
@@ -53,8 +85,8 @@ export function CreateMortgageForm({ realEstate }: { realEstate: readonly RealEs
           ...realEstateOptions(realEstate),
         ]}
       />
-      <SubmitButton isPending={false}>Add Mortgage</SubmitButton>
-    </ActionForm>
+      {state && !state.ok && <FieldError message={state.error} />}
+    </AddDrawerForm>
   );
 }
 
@@ -131,39 +163,60 @@ interface ReplaceableTranche {
 }
 
 interface AddTrancheFormProps {
-  mortgageId: string;
+  /** The Mortgage the Tranche is added to, fixed and shown read-only. */
+  mortgage: Mortgage;
   candidates: readonly TrancheCandidate[];
   /** The Mortgage's Tranches, the open ones offered as replaced by the new one. */
   tranches: readonly ReplaceableTranche[];
 }
 
+/** The Accounts page's Add drawer for a loan Account, where a missing one is added. */
+const ADD_LOAN_ACCOUNT_HREF = addHref(
+  '/accounts',
+  new URLSearchParams({ kind: 'loan' }),
+  'account',
+);
+
 /**
- * Adds a Tranche held in a loan Account (ADR-0043): its terms and its amount borrowed, positive.
- * The Account's own opening balance and Transactions stay as they are. A Tranche replacing another
- * in the same Account takes over its balance on the start date.
+ * The Add drawer's Tranche form, the Mortgage fixed: a Tranche held in a loan Account (ADR-0043),
+ * its terms and its amount borrowed, positive. The Account's own opening balance and Transactions
+ * stay as they are. A Tranche replacing another in the same Account takes over its balance on the
+ * start date. With no loan Account free to hold it, the drawer links to adding one instead.
  */
-export function AddTrancheForm({ mortgageId, candidates, tranches }: AddTrancheFormProps) {
-  const fmt = useFormatter();
+export function AddTrancheForm({ mortgage, candidates, tranches }: AddTrancheFormProps) {
   if (candidates.length === 0) {
     return (
-      <p className="text-sm text-muted">
-        Every loan Account holds another Mortgage&rsquo;s Tranches. Add a loan Account on the
-        Accounts page first.
-      </p>
+      <MissingPrerequisite href={ADD_LOAN_ACCOUNT_HREF} action="Add Account">
+        No loan Account is free to hold a Tranche: each holds another Mortgage&rsquo;s Tranches, or
+        there is none yet.
+      </MissingPrerequisite>
     );
   }
+  return <AddTrancheFields mortgage={mortgage} candidates={candidates} tranches={tranches} />;
+}
+
+function AddTrancheFields({ mortgage, candidates, tranches }: AddTrancheFormProps) {
+  const fmt = useFormatter();
+  const { finish } = useAddDrawer();
+  const [state, formAction, isPending] = useActionState(
+    async (previous: ActionResult<TrancheTerms> | null, formData: FormData) => {
+      const result = await addTrancheAction(mortgage.id, previous, formData);
+      if (result.ok) {
+        const account = candidates.find((candidate) => candidate.id === result.data.accountId);
+        finish({ announce: `Tranche ${account?.name ?? ''} added.` });
+      }
+      return result;
+    },
+    null,
+  );
   const accountOptions = candidates.map((account) => ({
     value: account.id,
     label: `${account.name} · ${account.bankName} (${account.currency})`,
   }));
   const open = tranches.filter((tranche) => !tranche.isClosed);
   return (
-    <ActionForm
-      action={addTrancheAction.bind(null, mortgageId)}
-      label="Add a Tranche"
-      successMessage="Tranche added."
-      className="grid gap-3 sm:grid-cols-2"
-    >
+    <AddDrawerForm action={formAction} isPending={isPending}>
+      <TextField label="Mortgage" value={mortgage.name} readOnly />
       <SelectField label="Loan Account" name="accountId" required options={accountOptions} />
       <SelectField label="Rate type" name="rateType" required options={RATE_TYPE_OPTIONS} />
       <TextField
@@ -186,8 +239,15 @@ export function AddTrancheForm({ mortgageId, candidates, tranches }: AddTrancheF
             : 'In the loan Account’s Currency.'
         }
       />
-      <TextField label="Start date" name="startDate" type="date" required />
-      <TextField label="Maturity date" name="maturityDate" type="date" hint="Optional for SARON." />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField label="Start date" name="startDate" type="date" required />
+        <TextField
+          label="Maturity date"
+          name="maturityDate"
+          type="date"
+          hint="Optional for SARON."
+        />
+      </div>
       {open.length > 0 && (
         <SelectField
           label="Replaces Tranche (optional)"
@@ -199,10 +259,8 @@ export function AddTrancheForm({ mortgageId, candidates, tranches }: AddTrancheF
           ]}
         />
       )}
-      <div className="self-end">
-        <SubmitButton isPending={false}>Add Tranche</SubmitButton>
-      </div>
-    </ActionForm>
+      {state && !state.ok && <FieldError message={state.error} />}
+    </AddDrawerForm>
   );
 }
 
