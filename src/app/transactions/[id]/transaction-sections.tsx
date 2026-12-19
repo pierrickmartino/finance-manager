@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
-import { BUTTON_CLASS } from '@/components/named-list';
-import { CARD_CLASS, DANGER_BUTTON_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { CARD_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import {
   CLASSIFICATION_FIELD_LABELS,
@@ -153,7 +153,7 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
   return (
     <Link
       href={`/accounts/${transaction.accountId}/manual/${transaction.id}`}
-      className={BUTTON_CLASS}
+      className={buttonVariants({ variant: 'secondary' })}
     >
       Edit details
     </Link>
@@ -188,9 +188,9 @@ export function DeleteTransaction({ transaction, list }: DeleteTransactionProps)
             : 'Delete this Transaction? Importing its file again adds it back.'
         }
       >
-        <button type="submit" className={DANGER_BUTTON_CLASS}>
+        <Button type="submit" variant="destructive">
           Delete Transaction
-        </button>
+        </Button>
       </ActionForm>
     </footer>
   );
@@ -212,13 +212,13 @@ function LockedFields({ classification }: { classification: Classification }) {
               action={unlockFieldAction.bind(null, classification.transactionId, field)}
               label={`Unlock ${CLASSIFICATION_FIELD_LABELS[field]}`}
             >
-              <button
+              <Button
                 type="submit"
+                variant="secondary"
                 aria-label={`Unlock ${CLASSIFICATION_FIELD_LABELS[field]}`}
-                className={BUTTON_CLASS}
               >
                 Unlock
-              </button>
+              </Button>
             </ActionForm>
           </li>
         ))}

@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react';
 import { AddDrawerForm, useAddDrawer } from '@/components/add-drawer';
+import { DateInputField } from '@/components/date-field';
 import { FieldError, TextField } from '@/components/form';
 import { useFormatter } from '@/components/formatter-provider';
 import type { ActionResult } from '@/server/actions';
@@ -31,7 +32,7 @@ export function CreateBalanceSnapshotForm({ account }: { account: AccountChoice 
   return (
     <AddDrawerForm action={formAction} isPending={isPending}>
       <FixedAccountField account={account} />
-      <TextField label="Snapshot date" name="date" type="date" required />
+      <DateInputField label="Snapshot date" name="date" required />
       <TextField
         label={`Balance (${account.currency})`}
         name="balance"

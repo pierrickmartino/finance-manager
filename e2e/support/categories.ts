@@ -1,5 +1,6 @@
 /** Category page steps shared by the specs that need a Category of their own. */
 import { expect, type Locator, type Page } from '@playwright/test';
+import { chooseOption } from './accounts';
 
 /**
  * Opens the Categories page's Add drawer for `item` ("Category" or "Category group") from the
@@ -20,7 +21,7 @@ export async function openAddDrawer(
 export async function addCategoryGroup(page: Page, name: string, type: string): Promise<void> {
   const drawer = await openAddDrawer(page, 'Category group');
   await drawer.getByLabel('Group name').fill(name);
-  await drawer.getByLabel('Type').selectOption({ label: type });
+  await chooseOption(drawer.getByLabel('Type'), type);
   await drawer.getByRole('button', { name: 'Add Category group' }).click();
   await expect(drawer).toBeHidden();
   await expect(page.getByRole('region', { name: `Group ${name}` })).toBeVisible();
@@ -29,7 +30,7 @@ export async function addCategoryGroup(page: Page, name: string, type: string): 
 /** Adds a Category to a group from the Categories page; the page then shows that group. */
 export async function addCategory(page: Page, groupName: string, name: string): Promise<void> {
   const drawer = await openAddDrawer(page, 'Category');
-  await drawer.getByLabel('Category group').selectOption({ label: groupName });
+  await chooseOption(drawer.getByLabel('Category group'), groupName);
   await drawer.getByLabel('Category name').fill(name);
   await drawer.getByRole('button', { name: 'Add Category' }).click();
   await expect(drawer).toBeHidden();

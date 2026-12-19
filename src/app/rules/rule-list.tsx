@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { INPUT_CLASS } from '@/components/named-list';
+import { Input } from '@/components/ui/input';
 import {
   CARD_CLASS,
   GHOST_BUTTON_CLASS,
@@ -75,13 +75,13 @@ export function RuleList({ groups, groupBy, total, selectedId, query, drag }: Ru
       <form role="search" action="/rules" className="flex items-center gap-1">
         {selectedId && <input type="hidden" name="rule" value={selectedId} />}
         {groupBy !== 'payee' && <input type="hidden" name="group" value={groupBy} />}
-        <input
+        <Input
           type="search"
           name="q"
           defaultValue={query}
           placeholder="Filter Rules, conditions, Categories…"
           aria-label="Filter Rules"
-          className={`${INPUT_CLASS} min-w-0 flex-1`}
+          className="min-w-0 flex-1"
         />
         {query && (
           <Link href={ruleHref(selectedId, '', groupBy)} className={GHOST_BUTTON_CLASS}>

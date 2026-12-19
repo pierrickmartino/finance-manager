@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { INPUT_CLASS } from '@/components/named-list';
+import { Input } from '@/components/ui/input';
 import { CARD_CLASS, GHOST_BUTTON_CLASS, LIST_ITEM_CLASS } from '@/components/surface';
 import type { Tag } from '@/server/services/tags';
 import { tagHref } from './view';
@@ -18,13 +18,13 @@ export function TagList({ tags, selectedId, query }: TagListProps) {
       {/* A GET form: the filter lives in the URL (?q=), like the selected Tag (?tag=). */}
       <form role="search" action="/tags" className="flex items-center gap-1">
         {selectedId && <input type="hidden" name="tag" value={selectedId} />}
-        <input
+        <Input
           type="search"
           name="q"
           defaultValue={query}
           placeholder="Filter Tags…"
           aria-label="Filter Tags"
-          className={`${INPUT_CLASS} min-w-0 flex-1`}
+          className="min-w-0 flex-1"
         />
         {query && (
           <Link

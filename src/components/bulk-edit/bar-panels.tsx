@@ -9,13 +9,15 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { FIELD_LABEL_CLASS } from '@/components/form';
+import { CategoryField } from '@/components/category-field';
+import { ChoiceField } from '@/components/choice-field';
 import { useModKeyLabel } from '@/components/mod-key';
-import { INPUT_CLASS } from '@/components/named-list';
-import { KEY_HINT_CLASS, PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from '@/components/surface';
+import { KEY_HINT_CLASS } from '@/components/surface';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { isApplyAndNextKey } from '@/lib/list-step-keys';
 import { transactionCountLabel } from '@/lib/text';
-import type { CategoryGroup } from '@/server/services/categories';
 import { MAX_PAYEE_NAME_LENGTH } from '@/server/services/payees/model';
 import type { BulkEditLists } from './bulk-action-bar';
 import type { BulkEdit } from './use-bulk-edit-run';
@@ -74,22 +76,22 @@ function PanelForm({ count, isPending, hasNext, onApply, edit, children }: Panel
   return (
     <form onSubmit={onSubmit} onKeyDown={onKeyDown} className="flex flex-wrap items-end gap-2">
       {children}
-      <button type="submit" disabled={!canApply} className={PRIMARY_BUTTON_CLASS}>
+      <Button type="submit" disabled={!canApply}>
         Apply to {transactionCountLabel(count)}
-      </button>
+      </Button>
       {hasNext && (
-        <button
+        <Button
           type="button"
+          variant="secondary"
           disabled={!canApply}
           onClick={() => edit && onApply(edit, true)}
           aria-keyshortcuts="Meta+Enter Control+Enter"
-          className={`${SECONDARY_BUTTON_CLASS} inline-flex items-center gap-1.5`}
         >
           Apply and go to next group
           <kbd aria-hidden="true" className={KEY_HINT_CLASS}>
             {mod} ↵
           </kbd>
-        </button>
+        </Button>
       )}
     </form>
   );
@@ -106,41 +108,31 @@ function useRefocus<T extends HTMLElement>(request: number) {
 }
 
 function CategoryPanel({ groups, focusRequest, ...form }: PanelProps) {
+  const id = useId();
   const [categoryId, setCategoryId] = useState('');
-  const selectRef = useRefocus<HTMLSelectElement>(focusRequest);
+  const fieldRef = useRefocus<HTMLButtonElement>(focusRequest);
   const category = groups.flatMap((group) => group.categories).find((c) => c.id === categoryId);
   const edit: BulkEdit | null = category
     ? { changes: { categoryId: category.id }, label: `Set ${category.name}` }
     : null;
   return (
     <PanelForm {...form} edit={edit}>
-      <label className={FIELD_LABEL_CLASS}>
-        Category
-        <select
-          ref={selectRef}
+      <div className="flex min-w-56 flex-col gap-1">
+        <Label htmlFor={id}>Category</Label>
+        <CategoryField
+          ref={fieldRef}
+          id={id}
           autoFocus
-          value={categoryId}
-          onChange={(event) => setCategoryId(event.target.value)}
-          className={INPUT_CLASS}
-        >
-          <option value="">Choose a Category</option>
-          <CategoryOptions groups={groups} />
-        </select>
-      </label>
+          groups={groups}
+          defaultValue=""
+          disabledLabel={null}
+          emptyLabel="Choose a Category"
+          canClear={false}
+          onPick={setCategoryId}
+        />
+      </div>
     </PanelForm>
   );
-}
-
-function CategoryOptions({ groups }: { groups: CategoryGroup[] }) {
-  return groups.map((group) => (
-    <optgroup key={group.id} label={group.name}>
-      {group.categories.map((option) => (
-        <option key={option.id} value={option.id}>
-          {option.name}
-        </option>
-      ))}
-    </optgroup>
-  ));
 }
 
 function PayeePanel({ payeeNames, ...form }: PanelProps) {
@@ -152,9 +144,10 @@ function PayeePanel({ payeeNames, ...form }: PanelProps) {
     : null;
   return (
     <PanelForm {...form} edit={edit}>
-      <label className={FIELD_LABEL_CLASS}>
-        Payee
-        <input
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={listId + '-field'}>Payee</Label>
+        <Input
+          id={listId + '-field'}
           autoFocus
           value={name}
           onChange={(event) => setName(event.target.value)}
@@ -162,14 +155,13 @@ function PayeePanel({ payeeNames, ...form }: PanelProps) {
           maxLength={MAX_PAYEE_NAME_LENGTH}
           autoComplete="off"
           placeholder="Pick or type a new name"
-          className={INPUT_CLASS}
         />
         <datalist id={listId}>
           {payeeNames.map((option) => (
             <option key={option} value={option} />
           ))}
         </datalist>
-      </label>
+      </div>
     </PanelForm>
   );
 }
@@ -183,23 +175,23 @@ function AddTagPanel({ tags, ...form }: PanelProps) {
     : null;
   return (
     <PanelForm {...form} edit={edit}>
-      <label className={FIELD_LABEL_CLASS}>
-        Tag
-        <input
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={listId + '-field'}>Tag</Label>
+        <Input
+          id={listId + '-field'}
           autoFocus
           value={name}
           onChange={(event) => setName(event.target.value)}
           list={listId}
           autoComplete="off"
           placeholder="Pick or type a new Tag"
-          className={INPUT_CLASS}
         />
         <datalist id={listId}>
           {tags.map((tag) => (
             <option key={tag.id} value={tag.name} />
           ))}
         </datalist>
-      </label>
+      </div>
     </PanelForm>
   );
 }
@@ -216,21 +208,13 @@ function RemoveTagPanel({ removableTags, ...form }: PanelProps) {
     : null;
   return (
     <PanelForm {...form} edit={edit}>
-      <label className={FIELD_LABEL_CLASS}>
-        Tag
-        <select
-          autoFocus
-          value={tag?.id}
-          onChange={(event) => setTagId(event.target.value)}
-          className={INPUT_CLASS}
-        >
-          {removableTags.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ChoiceField
+        label="Tag"
+        autoFocus
+        value={tag?.id}
+        onValueChange={setTagId}
+        options={removableTags.map((option) => ({ value: option.id, label: option.name }))}
+      />
     </PanelForm>
   );
 }

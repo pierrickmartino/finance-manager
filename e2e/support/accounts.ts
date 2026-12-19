@@ -26,6 +26,13 @@ export async function chooseOption(field: Locator, option: string): Promise<void
   await expect(field).toHaveText(option);
 }
 
+/** Picks the one option of a choice field that contains `text` (a long description). */
+export async function chooseOptionContaining(field: Locator, text: string): Promise<void> {
+  await field.click();
+  await field.page().getByRole('option').filter({ hasText: text }).click();
+  await expect(field).toContainText(text);
+}
+
 /** The Account's entry in the list on /accounts (its name, then its balance). */
 export function accountListEntry(page: Page, name: string): Locator {
   return page.getByRole('navigation', { name: 'Account list' }).getByRole('link', { name });

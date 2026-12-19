@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { chooseOption, openAccountManage, openAddAccount } from './support/accounts';
 import { addCategory, addCategoryGroup } from './support/categories';
 import { addPayee } from './support/payees';
-import { openMoreFilters, openTransaction } from './support/transactions';
+import { pickCategory, openMoreFilters, openTransaction } from './support/transactions';
 
 const BCGE_OCTOBER = path.join(
   import.meta.dirname,
@@ -91,7 +91,7 @@ test('splits a bundled CAMT entry from its pre-filled bundled payments', async (
 
   // The user only picks Categories and saves
   for (const [index, category] of categories.entries()) {
-    await form.getByLabel(`Category of line ${index + 1}`).selectOption({ label: category });
+    await pickCategory(form.getByLabel(`Category of line ${index + 1}`), category);
   }
   await form.getByRole('button', { name: 'Save Split' }).click();
   await expect(page.getByRole('heading', { name: 'Split (3)' })).toBeVisible();

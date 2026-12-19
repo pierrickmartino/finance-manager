@@ -59,45 +59,6 @@ export function TextField({ label, hint, error, className, ...inputProps }: Text
   );
 }
 
-interface SelectFieldProps extends Omit<ComponentProps<'select'>, 'id'> {
-  label: string;
-  options: ReadonlyArray<{ value: string; label: string }>;
-  /** What is wrong with the choice, shown under the field and marking it invalid. */
-  error?: string;
-}
-
-export function SelectField({
-  label,
-  options,
-  error,
-  className,
-  ...selectProps
-}: SelectFieldProps) {
-  const id = useId();
-  const errorId = error ? `${id}-error` : null;
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
-      <select
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(null, errorId)}
-        className={`${INPUT_CLASS} ${className ?? ''}`}
-        {...selectProps}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-      {errorId && <FieldMessage id={errorId} message={error!} />}
-    </div>
-  );
-}
-
 /** A submit button's weight: the view's main action, or one of its other forms' (one primary per view). */
 export type SubmitTone = 'primary' | 'secondary';
 

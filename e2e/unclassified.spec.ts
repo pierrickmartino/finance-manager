@@ -13,7 +13,7 @@ import {
 } from '../src/server/services/transfers';
 import { addExpenseCategory } from './support/categories';
 import { withServices } from './support/services';
-import { openTransaction } from './support/transactions';
+import { openTransaction, pickCategory } from './support/transactions';
 import { chooseOption, openAccountManage, openAddAccount } from './support/accounts';
 
 /** Creates a Bank and a manual Account (no Import format) and opens the Account page. */
@@ -76,7 +76,7 @@ test('classifies a whole group and selected Transactions from the Unclassified v
   await expect(bar).toContainText('2 selected');
   await expect(cafe.getByRole('table').getByRole('checkbox', { checked: true })).toHaveCount(3);
   await bar.getByRole('button', { name: 'Set Category' }).click();
-  await bar.getByLabel('Category').selectOption({ label: categoryName });
+  await pickCategory(bar.getByLabel('Category'), categoryName);
   await bar.getByRole('button', { name: 'Apply to 2 Transactions' }).click();
   await expect(bar.getByRole('status')).toHaveText(`Set ${categoryName}: 2 Transactions changed.`);
   await expect(page.getByText('This group has no Unclassified Transactions left.')).toBeVisible();
@@ -185,7 +185,7 @@ test('a group Category edit leaves a split member out and says so', async ({ pag
   await page.waitForLoadState('networkidle');
   await ordre.getByRole('button', { name: 'Select all 2' }).click();
   await bar.getByRole('button', { name: 'Set Category' }).click();
-  await bar.getByLabel('Category').selectOption({ label: rentName });
+  await pickCategory(bar.getByLabel('Category'), rentName);
   await bar.getByRole('button', { name: 'Apply to 2 Transactions' }).click();
 
   await expect(bar.getByRole('status')).toHaveText(
@@ -238,7 +238,7 @@ test('classifies a group from the keyboard, moves on, and undoes it', async ({ p
   await expect(bar).toContainText('2 selected');
   const picker = bar.getByLabel('Category');
   await expect(picker).toBeFocused();
-  await picker.selectOption({ label: categoryName });
+  await pickCategory(picker, categoryName);
 
   // Cmd/Ctrl+Enter applies to the count shown, then opens the next group
   await expect(bar.getByRole('button', { name: 'Apply to 2 Transactions' })).toBeVisible();

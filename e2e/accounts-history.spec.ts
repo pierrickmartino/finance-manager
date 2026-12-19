@@ -39,7 +39,7 @@ test('creates, edits and archives an Account, then finds each change in History'
   await chooseOption(form.getByLabel('Kind'), 'Savings');
   await chooseOption(form.getByLabel('Import format'), 'BCGE CAMT.053');
   await form.getByLabel('Opening balance').fill("1'234.50");
-  await form.getByLabel('Opening date').fill('2021-01-01');
+  await form.getByLabel('Opening date (optional)', { exact: true }).fill('2021-01-01');
   await form.getByRole('button', { name: 'Add Account' }).click();
 
   // The new Account is selected right away

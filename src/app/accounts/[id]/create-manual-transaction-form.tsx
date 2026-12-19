@@ -2,7 +2,9 @@
 
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { AddDrawerForm, isAddAnother, useAddDrawer } from '@/components/add-drawer';
-import { FieldError, SelectField, TextField } from '@/components/form';
+import { ChoiceField } from '@/components/choice-field';
+import { DateInputField } from '@/components/date-field';
+import { FieldError, TextField } from '@/components/form';
 import { useFormatter } from '@/components/formatter-provider';
 import {
   addAnotherValues,
@@ -83,25 +85,17 @@ export function CreateManualTransactionForm({
       {account ? (
         <FixedAccountField account={account} />
       ) : (
-        <SelectField
+        <ChoiceField
           label="Account"
           name="accountId"
           required
           defaultValue={values.accountId}
-          onChange={(event) => setAccountId(event.target.value)}
-          options={[
-            { value: '', label: 'Choose an Account…' },
-            ...accounts.map((choice) => ({ value: choice.id, label: choice.name })),
-          ]}
+          onValueChange={setAccountId}
+          placeholder="Choose an Account…"
+          options={accounts.map((choice) => ({ value: choice.id, label: choice.name }))}
         />
       )}
-      <TextField
-        label="Date"
-        name="bookingDate"
-        type="date"
-        required
-        defaultValue={values.bookingDate}
-      />
+      <DateInputField label="Date" name="bookingDate" required defaultValue={values.bookingDate} />
       <TextField
         label={currency ? `Amount (${currency})` : 'Amount'}
         name="amount"

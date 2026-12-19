@@ -1,8 +1,8 @@
-import { useId } from 'react';
 import type { Formatter } from '@/lib/format';
 import { ActionForm } from '@/components/action-form';
 import { GuardedLink } from '@/components/unsaved-changes';
-import { BUTTON_CLASS } from '@/components/named-list';
+import { ChoiceField } from '@/components/choice-field';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   sideOptionValue,
   transactionSide,
@@ -93,38 +93,30 @@ export function LinkTransferForm({
   fmt,
   label,
 }: LinkTransferFormProps) {
-  const orderId = useId();
   return (
-    <ActionForm action={linkTransferAction.bind(null, transactionId, side)} label={label}>
-      <label className="flex flex-col gap-1 text-sm">
-        Other side
-        {/*
-         * Nothing is chosen until the user picks: the first option is only the closest amount,
-         * often an unrelated Transaction, and linking would take it with one click.
-         */}
-        <select
-          name="otherSide"
-          required
-          defaultValue=""
-          aria-describedby={orderId}
-          className="w-full min-w-0 rounded-md border border-rule-strong px-2 py-1.5"
-        >
-          <option value="" disabled>
-            Choose the other side…
-          </option>
-          {options.map((option) => (
-            <option key={sideOptionValue(option)} value={sideOptionValue(option)}>
-              {describeSide(option, fmt)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <p id={orderId} className="text-xs text-muted">
-        On other Accounts within a month, closest amount first.
-      </p>
-      <button type="submit" className={BUTTON_CLASS}>
+    <ActionForm
+      action={linkTransferAction.bind(null, transactionId, side)}
+      label={label}
+      className="flex flex-col gap-2"
+    >
+      {/*
+       * Nothing is chosen until the user picks: the first option is only the closest amount,
+       * often an unrelated Transaction, and linking would take it with one click.
+       */}
+      <ChoiceField
+        label="Other side"
+        name="otherSide"
+        required
+        placeholder="Choose the other side…"
+        hint="On other Accounts within a month, closest amount first."
+        options={options.map((option) => ({
+          value: sideOptionValue(option),
+          label: describeSide(option, fmt),
+        }))}
+      />
+      <Button type="submit" variant="secondary" className="self-start">
         Link as Transfer
-      </button>
+      </Button>
     </ActionForm>
   );
 }
@@ -152,9 +144,9 @@ export function UnlinkTransferForm({ transactionId, side, label }: UnlinkTransfe
       label={label}
       confirmMessage={UNLINK_CONFIRM[side.kind]}
     >
-      <button type="submit" className={BUTTON_CLASS}>
+      <Button type="submit" variant="secondary">
         Unlink Transfer
-      </button>
+      </Button>
     </ActionForm>
   );
 }
@@ -176,7 +168,7 @@ export function TransferSection({
     return (
       <details className={ROW_DISCLOSURE_CLASS}>
         <summary
-          className={`${BUTTON_CLASS} inline-block cursor-pointer list-none ${ROW_DISCLOSURE_SUMMARY_CLASS}`}
+          className={`${buttonVariants({ variant: 'secondary' })} inline-block cursor-pointer list-none ${ROW_DISCLOSURE_SUMMARY_CLASS}`}
         >
           Link as Transfer
         </summary>

@@ -13,6 +13,7 @@ import {
 import { AddDrawerForm, useAddDrawer } from '@/components/add-drawer';
 import { ChoiceField } from '@/components/choice-field';
 import { useFormatter } from '@/components/formatter-provider';
+import { DateInputField } from '@/components/date-field';
 import { FieldError, SubmitButton, TextField, type SubmitTone } from '@/components/form';
 import type { ActionResult } from '@/server/actions';
 import {
@@ -178,10 +179,9 @@ function AccountFields({ banks, errors, account, defaultKind }: AccountFieldsPro
           defaultValue={account ? fmt.amount(account.openingBalanceMinor) : ''}
           error={errors.openingBalance}
         />
-        <TextField
+        <DateInputField
           label="Opening date (optional)"
           name="openingDate"
-          type="date"
           hint="The day that balance stands at. Before it, the Account shows as not open yet."
           defaultValue={account?.openingDate ?? ''}
           error={errors.openingDate}

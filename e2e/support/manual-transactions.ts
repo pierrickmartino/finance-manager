@@ -30,7 +30,7 @@ export async function fillManualTransaction(
   drawer: Locator,
   { date, amount, description, counterparty }: ManualTransactionEntry,
 ): Promise<void> {
-  await drawer.getByLabel('Date').fill(date);
+  await drawer.getByLabel('Date', { exact: true }).fill(date);
   await drawer.getByLabel(/^Amount/).fill(amount);
   await drawer.getByLabel('Description').fill(description);
   if (counterparty !== undefined) await drawer.getByLabel('Counterparty').fill(counterparty);

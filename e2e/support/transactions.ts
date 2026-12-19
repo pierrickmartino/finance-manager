@@ -127,6 +127,17 @@ export async function listShown(rows: Locator): Promise<void> {
  * Picks a Category in a Classification form: its field opens the searchable picker, where the
  * Category's own option sets it.
  */
+/** Picks a Category in a Category field (a Split line's, Bulk edit's): it opens the searchable list. */
+export async function pickCategory(field: Locator, categoryName: string): Promise<void> {
+  await field.click();
+  await field
+    .page()
+    .getByRole('dialog', { name: 'Choose a Category' })
+    .getByRole('option', { name: categoryName, exact: true })
+    .click();
+  await expect(field).toHaveText(categoryName);
+}
+
 export async function chooseCategory(form: Locator, categoryName: string): Promise<void> {
   await form.getByLabel(/^Category/).click();
   await form

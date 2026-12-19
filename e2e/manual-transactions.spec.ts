@@ -25,7 +25,7 @@ async function openNewManualAccount(page: Page, accountName: string, bankName: s
   await chooseOption(form.getByLabel('Bank'), bankName);
   await form.getByLabel('Account name').fill(accountName);
   await form.getByLabel('Opening balance').fill('1000');
-  await form.getByLabel('Opening date').fill('2025-01-01');
+  await form.getByLabel('Opening date (optional)', { exact: true }).fill('2025-01-01');
   await form.getByRole('button', { name: 'Add Account' }).click();
   await openAccountManage(page, accountName);
   await expect(page.getByRole('heading', { name: accountName })).toBeVisible();
@@ -53,7 +53,7 @@ test('enters several Manual transactions in a row from the Add drawer, then chec
   const account = drawer.getByLabel('Account', { exact: true });
   await expect(account).toHaveValue(accountName);
   await expect(account).not.toBeEditable();
-  const date = drawer.getByLabel('Date');
+  const date = drawer.getByLabel('Date', { exact: true });
   const amount = drawer.getByLabel('Amount (CHF)');
   const description = drawer.getByLabel('Description');
   const another = drawer.getByRole('button', { name: 'Add and add another' });
@@ -68,7 +68,7 @@ test('enters several Manual transactions in a row from the Add drawer, then chec
   await another.click();
   await expect(announced(page, 'Manual transaction Coop Pronto added.')).toHaveCount(1);
   await expect(drawer).toBeVisible();
-  await expect(date).toHaveValue('2025-03-01');
+  await expect(date).toHaveValue('01.03.2025');
   await expect(account).toHaveValue(accountName);
   await expect(amount).toHaveValue('');
   await expect(description).toHaveValue('');
@@ -105,11 +105,11 @@ test('enters several Manual transactions in a row from the Add drawer, then chec
 
   // A Balance snapshot that disagrees, from the Add drawer: warned on the Account and in the overview
   const snapshots = page.getByRole('region', { name: 'Balance snapshots' });
-  await expect(snapshots.getByLabel('Snapshot date')).toHaveCount(0);
+  await expect(snapshots.getByLabel('Snapshot date', { exact: true })).toHaveCount(0);
   const snapshot = await openAccountAdd(page, 'Balance snapshot');
   await expect(snapshot.getByLabel('Account', { exact: true })).toHaveValue(accountName);
   await expect(snapshot.getByLabel('Account', { exact: true })).not.toBeEditable();
-  await snapshot.getByLabel('Snapshot date').fill('2025-03-31');
+  await snapshot.getByLabel('Snapshot date', { exact: true }).fill('2025-03-31');
   await snapshot.getByLabel('Balance (CHF)').fill("2'900");
   await snapshot.getByRole('button', { name: 'Add Balance snapshot' }).click();
   await expect(snapshot).toHaveCount(0);
@@ -203,7 +203,7 @@ test('adds a Manual transaction from the Transactions list, choosing its Account
   await expect(account).toBeFocused();
 
   // An unreadable amount: told in the drawer, which stays open with what was typed
-  await account.selectOption({ label: accountName });
+  await chooseOption(account, accountName);
   await expect(drawer.getByLabel('Amount (CHF)')).toBeVisible();
   await drawer.getByLabel('Amount (CHF)').fill('8x');
   await drawer.getByRole('button', { name: 'Add Manual transaction' }).click();
@@ -237,7 +237,7 @@ test('explains in the drawer when no Account takes a Manual transaction', async 
   await drawer.getByRole('button', { name: 'Cancel' }).click();
   await expect(drawer).toHaveCount(0);
   const snapshot = await openAccountAdd(page, 'Balance snapshot');
-  await expect(snapshot.getByLabel('Snapshot date')).toBeVisible();
+  await expect(snapshot.getByLabel('Snapshot date', { exact: true })).toBeVisible();
   await snapshot.getByRole('button', { name: 'Cancel' }).click();
 
   // On the Transactions list with no Account that isn't archived: a link to add one

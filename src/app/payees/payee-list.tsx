@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { INPUT_CLASS } from '@/components/named-list';
+import { Input } from '@/components/ui/input';
 import {
   CARD_CLASS,
   GHOST_BUTTON_CLASS,
@@ -87,13 +87,13 @@ function PayeeFilter({ location }: { location: PayeesPageLocation }) {
   return (
     <form role="search" action="/payees" className="flex items-center gap-1">
       <LocationFields location={location} omit={['q']} />
-      <input
+      <Input
         type="search"
         name="q"
         defaultValue={query}
         placeholder="Filter Payees…"
         aria-label="Filter Payees"
-        className={`${INPUT_CLASS} min-w-0 flex-1`}
+        className="min-w-0 flex-1"
       />
       {query && (
         <Link href={payeesHref({ ...location, query: '' })} className={GHOST_BUTTON_CLASS}>

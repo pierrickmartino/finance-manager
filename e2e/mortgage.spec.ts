@@ -1,3 +1,4 @@
+import { chooseOption } from './support/accounts';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { archiveAccount, createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
@@ -140,12 +141,13 @@ async function openManage(page: Page): Promise<void> {
 async function addTranche(page: Page, fields: TrancheFields): Promise<void> {
   await page.getByRole('link', { name: 'Add Tranche' }).click();
   const drawer = addDrawer(page, 'Add Tranche');
-  await drawer.getByLabel('Loan Account').selectOption({ label: fields.account });
-  await drawer.getByLabel('Rate type').selectOption({ label: fields.rateType });
+  await chooseOption(drawer.getByLabel('Loan Account'), fields.account);
+  await chooseOption(drawer.getByLabel('Rate type'), fields.rateType);
   await drawer.getByLabel('Rate (%)').fill(fields.rate);
   await drawer.getByLabel('Amount borrowed').fill(fields.amountBorrowed);
-  await drawer.getByLabel('Start date').fill(fields.startDate);
-  if (fields.maturityDate) await drawer.getByLabel('Maturity date').fill(fields.maturityDate);
+  await drawer.getByLabel('Start date', { exact: true }).fill(fields.startDate);
+  if (fields.maturityDate)
+    await drawer.getByLabel('Maturity date', { exact: true }).fill(fields.maturityDate);
   await drawer.getByRole('button', { name: 'Add Tranche' }).click();
   await expect(drawer).toBeHidden();
   await expect(
@@ -180,7 +182,7 @@ test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest
   await expect(page).toHaveURL(/\/mortgages\?add=mortgage$/);
   const create = addDrawer(page, 'Add Mortgage');
   await create.getByLabel('Mortgage name').fill(mortgageName);
-  await create.getByLabel('Real Estate').selectOption({ label: realEstateName });
+  await chooseOption(create.getByLabel('Real Estate'), realEstateName);
   await create.getByRole('button', { name: 'Add Mortgage' }).click();
   await expect(create).toBeHidden();
   await expect(
@@ -217,9 +219,7 @@ test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest
 
   await openManage(page);
   const pledge = page.getByRole('form', { name: 'Pledge a 3a' });
-  await pledge
-    .getByLabel('3a Account')
-    .selectOption({ label: `Pillar 3a ${suffix} · ${bankName} (CHF)` });
+  await chooseOption(pledge.getByLabel('3a Account'), `Pillar 3a ${suffix} · ${bankName} (CHF)`);
   await pledge.getByRole('button', { name: 'Pledge' }).click();
   await expect(
     page.getByRole('table', { name: 'Pledged 3a', exact: true }).getByRole('row', {
@@ -238,7 +238,7 @@ test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest
 
   await page.goto(`/transactions/${repayment}`);
   const classification = page.getByRole('form', { name: 'Classification' });
-  await classification.getByLabel('Repays Tranche').selectOption({ label: fixed });
+  await chooseOption(classification.getByLabel('Repays Tranche'), fixed);
   await classification.getByRole('button', { name: 'Save classification' }).click();
   await expect(classification.getByText('Saved.')).toBeVisible();
   await page.goBack();
@@ -271,7 +271,7 @@ test('a Split line of a loan Account linked as a Transfer names the Tranche it r
   const suffix = Date.now();
   const household = await seedAccounts(suffix);
   const fixed = `Mortgage account ${suffix} · ${OPENING_DATE}`;
-  const { payment, fixedId } = await withServices(async (ctx) => {
+  const { payment } = await withServices(async (ctx) => {
     const realEstate = await createRealEstate(ctx, { name: `Home ${suffix}` });
     const mortgage = await createMortgage(ctx, {
       name: `Home ${suffix}`,
@@ -318,21 +318,20 @@ test('a Split line of a loan Account linked as a Transfer names the Tranche it r
         transactionSide(await manual(household.current, -5_000_00)),
       ],
     });
-    const choices = await listTrancheChoices(ctx, { currency: 'CHF' });
-    return { payment: paidIn, fixedId: choices.find((choice) => choice.name === fixed)!.id };
+    return { payment: paidIn };
   });
 
   await page.goto(`/transactions/${payment}`);
   await page.getByText('Edit Split').click();
   const form = page.getByRole('form', { name: 'Split' });
   await expect(form.getByTestId('transfer of line 1')).toBeVisible();
-  await form.getByLabel('Tranche of line 1').selectOption({ label: fixed });
+  await chooseOption(form.getByLabel('Tranche of line 1'), fixed);
   await form.getByRole('button', { name: 'Save Split' }).click();
   await expect(form.getByText('Saved.')).toBeVisible();
 
   await page.reload();
   await page.getByText('Edit Split').click();
-  await expect(form.getByLabel('Tranche of line 1')).toHaveValue(fixedId);
+  await expect(form.getByLabel('Tranche of line 1')).toHaveText(fixed);
 });
 
 test('editing a Tranche in a Currency without decimals keeps its amount borrowed', async ({
@@ -532,12 +531,12 @@ test('adds a Tranche to the Mortgage from its Add drawer, the Mortgage fixed', a
   await expect(fixedMortgage).toHaveValue(mortgage);
   await expect(fixedMortgage).not.toBeEditable();
 
-  await drawer.getByLabel('Loan Account').selectOption({ label: `${loan} · ${bank} (CHF)` });
-  await drawer.getByLabel('Rate type').selectOption({ label: 'Fixed' });
+  await chooseOption(drawer.getByLabel('Loan Account'), `${loan} · ${bank} (CHF)`);
+  await chooseOption(drawer.getByLabel('Rate type'), 'Fixed');
   await drawer.getByLabel('Rate (%)').fill('lots');
   await drawer.getByLabel('Amount borrowed').fill('300000');
-  await drawer.getByLabel('Start date').fill(OPENING_DATE);
-  await drawer.getByLabel('Maturity date').fill('2031-01-01');
+  await drawer.getByLabel('Start date', { exact: true }).fill(OPENING_DATE);
+  await drawer.getByLabel('Maturity date', { exact: true }).fill('2031-01-01');
   await drawer.getByRole('button', { name: 'Add Tranche' }).click();
   await expect(drawer.getByText('Rate "lots" is not a number')).toHaveRole('alert');
   await expect(drawer).toBeVisible();
@@ -601,7 +600,7 @@ test('adds a Valuation to the Real Estate from its Add drawer, the Real Estate f
   await expect(fixedRealEstate).toHaveValue(name);
   await expect(fixedRealEstate).not.toBeEditable();
 
-  await drawer.getByLabel('Date').fill('2024-06-30');
+  await drawer.getByLabel('Date', { exact: true }).fill('2024-06-30');
   await drawer.getByLabel('Valuation (CHF)').fill('much');
   await drawer.getByRole('button', { name: 'Add Valuation' }).click();
   await expect(drawer.getByText('Valuation "much" is not a number')).toHaveRole('alert');

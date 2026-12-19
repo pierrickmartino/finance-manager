@@ -1,18 +1,13 @@
 'use client';
 
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
-import { INPUT_CLASS } from '@/components/named-list';
+import { CategoryList } from '@/components/category-field';
+import { Input } from '@/components/ui/input';
 import { SMALL_BUTTON_CLASS } from '@/components/surface';
 import type { CategoryGroup } from '@/server/services/categories';
 import { MAX_PAYEE_NAME_LENGTH } from '@/server/services/payees/model';
 import type { BulkChanges } from '@/server/services/transactions/bulk-edit';
-import {
-  filterCategoryGroups,
-  matchesQuery,
-  nameChoices,
-  tagOptions,
-  type TagOption,
-} from './dock-options';
+import { matchesQuery, nameChoices, tagOptions, type TagOption } from './dock-options';
 
 /** One edit, ready to send: the change, and what the result message calls it. */
 export interface DockEdit {
@@ -50,7 +45,7 @@ function SearchField({
     onEnter();
   };
   return (
-    <input
+    <Input
       // The picker opens on purpose (a click or its key), so the search box takes the focus.
       autoFocus
       aria-label={label}
@@ -60,7 +55,7 @@ function SearchField({
       placeholder={placeholder}
       maxLength={maxLength}
       autoComplete="off"
-      className={`${INPUT_CLASS} w-full`}
+      className="w-full"
     />
   );
 }
@@ -80,55 +75,28 @@ interface PickerProps {
 
 interface CategoryPickerProps extends PickerProps {
   groups: CategoryGroup[];
-  /** Offers "Unclassified" first, which takes the Category off (the Transaction drawer). */
-  onClear?: () => void;
 }
 
 /**
- * Set Category: type to narrow the Categories, click one (or Enter for the first) to set it.
- * The dock's picker, and the Transaction drawer's Category field.
+ * Set Category: the Category field's list (shadcn's Combobox), its search box taking the focus;
+ * picking a Category (a click, or Enter on the highlighted one) sets it.
  */
-export function CategoryPicker({ groups, onApply, onClear }: CategoryPickerProps) {
+export function CategoryPicker({ groups, onApply }: CategoryPickerProps) {
   const [query, setQuery] = useState('');
-  const filtered = filterCategoryGroups(groups, query);
-  const set = ({ id, name }: { id: string; name: string }): void =>
-    onApply({ changes: { categoryId: id }, label: `Set ${name}` });
-  const first = filtered[0]?.categories[0];
+  const set = (categoryId: string): void => {
+    const category = groups.flatMap((group) => group.categories).find((c) => c.id === categoryId);
+    if (category) onApply({ changes: { categoryId }, label: `Set ${category.name}` });
+  };
   return (
-    <>
-      <SearchField
-        label="Find a Category"
-        placeholder="Find a Category"
-        value={query}
-        onChange={setQuery}
-        onEnter={() => first && set(first)}
-      />
-      <div className={LIST_CLASS}>
-        {onClear && query === '' && (
-          <button type="button" onClick={onClear} className={OPTION_CLASS}>
-            <span className="truncate text-ink-soft">Unclassified</span>
-          </button>
-        )}
-        {filtered.length === 0 && <p className={EMPTY_CLASS}>No Category matches.</p>}
-        {filtered.map((group) => (
-          <div key={group.id} role="group" aria-label={group.name} className="mt-1">
-            <p aria-hidden className="px-2 pt-1 text-xs text-muted">
-              {group.name}
-            </p>
-            {group.categories.map((category) => (
-              <button
-                key={category.id}
-                type="button"
-                onClick={() => set(category)}
-                className={OPTION_CLASS}
-              >
-                <span className="truncate">{category.name}</span>
-              </button>
-            ))}
-          </div>
-        ))}
-      </div>
-    </>
+    <CategoryList
+      groups={groups}
+      canClear={false}
+      query={query}
+      onQueryChange={setQuery}
+      onPick={set}
+      // The picker opens on purpose (a click or its key), so the search box takes the focus.
+      autoFocus
+    />
   );
 }
 

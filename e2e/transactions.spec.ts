@@ -390,7 +390,7 @@ test('a one-Account list names no Account and no "Manual", and shows a Payee row
   await chooseOption(form.getByLabel('Bank'), bankName);
   await form.getByLabel('Account name').fill(accountName);
   await form.getByLabel('Opening balance').fill('1000');
-  await form.getByLabel('Opening date').fill('2025-01-01');
+  await form.getByLabel('Opening date (optional)', { exact: true }).fill('2025-01-01');
   await form.getByRole('button', { name: 'Add Account' }).click();
   await openAccountManage(page, accountName);
 

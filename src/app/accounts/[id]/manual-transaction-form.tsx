@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, type FormEvent } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
+import { DateInputField } from '@/components/date-field';
 import { FieldError, SubmitButton, TextField } from '@/components/form';
 import type { ActionResult } from '@/server/actions';
 import type { Transaction } from '@/server/services/transactions/model';
@@ -42,10 +43,9 @@ export function ManualTransactionForm({
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-3">
       <div className="grid gap-3 sm:grid-cols-[10rem_9rem_1fr_1fr_auto] sm:items-end">
-        <TextField
+        <DateInputField
           label="Date"
           name="bookingDate"
-          type="date"
           required
           defaultValue={transaction.bookingDate}
         />

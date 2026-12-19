@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { SelectField, TextField } from '@/components/form';
-import { BUTTON_CLASS } from '@/components/named-list';
+import { ChoiceField } from '@/components/choice-field';
+import { DateInputField } from '@/components/date-field';
+import { TextField } from '@/components/form';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import type { Formatter } from '@/lib/format';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
@@ -87,7 +90,7 @@ export default async function ApplyRulesPage({ searchParams }: ApplyPageProps) {
         className="flex flex-wrap items-end gap-3"
       >
         {values.ruleId && <input type="hidden" name="ruleId" value={values.ruleId} />}
-        <SelectField
+        <ChoiceField
           label="Account"
           name="accountId"
           defaultValue={values.accountId}
@@ -99,21 +102,20 @@ export default async function ApplyRulesPage({ searchParams }: ApplyPageProps) {
             })),
           ]}
         />
-        <TextField label="From" name="from" type="date" defaultValue={values.from} />
-        <TextField label="To" name="to" type="date" defaultValue={values.to} />
+        <DateInputField label="From" name="from" defaultValue={values.from} />
+        <DateInputField label="To" name="to" defaultValue={values.to} />
         <TextField label="Text" name="text" defaultValue={values.text} />
         <label className="flex items-center gap-2 py-1 text-sm">
-          <input
-            type="checkbox"
+          <Checkbox
             name="unclassified"
             value="true"
             defaultChecked={values.unclassified === 'true'}
           />
           Only Unclassified
         </label>
-        <button type="submit" className={BUTTON_CLASS}>
+        <Button type="submit" variant="secondary">
           Preview
-        </button>
+        </Button>
       </form>
 
       {error && (

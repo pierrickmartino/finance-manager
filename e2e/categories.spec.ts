@@ -1,3 +1,4 @@
+import { chooseOption } from './support/accounts';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { addDays } from '../src/lib/dates';
 import { createAccount } from '../src/server/services/accounts';
@@ -43,7 +44,7 @@ test('adds a Category group from the Add drawer, announces it and opens it', asy
   const drawer = await openAddDrawer(page, 'Category group');
   await expect(page).toHaveURL(/\/categories\?period=all-time&add=category-group$/);
   await drawer.getByLabel('Group name').fill(name);
-  await drawer.getByLabel('Type').selectOption({ label: 'Income' });
+  await chooseOption(drawer.getByLabel('Type'), 'Income');
   await drawer.getByRole('button', { name: 'Add Category group' }).click();
 
   await expect(drawer).toBeHidden();
@@ -58,7 +59,7 @@ test('adds a Category group from the Add drawer, announces it and opens it', asy
   const pane = page.getByRole('region', { name: `Group ${name}` });
   await expect(pane.getByText('No Categories yet.')).toBeVisible();
   await pane.getByText('Edit group', { exact: true }).click();
-  await expect(pane.getByLabel('Type')).toHaveValue('income');
+  await expect(pane.getByLabel('Type')).toHaveText('Income');
 });
 
 test('adds a Category to the group shown, or to another chosen in the drawer', async ({ page }) => {
@@ -77,7 +78,7 @@ test('adds a Category to the group shown, or to another chosen in the drawer', a
   // The group the page shows is the one the drawer starts with
   await page.goto(`/categories?group=${gardenId}`);
   let drawer = await openAddDrawer(page, 'Category');
-  await expect(drawer.getByLabel('Category group')).toHaveValue(gardenId);
+  await expect(drawer.getByLabel('Category group')).toHaveText(garden);
   await drawer.getByLabel('Category name').fill(seeds);
   await drawer.getByRole('button', { name: 'Add Category' }).click();
   await expect(drawer).toBeHidden();
@@ -89,7 +90,7 @@ test('adds a Category to the group shown, or to another chosen in the drawer', a
 
   // Another group: the page then opens it, with the new Category
   drawer = await openAddDrawer(page, 'Category');
-  await drawer.getByLabel('Category group').selectOption({ label: car });
+  await chooseOption(drawer.getByLabel('Category group'), car);
   await drawer.getByLabel('Category name').fill(fuel);
   await drawer.getByRole('button', { name: 'Add Category' }).click();
   await expect(drawer).toBeHidden();
@@ -335,13 +336,13 @@ test('Edit group starts from the group it is on, not the one read before it', as
   await groupList.getByRole('link', { name: salary }).click();
   const salaryPane = page.getByRole('region', { name: `Group ${salary}` });
   await salaryPane.getByText('Edit group', { exact: true }).click();
-  await expect(salaryPane.getByLabel('Type')).toHaveValue('income');
+  await expect(salaryPane.getByLabel('Type')).toHaveText('Income');
 
   await groupList.getByRole('link', { name: food }).click();
   const foodPane = page.getByRole('region', { name: `Group ${food}` });
   await foodPane.getByText('Edit group', { exact: true }).click();
   await expect(foodPane.getByLabel('Group name')).toHaveValue(food);
-  await expect(foodPane.getByLabel('Type')).toHaveValue('expense');
+  await expect(foodPane.getByLabel('Type')).toHaveText('Expense');
 });
 
 test('a Category with Transactions offers merging, not deleting', async ({ page }) => {

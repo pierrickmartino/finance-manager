@@ -45,6 +45,8 @@ interface ChoiceFieldProps {
   /** Said to assistive technology; the form checks it itself, beside the field. */
   required?: boolean;
   disabled?: boolean;
+  /** Focuses the field once it is drawn (a Bulk edit panel's picker). */
+  autoFocus?: boolean;
   /** A line under the field answering what it asks for, read with it. */
   hint?: string;
   /** What is wrong with the choice, shown under the field and marking it invalid. */
@@ -81,6 +83,7 @@ export function ChoiceField({
   placeholder,
   required,
   disabled,
+  autoFocus,
   hint,
   error,
   className,
@@ -123,6 +126,7 @@ export function ChoiceField({
       >
         <SelectTrigger
           id={id}
+          autoFocus={autoFocus}
           aria-invalid={error ? true : undefined}
           aria-required={required || undefined}
           aria-describedby={describedBy}
