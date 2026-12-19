@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { FieldError } from '@/components/form';
+import { ChoiceField } from '@/components/choice-field';
+import { DateInputField } from '@/components/date-field';
+import { FieldError, TextField } from '@/components/form';
+import { Button } from '@/components/ui/button';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { ServiceError } from '@/server/services/errors';
@@ -14,7 +17,7 @@ import {
   type HistoryFilter,
 } from '@/server/services/history';
 import { HistoryTable } from './history-table';
-import { PAGE_TITLE_CLASS, PRIMARY_BUTTON_CLASS } from '@/components/surface';
+import { PAGE_TITLE_CLASS } from '@/components/surface';
 
 export const metadata: Metadata = { title: 'History · Finance Manager' };
 
@@ -28,8 +31,6 @@ const FILTER_FIELDS = [
   'batchId',
 ] as const;
 type FilterValues = Record<(typeof FILTER_FIELDS)[number], string>;
-
-const INPUT = 'rounded-md border border-rule-strong bg-surface px-3 py-1.5 text-sm';
 
 interface HistoryPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -73,15 +74,15 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
         aria-label="Filter History"
         className="flex flex-wrap items-end gap-3"
       >
-        <FilterInput label="From" name="from" type="date" value={filter.from} />
-        <FilterInput label="To" name="to" type="date" value={filter.to} />
+        <DateInputField label="From" name="from" defaultValue={filter.from} />
+        <DateInputField label="To" name="to" defaultValue={filter.to} />
         <FilterSelect
           label="Entity"
           name="entityType"
           value={filter.entityType}
           options={HISTORY_ENTITY_TYPES}
         />
-        <FilterInput label="Entity id" name="entityId" value={filter.entityId} />
+        <TextField label="Entity id" name="entityId" defaultValue={filter.entityId} />
         <FilterSelect
           label="Actor"
           name="actorType"
@@ -89,10 +90,8 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
           options={ACTOR_TYPES}
         />
         {filter.actorId && <input type="hidden" name="actorId" value={filter.actorId} />}
-        <FilterInput label="Batch" name="batchId" value={filter.batchId} />
-        <button type="submit" className={PRIMARY_BUTTON_CLASS}>
-          Filter
-        </button>
+        <TextField label="Batch" name="batchId" defaultValue={filter.batchId} />
+        <Button type="submit">Filter</Button>
         <Link href="/history" className="py-1.5 text-sm underline">
           Clear
         </Link>
@@ -117,22 +116,6 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
   );
 }
 
-interface FilterInputProps {
-  label: string;
-  name: string;
-  value: string;
-  type?: string;
-}
-
-function FilterInput({ label, name, value, type = 'text' }: FilterInputProps) {
-  return (
-    <label className="flex flex-col gap-1 text-sm font-medium">
-      {label}
-      <input name={name} type={type} defaultValue={value} className={INPUT} />
-    </label>
-  );
-}
-
 interface FilterSelectProps {
   label: string;
   name: string;
@@ -142,16 +125,14 @@ interface FilterSelectProps {
 
 function FilterSelect({ label, name, value, options }: FilterSelectProps) {
   return (
-    <label className="flex flex-col gap-1 text-sm font-medium">
-      {label}
-      <select name={name} defaultValue={value} className={INPUT}>
-        <option value="">All</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
-    </label>
+    <ChoiceField
+      label={label}
+      name={name}
+      defaultValue={value}
+      options={[
+        { value: '', label: 'All' },
+        ...options.map((option) => ({ value: option, label: option })),
+      ]}
+    />
   );
 }

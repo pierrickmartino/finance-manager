@@ -52,7 +52,7 @@ test('categorises a Transaction from its detail view, locking and unlocking the 
 
   await page.goto('/transactions');
   const search = await openMoreFilters(page);
-  await search.getByLabel('Account', { exact: true }).selectOption({ label: accountName });
+  await chooseOption(search.getByLabel('Account', { exact: true }), accountName);
   await search.getByLabel('Search').fill('telecom');
   await search.getByRole('button', { name: 'Search' }).click();
   const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');
@@ -86,7 +86,7 @@ test('categorises a Transaction from its detail view, locking and unlocking the 
   // The list shows it, and filters on it
   await page.goto('/transactions');
   await openMoreFilters(page);
-  await search.getByLabel('Category').selectOption({ label: categoryName });
+  await chooseOption(search.getByLabel('Category'), categoryName);
   await search.getByRole('button', { name: 'Search' }).click();
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText(payeeName);

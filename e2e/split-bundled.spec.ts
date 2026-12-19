@@ -58,7 +58,7 @@ test('splits a bundled CAMT entry from its pre-filled bundled payments', async (
   const findBundled = async () => {
     await page.goto('/transactions');
     const search = await openMoreFilters(page);
-    await search.getByLabel('Account', { exact: true }).selectOption({ label: accountName });
+    await chooseOption(search.getByLabel('Account', { exact: true }), accountName);
     await search.getByLabel('Search').fill('Ordre groupé');
     await search.getByRole('button', { name: 'Search' }).click();
     const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');
@@ -83,9 +83,9 @@ test('splits a bundled CAMT entry from its pre-filled bundled payments', async (
     await expect(form.getByLabel(`Note of line ${number}`)).toHaveValue(note);
     // The suggested Payee, or blank to take the Transaction's
     const payeePicker = form.getByLabel(`Payee of line ${number}`);
-    if (payee === null) await expect(payeePicker).toHaveValue('');
-    else
-      await expect(payeePicker.locator('option:checked')).toHaveText(new RegExp(`^${payee}$`, 'i'));
+    await expect(payeePicker).toHaveText(
+      payee === null ? 'No Payee' : new RegExp(`^${payee}$`, 'i'),
+    );
   }
   await expect(form.getByTestId('split-remaining')).toHaveText('CHF 0.00');
 

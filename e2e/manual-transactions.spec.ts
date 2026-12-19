@@ -191,8 +191,11 @@ test('adds a Manual transaction from the Transactions list, choosing its Account
 
   // Only the Accounts that aren't archived are offered; one is required
   const account = drawer.getByLabel('Account', { exact: true });
-  await expect(account.getByRole('option', { name: accountName })).toHaveCount(1);
-  await expect(account.getByRole('option', { name: archivedName })).toHaveCount(0);
+  await account.click();
+  await expect(page.getByRole('option', { name: accountName })).toHaveCount(1);
+  await expect(page.getByRole('option', { name: archivedName })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeVisible();
   await fillManualTransaction(drawer, {
     date: '2025-06-02',
     amount: '-8.40',

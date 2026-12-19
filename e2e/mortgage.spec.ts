@@ -475,9 +475,15 @@ test('the Add Mortgage drawer keeps the reason a Mortgage could not be created; 
   await page.goto('/mortgages?add=mortgage');
   const drawer = addDrawer(page, 'Add Mortgage');
   await drawer.getByLabel('Mortgage name').fill(`Nowhere ${Date.now()}`);
-  // No Real Estate chosen: the browser lets the blank choice through only without `required`,
-  // so drop it to reach the service's own check.
-  await drawer.getByLabel('Real Estate').evaluate((select) => select.removeAttribute('required'));
+  // No Real Estate chosen: the field says so and takes the focus, nothing is sent
+  await drawer.getByRole('button', { name: 'Add Mortgage' }).click();
+  await expect(drawer.getByLabel('Real Estate')).toBeFocused();
+  await expect(drawer.getByText('Choose one.')).toBeVisible();
+  // The browser lets the blank choice through only without `required`, so drop it to reach the
+  // service's own check.
+  await drawer
+    .locator('select[name="realEstateId"]')
+    .evaluate((select) => select.removeAttribute('required'));
   await drawer.getByRole('button', { name: 'Add Mortgage' }).click();
   await expect(drawer.getByRole('alert')).toBeVisible();
   await expect(drawer).toBeVisible();

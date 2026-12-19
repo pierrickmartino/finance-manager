@@ -93,7 +93,7 @@ export async function openMoreFilters(page: Page): Promise<Locator> {
 export async function listAccount(page: Page, accountName: string): Promise<Locator> {
   await page.goto('/transactions');
   const search = await openMoreFilters(page);
-  await search.getByLabel('Account', { exact: true }).selectOption({ label: accountName });
+  await chooseOption(search.getByLabel('Account', { exact: true }), accountName);
   await search.getByRole('button', { name: 'Search' }).click();
   const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');
   await expect(rows).toHaveCount(14);

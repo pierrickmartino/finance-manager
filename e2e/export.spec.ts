@@ -34,7 +34,7 @@ test('exports the filtered Transaction list as CSV for Excel', async ({ page }) 
 
   await page.goto('/transactions');
   const search = await openMoreFilters(page);
-  await search.getByLabel('Account', { exact: true }).selectOption({ label: accountName });
+  await chooseOption(search.getByLabel('Account', { exact: true }), accountName);
   await search.getByLabel('Search').fill('telecom');
   await search.getByRole('button', { name: 'Search' }).click();
   await expect(page.getByText('1 Transaction', { exact: true })).toBeVisible();

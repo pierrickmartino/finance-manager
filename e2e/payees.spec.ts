@@ -48,7 +48,7 @@ test('manages Payees as master / detail, with each Payee’s latest Transactions
 
   await page.goto('/transactions');
   const search = await openMoreFilters(page);
-  await search.getByLabel('Account', { exact: true }).selectOption({ label: accountName });
+  await chooseOption(search.getByLabel('Account', { exact: true }), accountName);
   await search.getByLabel('Search').fill('telecom');
   await search.getByRole('button', { name: 'Search' }).click();
   await openTransaction(

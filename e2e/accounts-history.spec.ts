@@ -102,11 +102,11 @@ test('creates, edits and archives an Account, then finds each change in History'
   await historyRows.first().getByRole('link', { name: 'account', exact: true }).click();
   await expect(page).toHaveURL(/entityId=/);
   const filters = page.getByRole('form', { name: 'Filter History' });
-  await filters.getByLabel('Actor').selectOption('rule');
+  await chooseOption(filters.getByLabel('Actor'), 'rule');
   await filters.getByRole('button', { name: 'Filter' }).click();
   await expect(page.getByText('No History entries match.')).toBeVisible();
 
-  await filters.getByLabel('Actor').selectOption('manual');
+  await chooseOption(filters.getByLabel('Actor'), 'manual');
   await filters.getByLabel('From', { exact: true }).fill(zurichDate(1));
   await filters.getByRole('button', { name: 'Filter' }).click();
   await expect(page.getByText('No History entries match.')).toBeVisible();

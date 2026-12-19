@@ -45,7 +45,10 @@ interface ChoiceFieldProps {
   onValueChange?: (value: string) => void;
   /** Shown while nothing is chosen ("Choose a Bank…"); not itself a choice. */
   placeholder?: string;
-  /** Said to assistive technology; the form checks it itself, beside the field. */
+  /**
+   * A choice is needed before the form submits: submitting without one focuses the field and
+   * says so beside it, as the browser does for a native select (unless the form is `noValidate`).
+   */
   required?: boolean;
   disabled?: boolean;
   /** Focuses the field once it is drawn (a Bulk edit panel's picker). */
@@ -93,7 +96,10 @@ export function ChoiceField({
 }: ChoiceFieldProps) {
   const id = useId();
   const hintId = hint ? `${id}-hint` : null;
-  const errorId = error ? `${id}-error` : null;
+  const [isMissing, setIsMissing] = useState(false);
+  const message = error ?? (isMissing ? 'Choose one.' : undefined);
+  const errorId = message ? `${id}-error` : null;
+  const trigger = useRef<HTMLButtonElement>(null);
   const [own, setOwn] = useState(defaultValue);
   const value = controlled ?? own;
   const [changes, setChanges] = useState(0);
@@ -123,14 +129,16 @@ export function ChoiceField({
         onValueChange={(item) => {
           const chosen = fromItem(item);
           setOwn(chosen);
+          setIsMissing(false);
           setChanges((count) => count + 1);
           onValueChange?.(chosen);
         }}
       >
         <SelectTrigger
+          ref={trigger}
           id={id}
           autoFocus={autoFocus}
-          aria-invalid={error ? true : undefined}
+          aria-invalid={message ? true : undefined}
           aria-required={required || undefined}
           aria-describedby={describedBy}
         >
@@ -162,7 +170,14 @@ export function ChoiceField({
         name={name}
         value={value}
         disabled={disabled}
+        required={required && !hasNoneOption}
         onChange={() => {}}
+        // The browser can't point at a hidden select: the field says what is missing instead.
+        onInvalid={(event) => {
+          event.preventDefault();
+          setIsMissing(true);
+          trigger.current?.focus();
+        }}
         hidden
         aria-hidden="true"
         tabIndex={-1}
@@ -179,7 +194,7 @@ export function ChoiceField({
           {hint}
         </p>
       )}
-      {errorId && <FieldMessage id={errorId} message={error!} />}
+      {errorId && <FieldMessage id={errorId} message={message!} />}
     </div>
   );
 }

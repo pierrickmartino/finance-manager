@@ -165,7 +165,7 @@ export function CategoryList({
 }: CategoryListProps) {
   const matches = filterCategoryGroups(groups, query);
   return (
-    <Command shouldFilter={false}>
+    <Command shouldFilter={false} label="Find a Category">
       <CommandInput
         aria-label="Find a Category"
         placeholder="Find a Category"

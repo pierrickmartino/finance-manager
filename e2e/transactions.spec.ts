@@ -31,7 +31,7 @@ test('searches imported Transactions and opens one with its bank fields and Hist
     .click();
   await expect(page.getByRole('heading', { name: 'Transactions', exact: true })).toBeVisible();
   const search = await openMoreFilters(page);
-  await search.getByLabel('Account', { exact: true }).selectOption({ label: accountName });
+  await chooseOption(search.getByLabel('Account', { exact: true }), accountName);
   await search.getByRole('button', { name: 'Search' }).click();
   await expect(page.getByText('14 Transactions')).toBeVisible();
   const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');
@@ -49,14 +49,14 @@ test('searches imported Transactions and opens one with its bank fields and Hist
   await openMoreFilters(page);
   await search.getByLabel('Search').fill('');
   // Amounts are sizes; the direction says money in or out
-  await search.getByLabel('Direction').selectOption('Money out');
+  await chooseOption(search.getByLabel('Direction'), 'Money out');
   await search.getByLabel('Amount from').fill("1'000.00");
   await search.getByRole('button', { name: 'Search' }).click();
   await expect(rows).toHaveCount(2);
   await expect(page.getByText('2 Transactions')).toBeVisible();
 
   await openMoreFilters(page);
-  await search.getByLabel('Direction').selectOption('Both');
+  await chooseOption(search.getByLabel('Direction'), 'Both');
   await search.getByLabel('Amount from').fill('');
   await search.getByLabel('Amount to').fill('lots');
   await search.getByRole('button', { name: 'Search' }).click();
@@ -426,7 +426,7 @@ test('a one-Account list names no Account and no "Manual", and shows a Payee row
 async function listAccountRows(page: Page, accountName: string, count: number): Promise<Locator> {
   await page.goto('/transactions');
   const search = await openMoreFilters(page);
-  await search.getByLabel('Account', { exact: true }).selectOption({ label: accountName });
+  await chooseOption(search.getByLabel('Account', { exact: true }), accountName);
   await search.getByRole('button', { name: 'Search' }).click();
   const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');
   await expect(rows).toHaveCount(count);
