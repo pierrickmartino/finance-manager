@@ -74,6 +74,11 @@ interface AddDrawerProps {
    * Cancel).
    */
   children: ReactNode;
+  /**
+   * Query parameters that belong to this drawer (`fromTransaction` for a Rule prefilled from a
+   * Transaction): dropped with `?add` as it closes, so opening it again starts afresh.
+   */
+  ownParams?: readonly string[];
 }
 
 /**
@@ -94,7 +99,7 @@ export function AddDrawer(props: AddDrawerProps) {
   );
 }
 
-function AddDrawerSheet({ kind, title, description, children }: AddDrawerProps) {
+function AddDrawerSheet({ kind, title, description, children, ownParams }: AddDrawerProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -107,9 +112,12 @@ function AddDrawerSheet({ kind, title, description, children }: AddDrawerProps) 
 
   const close = useCallback(
     (params?: AddedItem['params']) => {
-      router.replace(closeAddHref(pathname, searchParams, params), { scroll: false });
+      const dropped = Object.fromEntries((ownParams ?? []).map((name) => [name, null]));
+      router.replace(closeAddHref(pathname, searchParams, { ...dropped, ...params }), {
+        scroll: false,
+      });
     },
-    [router, pathname, searchParams],
+    [router, pathname, searchParams, ownParams],
   );
 
   const context = useMemo<AddDrawerContextValue>(
@@ -208,6 +216,7 @@ export function AddDrawerForm({ action, isPending, label, children }: AddDrawerF
   const { formId, setPending, setHasForm } = useAddDrawerContext();
   const formRef = useRef<HTMLFormElement>(null);
   const [draft, setDraft] = useState<string | null>(null);
+  const [changes, setChanges] = useState(0);
   const [isSubmitting, startTransition] = useTransition();
   const isBusy = isPending || isSubmitting;
   useUnsavedDraft(`add-drawer:${formId}`, draft, null);
@@ -218,6 +227,11 @@ export function AddDrawerForm({ action, isPending, label, children }: AddDrawerF
     return () => setHasForm(false);
   }, [setHasForm]);
   useLayoutEffect(() => setPending(isBusy), [isBusy, setPending]);
+  // Read once the change is drawn, not as it happens: a field kept in React state (a Rule's
+  // conditions, in a hidden input) only holds its new value after the render.
+  useLayoutEffect(() => {
+    if (changes > 0 && formRef.current) setDraft(serialize(formRef.current));
+  }, [changes]);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     // Submitted by hand rather than through `action`, which would reset the fields afterwards,
@@ -230,8 +244,8 @@ export function AddDrawerForm({ action, isPending, label, children }: AddDrawerF
     });
   }
 
-  function onChange(event: FormEvent<HTMLFormElement>) {
-    setDraft(serialize(event.currentTarget));
+  function onChange() {
+    setChanges((count) => count + 1);
   }
 
   return (
