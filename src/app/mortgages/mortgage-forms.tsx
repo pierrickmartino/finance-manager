@@ -8,6 +8,7 @@ import { DateInputField } from '@/components/date-field';
 import { FieldError, SubmitButton, TextField } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { useFormatter } from '@/components/formatter-provider';
+import { addAccountHref } from '@/lib/accounts/links';
 import { addHref } from '@/lib/add-param';
 import type { ActionResult } from '@/server/actions';
 import { RATE_TYPE_LABELS, RATE_TYPES } from '@/server/services/mortgages/input';
@@ -168,11 +169,7 @@ interface AddTrancheFormProps {
 }
 
 /** The Accounts page's Add drawer for a loan Account, where a missing one is added. */
-const ADD_LOAN_ACCOUNT_HREF = addHref(
-  '/accounts',
-  new URLSearchParams({ kind: 'loan' }),
-  'account',
-);
+const ADD_LOAN_ACCOUNT_HREF = addAccountHref('loan');
 
 /**
  * The Add drawer's Tranche form, the Mortgage fixed: a Tranche held in a loan Account (ADR-0043),

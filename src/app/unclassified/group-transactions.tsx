@@ -13,6 +13,7 @@ import {
 import { useFormatter } from '@/components/formatter-provider';
 import { SECONDARY_BUTTON_CLASS } from '@/components/surface';
 import type { TransactionListItem } from '@/server/services/transactions';
+import { ruleFromTransactionHref } from '../rules/view';
 import { unclassifiedHref } from './view';
 
 const CELL = 'px-3 py-2 text-left align-top';
@@ -154,7 +155,7 @@ export function GroupTransactions({
                         </Link>{' '}
                         ·{' '}
                         <Link
-                          href={`/rules?add=rule&fromTransaction=${transaction.id}`}
+                          href={ruleFromTransactionHref(transaction.id)}
                           aria-label={`Create rule from ${name} on ${date}`}
                           className="hover:underline"
                         >

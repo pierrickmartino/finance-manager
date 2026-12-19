@@ -50,7 +50,7 @@ test('creates a Rule from an Unclassified Transaction and applies it to existing
   await page
     .getByRole('link', { name: new RegExp(`^Create rule from BOULANGERIE ${word}`, 'i') })
     .click();
-  await expect(page).toHaveURL(/\/rules\?add=rule&fromTransaction=[0-9a-f-]+$/);
+  await expect(page).toHaveURL(/\/rules\?fromTransaction=[0-9a-f-]+&add=rule$/);
   const drawer = page.getByRole('dialog', { name: 'Add Rule' });
   await expect(drawer).toContainText('Prefilled from the Transaction');
   const form = drawer.getByRole('form', { name: 'Rule' });

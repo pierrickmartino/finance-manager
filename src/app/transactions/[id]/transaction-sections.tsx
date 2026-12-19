@@ -9,6 +9,7 @@ import {
   type TransactionDetail,
 } from '@/server/services/transactions';
 import { historyHref } from '../../history/history-table';
+import { ruleFromTransactionHref } from '../../rules/view';
 import { HistoryTimeline } from '../../history/history-timeline';
 import {
   deleteTransactionFromDetailAction,
@@ -64,10 +65,7 @@ export function ClassificationPanel({ view, nextHref = null }: ClassificationPan
         tranches={view.tranches}
       />
       <LockedFields classification={classification} />
-      <Link
-        href={`/rules?add=rule&fromTransaction=${transaction.id}`}
-        className="text-sm underline"
-      >
+      <Link href={ruleFromTransactionHref(transaction.id)} className="text-sm underline">
         Create rule from this Transaction
       </Link>
     </section>

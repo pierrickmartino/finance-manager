@@ -1,3 +1,5 @@
+import { addHref } from '@/lib/add-param';
+
 /**
  * Pure helpers for the Rules page: run-order moves, the list filter, the Payee / Category
  * grouping and the selection.
@@ -110,6 +112,11 @@ export function selectRule<T extends RuleSummary>(
   ruleId: string | undefined,
 ): T | undefined {
   return rules.find((rule) => rule.id === ruleId) ?? visible[0];
+}
+
+/** The Rules page's Add drawer, the new Rule prefilled from this Transaction. */
+export function ruleFromTransactionHref(transactionId: string): string {
+  return addHref('/rules', new URLSearchParams({ fromTransaction: transactionId }), 'rule');
 }
 
 /** The Rules page with this Rule open, keeping the list's filter and grouping. */

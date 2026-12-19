@@ -1,7 +1,7 @@
 import { MissingPrerequisite } from '@/components/missing-prerequisite';
 import { AddDrawer } from '@/components/add-drawer';
 import { INFO_NOTICE_CLASS } from '@/components/surface';
-import { addHref } from '@/lib/add-param';
+import { addAccountHref } from '@/lib/accounts/links';
 import { CreateBalanceSnapshotForm } from './create-balance-snapshot-form';
 import { CreateManualTransactionForm } from './create-manual-transaction-form';
 import type { AccountChoice } from './fixed-account-field';
@@ -69,7 +69,7 @@ export function ManualTransactionDrawer({ accounts, today }: ManualTransactionDr
       {accounts.length > 0 ? (
         <CreateManualTransactionForm accounts={accounts} today={today} />
       ) : (
-        <MissingPrerequisite href={addHref('/accounts', '', 'account')} action="Add Account">
+        <MissingPrerequisite href={addAccountHref()} action="Add Account">
           No Account takes a Manual transaction: there is none that isn’t archived.
         </MissingPrerequisite>
       )}
