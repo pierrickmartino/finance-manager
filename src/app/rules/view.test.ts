@@ -8,6 +8,7 @@ import {
   selectRule,
   type RuleGrouping,
   type RuleSummary,
+  ruleFromTransactionHref,
 } from './view';
 
 const UNGROUPED: RuleGrouping = { payee: null, category: null };
@@ -159,5 +160,11 @@ describe('groupRules', () => {
 
   test('is empty without Rules', () => {
     expect(groupRules([], 'payee')).toEqual([]);
+  });
+});
+
+describe('ruleFromTransactionHref', () => {
+  test('opens the Rules page Add drawer prefilled from the Transaction', () => {
+    expect(ruleFromTransactionHref('t-1')).toBe('/rules?fromTransaction=t-1&add=rule');
   });
 });

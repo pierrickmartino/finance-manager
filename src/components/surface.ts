@@ -97,6 +97,16 @@ export const DRAWER_CLASS =
  * within the 16px gutters.
  */
 export const DIALOG_CLASS = `fixed inset-0 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto overscroll-contain rounded-lg ${FLOATING_CLASS} p-5 text-ink shadow-2xl backdrop:bg-paper/60`;
+/**
+ * The dim behind a modal floating layer (a dialog, the Add drawer): the page shows through, darker,
+ * and is not blurred. Drawn by `DIALOG_CLASS`'s `::backdrop` and the Add drawer's overlay.
+ */
+export const BACKDROP_CLASS = 'bg-paper/60';
+/**
+ * The Add drawer's sheet (ADR-0046): a floating layer risen from the bottom edge across the whole
+ * width, its top corners rounded, with a deep shadow, as `DIALOG_CLASS` is.
+ */
+export const SHEET_CLASS = `rounded-t-lg ${FLOATING_CLASS} text-ink shadow-2xl`;
 /** A popover over the page: a menu or picker opened from a toolbar or the dock. */
 export const POPOVER_CLASS = `rounded-lg ${FLOATING_CLASS} p-2 text-ink shadow-xl`;
 /**
@@ -186,6 +196,16 @@ export const FILTER_CHIP_CLASS = `${PILL_BASE} inline-flex items-center gap-1.5 
  * the left, the aside on the right, wrapping onto two lines when narrow. `TitleRow` draws it.
  */
 export const TITLE_ROW_CLASS = 'flex flex-wrap items-center justify-between gap-x-3 gap-y-1';
+
+// Fields ---------------------------------------------------------------------------------------
+
+/**
+ * A form control's look (`Input`, `Textarea`, `SelectTrigger` in `src/components/ui/`): solid
+ * `surface` in a control border, `negative` while it is invalid. Every control takes one height
+ * (`min-h-8.5`, a text input's own), so a select or a date input beside a text input lines up.
+ */
+export const INPUT_CLASS =
+  'min-h-8.5 rounded-md border border-rule-strong bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-muted aria-invalid:border-negative disabled:cursor-not-allowed disabled:text-faint disabled:placeholder:text-faint';
 
 // Buttons --------------------------------------------------------------------------------------
 

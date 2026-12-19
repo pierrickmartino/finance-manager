@@ -2,28 +2,39 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   accountDetail,
   accountListEntry,
+  chooseOption,
   openAccountManage,
-  openNewAccountForm,
+  openAccountSettings,
+  openAddAccount,
 } from './support/accounts';
+import {
+  addManualTransaction,
+  fillManualTransaction,
+  openAccountAdd,
+} from './support/manual-transactions';
+import { withServices } from './support/services';
 
 /** Creates a Bank and a manual Account (no Import format) and opens the Account page. */
 async function openNewManualAccount(page: Page, accountName: string, bankName: string) {
-  await page.goto('/banks?bank=new');
+  await page.goto('/banks?add=bank');
   await page.getByLabel('Bank name').fill(bankName);
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();
 
-  const form = await openNewAccountForm(page);
-  await form.getByLabel('Bank').selectOption({ label: bankName });
+  const form = await openAddAccount(page);
+  await chooseOption(form.getByLabel('Bank'), bankName);
   await form.getByLabel('Account name').fill(accountName);
   await form.getByLabel('Opening balance').fill('1000');
-  await form.getByLabel('Opening date').fill('2025-01-01');
+  await form.getByLabel('Opening date (optional)', { exact: true }).fill('2025-01-01');
   await form.getByRole('button', { name: 'Add Account' }).click();
   await openAccountManage(page, accountName);
   await expect(page.getByRole('heading', { name: accountName })).toBeVisible();
 }
 
-test('enters several Manual transactions in a row with the keyboard, then checks them against a Balance snapshot', async ({
+/** The page's announcement of an added item, in the Add drawer's status region. */
+const announced = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text });
+
+test('enters several Manual transactions in a row from the Add drawer, then checks them against a Balance snapshot', async ({
   page,
 }) => {
   // The E2E database is shared by the whole run: use names no other test creates.
@@ -33,37 +44,58 @@ test('enters several Manual transactions in a row with the keyboard, then checks
 
   const entry = page.getByRole('region', { name: 'Manual transactions' });
   const rows = entry.getByRole('table', { name: 'Manual transactions' }).locator('tbody tr');
-  const date = entry.getByLabel('Date');
-  const amount = entry.getByLabel('Amount (CHF)');
+  // The quick entry is gone: Manual transactions are added from the Add button
+  await expect(entry.getByLabel('Description')).toHaveCount(0);
 
-  // Row 1: type every field, Enter saves
-  await date.fill('2025-03-01');
-  await amount.fill('-45.90');
-  await page.keyboard.press('Tab');
-  await page.keyboard.type('Coop Pronto');
-  await page.keyboard.press('Tab');
-  await page.keyboard.type('Coop');
-  await page.keyboard.press('Enter');
-  await expect(entry.getByRole('status')).toHaveText('Added Coop Pronto (CHF -45.90).');
+  const drawer = await openAccountAdd(page, 'Manual transaction');
+  await expect(page).toHaveURL(/[?&]add=manual-transaction/);
+  // The Account is the page's, fixed and shown read-only
+  const account = drawer.getByLabel('Account', { exact: true });
+  await expect(account).toHaveValue(accountName);
+  await expect(account).not.toBeEditable();
+  const date = drawer.getByLabel('Date', { exact: true });
+  const amount = drawer.getByLabel('Amount (CHF)');
+  const description = drawer.getByLabel('Description');
+  const another = drawer.getByRole('button', { name: 'Add and add another' });
 
-  // Row 2: the date carried over and the cursor is back in Amount
-  await expect(amount).toBeFocused();
+  // Row 1: "Add and add another" keeps the drawer open, the date and the Account
+  await fillManualTransaction(drawer, {
+    date: '2025-03-01',
+    amount: '-45.90',
+    description: 'Coop Pronto',
+    counterparty: 'Coop',
+  });
+  await another.click();
+  await expect(announced(page, 'Manual transaction Coop Pronto added.')).toHaveCount(1);
+  await expect(drawer).toBeVisible();
+  await expect(date).toHaveValue('01.03.2025');
+  await expect(account).toHaveValue(accountName);
   await expect(amount).toHaveValue('');
-  await expect(date).toHaveValue('2025-03-01');
+  await expect(description).toHaveValue('');
+  await expect(drawer.getByLabel('Counterparty')).toHaveValue('');
+  await expect(amount).toBeFocused();
+
+  // Row 2: typed on, the cursor back in Amount
   await page.keyboard.type('-12');
   await page.keyboard.press('Tab');
   await page.keyboard.type('Migros');
-  await page.keyboard.press('Enter');
+  await another.click();
+  await expect(announced(page, 'Manual transaction Migros added.')).toHaveCount(1);
+
+  // Nothing new typed: Cancel closes without asking, on both rows
+  await drawer.getByRole('button', { name: 'Cancel' }).click();
+  await expect(drawer).toHaveCount(0);
+  await expect(page).not.toHaveURL(/[?&]add=/);
   await expect(rows).toHaveCount(2);
 
-  // Row 3: a new date
-  await expect(amount).toBeFocused();
-  await date.fill('2025-03-25');
-  await amount.fill("2'000");
-  await entry.getByLabel('Description').fill('Salary');
-  await entry.getByLabel('Description').press('Enter');
+  // Row 3: a new date; "Add Manual transaction" adds it and closes the drawer
+  await addManualTransaction(page, {
+    date: '2025-03-25',
+    amount: "2'000",
+    description: 'Salary',
+  });
   await expect(rows).toHaveCount(3);
-  await expect(date).toHaveValue('2025-03-25');
+  await expect(page).toHaveURL(/\?tab=manage$/);
 
   await expect(rows.nth(0)).toContainText('01.03.2025');
   await expect(rows.nth(0)).toContainText('Coop Pronto');
@@ -71,11 +103,17 @@ test('enters several Manual transactions in a row with the keyboard, then checks
   await expect(rows.nth(2)).toContainText("2'000.00");
   await expect(page.getByText("Balance CHF 2'942.10")).toBeVisible();
 
-  // A Balance snapshot that disagrees: warned on the Account and in the overview
+  // A Balance snapshot that disagrees, from the Add drawer: warned on the Account and in the overview
   const snapshots = page.getByRole('region', { name: 'Balance snapshots' });
-  await snapshots.getByLabel('Snapshot date').fill('2025-03-31');
-  await snapshots.getByLabel('Balance (CHF)').fill("2'900");
-  await snapshots.getByRole('button', { name: 'Add Balance snapshot' }).click();
+  await expect(snapshots.getByLabel('Snapshot date', { exact: true })).toHaveCount(0);
+  const snapshot = await openAccountAdd(page, 'Balance snapshot');
+  await expect(snapshot.getByLabel('Account', { exact: true })).toHaveValue(accountName);
+  await expect(snapshot.getByLabel('Account', { exact: true })).not.toBeEditable();
+  await snapshot.getByLabel('Snapshot date', { exact: true }).fill('2025-03-31');
+  await snapshot.getByLabel('Balance (CHF)').fill("2'900");
+  await snapshot.getByRole('button', { name: 'Add Balance snapshot' }).click();
+  await expect(snapshot).toHaveCount(0);
+  await expect(announced(page, 'Balance snapshot of 31.03.2025 added.')).toHaveCount(1);
   await expect(snapshots.getByRole('table', { name: 'Balance snapshots' })).toContainText(
     'Differs by CHF 42.10',
   );
@@ -101,10 +139,11 @@ test('enters several Manual transactions in a row with the keyboard, then checks
 
   // Enter the missing Transaction: the warning clears
   await openAccountManage(page, accountName);
-  await date.fill('2025-03-20');
-  await amount.fill('-42.10');
-  await entry.getByLabel('Description').fill('Pharmacy');
-  await entry.getByLabel('Description').press('Enter');
+  await addManualTransaction(page, {
+    date: '2025-03-20',
+    amount: '-42.10',
+    description: 'Pharmacy',
+  });
   await expect(rows).toHaveCount(4);
   await expect(snapshots.getByRole('table', { name: 'Balance snapshots' })).toContainText(
     'Matches',
@@ -116,10 +155,111 @@ test('enters several Manual transactions in a row with the keyboard, then checks
   await expect(page.getByRole('heading', { name: 'Manual transaction' })).toBeVisible();
   await page.getByLabel('Description').fill('Migros Plainpalais');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('status')).toHaveText('Saved.');
+  await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
   page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'Delete this Manual transaction' }).click();
   await expect(page.getByRole('heading', { name: accountName })).toBeVisible();
   await expect(rows).toHaveCount(3);
   await expect(rows.filter({ hasText: 'Migros' })).toHaveCount(0);
+});
+
+test('adds a Manual transaction from the Transactions list, choosing its Account', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  const accountName = `Raiffeisen savings ${suffix}`;
+  const archivedName = `Raiffeisen old ${suffix}`;
+  await openNewManualAccount(page, archivedName, `Raiffeisen ${suffix}`);
+  await openAccountSettings(page);
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Archive Account' }).click();
+  await expect(page.getByText(/Archived on/)).toBeVisible();
+
+  const form = await openAddAccount(page);
+  await chooseOption(form.getByLabel('Bank'), `Raiffeisen ${suffix}`);
+  await form.getByLabel('Account name').fill(accountName);
+  await form.getByRole('button', { name: 'Add Account' }).click();
+  await expect(accountDetail(page, accountName)).toBeVisible();
+
+  await page.goto(`/transactions?text=${encodeURIComponent(`Bakery ${suffix}`)}`);
+  await page.getByRole('link', { name: 'Add Manual transaction' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Add Manual transaction' });
+  await expect(drawer).toBeVisible();
+  // The search is kept beside the drawer's parameter
+  await expect(page).toHaveURL(/[?&]add=manual-transaction/);
+  await expect(page).toHaveURL(/[?&]text=Bakery/);
+
+  // Only the Accounts that aren't archived are offered; one is required
+  const account = drawer.getByLabel('Account', { exact: true });
+  await account.click();
+  await expect(page.getByRole('option', { name: accountName })).toHaveCount(1);
+  await expect(page.getByRole('option', { name: archivedName })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeVisible();
+  await fillManualTransaction(drawer, {
+    date: '2025-06-02',
+    amount: '-8.40',
+    description: `Bakery ${suffix}`,
+  });
+  await drawer.getByRole('button', { name: 'Add Manual transaction' }).click();
+  await expect(drawer).toBeVisible();
+  await expect(account).toBeFocused();
+
+  // An unreadable amount: told in the drawer, which stays open with what was typed
+  await chooseOption(account, accountName);
+  await expect(drawer.getByLabel('Amount (CHF)')).toBeVisible();
+  await drawer.getByLabel('Amount (CHF)').fill('8x');
+  await drawer.getByRole('button', { name: 'Add Manual transaction' }).click();
+  await expect(drawer.getByRole('alert')).toContainText('"8x" is not an amount');
+  await expect(drawer.getByLabel('Description')).toHaveValue(`Bakery ${suffix}`);
+
+  // Fixed, it is added and shows in the list
+  await drawer.getByLabel('Amount (CHF)').fill('-8.40');
+  await drawer.getByRole('button', { name: 'Add Manual transaction' }).click();
+  await expect(drawer).toHaveCount(0);
+  await expect(announced(page, `Manual transaction Bakery ${suffix} added.`)).toHaveCount(1);
+  await expect(page).not.toHaveURL(/[?&]add=/);
+  await expect(page.getByText('1 Transaction', { exact: true })).toBeVisible();
+  await expect(page.getByText(`Bakery ${suffix}`).first()).toBeVisible();
+});
+
+test('explains in the drawer when no Account takes a Manual transaction', async ({ page }) => {
+  const suffix = Date.now();
+  const accountName = `Neon closed ${suffix}`;
+  await openNewManualAccount(page, accountName, `Neon ${suffix}`);
+
+  // On an archived Account: no form, the reason instead; a Balance snapshot can still be recorded
+  await openAccountSettings(page);
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Archive Account' }).click();
+  await expect(page.getByText(/Archived on/)).toBeVisible();
+  const drawer = await openAccountAdd(page, 'Manual transaction');
+  await expect(drawer).toContainText('This Account is archived');
+  await expect(drawer.getByLabel('Description')).toHaveCount(0);
+  await expect(drawer.getByRole('button', { name: 'Add Manual transaction' })).toHaveCount(0);
+  await drawer.getByRole('button', { name: 'Cancel' }).click();
+  await expect(drawer).toHaveCount(0);
+  const snapshot = await openAccountAdd(page, 'Balance snapshot');
+  await expect(snapshot.getByLabel('Snapshot date', { exact: true })).toBeVisible();
+  await snapshot.getByRole('button', { name: 'Cancel' }).click();
+
+  // On the Transactions list with no Account that isn't archived: a link to add one
+  const archived = await withServices(async (ctx) => {
+    const result = await ctx.db.query<{ id: string }>(
+      'UPDATE account SET archived_at = now() WHERE archived_at IS NULL RETURNING id',
+    );
+    return result.rows.map((row) => row.id);
+  });
+  try {
+    await page.goto('/transactions?add=manual-transaction');
+    const empty = page.getByRole('dialog', { name: 'Add Manual transaction' });
+    await expect(empty).toContainText('No Account takes a Manual transaction');
+    await expect(empty.getByLabel('Description')).toHaveCount(0);
+    await empty.getByRole('link', { name: 'Add Account' }).click();
+    await expect(page).toHaveURL(/\/accounts\?add=account$/);
+  } finally {
+    await withServices((ctx) =>
+      ctx.db.query('UPDATE account SET archived_at = NULL WHERE id = ANY($1::uuid[])', [archived]),
+    );
+  }
 });

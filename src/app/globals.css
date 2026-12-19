@@ -87,6 +87,34 @@
   --radius-xl: 10px;
 }
 
+/*
+ * shadcn/ui's colour names (components.json, src/components/ui/), as aliases of the tokens above,
+ * never values of their own: ADR-0028's palette stays the one source, and a shadcn class left in a
+ * component still draws in the app's colours. The generated components are restyled with the
+ * app's tokens directly; these only catch what slips through. shadcn's `muted` and `accent` (a
+ * quiet fill, an item's hover) are not aliased: those names are already the app's secondary text
+ * and its accent fill, so use `sunken` for a quiet fill or a hover, `accent-tint` for a selection.
+ * Nor is `--radius`: the app keeps its own four radii.
+ */
+@theme inline {
+  --color-background: var(--color-paper);
+  --color-foreground: var(--color-ink);
+  --color-card: var(--color-surface);
+  --color-card-foreground: var(--color-ink);
+  --color-popover: var(--color-surface);
+  --color-popover-foreground: var(--color-ink);
+  --color-primary: var(--color-ink);
+  --color-primary-foreground: var(--color-paper);
+  --color-secondary: var(--color-surface);
+  --color-secondary-foreground: var(--color-ink);
+  --color-muted-foreground: var(--color-muted);
+  --color-accent-foreground: var(--color-ink);
+  --color-destructive: var(--color-negative);
+  --color-border: var(--color-rule);
+  --color-input: var(--color-rule-strong);
+  --color-ring: var(--color-accent-ink);
+}
+
 :root {
   color-scheme: dark;
 
@@ -165,6 +193,25 @@
 
 html:has(dialog.drawer-enter[open]) {
   overflow: hidden;
+}
+
+/*
+ * The Add drawer (vaul, src/components/ui/drawer.tsx) rises from the bottom and its backdrop fades
+ * in with the navigation motion, not vaul's own; under reduced motion both are simply there, and a
+ * swipe lets go without gliding. vaul injects its rules at run time, hence `!important`.
+ */
+[data-vaul-drawer],
+[data-vaul-overlay] {
+  animation-duration: var(--motion-duration-nav) !important;
+  animation-timing-function: var(--motion-ease-nav) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-vaul-drawer],
+  [data-vaul-overlay] {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /*

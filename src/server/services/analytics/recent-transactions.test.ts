@@ -15,7 +15,7 @@ const descriptions = (transactions: { rawDescription: string }[]) =>
   transactions.map((transaction) => transaction.rawDescription);
 
 describe('Recent transactions', () => {
-  it('lists the 10 latest Transactions, newest first, from before the Period too', async () => {
+  it('lists the 6 latest Transactions, newest first, from before the Period too', async () => {
     fixToday('2025-03-20');
     const ubs = await seedAccount(t.ctx, 'UBS');
     await seedClassified(t.ctx, ubs, [
@@ -34,19 +34,8 @@ describe('Recent transactions', () => {
 
     const recent = await loadSection(t.ctx, MONTHLY, 'recentTransactions');
 
-    // Eleven booked: the oldest is the one left out.
-    expect(descriptions(recent)).toEqual([
-      'Salary',
-      'Grocer',
-      'Rent',
-      'Gifts',
-      'Pharmacy',
-      'Fuel',
-      'Books',
-      'Cafe',
-      'Refund',
-      'Bakery',
-    ]);
+    // Eleven booked: only the six newest are kept, the last two from before the Period.
+    expect(descriptions(recent)).toEqual(['Salary', 'Grocer', 'Rent', 'Gifts', 'Pharmacy', 'Fuel']);
     expect(recent[0]).toMatchObject({ bookingDate: '2025-03-20', amountMinor: 600 });
   });
 

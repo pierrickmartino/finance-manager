@@ -16,6 +16,8 @@ import {
   reorderCategories,
   reorderCategoryGroups,
   updateCategoryGroup,
+  type Category,
+  type CategoryGroup,
   type CategoryGroupType,
 } from '@/server/services/categories';
 import type { PeriodPreset } from '@/lib/analytics/period';
@@ -33,16 +35,17 @@ async function run<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
   return result;
 }
 
-/** Creates a group and opens it, so its first Categories can be added straight away. */
-export async function createGroupAction(_previous: Result | null, formData: FormData) {
-  const result = await run(async () =>
+/** Creates a group; the Add drawer then opens it, so its first Categories can follow. */
+export async function createGroupAction(
+  _previous: ActionResult<CategoryGroup> | null,
+  formData: FormData,
+): Promise<ActionResult<CategoryGroup>> {
+  return run(async () =>
     createCategoryGroup(await getServiceContext(), {
       name: formText(formData, 'name'),
       type: formText(formData, 'type') as CategoryGroupType,
     }),
   );
-  if (!result.ok) return result;
-  redirect(`/categories?group=${result.data.id}`);
 }
 
 export async function updateGroupAction(id: string, _previous: Result | null, formData: FormData) {
@@ -77,13 +80,16 @@ export async function shiftGroupAction(id: string, delta: -1 | 1, _previous: Res
   });
 }
 
+/** Creates a Category in the group the form names (`groupId`). */
 export async function createCategoryAction(
-  groupId: string,
-  _previous: Result | null,
+  _previous: ActionResult<Category> | null,
   formData: FormData,
-) {
+): Promise<ActionResult<Category>> {
   return run(async () =>
-    createCategory(await getServiceContext(), { groupId, name: formText(formData, 'name') }),
+    createCategory(await getServiceContext(), {
+      groupId: formText(formData, 'groupId'),
+      name: formText(formData, 'name'),
+    }),
   );
 }
 

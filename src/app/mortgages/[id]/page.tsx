@@ -3,7 +3,10 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PeriodPendingProvider, PeriodPendingRegion } from '@/app/analytics/period-pending';
 import { FigureLink } from '@/app/analytics/card/figure-link';
+import { AddButton } from '@/components/add-button';
+import { AddDrawer } from '@/components/add-drawer';
 import { BADGE_CLASS, PAGE_TITLE_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
+import { TitleRow } from '@/components/title-row';
 import { accountHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
 import { realEstatePath } from '@/lib/real-estate/links';
@@ -22,7 +25,7 @@ import {
 } from '@/server/services/mortgages';
 import { listRealEstate } from '@/server/services/real-estate';
 import type { PeriodPreset } from '@/lib/analytics/period';
-import { UnpledgeButton } from '../mortgage-forms';
+import { AddTrancheForm, UnpledgeButton } from '../mortgage-forms';
 import { MORTGAGES_PATH, mortgagePeriodOf, type MortgageParams } from '../view';
 import { KeyFigures } from './key-figures';
 import { ManageMortgage } from './manage-mortgage';
@@ -69,7 +72,8 @@ async function loadMortgage(
  * start to its Maturity date on one shared axis with today marked, then over the page's own
  * Period (`?period=`, Last 12 months when absent) its Mortgage interest and Debt reduction beside
  * the Pledged 3a Accounts, then each Tranche's and Pledged 3a's figures over the Period. Every
- * form folds away at the foot.
+ * form to edit folds away at the foot; a Tranche is added from the Add button, in the Add drawer
+ * (`?add=tranche`, ADR-0046), the Mortgage fixed.
  */
 export default async function MortgagePage({ params, searchParams }: MortgagePageProps) {
   const { id } = await params;
@@ -87,21 +91,23 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
   return (
     <PeriodPendingProvider>
       <section className="flex flex-col gap-8">
-        <header className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
-          <div className="flex flex-col gap-1">
-            <Link href={MORTGAGES_PATH} className="text-sm text-muted hover:underline">
-              ← Mortgages
-            </Link>
+        <header className="flex flex-col gap-1">
+          <Link href={MORTGAGES_PATH} className="self-start text-sm text-muted hover:underline">
+            ← Mortgages
+          </Link>
+          <TitleRow aside={<AddButton choices={[{ kind: 'tranche', item: 'Tranche' }]} />}>
             <h1 className={PAGE_TITLE_CLASS}>{summary.name}</h1>
+          </TitleRow>
+          <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
             <SecuredOn realEstate={summary.realEstate} />
+            {/* Keyed by Period, so More shows the Period read once a pick arrives. */}
+            <MortgagePeriodControl
+              key={preset}
+              mortgageId={summary.id}
+              period={preset}
+              today={today}
+            />
           </div>
-          {/* Keyed by Period, so More shows the Period read once a pick arrives. */}
-          <MortgagePeriodControl
-            key={preset}
-            mortgageId={summary.id}
-            period={preset}
-            today={today}
-          />
         </header>
         <PeriodPendingRegion>
           <div className="flex flex-col gap-8">
@@ -116,10 +122,20 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
         </PeriodPendingRegion>
         <ManageMortgage
           summary={summary}
-          trancheCandidates={trancheCandidates}
           pledgeCandidates={pledgeCandidates}
           realEstate={realEstate}
         />
+        <AddDrawer
+          kind="tranche"
+          title="Add Tranche"
+          description={`A part of ${summary.name}, held in a loan Account, with its own terms.`}
+        >
+          <AddTrancheForm
+            mortgage={{ id: summary.id, name: summary.name }}
+            candidates={trancheCandidates}
+            tranches={summary.tranches}
+          />
+        </AddDrawer>
       </section>
     </PeriodPendingProvider>
   );

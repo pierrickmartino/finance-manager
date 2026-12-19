@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { openAccountManage, openNewAccountForm } from './support/accounts';
+import { chooseOption, openAccountManage, openAddAccount } from './support/accounts';
 
 const UBS_OCTOBER = path.join(
   import.meta.dirname,
@@ -25,14 +25,14 @@ test('reviews a near-duplicate side by side, deletes one imported Transaction, a
   const bankName = `UBS undo ${suffix}`;
   const accountName = `UBS undo ${suffix}`;
 
-  await page.goto('/banks?bank=new');
+  await page.goto('/banks?add=bank');
   await page.getByLabel('Bank name').fill(bankName);
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();
-  const form = await openNewAccountForm(page);
-  await form.getByLabel('Bank').selectOption({ label: bankName });
+  const form = await openAddAccount(page);
+  await chooseOption(form.getByLabel('Bank'), bankName);
   await form.getByLabel('Account name').fill(accountName);
-  await form.getByLabel('Import format').selectOption({ label: 'UBS CSV' });
+  await chooseOption(form.getByLabel('Import format'), 'UBS CSV');
   await form.getByRole('button', { name: 'Add Account' }).click();
   await openAccountManage(page, accountName);
   await expect(page.getByRole('heading', { name: accountName })).toBeVisible();

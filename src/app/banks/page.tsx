@@ -5,9 +5,12 @@ import { listAccountBalances } from '@/server/services/accounts/balances';
 import { listBanks } from '@/server/services/banks';
 import { BankDetail } from './bank-detail';
 import { BankList } from './bank-list';
-import { NewBankPanel } from './new-bank-panel';
-import { NEW_BANK, selectBank, summarizeBanks } from './view';
+import { CreateBankForm } from './create-bank-form';
+import { selectBank, summarizeBanks } from './view';
+import { AddButton } from '@/components/add-button';
+import { AddDrawer } from '@/components/add-drawer';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
+import { TitleRow } from '@/components/title-row';
 
 export const metadata: Metadata = { title: 'Banks · Finance Manager' };
 
@@ -20,8 +23,9 @@ const param = (value: string | string[] | undefined) =>
 
 /**
  * Banks as master / detail, like the Accounts page: the Banks with their CHF totals on the
- * left, the selected one (`?bank=`, else the first; `new` for the New Bank form) on the right
- * with its Accounts. Balances are today's.
+ * left, the selected one (`?bank=`, else the first) on the right with its Accounts. Balances are
+ * today's. A Bank is added from the Add button, in the Add drawer (`?add=bank`, ADR-0046); with
+ * no Bank yet, the page says so beside it.
  */
 export default async function BanksPage({ searchParams }: BanksPageProps) {
   const ctx = await getServiceContext();
@@ -32,20 +36,30 @@ export default async function BanksPage({ searchParams }: BanksPageProps) {
     getFormatter(),
   ]);
   const summaries = summarizeBanks(banks, balances);
-  const selection = selectBank(summaries, param(params.bank));
-  const selected = selection.type === 'new' ? NEW_BANK : selection.summary.bank.id;
+  const selected = selectBank(summaries, param(params.bank));
 
   return (
     <section className="flex flex-col gap-6">
-      <h1 className={PAGE_TITLE_CLASS}>Banks</h1>
-      <div className="grid items-start gap-6 md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)]">
-        <BankList summaries={summaries} selected={selected} fmt={fmt} />
-        {selection.type === 'bank' ? (
-          <BankDetail key={selected} summary={selection.summary} fmt={fmt} />
-        ) : (
-          <NewBankPanel />
-        )}
-      </div>
+      <TitleRow aside={<AddButton choices={[{ kind: 'bank', item: 'Bank' }]} />}>
+        <h1 className={PAGE_TITLE_CLASS}>Banks</h1>
+      </TitleRow>
+      {selected ? (
+        <div className="grid items-start gap-6 md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)]">
+          <BankList summaries={summaries} selected={selected.bank.id} fmt={fmt} />
+          <BankDetail key={selected.bank.id} summary={selected} fmt={fmt} />
+        </div>
+      ) : (
+        <p className="text-sm text-muted">
+          No Banks yet. A Bank holds your Accounts: add it first.
+        </p>
+      )}
+      <AddDrawer
+        kind="bank"
+        title="Add Bank"
+        description="The institution holding one or more Accounts. Add its Accounts once it exists."
+      >
+        <CreateBankForm />
+      </AddDrawer>
     </section>
   );
 }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   accountHref,
+  addAccountHref,
   accountTabOf,
   ledgerAfterDeleteHref,
   ledgerDetailHref,
@@ -137,5 +138,15 @@ describe('ledgerTransactionsHref', () => {
     expect(ledgerTransactionsHref('a1', { from: '2025-10-02', to: '2025-10-31' })).toBe(
       '/transactions?from=2025-10-02&to=2025-10-31&accountId=a1',
     );
+  });
+});
+
+describe('addAccountHref', () => {
+  test('opens the Accounts page Add drawer', () => {
+    expect(addAccountHref()).toBe('/accounts?add=account');
+  });
+
+  test('narrows the list to the kind the new Account starts as', () => {
+    expect(addAccountHref('loan')).toBe('/accounts?kind=loan&add=account');
   });
 });

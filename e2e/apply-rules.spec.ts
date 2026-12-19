@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { addManualTransaction } from './support/manual-transactions';
 import { addExpenseCategory } from './support/categories';
-import { openAccountManage, openNewAccountForm } from './support/accounts';
+import { chooseOption, openAccountManage, openAddAccount } from './support/accounts';
 
 /** A unique word with letters only: a suggested Rule's description fragment skips numbers. */
 function uniqueWord(): string {
@@ -10,26 +11,21 @@ function uniqueWord(): string {
 }
 
 async function openNewManualAccount(page: Page, accountName: string, bankName: string) {
-  await page.goto('/banks?bank=new');
+  await page.goto('/banks?add=bank');
   await page.getByLabel('Bank name').fill(bankName);
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();
 
-  const form = await openNewAccountForm(page);
-  await form.getByLabel('Bank').selectOption({ label: bankName });
+  const form = await openAddAccount(page);
+  await chooseOption(form.getByLabel('Bank'), bankName);
   await form.getByLabel('Account name').fill(accountName);
   await form.getByRole('button', { name: 'Add Account' }).click();
   await openAccountManage(page, accountName);
   await expect(page.getByRole('heading', { name: accountName })).toBeVisible();
 }
 
-async function addManualTransaction(page: Page, amount: string, description: string) {
-  const entry = page.getByRole('region', { name: 'Manual transactions' });
-  await entry.getByLabel('Date').fill('2025-05-06');
-  await entry.getByLabel('Amount (CHF)').fill(amount);
-  await entry.getByLabel('Description').fill(description);
-  await entry.getByLabel('Description').press('Enter');
-  await expect(entry.getByRole('status')).toContainText(`Added ${description}`);
+async function addManualTransactionOn(page: Page, amount: string, description: string) {
+  await addManualTransaction(page, { date: '2025-05-06', amount, description });
 }
 
 test('creates a Rule from an Unclassified Transaction and applies it to existing ones', async ({
@@ -45,19 +41,23 @@ test('creates a Rule from an Unclassified Transaction and applies it to existing
   await addExpenseCategory(page, groupName, categoryName);
 
   await openNewManualAccount(page, `Rules account ${word}`, `Rules bank ${word}`);
-  await addManualTransaction(page, '-4.50', `BOULANGERIE ${word.toUpperCase()} LAUSANNE 0612`);
-  await addManualTransaction(page, '-6.10', `Boulangerie ${word} Lausanne 0613`);
+  await addManualTransactionOn(page, '-4.50', `BOULANGERIE ${word.toUpperCase()} LAUSANNE 0612`);
+  await addManualTransactionOn(page, '-6.10', `Boulangerie ${word} Lausanne 0613`);
 
-  // Create a Rule from one Transaction of the Unclassified group; the editor is prefilled
+  // Create a Rule from one Transaction of the Unclassified group: the Rules page's Add drawer
+  // opens prefilled from it
   await page.goto(`/unclassified?group=${encodeURIComponent(`${groupKey} 0612`)}`);
   await page
     .getByRole('link', { name: new RegExp(`^Create rule from BOULANGERIE ${word}`, 'i') })
     .click();
-  const form = page.getByRole('form', { name: 'Rule' });
+  await expect(page).toHaveURL(/\/rules\?fromTransaction=[0-9a-f-]+&add=rule$/);
+  const drawer = page.getByRole('dialog', { name: 'Add Rule' });
+  await expect(drawer).toContainText('Prefilled from the Transaction');
+  const form = drawer.getByRole('form', { name: 'Rule' });
   await expect(form.getByLabel('Name', { exact: true })).toHaveValue(groupKey);
   await expect(form.getByLabel('Condition 2 value')).toHaveValue(groupKey);
-  await form.getByLabel('Set Category').selectOption({ label: categoryName });
-  await form.getByRole('button', { name: 'Create Rule' }).click();
+  await chooseOption(form.getByLabel('Set Category'), categoryName);
+  await drawer.getByRole('button', { name: 'Add Rule' }).click();
 
   // The apply preview: both Transactions would get the Category
   await expect(page.getByRole('heading', { name: `Apply “${groupKey}”` })).toBeVisible();
@@ -69,6 +69,10 @@ test('creates a Rule from an Unclassified Transaction and applies it to existing
   await preview.getByRole('button', { name: 'Apply to 2 Transactions' }).click();
   await expect(preview.getByRole('status')).toHaveText('Applied to 2 Transactions.');
   await expect(preview).toContainText(/Nothing to change/);
+
+  // Back leaves the preview for the page the Rule was created from, not for the spent drawer
+  await page.goBack();
+  await expect(page).toHaveURL(/\/unclassified\?group=/);
 
   // The group is gone from Unclassified
   for (const suffix of ['0612', '0613']) {

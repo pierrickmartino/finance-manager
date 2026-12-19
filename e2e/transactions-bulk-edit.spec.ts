@@ -92,7 +92,7 @@ test('selects Transactions on the list and bulk edits them from the dock', async
   await bar.getByRole('button', { name: 'Category' }).click();
   const categories = bar.getByRole('dialog', { name: 'Set Category' });
   await categories.getByLabel('Find a Category').fill(groceriesName);
-  await categories.getByRole('button', { name: groceriesName }).click();
+  await categories.getByRole('option', { name: groceriesName, exact: true }).click();
   await expect(bar.getByRole('status')).toHaveText(
     `Set ${groceriesName}: 3 Transactions changed · 1 split or Transfer left out.`,
   );
@@ -249,7 +249,7 @@ test('selects every Transaction the filter matches, across pages, and bulk edits
   await bar.getByRole('button', { name: 'Category' }).click();
   const categories = bar.getByRole('dialog', { name: 'Set Category' });
   await categories.getByLabel('Find a Category').fill(groceriesName);
-  await categories.getByRole('button', { name: groceriesName }).click();
+  await categories.getByRole('option', { name: groceriesName, exact: true }).click();
   // An edit of the whole filter names its count and waits to be confirmed
   const confirm = bar.getByRole('alertdialog', { name: 'Confirm Bulk edit' });
   await expect(confirm).toContainText(
@@ -260,7 +260,7 @@ test('selects every Transaction the filter matches, across pages, and bulk edits
   await expect(bar).toContainText(`${SEEDED} selected`);
   await bar.getByRole('button', { name: 'Category' }).click();
   await categories.getByLabel('Find a Category').fill(groceriesName);
-  await categories.getByRole('button', { name: groceriesName }).click();
+  await categories.getByRole('option', { name: groceriesName, exact: true }).click();
   await confirm.getByRole('button', { name: `Apply to ${SEEDED} Transactions` }).click();
   await expect(bar.getByRole('status')).toHaveText(
     `Set ${groceriesName}: ${SEEDED - 1} Transactions changed · 1 split or Transfer left out.`,

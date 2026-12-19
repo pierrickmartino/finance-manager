@@ -21,10 +21,7 @@ export interface BankSummary<T extends BankBalanceRow = BankBalanceRow> {
   byCurrency: { currency: string; amountMinor: number }[];
 }
 
-/** `?bank=new` shows the New Bank form in the detail pane. */
-export const NEW_BANK = 'new';
-
-/** A Banks page link, naming the selected Bank (or the New Bank form). */
+/** A Banks page link, naming the selected Bank. */
 export function banksHref(bank?: string): string {
   return bank ? `/banks?${new URLSearchParams({ bank }).toString()}` : '/banks';
 }
@@ -58,18 +55,13 @@ export function summarizeBanks<T extends BankBalanceRow>(
   });
 }
 
-export type BankSelection<T extends BankBalanceRow> =
-  { type: 'new' } | { type: 'bank'; summary: BankSummary<T> };
-
 /**
- * What the detail pane shows: the Bank the URL names, else the first one listed; the New
- * Bank form when asked for, or when there is no Bank yet.
+ * What the detail pane shows: the Bank the URL names, else the first one listed; nothing when
+ * there is no Bank yet (a new one is added in the Add drawer, ADR-0046).
  */
 export function selectBank<T extends BankBalanceRow>(
   summaries: readonly BankSummary<T>[],
   bankParam: string | undefined,
-): BankSelection<T> {
-  if (bankParam === NEW_BANK) return { type: 'new' };
-  const summary = summaries.find((s) => s.bank.id === bankParam) ?? summaries[0];
-  return summary ? { type: 'bank', summary } : { type: 'new' };
+): BankSummary<T> | null {
+  return summaries.find((s) => s.bank.id === bankParam) ?? summaries[0] ?? null;
 }

@@ -25,9 +25,6 @@ export interface RealEstateLine {
   valueMinor: number;
 }
 
-/** `?account=new` shows the New Account form in the detail pane. */
-export const NEW_ACCOUNT = 'new';
-
 import { LIST_ITEM_CLASS } from '@/components/surface';
 import { accountsHref } from '@/lib/accounts/links';
 
@@ -46,23 +43,19 @@ export function filterByKind<T extends { account: { kind: AccountKind } }>(
   return rows.filter((row) => matchesKinds(row.account.kind, kind && [kind]));
 }
 
-export type Selection<T> = { type: 'new' } | { type: 'account'; row: T };
-
 /**
  * What the detail pane shows: the Account the URL names, else the one last selected (`remembered`,
- * while it is still listed), else the first one listed; the New Account form when asked for, or
- * when there is no Account yet.
+ * while it is still listed), else the first one listed; nothing when none is listed.
  */
 export function selectAccount<T extends BalanceRow>(
   rows: readonly T[],
   accountParam: string | undefined,
   remembered?: string,
-): Selection<T> {
-  if (accountParam === NEW_ACCOUNT) return { type: 'new' };
+): T | null {
   const byId = (id: string | undefined) =>
     id === undefined ? undefined : rows.find((candidate) => candidate.account.id === id);
   const row = byId(accountParam) ?? byId(remembered) ?? rows[0];
-  return row ? { type: 'account', row } : { type: 'new' };
+  return row ?? null;
 }
 
 /** The rows grouped by Bank, Banks and rows in the order they are listed. */
@@ -176,7 +169,7 @@ export function balanceDates(date: string): { label: string; date: string }[] {
 }
 
 /**
- * Where the date and kind filters lead: the selected Account (or the New Account form) kept, the
+ * Where the date and kind filters lead: the selected Account kept, the
  * date left out when it is today (or none), the kind left out when it is every kind.
  */
 export function filtersHref(

@@ -2,21 +2,18 @@ import { BASE_CURRENCY } from '@/server/services/fx/constants';
 import Link from 'next/link';
 import { CARD_CLASS, LIST_ITEM_CLASS, LIST_ITEM_QUIET_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
-import { banksHref, NEW_BANK, type BankSummary } from './view';
+import { banksHref, type BankSummary } from './view';
 
 interface BankListProps {
   summaries: BankSummary[];
-  /** The selected Bank's id, or `NEW_BANK`. */
+  /** The selected Bank's id. */
   selected: string;
   fmt: Formatter;
 }
 
 const ITEM_CLASS = 'rounded-md px-3 py-2.5 text-sm';
 
-/**
- * The master list: each Bank with its active Account count and CHF total. The last entry
- * opens the New Bank form.
- */
+/** The master list: each Bank with its active Account count and CHF total. */
 export function BankList({ summaries, selected, fmt }: BankListProps) {
   return (
     <nav aria-label="Bank list" className={`${CARD_CLASS} flex flex-col p-2`}>
@@ -49,16 +46,6 @@ export function BankList({ summaries, selected, fmt }: BankListProps) {
           );
         })}
       </ul>
-      <Link
-        href={banksHref(NEW_BANK)}
-        scroll={false}
-        aria-current={selected === NEW_BANK ? 'true' : undefined}
-        className={`mt-3 border border-dashed border-rule-strong text-center ${ITEM_CLASS} ${
-          LIST_ITEM_CLASS[selected === NEW_BANK ? 'selected' : 'idle']
-        }`}
-      >
-        + New Bank
-      </Link>
     </nav>
   );
 }

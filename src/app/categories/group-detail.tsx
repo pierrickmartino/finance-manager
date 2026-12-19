@@ -1,5 +1,6 @@
 import { ActionForm } from '@/components/action-form';
-import { INPUT_CLASS } from '@/components/named-list';
+import { TextField } from '@/components/form';
+import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import type { Formatter } from '@/lib/format';
 import { transactionCountLabel } from '@/lib/text';
@@ -11,12 +12,7 @@ import type {
 } from '@/server/services/categories';
 import type { TransactionListItem } from '@/server/services/transactions';
 import { RecentRow } from '@/app/transactions/recent-row';
-import {
-  createCategoryAction,
-  deleteGroupAction,
-  shiftGroupAction,
-  updateGroupAction,
-} from './actions';
+import { deleteGroupAction, shiftGroupAction, updateGroupAction } from './actions';
 import { CategoryRow, ROW_COLUMN_CLASS } from './category-row';
 import { EscapeTo } from './escape-to';
 import { ScrollIntoViewOnPhone } from '@/components/scroll-into-view-on-phone';
@@ -28,7 +24,6 @@ import {
   DANGER_BUTTON_CLASS,
   GHOST_BUTTON_CLASS,
   GROUP_LABEL_CLASS,
-  PRIMARY_BUTTON_CLASS,
   SECTION_TITLE_CLASS,
 } from '@/components/surface';
 import { CategoryIntervalChart } from './category-interval-chart';
@@ -64,7 +59,8 @@ interface GroupDetailProps {
 /**
  * The detail pane, in two cards side by side on a wide screen: one group's header and edits, its
  * total over the Period and its bars by Interval, stacked by Category, its Categories, each
- * narrowing the pane to it, and adding a Category; then its latest Transactions.
+ * narrowing the pane to it; then its latest Transactions. Categories are added from the Add
+ * button (ADR-0046).
  */
 export function GroupDetail({
   group,
@@ -149,20 +145,16 @@ export function GroupDetail({
                   isClosingMenuOnSuccess
                   successMessage="Group saved."
                 >
-                  <label className="flex flex-col gap-1 text-sm font-medium">
-                    Group name
-                    <input
-                      name="name"
-                      defaultValue={group.name}
-                      required
-                      maxLength={100}
-                      className={INPUT_CLASS}
-                    />
-                  </label>
+                  <TextField
+                    label="Group name"
+                    name="name"
+                    defaultValue={group.name}
+                    required
+                    maxLength={100}
+                    autoComplete="off"
+                  />
                   <TypeSelect value={group.type} />
-                  <button type="submit" className={PRIMARY_BUTTON_CLASS}>
-                    Save
-                  </button>
+                  <Button type="submit">Save</Button>
                 </ActionForm>
                 {group.categories.length === 0 && (
                   <div className="border-t border-rule pt-3">
@@ -245,24 +237,6 @@ export function GroupDetail({
               No Categories yet. An empty group can be deleted from Edit group.
             </p>
           )}
-
-          <ActionForm
-            action={createCategoryAction.bind(null, group.id)}
-            label={`New Category in ${group.name}`}
-            className="flex gap-2 border-t border-rule p-3"
-          >
-            <input
-              name="name"
-              aria-label={`New Category in ${group.name}`}
-              placeholder={`Add a Category to ${group.name}…`}
-              required
-              maxLength={100}
-              className={`${INPUT_CLASS} min-w-0 flex-1`}
-            />
-            <button type="submit" className={PRIMARY_BUTTON_CLASS}>
-              Add Category
-            </button>
-          </ActionForm>
         </div>
 
         <RecentCard group={group} focus={focus} recent={recent} fmt={fmt} />

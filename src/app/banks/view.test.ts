@@ -32,9 +32,8 @@ describe('banksHref', () => {
     expect(banksHref()).toBe('/banks');
   });
 
-  test('names the selected Bank or the New Bank form', () => {
+  test('names the selected Bank', () => {
     expect(banksHref('b1')).toBe('/banks?bank=b1');
-    expect(banksHref('new')).toBe('/banks?bank=new');
   });
 });
 
@@ -103,16 +102,16 @@ describe('selectBank', () => {
   const summaries = summarizeBanks([cler, ubs], []);
 
   test('picks the Bank the URL names', () => {
-    expect(selectBank(summaries, 'ubs')).toEqual({ type: 'bank', summary: summaries[1] });
+    expect(selectBank(summaries, 'ubs')).toBe(summaries[1]);
   });
 
   test('falls back to the first Bank on a missing or unknown id', () => {
-    expect(selectBank(summaries, undefined)).toEqual({ type: 'bank', summary: summaries[0] });
-    expect(selectBank(summaries, 'gone')).toEqual({ type: 'bank', summary: summaries[0] });
+    expect(selectBank(summaries, undefined)).toBe(summaries[0]);
+    expect(selectBank(summaries, 'gone')).toBe(summaries[0]);
+    expect(selectBank(summaries, 'new')).toBe(summaries[0]);
   });
 
-  test('shows the New Bank form when asked, or when there is no Bank yet', () => {
-    expect(selectBank(summaries, 'new')).toEqual({ type: 'new' });
-    expect(selectBank([], 'ubs')).toEqual({ type: 'new' });
+  test('selects nothing when there is no Bank yet', () => {
+    expect(selectBank([], 'ubs')).toBeNull();
   });
 });

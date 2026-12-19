@@ -1,12 +1,14 @@
 /** Payees page steps shared by the specs that need a Payee of their own. */
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { addDrawer, addInDrawer } from './add-drawer';
 
-/** Opens /payees and adds a Payee; the page then shows it. */
+/** The Payees page's Add drawer for a Payee (`?add=payee`). */
+export function addPayeeDrawer(page: Page): Locator {
+  return addDrawer(page, 'Payee');
+}
+
+/** Opens /payees with the Add drawer and adds a Payee; the page then shows it. */
 export async function addPayee(page: Page, name: string): Promise<void> {
-  await page.goto('/payees');
-  await page.getByRole('navigation', { name: 'Payees' }).getByText('+ New Payee').click();
-  const form = page.getByRole('form', { name: 'New Payee' });
-  await form.getByLabel('Payee name').fill(name);
-  await form.getByRole('button', { name: 'Add Payee' }).click();
+  await addInDrawer(page, '/payees?add=payee', 'Payee', { 'Payee name': name });
   await expect(page.getByRole('region', { name: `Payee ${name}` })).toBeVisible();
 }

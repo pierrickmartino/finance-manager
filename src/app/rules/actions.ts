@@ -16,6 +16,7 @@ import {
   updateRule,
   type ApplyRulesInput,
   type ApplyRulesResult,
+  type Rule,
   type RuleInput,
 } from '@/server/services/rules';
 import { draftToRuleInput, DraftError } from './rule-draft';
@@ -70,19 +71,33 @@ function revalidate(): void {
   revalidatePath('/rules', 'layout');
 }
 
-export async function saveRuleAction(
-  id: string | null,
+/** Saves an edited Rule, then goes back to the Rules. */
+export async function updateRuleAction(
+  id: string,
   _previous: Result | null,
   formData: FormData,
 ): Promise<Result> {
-  const result = await runAction(async () => {
-    const ctx = await getServiceContext();
-    const input = await readRule(formData);
-    return id ? updateRule(ctx, id, input) : createRule(ctx, input);
-  });
+  const result = await runAction(async () =>
+    updateRule(await getServiceContext(), id, await readRule(formData)),
+  );
   if (!result.ok) return result;
   revalidate();
   redirect('/rules');
+}
+
+/**
+ * Creates a Rule from the Add drawer and returns it: the drawer then selects it on the Rules page,
+ * or, for a Rule prefilled from a Transaction, opens its apply preview.
+ */
+export async function createRuleAction(
+  _previous: ActionResult<Rule> | null,
+  formData: FormData,
+): Promise<ActionResult<Rule>> {
+  const result = await runAction(async () =>
+    createRule(await getServiceContext(), await readRule(formData)),
+  );
+  if (result.ok) revalidate();
+  return result;
 }
 
 export async function setRuleEnabledAction(
@@ -108,22 +123,6 @@ export async function reorderRulesAction(ids: string[]): Promise<Result> {
   const result = await runAction(async () => reorderRules(await getServiceContext(), ids));
   if (result.ok) revalidate();
   return result;
-}
-
-/**
- * Creates a Rule from a Transaction (the prefilled editor), then opens its apply preview so
- * the Transactions it matches can be reclassified.
- */
-export async function createRuleThenPreviewAction(
-  _previous: Result | null,
-  formData: FormData,
-): Promise<Result> {
-  const result = await runAction(async () =>
-    createRule(await getServiceContext(), await readRule(formData)),
-  );
-  if (!result.ok) return result;
-  revalidate();
-  redirect(`/rules/apply?ruleId=${encodeURIComponent(result.data.id)}`);
 }
 
 /** Commits the apply preview: the same Rules on the same Transactions, one History Batch. */

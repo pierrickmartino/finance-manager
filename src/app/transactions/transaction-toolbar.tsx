@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ChoiceField } from '@/components/choice-field';
 import { DateField } from '@/components/date-field';
 import { Menu } from '@/components/menu';
 import {
@@ -9,6 +10,9 @@ import {
   PRIMARY_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
 } from '@/components/surface';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 import type { Formatter } from '@/lib/format';
 import { swissToday } from '@/lib/dates';
 import type { Account } from '@/server/services/accounts';
@@ -35,10 +39,7 @@ import {
   type DatePreset,
 } from './toolbar';
 
-const INPUT_BASE = 'w-full rounded-md border bg-surface px-3 py-1.5 text-sm';
-const INPUT = `${INPUT_BASE} border-rule-strong`;
 /** A field whose value can't be read: edged in the negative tone, next to its message. */
-const INVALID_INPUT = `${INPUT_BASE} border-negative`;
 const FIELD = 'flex flex-col gap-1';
 const LABEL = 'text-xs font-medium text-ink-soft';
 
@@ -84,11 +85,11 @@ export function TransactionToolbar({ values, amountErrors, lists, fmt }: Transac
       <div className="flex flex-wrap items-center gap-2">
         <label className="min-w-48 flex-1">
           <span className="sr-only">Search</span>
-          <input
+          <Input
             name="text"
             defaultValue={values.text}
             placeholder="Search description, name, reference"
-            className={INPUT}
+            className="w-full"
           />
         </label>
         <button type="submit" className={PRIMARY_BUTTON_CLASS}>
@@ -245,8 +246,7 @@ function MoreFilters({ values, amountErrors, lists }: MoreFiltersProps) {
         ]}
       />
       <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+        <Checkbox
           name="unclassified"
           value="true"
           defaultChecked={values.unclassified === 'true'}
@@ -254,17 +254,10 @@ function MoreFilters({ values, amountErrors, lists }: MoreFiltersProps) {
         Unclassified only
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          name="fxRate"
-          value="missing"
-          defaultChecked={values.fxRate === 'missing'}
-        />
+        <Checkbox name="fxRate" value="missing" defaultChecked={values.fxRate === 'missing'} />
         No FX rate yet
       </label>
-      <button type="submit" className={PRIMARY_BUTTON_CLASS}>
-        Apply filters
-      </button>
+      <Button type="submit">Apply filters</Button>
     </>
   );
 }
@@ -276,7 +269,7 @@ function DateFilter({ label, name, value }: { label: string; name: string; value
       <label htmlFor={fieldId(name)} className={LABEL}>
         {label}
       </label>
-      <DateField id={fieldId(name)} label={label} name={name} value={value} className={INPUT} />
+      <DateField id={fieldId(name)} label={label} name={name} value={value} className="w-full" />
     </div>
   );
 }
@@ -299,7 +292,7 @@ function TextField({ label, name, value, type = 'text', placeholder, errorId }: 
       <label htmlFor={fieldId(name)} className={LABEL}>
         {label}
       </label>
-      <input
+      <Input
         id={fieldId(name)}
         name={name}
         type={type}
@@ -307,7 +300,7 @@ function TextField({ label, name, value, type = 'text', placeholder, errorId }: 
         placeholder={placeholder}
         aria-invalid={errorId ? true : undefined}
         aria-describedby={errorId}
-        className={errorId ? INVALID_INPUT : INPUT}
+        className="w-full"
       />
     </div>
   );
@@ -323,40 +316,36 @@ interface SelectProps {
 
 function Select({ label, name, value, options, allLabel = 'All' }: SelectProps) {
   return (
-    <div className={FIELD}>
-      <label htmlFor={fieldId(name)} className={LABEL}>
-        {label}
-      </label>
-      <select id={fieldId(name)} name={name} defaultValue={value} className={INPUT}>
-        <option value="">{allLabel}</option>
-        {options.map(([optionValue, text]) => (
-          <option key={optionValue} value={optionValue}>
-            {text}
-          </option>
-        ))}
-      </select>
-    </div>
+    <ChoiceField
+      label={label}
+      labelClassName={LABEL}
+      name={name}
+      defaultValue={value}
+      options={[
+        { value: '', label: allLabel },
+        ...options.map(([optionValue, text]) => ({ value: optionValue, label: text })),
+      ]}
+    />
   );
 }
 
 function CategorySelect({ value, groups }: { value: string; groups: CategoryGroup[] }) {
   return (
-    <div className={FIELD}>
-      <label htmlFor={fieldId('categoryId')} className={LABEL}>
-        Category
-      </label>
-      <select id={fieldId('categoryId')} name="categoryId" defaultValue={value} className={INPUT}>
-        <option value="">All</option>
-        {groups.map((group) => (
-          <optgroup key={group.id} label={group.name}>
-            {group.categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
-    </div>
+    <ChoiceField
+      label="Category"
+      labelClassName={LABEL}
+      name="categoryId"
+      defaultValue={value}
+      options={[
+        { value: '', label: 'All' },
+        ...groups.flatMap((group) =>
+          group.categories.map((category) => ({
+            value: category.id,
+            label: category.name,
+            group: group.name,
+          })),
+        ),
+      ]}
+    />
   );
 }

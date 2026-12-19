@@ -2,12 +2,13 @@ import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
 import { Logo } from '@/components/logo';
 import { Menu } from '@/components/menu';
-import { INPUT_CLASS } from '@/components/named-list';
+import { ChoiceField } from '@/components/choice-field';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
   BADGE_CLASS,
   CARD_CLASS,
   DETAIL_GRID_CLASS,
-  DANGER_BUTTON_CLASS,
   GHOST_BUTTON_CLASS,
   GROUP_LABEL_CLASS,
   SECTION_TITLE_CLASS,
@@ -167,17 +168,17 @@ function PayeeMenu({ payee, payees, location }: PayeeMenuProps) {
         isClosingMenuOnSuccess
         successMessage="Payee renamed."
       >
-        <input
+        <Input
           name="name"
           aria-label={`Name of ${name}`}
           defaultValue={name}
           required
           maxLength={100}
-          className={`${INPUT_CLASS} min-w-0 flex-1`}
+          className="min-w-0 flex-1"
         />
-        <button type="submit" className={GHOST_BUTTON_CLASS}>
+        <Button type="submit" variant="ghost">
           Rename
-        </button>
+        </Button>
       </ActionForm>
       <ActionForm
         // Remounted on save, so the field shows the website as kept (`https://www.x.com` → `x.com`).
@@ -187,18 +188,18 @@ function PayeeMenu({ payee, payees, location }: PayeeMenuProps) {
         className="flex flex-col gap-1"
       >
         <div className="flex items-end gap-2">
-          <input
+          <Input
             name="website"
             aria-label={`Website of ${name}`}
             defaultValue={website ?? ''}
             inputMode="url"
             placeholder="netflix.com"
             maxLength={2048}
-            className={`${INPUT_CLASS} min-w-0 flex-1`}
+            className="min-w-0 flex-1"
           />
-          <button type="submit" className={GHOST_BUTTON_CLASS}>
+          <Button type="submit" variant="ghost">
             Save website
-          </button>
+          </Button>
         </div>
         <p className="text-xs text-muted">
           Its logo is the site&apos;s own icon, fetched from the site by this app. Leave blank to
@@ -213,22 +214,18 @@ function PayeeMenu({ payee, payees, location }: PayeeMenuProps) {
           confirmByValue={{ field: 'targetId', messages: mergeConfirmations(payee, payees) }}
         >
           <LocationFields location={location} omit={['payee']} />
-          <select
+          <ChoiceField
+            label={`Merge ${name} into`}
+            isLabelHidden
             name="targetId"
-            aria-label={`Merge ${name} into`}
             required
-            className={`${INPUT_CLASS} min-w-0 flex-1`}
-          >
-            <option value="">Merge into…</option>
-            {others.map((other) => (
-              <option key={other.id} value={other.id}>
-                {other.name}
-              </option>
-            ))}
-          </select>
-          <button type="submit" className={GHOST_BUTTON_CLASS}>
+            placeholder="Merge into…"
+            className="min-w-0 flex-1"
+            options={others.map((other) => ({ value: other.id, label: other.name }))}
+          />
+          <Button type="submit" variant="ghost">
             Merge
-          </button>
+          </Button>
         </ActionForm>
       )}
       <div className="border-t border-rule pt-3">
@@ -239,9 +236,9 @@ function PayeeMenu({ payee, payees, location }: PayeeMenuProps) {
             confirmMessage={`Delete "${name}"?`}
           >
             <LocationFields location={location} omit={['payee']} />
-            <button type="submit" className={DANGER_BUTTON_CLASS}>
+            <Button type="submit" variant="destructive">
               Delete Payee
-            </button>
+            </Button>
           </ActionForm>
         ) : (
           <p className="text-xs text-muted">

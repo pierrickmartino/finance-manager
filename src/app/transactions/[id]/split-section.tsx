@@ -1,7 +1,7 @@
 import type { TrancheChoice } from '@/server/services/mortgages';
 import { namedTrancheLabel } from './tranche-naming';
 import { ActionForm } from '@/components/action-form';
-import { BUTTON_CLASS } from '@/components/named-list';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { categoryLabel } from '@/lib/classification';
 import type { Formatter } from '@/lib/format';
 import type { CategoryGroup } from '@/server/services/categories';
@@ -17,7 +17,7 @@ import { LinkTransferForm, TransferCounterpart, UnlinkTransferForm } from './tra
 import { SECTION_TITLE_CLASS } from '@/components/surface';
 
 const CELL = 'px-3 py-2 text-left';
-const SUMMARY = `${BUTTON_CLASS} inline-block cursor-pointer list-none`;
+const SUMMARY = `${buttonVariants({ variant: 'secondary' })} inline-block cursor-pointer list-none`;
 const SPLIT_HINT = 'Divide the amount into lines that add up to it, each with its own Category.';
 
 /**
@@ -123,9 +123,9 @@ export function SplitSection({
             label="Remove Split"
             confirmMessage="Remove this Split? The Transaction becomes Unclassified."
           >
-            <button type="submit" className={BUTTON_CLASS}>
+            <Button type="submit" variant="secondary">
               Remove Split
-            </button>
+            </Button>
           </ActionForm>
         )}
       </div>

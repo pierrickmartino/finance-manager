@@ -145,6 +145,14 @@ _Avoid_: Financial activity, recent activity, activity feed
 The whole Transaction detail in a side drawer over the Transactions list, opened from a row of the list. It steps to the previous or next Transaction of that list, and its "Full page" opens the Transaction detail's page.
 _Avoid_: Transaction preview, preview pane, side panel, modal
 
+**Add button**:
+The one button at the top right of a page that lists items, from which they are added; on a page that adds several kinds it offers a short menu of them.
+_Avoid_: New button, create button, plus button
+
+**Add drawer**:
+The drawer rising from the bottom of the screen in which any item is created (a Bank, an Account, a Manual transaction, a Mortgage, a Tranche and every other), opened from the Add button at the top right of the page that lists it. It is the only place an item is created.
+_Avoid_: Create modal, new panel, sheet, create form
+
 **Transfer**:
 A pair of linked sides moving money between two of the user's own Accounts, possibly in different Currencies. Each side is either a whole Transaction or one Split line of a Transaction. It is neither income nor expense.
 _Avoid_: Internal movement

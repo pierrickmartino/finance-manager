@@ -25,8 +25,8 @@ interface AccountListProps {
   balances: AccountBalance[];
   /** Each Real Estate, listed under the Accounts; none when the list is narrowed to a kind. */
   realEstate: readonly RealEstateValue[];
-  /** The selected Account's id, or `NEW_ACCOUNT`. */
-  selected: string;
+  /** The selected Account's id; none while no Account is listed. */
+  selected: string | undefined;
   /** The requested `?date=`, kept by every link. */
   date: string;
   /** The `?kind=` the list is narrowed to, kept by every link. */
@@ -39,7 +39,7 @@ interface AccountListProps {
 
 /** What every row and Bank heading of the list reads. */
 interface ListContext {
-  selected: string;
+  selected: string | undefined;
   date: string;
   kind?: AccountKind;
   mismatchedAccounts: ReadonlySet<string>;

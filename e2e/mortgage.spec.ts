@@ -1,17 +1,21 @@
+import { chooseOption } from './support/accounts';
+import { addDrawer, openAddFromMenu } from './support/add-drawer';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { createAccount } from '../src/server/services/accounts';
+import { archiveAccount, createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
 import { createCategory, createCategoryGroup } from '../src/server/services/categories';
 import { addDays, swissToday } from '../src/server/services/fx/dates';
 import {
   addTranche as addTrancheService,
   createMortgage,
+  listTrancheCandidates,
   listTrancheChoices,
 } from '../src/server/services/mortgages';
 import { createRealEstate } from '../src/server/services/real-estate';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
 import { splitTransaction } from '../src/server/services/transactions/split';
 import { linkTransfer, splitLineSide, transactionSide } from '../src/server/services/transfers';
+import { restoreAccounts } from './support/attention';
 import { withServices } from './support/services';
 
 const OPENING_DATE = '2021-01-01';
@@ -116,6 +120,11 @@ interface TrancheFields {
   maturityDate?: string;
 }
 
+/** Opens the Mortgages page's Add menu and picks `item`, opening its Add drawer. */
+async function openAddMenu(page: Page, item: 'Mortgage' | 'Real Estate'): Promise<void> {
+  await openAddFromMenu(page, item);
+}
+
 /** Opens the Mortgage page's folded forms, unless already open. */
 async function openManage(page: Page): Promise<void> {
   const manage = page.locator('details#manage');
@@ -125,15 +134,17 @@ async function openManage(page: Page): Promise<void> {
 }
 
 async function addTranche(page: Page, fields: TrancheFields): Promise<void> {
-  await openManage(page);
-  const form = page.getByRole('form', { name: 'Add a Tranche' });
-  await form.getByLabel('Loan Account').selectOption({ label: fields.account });
-  await form.getByLabel('Rate type').selectOption({ label: fields.rateType });
-  await form.getByLabel('Rate (%)').fill(fields.rate);
-  await form.getByLabel('Amount borrowed').fill(fields.amountBorrowed);
-  await form.getByLabel('Start date').fill(fields.startDate);
-  if (fields.maturityDate) await form.getByLabel('Maturity date').fill(fields.maturityDate);
-  await form.getByRole('button', { name: 'Add Tranche' }).click();
+  await page.getByRole('link', { name: 'Add Tranche' }).click();
+  const drawer = addDrawer(page, 'Tranche');
+  await chooseOption(drawer.getByLabel('Loan Account'), fields.account);
+  await chooseOption(drawer.getByLabel('Rate type'), fields.rateType);
+  await drawer.getByLabel('Rate (%)').fill(fields.rate);
+  await drawer.getByLabel('Amount borrowed').fill(fields.amountBorrowed);
+  await drawer.getByLabel('Start date', { exact: true }).fill(fields.startDate);
+  if (fields.maturityDate)
+    await drawer.getByLabel('Maturity date', { exact: true }).fill(fields.maturityDate);
+  await drawer.getByRole('button', { name: 'Add Tranche' }).click();
+  await expect(drawer).toBeHidden();
   await expect(
     page.getByRole('table', { name: 'Tranches' }).getByRole('link', {
       name: fields.name,
@@ -162,10 +173,16 @@ test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest
   await withServices((ctx) => createRealEstate(ctx, { name: realEstateName }));
 
   await page.goto('/mortgages');
-  const create = page.getByRole('form', { name: 'New Mortgage' });
+  await openAddMenu(page, 'Mortgage');
+  await expect(page).toHaveURL(/\/mortgages\?add=mortgage$/);
+  const create = addDrawer(page, 'Mortgage');
   await create.getByLabel('Mortgage name').fill(mortgageName);
-  await create.getByLabel('Real Estate').selectOption({ label: realEstateName });
+  await chooseOption(create.getByLabel('Real Estate'), realEstateName);
   await create.getByRole('button', { name: 'Add Mortgage' }).click();
+  await expect(create).toBeHidden();
+  await expect(
+    page.getByRole('status').filter({ hasText: `Mortgage ${mortgageName} added.` }),
+  ).toHaveCount(1);
   await page
     .getByRole('table', { name: 'Real Estate and Mortgages' })
     .getByRole('link', { name: mortgageName })
@@ -197,9 +214,7 @@ test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest
 
   await openManage(page);
   const pledge = page.getByRole('form', { name: 'Pledge a 3a' });
-  await pledge
-    .getByLabel('3a Account')
-    .selectOption({ label: `Pillar 3a ${suffix} · ${bankName} (CHF)` });
+  await chooseOption(pledge.getByLabel('3a Account'), `Pillar 3a ${suffix} · ${bankName} (CHF)`);
   await pledge.getByRole('button', { name: 'Pledge' }).click();
   await expect(
     page.getByRole('table', { name: 'Pledged 3a', exact: true }).getByRole('row', {
@@ -218,7 +233,7 @@ test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest
 
   await page.goto(`/transactions/${repayment}`);
   const classification = page.getByRole('form', { name: 'Classification' });
-  await classification.getByLabel('Repays Tranche').selectOption({ label: fixed });
+  await chooseOption(classification.getByLabel('Repays Tranche'), fixed);
   await classification.getByRole('button', { name: 'Save classification' }).click();
   await expect(classification.getByText('Saved.')).toBeVisible();
   await page.goBack();
@@ -251,7 +266,7 @@ test('a Split line of a loan Account linked as a Transfer names the Tranche it r
   const suffix = Date.now();
   const household = await seedAccounts(suffix);
   const fixed = `Mortgage account ${suffix} · ${OPENING_DATE}`;
-  const { payment, fixedId } = await withServices(async (ctx) => {
+  const { payment } = await withServices(async (ctx) => {
     const realEstate = await createRealEstate(ctx, { name: `Home ${suffix}` });
     const mortgage = await createMortgage(ctx, {
       name: `Home ${suffix}`,
@@ -298,21 +313,20 @@ test('a Split line of a loan Account linked as a Transfer names the Tranche it r
         transactionSide(await manual(household.current, -5_000_00)),
       ],
     });
-    const choices = await listTrancheChoices(ctx, { currency: 'CHF' });
-    return { payment: paidIn, fixedId: choices.find((choice) => choice.name === fixed)!.id };
+    return { payment: paidIn };
   });
 
   await page.goto(`/transactions/${payment}`);
   await page.getByText('Edit Split').click();
   const form = page.getByRole('form', { name: 'Split' });
   await expect(form.getByTestId('transfer of line 1')).toBeVisible();
-  await form.getByLabel('Tranche of line 1').selectOption({ label: fixed });
+  await chooseOption(form.getByLabel('Tranche of line 1'), fixed);
   await form.getByRole('button', { name: 'Save Split' }).click();
   await expect(form.getByText('Saved.')).toBeVisible();
 
   await page.reload();
   await page.getByText('Edit Split').click();
-  await expect(form.getByLabel('Tranche of line 1')).toHaveValue(fixedId);
+  await expect(form.getByLabel('Tranche of line 1')).toHaveText(fixed);
 });
 
 test('editing a Tranche in a Currency without decimals keeps its amount borrowed', async ({
@@ -397,7 +411,7 @@ test('opening Manage this Mortgage at the foot of the page brings its forms into
   await page.goto(`/mortgages/${mortgageId}`);
   await page.getByText('Manage this Mortgage', { exact: true }).click();
 
-  await expect(page.getByRole('form', { name: 'Add a Tranche' })).toBeInViewport();
+  await expect(page.getByRole('form', { name: 'Pledge a 3a' })).toBeInViewport();
 });
 
 test('deletes a Tranche entered by mistake', async ({ page }) => {
@@ -414,4 +428,192 @@ test('deletes a Tranche entered by mistake', async ({ page }) => {
 
   await expect(page.getByText('No Tranche yet.')).toBeVisible();
   await expect(page.getByRole('table', { name: 'Tranches', exact: true })).toHaveCount(0);
+});
+
+test('the Mortgages page adds Real Estate from its Add menu; the inline forms are gone', async ({
+  page,
+}) => {
+  const name = `Chalet ${Date.now()}`;
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/mortgages');
+
+  const title = (await page.getByRole('heading', { name: 'Mortgages', level: 1 }).boundingBox())!;
+  const add = page.getByRole('button', { name: 'Add', exact: true });
+  const button = (await add.boundingBox())!;
+  expect(button.x, 'right of the title').toBeGreaterThan(title.x + title.width);
+  expect(button.x + button.width, 'at the right edge').toBeGreaterThan(1280 * 0.6);
+  await expect(page.getByRole('form', { name: 'New Real Estate' })).toHaveCount(0);
+  await expect(page.getByRole('form', { name: 'New Mortgage' })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Add' })).toHaveCount(0);
+
+  await add.click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Add Mortgage', 'Add Real Estate']);
+  await page.getByRole('menuitem', { name: 'Add Real Estate', exact: true }).click();
+  await expect(page).toHaveURL(/\/mortgages\?add=real-estate$/);
+  const drawer = addDrawer(page, 'Real Estate');
+  await drawer.getByLabel('Real Estate name').fill(name);
+  await drawer.getByRole('button', { name: 'Add Real Estate' }).click();
+
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(/\/mortgages$/);
+  await expect(
+    page.getByRole('status').filter({ hasText: `Real Estate ${name} added.` }),
+  ).toHaveCount(1);
+  await expect(
+    page.getByRole('table', { name: 'Real Estate and Mortgages' }).getByRole('link', { name }),
+  ).toBeVisible();
+});
+
+test('the Add Mortgage drawer keeps the reason a Mortgage could not be created; Esc closes it', async ({
+  page,
+}) => {
+  await page.goto('/mortgages?add=mortgage');
+  const drawer = addDrawer(page, 'Mortgage');
+  await drawer.getByLabel('Mortgage name').fill(`Nowhere ${Date.now()}`);
+  // No Real Estate chosen: the field says so and takes the focus, nothing is sent
+  await drawer.getByRole('button', { name: 'Add Mortgage' }).click();
+  await expect(drawer.getByLabel('Real Estate')).toBeFocused();
+  await expect(drawer.getByText('Choose one.')).toBeVisible();
+  // The browser lets the blank choice through only without `required`, so drop it to reach the
+  // service's own check.
+  await drawer
+    .locator('select[name="realEstateId"]')
+    .evaluate((select) => select.removeAttribute('required'));
+  await drawer.getByRole('button', { name: 'Add Mortgage' }).click();
+  await expect(drawer.getByRole('alert')).toBeVisible();
+  await expect(drawer).toBeVisible();
+
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(/\/mortgages$/);
+  await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeFocused();
+});
+
+/** A Mortgage with no Tranche yet, and a fresh CHF loan Account in no Mortgage. */
+async function seedMortgageAndLoan(
+  suffix: number,
+): Promise<{ mortgageId: string; mortgage: string; loanId: string; loan: string; bank: string }> {
+  return withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Tranche bank ${suffix}` });
+    const loan = `New loan ${suffix}`;
+    const account = await createAccount(ctx, {
+      bankId: bank.id,
+      kind: 'loan',
+      importFormat: null,
+      name: loan,
+      currency: 'CHF',
+      openingBalanceMinor: -300_000_00,
+      openingDate: OPENING_DATE,
+    });
+    const realEstate = await createRealEstate(ctx, { name: `Loft ${suffix}` });
+    const mortgage = await createMortgage(ctx, {
+      name: `Loft ${suffix}`,
+      realEstateId: realEstate.id,
+    });
+    return {
+      mortgageId: mortgage.id,
+      mortgage: mortgage.name,
+      loanId: account.id,
+      loan,
+      bank: bank.name,
+    };
+  });
+}
+
+test('adds a Tranche to the Mortgage from its Add drawer, the Mortgage fixed', async ({ page }) => {
+  const { mortgageId, mortgage, loan, bank } = await seedMortgageAndLoan(Date.now());
+  await page.goto(`/mortgages/${mortgageId}`);
+
+  await page.getByRole('link', { name: 'Add Tranche' }).click();
+  await expect(page).toHaveURL(new RegExp(`/mortgages/${mortgageId}\\?add=tranche$`));
+  const drawer = addDrawer(page, 'Tranche');
+  const fixedMortgage = drawer.getByLabel('Mortgage', { exact: true });
+  await expect(fixedMortgage).toHaveValue(mortgage);
+  await expect(fixedMortgage).not.toBeEditable();
+
+  await chooseOption(drawer.getByLabel('Loan Account'), `${loan} · ${bank} (CHF)`);
+  await chooseOption(drawer.getByLabel('Rate type'), 'Fixed');
+  await drawer.getByLabel('Rate (%)').fill('lots');
+  await drawer.getByLabel('Amount borrowed').fill('300000');
+  await drawer.getByLabel('Start date', { exact: true }).fill(OPENING_DATE);
+  await drawer.getByLabel('Maturity date', { exact: true }).fill('2031-01-01');
+  await drawer.getByRole('button', { name: 'Add Tranche' }).click();
+  await expect(drawer.getByText('Rate "lots" is not a number')).toHaveRole('alert');
+  await expect(drawer).toBeVisible();
+
+  await drawer.getByLabel('Rate (%)').fill('1.10');
+  await drawer.getByRole('button', { name: 'Add Tranche' }).click();
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`/mortgages/${mortgageId}$`));
+  await expect(page.getByRole('status').filter({ hasText: `Tranche ${loan} added.` })).toHaveCount(
+    1,
+  );
+  await expect(
+    page.getByRole('table', { name: 'Tranches', exact: true }).getByRole('link', {
+      name: loan,
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.getByRole('form', { name: 'Add a Tranche' })).toHaveCount(0);
+});
+
+test('with no loan Account to hold it, the Add Tranche drawer says so and links to adding one', async ({
+  page,
+}) => {
+  const { mortgageId } = await seedMortgageAndLoan(Date.now());
+  // Every loan Account this Mortgage could take, archived for the test and restored after.
+  const setAside = await withServices(async (ctx) => {
+    const ids = (await listTrancheCandidates(ctx, mortgageId)).map((account) => account.id);
+    for (const id of ids) await archiveAccount(ctx, id);
+    return ids;
+  });
+  try {
+    await page.goto(`/mortgages/${mortgageId}?add=tranche`);
+    const drawer = addDrawer(page, 'Tranche');
+    await expect(drawer.getByText('No loan Account is free to hold a Tranche')).toBeVisible();
+    await expect(drawer.getByRole('link', { name: 'Add Account' })).toHaveAttribute(
+      'href',
+      '/accounts?kind=loan&add=account',
+    );
+    await expect(drawer.getByRole('button', { name: 'Add Tranche' })).toHaveCount(0);
+
+    await drawer.getByRole('button', { name: 'Cancel' }).click();
+    await expect(drawer).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`/mortgages/${mortgageId}$`));
+  } finally {
+    await withServices((ctx) => restoreAccounts(ctx, setAside));
+  }
+});
+
+test('adds a Valuation to the Real Estate from its Add drawer, the Real Estate fixed', async ({
+  page,
+}) => {
+  const name = `Villa ${Date.now()}`;
+  const realEstate = await withServices((ctx) => createRealEstate(ctx, { name }));
+  await page.goto(`/mortgages/real-estate/${realEstate.id}?date=2025-01-01`);
+  await expect(page.getByRole('form', { name: 'Add a Valuation' })).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Add Valuation' }).click();
+  await expect(page).toHaveURL(/\?date=2025-01-01&add=valuation$/);
+  const drawer = addDrawer(page, 'Valuation');
+  const fixedRealEstate = drawer.getByLabel('Real Estate', { exact: true });
+  await expect(fixedRealEstate).toHaveValue(name);
+  await expect(fixedRealEstate).not.toBeEditable();
+
+  await drawer.getByLabel('Date', { exact: true }).fill('2024-06-30');
+  await drawer.getByLabel('Valuation (CHF)').fill('much');
+  await drawer.getByRole('button', { name: 'Add Valuation' }).click();
+  await expect(drawer.getByText('Valuation "much" is not a number')).toHaveRole('alert');
+  await expect(drawer).toBeVisible();
+
+  await drawer.getByLabel('Valuation (CHF)').fill('1500000');
+  await drawer.getByRole('button', { name: 'Add Valuation' }).click();
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(/\?date=2025-01-01$/);
+  await expect(
+    page.getByRole('status').filter({ hasText: /^Valuation of .+ added\.$/ }),
+  ).toHaveCount(1);
+  await expect(page.getByRole('table', { name: 'Valuations' })).toContainText("1'500'000");
+  await expect(page.getByRole('group', { name: 'Value on' })).toContainText("1'500'000");
 });

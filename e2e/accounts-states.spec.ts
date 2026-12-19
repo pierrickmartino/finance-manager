@@ -1,10 +1,45 @@
 import { expect, test } from '@playwright/test';
 import { createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
-import { accountDetail, accountListEntry, openNewAccountForm } from './support/accounts';
+import {
+  accountDetail,
+  accountListEntry,
+  addAccountButton,
+  addAccountDrawer,
+  chooseOption,
+  openAccountManage,
+  openAccountSettings,
+  openAddAccount,
+} from './support/accounts';
 import { withServices } from './support/services';
 
-/** The Accounts page's states: the New Account form's errors, the filters, the pending pane. */
+/** The Accounts page's states: the Add drawer, its errors, the filters, the pending pane. */
+
+/**
+ * Sets a table's rows aside (the E2E database is shared by the whole run), as
+ * `setAsideTransactions` does; `restore` puts them back.
+ */
+async function setAside(table: 'bank' | 'account'): Promise<void> {
+  await withServices((ctx) =>
+    ctx.db.query(
+      `BEGIN;
+       ALTER TABLE ${table} RENAME TO ${table}_set_aside;
+       CREATE TABLE ${table} (LIKE ${table}_set_aside INCLUDING ALL);
+       COMMIT;`,
+    ),
+  );
+}
+
+async function restore(table: 'bank' | 'account'): Promise<void> {
+  await withServices((ctx) =>
+    ctx.db.query(
+      `BEGIN;
+       DROP TABLE ${table};
+       ALTER TABLE ${table}_set_aside RENAME TO ${table};
+       COMMIT;`,
+    ),
+  );
+}
 
 async function seed(suffix: number): Promise<{ bankName: string; current: string; loan: string }> {
   const names = {
@@ -14,7 +49,7 @@ async function seed(suffix: number): Promise<{ bankName: string; current: string
   };
   await withServices(async (ctx) => {
     const bank = await createBank(ctx, { name: names.bankName });
-    // A second Bank, so the New Account form has a choice to ask for.
+    // A second Bank, so the Add drawer's Account form has a choice to ask for.
     await createBank(ctx, { name: `${names.bankName} other` });
     const base = {
       bankId: bank.id,
@@ -33,60 +68,183 @@ async function seed(suffix: number): Promise<{ bankName: string; current: string
   return names;
 }
 
-test('the New Account form asks for a Bank, and shows each error beside its field', async ({
-  page,
-}) => {
+test('the Add drawer asks for a Bank, and shows each error beside its field', async ({ page }) => {
   const { bankName } = await seed(Date.now());
-  const form = await openNewAccountForm(page);
-  const bank = form.getByLabel('Bank');
-  await expect(bank).toHaveValue('');
+  const drawer = await openAddAccount(page);
+  const bank = drawer.getByLabel('Bank');
+  await expect(bank).toHaveText('Choose a Bank…');
 
   // Empty: the browser's bubble stays away; the app's errors sit by their fields, focus on the first.
-  await form.getByRole('button', { name: 'Add Account' }).click();
+  await drawer.getByRole('button', { name: 'Add Account' }).click();
   await expect(bank).toHaveAttribute('aria-invalid', 'true');
   await expect(bank).toHaveAccessibleDescription('Choose the Bank this Account is at');
   await expect(bank).toBeFocused();
-  const name = form.getByLabel('Account name');
+  const name = drawer.getByLabel('Account name');
   await expect(name).toHaveAccessibleDescription('Account name is required');
 
   // Fixing a field clears its error; the server's errors land by their fields too.
-  await bank.selectOption({ label: bankName });
+  await chooseOption(bank, bankName);
   await expect(bank).not.toHaveAttribute('aria-invalid', 'true');
   await name.fill(`States new ${Date.now()}`);
-  const iban = form.getByLabel('IBAN');
+  const iban = drawer.getByLabel('IBAN');
   await iban.fill('CH6900235235123456011');
-  const openingBalance = form.getByLabel('Opening balance');
+  const openingBalance = drawer.getByLabel('Opening balance');
   await openingBalance.fill('12x');
-  await form.getByRole('button', { name: 'Add Account' }).click();
+  await drawer.getByRole('button', { name: 'Add Account' }).click();
   // Every error in one go, focus on the first (the opening balance comes before the IBAN).
   await expect(openingBalance).toHaveAttribute('aria-invalid', 'true');
   await expect(iban).toHaveAttribute('aria-invalid', 'true');
   await expect(iban).toHaveAccessibleDescription(/check digits don't match/);
   await expect(openingBalance).toBeFocused();
   await expect(name).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(drawer).toBeVisible();
 });
 
-test('the kind applies as soon as it is picked, keeping the date and the New Account form', async ({
+test("Add Account opens the drawer keeping the date and kind, its kind starting as the list's", async ({
+  page,
+}) => {
+  await seed(Date.now());
+  await page.goto('/accounts?date=2025-06-30&kind=loan');
+
+  const title = (await page.getByRole('heading', { name: 'Accounts', level: 1 }).boundingBox())!;
+  const button = (await addAccountButton(page).boundingBox())!;
+  expect(button.x, 'right of the title').toBeGreaterThan(title.x + title.width);
+
+  await addAccountButton(page).click();
+  await expect(page).toHaveURL(/\/accounts\?date=2025-06-30&kind=loan&add=account$/);
+  const drawer = addAccountDrawer(page);
+  await expect(drawer.getByLabel('Kind')).toHaveText('Loan');
+
+  await drawer.getByRole('button', { name: 'Cancel' }).click();
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(/\/accounts\?date=2025-06-30&kind=loan$/);
+  await expect(addAccountButton(page)).toBeFocused();
+});
+
+test('creates an Account from the Add drawer, announces it, selects it and focuses its pane', async ({
+  page,
+}) => {
+  const { bankName } = await seed(Date.now());
+  const name = `States created ${Date.now()}`;
+  await page.goto('/accounts?date=2025-06-30');
+
+  await addAccountButton(page).click();
+  const drawer = addAccountDrawer(page);
+  await chooseOption(drawer.getByLabel('Bank'), bankName);
+  await drawer.getByLabel('Account name').fill(name);
+  await chooseOption(drawer.getByLabel('Kind'), 'Savings');
+  await chooseOption(drawer.getByLabel('Import format'), 'UBS CSV');
+  await drawer.getByRole('button', { name: 'Add Account' }).click();
+
+  await expect(drawer).toBeHidden();
+  await expect(page.getByRole('status').filter({ hasText: `Account ${name} added.` })).toHaveCount(
+    1,
+  );
+  await expect(page).toHaveURL(/\/accounts\?date=2025-06-30&account=[0-9a-f-]{36}$/);
+  await expect(accountListEntry(page, name)).toHaveAttribute('aria-current', 'true');
+  await expect(accountDetail(page, name).getByRole('heading', { name, level: 2 })).toBeFocused();
+});
+
+test('a link opens the Add drawer directly; a started form asks before it closes', async ({
+  page,
+}) => {
+  await seed(Date.now());
+  await page.goto('/accounts?kind=current&add=account');
+  const drawer = addAccountDrawer(page);
+  await expect(drawer.getByLabel('Kind')).toHaveText('Current');
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(/\/accounts\?kind=current$/);
+
+  await addAccountButton(page).click();
+  await chooseOption(drawer.getByLabel('Kind'), 'Savings');
+  const asked: string[] = [];
+  page.once('dialog', (dialog) => {
+    asked.push(dialog.message());
+    return dialog.dismiss();
+  });
+  await page.keyboard.press('Escape');
+  await expect.poll(() => asked).toEqual(['Discard unsaved changes?']);
+  await expect(drawer.getByLabel('Kind')).toHaveText('Savings');
+
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.goBack();
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(/\/accounts\?kind=current$/);
+});
+
+test('the kind applies as soon as it is picked, keeping the date and the Add drawer', async ({
   page,
 }) => {
   const { current, loan } = await seed(Date.now());
   await page.goto('/accounts');
-  await page
-    .getByRole('form', { name: 'Balance date' })
-    .getByLabel('Kind')
-    .selectOption({ label: 'Loan' });
+  await chooseOption(page.getByRole('form', { name: 'Balance date' }).getByLabel('Kind'), 'Loan');
   await expect(page).toHaveURL(/\/accounts\?kind=loan$/);
   await expect(accountListEntry(page, loan)).toBeVisible();
   await expect(accountListEntry(page, current)).toHaveCount(0);
 
-  // Today's date stays out of the URL; a chosen date and the New Account form stay in it.
-  await page.goto('/accounts?account=new&date=2025-06-30');
-  await page
-    .getByRole('form', { name: 'Balance date' })
-    .getByLabel('Kind')
-    .selectOption({ label: 'Current' });
-  await expect(page).toHaveURL(/\/accounts\?account=new&date=2025-06-30&kind=current$/);
-  await expect(page.getByRole('region', { name: 'New Account' })).toBeVisible();
+  // Today's date stays out of the URL; a chosen date stays in it.
+  await page.goto('/accounts?date=2025-06-30');
+  await chooseOption(
+    page.getByRole('form', { name: 'Balance date' }).getByLabel('Kind'),
+    'Current',
+  );
+  await expect(page).toHaveURL(/\/accounts\?date=2025-06-30&kind=current$/);
+});
+
+test('with no Bank yet, the drawer says so and links to add one', async ({ page }) => {
+  await seed(Date.now());
+  await setAside('bank');
+  try {
+    await page.goto('/accounts?add=account');
+    const drawer = addAccountDrawer(page);
+    await expect(drawer.getByText('An Account is held at a Bank')).toBeVisible();
+    await expect(drawer.getByLabel('Account name')).toHaveCount(0);
+    await expect(drawer.getByRole('button', { name: 'Add Account' })).toHaveCount(0);
+    await expect(drawer.getByRole('link', { name: 'Add a Bank' })).toHaveAttribute(
+      'href',
+      '/banks?add=bank',
+    );
+  } finally {
+    await restore('bank');
+  }
+});
+
+test('with no Account yet, the page says so beside Add Account and opens no form', async ({
+  page,
+}) => {
+  await seed(Date.now());
+  await setAside('account');
+  try {
+    await page.goto('/accounts');
+    await expect(page.getByText('No Accounts yet.')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByLabel('Account name')).toHaveCount(0);
+
+    await addAccountButton(page).click();
+    await expect(addAccountDrawer(page).getByLabel('Account name')).toBeVisible();
+  } finally {
+    await restore('account');
+  }
+});
+
+test("editing an Account's settings uses the same fields as the Add drawer", async ({ page }) => {
+  const { current } = await seed(Date.now());
+  await page.goto('/accounts');
+  await openAccountManage(page, current);
+  await openAccountSettings(page);
+
+  await expect(page.getByLabel('Kind')).toHaveText('Current');
+  await chooseOption(page.getByLabel('Kind'), 'Savings');
+  await chooseOption(page.getByLabel('Import format'), 'UBS CSV');
+  const saved = page.waitForResponse((response) => response.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await saved;
+
+  await page.reload();
+  await openAccountSettings(page);
+  await expect(page.getByLabel('Kind')).toHaveText('Savings');
+  await expect(page.getByLabel('Import format')).toHaveText('UBS CSV');
 });
 
 test('Show leaves today out of the URL', async ({ page }) => {

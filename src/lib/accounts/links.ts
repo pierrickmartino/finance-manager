@@ -1,3 +1,4 @@
+import { addHref } from '@/lib/add-param';
 import { isPeriodPreset, type PeriodPreset } from '@/lib/analytics/period';
 import { searchValues, transactionsHref, withQuery } from '@/lib/transactions/links';
 import type { AccountKind } from '@/server/services/accounts/input';
@@ -8,8 +9,8 @@ import type { LedgerPlace } from '@/server/services/transactions/locate';
 export type { LedgerList };
 
 /**
- * An Accounts page link: the selected Account (or the New Account form), the date and the
- * account kind the list is narrowed to.
+ * An Accounts page link: the selected Account, the date and the account kind the list is
+ * narrowed to.
  */
 export function accountsHref(params: {
   account?: string;
@@ -22,6 +23,14 @@ export function accountsHref(params: {
   if (params.kind) search.set('kind', params.kind);
   const query = search.toString();
   return query ? `/accounts?${query}` : '/accounts';
+}
+
+/**
+ * The Accounts page with its Add drawer open, where an Account is added; its kind starting as
+ * `kind` (a loan Account for a Tranche), the list narrowed to it.
+ */
+export function addAccountHref(kind?: AccountKind): string {
+  return addHref('/accounts', kind ? new URLSearchParams({ kind }) : '', 'account');
 }
 
 /** A link to an Account's page, with or without a query. */

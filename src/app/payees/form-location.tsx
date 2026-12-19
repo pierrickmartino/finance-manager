@@ -2,7 +2,7 @@ import { payeesHref, payeesLocationOf, payeesSearchParams, type PayeesLocation }
 
 /**
  * The Payees page's location carried by its forms: a GET form (the filter, the Period's More)
- * keeps the parts it doesn't set, and a form that opens a Payee once done (New Payee, Merge)
+ * keeps the parts it doesn't set, and a form that opens a Payee once done (Merge, Delete)
  * returns to the page as it was left.
  */
 

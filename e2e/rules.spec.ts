@@ -3,7 +3,7 @@ import { expect, test, type Locator } from '@playwright/test';
 import { addExpenseCategory } from './support/categories';
 import { addPayee } from './support/payees';
 import { addTag } from './support/tags';
-import { accountDetail, openAccountManage, openNewAccountForm } from './support/accounts';
+import { accountDetail, chooseOption, openAccountManage, openAddAccount } from './support/accounts';
 
 const UBS_OCTOBER = path.join(
   import.meta.dirname,
@@ -31,49 +31,64 @@ test('creates and orders Rules, and the import preview shows what each Rule sets
   await addPayee(page, payeeName);
   await addTag(page, tagName);
 
-  await page.goto('/banks?bank=new');
+  await page.goto('/banks?add=bank');
   await page.getByLabel('Bank name').fill(bankName);
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();
-  const accountForm = await openNewAccountForm(page);
-  await accountForm.getByLabel('Bank').selectOption({ label: bankName });
+  const accountForm = await openAddAccount(page);
+  await chooseOption(accountForm.getByLabel('Bank'), bankName);
   await accountForm.getByLabel('Account name').fill(accountName);
-  await accountForm.getByLabel('Import format').selectOption({ label: 'UBS CSV' });
+  await chooseOption(accountForm.getByLabel('Import format'), 'UBS CSV');
   await accountForm.getByRole('button', { name: 'Add Account' }).click();
   await expect(accountDetail(page, accountName)).toBeVisible();
 
-  // A catastrophic regex is refused when the Rule is saved
-  await page.goto('/rules/new');
-  const form = page.getByRole('form', { name: 'Rule' });
+  // "Add Rule" opens the Add drawer with the whole Rule form; the New Rule page is gone
+  expect((await page.goto('/rules/new'))?.status()).toBe(404);
+  await page.goto('/rules');
+  await page.getByRole('link', { name: 'Add Rule' }).click();
+  await expect(page).toHaveURL(/[?&]add=rule/);
+  const drawer = page.getByRole('dialog', { name: 'Add Rule' });
+  const form = drawer.getByRole('form', { name: 'Rule' });
+  const submit = drawer.getByRole('button', { name: 'Add Rule' });
+
+  // A catastrophic regex is refused when the Rule is saved, the drawer staying open
   await form.getByLabel('Name', { exact: true }).fill(migrosRule);
-  await form.getByLabel('Condition 1 operator').selectOption({ label: 'matches regex' });
+  await chooseOption(form.getByLabel('Condition 1 operator'), 'matches regex');
   await form.getByLabel('Condition 1 value').fill('(a+)+');
-  await form.getByLabel('Set Payee').selectOption({ label: payeeName });
-  await form.getByRole('button', { name: 'Create Rule' }).click();
+  await chooseOption(form.getByLabel('Set Payee'), payeeName);
+  await submit.click();
   await expect(form.getByRole('alert')).toContainText('nested repetition');
+  await expect(drawer).toBeVisible();
 
   // The first Rule: Migros card payments on this Account get a Payee and a Category
-  await form.getByLabel('Condition 1 operator').selectOption({ label: 'contains' });
+  await chooseOption(form.getByLabel('Condition 1 operator'), 'contains');
   await form.getByLabel('Condition 1 value').fill('MIGROS exemple');
   await form.getByRole('button', { name: 'Add condition' }).click();
-  await form.getByLabel('Condition 2 field').selectOption({ label: 'Account' });
+  await chooseOption(form.getByLabel('Condition 2 field'), 'Account');
   await form.getByRole('checkbox', { name: accountLabel }).check();
-  await form.getByLabel('Set Category').selectOption({ label: categoryName });
-  await form.getByRole('button', { name: 'Create Rule' }).click();
-  await expect(page.getByRole('heading', { name: 'Rules', exact: true })).toBeVisible();
+  await chooseOption(form.getByLabel('Set Category'), categoryName);
+  await submit.click();
+  // The drawer closes on the new Rule, selected in the detail pane, and the page says so
+  await expect(drawer).toBeHidden();
+  await expect(page).not.toHaveURL(/[?&]add=/);
+  await expect(page.getByRole('status').filter({ hasText: 'added.' })).toHaveText(
+    `Rule ${migrosRule} added.`,
+  );
+  await expect(page.getByRole('article', { name: migrosRule })).toBeVisible();
 
-  // The second Rule: payments of 10 to 100 out of this Account get a Tag
-  await page.goto('/rules/new');
+  // The second Rule, from a link that opens the drawer: payments of 10 to 100 get a Tag
+  await page.goto('/rules?add=rule');
   await form.getByLabel('Name', { exact: true }).fill(cardRule);
-  await form.getByLabel('Condition 1 field').selectOption({ label: 'Account' });
+  await chooseOption(form.getByLabel('Condition 1 field'), 'Account');
   await form.getByRole('checkbox', { name: accountLabel }).check();
   await form.getByRole('button', { name: 'Add condition' }).click();
-  await form.getByLabel('Condition 2 field').selectOption({ label: 'Amount' });
-  await form.getByLabel('Condition 2 operator').selectOption({ label: 'between' });
+  await chooseOption(form.getByLabel('Condition 2 field'), 'Amount');
+  await chooseOption(form.getByLabel('Condition 2 operator'), 'between');
   await form.getByLabel('Condition 2 value').fill('-100.00');
   await form.getByLabel('Condition 2 to').fill('-10');
   await form.getByRole('checkbox', { name: tagName }).check();
-  await form.getByRole('button', { name: 'Create Rule' }).click();
+  await submit.click();
+  await expect(page.getByRole('article', { name: cardRule })).toBeVisible();
 
   const rules = page.getByRole('navigation', { name: 'Rules list' });
   const migrosRow = rules.getByRole('listitem').filter({ hasText: migrosRule });
@@ -96,9 +111,6 @@ test('creates and orders Rules, and the import preview shows what each Rule sets
           .textContent()
       )?.replace('#', ''),
     );
-
-  // Saving lands on the Rules page; navigating before then would cancel the save
-  await expect(page.getByRole('heading', { name: 'Rules', exact: true })).toBeVisible();
 
   // The list groups the Rules by the Payee they set, the ones that set none last
   await page.goto(`/rules?q=${suffix}`);
@@ -191,4 +203,95 @@ test('creates and orders Rules, and the import preview shows what each Rule sets
   await cardRow.getByRole('link').click();
   await detail(cardRule).getByRole('button', { name: 'Delete' }).click();
   await expect(cardRow).toHaveCount(0);
+});
+
+test('the Add Rule drawer keeps its footer in view, closes like every Add drawer, and asks before discarding', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await page.goto('/rules?q=nothing-matches');
+  const addRule = page.getByRole('link', { name: 'Add Rule' });
+  const drawer = page.getByRole('dialog', { name: 'Add Rule' });
+
+  // A long Rule scrolls inside the drawer; Cancel and Add Rule stay at its foot
+  await addRule.click();
+  const form = drawer.getByRole('form', { name: 'Rule' });
+  for (let i = 0; i < 8; i += 1) await form.getByRole('button', { name: 'Add condition' }).click();
+  await expect(form.getByLabel('Condition 9 value')).toBeAttached();
+  await expect(drawer.getByRole('button', { name: 'Add Rule' })).toBeInViewport();
+  await expect(drawer.getByRole('button', { name: 'Cancel' })).toBeInViewport();
+
+  // Conditions added count as unsaved: closing asks first
+  const asked: string[] = [];
+  page.once('dialog', (dialog) => {
+    asked.push(dialog.message());
+    return dialog.dismiss();
+  });
+  await drawer.getByRole('button', { name: 'Cancel' }).click();
+  await expect.poll(() => asked).toEqual(['Discard unsaved changes?']);
+  await expect(drawer).toBeVisible();
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(/\/rules\?q=nothing-matches$/);
+  await expect(addRule).toBeFocused();
+
+  // An untouched form closes without asking, by Cancel or the browser's Back
+  await addRule.click();
+  await drawer.getByRole('button', { name: 'Cancel' }).click();
+  await expect(drawer).toBeHidden();
+  await addRule.click();
+  await expect(drawer).toBeVisible();
+  await page.goBack();
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(/\/rules\?q=nothing-matches$/);
+});
+
+test('edits a Rule with the same fields as the Add drawer', async ({ page }) => {
+  const suffix = Date.now();
+  const name = `Edit rule ${suffix}`;
+  const renamed = `Edited rule ${suffix}`;
+  const tagName = `edit ${suffix}`;
+  page.on('dialog', (dialog) => void dialog.accept());
+  await addTag(page, tagName);
+
+  await page.goto('/rules?add=rule');
+  const drawer = page.getByRole('dialog', { name: 'Add Rule' });
+  await drawer.getByLabel('Name', { exact: true }).fill(name);
+  await drawer.getByLabel('Condition 1 value').fill(`EDIT ${suffix}`);
+  await drawer.getByRole('checkbox', { name: tagName }).check();
+  await drawer.getByRole('checkbox', { name: 'Enabled' }).uncheck();
+  await drawer.getByRole('button', { name: 'Add Rule' }).click();
+  const detail = page.getByRole('article', { name });
+  await expect(detail).toContainText(`Description contains "EDIT ${suffix}"`);
+  await expect(detail.getByRole('switch', { name: 'Disabled' })).toBeVisible();
+
+  await detail.getByRole('link', { name: 'Edit Rule', exact: true }).click();
+  const form = page.getByRole('form', { name: 'Rule' });
+  await expect(form.getByLabel('Name', { exact: true })).toHaveValue(name);
+  await expect(form.getByRole('checkbox', { name: tagName })).toBeChecked();
+  await expect(form.getByRole('checkbox', { name: 'Enabled' })).not.toBeChecked();
+  await form.getByLabel('Name', { exact: true }).fill(renamed);
+  await form.getByRole('checkbox', { name: 'Enabled' }).check();
+  await form.getByRole('button', { name: 'Save Rule' }).click();
+  await expect(page).toHaveURL(/\/rules$/);
+
+  await page.goto(`/rules?q=${suffix}`);
+  const edited = page.getByRole('article', { name: renamed });
+  await expect(edited.getByRole('switch', { name: 'Enabled' })).toBeVisible();
+  await edited.getByRole('button', { name: 'Delete' }).click();
+  await expect(edited).toHaveCount(0);
+});
+
+test('a date condition shows its own date after the one above it is removed', async ({ page }) => {
+  await page.goto('/rules?add=rule');
+  const form = page.getByRole('form', { name: 'Rule' });
+  await chooseOption(form.getByLabel('Condition 1 field'), 'Booking date');
+  await form.getByLabel('Condition 1 value', { exact: true }).fill('01.01.2025');
+  await form.getByRole('button', { name: 'Add condition' }).click();
+  await chooseOption(form.getByLabel('Condition 2 field'), 'Booking date');
+  await form.getByLabel('Condition 2 value', { exact: true }).fill('15.06.2025');
+
+  await form.getByRole('button', { name: 'Remove condition 1' }).click();
+  await expect(form.getByLabel('Condition 1 value', { exact: true })).toHaveValue('15.06.2025');
 });

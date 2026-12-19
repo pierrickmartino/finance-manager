@@ -1,4 +1,4 @@
-import { INPUT_CLASS } from '@/components/named-list';
+import { ChoiceField } from '@/components/choice-field';
 import { BADGE_CLASS } from '@/components/surface';
 import {
   CATEGORY_GROUP_TYPE_LABELS,
@@ -6,18 +6,20 @@ import {
   type CategoryGroupType,
 } from '@/server/services/categories';
 
+/** Every group type, as a list's choices: Income, Expense, Capital. */
+export const TYPE_OPTIONS = CATEGORY_GROUP_TYPES.map((type) => ({
+  value: type,
+  label: CATEGORY_GROUP_TYPE_LABELS[type],
+}));
+
 export function TypeSelect({ value }: { value?: CategoryGroupType }) {
   return (
-    <label className="flex flex-col gap-1 text-sm font-medium">
-      Type
-      <select name="type" defaultValue={value ?? 'expense'} className={INPUT_CLASS}>
-        {CATEGORY_GROUP_TYPES.map((type) => (
-          <option key={type} value={type}>
-            {CATEGORY_GROUP_TYPE_LABELS[type]}
-          </option>
-        ))}
-      </select>
-    </label>
+    <ChoiceField
+      label="Type"
+      name="type"
+      options={TYPE_OPTIONS}
+      defaultValue={value ?? 'expense'}
+    />
   );
 }
 

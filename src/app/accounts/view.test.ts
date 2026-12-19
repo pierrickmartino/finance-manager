@@ -42,7 +42,6 @@ describe('accountsHref', () => {
     expect(accountsHref({ account: 'a1', date: '2026-03-31' })).toBe(
       '/accounts?account=a1&date=2026-03-31',
     );
-    expect(accountsHref({ account: 'new' })).toBe('/accounts?account=new');
   });
 
   test('keeps the Account kind it is narrowed to', () => {
@@ -90,17 +89,17 @@ describe('selectAccount', () => {
   const rows = [row('a1'), row('a2')];
 
   test('picks the Account the URL names', () => {
-    expect(selectAccount(rows, 'a2')).toEqual({ type: 'account', row: rows[1] });
+    expect(selectAccount(rows, 'a2')).toBe(rows[1]);
   });
 
   test('falls back to the first Account on a missing or unknown id', () => {
-    expect(selectAccount(rows, undefined)).toEqual({ type: 'account', row: rows[0] });
-    expect(selectAccount(rows, 'gone')).toEqual({ type: 'account', row: rows[0] });
+    expect(selectAccount(rows, undefined)).toBe(rows[0]);
+    expect(selectAccount(rows, 'gone')).toBe(rows[0]);
   });
 
-  test('shows the New Account form when asked, or when there are no Accounts', () => {
-    expect(selectAccount(rows, 'new')).toEqual({ type: 'new' });
-    expect(selectAccount([], undefined)).toEqual({ type: 'new' });
+  test('selects nothing when there are no Accounts', () => {
+    expect(selectAccount([], undefined)).toBeNull();
+    expect(selectAccount([], 'a1')).toBeNull();
   });
 });
 
@@ -274,12 +273,6 @@ describe('filtersHref', () => {
     );
   });
 
-  test('keeps the New Account form', () => {
-    expect(filtersHref({ account: 'new', date: '', kind: 'current' }, today)).toBe(
-      '/accounts?account=new&kind=current',
-    );
-  });
-
   test('leaves today, and every kind, out of the URL', () => {
     expect(filtersHref({ account: undefined, date: today, kind: '' }, today)).toBe('/accounts');
   });
@@ -293,15 +286,15 @@ describe('selectAccount remembers the last selection', () => {
   const rows = [row('a1'), row('a2')];
 
   test('falls back to the remembered Account when the URL names none', () => {
-    expect(selectAccount(rows, undefined, 'a2')).toEqual({ type: 'account', row: rows[1] });
+    expect(selectAccount(rows, undefined, 'a2')).toBe(rows[1]);
   });
 
   test('prefers the URL over the remembered Account', () => {
-    expect(selectAccount(rows, 'a1', 'a2')).toEqual({ type: 'account', row: rows[0] });
+    expect(selectAccount(rows, 'a1', 'a2')).toBe(rows[0]);
   });
 
   test('ignores a remembered Account that is no longer listed', () => {
-    expect(selectAccount(rows, undefined, 'gone')).toEqual({ type: 'account', row: rows[0] });
+    expect(selectAccount(rows, undefined, 'gone')).toBe(rows[0]);
   });
 });
 

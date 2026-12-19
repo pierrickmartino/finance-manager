@@ -38,6 +38,22 @@ interface NavigateEventLike extends Event {
 }
 
 /**
+ * A step back the app takes itself once it has asked, or has nothing to ask (the Add drawer
+ * closing onto the entry it was opened from): set until the guards hear it, then that event.
+ */
+let isOwnTraversalPending = false;
+let ownTraversal: Event | null = null;
+
+/** True when `event` is the app's own step back, which every guard lets through unasked. */
+function isOwnTraversal(event: Event): boolean {
+  if (isOwnTraversalPending) {
+    isOwnTraversalPending = false;
+    ownTraversal = event;
+  }
+  return event === ownTraversal;
+}
+
+/**
  * Asks before the browser's back or forward leaves unsaved edits for another page of the app
  * (spec #152, story 30), which `beforeunload` doesn't cover: the app handles those moves itself,
  * and `popstate` comes too late to stop them (the router hears it first). The Navigation API's
@@ -52,6 +68,7 @@ function useGuardHistoryTraversal(confirmLeave: () => boolean): void {
     function onNavigate(event: Event) {
       const { navigationType, destination, cancelable } = event as NavigateEventLike;
       if (navigationType !== 'traverse' || !destination.sameDocument || !cancelable) return;
+      if (isOwnTraversal(event)) return;
       if (!confirmLeave()) event.preventDefault();
     }
     navigation.addEventListener('navigate', onNavigate);
@@ -132,6 +149,19 @@ export function useUnsavedDraft(
 /** Asks before leaving while edits are unsaved; true when it is fine to go. */
 export function useConfirmLeave(): () => boolean {
   return useContext(UnsavedChangesContext)?.confirmLeave ?? alwaysLeave;
+}
+
+/**
+ * `router.back`, for a step back whose leaving was asked about already, or leaves nothing unsaved:
+ * no guard asks again.
+ */
+export function useBackUnasked(): () => void {
+  const router = useRouter();
+  return useCallback(() => {
+    // Without the Navigation API no guard hears the step, so nothing is left pending for later.
+    if ('navigation' in window) isOwnTraversalPending = true;
+    router.back();
+  }, [router]);
 }
 
 /** `router.push`, but only once the user agreed to discard any unsaved edits. */

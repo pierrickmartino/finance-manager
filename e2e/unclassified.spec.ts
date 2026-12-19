@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { addManualTransaction } from './support/manual-transactions';
 import { createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
 import { createCategory, createCategoryGroup } from '../src/server/services/categories';
@@ -12,31 +13,26 @@ import {
 } from '../src/server/services/transfers';
 import { addExpenseCategory } from './support/categories';
 import { withServices } from './support/services';
-import { openTransaction } from './support/transactions';
-import { openAccountManage, openNewAccountForm } from './support/accounts';
+import { openTransaction, pickCategory } from './support/transactions';
+import { chooseOption, openAccountManage, openAddAccount } from './support/accounts';
 
 /** Creates a Bank and a manual Account (no Import format) and opens the Account page. */
 async function openNewManualAccount(page: Page, accountName: string, bankName: string) {
-  await page.goto('/banks?bank=new');
+  await page.goto('/banks?add=bank');
   await page.getByLabel('Bank name').fill(bankName);
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();
 
-  const form = await openNewAccountForm(page);
-  await form.getByLabel('Bank').selectOption({ label: bankName });
+  const form = await openAddAccount(page);
+  await chooseOption(form.getByLabel('Bank'), bankName);
   await form.getByLabel('Account name').fill(accountName);
   await form.getByRole('button', { name: 'Add Account' }).click();
   await openAccountManage(page, accountName);
   await expect(page.getByRole('heading', { name: accountName })).toBeVisible();
 }
 
-async function addManualTransaction(page: Page, amount: string, description: string) {
-  const entry = page.getByRole('region', { name: 'Manual transactions' });
-  await entry.getByLabel('Date').fill('2025-04-02');
-  await entry.getByLabel('Amount (CHF)').fill(amount);
-  await entry.getByLabel('Description').fill(description);
-  await entry.getByLabel('Description').press('Enter');
-  await expect(entry.getByRole('status')).toContainText(`Added ${description}`);
+async function addManualTransactionOn(page: Page, amount: string, description: string) {
+  await addManualTransaction(page, { date: '2025-04-02', amount, description });
 }
 
 test('classifies a whole group and selected Transactions from the Unclassified view', async ({
@@ -53,11 +49,11 @@ test('classifies a whole group and selected Transactions from the Unclassified v
 
   // Two spellings of one description, and a group of three others
   await openNewManualAccount(page, `Unclassified account ${suffix}`, `Unclassified bank ${suffix}`);
-  await addManualTransaction(page, '-4.50', `CAFÉ ROSE ${suffix}`);
-  await addManualTransaction(page, '-5.20', `Cafe  Rose ${suffix}`);
-  await addManualTransaction(page, '-2.00', `Kiosk ${suffix}`);
-  await addManualTransaction(page, '-3.00', `Kiosk ${suffix}`);
-  await addManualTransaction(page, '-4.00', `Kiosk ${suffix}`);
+  await addManualTransactionOn(page, '-4.50', `CAFÉ ROSE ${suffix}`);
+  await addManualTransactionOn(page, '-5.20', `Cafe  Rose ${suffix}`);
+  await addManualTransactionOn(page, '-2.00', `Kiosk ${suffix}`);
+  await addManualTransactionOn(page, '-3.00', `Kiosk ${suffix}`);
+  await addManualTransactionOn(page, '-4.00', `Kiosk ${suffix}`);
 
   // The progress figure
   await page.goto('/unclassified');
@@ -80,7 +76,7 @@ test('classifies a whole group and selected Transactions from the Unclassified v
   await expect(bar).toContainText('2 selected');
   await expect(cafe.getByRole('table').getByRole('checkbox', { checked: true })).toHaveCount(3);
   await bar.getByRole('button', { name: 'Set Category' }).click();
-  await bar.getByLabel('Category').selectOption({ label: categoryName });
+  await pickCategory(bar.getByLabel('Category'), categoryName);
   await bar.getByRole('button', { name: 'Apply to 2 Transactions' }).click();
   await expect(bar.getByRole('status')).toHaveText(`Set ${categoryName}: 2 Transactions changed.`);
   await expect(page.getByText('This group has no Unclassified Transactions left.')).toBeVisible();
@@ -189,7 +185,7 @@ test('a group Category edit leaves a split member out and says so', async ({ pag
   await page.waitForLoadState('networkidle');
   await ordre.getByRole('button', { name: 'Select all 2' }).click();
   await bar.getByRole('button', { name: 'Set Category' }).click();
-  await bar.getByLabel('Category').selectOption({ label: rentName });
+  await pickCategory(bar.getByLabel('Category'), rentName);
   await bar.getByRole('button', { name: 'Apply to 2 Transactions' }).click();
 
   await expect(bar.getByRole('status')).toHaveText(
@@ -242,7 +238,7 @@ test('classifies a group from the keyboard, moves on, and undoes it', async ({ p
   await expect(bar).toContainText('2 selected');
   const picker = bar.getByLabel('Category');
   await expect(picker).toBeFocused();
-  await picker.selectOption({ label: categoryName });
+  await pickCategory(picker, categoryName);
 
   // Cmd/Ctrl+Enter applies to the count shown, then opens the next group
   await expect(bar.getByRole('button', { name: 'Apply to 2 Transactions' })).toBeVisible();

@@ -1,18 +1,14 @@
 import Link from 'next/link';
-import { ActionForm } from '@/components/action-form';
-import { Menu } from '@/components/menu';
-import { INPUT_CLASS } from '@/components/named-list';
+import { Input } from '@/components/ui/input';
 import {
   CARD_CLASS,
   GHOST_BUTTON_CLASS,
   GROUP_LABEL_CLASS,
   LIST_ITEM_CLASS,
   LIST_ITEM_QUIET_CLASS,
-  PRIMARY_BUTTON_CLASS,
 } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import type { Payee, PayeeTotal } from '@/server/services/payees';
-import { createPayeeAction } from './actions';
 import { payeeSparklineText } from './payee-sparkline';
 import { PayeeSparklineMark } from './payee-sparkline-mark';
 import { LocationFields } from './form-location';
@@ -49,17 +45,12 @@ function sectionsOf(
 
 /**
  * The master list: a filter, the order, the Payees as compact rows with their Payee totals over the
- * Period, and adding one. Every link keeps the selected Payee, the filter, the order and the
- * Period that it doesn't change.
+ * Period. Every link keeps the selected Payee, the filter, the order and the Period that it
+ * doesn't change. A Payee is added from the page's Add button.
  */
 export function PayeeList({ payees, totals, location, fmt }: PayeeListProps) {
   return (
-    // Lift the whole card while the "New Payee" menu is open, so the menu draws over the
-    // detail card that follows it.
-    <nav
-      aria-label="Payees"
-      className={`${CARD_CLASS} relative flex flex-col gap-3 p-3 has-[details[open]]:z-20`}
-    >
+    <nav aria-label="Payees" className={`${CARD_CLASS} flex flex-col gap-3 p-3`}>
       <PayeeFilter location={location} />
       <PayeeSortControl location={location} />
       <div className="flex max-h-[65vh] flex-col gap-3 overflow-y-auto">
@@ -86,7 +77,6 @@ export function PayeeList({ payees, totals, location, fmt }: PayeeListProps) {
           </p>
         )}
       </div>
-      <NewPayeeMenu location={location} />
     </nav>
   );
 }
@@ -97,13 +87,13 @@ function PayeeFilter({ location }: { location: PayeesPageLocation }) {
   return (
     <form role="search" action="/payees" className="flex items-center gap-1">
       <LocationFields location={location} omit={['q']} />
-      <input
+      <Input
         type="search"
         name="q"
         defaultValue={query}
         placeholder="Filter Payees…"
         aria-label="Filter Payees"
-        className={`${INPUT_CLASS} min-w-0 flex-1`}
+        className="min-w-0 flex-1"
       />
       {query && (
         <Link href={payeesHref({ ...location, query: '' })} className={GHOST_BUTTON_CLASS}>
@@ -111,26 +101,6 @@ function PayeeFilter({ location }: { location: PayeesPageLocation }) {
         </Link>
       )}
     </form>
-  );
-}
-
-/** Adding a Payee, which then opens in the list as it stands. */
-function NewPayeeMenu({ location }: { location: PayeesPageLocation }) {
-  return (
-    <div className="border-t border-rule pt-3">
-      <Menu trigger="+ New Payee" triggerClassName={`${GHOST_BUTTON_CLASS} inline-block`}>
-        <ActionForm action={createPayeeAction} label="New Payee" className="flex flex-col gap-2">
-          <LocationFields location={location} omit={['payee']} />
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            Payee name
-            <input name="name" required maxLength={100} className={INPUT_CLASS} />
-          </label>
-          <button type="submit" className={PRIMARY_BUTTON_CLASS}>
-            Add Payee
-          </button>
-        </ActionForm>
-      </Menu>
-    </div>
   );
 }
 

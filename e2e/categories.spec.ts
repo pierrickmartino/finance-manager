@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { chooseOption } from './support/accounts';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { addDays } from '../src/lib/dates';
 import { createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
@@ -6,8 +7,151 @@ import { createCategory, createCategoryGroup } from '../src/server/services/cate
 import { swissToday } from '../src/server/services/fx/dates';
 import { editClassification, splitTransaction } from '../src/server/services/transactions';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
-import { addCategory, addCategoryGroup } from './support/categories';
+import { addCategory, addCategoryGroup, openAddDrawer } from './support/categories';
 import { withServices } from './support/services';
+
+function groupListOf(page: Page): Locator {
+  return page.getByRole('navigation', { name: 'Category groups' });
+}
+
+test('Add offers a Category or a Category group, in the title row; the old create controls are gone', async ({
+  page,
+}) => {
+  await page.goto('/categories');
+
+  const title = (await page.getByRole('heading', { name: 'Categories', level: 1 }).boundingBox())!;
+  const add = page.getByRole('button', { name: 'Add', exact: true });
+  const button = (await add.boundingBox())!;
+  expect(button.x, 'right of the title').toBeGreaterThan(title.x + title.width);
+  expect(Math.abs(button.y + button.height / 2 - (title.y + title.height / 2))).toBeLessThan(
+    title.height,
+  );
+
+  await add.click();
+  const menu = page.getByRole('menu');
+  await expect(menu.getByRole('menuitem')).toHaveText(['Add Category', 'Add Category group']);
+  await page.keyboard.press('Escape');
+
+  await expect(page.getByText('+ New group')).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: /^New Category in / })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add Category' })).toHaveCount(0);
+});
+
+test('adds a Category group from the Add drawer, announces it and opens it', async ({ page }) => {
+  const name = `Pets ${Date.now().toString(36)}`;
+  await page.goto('/categories?period=all-time');
+
+  const drawer = await openAddDrawer(page, 'Category group');
+  await expect(page).toHaveURL(/\/categories\?period=all-time&add=category-group$/);
+  await drawer.getByLabel('Group name').fill(name);
+  await chooseOption(drawer.getByLabel('Type'), 'Income');
+  await drawer.getByRole('button', { name: 'Add Category group' }).click();
+
+  await expect(drawer).toBeHidden();
+  await expect(
+    page.getByRole('status').filter({ hasText: `Category group ${name} added.` }),
+  ).toHaveCount(1);
+  await expect(page).toHaveURL(/\/categories\?period=all-time&group=[0-9a-f-]+$/);
+  await expect(groupListOf(page).getByRole('link', { name })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  const pane = page.getByRole('region', { name: `Group ${name}` });
+  await expect(pane.getByText('No Categories yet.')).toBeVisible();
+  await pane.getByText('Edit group', { exact: true }).click();
+  await expect(pane.getByLabel('Type')).toHaveText('Income');
+});
+
+test('adds a Category to the group shown, or to another chosen in the drawer', async ({ page }) => {
+  const suffix = Date.now().toString(36);
+  const garden = `Garden ${suffix}`;
+  const car = `Car ${suffix}`;
+  const seeds = `Seeds ${suffix}`;
+  const fuel = `Fuel ${suffix}`;
+  const [gardenId] = await withServices(async (ctx) =>
+    Promise.all([
+      createCategoryGroup(ctx, { name: garden, type: 'expense' }).then((group) => group.id),
+      createCategoryGroup(ctx, { name: car, type: 'expense' }),
+    ]),
+  );
+
+  // The group the page shows is the one the drawer starts with
+  await page.goto(`/categories?group=${gardenId}`);
+  let drawer = await openAddDrawer(page, 'Category');
+  await expect(drawer.getByLabel('Category group')).toHaveText(garden);
+  await drawer.getByLabel('Category name').fill(seeds);
+  await drawer.getByRole('button', { name: 'Add Category' }).click();
+  await expect(drawer).toBeHidden();
+  await expect(
+    page.getByRole('status').filter({ hasText: `Category ${seeds} added.` }),
+  ).toHaveCount(1);
+  const gardenPane = page.getByRole('region', { name: `Group ${garden}` });
+  await expect(gardenPane.getByRole('listitem', { name: seeds, exact: true })).toBeVisible();
+
+  // Another group: the page then opens it, with the new Category
+  drawer = await openAddDrawer(page, 'Category');
+  await chooseOption(drawer.getByLabel('Category group'), car);
+  await drawer.getByLabel('Category name').fill(fuel);
+  await drawer.getByRole('button', { name: 'Add Category' }).click();
+  await expect(drawer).toBeHidden();
+  const carPane = page.getByRole('region', { name: `Group ${car}` });
+  await expect(carPane.getByRole('listitem', { name: fuel, exact: true })).toBeVisible();
+  await expect(groupListOf(page).getByRole('link', { name: car })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+});
+
+test('keeps the drawer open with the reason a Category could not be created', async ({ page }) => {
+  const suffix = Date.now().toString(36);
+  const groupName = `Kids ${suffix}`;
+  const toys = `Toys ${suffix}`;
+  const groupId = await withServices(async (ctx) => {
+    const group = await createCategoryGroup(ctx, { name: groupName, type: 'expense' });
+    await createCategory(ctx, { groupId: group.id, name: toys });
+    return group.id;
+  });
+
+  await page.goto(`/categories?group=${groupId}&add=category`);
+  const drawer = page.getByRole('dialog', { name: 'Add Category' });
+  await drawer.getByLabel('Category name').fill(toys);
+  await drawer.getByRole('button', { name: 'Add Category' }).click();
+  await expect(drawer.getByText(`This group already has a Category named "${toys}"`)).toHaveRole(
+    'alert',
+  );
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByLabel('Category name')).toHaveValue(toys);
+
+  await page.goto(`/categories?add=category-group`);
+  const groupDrawer = page.getByRole('dialog', { name: 'Add Category group' });
+  await groupDrawer.getByLabel('Group name').fill(groupName);
+  await groupDrawer.getByRole('button', { name: 'Add Category group' }).click();
+  await expect(
+    groupDrawer.getByText(`A Category group named "${groupName}" already exists`),
+  ).toHaveRole('alert');
+  await expect(groupDrawer).toBeVisible();
+});
+
+test('Esc and Cancel close the drawer, keeping the group, focus back on Add', async ({ page }) => {
+  const groupName = `Gifts ${Date.now().toString(36)}`;
+  const groupId = await withServices(
+    async (ctx) => (await createCategoryGroup(ctx, { name: groupName, type: 'expense' })).id,
+  );
+  await page.goto(`/categories?group=${groupId}`);
+  const add = page.getByRole('button', { name: 'Add', exact: true });
+
+  await openAddDrawer(page, 'Category');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/categories\\?group=${groupId}$`));
+  await expect(add).toBeFocused();
+
+  const drawer = await openAddDrawer(page, 'Category group');
+  await drawer.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/categories\\?group=${groupId}$`));
+  await expect(add).toBeFocused();
+});
 
 test('manages Category groups and Categories as master / detail', async ({ page }) => {
   // The E2E database is shared by the whole run: every name below is unique to this test.
@@ -56,7 +200,7 @@ test('manages Category groups and Categories as master / detail', async ({ page 
   await addCategoryGroup(page, leisure, 'Expense');
   await groupList.getByRole('link', { name: travel }).click();
   await travelGroup.getByLabel(`Actions for ${flights}`).click();
-  await travelGroup.getByLabel(`Move ${flights} to`).selectOption({ label: leisure });
+  await chooseOption(travelGroup.getByLabel(`Move ${flights} to`), leisure);
   await travelGroup.getByRole('button', { name: 'Move', exact: true }).click();
   await expect(travelGroup.getByRole('listitem', { name: flights })).toHaveCount(0);
   await groupList.getByRole('link', { name: leisure }).click();
@@ -65,9 +209,7 @@ test('manages Category groups and Categories as master / detail', async ({ page 
 
   // Merge it back into the renamed Category, which empties this group
   await leisureGroup.getByLabel(`Actions for ${flights}`).click();
-  await leisureGroup
-    .getByLabel(`Merge ${flights} into`)
-    .selectOption({ label: `${hotels} and B&B` });
+  await chooseOption(leisureGroup.getByLabel(`Merge ${flights} into`), `${hotels} and B&B`);
   await leisureGroup.getByRole('button', { name: 'Merge' }).click();
   await expect(leisureGroup.getByText('No Categories yet.')).toBeVisible();
 
@@ -192,13 +334,13 @@ test('Edit group starts from the group it is on, not the one read before it', as
   await groupList.getByRole('link', { name: salary }).click();
   const salaryPane = page.getByRole('region', { name: `Group ${salary}` });
   await salaryPane.getByText('Edit group', { exact: true }).click();
-  await expect(salaryPane.getByLabel('Type')).toHaveValue('income');
+  await expect(salaryPane.getByLabel('Type')).toHaveText('Income');
 
   await groupList.getByRole('link', { name: food }).click();
   const foodPane = page.getByRole('region', { name: `Group ${food}` });
   await foodPane.getByText('Edit group', { exact: true }).click();
   await expect(foodPane.getByLabel('Group name')).toHaveValue(food);
-  await expect(foodPane.getByLabel('Type')).toHaveValue('expense');
+  await expect(foodPane.getByLabel('Type')).toHaveText('Expense');
 });
 
 test('a Category with Transactions offers merging, not deleting', async ({ page }) => {

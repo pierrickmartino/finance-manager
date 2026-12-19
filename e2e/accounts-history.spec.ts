@@ -2,14 +2,15 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   accountDetail,
   accountListEntry,
+  chooseOption,
   openAccountManage,
-  openAccountSettings,
   openAccountPage,
-  openNewAccountForm,
+  openAccountSettings,
+  openAddAccount,
 } from './support/accounts';
 
 async function createBank(page: Page, name: string): Promise<void> {
-  await page.goto('/banks?bank=new');
+  await page.goto('/banks?add=bank');
   await page.getByLabel('Bank name').fill(name);
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: name })).toBeVisible();
@@ -32,13 +33,13 @@ test('creates, edits and archives an Account, then finds each change in History'
   await createBank(page, bankName);
 
   // Create
-  const form = await openNewAccountForm(page);
-  await form.getByLabel('Bank').selectOption({ label: bankName });
+  const form = await openAddAccount(page);
+  await chooseOption(form.getByLabel('Bank'), bankName);
   await form.getByLabel('Account name').fill(accountName);
-  await form.getByLabel('Kind').selectOption({ label: 'Savings' });
-  await form.getByLabel('Import format').selectOption({ label: 'BCGE CAMT.053' });
+  await chooseOption(form.getByLabel('Kind'), 'Savings');
+  await chooseOption(form.getByLabel('Import format'), 'BCGE CAMT.053');
   await form.getByLabel('Opening balance').fill("1'234.50");
-  await form.getByLabel('Opening date').fill('2021-01-01');
+  await form.getByLabel('Opening date (optional)', { exact: true }).fill('2021-01-01');
   await form.getByRole('button', { name: 'Add Account' }).click();
 
   // The new Account is selected right away
@@ -101,11 +102,11 @@ test('creates, edits and archives an Account, then finds each change in History'
   await historyRows.first().getByRole('link', { name: 'account', exact: true }).click();
   await expect(page).toHaveURL(/entityId=/);
   const filters = page.getByRole('form', { name: 'Filter History' });
-  await filters.getByLabel('Actor').selectOption('rule');
+  await chooseOption(filters.getByLabel('Actor'), 'rule');
   await filters.getByRole('button', { name: 'Filter' }).click();
   await expect(page.getByText('No History entries match.')).toBeVisible();
 
-  await filters.getByLabel('Actor').selectOption('manual');
+  await chooseOption(filters.getByLabel('Actor'), 'manual');
   await filters.getByLabel('From', { exact: true }).fill(zurichDate(1));
   await filters.getByRole('button', { name: 'Filter' }).click();
   await expect(page.getByText('No History entries match.')).toBeVisible();
@@ -115,4 +116,39 @@ test('creates, edits and archives an Account, then finds each change in History'
   await filters.getByRole('button', { name: 'Filter' }).click();
   await expect(historyRows.filter({ hasText: 'archivedAt' })).toHaveCount(1);
   await expect(page).toHaveURL(/actorType=manual/);
+});
+
+test('an unreadable opening date is refused, never saved as no date', async ({ page }) => {
+  const suffix = Date.now();
+  const bankName = `Cler ${suffix}`;
+  await createBank(page, bankName);
+  const form = await openAddAccount(page);
+  await chooseOption(form.getByLabel('Bank'), bankName);
+  await form.getByLabel('Account name').fill(`Typo ${suffix}`);
+  await chooseOption(form.getByLabel('Kind'), 'Savings');
+  await form.getByLabel('Opening balance').fill('0');
+  await form.getByLabel('Opening date (optional)', { exact: true }).fill('31.13.2021');
+  await form.getByRole('button', { name: 'Add Account' }).click();
+
+  // The drawer stays open on the mistake rather than creating an Account with no opening date
+  await expect(form).toBeVisible();
+  await expect(form).toContainText('Opening date must be a date');
+  await expect(accountListEntry(page, `Typo ${suffix}`)).toHaveCount(0);
+});
+
+test('a date picked on the calendar counts as an unsaved change', async ({ page }) => {
+  const form = await openAddAccount(page);
+  await form.getByRole('button', { name: /on a calendar$/ }).click();
+  const calendar = page.getByRole('dialog', { name: /on a calendar$/ });
+  await calendar.locator('[role="gridcell"]:not([data-outside]) button').first().click();
+  await expect(calendar).toBeHidden();
+
+  const asked: string[] = [];
+  page.once('dialog', (dialog) => {
+    asked.push(dialog.message());
+    return dialog.dismiss();
+  });
+  await form.getByRole('button', { name: 'Cancel' }).click();
+  await expect.poll(() => asked).toEqual(['Discard unsaved changes?']);
+  await expect(form).toBeVisible();
 });

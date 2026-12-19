@@ -2,8 +2,7 @@ import type { Formatter } from '@/lib/format';
 import { ConfirmActionButton } from '@/app/imports/confirm-action-button';
 import type { Account } from '@/server/services/accounts';
 import type { SnapshotCheck } from '@/server/services/balance-snapshots';
-import { deleteBalanceSnapshotAction, recordBalanceSnapshotAction } from './actions';
-import { BalanceSnapshotForm } from './balance-snapshot-form';
+import { deleteBalanceSnapshotAction } from './actions';
 import {
   DATA_CELL_CLASS as CELL,
   DATA_HEAD_CLASS as HEAD,
@@ -24,7 +23,10 @@ function checkLabel(check: SnapshotCheck, fmt: Formatter, currency: string): str
   return `Differs by ${fmt.amount(check.differenceMinor ?? 0, { currency })}`;
 }
 
-/** An Account's Balance snapshots (spec 42–44), each checked against the computed balance. */
+/**
+ * An Account's Balance snapshots (spec 42–44), each checked against the computed balance. They
+ * are added from the Account page's Add button, in the Add drawer.
+ */
 export function BalanceSnapshotsSection({ account, snapshots, fmt }: BalanceSnapshotsSectionProps) {
   const { currency } = account;
   return (
@@ -79,10 +81,6 @@ export function BalanceSnapshotsSection({ account, snapshots, fmt }: BalanceSnap
           ))}
         </DataTable>
       )}
-      <BalanceSnapshotForm
-        action={recordBalanceSnapshotAction.bind(null, account.id)}
-        currency={currency}
-      />
     </section>
   );
 }

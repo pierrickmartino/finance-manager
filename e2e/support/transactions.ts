@@ -2,7 +2,7 @@
 import path from 'node:path';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { breakpointPx } from '../../src/lib/breakpoints';
-import { openAccountManage, openNewAccountForm } from './accounts';
+import { chooseOption, openAccountManage, openAddAccount } from './accounts';
 
 const UBS_OCTOBER = path.join(
   import.meta.dirname,
@@ -60,15 +60,15 @@ export async function importUbsAccount(page: Page, label: string): Promise<strin
   const bankName = `${label} bank ${suffix}`;
   const accountName = `${label} account ${suffix}`;
 
-  await page.goto('/banks?bank=new');
+  await page.goto('/banks?add=bank');
   await page.getByLabel('Bank name').fill(bankName);
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();
 
-  const form = await openNewAccountForm(page);
-  await form.getByLabel('Bank').selectOption({ label: bankName });
+  const form = await openAddAccount(page);
+  await chooseOption(form.getByLabel('Bank'), bankName);
   await form.getByLabel('Account name').fill(accountName);
-  await form.getByLabel('Import format').selectOption({ label: 'UBS CSV' });
+  await chooseOption(form.getByLabel('Import format'), 'UBS CSV');
   await form.getByRole('button', { name: 'Add Account' }).click();
   await openAccountManage(page, accountName);
   await page.getByLabel('Bank file (UBS CSV)').setInputFiles(UBS_OCTOBER);
@@ -93,7 +93,7 @@ export async function openMoreFilters(page: Page): Promise<Locator> {
 export async function listAccount(page: Page, accountName: string): Promise<Locator> {
   await page.goto('/transactions');
   const search = await openMoreFilters(page);
-  await search.getByLabel('Account', { exact: true }).selectOption({ label: accountName });
+  await chooseOption(search.getByLabel('Account', { exact: true }), accountName);
   await search.getByRole('button', { name: 'Search' }).click();
   const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');
   await expect(rows).toHaveCount(14);
@@ -125,12 +125,23 @@ export async function listShown(rows: Locator): Promise<void> {
 
 /**
  * Picks a Category in a Classification form: its field opens the searchable picker, where the
- * Category's own button sets it.
+ * Category's own option sets it.
  */
+/** Picks a Category in a Category field (a Split line's, Bulk edit's): it opens the searchable list. */
+export async function pickCategory(field: Locator, categoryName: string): Promise<void> {
+  await field.click();
+  await field
+    .page()
+    .getByRole('dialog', { name: 'Choose a Category' })
+    .getByRole('option', { name: categoryName, exact: true })
+    .click();
+  await expect(field).toHaveText(categoryName);
+}
+
 export async function chooseCategory(form: Locator, categoryName: string): Promise<void> {
   await form.getByLabel(/^Category/).click();
   await form
     .getByRole('dialog', { name: 'Choose a Category' })
-    .getByRole('button', { name: categoryName, exact: true })
+    .getByRole('option', { name: categoryName, exact: true })
     .click();
 }

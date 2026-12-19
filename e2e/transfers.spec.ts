@@ -1,7 +1,13 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { openFullPage, openTransaction } from './support/transactions';
-import { openAccountManage, openNewAccountForm } from './support/accounts';
+import { addManualTransaction } from './support/manual-transactions';
+import { pickCategory, openFullPage, openTransaction } from './support/transactions';
+import {
+  chooseOption,
+  chooseOptionContaining,
+  openAccountManage,
+  openAddAccount,
+} from './support/accounts';
 import { addCategory, addCategoryGroup } from './support/categories';
 
 const FIXTURES = path.join(import.meta.dirname, '../test/fixtures/import');
@@ -10,15 +16,15 @@ const UBS_OCTOBER = path.join(FIXTURES, 'ubs/ubs-chf-2025-10.csv');
 
 /** Creates a Bank and an Account with no IBAN (IBANs are unique across the shared E2E DB). */
 async function createAccount(page: Page, name: string, format: string): Promise<void> {
-  await page.goto('/banks?bank=new');
+  await page.goto('/banks?add=bank');
   await page.getByLabel('Bank name').fill(`${name} bank`);
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: `${name} bank` })).toBeVisible();
 
-  const form = await openNewAccountForm(page);
-  await form.getByLabel('Bank').selectOption({ label: `${name} bank` });
+  const form = await openAddAccount(page);
+  await chooseOption(form.getByLabel('Bank'), `${name} bank`);
   await form.getByLabel('Account name').fill(name);
-  await form.getByLabel('Import format').selectOption({ label: format });
+  await chooseOption(form.getByLabel('Import format'), format);
   await form.getByRole('button', { name: 'Add Account' }).click();
   await openAccountManage(page, name);
   await expect(page.getByRole('heading', { name })).toBeVisible();
@@ -107,26 +113,24 @@ async function manualAccountWith(
   amount: string,
   description: string,
 ): Promise<string> {
-  await page.goto('/banks?bank=new');
+  await page.goto('/banks?add=bank');
   await page.getByLabel('Bank name').fill(`${name} bank`);
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: `${name} bank` })).toBeVisible();
-  const form = await openNewAccountForm(page);
-  await form.getByLabel('Bank').selectOption({ label: `${name} bank` });
+  const form = await openAddAccount(page);
+  await chooseOption(form.getByLabel('Bank'), `${name} bank`);
   await form.getByLabel('Account name').fill(name);
   await form.getByLabel('Opening balance').fill('0');
-  await form.getByLabel('Opening date').fill('2025-01-01');
+  await form.getByLabel('Opening date (optional)', { exact: true }).fill('2025-01-01');
   await form.getByRole('button', { name: 'Add Account' }).click();
   await openAccountManage(page, name);
 
-  const entry = page.getByRole('region', { name: 'Manual transactions' });
-  await entry.getByLabel('Date').fill('2025-10-10');
-  await entry.getByLabel('Amount (CHF)').fill(amount);
-  await entry.getByLabel('Description').fill(description);
-  await entry.getByLabel('Description').press('Enter');
-  await expect(entry.getByRole('table', { name: 'Manual transactions' })).toContainText(
-    description,
-  );
+  await addManualTransaction(page, { date: '2025-10-10', amount, description });
+  await expect(
+    page
+      .getByRole('region', { name: 'Manual transactions' })
+      .getByRole('table', { name: 'Manual transactions' }),
+  ).toContainText(description);
   return new URL(page.url()).pathname.split('/').at(-1)!;
 }
 
@@ -165,10 +169,10 @@ test('links one Split line of a Transaction with a Transaction on another Accoun
   await page.getByText('Split Transaction').click();
   const form = page.getByRole('form', { name: 'Split' });
   await form.getByLabel('Amount of line 1').fill("-1'000");
-  await form.getByLabel('Category of line 1').selectOption({ label: savings });
+  await pickCategory(form.getByLabel('Category of line 1'), savings);
   await form.getByRole('button', { name: 'Add line' }).click();
   await form.getByLabel('Amount of line 2').fill('-500');
-  await form.getByLabel('Category of line 2').selectOption({ label: rent });
+  await pickCategory(form.getByLabel('Category of line 2'), rent);
   await form.getByRole('button', { name: 'Save Split' }).click();
   await expect(page.getByRole('heading', { name: 'Split (2)' })).toBeVisible();
   // Linked by its lines, not as a whole
@@ -180,11 +184,8 @@ test('links one Split line of a Transaction with a Transaction on another Accoun
   const link = page.getByRole('form', { name: 'Link line 1 as Transfer' });
   const otherSide = link.getByLabel('Other side');
   // Nothing is chosen until picked, so linking takes a choice
-  await expect(otherSide).toHaveValue('');
-  await expect(otherSide).toContainText(ubs);
-  await otherSide.selectOption(
-    (await otherSide.locator('option', { hasText: ubs }).getAttribute('value'))!,
-  );
+  await expect(otherSide).toHaveText('Choose the other side…');
+  await chooseOptionContaining(otherSide, ubs);
   await link.getByRole('button', { name: 'Link as Transfer' }).click();
   await expect(lines.nth(0)).toContainText(`Transfer with ${ubs}`);
   await expect(lines.nth(0)).not.toContainText(savings);
@@ -208,7 +209,7 @@ test('links one Split line of a Transaction with a Transaction on another Accoun
   await expect(form.getByLabel('Category of line 1')).toHaveCount(0);
   await expect(form.getByRole('button', { name: 'Remove line 1' })).toHaveCount(0);
   await form.getByLabel('Note of line 1').fill('To savings');
-  await form.getByLabel('Category of line 2').selectOption({ label: savings });
+  await pickCategory(form.getByLabel('Category of line 2'), savings);
   await form.getByRole('button', { name: 'Save Split' }).click();
   await expect(form.getByText('Saved.')).toBeVisible();
   await expect(lines.nth(0)).toContainText(`Transfer with ${ubs}`);
@@ -247,10 +248,10 @@ async function splitInTwo(page: Page, [first, second]: [LineInput, LineInput]): 
   await page.getByText('Split Transaction').click();
   const form = page.getByRole('form', { name: 'Split' });
   await form.getByLabel('Amount of line 1').fill(first.amount);
-  await form.getByLabel('Category of line 1').selectOption({ label: first.category });
+  await pickCategory(form.getByLabel('Category of line 1'), first.category);
   await form.getByRole('button', { name: 'Add line' }).click();
   await form.getByLabel('Amount of line 2').fill(second.amount);
-  await form.getByLabel('Category of line 2').selectOption({ label: second.category });
+  await pickCategory(form.getByLabel('Category of line 2'), second.category);
   await form.getByRole('button', { name: 'Save Split' }).click();
   await expect(page.getByRole('heading', { name: 'Split (2)' })).toBeVisible();
 }
@@ -290,11 +291,10 @@ test('links a Split line with a Split line of a Transaction on another Account',
   const lines = page.getByRole('table', { name: 'Split lines' }).locator('tbody tr');
   await lines.nth(0).locator('summary', { hasText: 'Link as Transfer' }).click();
   const link = page.getByRole('form', { name: 'Link line 1 as Transfer' });
-  const ubsLine = link
-    .getByRole('option')
-    .filter({ hasText: `a Split line of CHF 1'000.00 of ${ubs}` });
-  await expect(ubsLine).toHaveCount(1);
-  await link.getByLabel('Other side').selectOption((await ubsLine.getAttribute('value'))!);
+  await chooseOptionContaining(
+    link.getByLabel('Other side'),
+    `a Split line of CHF 1'000.00 of ${ubs}`,
+  );
   await link.getByRole('button', { name: 'Link as Transfer' }).click();
   await expect(lines.nth(0)).toContainText(`Transfer with a Split line of CHF 1'000.00 of ${ubs}`);
   await expect(lines.nth(1)).toContainText(`${group} › ${rent}`);
@@ -341,18 +341,16 @@ test('unlinks a Split line Transfer: the line and its Transaction are left Uncla
   await page.getByText('Split Transaction').click();
   const form = page.getByRole('form', { name: 'Split' });
   await form.getByLabel('Amount of line 1').fill("-1'000");
-  await form.getByLabel('Category of line 1').selectOption({ label: rent });
+  await pickCategory(form.getByLabel('Category of line 1'), rent);
   await form.getByRole('button', { name: 'Add line' }).click();
   await form.getByLabel('Amount of line 2').fill('-500');
-  await form.getByLabel('Category of line 2').selectOption({ label: rent });
+  await pickCategory(form.getByLabel('Category of line 2'), rent);
   await form.getByRole('button', { name: 'Save Split' }).click();
   const lines = page.getByRole('table', { name: 'Split lines' }).locator('tbody tr');
   await lines.nth(0).locator('summary', { hasText: 'Link as Transfer' }).click();
   const link = page.getByRole('form', { name: 'Link line 1 as Transfer' });
   const otherSide = link.getByLabel('Other side');
-  await otherSide.selectOption(
-    (await otherSide.locator('option', { hasText: ubs }).getAttribute('value'))!,
-  );
+  await chooseOptionContaining(otherSide, ubs);
   await link.getByRole('button', { name: 'Link as Transfer' }).click();
   await expect(lines.nth(0)).toContainText(`Transfer with ${ubs}`);
 

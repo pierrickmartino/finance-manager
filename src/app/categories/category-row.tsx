@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
-import { INPUT_CLASS } from '@/components/named-list';
+import { ChoiceField } from '@/components/choice-field';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import type { Formatter } from '@/lib/format';
 import { transactionCountLabel } from '@/lib/text';
 import {
@@ -181,17 +183,18 @@ function CategoryMenu({ category, groups, categories, isFirst, isLast }: Categor
         isClosingMenuOnSuccess
         successMessage="Category renamed."
       >
-        <input
+        <Input
           name="name"
           aria-label={`Name of ${name}`}
           defaultValue={name}
           required
           maxLength={100}
-          className={`${INPUT_CLASS} min-w-0 flex-1`}
+          autoComplete="off"
+          className="min-w-0 flex-1"
         />
-        <button type="submit" className={GHOST_BUTTON_CLASS}>
+        <Button type="submit" variant="ghost">
           Rename
-        </button>
+        </Button>
       </ActionForm>
       <div className="flex gap-1">
         <ActionForm
@@ -220,25 +223,23 @@ function CategoryMenu({ category, groups, categories, isFirst, isLast }: Categor
           label={`Move ${name}`}
           confirmByValue={{ field: 'groupId', messages: moveConfirmations(category, groups) }}
         >
-          <select
+          <ChoiceField
+            label={`Move ${name} to`}
+            isLabelHidden
             name="groupId"
-            aria-label={`Move ${name} to`}
             required
-            className={`${INPUT_CLASS} min-w-0 flex-1`}
-          >
-            <option value="">Move to group…</option>
-            {sections.map((section) => (
-              <optgroup key={section.type} label={CATEGORY_GROUP_TYPE_LABELS[section.type]}>
-                {section.groups
-                  .filter((group) => group.id !== groupId)
-                  .map((group) => (
-                    <option key={group.id} value={group.id}>
-                      {group.name}
-                    </option>
-                  ))}
-              </optgroup>
-            ))}
-          </select>
+            placeholder="Move to group…"
+            className="min-w-0 flex-1"
+            options={sections.flatMap((section) =>
+              section.groups
+                .filter((group) => group.id !== groupId)
+                .map((group) => ({
+                  value: group.id,
+                  label: group.name,
+                  group: CATEGORY_GROUP_TYPE_LABELS[section.type],
+                })),
+            )}
+          />
           <button type="submit" className={GHOST_BUTTON_CLASS}>
             Move
           </button>
@@ -254,31 +255,25 @@ function CategoryMenu({ category, groups, categories, isFirst, isLast }: Categor
             messages: mergeConfirmations(category, categories),
           }}
         >
-          <select
+          <ChoiceField
+            label={`Merge ${name} into`}
+            isLabelHidden
             name="targetId"
-            aria-label={`Merge ${name} into`}
             required
-            className={`${INPUT_CLASS} min-w-0 flex-1`}
-          >
-            <option value="">Merge into…</option>
-            {sections.flatMap((section) =>
-              section.groups.map((group) => {
-                const targets = group.categories.filter((other) => other.id !== id);
-                return targets.length === 0 ? null : (
-                  <optgroup
-                    key={group.id}
-                    label={`${group.name} · ${CATEGORY_GROUP_TYPE_LABELS[group.type]}`}
-                  >
-                    {targets.map((other) => (
-                      <option key={other.id} value={other.id}>
-                        {other.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                );
-              }),
+            placeholder="Merge into…"
+            className="min-w-0 flex-1"
+            options={sections.flatMap((section) =>
+              section.groups.flatMap((group) =>
+                group.categories
+                  .filter((other) => other.id !== id)
+                  .map((other) => ({
+                    value: other.id,
+                    label: other.name,
+                    group: `${group.name} · ${CATEGORY_GROUP_TYPE_LABELS[group.type]}`,
+                  })),
+              ),
             )}
-          </select>
+          />
           <button type="submit" className={GHOST_BUTTON_CLASS}>
             Merge
           </button>

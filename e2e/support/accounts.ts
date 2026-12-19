@@ -1,10 +1,36 @@
 /** Helpers for the Accounts page, a master / detail: the Account list and the detail pane. */
 import { expect, type Locator, type Page } from '@playwright/test';
 
-/** Opens /accounts with the New Account form in the detail pane, and returns the form's region. */
-export async function openNewAccountForm(page: Page): Promise<Locator> {
-  await page.goto('/accounts?account=new');
-  return page.getByRole('region', { name: 'New Account' });
+/** The Accounts page's Add button. */
+export function addAccountButton(page: Page): Locator {
+  return page.getByRole('link', { name: 'Add Account' });
+}
+
+/** The Add drawer creating an Account. */
+export function addAccountDrawer(page: Page): Locator {
+  return page.getByRole('dialog', { name: 'Add Account' });
+}
+
+/** Opens /accounts with the Add drawer creating an Account, and returns the drawer. */
+export async function openAddAccount(page: Page): Promise<Locator> {
+  await page.goto('/accounts?add=account');
+  const drawer = addAccountDrawer(page);
+  await expect(drawer).toBeVisible();
+  return drawer;
+}
+
+/** Picks an option of a choice field (a shadcn Select): opens it, then clicks the option. */
+export async function chooseOption(field: Locator, option: string): Promise<void> {
+  await field.click();
+  await field.page().getByRole('option', { name: option, exact: true }).click();
+  await expect(field).toHaveText(option);
+}
+
+/** Picks the one option of a choice field that contains `text` (a long description). */
+export async function chooseOptionContaining(field: Locator, text: string): Promise<void> {
+  await field.click();
+  await field.page().getByRole('option').filter({ hasText: text }).click();
+  await expect(field).toContainText(text);
 }
 
 /** The Account's entry in the list on /accounts (its name, then its balance). */

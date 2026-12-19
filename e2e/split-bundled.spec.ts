@@ -1,9 +1,9 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { openAccountManage, openNewAccountForm } from './support/accounts';
+import { chooseOption, openAccountManage, openAddAccount } from './support/accounts';
 import { addCategory, addCategoryGroup } from './support/categories';
 import { addPayee } from './support/payees';
-import { openMoreFilters, openTransaction } from './support/transactions';
+import { pickCategory, openMoreFilters, openTransaction } from './support/transactions';
 
 const BCGE_OCTOBER = path.join(
   import.meta.dirname,
@@ -39,14 +39,14 @@ test('splits a bundled CAMT entry from its pre-filled bundled payments', async (
   await addCategoryGroup(page, groupName, 'Expense');
   for (const category of categories) await addCategory(page, groupName, category);
 
-  await page.goto('/banks?bank=new');
+  await page.goto('/banks?add=bank');
   await page.getByLabel('Bank name').fill(bankName);
   await page.getByRole('button', { name: 'Add Bank' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();
-  const accountForm = await openNewAccountForm(page);
-  await accountForm.getByLabel('Bank').selectOption({ label: bankName });
+  const accountForm = await openAddAccount(page);
+  await chooseOption(accountForm.getByLabel('Bank'), bankName);
   await accountForm.getByLabel('Account name').fill(accountName);
-  await accountForm.getByLabel('Import format').selectOption({ label: 'BCGE CAMT.053' });
+  await chooseOption(accountForm.getByLabel('Import format'), 'BCGE CAMT.053');
   await accountForm.getByRole('button', { name: 'Add Account' }).click();
   await openAccountManage(page, accountName);
   await page.getByLabel('Bank file (BCGE CAMT.053)').setInputFiles(BCGE_OCTOBER);
@@ -58,7 +58,7 @@ test('splits a bundled CAMT entry from its pre-filled bundled payments', async (
   const findBundled = async () => {
     await page.goto('/transactions');
     const search = await openMoreFilters(page);
-    await search.getByLabel('Account', { exact: true }).selectOption({ label: accountName });
+    await chooseOption(search.getByLabel('Account', { exact: true }), accountName);
     await search.getByLabel('Search').fill('Ordre groupé');
     await search.getByRole('button', { name: 'Search' }).click();
     const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');
@@ -83,15 +83,15 @@ test('splits a bundled CAMT entry from its pre-filled bundled payments', async (
     await expect(form.getByLabel(`Note of line ${number}`)).toHaveValue(note);
     // The suggested Payee, or blank to take the Transaction's
     const payeePicker = form.getByLabel(`Payee of line ${number}`);
-    if (payee === null) await expect(payeePicker).toHaveValue('');
-    else
-      await expect(payeePicker.locator('option:checked')).toHaveText(new RegExp(`^${payee}$`, 'i'));
+    await expect(payeePicker).toHaveText(
+      payee === null ? 'No Payee' : new RegExp(`^${payee}$`, 'i'),
+    );
   }
   await expect(form.getByTestId('split-remaining')).toHaveText('CHF 0.00');
 
   // The user only picks Categories and saves
   for (const [index, category] of categories.entries()) {
-    await form.getByLabel(`Category of line ${index + 1}`).selectOption({ label: category });
+    await pickCategory(form.getByLabel(`Category of line ${index + 1}`), category);
   }
   await form.getByRole('button', { name: 'Save Split' }).click();
   await expect(page.getByRole('heading', { name: 'Split (3)' })).toBeVisible();

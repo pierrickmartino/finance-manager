@@ -97,3 +97,9 @@ export function timeLeftLabel(
   const parts = [years > 0 && plural(years, 'year'), months > 0 && plural(months, 'month')];
   return parts.filter(Boolean).join(' ');
 }
+
+/** What the page says once a Tranche is added: named after its loan Account, when known. */
+export function trancheAddedMessage(accountName: string | undefined): string {
+  const name = accountName?.trim();
+  return name ? `Tranche ${name} added.` : 'Tranche added.';
+}

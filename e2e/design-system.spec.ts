@@ -21,6 +21,8 @@ import {
   filledRegions,
   isPageGlowDrawn,
 } from './support/surfaces';
+import { colourReader } from './support/colour-reader';
+import { openMoreFilters } from './support/transactions';
 import { withServices } from './support/services';
 
 /*
@@ -142,6 +144,15 @@ function unframedSections(page: Page): Locator[] {
   ];
 }
 
+/** Opens the Banks page's Add drawer (ADR-0046) and waits for it to rise. */
+async function openAddBankDrawer(page: Page): Promise<Locator> {
+  await page.goto('/banks');
+  await page.getByRole('link', { name: 'Add Bank' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Add Bank' });
+  await expect(drawer).toBeVisible();
+  return drawer;
+}
+
 /**
  * One page the design system is checked on. Containers (cards, tiles) are opaque in a hairline
  * rule, flat and without glow; floating layers let the blurred page through; inputs and table
@@ -167,6 +178,8 @@ interface DesignPage {
   solid?: (page: Page) => Locator[];
   /** Text measured on a gradient's fill (the Net worth tile's), so it is known to be checked. */
   textOverGradient?: string;
+  /** How many texts must be measured at least, for a view with few words (default 10). */
+  minTextsMeasured?: number;
 }
 
 const PAGES: DesignPage[] = [
@@ -192,6 +205,14 @@ const PAGES: DesignPage[] = [
       page.getByRole('table', { name: 'Transactions' }).locator('tbody tr').first(),
       page.getByRole('textbox', { name: 'Search' }),
     ],
+  },
+  {
+    name: 'the Add drawer on the Banks page',
+    open: openAddBankDrawer,
+    floating: (page) => [page.getByRole('dialog', { name: 'Add Bank' })],
+    solid: (page) => [page.getByRole('textbox', { name: 'Bank name' })],
+    // Only the drawer is read while it is open (the page behind is hidden from assistive tech).
+    minTextsMeasured: 5,
   },
   {
     name: 'Settings',
@@ -238,6 +259,7 @@ for (const {
   floating,
   solid,
   textOverGradient,
+  minTextsMeasured = MIN_TEXTS_MEASURED,
 } of PAGES) {
   test(`${name} stays dark with a light system theme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' });
@@ -255,7 +277,7 @@ for (const {
 
     const { failures, measured, overImage } = await textContrastFailures(page);
 
-    expect(measured).toBeGreaterThan(MIN_TEXTS_MEASURED);
+    expect(measured).toBeGreaterThan(minTextsMeasured);
     expect(failures).toEqual([]);
     if (textOverGradient) expect(overImage.join('\n')).toContain(textOverGradient);
   });
@@ -325,7 +347,7 @@ for (const {
 
     const { failures, measured, overImage } = await textContrastFailures(page);
 
-    expect(measured).toBeGreaterThan(MIN_TEXTS_MEASURED);
+    expect(measured).toBeGreaterThan(minTextsMeasured);
     expect(failures).toEqual([]);
     if (textOverGradient) expect(overImage.join('\n')).toContain(textOverGradient);
   });
@@ -444,4 +466,221 @@ test('without backdrop-filter support, the Bulk edit dock is opaque', async ({ p
 
   expect((await fillOf(dock.getByRole('button', { name: 'Clear selection' }))).alpha).toBe(1);
   expect(await blurringCount(page)).toBe(0);
+});
+
+/** The Add drawer's backdrop, which dims the page behind it. */
+function addDrawerBackdrop(page: Page): Locator {
+  return page.locator('[data-slot="drawer-overlay"]');
+}
+
+/** The colour tokens a control or a surface may take (`globals.css`), by name. */
+const UI_TOKENS = [
+  'paper',
+  'surface',
+  'sunken',
+  'rule',
+  'rule-strong',
+  'faint',
+  'muted',
+  'ink-soft',
+  'ink',
+  'ink-hover',
+  'accent',
+  'accent-ink',
+  'accent-tint',
+  'negative',
+];
+
+/**
+ * The colours (text, fill, edge) drawn in `root`, and in the element `alsoSelector` finds, that
+ * are not a token's (`UI_TOKENS`) at some opacity: a shadcn default would show here.
+ */
+async function coloursOffToken(
+  page: Page,
+  root: Locator,
+  alsoSelector?: string,
+): Promise<{ used: number; offToken: { what: string; colour: string }[] }> {
+  // A colour's red, green and blue; a token mixed toward transparent rounds them by a step or two.
+  const rgb = (rgba: string) =>
+    rgba
+      .match(/\d+(\.\d+)?/g)!
+      .slice(0, 3)
+      .map(Number);
+  const tokens = await Promise.all(
+    UI_TOKENS.map(async (name) => rgb(await tokenColour(page, name))),
+  );
+  const isToken = (colour: string) =>
+    tokens.some((token) => rgb(colour).every((channel, i) => Math.abs(channel - token[i]!) <= 2));
+  const reader = await colourReader(page);
+  const used = await root.evaluate(
+    (root, { reader, alsoSelector }) => {
+      const colours: { what: string; colour: string }[] = [];
+      const also = alsoSelector ? [document.querySelector(alsoSelector)!] : [];
+      for (const element of [...also, root, ...root.querySelectorAll('*')]) {
+        const style = getComputedStyle(element);
+        const what = `${element.tagName.toLowerCase()}.${element.getAttribute('class') ?? ''}`;
+        for (const property of ['color', 'backgroundColor', 'borderTopColor'] as const) {
+          const value = style[property];
+          if (property === 'borderTopColor' && style.borderTopWidth === '0px') continue;
+          if (reader.alpha(value) === 0) continue;
+          colours.push({ what: `${what} ${property}`, colour: reader.rgba(value) });
+        }
+      }
+      return colours;
+    },
+    { reader, alsoSelector },
+  );
+  return { used: used.length, offToken: used.filter(({ colour }) => !isToken(colour)) };
+}
+
+test('the Add drawer is a floating layer over the dimmed page, drawn in the tokens only', async ({
+  page,
+}) => {
+  const drawer = await openAddBankDrawer(page);
+  await settle(page);
+
+  const panel = await fillOf(drawer, { isOwn: true });
+  expect(panel.alpha, 'the sheet is see-through').toBeLessThan(1);
+  expect(panel.alpha, 'the sheet still has a fill').toBeGreaterThan(MIN_FLOATING_ALPHA);
+  expect(panel.isBlurred, 'the sheet blurs the page').toBe(true);
+  expect(panel.hasShadow, 'the sheet floats').toBe(true);
+  const backdrop = await fillOf(addDrawerBackdrop(page), { isOwn: true });
+  expect(backdrop.alpha, 'the backdrop dims the page').toBeLessThan(1);
+  expect(backdrop.alpha).toBeGreaterThan(0);
+  expect(backdrop.isBlurred, 'the backdrop does not blur').toBe(false);
+
+  // Every colour in the drawer and its backdrop is a token's, at some opacity: no shadcn default.
+  const { used, offToken } = await coloursOffToken(page, drawer, '[data-slot="drawer-overlay"]');
+  expect(used).toBeGreaterThan(10);
+  expect(offToken).toEqual([]);
+});
+
+test('the Category field and its list are drawn in the tokens only', async ({ page }) => {
+  const accountId = await seedTransactions();
+  await page.goto(`/transactions?accountId=${accountId}`);
+  const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');
+  await expect(rows).toHaveCount(2);
+  await rows.first().getByRole('link').first().click();
+  const form = page.locator('dialog[open]').getByRole('form', { name: 'Classification' });
+  const field = form.getByLabel(/^Category/);
+  await field.click();
+  const picker = form.getByRole('dialog', { name: 'Choose a Category' });
+  await expect(picker.getByRole('option').first()).toBeVisible();
+  // A highlighted option, so its fill is checked too.
+  await page.keyboard.press('ArrowDown');
+  await settle(page);
+
+  const panel = await fillOf(picker, { isOwn: true });
+  expect(panel.alpha, 'the list floats over the drawer').toBeGreaterThan(MIN_FLOATING_ALPHA);
+  expect(panel.hasShadow, 'the list floats').toBe(true);
+  for (const target of [field, picker]) {
+    const { used, offToken } = await coloursOffToken(page, target);
+    expect(used).toBeGreaterThan(1);
+    expect(offToken).toEqual([]);
+  }
+});
+
+test('a choice field, the filters and the Classification are drawn in the tokens only', async ({
+  page,
+}) => {
+  const accountId = await seedTransactions();
+  await page.goto(`/transactions?accountId=${accountId}`);
+  const search = await openMoreFilters(page);
+  await search.getByLabel('Account', { exact: true }).click();
+  const list = page.getByRole('listbox');
+  await expect(list.getByRole('option').first()).toBeVisible();
+  // A highlighted option, so its fill is checked too.
+  await page.keyboard.press('ArrowDown');
+  await settle(page);
+  const panel = await fillOf(list, { isOwn: true });
+  expect(panel.hasShadow, 'the list floats').toBe(true);
+  // While the list is open the rest of the page is hidden from assistive technology: check it,
+  // then the filters once it closes.
+  for (const target of [list, search]) {
+    const { used, offToken } = await coloursOffToken(page, target);
+    expect(used).toBeGreaterThan(1);
+    expect(offToken).toEqual([]);
+    if (target === list) await page.keyboard.press('Escape');
+  }
+
+  await page.goto(`/transactions?accountId=${accountId}`);
+  const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');
+  await rows.first().getByRole('link').first().click();
+  const form = page.locator('dialog[open]').getByRole('form', { name: 'Classification' });
+  await expect(form.getByLabel('Notes')).toBeVisible();
+  await settle(page);
+  const { used, offToken } = await coloursOffToken(page, form);
+  expect(used).toBeGreaterThan(5);
+  expect(offToken).toEqual([]);
+});
+
+test('the Add drawer rises with the navigation motion, and under reduced motion is simply there', async ({
+  page,
+}) => {
+  await page.goto('/banks');
+  await page.getByRole('link', { name: 'Add Bank' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Add Bank' });
+  const durations = await drawer.evaluate((element) =>
+    element.getAnimations().map((animation) => animation.effect?.getComputedTiming().duration),
+  );
+  // The token as the page computes it, in milliseconds (the browser may write it in seconds).
+  const navigation = await page.evaluate(() => {
+    const value = getComputedStyle(document.documentElement)
+      .getPropertyValue('--motion-duration-nav')
+      .trim();
+    return value.endsWith('ms') ? parseFloat(value) : parseFloat(value) * 1000;
+  });
+  expect(durations, 'it slides up as a navigation moves').toEqual([navigation]);
+  await drawer.getByRole('button', { name: 'Cancel' }).click();
+  await expect(drawer).toBeHidden();
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.getByRole('link', { name: 'Add Bank' }).click();
+  await expect(drawer).toBeVisible();
+  expect(await page.evaluate(() => document.getAnimations().length), 'nothing moves').toBe(0);
+  const box = (await drawer.boundingBox())!;
+  expect(Math.round(box.y + box.height), 'already in place').toBe(page.viewportSize()!.height);
+});
+
+test('the focus outline passes AA in the Add drawer', async ({ page }) => {
+  const drawer = await openAddBankDrawer(page);
+  await settle(page);
+  const target = drawer.getByRole('button', { name: 'Cancel' });
+  await keyboardFocus(page, target);
+
+  const { isFocusVisible, failure } = await focusOutline(target);
+  expect(isFocusVisible).toBe(true);
+  expect(failure).toBeNull();
+});
+
+/** Opens the Transactions filters' From date on its Calendar, on a known month. */
+async function openFromCalendar(page: Page): Promise<Locator> {
+  await page.goto('/transactions');
+  const search = await openMoreFilters(page);
+  await search.getByLabel('From', { exact: true }).fill('15.10.2025');
+  await search.getByRole('button', { name: 'From on a calendar' }).click();
+  const calendar = page.getByRole('dialog', { name: 'From on a calendar' });
+  await expect(calendar).toBeVisible();
+  return calendar;
+}
+
+test("the date field's Calendar is a floating layer drawn in the tokens only", async ({ page }) => {
+  const calendar = await openFromCalendar(page);
+  await settle(page);
+  // Hovered, a day shows its hover fill too
+  await calendar.getByRole('button', { name: /October 20th, 2025/ }).hover();
+
+  const panel = await fillOf(calendar, { isOwn: true });
+  expect(panel.alpha, 'the panel still has a fill').toBeGreaterThan(MIN_FLOATING_ALPHA);
+  expect(panel.isBlurred, 'the panel blurs the page').toBe(true);
+  expect(panel.hasShadow, 'the panel floats').toBe(true);
+
+  // The chosen day, the hovered one, the outside days, the weekdays, the month steps: tokens only
+  const { used, offToken } = await coloursOffToken(page, calendar);
+  expect(used).toBeGreaterThan(30);
+  expect(offToken).toEqual([]);
+
+  const { failures, measured } = await textContrastFailures(page);
+  expect(measured).toBeGreaterThan(MIN_TEXTS_MEASURED);
+  expect(failures).toEqual([]);
 });

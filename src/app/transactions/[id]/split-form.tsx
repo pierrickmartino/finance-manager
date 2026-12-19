@@ -1,10 +1,13 @@
 'use client';
 
-import { startTransition, useActionState, useRef, useState, type ReactNode } from 'react';
+import { startTransition, useActionState, useId, useRef, useState, type ReactNode } from 'react';
 import { FieldError, SubmitButton } from '@/components/form';
 import { useUnsavedDraft } from '@/components/unsaved-changes';
 import { useFormatter } from '@/components/formatter-provider';
-import { BUTTON_CLASS } from '@/components/named-list';
+import { CategoryField } from '@/components/category-field';
+import { ChoiceField } from '@/components/choice-field';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { MAX_NOTES_LENGTH } from '@/lib/classification';
 import type { ActionResult } from '@/server/actions';
 import type { CategoryGroup } from '@/server/services/categories';
@@ -15,8 +18,7 @@ import { editableAmount, splitAllocation, type SplitLineDraft } from './split-li
 import { TrancheSelect } from './tranche-field';
 import { trancheField, type TrancheField } from './tranche-naming';
 
-const INPUT =
-  'w-full min-w-0 rounded-md border border-rule-strong bg-surface px-2.5 py-1.5 text-sm';
+const INPUT = 'w-full min-w-0';
 
 /**
  * One row per line from `md` up, like a spreadsheet: marker, Category, Payee, Tags, Note,
@@ -172,14 +174,14 @@ export function SplitForm({
         </ol>
       </div>
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <button
+        <Button
           type="button"
-          className={BUTTON_CLASS}
+          variant="secondary"
           // A new line takes what is left, so two lines balance at once.
           onClick={() => add({ ...EMPTY_LINE, amount: remaining ? asEditable(remaining) : '' })}
         >
           Add line
-        </button>
+        </Button>
         <span className="ml-auto" />
         {state?.ok && <span className="text-muted">Saved.</span>}
         <SubmitButton isPending={isPending}>Save Split</SubmitButton>
@@ -268,7 +270,7 @@ function SplitLineFields({
       )}
       <label className="flex flex-col gap-1">
         <span className={FIELD_NAME}>Tags</span>
-        <input
+        <Input
           aria-label={`Tags of line ${number}`}
           value={line.tags}
           onChange={(event) => onChange({ tags: event.target.value })}
@@ -279,7 +281,7 @@ function SplitLineFields({
       </label>
       <label className="flex flex-col gap-1">
         <span className={FIELD_NAME}>Note</span>
-        <input
+        <Input
           aria-label={`Note of line ${number}`}
           value={line.note}
           onChange={(event) => onChange({ note: event.target.value })}
@@ -290,7 +292,7 @@ function SplitLineFields({
       </label>
       <label className="col-span-2 flex flex-col gap-1 md:col-span-1">
         <span className={FIELD_NAME}>Amount</span>
-        <input
+        <Input
           aria-label={`Amount of line ${number}`}
           value={line.amount}
           onChange={(event) => onChange({ amount: event.target.value })}
@@ -366,15 +368,18 @@ function TrancheNaming({
 }: Pick<CategoryPickerProps, 'line' | 'number' | 'onChange'> & { field: TrancheField | null }) {
   if (!field) return null;
   return (
-    <label className="flex flex-col gap-1">
-      <span className="text-xs text-muted">{field.label}</span>
+    <div className="flex flex-col gap-1">
+      <span aria-hidden="true" className="text-xs text-muted">
+        {field.label}
+      </span>
       <TrancheSelect
-        aria-label={`Tranche of line ${number}`}
+        label={`Tranche of line ${number}`}
+        isLabelHidden
         tranches={field.tranches}
         value={line.trancheId ?? ''}
         onChange={(trancheId) => onChange({ trancheId })}
       />
-    </label>
+    </div>
   );
 }
 
@@ -386,34 +391,29 @@ function CategorySelect({
   tranches,
   onChange,
 }: CategoryPickerProps) {
+  const id = useId();
   const keepsTranche = (categoryId: string) =>
     trancheField(groups, categoryId, accountId, tranches)?.tranches.some(
       (tranche) => tranche.id === line.trancheId,
     ) ?? false;
   return (
-    <label className="flex flex-col gap-1">
-      <span className={FIELD_NAME}>Category</span>
-      <select
-        aria-label={`Category of line ${number}`}
-        value={line.categoryId}
-        onChange={(event) => {
-          const categoryId = event.target.value;
-          onChange(keepsTranche(categoryId) ? { categoryId } : { categoryId, trancheId: '' });
-        }}
-        className={`${INPUT} ${line.categoryId === '' ? 'text-muted' : ''}`}
-      >
-        <option value="">Choose a Category</option>
-        {groups.map((group) => (
-          <optgroup key={group.id} label={group.name}>
-            {group.categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
-    </label>
+    <div className="flex flex-col gap-1">
+      <span aria-hidden="true" className={FIELD_NAME}>
+        Category
+      </span>
+      <CategoryField
+        id={id}
+        ariaLabel={`Category of line ${number}`}
+        groups={groups}
+        defaultValue={line.categoryId}
+        disabledLabel={null}
+        emptyLabel="Choose a Category"
+        canClear={false}
+        onPick={(categoryId) =>
+          onChange(keepsTranche(categoryId) ? { categoryId } : { categoryId, trancheId: '' })
+        }
+      />
+    </div>
   );
 }
 
@@ -429,21 +429,20 @@ type PayeePickerProps = Pick<
 function PayeePicker({ line, number, payees, transactionPayee, onChange }: PayeePickerProps) {
   const payeeId = line.payeeId ?? '';
   return (
-    <label className="flex flex-col gap-1">
-      <span className={FIELD_NAME}>Payee</span>
-      <select
-        aria-label={`Payee of line ${number}`}
+    <div className="flex flex-col gap-1">
+      <span aria-hidden="true" className={FIELD_NAME}>
+        Payee
+      </span>
+      <ChoiceField
+        label={`Payee of line ${number}`}
+        isLabelHidden
         value={payeeId}
-        onChange={(event) => onChange({ payeeId: event.target.value })}
-        className={`${INPUT} ${payeeId === '' ? 'text-muted' : ''}`}
-      >
-        <option value="">{transactionPayee ?? 'No Payee'}</option>
-        {payees.map((payee) => (
-          <option key={payee.id} value={payee.id}>
-            {payee.name}
-          </option>
-        ))}
-      </select>
-    </label>
+        onValueChange={(chosen) => onChange({ payeeId: chosen })}
+        options={[
+          { value: '', label: transactionPayee ?? 'No Payee' },
+          ...payees.map((payee) => ({ value: payee.id, label: payee.name })),
+        ]}
+      />
+    </div>
   );
 }

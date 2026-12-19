@@ -1,7 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { INPUT_CLASS } from '@/components/form';
+import { AddButton } from '@/components/add-button';
+import { AddDrawer } from '@/components/add-drawer';
+import { DateField } from '@/components/date-field';
+import { Button } from '@/components/ui/button';
+import { TitleRow } from '@/components/title-row';
 import {
   BADGE_CLASS,
   CARD_CLASS,
@@ -9,7 +13,6 @@ import {
   HEADLINE_AMOUNT_CLASS,
   LINK_BUTTON_CLASS,
   PAGE_TITLE_CLASS,
-  SECONDARY_BUTTON_CLASS,
   SECTION_TITLE_CLASS,
   SMALL_BUTTON_CLASS,
 } from '@/components/surface';
@@ -54,7 +57,8 @@ async function loadRealEstate(id: string, date: string): Promise<RealEstateSumma
 /**
  * A Real Estate page (ADR-0045): its value, Equity and Loan-to-value on the page's date (`?date=`,
  * today when absent), the Mortgages secured on it with their Outstanding balances, then its
- * Valuations, newest first, each with its change since the one before, to add, edit and delete.
+ * Valuations, newest first, each with its change since the one before, to edit and delete. A
+ * Valuation is added from the Add button, in the Add drawer (`?add=valuation`, ADR-0046).
  */
 export default async function RealEstatePage({ params, searchParams }: RealEstatePageProps) {
   const { id } = await params;
@@ -64,13 +68,16 @@ export default async function RealEstatePage({ params, searchParams }: RealEstat
 
   return (
     <section className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
-        <div className="flex flex-col gap-1">
-          <Link href={REAL_ESTATE_SECTION_HREF} className="text-sm text-muted hover:underline">
-            ← Mortgages
-          </Link>
+      <header className="flex flex-col gap-1">
+        <Link
+          href={REAL_ESTATE_SECTION_HREF}
+          className="self-start text-sm text-muted hover:underline"
+        >
+          ← Mortgages
+        </Link>
+        <TitleRow aside={<AddButton choices={[{ kind: 'valuation', item: 'Valuation' }]} />}>
           <h1 className={PAGE_TITLE_CLASS}>{summary.name}</h1>
-        </div>
+        </TitleRow>
         <DateControl id={summary.id} date={date} today={today} />
       </header>
       <div className="flex flex-wrap gap-x-10 gap-y-4">
@@ -86,14 +93,20 @@ export default async function RealEstatePage({ params, searchParams }: RealEstat
         <RenameRealEstateForm realEstate={summary} />
         <DeleteRealEstateButton realEstate={summary} />
       </section>
+      <AddDrawer
+        kind="valuation"
+        title="Add Valuation"
+        description={`What ${summary.name} is worth on a date, in ${BASE_CURRENCY}.`}
+      >
+        <RecordValuationForm realEstate={{ id: summary.id, name: summary.name }} />
+      </AddDrawer>
     </section>
   );
 }
 
-// The shared input and secondary button, which share a height; on a touch screen they grow to
-// 44px tall (ADR-0034).
-const CONTROL = `${INPUT_CLASS} pointer-coarse:min-h-11`;
-const SHOW_BUTTON = `${SECONDARY_BUTTON_CLASS} pointer-coarse:min-h-11`;
+// The date field and its button share a height; on a touch screen they grow to 44px tall
+// (ADR-0034).
+const TOUCH_HEIGHT = 'pointer-coarse:min-h-11';
 
 interface DateControlProps {
   id: string;
@@ -110,13 +123,20 @@ function DateControl({ id, date, today }: DateControlProps) {
       aria-label="Value date"
       className="flex flex-wrap items-center gap-2 text-sm"
     >
-      <label className="flex items-center gap-2">
-        <span className="text-muted">Value on</span>
-        <input type="date" name="date" required defaultValue={date} className={CONTROL} />
+      <label htmlFor="value-date" className="text-muted">
+        Value on
       </label>
-      <button type="submit" className={SHOW_BUTTON}>
+      <DateField
+        id="value-date"
+        label="Value on"
+        name="date"
+        value={date}
+        required
+        className={TOUCH_HEIGHT}
+      />
+      <Button type="submit" variant="secondary" className={TOUCH_HEIGHT}>
         Show value
-      </button>
+      </Button>
       {date !== today && (
         <Link
           href={realEstateHref(id, today, today)}
@@ -140,7 +160,7 @@ function Value({ summary, today, fmt }: ValueProps) {
   const label = summary.date === today ? 'Value today' : `Value on ${fmt.date(summary.date)}`;
   const note =
     summary.valuations.length === 0
-      ? 'No Valuation yet. Add one below.'
+      ? 'No Valuation yet.'
       : summary.valuations.at(-1)!.date > summary.date
         ? 'Before its first Valuation.'
         : null;
@@ -161,7 +181,7 @@ interface ValuationsSectionProps {
   fmt: Formatter;
 }
 
-/** The Valuations, newest first, each to edit or delete, and a form to add one. */
+/** The Valuations, newest first, each to edit or delete; one is added from the Add button. */
 function ValuationsSection({ summary, fmt }: ValuationsSectionProps) {
   return (
     <section aria-labelledby="valuations" className="flex flex-col gap-3">
@@ -189,7 +209,6 @@ function ValuationsSection({ summary, fmt }: ValuationsSectionProps) {
           </table>
         </div>
       )}
-      <RecordValuationForm realEstateId={summary.id} />
     </section>
   );
 }

@@ -12,7 +12,11 @@ import {
 import { CategoryField } from '@/components/category-field';
 import { FieldError, SubmitButton } from '@/components/form';
 import { useModKeyLabel } from '@/components/mod-key';
-import { KEY_HINT_CLASS, SECONDARY_BUTTON_CLASS, SMALL_BUTTON_CLASS } from '@/components/surface';
+import { KEY_HINT_CLASS } from '@/components/surface';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { useGuardedPush, useUnsavedDraft } from '@/components/unsaved-changes';
 import { isApplyAndNextKey } from '@/lib/list-step-keys';
 import type { OfferedSuggestion } from './suggestion';
@@ -23,8 +27,6 @@ import type { TrancheChoice } from '@/server/services/mortgages';
 import type { Classification } from '@/server/services/transactions';
 import { TrancheSelect } from './tranche-field';
 import { trancheField } from './tranche-naming';
-
-const INPUT = 'rounded-md border border-rule-strong bg-surface px-3 py-1.5 text-sm';
 
 interface ClassificationFormProps {
   classification: Classification;
@@ -118,7 +120,9 @@ export function ClassificationForm({
   const splitCount = classification.splitLines.length;
   const formRef = useRef<HTMLFormElement>(null);
   const categoryId = useId();
-  const trancheFieldId = useId();
+  const payeeId = useId();
+  const tagsId = useId();
+  const notesId = useId();
   const payeeField = useRef<HTMLInputElement>(null);
   // The Category field starts from this; using a suggestion sets it and mounts the field anew.
   const [category, setCategory] = useState({ value: saved.categoryId, version: 0 });
@@ -172,25 +176,25 @@ export function ClassificationForm({
       {suggestion && !isSuggestionUsed && (
         <SuggestionLine offer={suggestion} onUse={() => applySuggestion(suggestion)} />
       )}
-      <label className="flex flex-col gap-1 text-sm font-medium">
-        <span>Payee {isLocked('payee')}</span>
-        <input
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={payeeId}>Payee {isLocked('payee')}</Label>
+        <Input
           ref={payeeField}
+          id={payeeId}
           name="payee"
           list="payee-names"
           defaultValue={saved.payee}
           maxLength={100}
           autoComplete="off"
-          className={INPUT}
         />
         <datalist id="payee-names">
           {payeeNames.map((name) => (
             <option key={name} value={name} />
           ))}
         </datalist>
-      </label>
-      <div className="flex flex-col gap-1 text-sm font-medium">
-        <label htmlFor={categoryId}>Category {isLocked('category')}</label>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={categoryId}>Category {isLocked('category')}</Label>
         <CategoryField
           // The dock's searchable picker, so setting a Category is one control everywhere.
           key={category.version}
@@ -206,60 +210,60 @@ export function ClassificationForm({
           }}
         />
         {splitCount > 0 && (
-          <span className="text-xs font-normal text-muted">
+          <span className="text-xs text-muted">
             Edit or remove the Split above to change the Categories.
           </span>
         )}
       </div>
       {splitCount === 0 && namingField && (
         // Mortgage interest names the Tranche it pays interest for; a repayment, the one it repays.
-        <div className="flex flex-col gap-1 text-sm font-medium">
-          <label htmlFor={trancheFieldId}>{namingField.label}</label>
-          <TrancheSelect
-            id={trancheFieldId}
-            name="trancheId"
-            tranches={namingField.tranches}
-            defaultValue={saved.trancheId}
-          />
-        </div>
+        <TrancheSelect
+          label={namingField.label}
+          name="trancheId"
+          tranches={namingField.tranches}
+          defaultValue={saved.trancheId}
+        />
       )}
-      <label className="flex flex-col gap-1 text-sm font-medium">
-        <span>Tags {isLocked('tags')}</span>
-        <input
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={tagsId}>Tags {isLocked('tags')}</Label>
+        <Input
+          id={tagsId}
           name="tags"
           defaultValue={saved.tags}
           placeholder={tagNames.slice(0, 3).join(', ') || 'Vacation 2024, Family'}
           autoComplete="off"
-          className={INPUT}
+          aria-describedby={`${tagsId}-hint`}
         />
-        <span className="text-xs font-normal text-muted">Separate Tags with commas.</span>
-      </label>
-      <label className="flex flex-col gap-1 text-sm font-medium">
-        <span>Notes {isLocked('notes')}</span>
-        <textarea
+        <span id={`${tagsId}-hint`} className="text-xs text-muted">
+          Separate Tags with commas.
+        </span>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={notesId}>Notes {isLocked('notes')}</Label>
+        <Textarea
+          id={notesId}
           name="notes"
           rows={3}
           maxLength={MAX_NOTES_LENGTH}
           defaultValue={saved.notes}
-          className={INPUT}
         />
-      </label>
+      </div>
       <div className="flex flex-wrap items-center gap-3">
         <SubmitButton isPending={isPending}>Save classification</SubmitButton>
         {nextHref && (
           // Classifying a list one by one: save, then straight on to the next Transaction.
-          <button
+          <Button
             ref={saveAndNext}
             type="submit"
+            variant="secondary"
             disabled={isPending}
             aria-keyshortcuts="Meta+Enter Control+Enter"
-            className={`${SECONDARY_BUTTON_CLASS} inline-flex items-center gap-1.5`}
           >
             Save and next
             <kbd aria-hidden="true" className={`${KEY_HINT_CLASS} pointer-coarse:hidden`}>
               {mod} ↵
             </kbd>
-          </button>
+          </Button>
         )}
         {state?.ok && <span className="text-sm text-muted">Saved.</span>}
       </div>
@@ -287,14 +291,16 @@ function SuggestionLine({ offer, onUse }: SuggestionLineProps) {
         <span className="block text-xs text-ink-soft">{source}</span>
         <span className="font-medium break-words text-accent-ink">{parts}</span>
       </p>
-      <button
+      <Button
         type="button"
+        variant="secondary"
+        size="sm"
         onClick={onUse}
         aria-label={`Use ${parts}`}
-        className={`${SMALL_BUTTON_CLASS} touch-target`}
+        className="touch-target"
       >
         Use
-      </button>
+      </Button>
     </div>
   );
 }

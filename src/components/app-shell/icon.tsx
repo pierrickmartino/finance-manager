@@ -1,4 +1,4 @@
-/** Minimal inline stroke icons for the app shell (24×24 grid, currentColor). */
+/** Minimal inline stroke icons for the app shell and the shadcn/ui primitives (24×24 grid, currentColor). */
 const PATHS = {
   analytics: 'M4 4v16h16M8 15l3-4 3 2 5-6',
   heatmap: 'M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16',
@@ -26,6 +26,10 @@ const PATHS = {
   collapse: 'M15 6l-6 6 6 6',
   expand: 'M9 6l6 6-6 6',
   chevronDown: 'M6 9l6 6 6-6',
+  chevronUp: 'M6 15l6-6 6 6',
+  check: 'M5 12l5 5 9-10',
+  plus: 'M12 5v14M5 12h14',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4.5-4.5',
 } as const;
 
 export type IconName = keyof typeof PATHS;
