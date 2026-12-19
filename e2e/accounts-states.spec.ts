@@ -178,20 +178,17 @@ test('the kind applies as soon as it is picked, keeping the date and the Add dra
 }) => {
   const { current, loan } = await seed(Date.now());
   await page.goto('/accounts');
-  await page
-    .getByRole('form', { name: 'Balance date' })
-    .getByLabel('Kind')
-    .selectOption({ label: 'Loan' });
+  await chooseOption(page.getByRole('form', { name: 'Balance date' }).getByLabel('Kind'), 'Loan');
   await expect(page).toHaveURL(/\/accounts\?kind=loan$/);
   await expect(accountListEntry(page, loan)).toBeVisible();
   await expect(accountListEntry(page, current)).toHaveCount(0);
 
   // Today's date stays out of the URL; a chosen date stays in it.
   await page.goto('/accounts?date=2025-06-30');
-  await page
-    .getByRole('form', { name: 'Balance date' })
-    .getByLabel('Kind')
-    .selectOption({ label: 'Current' });
+  await chooseOption(
+    page.getByRole('form', { name: 'Balance date' }).getByLabel('Kind'),
+    'Current',
+  );
   await expect(page).toHaveURL(/\/accounts\?date=2025-06-30&kind=current$/);
 });
 

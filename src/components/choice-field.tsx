@@ -59,6 +59,8 @@ interface ChoiceFieldProps {
   error?: string;
   /** Added to the field's outer box (a width, a grid column). */
   className?: string;
+  /** Added to the label (a filter panel's smaller labels). */
+  labelClassName?: string;
 }
 
 /** The groups in the order their first option comes, each with its options. */
@@ -93,6 +95,7 @@ export function ChoiceField({
   hint,
   error,
   className,
+  labelClassName,
 }: ChoiceFieldProps) {
   const id = useId();
   const hintId = hint ? `${id}-hint` : null;
@@ -120,7 +123,7 @@ export function ChoiceField({
 
   return (
     <div ref={box} className={cn('flex flex-col gap-1', className)}>
-      <Label htmlFor={id} className={cn(isLabelHidden && 'sr-only')}>
+      <Label htmlFor={id} className={cn(labelClassName, isLabelHidden && 'sr-only')}>
         {label}
       </Label>
       <Select

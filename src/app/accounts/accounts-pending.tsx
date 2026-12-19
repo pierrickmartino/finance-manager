@@ -6,6 +6,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
   useTransition,
@@ -14,7 +15,10 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { INPUT_CLASS, LINK_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from '@/components/surface';
+import { ChoiceField } from '@/components/choice-field';
+import { DateField } from '@/components/date-field';
+import { LINK_BUTTON_CLASS } from '@/components/surface';
+import { Button } from '@/components/ui/button';
 import {
   ACCOUNT_KIND_LABELS,
   ACCOUNT_KINDS,
@@ -218,10 +222,11 @@ export function AccountRowLink({
   );
 }
 
-// The shared input and secondary button, which share a height; on a touch screen they grow to
-// 44px tall (ADR-0034).
-const CONTROL = `${INPUT_CLASS} pointer-coarse:min-h-11`;
-const SHOW_BUTTON = `${SECONDARY_BUTTON_CLASS} pointer-coarse:min-h-11`;
+// The fields and the button share a height; on a touch screen they grow to 44px tall (ADR-0034).
+const TOUCH_HEIGHT = 'pointer-coarse:min-h-11';
+/** A filter's field beside its quiet label, on one line. */
+const INLINE_FIELD = 'flex-row items-center gap-2';
+const INLINE_LABEL = 'font-normal text-muted';
 
 interface BalanceFiltersProps {
   shownDate: string;
@@ -246,6 +251,7 @@ export function BalanceFilters({
   today,
 }: BalanceFiltersProps) {
   const pending = usePending();
+  const dateId = useId();
 
   // A row picked a moment ago, its page still on the way, is the selection the filters keep.
   const target = pending?.target;
@@ -278,32 +284,38 @@ export function BalanceFilters({
     <form
       aria-label="Balance date"
       onSubmit={onSubmit}
+      // The kind applies as soon as it is picked (its field reports the pick as a change).
+      onChange={(event) => {
+        const field = event.target;
+        if (field instanceof HTMLSelectElement && field.name === 'kind') apply(event.currentTarget);
+      }}
       className="flex flex-wrap items-center gap-2 text-sm"
     >
       {selected && <input type="hidden" name="account" value={selected} />}
-      <label className="flex items-center gap-2">
-        <span className="text-muted">Balances on</span>
-        <input type="date" name="date" defaultValue={shownDate} max={today} className={CONTROL} />
+      <label htmlFor={dateId} className={INLINE_LABEL}>
+        Balances on
       </label>
-      <label className="flex items-center gap-2">
-        <span className="text-muted">Kind</span>
-        <select
-          name="kind"
-          defaultValue={kind ?? ''}
-          onChange={(event) => event.currentTarget.form && apply(event.currentTarget.form)}
-          className={CONTROL}
-        >
-          <option value="">All kinds</option>
-          {ACCOUNT_KINDS.map((option) => (
-            <option key={option} value={option}>
-              {ACCOUNT_KIND_LABELS[option]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <button type="submit" className={SHOW_BUTTON}>
+      <DateField
+        id={dateId}
+        label="Balances on"
+        name="date"
+        value={shownDate}
+        className={TOUCH_HEIGHT}
+      />
+      <ChoiceField
+        label="Kind"
+        name="kind"
+        defaultValue={kind ?? ''}
+        className={INLINE_FIELD}
+        labelClassName={INLINE_LABEL}
+        options={[
+          { value: '', label: 'All kinds' },
+          ...ACCOUNT_KINDS.map((option) => ({ value: option, label: ACCOUNT_KIND_LABELS[option] })),
+        ]}
+      />
+      <Button type="submit" variant="secondary" className={TOUCH_HEIGHT}>
         Show balances
-      </button>
+      </Button>
       {requestedDate && (
         <Link href={todayHref} onClick={onToday} className={`touch-target ${LINK_BUTTON_CLASS}`}>
           Today
