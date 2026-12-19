@@ -1,5 +1,8 @@
 import type { Metadata } from 'next';
-import { PAGE_TITLE_CLASS, SECTION_TITLE_CLASS, SMALL_BUTTON_CLASS } from '@/components/surface';
+import { AddButton } from '@/components/add-button';
+import { AddDrawer } from '@/components/add-drawer';
+import { PAGE_TITLE_CLASS } from '@/components/surface';
+import { TitleRow } from '@/components/title-row';
 import type { Formatter } from '@/lib/format';
 import { loanToValueTone } from '@/lib/mortgages/loan-to-value';
 import { wholeChf } from '@/lib/real-estate/format';
@@ -68,8 +71,8 @@ function TotalsRow({ totals, mortgageCount, fmt }: TotalsProps) {
 
 /**
  * The household's Real Estate and Mortgages on one ledger (GLOSSARY: Mortgages page): their
- * totals in a ruled row, then each Real Estate with the Mortgages secured on it, then the forms
- * to name a new one of either.
+ * totals in a ruled row, then each Real Estate with the Mortgages secured on it. Either is added
+ * from the Add button's menu, in its Add drawer (`?add=mortgage`, `?add=real-estate`, ADR-0046).
  */
 export default async function MortgagesPage() {
   const ctx = await getServiceContext();
@@ -84,22 +87,23 @@ export default async function MortgagesPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
+      <header className="flex flex-col gap-1">
+        <TitleRow
+          aside={
+            <AddButton
+              choices={[
+                { kind: 'mortgage', item: 'Mortgage' },
+                { kind: 'real-estate', item: 'Real Estate' },
+              ]}
+            />
+          }
+        >
           <h1 className={PAGE_TITLE_CLASS}>Mortgages</h1>
-          <p className="text-sm text-muted">
-            Each Mortgage is secured on one Real Estate and groups its Tranches. On{' '}
-            {fmt.date(overview.date)}.
-          </p>
-        </div>
-        <nav aria-label="Add" className="flex gap-2">
-          <a href="#new-real-estate" className={SMALL_BUTTON_CLASS}>
-            New Real Estate
-          </a>
-          <a href="#new-mortgage" className={SMALL_BUTTON_CLASS}>
-            New Mortgage
-          </a>
-        </nav>
+        </TitleRow>
+        <p className="text-sm text-muted">
+          Each Mortgage is secured on one Real Estate and groups its Tranches. On{' '}
+          {fmt.date(overview.date)}.
+        </p>
       </header>
 
       {!isEmpty && <TotalsRow totals={overview.totals} mortgageCount={mortgageCount} fmt={fmt} />}
@@ -107,27 +111,27 @@ export default async function MortgagesPage() {
       <section id="real-estate" aria-label="Real Estate" className="scroll-mt-4">
         {isEmpty ? (
           <p className="text-sm text-muted">
-            No Real Estate yet. Name the Real Estate a Mortgage is secured on below.
+            No Real Estate yet. Add the Real Estate a Mortgage is secured on.
           </p>
         ) : (
           <MortgagesLedger overview={overview} fmt={fmt} />
         )}
       </section>
 
-      <div className="grid max-w-4xl gap-8 md:grid-cols-2">
-        <section aria-labelledby="new-real-estate" className="flex flex-col gap-2">
-          <h2 id="new-real-estate" className={`${SECTION_TITLE_CLASS} scroll-mt-4`}>
-            New Real Estate
-          </h2>
-          <CreateRealEstateForm />
-        </section>
-        <section aria-labelledby="new-mortgage" className="flex flex-col gap-2">
-          <h2 id="new-mortgage" className={`${SECTION_TITLE_CLASS} scroll-mt-4`}>
-            New Mortgage
-          </h2>
-          <CreateMortgageForm realEstate={overview.realEstate} />
-        </section>
-      </div>
+      <AddDrawer
+        kind="mortgage"
+        title="Add Mortgage"
+        description="A debt secured on one Real Estate, made up of Tranches. Add its Tranches from its page once it exists."
+      >
+        <CreateMortgageForm realEstate={overview.realEstate} />
+      </AddDrawer>
+      <AddDrawer
+        kind="real-estate"
+        title="Add Real Estate"
+        description="A property the household owns. Record its Valuations from its page once it exists."
+      >
+        <CreateRealEstateForm />
+      </AddDrawer>
     </section>
   );
 }

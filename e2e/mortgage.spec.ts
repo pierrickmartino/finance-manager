@@ -116,6 +116,17 @@ interface TrancheFields {
   maturityDate?: string;
 }
 
+/** The page's Add drawer titled `title` ("Add Mortgage"). */
+function addDrawer(page: Page, title: string): Locator {
+  return page.getByRole('dialog', { name: title });
+}
+
+/** Opens the Mortgages page's Add menu and picks `item`, opening its Add drawer. */
+async function openAddMenu(page: Page, item: 'Mortgage' | 'Real Estate'): Promise<void> {
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('menuitem', { name: item, exact: true }).click();
+}
+
 /** Opens the Mortgage page's folded forms, unless already open. */
 async function openManage(page: Page): Promise<void> {
   const manage = page.locator('details#manage');
@@ -162,10 +173,16 @@ test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest
   await withServices((ctx) => createRealEstate(ctx, { name: realEstateName }));
 
   await page.goto('/mortgages');
-  const create = page.getByRole('form', { name: 'New Mortgage' });
+  await openAddMenu(page, 'Mortgage');
+  await expect(page).toHaveURL(/\/mortgages\?add=mortgage$/);
+  const create = addDrawer(page, 'Add Mortgage');
   await create.getByLabel('Mortgage name').fill(mortgageName);
   await create.getByLabel('Real Estate').selectOption({ label: realEstateName });
   await create.getByRole('button', { name: 'Add Mortgage' }).click();
+  await expect(create).toBeHidden();
+  await expect(
+    page.getByRole('status').filter({ hasText: `Mortgage ${mortgageName} added.` }),
+  ).toHaveCount(1);
   await page
     .getByRole('table', { name: 'Real Estate and Mortgages' })
     .getByRole('link', { name: mortgageName })
@@ -414,4 +431,58 @@ test('deletes a Tranche entered by mistake', async ({ page }) => {
 
   await expect(page.getByText('No Tranche yet.')).toBeVisible();
   await expect(page.getByRole('table', { name: 'Tranches', exact: true })).toHaveCount(0);
+});
+
+test('the Mortgages page adds Real Estate from its Add menu; the inline forms are gone', async ({
+  page,
+}) => {
+  const name = `Chalet ${Date.now()}`;
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/mortgages');
+
+  const title = (await page.getByRole('heading', { name: 'Mortgages', level: 1 }).boundingBox())!;
+  const add = page.getByRole('button', { name: 'Add', exact: true });
+  const button = (await add.boundingBox())!;
+  expect(button.x, 'right of the title').toBeGreaterThan(title.x + title.width);
+  expect(button.x + button.width, 'at the right edge').toBeGreaterThan(1280 * 0.6);
+  await expect(page.getByRole('form', { name: 'New Real Estate' })).toHaveCount(0);
+  await expect(page.getByRole('form', { name: 'New Mortgage' })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Add' })).toHaveCount(0);
+
+  await add.click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Mortgage', 'Real Estate']);
+  await page.getByRole('menuitem', { name: 'Real Estate', exact: true }).click();
+  await expect(page).toHaveURL(/\/mortgages\?add=real-estate$/);
+  const drawer = addDrawer(page, 'Add Real Estate');
+  await drawer.getByLabel('Real Estate name').fill(name);
+  await drawer.getByRole('button', { name: 'Add Real Estate' }).click();
+
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(/\/mortgages$/);
+  await expect(
+    page.getByRole('status').filter({ hasText: `Real Estate ${name} added.` }),
+  ).toHaveCount(1);
+  await expect(
+    page.getByRole('table', { name: 'Real Estate and Mortgages' }).getByRole('link', { name }),
+  ).toBeVisible();
+});
+
+test('the Add Mortgage drawer keeps the reason a Mortgage could not be created; Esc closes it', async ({
+  page,
+}) => {
+  await page.goto('/mortgages?add=mortgage');
+  const drawer = addDrawer(page, 'Add Mortgage');
+  await drawer.getByLabel('Mortgage name').fill(`Nowhere ${Date.now()}`);
+  // No Real Estate chosen: the browser lets the blank choice through only without `required`,
+  // so drop it to reach the service's own check.
+  await drawer.getByLabel('Real Estate').evaluate((select) => select.removeAttribute('required'));
+  await drawer.getByRole('button', { name: 'Add Mortgage' }).click();
+  await expect(drawer.getByRole('alert')).toBeVisible();
+  await expect(drawer).toBeVisible();
+
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(/\/mortgages$/);
+  await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeFocused();
 });
