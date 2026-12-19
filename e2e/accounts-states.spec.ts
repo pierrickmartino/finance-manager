@@ -49,7 +49,7 @@ async function seed(suffix: number): Promise<{ bankName: string; current: string
   };
   await withServices(async (ctx) => {
     const bank = await createBank(ctx, { name: names.bankName });
-    // A second Bank, so the New Account form has a choice to ask for.
+    // A second Bank, so the Add drawer's Account form has a choice to ask for.
     await createBank(ctx, { name: `${names.bankName} other` });
     const base = {
       bankId: bank.id,
