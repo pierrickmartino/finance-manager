@@ -25,7 +25,9 @@ export const EMPTY_MANUAL_TRANSACTION: ManualTransactionValues = {
  * The values the form starts the next Manual transaction with once one was added: the same date
  * and Account (a batch is usually one statement's), everything about the added row cleared.
  */
-export function addAnotherValues(added: Readonly<ManualTransactionValues>): ManualTransactionValues {
+export function addAnotherValues(
+  added: Readonly<ManualTransactionValues>,
+): ManualTransactionValues {
   return {
     ...EMPTY_MANUAL_TRANSACTION,
     accountId: added.accountId,

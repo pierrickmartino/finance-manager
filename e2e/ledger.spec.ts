@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { addManualTransaction } from './support/manual-transactions';
 import { importUbsAccount, transactionDrawer } from './support/transactions';
 
 /*
@@ -76,4 +77,20 @@ test("reads an Account's Ledger over its Period, opens a row and keeps the Perio
     'true',
   );
   await expect(rows).toHaveCount(14);
+});
+
+test('adds a Manual transaction from the Ledger, which shows it in its Period', async ({
+  page,
+}) => {
+  await importUbsAccount(page, 'Ledger add');
+  await accountTabs(page).getByRole('link', { name: 'Ledger' }).click();
+  const rows = page.getByRole('table', { name: 'Ledger' }).locator('[data-transaction-row]');
+  await expect(rows).toHaveCount(14);
+
+  const description = `Cash top-up ${Date.now()}`;
+  await addManualTransaction(page, { date: '2025-10-15', amount: '-20', description });
+  // Still on the Ledger, the drawer's parameter gone
+  await expect(page).not.toHaveURL(/[?&](add|tab)=/);
+  await expect(rows).toHaveCount(15);
+  await expect(rows.filter({ hasText: description })).toHaveCount(1);
 });
