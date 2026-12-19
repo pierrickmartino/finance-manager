@@ -45,6 +45,8 @@ test("the page's controls offer a 44px target", async ({ page }) => {
   const targets = await page.evaluate(() =>
     [...document.querySelectorAll('main a[href], main button, main select, main input')]
       .filter((element) => element.getClientRects().length > 0)
+      // Not a control a finger can reach: the hidden native select a shadcn Select submits through.
+      .filter((element) => element.getAttribute('aria-hidden') !== 'true')
       .filter((element) => {
         const isInline = getComputedStyle(element).display === 'inline';
         const sentence = element.parentElement?.textContent?.trim() ?? '';

@@ -308,6 +308,7 @@ export function BalanceFilters({
         defaultValue={kind ?? ''}
         className={INLINE_FIELD}
         labelClassName={INLINE_LABEL}
+        triggerClassName={TOUCH_HEIGHT}
         options={[
           { value: '', label: 'All kinds' },
           ...ACCOUNT_KINDS.map((option) => ({ value: option, label: ACCOUNT_KIND_LABELS[option] })),

@@ -61,6 +61,8 @@ interface ChoiceFieldProps {
   className?: string;
   /** Added to the label (a filter panel's smaller labels). */
   labelClassName?: string;
+  /** Added to the control itself (a touch screen's taller target). */
+  triggerClassName?: string;
 }
 
 /** The groups in the order their first option comes, each with its options. */
@@ -96,6 +98,7 @@ export function ChoiceField({
   error,
   className,
   labelClassName,
+  triggerClassName,
 }: ChoiceFieldProps) {
   const id = useId();
   const hintId = hint ? `${id}-hint` : null;
@@ -140,6 +143,7 @@ export function ChoiceField({
         <SelectTrigger
           ref={trigger}
           id={id}
+          className={triggerClassName}
           autoFocus={autoFocus}
           aria-invalid={message ? true : undefined}
           aria-required={required || undefined}
