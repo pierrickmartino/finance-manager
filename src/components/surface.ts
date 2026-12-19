@@ -205,7 +205,7 @@ export const TITLE_ROW_CLASS = 'flex flex-wrap items-center justify-between gap-
  * (`min-h-8.5`, a text input's own), so a select or a date input beside a text input lines up.
  */
 export const INPUT_CLASS =
-  'min-h-8.5 rounded-md border border-rule-strong bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-muted aria-invalid:border-negative disabled:cursor-not-allowed disabled:opacity-50';
+  'min-h-8.5 rounded-md border border-rule-strong bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-muted aria-invalid:border-negative disabled:cursor-not-allowed disabled:text-faint disabled:placeholder:text-faint';
 
 // Buttons --------------------------------------------------------------------------------------
 

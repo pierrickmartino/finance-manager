@@ -59,7 +59,7 @@ export function DropdownMenuItem({
     <DropdownMenuPrimitive.Item
       data-slot="dropdown-menu-item"
       className={cn(
-        'relative flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ink outline-hidden select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-sunken [&_svg]:pointer-events-none [&_svg]:shrink-0',
+        'relative flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ink outline-hidden select-none data-[disabled]:pointer-events-none data-[disabled]:text-faint data-[highlighted]:bg-sunken [&_svg]:pointer-events-none [&_svg]:shrink-0',
         className,
       )}
       {...props}

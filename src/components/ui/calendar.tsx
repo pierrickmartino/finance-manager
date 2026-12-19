@@ -34,12 +34,12 @@ export function Calendar({
         ),
         button_previous: cn(
           buttonVariants({ variant: 'ghost' }),
-          'size-(--cell-size) p-0 select-none aria-disabled:opacity-30',
+          'size-(--cell-size) p-0 select-none aria-disabled:text-faint',
           defaults.button_previous,
         ),
         button_next: cn(
           buttonVariants({ variant: 'ghost' }),
-          'size-(--cell-size) p-0 select-none aria-disabled:opacity-30',
+          'size-(--cell-size) p-0 select-none aria-disabled:text-faint',
           defaults.button_next,
         ),
         month_caption: cn(
@@ -54,7 +54,7 @@ export function Calendar({
         day: cn('relative aspect-square h-full w-full p-0 text-center select-none', defaults.day),
         today: cn('rounded-md bg-accent-tint text-accent-ink', defaults.today),
         outside: cn('text-muted', defaults.outside),
-        disabled: cn('text-muted opacity-50', defaults.disabled),
+        disabled: cn('text-faint', defaults.disabled),
         hidden: cn('invisible', defaults.hidden),
         ...classNames,
       }}

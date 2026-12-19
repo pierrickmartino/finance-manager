@@ -15,7 +15,7 @@ export function Checkbox({ className, ...props }: ComponentProps<typeof Checkbox
     <CheckboxPrimitive.Root
       data-slot="checkbox"
       className={cn(
-        'peer size-4 shrink-0 rounded-sm border border-rule-strong bg-surface disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-negative data-[state=checked]:border-accent-ink data-[state=checked]:bg-accent-ink data-[state=checked]:text-paper',
+        'peer size-4 shrink-0 rounded-sm border border-rule-strong bg-surface disabled:cursor-not-allowed disabled:border-faint aria-invalid:border-negative data-[state=checked]:border-accent-ink data-[state=checked]:bg-accent-ink data-[state=checked]:text-paper',
         className,
       )}
       {...props}
