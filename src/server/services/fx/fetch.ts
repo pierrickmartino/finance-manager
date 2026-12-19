@@ -42,7 +42,7 @@ async function accountCurrencies(db: Queryable): Promise<string[]> {
 
 /**
  * Currencies to ask the ECB for: CHF, plus every Account Currency, a pegged one replaced by the
- * Currency it is pegged to (the ECB does not quote it, and an unknown code fails the request).
+ * Currency it is pegged to (the ECB does not quote it).
  */
 function ecbCurrencies(currencies: string[]): string[] {
   const quoted = currencies.map((currency) => PEGGED_CURRENCIES[currency]?.anchor ?? currency);
