@@ -24,6 +24,10 @@ import { TransactionToolbar } from './transaction-toolbar';
 import { pageNumbers } from './toolbar';
 import { totalsLabel } from './totals';
 import { GHOST_BUTTON_CLASS, PAGE_TITLE_CLASS } from '@/components/surface';
+import { AddButton } from '@/components/add-button';
+import { TitleRow } from '@/components/title-row';
+import { swissToday } from '@/lib/dates';
+import { ManualTransactionDrawer } from '../accounts/[id]/add-drawers';
 
 export const metadata: Metadata = { title: 'Transactions · Finance Manager' };
 
@@ -65,7 +69,8 @@ async function loadWithoutDates(
  * The search toolbar over the matching Transactions. A row opens its Transaction in the
  * Transaction drawer over the list (`?selected=`, ADR-0024), so reviewing and classifying many
  * Transactions never leaves the page. The drawer loads the Transaction by its id, so one that a
- * save takes out of the list, or that is on another page, stays open.
+ * save takes out of the list, or that is on another page, stays open. Its Add button adds a
+ * Manual transaction on an Account chosen in the Add drawer (`?add=manual-transaction`, ADR-0046).
  */
 export default async function TransactionsPage({ searchParams }: TransactionsPageProps) {
   const fmt = await getFormatter();
@@ -94,7 +99,11 @@ export default async function TransactionsPage({ searchParams }: TransactionsPag
 
   return (
     <section className="flex flex-col gap-6">
-      <h1 className={PAGE_TITLE_CLASS}>Transactions</h1>
+      <TitleRow
+        aside={<AddButton choices={[{ kind: 'manual-transaction', item: 'Manual transaction' }]} />}
+      >
+        <h1 className={PAGE_TITLE_CLASS}>Transactions</h1>
+      </TitleRow>
       <TransactionToolbar
         values={search.values}
         amountErrors={search.amountErrors}
@@ -162,6 +171,12 @@ export default async function TransactionsPage({ searchParams }: TransactionsPag
           page={page?.page ?? search.page}
         />
       )}
+      <ManualTransactionDrawer
+        accounts={accounts
+          .filter((account) => account.archivedAt === null)
+          .map(({ id, name, currency }) => ({ id, name, currency }))}
+        today={swissToday()}
+      />
     </section>
   );
 }

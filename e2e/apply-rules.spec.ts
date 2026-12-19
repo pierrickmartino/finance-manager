@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { addManualTransaction } from './support/manual-transactions';
 import { addExpenseCategory } from './support/categories';
 import { openAccountManage, openNewAccountForm } from './support/accounts';
 
@@ -23,13 +24,8 @@ async function openNewManualAccount(page: Page, accountName: string, bankName: s
   await expect(page.getByRole('heading', { name: accountName })).toBeVisible();
 }
 
-async function addManualTransaction(page: Page, amount: string, description: string) {
-  const entry = page.getByRole('region', { name: 'Manual transactions' });
-  await entry.getByLabel('Date').fill('2025-05-06');
-  await entry.getByLabel('Amount (CHF)').fill(amount);
-  await entry.getByLabel('Description').fill(description);
-  await entry.getByLabel('Description').press('Enter');
-  await expect(entry.getByRole('status')).toContainText(`Added ${description}`);
+async function addManualTransactionOn(page: Page, amount: string, description: string) {
+  await addManualTransaction(page, { date: '2025-05-06', amount, description });
 }
 
 test('creates a Rule from an Unclassified Transaction and applies it to existing ones', async ({
@@ -45,8 +41,8 @@ test('creates a Rule from an Unclassified Transaction and applies it to existing
   await addExpenseCategory(page, groupName, categoryName);
 
   await openNewManualAccount(page, `Rules account ${word}`, `Rules bank ${word}`);
-  await addManualTransaction(page, '-4.50', `BOULANGERIE ${word.toUpperCase()} LAUSANNE 0612`);
-  await addManualTransaction(page, '-6.10', `Boulangerie ${word} Lausanne 0613`);
+  await addManualTransactionOn(page, '-4.50', `BOULANGERIE ${word.toUpperCase()} LAUSANNE 0612`);
+  await addManualTransactionOn(page, '-6.10', `Boulangerie ${word} Lausanne 0613`);
 
   // Create a Rule from one Transaction of the Unclassified group: the Rules page's Add drawer
   // opens prefilled from it

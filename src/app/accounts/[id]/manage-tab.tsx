@@ -4,7 +4,6 @@ import { getServiceContext } from '@/server/app-context';
 import { IMPORT_FORMAT_LABELS, type Account } from '@/server/services/accounts';
 import type { SnapshotCheck } from '@/server/services/balance-snapshots';
 import { listBanks } from '@/server/services/banks';
-import { swissToday } from '@/server/services/fx/dates';
 import { listImports } from '@/server/services/imports';
 import { listManualTransactions } from '@/server/services/transactions/manual';
 import { previewImportAction } from '../../imports/actions';
@@ -79,12 +78,7 @@ export async function ManageTab({ account, snapshots, fmt }: ManageTabProps) {
         <ImportsTable imports={imports} fmt={fmt} />
       </section>
 
-      <ManualTransactionsSection
-        account={account}
-        transactions={manualTransactions}
-        fmt={fmt}
-        today={swissToday()}
-      />
+      <ManualTransactionsSection account={account} transactions={manualTransactions} fmt={fmt} />
 
       <BalanceSnapshotsSection account={account} snapshots={snapshots} fmt={fmt} />
 
