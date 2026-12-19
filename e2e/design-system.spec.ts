@@ -22,6 +22,7 @@ import {
   isPageGlowDrawn,
 } from './support/surfaces';
 import { colourReader } from './support/colour-reader';
+import { openMoreFilters } from './support/transactions';
 import { withServices } from './support/services';
 
 /*
@@ -490,6 +491,48 @@ const UI_TOKENS = [
   'negative',
 ];
 
+/**
+ * The colours (text, fill, edge) drawn in `root`, and in the element `alsoSelector` finds, that
+ * are not a token's (`UI_TOKENS`) at some opacity: a shadcn default would show here.
+ */
+async function coloursOffToken(
+  page: Page,
+  root: Locator,
+  alsoSelector?: string,
+): Promise<{ used: number; offToken: { what: string; colour: string }[] }> {
+  // A colour's red, green and blue; a token mixed toward transparent rounds them by a step or two.
+  const rgb = (rgba: string) =>
+    rgba
+      .match(/\d+(\.\d+)?/g)!
+      .slice(0, 3)
+      .map(Number);
+  const tokens = await Promise.all(
+    UI_TOKENS.map(async (name) => rgb(await tokenColour(page, name))),
+  );
+  const isToken = (colour: string) =>
+    tokens.some((token) => rgb(colour).every((channel, i) => Math.abs(channel - token[i]!) <= 2));
+  const reader = await colourReader(page);
+  const used = await root.evaluate(
+    (root, { reader, alsoSelector }) => {
+      const colours: { what: string; colour: string }[] = [];
+      const also = alsoSelector ? [document.querySelector(alsoSelector)!] : [];
+      for (const element of [...also, root, ...root.querySelectorAll('*')]) {
+        const style = getComputedStyle(element);
+        const what = `${element.tagName.toLowerCase()}.${element.getAttribute('class') ?? ''}`;
+        for (const property of ['color', 'backgroundColor', 'borderTopColor'] as const) {
+          const value = style[property];
+          if (property === 'borderTopColor' && style.borderTopWidth === '0px') continue;
+          if (reader.alpha(value) === 0) continue;
+          colours.push({ what: `${what} ${property}`, colour: reader.rgba(value) });
+        }
+      }
+      return colours;
+    },
+    { reader, alsoSelector },
+  );
+  return { used: used.length, offToken: used.filter(({ colour }) => !isToken(colour)) };
+}
+
 test('the Add drawer is a floating layer over the dimmed page, drawn in the tokens only', async ({
   page,
 }) => {
@@ -507,52 +550,10 @@ test('the Add drawer is a floating layer over the dimmed page, drawn in the toke
   expect(backdrop.isBlurred, 'the backdrop does not blur').toBe(false);
 
   // Every colour in the drawer and its backdrop is a token's, at some opacity: no shadcn default.
-  const { used, notTokens } = await coloursOf(drawer, '[data-slot="drawer-overlay"]');
+  const { used, offToken } = await coloursOffToken(page, drawer, '[data-slot="drawer-overlay"]');
   expect(used).toBeGreaterThan(10);
-  expect(notTokens).toEqual([]);
+  expect(offToken).toEqual([]);
 });
-
-/**
- * The colours drawn by `root`, everything in it and the element `extra` selects (a backdrop): how
- * many, and those that are no token's at any opacity.
- */
-async function coloursOf(
-  root: Locator,
-  extra?: string,
-): Promise<{ used: number; notTokens: { what: string; colour: string }[] }> {
-  const page = root.page();
-  // A colour's red, green and blue; a token mixed toward transparent rounds them by a step or two.
-  const rgb = (rgba: string) =>
-    rgba
-      .match(/\d+(\.\d+)?/g)!
-      .slice(0, 3)
-      .map(Number);
-  const tokens = await Promise.all(
-    UI_TOKENS.map(async (name) => rgb(await tokenColour(page, name))),
-  );
-  const isToken = (colour: string) =>
-    tokens.some((token) => rgb(colour).every((channel, i) => Math.abs(channel - token[i]!) <= 2));
-  const reader = await colourReader(page);
-  const used = await root.evaluate(
-    (root, { reader, extra }) => {
-      const colours: { what: string; colour: string }[] = [];
-      const others = extra ? [document.querySelector(extra)!] : [];
-      for (const element of [...others, root, ...root.querySelectorAll('*')]) {
-        const style = getComputedStyle(element);
-        const what = `${element.tagName.toLowerCase()}.${element.getAttribute('class') ?? ''}`;
-        for (const property of ['color', 'backgroundColor', 'borderTopColor'] as const) {
-          const value = style[property];
-          if (property === 'borderTopColor' && style.borderTopWidth === '0px') continue;
-          if (reader.alpha(value) === 0) continue;
-          colours.push({ what: `${what} ${property}`, colour: reader.rgba(value) });
-        }
-      }
-      return colours;
-    },
-    { reader, extra },
-  );
-  return { used: used.length, notTokens: used.filter(({ colour }) => !isToken(colour)) };
-}
 
 test('the Category field and its list are drawn in the tokens only', async ({ page }) => {
   const accountId = await seedTransactions();
@@ -573,9 +574,9 @@ test('the Category field and its list are drawn in the tokens only', async ({ pa
   expect(panel.alpha, 'the list floats over the drawer').toBeGreaterThan(MIN_FLOATING_ALPHA);
   expect(panel.hasShadow, 'the list floats').toBe(true);
   for (const target of [field, picker]) {
-    const { used, notTokens } = await coloursOf(target);
+    const { used, offToken } = await coloursOffToken(page, target);
     expect(used).toBeGreaterThan(1);
-    expect(notTokens).toEqual([]);
+    expect(offToken).toEqual([]);
   }
 });
 
@@ -616,4 +617,36 @@ test('the focus outline passes AA in the Add drawer', async ({ page }) => {
   const { isFocusVisible, failure } = await focusOutline(target);
   expect(isFocusVisible).toBe(true);
   expect(failure).toBeNull();
+});
+
+/** Opens the Transactions filters' From date on its Calendar, on a known month. */
+async function openFromCalendar(page: Page): Promise<Locator> {
+  await page.goto('/transactions');
+  const search = await openMoreFilters(page);
+  await search.getByLabel('From', { exact: true }).fill('15.10.2025');
+  await search.getByRole('button', { name: 'From on a calendar' }).click();
+  const calendar = page.getByRole('dialog', { name: 'From on a calendar' });
+  await expect(calendar).toBeVisible();
+  return calendar;
+}
+
+test("the date field's Calendar is a floating layer drawn in the tokens only", async ({ page }) => {
+  const calendar = await openFromCalendar(page);
+  await settle(page);
+  // Hovered, a day shows its hover fill too
+  await calendar.getByRole('button', { name: /October 20th, 2025/ }).hover();
+
+  const panel = await fillOf(calendar, { isOwn: true });
+  expect(panel.alpha, 'the panel still has a fill').toBeGreaterThan(MIN_FLOATING_ALPHA);
+  expect(panel.isBlurred, 'the panel blurs the page').toBe(true);
+  expect(panel.hasShadow, 'the panel floats').toBe(true);
+
+  // The chosen day, the hovered one, the outside days, the weekdays, the month steps: tokens only
+  const { used, offToken } = await coloursOffToken(page, calendar);
+  expect(used).toBeGreaterThan(30);
+  expect(offToken).toEqual([]);
+
+  const { failures, measured } = await textContrastFailures(page);
+  expect(measured).toBeGreaterThan(MIN_TEXTS_MEASURED);
+  expect(failures).toEqual([]);
 });
