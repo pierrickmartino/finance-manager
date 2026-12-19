@@ -1,21 +1,18 @@
 /** Helpers for adding Manual transactions and Balance snapshots through the Add drawer. */
 import { expect, type Locator, type Page } from '@playwright/test';
+import { addDrawer as sharedAddDrawer, openAddFromMenu } from './add-drawer';
 
 /** What an Account page's Add button offers. */
 export type AccountAddItem = 'Manual transaction' | 'Balance snapshot';
 
 /** The open Add drawer for this item. */
 export function addDrawer(page: Page, item: AccountAddItem): Locator {
-  return page.getByRole('dialog', { name: `Add ${item}` });
+  return sharedAddDrawer(page, item);
 }
 
 /** On an Account page: opens its Add menu, picks the item and returns its Add drawer. */
-export async function openAccountAdd(page: Page, item: AccountAddItem): Promise<Locator> {
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await page.getByRole('menuitem', { name: `Add ${item}`, exact: true }).click();
-  const drawer = addDrawer(page, item);
-  await expect(drawer).toBeVisible();
-  return drawer;
+export function openAccountAdd(page: Page, item: AccountAddItem): Promise<Locator> {
+  return openAddFromMenu(page, item);
 }
 
 export interface ManualTransactionEntry {

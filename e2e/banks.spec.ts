@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { chooseOption, openAddAccount } from './support/accounts';
+import { addDrawer, addInDrawer } from './support/add-drawer';
 import { withServices } from './support/services';
 
 function bankListEntry(page: Page, name: string) {
@@ -11,7 +12,7 @@ function addBankButton(page: Page): Locator {
 }
 
 function addBankDrawer(page: Page): Locator {
-  return page.getByRole('dialog', { name: 'Add Bank' });
+  return addDrawer(page, 'Bank');
 }
 
 /** Opens the Add drawer from the Add button, as a user does. */
@@ -24,9 +25,7 @@ async function openAddBank(page: Page): Promise<Locator> {
 
 /** Adds a Bank through the Add drawer and waits for it in the list. */
 async function addBank(page: Page, name: string): Promise<void> {
-  await page.goto('/banks?add=bank');
-  await addBankDrawer(page).getByLabel('Bank name').fill(name);
-  await addBankDrawer(page).getByRole('button', { name: 'Add Bank' }).click();
+  await addInDrawer(page, '/banks?add=bank', 'Bank', { 'Bank name': name });
   await expect(bankListEntry(page, name)).toBeVisible();
 }
 

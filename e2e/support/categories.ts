@@ -1,20 +1,14 @@
 /** Category page steps shared by the specs that need a Category of their own. */
 import { expect, type Locator, type Page } from '@playwright/test';
 import { chooseOption } from './accounts';
+import { openAddFromMenu } from './add-drawer';
 
 /**
  * Opens the Categories page's Add drawer for `item` ("Category" or "Category group") from the
  * Add button's menu, as a user does, and returns the drawer.
  */
-export async function openAddDrawer(
-  page: Page,
-  item: 'Category' | 'Category group',
-): Promise<Locator> {
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await page.getByRole('menuitem', { name: `Add ${item}`, exact: true }).click();
-  const drawer = page.getByRole('dialog', { name: `Add ${item}` });
-  await expect(drawer).toBeVisible();
-  return drawer;
+export function openAddDrawer(page: Page, item: 'Category' | 'Category group'): Promise<Locator> {
+  return openAddFromMenu(page, item);
 }
 
 /** Adds a group from the Categories page; the page then shows it. */

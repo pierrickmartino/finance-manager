@@ -1,4 +1,5 @@
 import { chooseOption } from './support/accounts';
+import { addDrawer, openAddFromMenu } from './support/add-drawer';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { archiveAccount, createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
@@ -119,15 +120,9 @@ interface TrancheFields {
   maturityDate?: string;
 }
 
-/** The page's Add drawer titled `title` ("Add Mortgage"). */
-function addDrawer(page: Page, title: string): Locator {
-  return page.getByRole('dialog', { name: title });
-}
-
 /** Opens the Mortgages page's Add menu and picks `item`, opening its Add drawer. */
 async function openAddMenu(page: Page, item: 'Mortgage' | 'Real Estate'): Promise<void> {
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await page.getByRole('menuitem', { name: `Add ${item}`, exact: true }).click();
+  await openAddFromMenu(page, item);
 }
 
 /** Opens the Mortgage page's folded forms, unless already open. */
@@ -140,7 +135,7 @@ async function openManage(page: Page): Promise<void> {
 
 async function addTranche(page: Page, fields: TrancheFields): Promise<void> {
   await page.getByRole('link', { name: 'Add Tranche' }).click();
-  const drawer = addDrawer(page, 'Add Tranche');
+  const drawer = addDrawer(page, 'Tranche');
   await chooseOption(drawer.getByLabel('Loan Account'), fields.account);
   await chooseOption(drawer.getByLabel('Rate type'), fields.rateType);
   await drawer.getByLabel('Rate (%)').fill(fields.rate);
@@ -180,7 +175,7 @@ test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest
   await page.goto('/mortgages');
   await openAddMenu(page, 'Mortgage');
   await expect(page).toHaveURL(/\/mortgages\?add=mortgage$/);
-  const create = addDrawer(page, 'Add Mortgage');
+  const create = addDrawer(page, 'Mortgage');
   await create.getByLabel('Mortgage name').fill(mortgageName);
   await chooseOption(create.getByLabel('Real Estate'), realEstateName);
   await create.getByRole('button', { name: 'Add Mortgage' }).click();
@@ -455,7 +450,7 @@ test('the Mortgages page adds Real Estate from its Add menu; the inline forms ar
   await expect(page.getByRole('menuitem')).toHaveText(['Add Mortgage', 'Add Real Estate']);
   await page.getByRole('menuitem', { name: 'Add Real Estate', exact: true }).click();
   await expect(page).toHaveURL(/\/mortgages\?add=real-estate$/);
-  const drawer = addDrawer(page, 'Add Real Estate');
+  const drawer = addDrawer(page, 'Real Estate');
   await drawer.getByLabel('Real Estate name').fill(name);
   await drawer.getByRole('button', { name: 'Add Real Estate' }).click();
 
@@ -473,7 +468,7 @@ test('the Add Mortgage drawer keeps the reason a Mortgage could not be created; 
   page,
 }) => {
   await page.goto('/mortgages?add=mortgage');
-  const drawer = addDrawer(page, 'Add Mortgage');
+  const drawer = addDrawer(page, 'Mortgage');
   await drawer.getByLabel('Mortgage name').fill(`Nowhere ${Date.now()}`);
   // No Real Estate chosen: the field says so and takes the focus, nothing is sent
   await drawer.getByRole('button', { name: 'Add Mortgage' }).click();
@@ -532,7 +527,7 @@ test('adds a Tranche to the Mortgage from its Add drawer, the Mortgage fixed', a
 
   await page.getByRole('link', { name: 'Add Tranche' }).click();
   await expect(page).toHaveURL(new RegExp(`/mortgages/${mortgageId}\\?add=tranche$`));
-  const drawer = addDrawer(page, 'Add Tranche');
+  const drawer = addDrawer(page, 'Tranche');
   const fixedMortgage = drawer.getByLabel('Mortgage', { exact: true });
   await expect(fixedMortgage).toHaveValue(mortgage);
   await expect(fixedMortgage).not.toBeEditable();
@@ -575,7 +570,7 @@ test('with no loan Account to hold it, the Add Tranche drawer says so and links 
   });
   try {
     await page.goto(`/mortgages/${mortgageId}?add=tranche`);
-    const drawer = addDrawer(page, 'Add Tranche');
+    const drawer = addDrawer(page, 'Tranche');
     await expect(drawer.getByText('No loan Account is free to hold a Tranche')).toBeVisible();
     await expect(drawer.getByRole('link', { name: 'Add Account' })).toHaveAttribute(
       'href',
@@ -601,7 +596,7 @@ test('adds a Valuation to the Real Estate from its Add drawer, the Real Estate f
 
   await page.getByRole('link', { name: 'Add Valuation' }).click();
   await expect(page).toHaveURL(/\?date=2025-01-01&add=valuation$/);
-  const drawer = addDrawer(page, 'Add Valuation');
+  const drawer = addDrawer(page, 'Valuation');
   const fixedRealEstate = drawer.getByLabel('Real Estate', { exact: true });
   await expect(fixedRealEstate).toHaveValue(name);
   await expect(fixedRealEstate).not.toBeEditable();
