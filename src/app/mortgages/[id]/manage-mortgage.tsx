@@ -1,12 +1,7 @@
 import { GROUP_LABEL_CLASS } from '@/components/surface';
-import type {
-  MortgageSummary,
-  PledgeCandidate,
-  TrancheCandidate,
-} from '@/server/services/mortgages';
+import type { MortgageSummary, PledgeCandidate } from '@/server/services/mortgages';
 import type { RealEstate } from '@/server/services/real-estate';
 import {
-  AddTrancheForm,
   ChangeRealEstateForm,
   DeleteTrancheButton,
   EditTrancheTermsForm,
@@ -17,24 +12,19 @@ import { ManageFold } from './manage-fold';
 
 interface ManageMortgageProps {
   summary: MortgageSummary;
-  trancheCandidates: readonly TrancheCandidate[];
   pledgeCandidates: readonly PledgeCandidate[];
   realEstate: readonly RealEstate[];
 }
 
 /**
- * Every form of the Mortgage page, folded away at its foot so the figures lead (open on arrival while there is no Tranche): each Tranche's
- * terms (opened one at a time), adding a Tranche, pledging a 3a Account, choosing the Real Estate
- * it is secured on and renaming. Also open on arrival while it names no Real Estate.
+ * Every form editing the Mortgage, folded away at the foot of its page so the figures lead: each
+ * Tranche's terms (opened one at a time), pledging a 3a Account, choosing the Real Estate it is
+ * secured on and renaming. Open on arrival while it names no Real Estate. A Tranche is added from
+ * the page's Add button instead.
  */
-export function ManageMortgage({
-  summary,
-  trancheCandidates,
-  pledgeCandidates,
-  realEstate,
-}: ManageMortgageProps) {
+export function ManageMortgage({ summary, pledgeCandidates, realEstate }: ManageMortgageProps) {
   return (
-    <ManageFold isOpenAtFirst={summary.tranches.length === 0 || summary.realEstate === null}>
+    <ManageFold isOpenAtFirst={summary.realEstate === null}>
       <div className="mt-5 grid max-w-5xl items-start gap-10 lg:grid-cols-2">
         <div className="flex flex-col gap-4">
           {summary.tranches.length > 0 && (
@@ -53,16 +43,6 @@ export function ManageMortgage({
               ))}
             </div>
           )}
-          <section aria-labelledby="add-tranche" className="flex flex-col gap-2">
-            <h3 id="add-tranche" className={GROUP_LABEL_CLASS}>
-              Add a Tranche
-            </h3>
-            <AddTrancheForm
-              mortgageId={summary.id}
-              candidates={trancheCandidates}
-              tranches={summary.tranches}
-            />
-          </section>
         </div>
         <div className="flex flex-col gap-4">
           <section aria-labelledby="pledge" className="flex flex-col gap-2">
