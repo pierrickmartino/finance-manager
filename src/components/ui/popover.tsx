@@ -6,12 +6,13 @@ import { cn } from '@/lib/utils';
 import { POPOVER_CLASS } from '../surface';
 
 /**
- * shadcn/ui's Popover (Radix): a floating layer (`POPOVER_CLASS`) under its trigger, closed by Esc
- * or a click outside, focus back on the trigger. Only the parts the app uses so far; add the
+ * shadcn/ui's Popover (Radix): a floating panel (`POPOVER_CLASS`) opened by its trigger. Escape
+ * or a click outside closes it and hands focus back to the trigger; it handles the Escape, so a
+ * layer around it (a `Menu`, a drawer) stays open. Only the parts the app uses so far; add the
  * others from shadcn as they are needed.
  *
- * Compose: `<Popover><PopoverTrigger asChild><button/></PopoverTrigger>
- * <PopoverContent>…</PopoverContent></Popover>`.
+ * Compose: `<Popover open? onOpenChange?><PopoverTrigger asChild>…</PopoverTrigger>
+ * <PopoverContent aria-label container?>…</PopoverContent></Popover>`.
  */
 export function Popover(props: ComponentProps<typeof PopoverPrimitive.Root>) {
   return <PopoverPrimitive.Root data-slot="popover" {...props} />;
@@ -30,7 +31,7 @@ interface PopoverContentProps extends ComponentProps<typeof PopoverPrimitive.Con
   container?: HTMLElement | null;
 }
 
-/** The floating panel, 4px under the trigger. */
+/** The floating panel, 4px under the trigger, above every layer (`z-50`). */
 export function PopoverContent({
   className,
   align = 'center',
