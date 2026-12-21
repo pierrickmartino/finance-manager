@@ -141,3 +141,62 @@ describe('linking each Mortgage to its Real Estate (ADR-0045)', () => {
     });
   });
 });
+
+describe('naming the Holder of a 3a Account (ADR-0047)', () => {
+  const name = `${inject('testDatabase').prefix}_account_holder`;
+  const url = databaseUrl(name);
+  const MIGRATION = '20261221214401_create_holder';
+
+  beforeAll(() => createDatabase(name));
+  afterAll(() => dropDatabase(name));
+
+  async function withClient<T>(run: (client: pg.Client) => Promise<T>): Promise<T> {
+    const client = new pg.Client({ connectionString: url });
+    await client.connect();
+    try {
+      return await run(client);
+    } finally {
+      await client.end();
+    }
+  }
+
+  it('keeps each existing Account, without a Holder, and lets only a 3a one name a Holder', async () => {
+    await migrate(url, { quiet: true });
+    // Rolls back every later migration too, so the test holds as new ones are added.
+    for (;;) {
+      const [rolledBack] = await migrate(url, { direction: 'down', quiet: true });
+      if (!rolledBack || rolledBack === MIGRATION) break;
+    }
+    await withClient(async (client) => {
+      const bank = await client.query<{ id: string }>(
+        `INSERT INTO bank (name) VALUES ('VIAC') RETURNING id`,
+      );
+      await client.query(
+        `INSERT INTO account (bank_id, name, kind, currency, opening_balance_minor)
+         VALUES ($1, 'Pillar', '3a', 'CHF', 100), ($1, 'Savings', 'savings', 'CHF', 200)`,
+        [bank.rows[0]!.id],
+      );
+    });
+
+    await migrate(url, { quiet: true });
+
+    await withClient(async (client) => {
+      const accounts = await client.query(
+        `SELECT name, holder_id AS "holderId" FROM account ORDER BY name`,
+      );
+      expect(accounts.rows).toEqual([
+        { name: 'Pillar', holderId: null },
+        { name: 'Savings', holderId: null },
+      ]);
+      const holder = await client.query<{ id: string }>(
+        `INSERT INTO holder (name) VALUES ('Anna') RETURNING id`,
+      );
+      const setHolder = `UPDATE account SET holder_id = $1 WHERE kind = $2`;
+      await client.query(setHolder, [holder.rows[0]!.id, '3a']);
+      await expect(client.query(setHolder, [holder.rows[0]!.id, 'savings'])).rejects.toMatchObject({
+        constraint: 'account_holder_only_3a',
+      });
+      await expect(client.query(`DELETE FROM holder`)).rejects.toMatchObject({ code: '23503' });
+    });
+  });
+});

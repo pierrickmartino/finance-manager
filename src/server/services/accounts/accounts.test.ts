@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
 import { createBank, type Bank } from '../banks';
 import { listHistory } from '../history';
-import { archiveAccount, createAccount, getAccount, listAccounts, updateAccount } from '.';
+import { createHolder, deleteHolder, listHolders, type Holder } from '../pension';
+import {
+  archiveAccount,
+  createAccount,
+  getAccount,
+  listAccounts,
+  updateAccount,
+  type AccountInput,
+} from '.';
 
 const t = setupTestDatabase();
 
@@ -36,6 +44,7 @@ describe('Accounts', () => {
       importFormat: 'ubs_csv',
       openingBalanceMinor: 123456,
       openingDate: '2021-01-01',
+      holderId: null,
       archivedAt: null,
       balanceMinor: 123456,
       balanceSnapshotDate: null,
@@ -255,6 +264,95 @@ describe('Accounts', () => {
 
       expect(await getAccount(t.ctx, original.id)).toEqual(original);
       expect(await listHistory(t.ctx)).toEqual(historyBefore);
+    });
+  });
+
+  describe('the Holder of a 3a Account', () => {
+    /** What a 3a Account at a new Bank is created from, and two Holders. */
+    async function setup(): Promise<{ pillar: AccountInput; anna: Holder; paul: Holder }> {
+      const viac = await bank('VIAC');
+      return {
+        pillar: {
+          bankId: viac.id,
+          name: '3a',
+          currency: 'CHF',
+          kind: '3a',
+          openingBalanceMinor: 1000,
+        },
+        anna: await createHolder(t.ctx, { name: 'Anna' }),
+        paul: await createHolder(t.ctx, { name: 'Paul' }),
+      };
+    }
+
+    it('is set, changed and cleared, each in the History', async () => {
+      const { pillar, anna, paul } = await setup();
+      const { id } = await createAccount(t.ctx, pillar);
+
+      const set = await updateAccount(t.ctx, id, { ...pillar, holderId: anna.id });
+      expect(set.holderId).toBe(anna.id);
+      const changed = await updateAccount(t.ctx, id, { ...pillar, holderId: paul.id });
+      expect(changed.holderId).toBe(paul.id);
+      const cleared = await updateAccount(t.ctx, id, { ...pillar, holderId: '' });
+      expect(cleared.holderId).toBeNull();
+
+      expect(await listHistory(t.ctx, { entityId: id, limit: 3 })).toMatchObject([
+        { field: 'holderId', before: paul.id, after: null },
+        { field: 'holderId', before: anna.id, after: paul.id },
+        { field: 'holderId', before: null, after: anna.id },
+      ]);
+    });
+
+    it('can be given as the Account is created', async () => {
+      const { pillar, anna } = await setup();
+
+      const account = await createAccount(t.ctx, { ...pillar, holderId: anna.id });
+
+      expect(await getAccount(t.ctx, account.id)).toMatchObject({ holderId: anna.id });
+    });
+
+    it.each(['current', 'savings', 'loan', 'credit_card'] as const)(
+      'is refused on a %s Account',
+      async (kind) => {
+        const { pillar, anna } = await setup();
+        const refusal = {
+          code: 'validation',
+          message: 'Only a 3a Account can have a Holder',
+          fieldErrors: { holderId: 'Only a 3a Account can have a Holder' },
+        };
+
+        await expect(
+          createAccount(t.ctx, { ...pillar, kind, holderId: anna.id }),
+        ).rejects.toMatchObject(refusal);
+        // Nor can a 3a Account keep its Holder as it becomes another kind.
+        const { id } = await createAccount(t.ctx, { ...pillar, holderId: anna.id });
+        await expect(
+          updateAccount(t.ctx, id, { ...pillar, kind, holderId: anna.id }),
+        ).rejects.toMatchObject(refusal);
+        expect(await getAccount(t.ctx, id)).toMatchObject({ kind: '3a', holderId: anna.id });
+      },
+    );
+
+    it('must exist', async () => {
+      const { pillar } = await setup();
+
+      await expect(
+        createAccount(t.ctx, { ...pillar, holderId: '00000000-0000-4000-8000-000000000000' }),
+      ).rejects.toMatchObject({ code: 'not_found', message: 'Holder not found' });
+    });
+
+    it('cannot be deleted while the Account names it, and says why', async () => {
+      const { pillar, anna, paul } = await setup();
+      const { id } = await createAccount(t.ctx, { ...pillar, holderId: anna.id });
+
+      await expect(deleteHolder(t.ctx, anna.id)).rejects.toMatchObject({
+        code: 'conflict',
+        message: `"Anna" can't be deleted while a 3a Account names this Holder: "3a". Change or clear the Holder there first.`,
+      });
+      expect(await listHolders(t.ctx)).toEqual([anna, paul]);
+
+      await updateAccount(t.ctx, id, pillar);
+      await deleteHolder(t.ctx, anna.id);
+      expect(await listHolders(t.ctx)).toEqual([paul]);
     });
   });
 

@@ -9,6 +9,7 @@ import {
   ValidationError,
 } from '../errors';
 import type { HistorySnapshot } from '../history';
+import { findHolder } from '../pension/holders';
 import {
   accountInput,
   type AccountInput,
@@ -39,6 +40,8 @@ export interface Account {
   /** Integer minor units of the Account's Currency. */
   openingBalanceMinor: number;
   openingDate: string | null;
+  /** The Holder of a 3a Account; null on any other kind, or while none is set. */
+  holderId: string | null;
   archivedAt: Date | null;
   /** Current balance in the Account's own Currency, in minor units. */
   balanceMinor: number;
@@ -66,7 +69,8 @@ const SELECT_ACCOUNT = `
   SELECT a.id, a.bank_id AS "bankId", b.name AS "bankName", a.name, a.currency, a.iban,
          a.kind, a.import_format AS "importFormat",
          a.opening_balance_minor AS "openingBalanceMinor", a.opening_date AS "openingDate",
-         a.archived_at AS "archivedAt", ${NATIVE_BALANCE} AS "balanceMinor",
+         a.holder_id AS "holderId", a.archived_at AS "archivedAt",
+         ${NATIVE_BALANCE} AS "balanceMinor",
          CASE WHEN ${IS_SNAPSHOT_ONLY} THEN latest.date END AS "balanceSnapshotDate"
   FROM account a
   JOIN bank b ON b.id = a.bank_id
@@ -91,6 +95,7 @@ function snapshot(account: Account): HistorySnapshot {
     importFormat: account.importFormat,
     openingBalanceMinor: account.openingBalanceMinor,
     openingDate: account.openingDate,
+    holderId: account.holderId,
     archivedAt: account.archivedAt?.toISOString() ?? null,
   };
 }
@@ -151,6 +156,7 @@ function accountValues(input: ValidAccountInput): unknown[] {
     input.importFormat,
     input.openingBalanceMinor,
     input.openingDate,
+    input.holderId,
   ];
 }
 
@@ -158,11 +164,13 @@ export async function createAccount(ctx: ServiceContext, input: AccountInput): P
   const values = parseInput(accountInput, input);
   return mutate(ctx, async ({ tx, history }) => {
     const bankName = await requireBankName(tx, values.bankId);
+    // Locked so it can't be deleted before the Account names it.
+    if (values.holderId) await findHolder(tx, values.holderId, true);
     const inserted = await withUniqueChecks(values, bankName, () =>
       tx.query<{ id: string }>(
         `INSERT INTO account (bank_id, name, kind, currency, iban, import_format,
-                              opening_balance_minor, opening_date)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+                              opening_balance_minor, opening_date, holder_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
         accountValues(values),
       ),
     );
@@ -181,6 +189,8 @@ export async function updateAccount(
   return mutate(ctx, async ({ tx, history }) => {
     const before = await findAccount(tx, id, true);
     const bankName = await requireBankName(tx, values.bankId);
+    // Locked so it can't be deleted before the Account names it.
+    if (values.holderId) await findHolder(tx, values.holderId, true);
     const changesLedger =
       values.importFormat !== before.importFormat || values.currency !== before.currency;
     if (changesLedger && (await hasTransactions(tx, id))) {
@@ -193,8 +203,8 @@ export async function updateAccount(
       tx.query(
         `UPDATE account
          SET bank_id = $1, name = $2, kind = $3, currency = $4, iban = $5, import_format = $6,
-             opening_balance_minor = $7, opening_date = $8
-         WHERE id = $9`,
+             opening_balance_minor = $7, opening_date = $8, holder_id = $9
+         WHERE id = $10`,
         [...accountValues(values), id],
       ),
     );

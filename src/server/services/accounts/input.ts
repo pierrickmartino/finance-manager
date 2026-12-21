@@ -47,7 +47,7 @@ function blankToNull<S extends z.ZodType>(schema: S) {
   );
 }
 
-export const accountInput = z.object({
+const accountFields = z.object({
   bankId: z.uuid({ error: 'Bank is required' }),
   name: z
     .string()
@@ -72,7 +72,13 @@ export const accountInput = z.object({
     error: 'Opening balance must be a whole number of minor units',
   }),
   openingDate: blankToNull(z.iso.date({ error: 'Opening date must be a date (YYYY-MM-DD)' })),
+  holderId: blankToNull(z.uuid({ error: 'Unknown Holder' })),
 });
+
+export const accountInput = accountFields.refine(
+  ({ kind, holderId }) => holderId === null || kind === '3a',
+  { error: 'Only a 3a Account can have a Holder', path: ['holderId'] },
+);
 
 /**
  * What creating or editing an Account takes. Amounts are integer minor units (ADR-0002).
@@ -87,6 +93,8 @@ export interface AccountInput {
   importFormat?: ImportFormat | '' | null;
   openingBalanceMinor: number;
   openingDate?: string | null;
+  /** The Holder's id; only a 3a Account can have one (ADR-0047). */
+  holderId?: string | null;
 }
 
 export type ValidAccountInput = z.output<typeof accountInput>;
