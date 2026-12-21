@@ -1,3 +1,4 @@
+import type { AccountKind } from '@/lib/accounts/kinds';
 import { logoUrl } from '@/lib/website';
 import type { AccountBalancesCard } from '@/lib/analytics/cards';
 import {
@@ -18,14 +19,14 @@ import type { ReportTable } from '../reporting/engine';
 import { reportQueryInput, type ReportQuery } from '../reporting/query';
 
 /**
- * Analytics' Account balances in CHF, drawn as two strips of Banks, Liquid assets then Debt (the
- * loan Accounts): each Bank's Accounts' balances today on that side, converted to the Base
- * currency at today's FX rate (an archived Account only while it still holds money), with the
- * Bank's logo and how many Accounts it holds there, each opening its Bank. A Bank holding both
- * stands on both sides. Between them, each Real Estate worth more than zero today, opening its
- * page (ADR-0045). Each strip's total is its subtotal, and Net worth adds the three. It doesn't
- * depend on the Period. Its `unconvertedCount` counts Accounts left out of the totals for want of
- * an FX rate.
+ * Analytics' Account balances in CHF, drawn as three strips of Banks, Liquid assets, Locked (the
+ * 3a Accounts, ADR-0047) and Debt (the loan Accounts): each Bank's Accounts' balances today on
+ * that side, converted to the Base currency at today's FX rate (an archived Account only while it
+ * still holds money), with the Bank's logo and how many Accounts it holds there, each opening its
+ * Bank. A Bank stands on every side it holds an Account of. Between Locked and Debt, each Real
+ * Estate worth more than zero today, opening its page (ADR-0045). Each strip's total is its
+ * subtotal, and Net worth adds the four. It doesn't depend on the Period. Its `unconvertedCount`
+ * counts Accounts left out of the totals for want of an FX rate.
  */
 
 export const ACCOUNT_BALANCES = `Account balances in ${BASE_CURRENCY}`;
@@ -84,8 +85,16 @@ function bankTable(groups: readonly BankGroup[], date: string): ReportTable {
   };
 }
 
-/** Debt (GLOSSARY): a loan Account's balance; every other kind is a Liquid asset. */
-const isDebt = (balance: AccountBalance): boolean => balance.account.kind === 'loan';
+/** Where an Account counts on the Card, by its kind (GLOSSARY: Liquid assets, Locked, Debt). */
+type Side = 'liquidAssets' | 'locked' | 'debt';
+
+const SIDE_BY_KIND: Record<AccountKind, Side> = {
+  current: 'liquidAssets',
+  savings: 'liquidAssets',
+  credit_card: 'liquidAssets',
+  '3a': 'locked',
+  loan: 'debt',
+};
 
 /** One side's strip: its Banks, largest first, its total the side's subtotal. */
 function sideStrip(
@@ -111,12 +120,13 @@ export async function accountBalances(
     listRealEstate(ctx, { date: today }),
   ]);
   const shown = balances.filter(isShown);
-  const liquidAssets = sideStrip(
-    banks,
-    shown.filter((balance) => !isDebt(balance)),
-    today,
-  );
-  const debt = sideStrip(banks, shown.filter(isDebt), today);
+  const strip = (side: Side): BankStripMark =>
+    sideStrip(
+      banks,
+      shown.filter((balance) => SIDE_BY_KIND[balance.account.kind] === side),
+      today,
+    );
+  const liquidAssets = strip('liquidAssets');
   const realEstate = realEstateStripMark(
     realEstateValues,
     realEstatePath,
@@ -129,7 +139,8 @@ export async function accountBalances(
     isEmpty: counted.length === 0 && realEstate.items.length === 0,
     unconvertedCount: counted.filter((balance) => balance.chf === null).length,
     liquidAssets,
-    debt,
+    locked: strip('locked'),
+    debt: strip('debt'),
     realEstate,
     net: {
       total: addKnown(convertedSum(counted), realEstate.total),
