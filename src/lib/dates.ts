@@ -76,6 +76,9 @@ export function monthsEarlier(iso: string, months: number): string {
   return isoDate({ ...start, day: Math.min(dateParts(iso).day, daysInMonth(index)) });
 }
 
+/** A date `months` months later, its day capped at its month's end (30 November → 28 February). */
+export const monthsLater = (iso: string, months: number): string => monthsEarlier(iso, -months);
+
 /** A date `years` years earlier, its day capped at its month's end (29 February → 28th). */
 export const yearsEarlier = (iso: string, years: number): string =>
   monthsEarlier(iso, years * MONTHS_PER_YEAR);
