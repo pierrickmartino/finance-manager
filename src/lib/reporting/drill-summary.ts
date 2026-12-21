@@ -1,11 +1,8 @@
 import { formatSignedPercent } from '@/lib/format';
 import type { CellTransactionPage } from '@/server/services/reporting/drill';
-import {
-  MONEY_DIRECTION_LABELS,
-  UNCLASSIFIED_LABEL,
-  type ReportQuery,
-} from '@/server/services/reporting/query';
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { MONEY_DIRECTION_LABELS, UNCLASSIFIED_LABEL } from '@/lib/reporting/axes';
+import type { ReportQuery } from '@/server/services/reporting/query';
+import { BASE_CURRENCY } from '@/lib/currency';
 import { divideRounded } from './average';
 import { includesCapital } from './capital';
 import { changeOverAverage } from './overview';

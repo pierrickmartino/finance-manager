@@ -1,4 +1,4 @@
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { FieldError } from '@/components/form';

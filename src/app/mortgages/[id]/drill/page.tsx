@@ -7,7 +7,7 @@ import { plural } from '@/lib/reporting/drill-summary';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { NotFoundError } from '@/server/services/errors';
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import { swissToday } from '@/server/services/fx/dates';
 import {
   listMortgageDrill,

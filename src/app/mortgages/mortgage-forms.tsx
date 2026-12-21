@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { useFormatter } from '@/components/formatter-provider';
 import { addAccountHref } from '@/lib/accounts/links';
 import { addHref } from '@/lib/add-param';
-import { RATE_TYPE_LABELS, RATE_TYPES } from '@/server/services/mortgages/input';
+import { RATE_TYPE_LABELS, RATE_TYPES } from '@/lib/mortgages/rate-types';
 import { basisPointsText } from '@/lib/mortgages/basis-points';
 import type {
   Mortgage,

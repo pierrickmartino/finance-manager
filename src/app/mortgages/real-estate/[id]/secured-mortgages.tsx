@@ -9,7 +9,7 @@ import {
 import type { Formatter } from '@/lib/format';
 import { mortgagePath } from '@/lib/mortgages/links';
 import { wholeChf } from '@/lib/real-estate/format';
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import type { RealEstateSummary } from '@/server/services/mortgages';
 import { HEAD_CELL, NUMBER_CELL, NUMBER_HEAD_CELL } from '../../[id]/table-cells';
 

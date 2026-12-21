@@ -6,7 +6,7 @@ import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { getAccount } from '@/server/services/accounts';
 import { NotFoundError } from '@/server/services/errors';
-import { getImport, listImportTransactions, type Import } from '@/server/services/imports';
+import { getImport, listImportTransactions } from '@/server/services/imports';
 import { deleteImportedTransactionAction, undoImportAction } from '../../../../imports/actions';
 import { ConfirmActionButton } from '../../../../imports/confirm-action-button';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
@@ -19,11 +19,10 @@ interface ImportPageProps {
   params: Promise<{ id: string; importId: string }>;
 }
 
-async function loadImport(accountId: string, importId: string): Promise<Import> {
+/** What `read` returns, or the 404 page once the Import or its Account is gone. */
+async function orNotFound<T>(read: Promise<T>): Promise<T> {
   try {
-    const found = await getImport(await getServiceContext(), importId);
-    if (found.accountId !== accountId) notFound();
-    return found;
+    return await read;
   } catch (error: unknown) {
     if (error instanceof NotFoundError) notFound();
     throw error;
@@ -33,13 +32,18 @@ async function loadImport(accountId: string, importId: string): Promise<Import> 
 /** One committed Import (spec 32-34): its Transactions, undo, and deleting one Transaction. */
 export default async function ImportPage({ params }: ImportPageProps) {
   const { id, importId } = await params;
-  const found = await loadImport(id, importId);
   const ctx = await getServiceContext();
-  const [account, transactions, fmt] = await Promise.all([
-    getAccount(ctx, found.accountId),
-    listImportTransactions(ctx, found.id),
-    getFormatter(),
-  ]);
+  // All read at once, keyed by the ids: a missing Import or Account turns into the 404 page.
+  const [found, account, transactions, fmt] = await orNotFound(
+    Promise.all([
+      getImport(ctx, importId),
+      getAccount(ctx, id),
+      listImportTransactions(ctx, importId),
+      getFormatter(),
+    ]),
+  );
+  // An Import is shown under its own Account only.
+  if (found.accountId !== account.id) notFound();
   const money = (minor: number) => fmt.amount(minor, { currency: account.currency });
   const historyHref = `/history?entityType=import&entityId=${encodeURIComponent(found.id)}`;
 

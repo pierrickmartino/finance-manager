@@ -7,7 +7,7 @@ import { usePinnedColumns } from '@/components/pinned-columns';
 import { useScrollEdges, useScrollFade } from '@/components/scroll-fade';
 import { useReturnPlace } from '@/components/use-return-place';
 import { useRovingLinks } from '@/components/use-roving-links';
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import {
   BELOW_HUE,
   cellText,

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { KEY_FIGURE_AMOUNT_CLASS, PLACEHOLDER_CLASS, TITLE_ROW_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { KEY_FIGURES, type AnalyticsKeyFigures, type KeyFigure } from '@/server/services/analytics';
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import { FigureSparklineMark } from './figure-sparkline-mark';
 import { ChangeLine } from './key-figure-change';
 import { UnconvertedNote } from './section';

@@ -1,5 +1,5 @@
 import type { Formatter } from '@/lib/format';
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import type { Payee } from '@/server/services/payees';
 import { payeesHref, type PayeesLocation } from './location';
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import {
   startTransition,
   useActionState,
@@ -22,7 +22,7 @@ import {
   IMPORT_FORMAT_LABELS,
   IMPORT_FORMATS,
   type AccountKind,
-} from '@/server/services/accounts/input';
+} from '@/lib/accounts/kinds';
 import type { Account } from '@/server/services/accounts';
 import type { Bank } from '@/server/services/banks';
 import { usePendingGo } from './accounts-pending';

@@ -23,7 +23,7 @@ import { REAL_ESTATE_SECTION_HREF, realEstatePath } from '@/lib/real-estate/link
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { NotFoundError } from '@/server/services/errors';
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import { swissToday } from '@/server/services/fx/dates';
 import { getRealEstateSummary, type RealEstateSummary } from '@/server/services/mortgages';
 import type { ValuationChange } from '@/server/services/real-estate';

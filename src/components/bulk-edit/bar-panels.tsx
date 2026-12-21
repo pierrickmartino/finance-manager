@@ -18,7 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { isApplyAndNextKey } from '@/lib/list-step-keys';
 import { transactionCountLabel } from '@/lib/text';
-import { MAX_PAYEE_NAME_LENGTH } from '@/server/services/payees/model';
+import { MAX_PAYEE_NAME_LENGTH } from '@/lib/payees';
 import type { BulkEditLists } from './bulk-action-bar';
 import type { BulkEdit } from './use-bulk-edit-run';
 

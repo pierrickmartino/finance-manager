@@ -15,8 +15,7 @@ export async function GET(request: NextRequest): Promise<Response> {
   if (!(await getCurrentSession())) {
     return Response.json({ error: 'Not signed in' }, { status: 401 });
   }
-  const ctx = await getServiceContext();
-  const fmt = await getFormatter();
+  const [ctx, fmt] = await Promise.all([getServiceContext(), getFormatter()]);
   const search = readTransactionSearch(
     Object.fromEntries(request.nextUrl.searchParams),
     fmt.settings.numberFormat,

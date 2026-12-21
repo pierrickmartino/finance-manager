@@ -95,8 +95,7 @@ export default async function AnalyticsPage({
   const legacy = legacyPeriod(params);
   const cardPeriods = cardPeriodsFromParams(params);
   if (legacy) redirect(analyticsHref({ period: legacy, cardPeriods }));
-  const ctx = await getServiceContext();
-  const fmt = await getFormatter();
+  const [ctx, fmt] = await Promise.all([getServiceContext(), getFormatter()]);
   const chosen = periodFromParams(params);
   // Started now, and awaited by the section that shows each (nothing is awaited in between).
   const { sections, today, presetDates, hasTransactions, reading, readingFor } =

@@ -1,5 +1,5 @@
 import type { Measure, ReportHeader } from '@/server/services/reporting';
-import { UNCLASSIFIED_LABEL } from '@/server/services/reporting/query';
+import { UNCLASSIFIED_LABEL } from '@/lib/reporting/axes';
 import { divideRounded } from './average';
 import type { ChartSource, RowTree, RowTreeChild } from './chart-data';
 import { intervalLabel, isRunningInterval } from './interval-label';

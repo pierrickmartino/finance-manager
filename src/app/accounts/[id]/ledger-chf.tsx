@@ -1,4 +1,4 @@
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
 import type { ChfValue } from '@/server/services/fx';
 

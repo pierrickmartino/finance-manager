@@ -4,11 +4,11 @@ import {
   type AxisSelector,
   type CellRef,
 } from '@/server/services/reporting/cell-ref';
-import {
-  type MoneyDirection,
-  type ReportFilters,
-  type ReportQuery,
-  type ReportQueryInput,
+import type { MoneyDirection } from '@/lib/reporting/axes';
+import type {
+  ReportFilters,
+  ReportQuery,
+  ReportQueryInput,
 } from '@/server/services/reporting/query';
 
 /**

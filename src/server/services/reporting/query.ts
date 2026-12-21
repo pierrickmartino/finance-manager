@@ -1,55 +1,35 @@
 import { z } from 'zod';
 import { CATEGORY_GROUP_TYPES } from '../categories/model';
+import {
+  TIME_AXES,
+  REPORT_AXES,
+  MEASURES,
+  MAX_LIVE_PERIODS,
+  MONEY_DIRECTIONS,
+} from '@/lib/reporting/axes';
 
 /**
  * The report query definition (spec 99–103): filters, a date range, up to two axes and a
  * measure. It is stored as JSON on a Card and compiled into one SQL query by the engine.
  */
 
-export const TIME_AXES = ['day', 'month', 'quarter', 'year'] as const;
-export type TimeAxis = (typeof TIME_AXES)[number];
+export {
+  TIME_AXES,
+  REPORT_AXES,
+  AXIS_LABELS,
+  isTimeAxis,
+  MEASURES,
+  MEASURE_LABELS,
+  MAX_LIVE_PERIODS,
+  MONEY_DIRECTIONS,
+  MONEY_DIRECTION_LABELS,
+  UNCLASSIFIED_LABEL,
+  type TimeAxis,
+  type ReportAxis,
+  type Measure,
+  type MoneyDirection,
+} from '@/lib/reporting/axes';
 
-export const REPORT_AXES = [
-  ...TIME_AXES,
-  'categoryGroupType',
-  'categoryGroup',
-  'category',
-  'account',
-  'payee',
-  'tag',
-  'currency',
-] as const;
-export type ReportAxis = (typeof REPORT_AXES)[number];
-
-export const AXIS_LABELS: Record<ReportAxis, string> = {
-  day: 'Day',
-  month: 'Month',
-  quarter: 'Quarter',
-  year: 'Year',
-  categoryGroupType: 'Category group type',
-  categoryGroup: 'Category group',
-  category: 'Category',
-  account: 'Account',
-  payee: 'Payee',
-  tag: 'Tag',
-  currency: 'Currency',
-};
-
-export function isTimeAxis(axis: ReportAxis | null | undefined): axis is TimeAxis {
-  return (TIME_AXES as readonly string[]).includes(axis ?? '');
-}
-
-export const MEASURES = ['sum', 'count', 'average'] as const;
-export type Measure = (typeof MEASURES)[number];
-
-export const MEASURE_LABELS: Record<Measure, string> = {
-  sum: 'Sum',
-  count: 'Count',
-  average: 'Average per period',
-};
-
-/** The longest live range of months, quarters or years, in periods. Days are not capped. */
-export const MAX_LIVE_PERIODS = 120;
 /** The longest fixed range, in days (about 50 years). */
 const MAX_FIXED_DAYS = 18_300;
 
@@ -106,19 +86,6 @@ export const dateRangeInput = z.discriminatedUnion(
   { error: 'Choose a date range' },
 );
 export type DateRange = z.output<typeof dateRangeInput>;
-
-/** Money in (a positive amount) or money out (a negative one). */
-export const MONEY_DIRECTIONS = ['in', 'out'] as const;
-export type MoneyDirection = (typeof MONEY_DIRECTIONS)[number];
-
-/** Each direction in words, as a Drill-down and Categories per interval's rows say it. */
-export const MONEY_DIRECTION_LABELS: Record<MoneyDirection, string> = {
-  in: 'Money in',
-  out: 'Money out',
-};
-
-/** What is still Unclassified (GLOSSARY), as a report's "none" Category bucket is named. */
-export const UNCLASSIFIED_LABEL = 'Unclassified';
 
 const filtersInput = z
   .object({

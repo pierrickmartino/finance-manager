@@ -26,9 +26,9 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const settings = await getRequestDisplaySettings();
+  const [settings, session] = await Promise.all([getRequestDisplaySettings(), getCurrentSession()]);
   // Login and setup render in this layout too: show the app shell only when signed in.
-  const isSignedIn = (await getCurrentSession()) !== null;
+  const isSignedIn = session !== null;
   return (
     <html lang="en" className={archivo.variable}>
       <body>

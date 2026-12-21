@@ -5,7 +5,7 @@ import type {
   CategoryGroupType,
   CategoryTotalInterval,
 } from '@/server/services/categories';
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import type { PayeeSparklineInterval } from '@/app/payees/payee-sparkline';
 import { upward } from './stacked-bars';
 

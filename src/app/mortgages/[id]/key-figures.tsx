@@ -2,7 +2,7 @@ import { FigureLink } from '@/app/analytics/card/figure-link';
 import { presetLabel } from '@/lib/analytics/period';
 import type { Formatter } from '@/lib/format';
 import { nextMaturity } from '@/lib/mortgages/timeline';
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import type { MortgagePeriod, MortgageSummary } from '@/server/services/mortgages';
 import { KeyFigure } from '../key-figure';
 import { timeLeftLabel } from '../view';

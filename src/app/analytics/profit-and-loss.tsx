@@ -10,7 +10,7 @@ import {
   type ProfitAndLossRowId,
 } from '@/server/services/analytics';
 import { comparisonPeriod } from '@/server/services/analytics/comparison-period';
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import { SectionCardPeriod } from './card-section';
 import { FIGURE_LINK_CLASS } from './card/figure-link';
 import { FigureSparklineMark } from './figure-sparkline-mark';

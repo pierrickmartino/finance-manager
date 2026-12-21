@@ -6,7 +6,7 @@ import { ROVING_BARS_HINT, ScaleLine, useRovingBars } from '@/components/interva
 import { axisLabels } from '@/lib/reporting/axis-labels';
 import { useTapToShow } from '@/app/analytics/card/use-plot-pointer';
 import { useFormatter } from '@/components/formatter-provider';
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import type { PayeeTotalInterval } from '@/server/services/payees';
 import { isIntervalLabelled, payeeIntervalBars, type PayeeIntervalBar } from './interval-bars';
 import { intervalNoun } from './interval-scale';

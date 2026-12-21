@@ -19,12 +19,10 @@ import {
   listPledgeCandidates,
   listTrancheCandidates,
   readMortgageOverPeriod,
-  type MortgagePeriod,
   type MortgageSummary,
   type PledgedSummary,
 } from '@/server/services/mortgages';
 import { listRealEstate } from '@/server/services/real-estate';
-import type { PeriodPreset } from '@/lib/analytics/period';
 import { AddTrancheForm, UnpledgeButton } from '../mortgage-forms';
 import { MORTGAGES_PATH, mortgagePeriodOf, type MortgageParams } from '../view';
 import { KeyFigures } from './key-figures';
@@ -51,20 +49,6 @@ async function orNotFound<T>(read: Promise<T>): Promise<T> {
   }
 }
 
-async function loadMortgage(
-  id: string,
-  today: string,
-  preset: PeriodPreset,
-): Promise<[MortgageSummary, MortgagePeriod]> {
-  const ctx = await getServiceContext();
-  return orNotFound(
-    Promise.all([
-      getMortgageSummary(ctx, id, { date: today }),
-      readMortgageOverPeriod(ctx, id, { preset, today }),
-    ]),
-  );
-}
-
 /**
  * The Mortgage page (GLOSSARY: Mortgage page), read by time, since its decisions are Maturity
  * dates: a ruled row of key figures (Outstanding balance, Net debt, the Effective rate over the
@@ -79,14 +63,18 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
   const { id } = await params;
   const preset = mortgagePeriodOf(await searchParams);
   const today = swissToday();
-  const [summary, period] = await loadMortgage(id, today, preset);
   const ctx = await getServiceContext();
-  const [trancheCandidates, pledgeCandidates, realEstate, fmt] = await Promise.all([
-    listTrancheCandidates(ctx, summary.id),
-    listPledgeCandidates(ctx),
-    listRealEstate(ctx, { date: today }),
-    getFormatter(),
-  ]);
+  // All read at once, keyed by the id: a missing Mortgage turns into the 404 page.
+  const [summary, period, trancheCandidates, pledgeCandidates, realEstate, fmt] = await orNotFound(
+    Promise.all([
+      getMortgageSummary(ctx, id, { date: today }),
+      readMortgageOverPeriod(ctx, id, { preset, today }),
+      listTrancheCandidates(ctx, id),
+      listPledgeCandidates(ctx),
+      listRealEstate(ctx, { date: today }),
+      getFormatter(),
+    ]),
+  );
 
   return (
     <PeriodPendingProvider>

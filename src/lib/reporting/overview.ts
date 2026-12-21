@@ -1,5 +1,5 @@
 import type { ReportHeader } from '@/server/services/reporting';
-import type { TimeAxis } from '@/server/services/reporting/query';
+import type { TimeAxis } from '@/lib/reporting/axes';
 import { periodSumDrill, type ChartSource } from './chart-data';
 import { drillUrl } from './drill-link';
 import type { FlowSlots, FlowSource } from './flow-source';

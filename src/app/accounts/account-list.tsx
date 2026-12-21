@@ -1,4 +1,4 @@
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import Link from 'next/link';
 import { Logo } from '@/components/logo';
 import { BADGE_CLASS, CARD_CLASS, GROUP_LABEL_CLASS } from '@/components/surface';
@@ -6,7 +6,7 @@ import { accountHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
 import { logoUrl } from '@/lib/website';
 import type { AccountBalance } from '@/server/services/accounts/balances';
-import type { AccountKind } from '@/server/services/accounts/input';
+import type { AccountKind } from '@/lib/accounts/kinds';
 import type { RealEstateValue } from '@/server/services/real-estate';
 import { AccountListNav, AccountRowLink } from './accounts-pending';
 import { RealEstateLines } from './real-estate-lines';
