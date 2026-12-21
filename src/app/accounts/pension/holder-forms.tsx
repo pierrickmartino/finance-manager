@@ -50,8 +50,8 @@ export function RenameHolderForm({ holder }: { holder: Holder }) {
   );
 }
 
-/** Deletes the Holder, once confirmed; refused, saying why, while a 3a Account or a Pension asset
- * names it. */
+/** Deletes the Holder, once confirmed; refused, saying why, while a 3a Account, a Pension asset
+ * or a Life policy names it. */
 export function DeleteHolderButton({ holder }: { holder: Holder }) {
   return (
     <ActionForm

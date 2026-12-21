@@ -1,0 +1,43 @@
+import { datedValues, type DatedValue, type DatedValueInput } from '../dated-values';
+import type { ServiceContext } from '../context';
+
+/** A Life policy's surrender value on a date, never its insured sum: CHF minor units, before tax. */
+export type LifePolicyValue = DatedValue<'lifePolicyId'>;
+
+export type LifePolicyValueInput = DatedValueInput;
+
+/** The rules and reads every dated value shares, for Life policies. */
+export const LIFE_POLICY_VALUES = datedValues({
+  noun: 'surrender value',
+  entityType: 'life_policy_value',
+  table: 'life_policy_value',
+  uniqueConstraint: 'life_policy_value_date_unique',
+  owner: {
+    name: 'Life policy',
+    table: 'life_policy',
+    column: 'life_policy_id',
+    field: 'lifePolicyId',
+  },
+});
+
+/** Records the Life policy's surrender value on a date: at most one per date. */
+export function recordLifePolicyValue(
+  ctx: ServiceContext,
+  lifePolicyId: string,
+  input: LifePolicyValueInput,
+): Promise<LifePolicyValue> {
+  return LIFE_POLICY_VALUES.record(ctx, lifePolicyId, input);
+}
+
+/** Changes a value's date or amount: still at most one per date. */
+export function updateLifePolicyValue(
+  ctx: ServiceContext,
+  id: string,
+  input: LifePolicyValueInput,
+): Promise<LifePolicyValue> {
+  return LIFE_POLICY_VALUES.update(ctx, id, input);
+}
+
+export function deleteLifePolicyValue(ctx: ServiceContext, id: string): Promise<void> {
+  return LIFE_POLICY_VALUES.remove(ctx, id);
+}
