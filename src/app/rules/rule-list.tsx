@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, ViewTransition } from 'react';
 import { Input } from '@/components/ui/input';
 import {
   CARD_CLASS,
@@ -10,7 +10,7 @@ import {
   SEGMENTED_CONTROL_CLASS,
   SEGMENT_CLASS,
 } from '@/components/surface';
-import type { RuleOrder } from './use-rule-order';
+import { RULE_REORDER, type RuleOrder } from './use-rule-order';
 import { ruleHref, type RuleGroup, type RuleGroupBy } from './view';
 
 export interface RuleListItem {
@@ -128,28 +128,37 @@ export function RuleList({ groups, groupBy, total, selectedId, query, drag }: Ru
                 className="mb-1 ml-4 flex flex-col gap-0.5 border-l border-rule pl-1"
               >
                 {group.rules.map((rule) => (
-                  <li
+                  // A move glides the Rule to its new place, into another group too (its name
+                  // pairs the two); nothing else moves it (filtering, selecting, grouping).
+                  <ViewTransition
                     key={rule.id}
-                    data-rule-id={rule.id}
-                    {...drag.dropProps(rule.id)}
-                    className={`flex items-center gap-1 ${drag.dragged === rule.id ? 'opacity-50' : ''}`}
+                    name={`rule-${rule.id}`}
+                    update={{ [RULE_REORDER]: 'auto', default: 'none' }}
+                    share={{ [RULE_REORDER]: 'auto', default: 'none' }}
+                    default="none"
                   >
-                    <span
-                      {...drag.handleProps(rule.id)}
-                      aria-label={`Drag ${rule.name}`}
-                      role="img"
-                      title="Drag to change the run order"
-                      className="cursor-grab select-none px-1 text-faint"
+                    <li
+                      data-rule-id={rule.id}
+                      {...drag.dropProps(rule.id)}
+                      className={`flex items-center gap-1 ${drag.dragged === rule.id ? 'opacity-50' : ''}`}
                     >
-                      ⠿
-                    </span>
-                    <RuleLink
-                      rule={rule}
-                      isActive={rule.id === selectedId}
-                      query={query}
-                      groupBy={groupBy}
-                    />
-                  </li>
+                      <span
+                        {...drag.handleProps(rule.id)}
+                        aria-label={`Drag ${rule.name}`}
+                        role="img"
+                        title="Drag to change the run order"
+                        className="cursor-grab select-none px-1 text-faint"
+                      >
+                        ⠿
+                      </span>
+                      <RuleLink
+                        rule={rule}
+                        isActive={rule.id === selectedId}
+                        query={query}
+                        groupBy={groupBy}
+                      />
+                    </li>
+                  </ViewTransition>
                 ))}
               </ol>
             </details>
