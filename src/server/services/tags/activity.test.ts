@@ -4,6 +4,7 @@ import { seedTransactions } from '@test/support/transactions';
 import { createAccount } from '../accounts';
 import { createBank } from '../banks';
 import { createCategory, createCategoryGroup } from '../categories';
+import { splitTransaction } from '../transactions';
 import { editClassification } from '../transactions/classification';
 import { createTag, getTagActivity } from '.';
 
@@ -62,6 +63,54 @@ describe('getTagActivity', () => {
         { name: 'Lodging', transactionCount: 2 },
       ],
     });
+  });
+
+  it('counts only the Split lines carrying the Tag', async () => {
+    const chf = await account('CHF');
+    const [invoice] = await seedTransactions(t.ctx.db, chf, [
+      { bookingDate: '2025-07-02', amountMinor: -40_000 },
+    ]);
+    const home = await createCategoryGroup(t.ctx, { name: 'Home', type: 'expense' });
+    const works = await createCategory(t.ctx, { groupId: home.id, name: 'Works' });
+    const garden = await createCategory(t.ctx, { groupId: home.id, name: 'Garden' });
+    const renovation = await createTag(t.ctx, 'Renovation');
+    await splitTransaction(t.ctx, invoice!, [
+      { amountMinor: -20_000, categoryId: works.id, tagNames: ['Renovation'] },
+      { amountMinor: -15_000, categoryId: works.id, tagNames: ['Renovation'] },
+      { amountMinor: -10_000, categoryId: garden.id },
+      { amountMinor: 5_000, categoryId: works.id, tagNames: ['Renovation'] },
+    ]);
+
+    expect(await getTagActivity(t.ctx, renovation.id)).toEqual({
+      totals: [{ currency: 'CHF', outMinor: -35_000, inMinor: 5_000 }],
+      firstDate: '2025-07-02',
+      lastDate: '2025-07-02',
+      topCategories: [{ name: 'Works', transactionCount: 1 }],
+    });
+  });
+
+  it('counts every line of a split Transaction carrying the Tag, once when a line has it too', async () => {
+    const chf = await account('CHF');
+    const [stay] = await seedTransactions(t.ctx.db, chf, [
+      { bookingDate: '2025-07-02', amountMinor: -40_000 },
+    ]);
+    const travel = await createCategoryGroup(t.ctx, { name: 'Travel', type: 'expense' });
+    const lodging = await createCategory(t.ctx, { groupId: travel.id, name: 'Lodging' });
+    const dining = await createCategory(t.ctx, { groupId: travel.id, name: 'Dining' });
+    const vacation = await createTag(t.ctx, 'Vacation 2025');
+    await editClassification(t.ctx, stay!, { tagIds: [vacation.id] });
+    await splitTransaction(t.ctx, stay!, [
+      { amountMinor: -30_000, categoryId: lodging.id, tagNames: ['Vacation 2025'] },
+      { amountMinor: -10_000, categoryId: dining.id },
+    ]);
+
+    const activity = await getTagActivity(t.ctx, vacation.id);
+
+    expect(activity.totals).toEqual([{ currency: 'CHF', outMinor: -40_000, inMinor: 0 }]);
+    expect(activity.topCategories).toEqual([
+      { name: 'Dining', transactionCount: 1 },
+      { name: 'Lodging', transactionCount: 1 },
+    ]);
   });
 
   it('is empty for an unused Tag', async () => {
