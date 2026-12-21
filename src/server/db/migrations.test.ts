@@ -193,9 +193,9 @@ describe('naming the Holder of a 3a Account (ADR-0047)', () => {
       );
       const setHolder = `UPDATE account SET holder_id = $1 WHERE kind = $2`;
       await client.query(setHolder, [holder.rows[0]!.id, '3a']);
-      await expect(
-        client.query(setHolder, [holder.rows[0]!.id, 'savings']),
-      ).rejects.toMatchObject({ constraint: 'account_holder_only_3a' });
+      await expect(client.query(setHolder, [holder.rows[0]!.id, 'savings'])).rejects.toMatchObject({
+        constraint: 'account_holder_only_3a',
+      });
       await expect(client.query(`DELETE FROM holder`)).rejects.toMatchObject({ code: '23503' });
     });
   });
