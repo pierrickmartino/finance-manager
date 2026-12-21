@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
-import { getAccount, type Account } from '@/server/services/accounts';
+import { getAccount } from '@/server/services/accounts';
 import { checkCompleteness } from '@/server/services/completeness';
 import { swissToday } from '@/lib/dates';
 import { listBalanceSnapshots } from '@/server/services/balance-snapshots';
@@ -28,9 +28,10 @@ interface AccountPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-async function loadAccount(id: string): Promise<Account> {
+/** What `read` returns, or the 404 page once the Account is gone. */
+async function orNotFound<T>(read: Promise<T>): Promise<T> {
   try {
-    return await getAccount(await getServiceContext(), id);
+    return await read;
   } catch (error: unknown) {
     if (error instanceof NotFoundError) notFound();
     throw error;
@@ -47,14 +48,17 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const tab = accountTabOf(query.tab);
   const preset = ledgerPresetOf(query.period);
-  const account = await loadAccount(id);
   const ctx = await getServiceContext();
-  const [snapshots, mortgage, fmt, completeness] = await Promise.all([
-    listBalanceSnapshots(ctx, account.id),
-    findMortgageOfTranche(ctx, account.id),
-    getFormatter(),
-    checkCompleteness(ctx, { today: swissToday() }),
-  ]);
+  // All read at once, keyed by the id: a missing Account turns into the 404 page.
+  const [account, snapshots, mortgage, fmt, completeness] = await orNotFound(
+    Promise.all([
+      getAccount(ctx, id),
+      listBalanceSnapshots(ctx, id),
+      findMortgageOfTranche(ctx, id),
+      getFormatter(),
+      checkCompleteness(ctx, { today: swissToday() }),
+    ]),
+  );
   const mismatches = snapshots.filter((check) => check.isMismatch);
   const historyHref = `/history?entityType=account&entityId=${encodeURIComponent(account.id)}`;
 

@@ -289,6 +289,8 @@ export async function listTrancheCandidates(
   ctx: ServiceContext,
   mortgageId: string,
 ): Promise<TrancheCandidate[]> {
+  // Not a Mortgage id: no Mortgage owns it (pages read this beside the Mortgage, not after it).
+  if (!z.uuid().safeParse(mortgageId).success) return [];
   const result = await ctx.db.query<TrancheCandidate>(
     `SELECT a.id, a.name, b.name AS "bankName", a.currency
      FROM account a
@@ -307,6 +309,8 @@ export async function findMortgageOfTranche(
   ctx: ServiceContext,
   accountId: string,
 ): Promise<Mortgage | null> {
+  // Not an Account id: it holds no Tranche (pages read this beside the Account, not after it).
+  if (!z.uuid().safeParse(accountId).success) return null;
   const result = await ctx.db.query<Mortgage>(
     `SELECT DISTINCT m.id, m.name FROM tranche tr JOIN mortgage m ON m.id = tr.mortgage_id
      WHERE tr.account_id = $1`,

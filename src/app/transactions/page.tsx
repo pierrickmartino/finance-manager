@@ -73,9 +73,8 @@ async function loadWithoutDates(
  * Manual transaction on an Account chosen in the Add drawer (`?add=manual-transaction`, ADR-0046).
  */
 export default async function TransactionsPage({ searchParams }: TransactionsPageProps) {
-  const fmt = await getFormatter();
-  const search = readTransactionSearch(await searchParams, fmt.settings.numberFormat);
-  const ctx = await getServiceContext();
+  const [fmt, params, ctx] = await Promise.all([getFormatter(), searchParams, getServiceContext()]);
+  const search = readTransactionSearch(params, fmt.settings.numberFormat);
   const [{ page, error: queryError }, accounts, groups, payees, tags, opened] = await Promise.all([
     loadPage(search.query),
     listAccounts(ctx),

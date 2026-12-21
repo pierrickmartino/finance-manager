@@ -658,4 +658,12 @@ describe('Finding Tranches', () => {
     expect(await findMortgageOfTranche(t.ctx, tranche)).toEqual(mortgage);
     expect(await findMortgageOfTranche(t.ctx, carLoan)).toBeNull();
   });
+
+  it('finds nothing for an id that is not one, rather than failing', async () => {
+    await createSecuredMortgage(t.ctx, { name: 'Home' });
+    await seedLoan('SARON');
+
+    expect(await listTrancheCandidates(t.ctx, 'not-an-id')).toEqual([]);
+    expect(await findMortgageOfTranche(t.ctx, 'not-an-id')).toBeNull();
+  });
 });

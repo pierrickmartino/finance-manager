@@ -43,11 +43,14 @@ interface TransactionPageProps {
  * fields and its History. The Transaction drawer shows the same parts in one column (ADR-0024).
  */
 export default async function TransactionPage({ params, searchParams }: TransactionPageProps) {
-  const { id } = await params;
-  const fmt = await getFormatter();
-  const query = await searchParams;
+  const [{ id }, query, fmt, ctx] = await Promise.all([
+    params,
+    searchParams,
+    getFormatter(),
+    getServiceContext(),
+  ]);
   const list = readDetailListOf(query, fmt.settings.numberFormat);
-  const view = await loadTransactionView(await getServiceContext(), id, list);
+  const view = await loadTransactionView(ctx, id, list);
   if (!view) notFound();
   const { transaction, place } = view;
   // A Transfer's other side opens within the same list, if any (spec #152, story 23).
