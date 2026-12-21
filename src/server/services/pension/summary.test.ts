@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import { setupTestDatabase } from '@test/support/db';
+import { archiveAccount, createAccount, type Account, type AccountInput } from '../accounts';
+import { createBank } from '../banks';
+import { createHolder, getPensionSummary } from '.';
+
+const t = setupTestDatabase();
+const TODAY = '2026-12-15';
+
+/** Creates 3a Accounts (or, by `overrides`, others) at one Bank. */
+async function atBank(): Promise<
+  (name: string, openingBalanceMinor: number, overrides?: Partial<AccountInput>) => Promise<Account>
+> {
+  const bank = await createBank(t.ctx, { name: 'VIAC' });
+  return (name, openingBalanceMinor, overrides = {}) =>
+    createAccount(t.ctx, {
+      bankId: bank.id,
+      name,
+      currency: 'CHF',
+      kind: '3a',
+      openingBalanceMinor,
+      ...overrides,
+    });
+}
+
+describe("the Pension page's summary", () => {
+  it('has nothing to list before a Holder or a 3a Account exists', async () => {
+    const account = await atBank();
+    await account('Savings', 500, { kind: 'savings' });
+
+    expect(await getPensionSummary(t.ctx, { date: TODAY })).toEqual({
+      date: TODAY,
+      holders: [],
+      withoutHolder: null,
+    });
+  });
+
+  it("lists each Holder's 3a Accounts with their total, and the others under no Holder", async () => {
+    const account = await atBank();
+    const paul = await createHolder(t.ctx, { name: 'Paul' });
+    const anna = await createHolder(t.ctx, { name: 'Anna' });
+    const one = await account('One', 1_000_00, { holderId: anna.id });
+    const two = await account('Two', 250_50, { holderId: anna.id });
+    const orphan = await account('Orphan', 70_00);
+    await account('Current', 9_000_00, { kind: 'current' });
+
+    const row = ({ id, name }: Account, valueMinor: number) => ({
+      id,
+      name,
+      bankName: 'VIAC',
+      currency: 'CHF',
+      balanceMinor: valueMinor,
+      valueMinor,
+    });
+    expect(await getPensionSummary(t.ctx, { date: TODAY })).toEqual({
+      date: TODAY,
+      holders: [
+        {
+          id: anna.id,
+          name: 'Anna',
+          accounts: [row(one, 1_000_00), row(two, 250_50)],
+          totalMinor: 1_250_50,
+          isPartial: false,
+        },
+        { id: paul.id, name: 'Paul', accounts: [], totalMinor: 0, isPartial: false },
+      ],
+      withoutHolder: { accounts: [row(orphan, 70_00)], totalMinor: 70_00, isPartial: false },
+    });
+  });
+
+  it('leaves out an archived 3a Account once it is empty, as Net worth does', async () => {
+    const account = await atBank();
+    const anna = await createHolder(t.ctx, { name: 'Anna' });
+    const empty = await account('Empty', 0, { holderId: anna.id });
+    const held = await account('Held', 400, { holderId: anna.id });
+    await archiveAccount(t.ctx, empty.id);
+    await archiveAccount(t.ctx, held.id);
+
+    const { holders } = await getPensionSummary(t.ctx, { date: TODAY });
+
+    expect(holders).toMatchObject([{ accounts: [{ name: 'Held' }], totalMinor: 400 }]);
+  });
+
+  it('marks a total partial when a balance has no FX rate, and leaves that balance out', async () => {
+    const account = await atBank();
+    await account('Francs', 300);
+    await account('Euros', 900, { currency: 'EUR' });
+    await account('Empty euros', 0, { currency: 'EUR' });
+
+    const { withoutHolder } = await getPensionSummary(t.ctx, { date: TODAY });
+
+    expect(withoutHolder).toMatchObject({
+      accounts: [
+        { name: 'Empty euros', valueMinor: 0 },
+        { name: 'Euros', balanceMinor: 900, valueMinor: null },
+        { name: 'Francs', valueMinor: 300 },
+      ],
+      totalMinor: 300,
+      isPartial: true,
+    });
+  });
+
+  it('refuses a date that is none', async () => {
+    await expect(getPensionSummary(t.ctx, { date: 'soon' })).rejects.toMatchObject({
+      code: 'validation',
+    });
+  });
+});

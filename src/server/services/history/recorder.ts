@@ -25,6 +25,7 @@ export const HISTORY_ENTITY_TYPES = [
   'pledge',
   'real_estate',
   'valuation',
+  'holder',
 ] as const;
 export type HistoryEntityType = (typeof HISTORY_ENTITY_TYPES)[number];
 
