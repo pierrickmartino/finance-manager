@@ -3,21 +3,20 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
+import { RecordDatedValueForm } from '@/components/dated-values/dated-value-forms';
+import { DatedValuesSection } from '@/components/dated-values/dated-values-section';
 import { DateField } from '@/components/date-field';
 import { Button } from '@/components/ui/button';
 import { TitleRow } from '@/components/title-row';
 import {
   BADGE_CLASS,
-  CARD_CLASS,
   GROUP_LABEL_CLASS,
   HEADLINE_AMOUNT_CLASS,
   LINK_BUTTON_CLASS,
   PAGE_TITLE_CLASS,
   SECTION_TITLE_CLASS,
-  SMALL_BUTTON_CLASS,
 } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
-import { SignedChange } from '@/components/signed-change';
 import { wholeChf } from '@/lib/real-estate/format';
 import { REAL_ESTATE_SECTION_HREF, realEstatePath } from '@/lib/real-estate/links';
 import { getServiceContext } from '@/server/app-context';
@@ -26,16 +25,9 @@ import { NotFoundError } from '@/server/services/errors';
 import { BASE_CURRENCY } from '@/lib/currency';
 import { swissToday } from '@/server/services/fx/dates';
 import { getRealEstateSummary, type RealEstateSummary } from '@/server/services/mortgages';
-import type { ValuationChange } from '@/server/services/real-estate';
-import { HEAD_CELL, NUMBER_CELL, NUMBER_HEAD_CELL } from '../../[id]/table-cells';
-import {
-  DeleteRealEstateButton,
-  DeleteValuationButton,
-  EditValuationForm,
-  RecordValuationForm,
-  RenameRealEstateForm,
-} from '../real-estate-forms';
-import { realEstateDateOf, realEstateHref, type RealEstateParams } from '../view';
+import { deleteValuationAction, recordValuationAction, updateValuationAction } from '../actions';
+import { DeleteRealEstateButton, RenameRealEstateForm } from '../real-estate-forms';
+import { realEstateDateOf, realEstateHref, VALUATION_NOUN, type RealEstateParams } from '../view';
 import { EquityFigures, SecuredMortgagesSection } from './secured-mortgages';
 import { NAV_BACK, NavTransition } from '@/components/nav-transition';
 
@@ -88,7 +80,14 @@ export default async function RealEstatePage({ params, searchParams }: RealEstat
           <EquityFigures summary={summary} fmt={fmt} />
         </div>
         <SecuredMortgagesSection summary={summary} fmt={fmt} />
-        <ValuationsSection summary={summary} fmt={fmt} />
+        <DatedValuesSection
+          noun={VALUATION_NOUN}
+          values={summary.valuations}
+          update={updateValuationAction}
+          remove={deleteValuationAction}
+          isWhole
+          fmt={fmt}
+        />
         <section aria-labelledby="manage" className="flex flex-col gap-3">
           <h2 id="manage" className={SECTION_TITLE_CLASS}>
             Manage
@@ -101,7 +100,12 @@ export default async function RealEstatePage({ params, searchParams }: RealEstat
           title="Add Valuation"
           description={`What ${summary.name} is worth on a date, in ${BASE_CURRENCY}.`}
         >
-          <RecordValuationForm realEstate={{ id: summary.id, name: summary.name }} />
+          <RecordDatedValueForm
+            noun={VALUATION_NOUN}
+            owner={{ label: 'Real Estate', name: summary.name }}
+            action={recordValuationAction.bind(null, summary.id)}
+            hint="Zero records a sale."
+          />
         </AddDrawer>
       </section>
     </NavTransition>
@@ -177,74 +181,5 @@ function Value({ summary, today, fmt }: ValueProps) {
       <span className={HEADLINE_AMOUNT_CLASS}>{wholeChf(summary.valueMinor, fmt)}</span>
       {note && <span className="text-sm text-muted">{note}</span>}
     </div>
-  );
-}
-
-interface ValuationsSectionProps {
-  summary: RealEstateSummary;
-  fmt: Formatter;
-}
-
-/** The Valuations, newest first, each to edit or delete; one is added from the Add button. */
-function ValuationsSection({ summary, fmt }: ValuationsSectionProps) {
-  return (
-    <section aria-labelledby="valuations" className="flex flex-col gap-3">
-      <h2 id="valuations" className={SECTION_TITLE_CLASS}>
-        Valuations
-      </h2>
-      {summary.valuations.length > 0 && (
-        <div className={`${CARD_CLASS} overflow-x-auto`}>
-          <table aria-label="Valuations" className="w-full text-sm">
-            <thead className="border-b border-rule">
-              <tr>
-                <th className={HEAD_CELL}>Date</th>
-                <th className={NUMBER_HEAD_CELL}>Valuation</th>
-                <th className={NUMBER_HEAD_CELL}>Change</th>
-                <th className={HEAD_CELL}>
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-rule">
-              {summary.valuations.map((valuation) => (
-                <ValuationRow key={valuation.id} valuation={valuation} fmt={fmt} />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
-  );
-}
-
-function ValuationRow({ valuation, fmt }: { valuation: ValuationChange; fmt: Formatter }) {
-  return (
-    <tr className="align-top">
-      <td className="px-3 py-2 tabular-nums">{fmt.date(valuation.date)}</td>
-      <td className={NUMBER_CELL}>{wholeChf(valuation.amountMinor, fmt)}</td>
-      <td className={NUMBER_CELL}>
-        {/* A change since the Valuation before; a dash on the first. */}
-        {valuation.changeMinor === null ? (
-          <span className="text-muted">—</span>
-        ) : (
-          <SignedChange minor={valuation.changeMinor} currency={BASE_CURRENCY} fmt={fmt} isWhole />
-        )}
-      </td>
-      <td className="px-3 py-2">
-        <div className="flex flex-wrap items-start justify-end gap-3">
-          <details className="group">
-            <summary
-              className={`${SMALL_BUTTON_CLASS} inline-block cursor-pointer list-none group-open:bg-sunken`}
-            >
-              Edit
-            </summary>
-            <div className="mt-3">
-              <EditValuationForm valuation={valuation} />
-            </div>
-          </details>
-          <DeleteValuationButton valuation={valuation} />
-        </div>
-      </td>
-    </tr>
   );
 }

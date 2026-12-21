@@ -29,7 +29,7 @@ import { KeyFigures } from './key-figures';
 import { ManageMortgage } from './manage-mortgage';
 import { MortgagePeriodControl } from './mortgage-period-control';
 import { PeriodBreakdown, PeriodSection } from './period-section';
-import { HEAD_CELL, NUMBER_CELL, NUMBER_HEAD_CELL } from './table-cells';
+import { HEAD_CELL, NUMBER_CELL, NUMBER_HEAD_CELL } from '@/components/table-cells';
 import { TrancheTimeline } from './tranche-timeline';
 import { NAV_BACK, NavTransition } from '@/components/nav-transition';
 

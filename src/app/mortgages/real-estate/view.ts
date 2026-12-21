@@ -15,3 +15,6 @@ export function realEstateDateOf({ date }: RealEstateParams, today: string): str
 export function realEstateHref(id: string, date: string, today: string): string {
   return datedRealEstateHref(id, date === today ? undefined : date);
 }
+
+/** What a Real Estate's dated value is called, in its forms and what they refuse. */
+export const VALUATION_NOUN = 'Valuation';

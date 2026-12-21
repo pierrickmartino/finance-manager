@@ -10,14 +10,16 @@ import { getFormatter } from '@/server/formatter';
 import { swissToday } from '@/server/services/fx/dates';
 import { getPensionSummary } from '@/server/services/pension';
 import { CreateHolderForm } from './holder-forms';
+import { CreatePensionAssetForm } from './pension-asset-forms';
 import { HolderSection, NoHolderSection } from './pension-group';
 
 export const metadata: Metadata = { title: 'Pension · Finance Manager' };
 
 /**
- * The Pension page (GLOSSARY, ADR-0047): each Holder's 3a Accounts with their balance today and a
- * total per Holder, then the 3a Accounts naming none. Holders are renamed and deleted here, and
- * added from the Add button, in the Add drawer (`?add=holder`, ADR-0046).
+ * The Pension page (GLOSSARY, ADR-0047): each Holder's 3a Accounts with their balance today and
+ * Pension assets with their latest value and its date, and a total per Holder, then the 3a Accounts
+ * naming none. Holders are renamed and deleted here; Holders and Pension assets are added from the
+ * Add button's menu, each in its Add drawer (`?add=holder`, `?add=pension-asset`, ADR-0046).
  */
 export default async function PensionPage() {
   const ctx = await getServiceContext();
@@ -37,18 +39,28 @@ export default async function PensionPage() {
           >
             ← Accounts
           </Link>
-          <TitleRow aside={<AddButton choices={[{ kind: 'holder', item: 'Holder' }]} />}>
+          <TitleRow
+            aside={
+              <AddButton
+                choices={[
+                  { kind: 'pension-asset', item: 'Pension asset' },
+                  { kind: 'holder', item: 'Holder' },
+                ]}
+              />
+            }
+          >
             <h1 className={PAGE_TITLE_CLASS}>Pension</h1>
           </TitleRow>
           <p className="text-sm text-muted">
-            Each Holder&apos;s 3a Accounts, on {fmt.date(summary.date)}.
+            Each Holder&apos;s 3a Accounts and Pension assets, on {fmt.date(summary.date)}. Pension
+            assets are valued before tax and do not count in Net worth.
           </p>
         </header>
 
         {summary.holders.length === 0 && (
           <p className="text-sm text-muted">
-            No Holders yet. A Holder is the person a 3a Account belongs to: add one to see what is
-            whose.
+            No Holders yet. A Holder is the person a 3a Account or a Pension asset belongs to: add
+            one to see what is whose.
           </p>
         )}
         <div className="flex max-w-3xl flex-col gap-4">
@@ -61,9 +73,16 @@ export default async function PensionPage() {
         <AddDrawer
           kind="holder"
           title="Add Holder"
-          description="The person a 3a Account belongs to, by name. A label only: it gives no access."
+          description="The person a 3a Account or a Pension asset belongs to, by name. A label only: it gives no access."
         >
           <CreateHolderForm />
+        </AddDrawer>
+        <AddDrawer
+          kind="pension-asset"
+          title="Add Pension asset"
+          description="A pension fund or vested benefits balance of one Holder. Its values are added on its own page."
+        >
+          <CreatePensionAssetForm holders={summary.holders.map(({ id, name }) => ({ id, name }))} />
         </AddDrawer>
       </section>
     </NavTransition>
