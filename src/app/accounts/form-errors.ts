@@ -10,6 +10,7 @@ export const ACCOUNT_FORM_FIELDS = [
   'currency',
   'openingBalance',
   'openingDate',
+  'holderId',
   'iban',
   'importFormat',
 ] as const;

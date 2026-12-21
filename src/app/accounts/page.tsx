@@ -15,6 +15,7 @@ import { listAccountBalances, type AccountBalance } from '@/server/services/acco
 import { ACCOUNT_KIND_LABELS, type AccountKind } from '@/lib/accounts/kinds';
 import { listSnapshotMismatches } from '@/server/services/balance-snapshots';
 import { listBanks, type Bank } from '@/server/services/banks';
+import { listHolders, type Holder } from '@/server/services/pension';
 import { listRealEstate, type RealEstateValue } from '@/server/services/real-estate';
 import type { ServiceContext } from '@/server/services/context';
 import { ServiceError } from '@/server/services/errors';
@@ -29,6 +30,7 @@ import {
   RememberSelection,
 } from './accounts-pending';
 import { AccountList } from './account-list';
+import { PensionLine } from './pension-line';
 import { RateStatusLine, RateStatusNotice } from './rate-status';
 import { SnapshotMismatches } from './snapshot-mismatches';
 import {
@@ -128,6 +130,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
     { accounts: allBalances, realEstate, error },
     rateStatus,
     banks,
+    holders,
     mismatches,
     fmt,
     cookieStore,
@@ -135,11 +138,14 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
     loadBalances(ctx, isFuture ? '' : requestedDate, kind),
     getRateStatus(ctx),
     listBanks(ctx),
+    listHolders(ctx),
     listSnapshotMismatches(ctx),
     getFormatter(),
     cookies(),
   ]);
-  if (allBalances.length === 0) return <FirstAccount banks={banks} kind={kind} />;
+  if (allBalances.length === 0) {
+    return <FirstAccount banks={banks} holders={holders} kind={kind} />;
+  }
 
   const shownDate = allBalances[0]?.date ?? (isFuture ? today : requestedDate);
   // Not an error: the date was read as today, and the page says so.
@@ -175,6 +181,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
                   />
                 </AccountsPendingRegion>
               )}
+              {!kind && <PensionLine />}
               <RateStatusLine status={rateStatus} fmt={fmt} />
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -246,7 +253,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
               </AccountsPendingRegion>
             )}
           </div>
-          <AddAccountDrawer banks={banks} kind={kind} />
+          <AddAccountDrawer banks={banks} holders={holders} kind={kind} />
         </section>
       </AccountsPendingProvider>
     </NavTransition>
@@ -259,6 +266,8 @@ function AddAccountButton() {
 
 interface AddAccountDrawerProps {
   banks: Bank[];
+  /** Whom a 3a Account can belong to. */
+  holders: Holder[];
   /** The kind the list is narrowed to: the new Account's kind to start with. */
   kind: AccountKind | null;
 }
@@ -267,7 +276,7 @@ interface AddAccountDrawerProps {
  * The Add drawer creating an Account (`?add=account`): its form, or, with no Bank yet, what is
  * missing and the way to add it.
  */
-function AddAccountDrawer({ banks, kind }: AddAccountDrawerProps) {
+function AddAccountDrawer({ banks, holders, kind }: AddAccountDrawerProps) {
   return (
     <AddDrawer
       kind="account"
@@ -275,7 +284,7 @@ function AddAccountDrawer({ banks, kind }: AddAccountDrawerProps) {
       description="Where money is held at a Bank, with the balance it starts from."
     >
       {banks.length > 0 ? (
-        <CreateAccountForm banks={banks} defaultKind={kind ?? undefined} />
+        <CreateAccountForm banks={banks} holders={holders} defaultKind={kind ?? undefined} />
       ) : (
         <MissingPrerequisite
           href={addHref('/banks', '', 'bank')}
@@ -293,7 +302,7 @@ function AddAccountDrawer({ banks, kind }: AddAccountDrawerProps) {
  * The page before the first Account: no filters, total or FX notices over nothing, only the
  * Add button and a line saying there is no Account yet.
  */
-function FirstAccount({ banks, kind }: AddAccountDrawerProps) {
+function FirstAccount({ banks, holders, kind }: AddAccountDrawerProps) {
   return (
     <AccountsPendingProvider>
       <section className="flex flex-col gap-6">
@@ -303,7 +312,8 @@ function FirstAccount({ banks, kind }: AddAccountDrawerProps) {
         <p className="text-sm text-muted">
           No Accounts yet. An Account holds a balance at a Bank: add one to follow it here.
         </p>
-        <AddAccountDrawer banks={banks} kind={kind} />
+        {!kind && <PensionLine />}
+        <AddAccountDrawer banks={banks} holders={holders} kind={kind} />
       </section>
     </AccountsPendingProvider>
   );

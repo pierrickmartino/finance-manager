@@ -19,6 +19,7 @@ describe('readAddKind', () => {
       'tranche',
       'real-estate',
       'valuation',
+      'holder',
       'category',
       'category-group',
       'tag',

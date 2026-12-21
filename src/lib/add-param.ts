@@ -18,6 +18,7 @@ export const ADD_KINDS = [
   'tranche',
   'real-estate',
   'valuation',
+  'holder',
   'category',
   'category-group',
   'tag',

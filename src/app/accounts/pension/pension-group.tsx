@@ -1,0 +1,124 @@
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { NAV_FORWARD } from '@/components/nav-transition';
+import { CARD_CLASS, SECTION_TITLE_CLASS, SMALL_BUTTON_CLASS } from '@/components/surface';
+import { accountHref } from '@/lib/accounts/links';
+import { BASE_CURRENCY } from '@/lib/currency';
+import type { Formatter } from '@/lib/format';
+import type { HolderPension, PensionAccount, PensionGroup } from '@/server/services/pension';
+import { rowClass } from '../view';
+import { DeleteHolderButton, RenameHolderForm } from './holder-forms';
+
+interface GroupSectionProps {
+  id: string;
+  title: string;
+  group: PensionGroup;
+  fmt: Formatter;
+  /** A quiet line under the rows. */
+  note?: string;
+  /** What manages the group, at the card's foot. */
+  children?: ReactNode;
+}
+
+/** A card headed by a name and its total in CHF, with a row per 3a Account. */
+function GroupSection({ id, title, group, fmt, note, children }: GroupSectionProps) {
+  return (
+    <section aria-labelledby={id} className={`${CARD_CLASS} flex flex-col gap-2 p-5`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 id={id} className={`${SECTION_TITLE_CLASS} min-w-0 break-words`}>
+          {title}
+        </h2>
+        <p className="font-medium whitespace-nowrap tabular-nums">
+          <span className="sr-only">Total </span>
+          {fmt.amount(group.totalMinor, { currency: BASE_CURRENCY })}
+          {group.isPartial && <span className="text-sm text-muted"> (partial)</span>}
+        </p>
+      </div>
+      {group.accounts.length > 0 && (
+        <ul className="-mx-2 flex flex-col">
+          {group.accounts.map((account) => (
+            <li key={account.id}>
+              <AccountRow account={account} fmt={fmt} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {note && <p className="text-sm text-muted">{note}</p>}
+      {children}
+    </section>
+  );
+}
+
+/** A 3a Account: its name and Bank, then its balance in CHF, opening its Account page. */
+function AccountRow({ account, fmt }: { account: PensionAccount; fmt: Formatter }) {
+  const isForeign = account.currency !== BASE_CURRENCY;
+  return (
+    <Link
+      transitionTypes={NAV_FORWARD}
+      href={accountHref(account.id)}
+      className={`flex ${rowClass(false, false)}`}
+    >
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate" title={account.name}>
+          {account.name}
+        </span>
+        <span className="truncate text-xs text-muted">3a Account · {account.bankName}</span>
+      </span>
+      <span className="flex shrink-0 flex-col items-end whitespace-nowrap tabular-nums">
+        {account.valueMinor === null ? (
+          <span className="text-muted">No FX rate</span>
+        ) : (
+          <span>{fmt.amount(account.valueMinor, { currency: BASE_CURRENCY })}</span>
+        )}
+        {isForeign && (
+          <span className="text-xs text-muted">
+            {fmt.amount(account.balanceMinor, { currency: account.currency })}
+          </span>
+        )}
+      </span>
+    </Link>
+  );
+}
+
+/** What a Holder has, and, folded at the foot, renaming and deleting the Holder. */
+export function HolderSection({ holder, fmt }: { holder: HolderPension; fmt: Formatter }) {
+  return (
+    <GroupSection
+      id={`holder-${holder.id}`}
+      title={holder.name}
+      group={holder}
+      fmt={fmt}
+      note={
+        holder.accounts.length === 0
+          ? 'Nothing yet. Choose this Holder in the settings of a 3a Account.'
+          : undefined
+      }
+    >
+      <details className="group">
+        <summary
+          aria-label={`Edit ${holder.name}`}
+          className={`touch-target ${SMALL_BUTTON_CLASS} inline-block cursor-pointer list-none group-open:bg-sunken`}
+        >
+          Edit
+        </summary>
+        <div className="mt-3 flex flex-col items-start gap-3">
+          <RenameHolderForm holder={{ id: holder.id, name: holder.name }} />
+          <DeleteHolderButton holder={{ id: holder.id, name: holder.name }} />
+        </div>
+      </details>
+    </GroupSection>
+  );
+}
+
+/** The 3a Accounts naming no Holder, so none is hidden. */
+export function NoHolderSection({ group, fmt }: { group: PensionGroup; fmt: Formatter }) {
+  return (
+    <GroupSection
+      id="no-holder"
+      title="No holder"
+      group={group}
+      fmt={fmt}
+      note="Choose a Holder in the settings of each Account."
+    />
+  );
+}
