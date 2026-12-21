@@ -3,7 +3,7 @@ import { includesCapital } from '@/lib/reporting/capital';
 import { BASE_CURRENCY } from '../fx/constants';
 import { REPORTED_PAYEE_ID } from '../transactions/line-payee';
 import type { DateSpan } from './periods';
-import type { ReportAxis, TimeAxis, ReportQuery } from './query';
+import type { MoneyDirection, ReportAxis, TimeAxis, ReportQuery } from './query';
 
 /**
  * SQL building blocks of the reporting engine. Every report and drill-down reads the same
@@ -42,6 +42,10 @@ function rowTags(transactionId: string, lineId: string): string {
            UNION SELECT tag_id FROM split_line_tag WHERE split_line_id = ${lineId})`;
 }
 
+/** Only money in, or only money out, by a reportable row's own amount. */
+const directionCondition = (direction: MoneyDirection): string =>
+  `${AMOUNT_MINOR} ${direction === 'in' ? '>' : '<'} 0`;
+
 /**
  * The Category group types a report keeps, with what is still Unclassified (no Category; a
  * Transfer never reaches the report) when it asks for it. Null when it narrows to none.
@@ -50,7 +54,10 @@ function groupTypeCondition(filters: ReportQuery['filters'], params: SqlParams):
   const types = filters.categoryGroupTypes ?? [];
   const typed = types.length > 0 ? `${GROUP_TYPE} = ANY(${params.add(types)}::text[])` : null;
   if (!filters.includeUnclassified) return typed;
-  const unclassified = `${GROUP_TYPE} IS NULL`;
+  const { unclassifiedDirection } = filters;
+  const unclassified = unclassifiedDirection
+    ? `(${GROUP_TYPE} IS NULL AND ${directionCondition(unclassifiedDirection)})`
+    : `${GROUP_TYPE} IS NULL`;
   return typed ? `(${typed} OR ${unclassified})` : unclassified;
 }
 
@@ -72,8 +79,7 @@ function filterConditions(query: ReportQuery, params: SqlParams): string[] {
   const groupTypes = groupTypeCondition(filters, params);
   if (groupTypes) conditions.push(groupTypes);
   anyOf(filters.currencies, (p) => `t.currency = ANY(${p}::bpchar[])`);
-  if (filters.direction)
-    conditions.push(`${AMOUNT_MINOR} ${filters.direction === 'in' ? '>' : '<'} 0`);
+  if (filters.direction) conditions.push(directionCondition(filters.direction));
   if (!includesCapital(query)) conditions.push(`${GROUP_TYPE} IS DISTINCT FROM 'capital'`);
   return conditions;
 }

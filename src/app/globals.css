@@ -322,6 +322,19 @@ html:has(dialog.drawer-enter[open]) {
 }
 
 /*
+ * A page whose header sticks (the Period header, `data-sticky-header`): what the browser scrolls to
+ * for keyboard focus stops clear of it, never hidden under it (WCAG 2.2, 2.4.11). On a phone the
+ * header takes two rows.
+ */
+html:has([data-sticky-header]) {
+  scroll-padding-top: 6.5rem;
+
+  @media (width >= 40rem) {
+    scroll-padding-top: 4.5rem;
+  }
+}
+
+/*
  * A small control's hit area on a touch screen (ADR-0034): at least 44px square, centred on it,
  * drawn by an invisible ::after so the dense layout a mouse reads does not move. Only for links
  * and buttons that draw nothing after themselves; a native select laid over a trigger grows its

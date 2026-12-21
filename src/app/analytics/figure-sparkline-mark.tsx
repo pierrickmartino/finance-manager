@@ -24,9 +24,12 @@ interface FigureSparklineMarkProps {
  * segment to a hollow dot, and a Period's first interval cut short a dashed first segment
  * (ADR-0016). At a tile's foot its first and last interval are named under it; in a Profit and
  * loss row it is one line of text high, the statement's header naming its Period.
+ * With no settled interval (a Period under a month), nothing is drawn: a line between two partial
+ * intervals of different lengths would rise or fall for their lengths alone (ADR-0047).
  * Hidden from assistive technology: the tile says every value it carries as text.
  */
 export function FigureSparklineMark({ points, size = 'tile', ends }: FigureSparklineMarkProps) {
+  if (points.every((point) => point.isPartial)) return null;
   const shape = figureSparkline(points, { isSmooth: true });
   if (!shape) return null;
   const drawing = (

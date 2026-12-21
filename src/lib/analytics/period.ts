@@ -363,6 +363,20 @@ export function cardPeriodsFromParams(params: CardPeriodParams): CardPeriods {
   );
 }
 
+/** A pin the URL gave that names no preset, so its Card follows the page's Period instead. */
+export interface UnknownCardPeriod {
+  section: PinnableSection;
+  slug: string;
+}
+
+/** The pins that name no preset (`cardPeriodsFromParams` drops them), so the page can say so. */
+export function unknownCardPeriods(params: CardPeriodParams): UnknownCardPeriod[] {
+  return PINNABLE_SECTIONS.flatMap((section) => {
+    const slug = first(params[section]);
+    return slug && !isPeriodPreset(slug) ? [{ section, slug }] : [];
+  });
+}
+
 /** The Card Periods with one section pinned to `preset`, or unpinned ("Same as page") for null. */
 export function withCardPeriod(
   pins: CardPeriods,

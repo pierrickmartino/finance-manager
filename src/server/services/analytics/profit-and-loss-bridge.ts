@@ -1,11 +1,16 @@
-import { accountsHref } from '@/lib/accounts/links';
+import { analyticsAccountsHref } from '@/lib/analytics/links';
 import { REAL_ESTATE_SECTION_HREF, realEstatePath } from '@/lib/real-estate/links';
 import type { ServiceContext } from '../context';
 import { addDays } from '../fx/dates';
 import { runNetWorthPoints, type ReportTable } from '../reporting';
 import { sum } from './figures';
-import { measureFxEffect } from './fx-effect';
-import { balanceChange, type Comparison, type GoodDirection } from './key-figure-change';
+import { measureFxEffect, type FxEffectPart } from './fx-effect';
+import {
+  balanceChange,
+  comparesBalances,
+  type Comparison,
+  type GoodDirection,
+} from './key-figure-change';
 import { netWorthTrendDates } from './net-worth';
 import type { ProfitAndLossRow, ProfitAndLossRowId } from './profit-and-loss';
 import { isIncomplete, type AnalyticsReading } from './reading';
@@ -24,7 +29,8 @@ import { measureValuationEffect } from './valuation-effect';
  *   has a value in the Period or its Comparison period, even at zero. It opens its Real Estate, or
  *   the Real Estate section of the Mortgages page when several have a value.
  * - Other balance changes: the change in Net worth less Net cash flow, the FX effect and the
- *   Valuation effect, shown only when not zero in the Period or its Comparison period (opening
+ *   Valuation effect, shown only when not zero in the Period, or in a Comparison period it is
+ *   compared with (opening
  *   balances, Balance snapshots, Accounts with no FX rate).
  * - The change in Net worth: Net worth at the end of the Period less Net worth at its start, the
  *   computed balances Net worth reads (ADR-0014), each date's at that date's FX rate (ADR-0002).
@@ -54,6 +60,8 @@ interface BridgeRow {
   unconverted: number;
   isShown: (figures: BridgeFigures) => boolean;
   figures: BridgeFigures;
+  /** What makes it up, said under it (the FX effect's Accounts). */
+  parts?: readonly FxEffectPart[];
   /** What the row and its change open, when not the Accounts on their stretch's last day. */
   href?: string;
 }
@@ -90,15 +98,16 @@ function balanceRow(
 ): ProfitAndLossRow {
   const change = balanceChange(comparison, [value, earlier], {
     goodDirection: row.goodDirection,
-    href: row.href ?? accountsHref({ date: comparison.period.to }),
+    href: row.href ?? analyticsAccountsHref(reading.page, comparison.period.to),
   });
   return {
     id: row.id,
     kind: 'balance',
     label: row.label,
     value,
-    href: row.href ?? accountsHref({ date: reading.to }),
+    href: row.href ?? analyticsAccountsHref(reading.page, reading.to),
     unconverted: row.unconverted,
+    parts: row.parts ?? [],
     earlier: change === null ? null : earlier,
     change,
     sparkline: reading.intervals.map((interval, index) => ({
@@ -156,6 +165,8 @@ export async function bridgeRows(
   const valued = new Set([...valuations.valued, ...earlierValuations.valued]);
   const context = { reading, comparison };
   const unconverted = trend.unconvertedCount;
+  // A Comparison period nothing is compared with is no reason to show a row of zeros.
+  const isCompared = comparesBalances(comparison);
   const rows: BridgeRow[] = [
     {
       id: 'fxEffect',
@@ -164,6 +175,7 @@ export async function bridgeRows(
       unconverted: fx.unconverted,
       isShown: () => fx.isExposed || earlierFx.isExposed,
       figures: fxEffect,
+      parts: fx.parts,
     },
     {
       id: 'valuationEffect',
@@ -179,7 +191,7 @@ export async function bridgeRows(
       label: 'Other balance changes',
       goodDirection: 'neither',
       unconverted,
-      isShown: ({ value, earlier }) => value !== 0 || earlier !== 0,
+      isShown: ({ value, earlier }) => value !== 0 || (isCompared && earlier !== 0),
       figures: other,
     },
     {

@@ -193,8 +193,8 @@ describe('Profit and loss change in Net worth', () => {
     const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
 
     const row = rowOf(rows, 'netWorthChange')!;
-    expect(row.href).toBe('/accounts?date=2025-05-20');
-    expect(row.change?.href).toBe('/accounts?date=2025-02-19');
+    expect(row.href).toMatch(/^\/accounts\?date=2025-05-20&origin=analytics&/);
+    expect(row.change?.href).toMatch(/^\/accounts\?date=2025-02-19&origin=analytics&/);
   });
 
   it('leaves out and counts an Account with no FX rate, as Net worth does', async () => {

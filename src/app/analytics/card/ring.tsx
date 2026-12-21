@@ -20,8 +20,9 @@ import {
  * or focusing a row, shows that part in the hole.
  *
  * A large ring (Analytics' Spending by Category) takes half the Card's width beside its list,
- * and its list names each part by its own name alone ("Car", not "Transport › Car") and its
- * share, without the amount; the full name stays the row's accessible name and tooltip.
+ * and its list names each part by its own name alone ("Car", not "Transport › Car"), its amount
+ * without the Currency the hole names, and its share; the full name stays the row's accessible
+ * name and tooltip.
  */
 
 /** Radians left between neighbouring slices. */
@@ -119,7 +120,9 @@ interface DonutRingProps {
   /** In the hole, opening every Transaction in the ring. */
   total: LinkedTotal;
   money: Money;
-  /** Half the Card's width, its list by own names and shares alone. */
+  /** An amount without its Currency, for the large ring's list. */
+  bareMoney: Money;
+  /** Half the Card's width, its list by own names. */
   isLarge?: boolean;
   /** What the hole names its total: "Total" unless said ("Spent"). */
   totalLabel?: string;
@@ -129,6 +132,7 @@ export function DonutRing({
   slices,
   total,
   money,
+  bareMoney,
   isLarge = false,
   totalLabel = 'Total',
 }: DonutRingProps) {
@@ -199,7 +203,7 @@ export function DonutRing({
           >
             <LegendRow
               slice={slice}
-              money={money}
+              money={isLarge ? bareMoney : money}
               isActive={active === i}
               isPlain={isLarge}
               onFocus={point(i)}
@@ -215,23 +219,24 @@ interface LegendRowProps {
   slice: RingSlice;
   money: Money;
   isActive: boolean;
-  /** Its own name and share alone, the full name as its accessible name and tooltip. */
+  /** By its own name, the full name in its accessible name and tooltip. */
   isPlain: boolean;
   onFocus: (isFocused: boolean) => void;
 }
 
 /**
- * A part's swatch, name, signed amount and share (or, plain, its own name and share); a link to
- * its Transactions when it has one.
+ * A part's swatch, name, signed amount and share; a link to its Transactions when it has one.
  */
 function LegendRow({ slice, money, isActive, isPlain, onFocus }: LegendRowProps) {
   const { fill, swatchEdge } = lookOf(slice);
-  const fullName = isPlain ? `${slice.label}, ${percent(slice.share)}` : undefined;
+  const fullName = isPlain
+    ? `${slice.label} ${money(slice.value)} ${percent(slice.share)}`
+    : undefined;
   const row = (
     <span
       title={isPlain ? slice.label : undefined}
       aria-label={slice.href ? undefined : fullName}
-      className={`grid ${isPlain ? 'grid-cols-[auto_1fr_auto]' : 'grid-cols-[auto_1fr_auto_auto]'} items-center gap-2 rounded-md px-2 py-1.5 text-sm pointer-coarse:py-3 ${isActive ? 'bg-sunken' : ''}`}
+      className={`grid grid-cols-[auto_1fr_auto_auto] items-center gap-2 rounded-md px-2 py-1.5 text-sm pointer-coarse:py-3 ${isActive ? 'bg-sunken' : ''}`}
     >
       {/* An SVG dot, so it takes the slice's own fill class (some are translucent ramp steps). */}
       <svg viewBox="0 0 10 10" className="h-2.5 w-2.5" aria-hidden>
@@ -245,8 +250,10 @@ function LegendRow({ slice, money, isActive, isPlain, onFocus }: LegendRowProps)
         />
       </svg>
       <span className="truncate">{isPlain ? ownName(slice.label) : slice.label}</span>
-      {!isPlain && <span className="text-muted tabular-nums">{money(slice.value)}</span>}
-      <span className="w-9 text-right tabular-nums">{percent(slice.share)}</span>
+      <span className={`tabular-nums ${isPlain ? '' : 'text-muted'}`}>{money(slice.value)}</span>
+      <span className={`w-9 text-right tabular-nums ${isPlain ? 'text-muted' : ''}`}>
+        {percent(slice.share)}
+      </span>
     </span>
   );
   if (!slice.href) return row;

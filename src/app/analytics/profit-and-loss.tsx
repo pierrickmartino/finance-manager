@@ -35,6 +35,20 @@ const FOOT: RowLook = {
   weight: 'font-semibold',
 };
 
+/** How each row enters the arithmetic, read down: what is taken off, added, and what it comes to. */
+const OPERATORS: Record<ProfitAndLossRowId, string> = {
+  income: '',
+  expense: '−',
+  profit: '=',
+  capital: '+',
+  unclassified: '+',
+  netCashFlow: '=',
+  fxEffect: '+',
+  valuationEffect: '+',
+  otherBalanceChanges: '+',
+  netWorthChange: '=',
+};
+
 const LOOKS: Record<ProfitAndLossRowId, RowLook> = {
   income: LINE,
   expense: LINE,
@@ -67,17 +81,11 @@ const SPARKLINE_COLUMN_CLASS = 'hidden pl-6 sm:table-cell';
  */
 const EARLIER_COLUMN_CLASS = 'hidden sm:table-cell';
 
-/** Every amount runs to today, so it is set apart as a partial Period is (ADR-0015, ADR-0016). */
+/**
+ * Every amount runs to today, so the statement says so once, beside its headline (ADR-0015,
+ * ADR-0016), and in each amount's spoken name.
+ */
 const TO_DATE = 'to date';
-
-/** The muted "to date" after an amount over the Period. */
-function ToDateMark({ className = '' }: { className?: string }) {
-  return (
-    <span aria-hidden className={`ml-1.5 font-normal text-muted ${className}`}>
-      {TO_DATE}
-    </span>
-  );
-}
 
 /** A row's amount as it is spoken: "Income: CHF 42,100 to date". */
 const spokenAmount = (label: string, amount: string): string => `${label}: ${amount} ${TO_DATE}`;
@@ -89,6 +97,8 @@ interface StatementRowProps {
   hasComparison: boolean;
   /** The Period's Transactions still Unclassified, which the Unclassified row offers to classify. */
   toClassify?: number;
+  /** How many are Unclassified in all: what that page lists, said when it is more. */
+  toClassifyInAll?: number;
 }
 
 /** The Unclassified page, where what is still Unclassified is classified (GLOSSARY: Unclassified). */
@@ -126,15 +136,30 @@ function ComparisonCells({ row, fmt }: Omit<StatementRowProps, 'hasComparison'>)
  * One row: its label (and what it leaves out), its amount to date opening what is behind it, then
  * its amount over the Comparison period and the change. The label's column takes the width the figures leave.
  */
-function StatementRow({ row, fmt, hasComparison, toClassify = 0 }: StatementRowProps) {
-  const amount = fmt.amount(row.value, { currency: BASE_CURRENCY, isWhole: true });
+function StatementRow({
+  row,
+  fmt,
+  hasComparison,
+  toClassify = 0,
+  toClassifyInAll = 0,
+}: StatementRowProps) {
+  const money = (minor: number) => fmt.amount(minor, { currency: BASE_CURRENCY, isWhole: true });
+  const amount = money(row.value);
   const { row: look, weight } = LOOKS[row.id];
   return (
     <tr className={look}>
       <th scope="row" className={`w-full py-2.5 text-left align-top ${weight}`}>
+        <span aria-hidden className="inline-block w-4 font-normal text-muted">
+          {OPERATORS[row.id]}
+        </span>
         {row.label}
+        {row.parts.length > 0 && (
+          <div className="pl-4 text-xs font-normal text-muted tabular-nums">
+            {row.parts.map((part) => `${part.label} ${money(part.value)}`).join(' · ')}
+          </div>
+        )}
         {row.unconverted > 0 && (
-          <div className="font-normal">
+          <div className="pl-4 font-normal">
             <UnconvertedNote
               count={row.unconverted}
               counted={row.kind === 'balance' ? 'Account' : 'Transaction'}
@@ -143,12 +168,13 @@ function StatementRow({ row, fmt, hasComparison, toClassify = 0 }: StatementRowP
         )}
         {/* What the row counts can be acted on: the way to classify it. */}
         {row.id === 'unclassified' && toClassify > 0 && (
-          <div className="font-normal">
+          <div className="pl-4 font-normal">
             <Link
               href={UNCLASSIFIED_PAGE}
               className="touch-target inline-flex items-center gap-1 text-xs text-ink-soft hover:underline"
             >
               {toClassify === 1 ? '1 Transaction' : `${toClassify} Transactions`} to classify
+              {toClassifyInAll > toClassify && `, ${toClassifyInAll} in all`}
               <span aria-hidden className="text-muted">
                 →
               </span>
@@ -167,7 +193,6 @@ function StatementRow({ row, fmt, hasComparison, toClassify = 0 }: StatementRowP
         >
           {amount}
         </Link>
-        <ToDateMark />
       </td>
       {hasComparison && <ComparisonCells row={row} fmt={fmt} />}
     </tr>
@@ -183,7 +208,7 @@ interface StatementHeadlineProps {
 }
 
 /**
- * What the statement is about, set above it at display size: Profit to date, opening its
+ * What the statement is about, set above it, under the Key figures' size: Profit to date, opening its
  * Transactions, then its change against the Comparison period, whose dates the statement's header
  * just below names. Net cash flow already leads the page as a Key figure, so the statement leads
  * with its own subject; Net cash flow still closes its flows, and the change in Net worth, its
@@ -202,13 +227,30 @@ function StatementHeadline({ row, fmt, comparisonNote }: StatementHeadlineProps)
         >
           {amount}
         </Link>
-        <ToDateMark className="text-sm" />
+        <span aria-hidden className="ml-1.5 text-sm text-muted">
+          {TO_DATE}
+        </span>
       </p>
       {row.change && <ChangeLine change={row.change} fmt={fmt} isLabelHidden />}
       {!row.change && comparisonNote && <p className="text-sm text-muted">{comparisonNote}</p>}
     </div>
   );
 }
+
+/** What the rows whose names don't say it hold, said under the statement when they show. */
+const ROW_NOTES: Partial<Record<ProfitAndLossRowId, string>> = {
+  capital: 'money in or out that is neither Income nor Expense.',
+  unclassified: 'money in or out with no Category yet, so not in Profit.',
+  fxEffect: 'what moving FX rates did to balances outside CHF.',
+  valuationEffect: 'what new Valuations did to your Real Estate.',
+  otherBalanceChanges: 'opening balances, Balance snapshots and Accounts with no FX rate.',
+};
+
+const notesOf = (rows: readonly ProfitAndLossRow[]): { label: string; note: string }[] =>
+  rows.flatMap(({ id, label }) => {
+    const note = ROW_NOTES[id];
+    return note ? [{ label, note }] : [];
+  });
 
 interface ProfitAndLossSectionProps {
   profitAndLoss: Promise<Pinnable<AnalyticsProfitAndLoss>>;
@@ -217,28 +259,27 @@ interface ProfitAndLossSectionProps {
 
 /**
  * Analytics' Profit and loss, once it arrives (GLOSSARY: Profit and loss): the page's spine, its
- * Profit at display size over the Period's statement, ruled as a ledger with no tile around
+ * Profit over the Period's statement, ruled as a ledger with no tile around
  * it, a row per figure from Income down to Net cash flow, then the FX effect, the Valuation effect
  * and Other balance changes when shown and the change in Net worth, double-ruled at its foot, each
  * with its sparkline across the Period's intervals from `sm` up. Expense reads positive; each
- * amount, marked "to date" as the Period runs to today, opens the Transactions behind it, for the
+ * amount opens the Transactions behind it, for the
  * Valuation effect its Real Estate, or for the FX effect, Other balance changes and the change in
  * Net worth the Accounts. Beside it, when the
  * Account data reaches back that far, each row's amount over the Comparison period and its %
- * change, under one header naming the Comparison period's dates. A note under it says why Capital
- * and Unclassified sit between Profit and Net cash flow. Its header holds its Card Period (GLOSSARY): pinned,
+ * change, under one header naming the Comparison period's dates. Under it, a line for each shown row
+ * whose name does not say what it holds. Its header holds its Card Period (GLOSSARY): pinned,
  * the statement reads over its own preset and compares with that preset's Comparison period.
  */
 export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLossSectionProps) {
-  const { rows, comparisonNote, toClassify, reading, isPinned } = await profitAndLoss;
+  const { rows, comparisonNote, toClassify, toClassifyInAll, reading, isPinned } =
+    await profitAndLoss;
   const hasComparison = rows.some((row) => row.change !== null);
   const dates = { from: reading.from, to: reading.to };
   const periodWords = periodDates(dates);
   const comparisonWords = `vs ${periodDates(comparisonPeriod(reading.period, dates))}`;
   const headline = rows.find((row) => row.id === 'profit');
-  const between = rows.some((row) => row.id === 'unclassified')
-    ? 'Capital and Unclassified sit between Profit and Net cash flow: neither counts as Income or Expense, but both are money in or out.'
-    : 'Capital sits between Profit and Net cash flow: it counts as neither Income nor Expense, but it is money in or out.';
+  const notes = notesOf(rows);
   return (
     <SectionCard
       name={PROFIT_AND_LOSS}
@@ -289,12 +330,21 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
                 fmt={fmt}
                 hasComparison={hasComparison}
                 toClassify={toClassify}
+                toClassifyInAll={toClassifyInAll}
               />
             ))}
           </tbody>
         </table>
       </div>
-      <p className="pt-3 text-sm text-muted">{between}</p>
+      {notes.length > 0 && (
+        <dl className="flex max-w-prose flex-col gap-1 pt-3 text-sm text-muted">
+          {notes.map(({ label, note }) => (
+            <div key={label}>
+              <dt className="inline text-ink-soft">{label}</dt>: <dd className="inline">{note}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </SectionCard>
   );
 }

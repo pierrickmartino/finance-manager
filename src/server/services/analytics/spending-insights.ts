@@ -1,7 +1,6 @@
 import { monthIndex, monthStart } from '@/lib/dates';
 import type { ServiceContext } from '../context';
 import { runReportQuery, type ReportTable } from '../reporting';
-import { incomeAndExpenseOf } from '@/lib/reporting/flow-source';
 import { insightFlowOf, type InsightFlow } from '@/lib/reporting/overview';
 import { reportSource, statusOf, type SectionStatus } from './figures';
 import { readingOf, type AnalyticsReading } from './reading';
@@ -9,7 +8,8 @@ import { readingOf, type AnalyticsReading } from './reading';
 /**
  * Spending insights (`lastCompleteMonthInsights`) does not follow the Period (ADR-0016): it sets
  * the last complete month's spending against the months before it, from each month's income and
- * expense (`incomeAndExpenseByInterval`).
+ * what it spent (`incomeAndSpendingByInterval`): Expense plus the money out still Unclassified, as
+ * Spending by Category counts it (ADR-0047).
  *
  * Intervals before the first one with income or expense are left out: they are no basis for a
  * judgement, but an empty interval after it counts as spending nothing.
@@ -47,22 +47,26 @@ function insightReading(reading: AnalyticsReading): AnalyticsReading {
 }
 
 /**
- * The income and expense of each interval of a reading, by Category group type: what the insight
- * reads over its own months, and the Key figures' sparklines over the Period.
+ * The income, the expense and the Unclassified money out of each interval of a reading, by
+ * Category group type (Unclassified in the `null` column): what the insight reads.
  */
-export function incomeAndExpenseByInterval(
+function incomeAndSpendingByInterval(
   ctx: ServiceContext,
   reading: AnalyticsReading,
 ): Promise<ReportTable> {
   return runReportQuery(ctx, {
-    filters: { categoryGroupTypes: ['income', 'expense'] },
+    filters: {
+      categoryGroupTypes: ['income', 'expense'],
+      includeUnclassified: true,
+      unclassifiedDirection: 'out',
+    },
     dateRange: reading.range,
     rows: reading.grain,
     columns: 'categoryGroupType',
   });
 }
 
-/** Spending insights' figures: its months' income and expense, null with nothing in them. */
+/** Spending insights' figures: its months' income and spending, null with nothing in them. */
 export interface SpendingInsights extends SectionStatus {
   flow: InsightFlow | null;
 }
@@ -73,9 +77,9 @@ export async function lastCompleteMonthInsights(
   reading: AnalyticsReading,
 ): Promise<SpendingInsights> {
   const insight = insightReading(reading);
-  const report = await incomeAndExpenseByInterval(ctx, insight);
+  const report = await incomeAndSpendingByInterval(ctx, insight);
   const status = statusOf(report);
   if (status.isEmpty) return { ...status, flow: null };
   const data = reportSource(fromFirstData(report), insight);
-  return { ...status, flow: insightFlowOf(incomeAndExpenseOf(data)) };
+  return { ...status, flow: insightFlowOf(data) };
 }

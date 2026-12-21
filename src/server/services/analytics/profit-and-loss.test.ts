@@ -16,9 +16,8 @@ import {
   type CardPeriods,
   type Period,
 } from '@/lib/analytics/period';
-import { readTransactionSearch } from '@/app/transactions/search';
 import { createCategory, createCategoryGroup, type Category } from '../categories';
-import { listTransactions, splitTransaction } from '../transactions';
+import { splitTransaction } from '../transactions';
 import { linkTransfer, splitLineSide, transactionSide } from '../transfers';
 import { loadAnalytics } from '.';
 import type { ProfitAndLossRow } from './profit-and-loss';
@@ -105,16 +104,6 @@ const amounts = (rows: readonly ProfitAndLossRow[]) => rows.map((row) => [row.la
 const rowOf = (rows: readonly ProfitAndLossRow[], id: ProfitAndLossRow['id']) =>
   rows.find((row) => row.id === id)!;
 
-/** Opens an Unclassified link as the Transactions list does, and sums what it lists. */
-async function listed(href: string): Promise<{ total: number; sum: number }> {
-  const url = new URL(href, 'http://localhost');
-  expect(url.pathname).toBe('/transactions');
-  const search = readTransactionSearch(Object.fromEntries(url.searchParams), 'apostrophe');
-  const page = await listTransactions(t.ctx, search.query!);
-  const sum = page.transactions.reduce((total, item) => total + item.amountMinor, 0);
-  return { total: page.total, sum };
-}
-
 describe('Profit and loss', () => {
   it('reads Income, Expense, Profit, Capital, Unclassified and Net cash flow over the Period', async () => {
     fixToday('2025-05-20');
@@ -178,14 +167,14 @@ describe('Profit and loss', () => {
     ]);
   });
 
-  it('opens each row: its Drill-down over the Period, and the Unclassified Transactions list', async () => {
+  it('opens a Drill-down behind each row, Unclassified included, adding up to it', async () => {
     fixToday('2025-05-20');
     await dataset();
 
     const { rows } = flowsOnly(await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss'));
 
     const drilled: [string, number | null][] = [];
-    for (const row of rows.filter((row) => row.id !== 'unclassified')) {
+    for (const row of rows) {
       const page = await openDrill(t.ctx, row.href);
       drilled.push([row.label, page.sumChfMinor]);
       // The page no longer chooses a custom Period, so its way back is the default one.
@@ -200,15 +189,12 @@ describe('Profit and loss', () => {
       ['Expense', -65_000],
       ['Profit', 85_000],
       ['Capital', -120_000],
+      ['Unclassified', -7_000],
       ['Net cash flow', -42_000],
     ]);
-
-    const unclassified = rowOf(rows, 'unclassified');
-    expect(unclassified.href).toBe('/transactions?from=2025-02-15&to=2025-05-20&unclassified=true');
-    expect(await listed(unclassified.href)).toEqual({ total: 1, sum: -7_000 });
   });
 
-  it('leaves the Unclassified row out when nothing is Unclassified', async () => {
+  it('leaves Unclassified and Capital out when the Period holds none', async () => {
     fixToday('2025-05-20');
     const { salary, groceries } = await categories();
     const ubs = await seedAccount(t.ctx, 'UBS');
@@ -225,7 +211,6 @@ describe('Profit and loss', () => {
       ['Income', 120_000],
       ['Expense', 30_000],
       ['Profit', 90_000],
-      ['Capital', 0],
       ['Net cash flow', 90_000],
     ]);
     expect(toClassify).toBe(0);
@@ -240,9 +225,11 @@ describe('Profit and loss', () => {
       { bookingDate: '2025-05-10', amountMinor: 120_000, classify: salary },
       { bookingDate: '2025-05-11', amountMinor: -4_000 },
       { bookingDate: '2025-05-12', amountMinor: 4_000 },
+      // Before the Period: on the Unclassified page, not in this statement.
+      { bookingDate: '2025-01-12', amountMinor: -500 },
     ]);
 
-    const { rows, toClassify } = flowsOnly(
+    const { rows, toClassify, toClassifyInAll } = flowsOnly(
       await loadSection(t.ctx, SINCE_MID_FEBRUARY, 'profitAndLoss'),
     );
 
@@ -250,12 +237,12 @@ describe('Profit and loss', () => {
       ['Income', 120_000],
       ['Expense', 0],
       ['Profit', 120_000],
-      ['Capital', 0],
       ['Unclassified', 0],
       ['Net cash flow', 120_000],
     ]);
     // Both are still to classify, though they net to nothing.
     expect(toClassify).toBe(2);
+    expect(toClassifyInAll).toBe(3);
   });
 
   it('counts a first interval cut short only from the Period start', async () => {
@@ -325,7 +312,6 @@ describe('Profit and loss', () => {
       ['Income', 0],
       ['Expense', 0],
       ['Profit', 0],
-      ['Capital', 0],
       ['Net cash flow', 0],
     ]);
     expect(rows.every((row) => row.unconverted === 0)).toBe(true);
@@ -383,7 +369,8 @@ describe('Profit and loss change', () => {
       ['profit', 35_000, 0.7, true],
       ['capital', -120_000, null, null],
       ['unclassified', -7_000, null, null],
-      ['netCashFlow', -92_000, -1.84, false],
+      // From a gain to a loss: no % says it.
+      ['netCashFlow', -92_000, null, false],
     ]);
     expect(rows.map((row) => [row.id, row.earlier])).toEqual([
       ['income', 50_000],
@@ -396,7 +383,7 @@ describe('Profit and loss change', () => {
     expect(rowOf(rows, 'income').change?.label).toBe('vs 12 Nov 2024 – 14 Feb');
   });
 
-  it("gives no % against a zero or negative earlier value, Profit's against an earlier loss's size, and Capital and Unclassified going up stay neutral", async () => {
+  it('gives no % against a zero or negative earlier value, nor from a loss to a gain, and Capital and Unclassified going up stay neutral', async () => {
     fixToday('2025-05-20');
     await quarters();
 
@@ -407,8 +394,8 @@ describe('Profit and loss change', () => {
     expect(changes(rows)).toEqual([
       ['income', 90_000, 9, true],
       ['expense', 10_000, 1 / 3, false],
-      // A loss of 200.00 before: Profit is up 800.00, 400% of that loss.
-      ['profit', 80_000, 4, true],
+      // A loss of 200.00 before, a gain now: no % says it.
+      ['profit', 80_000, null, true],
       ['capital', 130_000, null, null],
       ['unclassified', 3_000, null, null],
       ['netCashFlow', 213_000, null, true],
@@ -532,15 +519,13 @@ describe('Profit and loss pinned to its own Card Period', () => {
     expect(changes(rows)).toEqual([
       ['income', 90_000, 9, true],
       ['expense', 10_000, 1 / 3, false],
-      ['profit', 80_000, 4, true],
+      ['profit', 80_000, null, true],
       ['capital', 130_000, null, null],
       ['unclassified', 3_000, null, null],
       ['netCashFlow', 213_000, null, true],
     ]);
     expect(rowOf(rows, 'income').change?.label).toBe('vs 1 Jan – 19 Feb');
-    expect(rowOf(rows, 'unclassified').href).toBe(
-      '/transactions?from=2025-04-01&to=2025-05-20&unclassified=true',
-    );
+    expect((await openDrill(t.ctx, rowOf(rows, 'unclassified').href)).value).toBe(-2_000);
 
     // The Key figures still compare 15 Feb – 20 May with the 95 days before.
     expect(netCashFlow.value).toBe(170_000);
@@ -566,7 +551,6 @@ describe('Profit and loss pinned to its own Card Period', () => {
     for (const row of rows) {
       expect(originOf(row.change!.href), row.id).toEqual(origin);
       both.push([row.id, (await openDrill(t.ctx, row.change!.href)).sumChfMinor]);
-      if (row.id === 'unclassified') continue;
       expect(originOf(row.href), row.id).toEqual(origin);
       drilled.push([row.id, (await openDrill(t.ctx, row.href)).sumChfMinor]);
     }
@@ -575,6 +559,7 @@ describe('Profit and loss pinned to its own Card Period', () => {
       ['expense', -40_000],
       ['profit', 60_000],
       ['capital', 80_000],
+      ['unclassified', -2_000],
       ['netCashFlow', 138_000],
     ]);
     // Both stretches, 1 Jan – 19 Feb and 1 Apr – 20 May; March left out.
@@ -635,7 +620,6 @@ describe('Profit and loss pinned to its own Card Period', () => {
       ['Income', 130_000],
       ['Expense', 20_000],
       ['Profit', 110_000],
-      ['Capital', 0],
       ['Net cash flow', 110_000],
     ]);
     expect(profitAndLoss.rows.every((row) => row.earlier === null && row.change === null)).toBe(

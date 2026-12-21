@@ -88,11 +88,11 @@ describe('Spending insights', () => {
     // February's 400.00 is 300% above. Income 2,500.00 against spending 1,000.00 from August to
     // February: 60% kept. March, to date, is not judged.
     expect(insight).toEqual({
-      headline: 'Spending is running high.',
+      headline: 'Spending in Feb 2025',
       detail: [
         'Feb 2025 came in ',
         '300% above',
-        ' your monthly average. Over these 7 months you kept 60% of what came in.',
+        ' the average of the 6 months before. Over these 7 months you kept 60% of what came in.',
       ],
     });
   });
@@ -126,7 +126,7 @@ describe('Spending insights', () => {
     const { flow } = await insightAt(MONTHLY);
     const chart = spendingBars(flow!.months)!;
 
-    expect(chart.bars.map((bar) => [bar.label, bar.expense, bar.isLatest])).toEqual([
+    expect(chart.bars.map((bar) => [bar.label, bar.spent, bar.isLatest])).toEqual([
       ['Aug 2024', 20_000, false],
       ['Sep 2024', 0, false],
       ['Oct 2024', 0, false],
@@ -141,7 +141,7 @@ describe('Spending insights', () => {
     expect(flow!.months.at(-1)).toMatchObject({
       label: 'Mar 2025',
       isPartial: true,
-      expense: 5_000,
+      spent: 5_000,
     });
   });
 
@@ -172,8 +172,8 @@ describe('Spending insights', () => {
     const { insight } = await insightAt(MONTHLY);
 
     expect(insight).toEqual({
-      headline: 'Spending is running high.',
-      detail: ['Feb 2025 came in ', '33% above', ' your monthly average.'],
+      headline: 'Spending in Feb 2025',
+      detail: ['Feb 2025 came in ', '33% above', ' the month before.'],
     });
   });
 
@@ -186,6 +186,23 @@ describe('Spending insights', () => {
     expect(flow).toBeNull();
   });
 
+  it('counts the money out still Unclassified as spent, each bar opening what it says', async () => {
+    fixToday('2025-03-20');
+    await seed(DATASET);
+    const post = await seedAccount(t.ctx, 'Post');
+    // January's rent is not classified yet, nor is a receipt, which is no spending.
+    await seedClassified(t.ctx, post, [
+      { bookingDate: '2025-01-05', amountMinor: -90_000 },
+      { bookingDate: '2025-01-06', amountMinor: 70_000 },
+    ]);
+
+    const { flow } = await insightAt(MONTHLY);
+    const january = flow!.months.find((month) => month.label === 'Jan 2025')!;
+
+    expect(january).toMatchObject({ income: 100_000, spent: 120_000, unclassified: 90_000 });
+    expect((await openDrill(t.ctx, january.spentHref)).value).toBe(-120_000);
+  });
+
   it('opens a Drill-down behind the change and the last complete month, back to the same Period', async () => {
     fixToday('2025-03-20');
     await seed(DATASET);
@@ -195,14 +212,14 @@ describe('Spending insights', () => {
       const complete = flow!.months.filter((month) => !month.isPartial);
       // "See the Transactions": the latest complete interval's income and expense.
       const latest = await openDrill(t.ctx, flow!.latestHref);
-      expect(latest.value).toBe(complete.at(-1)!.net);
+      expect(latest.value).toBe(complete.at(-1)!.income - complete.at(-1)!.spent);
       expect(originOf(flow!.latestHref!)).toEqual({
         kind: 'analytics',
         page: { period: view, cardPeriods: {} },
       });
       // The change's working: every complete interval's spending, subtotalled per interval.
       const working = await openDrill(t.ctx, flow!.changeHref);
-      expect(working.sumChfMinor).toBe(0 - complete.reduce((sum, month) => sum + month.expense, 0));
+      expect(working.sumChfMinor).toBe(0 - complete.reduce((sum, month) => sum + month.spent, 0));
       const current = flow!.months.at(-1)!;
       expect(current.isPartial).toBe(true);
       expect(working.subtotals?.map((interval) => interval.key)).not.toContain(current.key);

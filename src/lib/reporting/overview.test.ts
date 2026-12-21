@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { barLabel, periodCount, spendingBars, spendingInsight, type MonthFlow } from './overview';
 
-const month = (label: string, income: number, expense: number, isPartial = false): MonthFlow => ({
+const month = (label: string, income: number, spent: number, isPartial = false): MonthFlow => ({
   key: label,
   label,
   isPartial,
   income,
-  expense,
-  net: income - expense,
+  spent,
+  unclassified: 0,
+  spentHref: `spent:${label}`,
 });
 
 describe('spendingInsight', () => {
-  it('says spending is easing when the latest full month spent less than the months before', () => {
+  it('sets the latest full month against the average of the months before, claiming no trend', () => {
     // Average of Jan and Feb: 750; Mar spent 300, 60% below. Kept: (3500 - 1800) / 3500.
     const insight = spendingInsight([
       month('Jan', 1000_00, 600_00),
@@ -20,21 +21,32 @@ describe('spendingInsight', () => {
     ]);
 
     expect(insight).toEqual({
-      headline: 'Spending is easing.',
+      headline: 'Spending in Mar',
       detail: [
         'Mar came in ',
         '60% below',
-        ' your monthly average. Over these 3 months you kept 49% of what came in.',
+        ' the average of the 2 months before. Over these 3 months you kept 49% of what came in.',
       ],
     });
   });
 
-  it('says spending is running high when the latest full month spent more', () => {
+  it('says when the latest full month spent more, against the one month before it', () => {
     const insight = spendingInsight([month('Jan', 1000_00, 500_00), month('Feb', 1000_00, 750_00)]);
 
-    expect(insight?.headline).toBe('Spending is running high.');
-    expect(insight?.detail.join('')).toMatch(/^Feb came in 50% above your monthly average/);
+    expect(insight?.headline).toBe('Spending in Feb');
+    expect(insight?.detail.join('')).toMatch(/^Feb came in 50% above the month before\./);
     expect(insight?.detail[1]).toBe('50% above');
+  });
+
+  it('says overspending as overspending, never as a share kept', () => {
+    const insight = spendingInsight([
+      month('Jan', 2500_00, 3000_00),
+      month('Feb', 2500_00, 3000_00),
+    ]);
+
+    expect(insight?.detail[2]).toBe(
+      ' the month before. Over these 2 months you spent 20% more than came in.',
+    );
   });
 
   it('leaves the month still running out', () => {
@@ -47,13 +59,13 @@ describe('spendingInsight', () => {
     expect(insight?.detail.join('')).toMatch(/^Feb came in 20% below/);
   });
 
-  it('compares yearly rows with the yearly average', () => {
+  it('speaks of the period its rows are', () => {
     const insight = spendingInsight(
       [month('2024', 1000_00, 500_00), month('2025', 1000_00, 750_00)],
       'year',
     );
 
-    expect(insight?.detail.join('')).toMatch(/^2025 came in 50% above your yearly average/);
+    expect(insight?.detail.join('')).toMatch(/^2025 came in 50% above the year before\./);
   });
 
   it('is null with fewer than two full months to compare', () => {
@@ -70,6 +82,15 @@ describe('periodCount', () => {
 });
 
 describe('spendingBars', () => {
+  /** A bar's figures, its amount written over it as the latest, the highest or the lowest. */
+  const bar = (label: string, spent: number, isMarked = true) => ({
+    label,
+    spent,
+    unclassified: 0,
+    href: `spent:${label}`,
+    isMarked,
+  });
+
   it('draws each full month against the average of the ones before the latest', () => {
     const bars = spendingBars([
       month('Aug 2026', 5000, 2000),
@@ -79,9 +100,9 @@ describe('spendingBars', () => {
     ]);
     expect(bars).toEqual({
       bars: [
-        { label: 'Aug 2026', expense: 2000, share: 0.5, isLatest: false },
-        { label: 'Sep 2026', expense: 4000, share: 1, isLatest: false },
-        { label: 'Oct 2026', expense: 1000, share: 0.25, isLatest: true },
+        { ...bar('Aug 2026', 2000, false), share: 0.5, isLatest: false },
+        { ...bar('Sep 2026', 4000), share: 1, isLatest: false },
+        { ...bar('Oct 2026', 1000), share: 0.25, isLatest: true },
       ],
       average: 3000,
       averageShare: 0.75,

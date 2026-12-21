@@ -342,9 +342,23 @@ describe('Profit and loss FX effect and Other balance changes', () => {
     const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
 
     for (const id of ['fxEffect', 'otherBalanceChanges'] as const) {
-      expect(rowOf(rows, id)?.href).toBe('/accounts?date=2025-05-20');
-      expect(rowOf(rows, id)?.change?.href).toBe('/accounts?date=2025-02-19');
+      expect(rowOf(rows, id)?.href).toMatch(/^\/accounts\?date=2025-05-20&origin=analytics&/);
+      expect(rowOf(rows, id)?.change?.href).toMatch(
+        /^\/accounts\?date=2025-02-19&origin=analytics&/,
+      );
     }
+  });
+
+  it('says what makes the FX effect up, its parts adding up to it', async () => {
+    fixToday('2025-05-20');
+    await household();
+
+    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+
+    const row = rowOf(rows, 'fxEffect')!;
+    expect(row.parts.length).toBeGreaterThan(0);
+    expect(row.parts.reduce((sum, part) => sum + part.value, 0)).toBe(row.value);
+    expect(rowOf(rows, 'income')?.parts).toEqual([]);
   });
 
   it('leaves out and counts a EUR Account with no FX rate', async () => {

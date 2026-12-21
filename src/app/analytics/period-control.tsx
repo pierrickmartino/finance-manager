@@ -21,6 +21,8 @@ import { PERIOD_HEADER_CLASS } from './page-grid';
 /** No other parameter to keep. */
 const NO_PARAMS: Record<string, string> = {};
 
+const NO_UNKNOWN: readonly { name: string; slug: string }[] = [];
+
 interface PeriodControlProps {
   /** The page's title, its one h1: the header carries it beside the control. */
   title: string;
@@ -46,6 +48,8 @@ interface PeriodControlProps {
    * header says so, so a mistyped or outdated link is not read as the Period it meant.
    */
   unknownPeriod?: string | null;
+  /** The Cards' pins that name no preset, by Card name: each follows the page's Period instead. */
+  unknownCardPeriods?: readonly { name: string; slug: string }[];
   /**
    * What sits beside the Period control, before it: Analytics' Critique prompt button, which reads
    * the same Period. Outside the control's form, so it never submits it.
@@ -72,6 +76,7 @@ export function PeriodControl({
   cardPeriods,
   action = '/analytics',
   unknownPeriod = null,
+  unknownCardPeriods = NO_UNKNOWN,
   keptParams = NO_PARAMS,
   beside,
 }: PeriodControlProps) {
@@ -82,7 +87,7 @@ export function PeriodControl({
     `${periodPageHref(action, { period: presetPeriod(value), cardPeriods: pins })}${kept}`;
 
   return (
-    <header data-testid="period-control" className={PERIOD_HEADER_CLASS}>
+    <header data-testid="period-control" data-sticky-header className={PERIOD_HEADER_CLASS}>
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
         <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
         {/* The picked preset's dates at once, never the old Period's beside the new choice. */}
@@ -95,8 +100,14 @@ export function PeriodControl({
             Unknown Period “{unknownPeriod}”: showing {presetLabel(DEFAULT_PERIOD.preset, today)}.
           </p>
         )}
+        {unknownCardPeriods.map(({ name, slug }) => (
+          <p key={name} role="status" className="max-w-full truncate text-xs text-warning">
+            Unknown Period “{slug}” for {name}: it follows the page&apos;s.
+          </p>
+        ))}
       </div>
-      <div className="flex max-w-full flex-wrap items-center justify-end gap-2">
+      {/* On a phone what sits beside goes up next to the title, so the header keeps two rows. */}
+      <div className="flex max-w-full flex-wrap items-center justify-end gap-2 max-sm:contents">
         {beside}
         <PeriodSegments
           action={action}

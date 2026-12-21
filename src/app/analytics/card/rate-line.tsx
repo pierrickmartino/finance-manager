@@ -41,7 +41,7 @@ export function RateFigures({ card }: { card: Card }) {
     },
   ];
   return (
-    <dl aria-label="EUR FX rate figures" className="grid grid-cols-3 gap-3">
+    <dl aria-label="EUR FX rate figures" className="grid grid-cols-3 gap-3 @3xl:w-80 @3xl:shrink-0">
       {figures.map((figure) => (
         <div key={figure.label} className="min-w-0">
           <dt className="text-xs text-muted">{figure.label}</dt>
@@ -138,13 +138,17 @@ export function RateLine({ card }: { card: Card }) {
   const picked = pointer.active === null ? null : (days[pointer.active] ?? null);
   const path = spots.map((spot, i) => `${i === 0 ? 'M' : 'L'}${spot.x},${spot.y}`).join(' ');
   const { start, end } = card;
+  // Its own high and low, so the line's height reads as what the rate moved, not as a scale.
+  const high = spots.length > 0 ? spots.reduce((a, b) => (b.y < a.y ? b : a)) : null;
+  const low = spots.length > 0 ? spots.reduce((a, b) => (b.y > a.y ? b : a)) : null;
+  const marks = high && low && high.y !== low.y ? [high, low] : high ? [high] : [];
   const spoken =
     start && end
       ? `${EUR_FX_RATE_SUBTITLE} from ${fmt.date(card.from)} to ${fmt.date(card.to)}: ${fmt.rate(start.rate)} to ${fmt.rate(end.rate)}, over ${card.points.length} publication days`
       : `${EUR_FX_RATE_SUBTITLE} from ${fmt.date(card.from)} to ${fmt.date(card.to)}`;
   return (
-    <figure className="flex flex-col gap-1.5">
-      <div className="relative h-32" data-testid="rate-line" onBlur={pointer.onBlur}>
+    <figure className="flex min-w-0 flex-1 flex-col gap-1.5">
+      <div className="relative ml-14 h-32" data-testid="rate-line" onBlur={pointer.onBlur}>
         <svg
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
@@ -172,6 +176,17 @@ export function RateLine({ card }: { card: Card }) {
             />
           )}
         </svg>
+        <div className="pointer-events-none absolute inset-0" aria-hidden>
+          {marks.map((mark) => (
+            <span
+              key={mark.y}
+              className="absolute right-full mr-2 -translate-y-1/2 text-xs whitespace-nowrap text-muted tabular-nums"
+              style={{ top: `${mark.y}%` }}
+            >
+              {fmt.rate(mark.rate)}
+            </span>
+          ))}
+        </div>
         {picked && <RateReadout spot={picked} />}
         {days.length > 0 && (
           <PlotControl
@@ -183,7 +198,10 @@ export function RateLine({ card }: { card: Card }) {
           />
         )}
       </div>
-      <figcaption className="flex justify-between text-xs text-muted tabular-nums" aria-hidden>
+      <figcaption
+        className="ml-14 flex justify-between text-xs text-muted tabular-nums"
+        aria-hidden
+      >
         <span>{fmt.date(card.from)}</span>
         <span>{fmt.date(card.to)}</span>
       </figcaption>
