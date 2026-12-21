@@ -17,6 +17,10 @@ import { listSnapshotMismatches } from '@/server/services/balance-snapshots';
 import { listBanks, type Bank } from '@/server/services/banks';
 import { listHolders, type Holder } from '@/server/services/pension';
 import { listRealEstate, type RealEstateValue } from '@/server/services/real-estate';
+import {
+  getNetWorthIncludingPension,
+  type NetWorthIncludingPension,
+} from '@/server/services/reporting/net-worth-including-pension';
 import type { ServiceContext } from '@/server/services/context';
 import { ServiceError } from '@/server/services/errors';
 import { getRateStatus } from '@/server/services/fx';
@@ -132,6 +136,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
     banks,
     holders,
     mismatches,
+    includingPension,
     fmt,
     cookieStore,
   ] = await Promise.all([
@@ -140,11 +145,20 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
     listBanks(ctx),
     listHolders(ctx),
     listSnapshotMismatches(ctx),
+    kind ? null : getNetWorthIncludingPension(ctx, { date: today }),
     getFormatter(),
     cookies(),
   ]);
   if (allBalances.length === 0) {
-    return <FirstAccount banks={banks} holders={holders} kind={kind} />;
+    return (
+      <FirstAccount
+        banks={banks}
+        holders={holders}
+        kind={kind}
+        includingPension={includingPension}
+        fmt={fmt}
+      />
+    );
   }
 
   const shownDate = allBalances[0]?.date ?? (isFuture ? today : requestedDate);
@@ -181,7 +195,9 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
                   />
                 </AccountsPendingRegion>
               )}
-              {!kind && <PensionLine />}
+              {!kind && (
+                <PensionLine figure={includingPension} isToday={shownDate === today} fmt={fmt} />
+              )}
               <RateStatusLine status={rateStatus} fmt={fmt} />
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -298,11 +314,16 @@ function AddAccountDrawer({ banks, holders, kind }: AddAccountDrawerProps) {
   );
 }
 
+interface FirstAccountProps extends AddAccountDrawerProps {
+  includingPension: NetWorthIncludingPension | null;
+  fmt: Formatter;
+}
+
 /**
  * The page before the first Account: no filters, total or FX notices over nothing, only the
  * Add button and a line saying there is no Account yet.
  */
-function FirstAccount({ banks, holders, kind }: AddAccountDrawerProps) {
+function FirstAccount({ banks, holders, kind, includingPension, fmt }: FirstAccountProps) {
   return (
     <AccountsPendingProvider>
       <section className="flex flex-col gap-6">
@@ -312,7 +333,7 @@ function FirstAccount({ banks, holders, kind }: AddAccountDrawerProps) {
         <p className="text-sm text-muted">
           No Accounts yet. An Account holds a balance at a Bank: add one to follow it here.
         </p>
-        {!kind && <PensionLine />}
+        {!kind && <PensionLine figure={includingPension} isToday fmt={fmt} />}
         <AddAccountDrawer banks={banks} holders={holders} kind={kind} />
       </section>
     </AccountsPendingProvider>

@@ -143,6 +143,12 @@ export async function listPensionAssets(
   return result.rows;
 }
 
+/** What every Pension asset is worth on the date together, in CHF minor units; zero with none. */
+export async function totalPensionAssets(ctx: ServiceContext, input: OnDateInput): Promise<number> {
+  const assets = await listPensionAssets(ctx, input);
+  return assets.reduce((sum, { valueMinor }) => sum + valueMinor, 0);
+}
+
 /** A Pension asset with its value on the date and every value it was given. */
 export async function getPensionAsset(
   ctx: ServiceContext,

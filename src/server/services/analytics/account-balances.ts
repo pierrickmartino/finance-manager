@@ -8,9 +8,11 @@ import {
   type RowBank,
 } from '@/lib/reporting/bank-strip';
 import { BANK_BALANCE_LINKS, toChartSource } from '@/lib/reporting/pivot-source';
+import { PENSION_PATH } from '@/lib/pension/links';
 import { REAL_ESTATE_SECTION_HREF, realEstatePath } from '@/lib/real-estate/links';
 import { listAccountBalances, type AccountBalance } from '../accounts/balances';
 import { listBanks, type Bank } from '../banks';
+import { totalPensionAssets } from '../pension';
 import { listRealEstate } from '../real-estate';
 import type { ServiceContext } from '../context';
 import { BASE_CURRENCY } from '../fx/constants';
@@ -25,7 +27,8 @@ import { reportQueryInput, type ReportQuery } from '../reporting/query';
  * still holds money), with the Bank's logo and how many Accounts it holds there, each opening its
  * Bank. A Bank stands on every side it holds an Account of. Between Locked and Debt, each Real
  * Estate worth more than zero today, opening its page (ADR-0045). Each strip's total is its
- * subtotal, and Net worth adds the four. It doesn't depend on the Period. Its `unconvertedCount`
+ * subtotal, and Net worth adds the four. The Pension assets never enter it: they make the second
+ * figure, Net worth including pension, null when none is worth more than zero. It doesn't depend on the Period. Its `unconvertedCount`
  * counts Accounts left out of the totals for want of an FX rate.
  */
 
@@ -114,10 +117,11 @@ export async function accountBalances(
   ctx: ServiceContext,
   today: string,
 ): Promise<AccountBalancesCard> {
-  const [banks, balances, realEstateValues] = await Promise.all([
+  const [banks, balances, realEstateValues, pensionAssetsMinor] = await Promise.all([
     listBanks(ctx),
     listAccountBalances(ctx, { date: today }),
     listRealEstate(ctx, { date: today }),
+    totalPensionAssets(ctx, { date: today }),
   ]);
   const shown = balances.filter(isShown);
   const strip = (side: Side): BankStripMark =>
@@ -133,20 +137,31 @@ export async function accountBalances(
     REAL_ESTATE_SECTION_HREF,
   );
   const counted = groupByBank(banks, shown).flatMap((group) => group.balances);
+  // Pension assets alone stand beside a Net worth of zero, not an unknown one.
+  const accountsMinor = counted.length === 0 && pensionAssetsMinor > 0 ? 0 : convertedSum(counted);
+  const netWorthMinor = addKnown(accountsMinor, realEstate.total);
   return {
     id: 'account-balances',
     name: ACCOUNT_BALANCES,
-    isEmpty: counted.length === 0 && realEstate.items.length === 0,
+    isEmpty: counted.length === 0 && realEstate.items.length === 0 && pensionAssetsMinor === 0,
     unconvertedCount: counted.filter((balance) => balance.chf === null).length,
     liquidAssets,
     locked: strip('locked'),
     debt: strip('debt'),
     realEstate,
     net: {
-      total: addKnown(convertedSum(counted), realEstate.total),
+      total: netWorthMinor,
       href: liquidAssets.totalHref,
       accountCount: counted.length,
       realEstateCount: realEstate.items.length,
     },
+    pension:
+      pensionAssetsMinor > 0
+        ? {
+            assetsMinor: pensionAssetsMinor,
+            netWorthIncludingPensionMinor: (netWorthMinor ?? 0) + pensionAssetsMinor,
+            href: PENSION_PATH,
+          }
+        : null,
   };
 }

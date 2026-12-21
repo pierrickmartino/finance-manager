@@ -9,7 +9,9 @@ import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { swissToday } from '@/server/services/fx/dates';
 import { getPensionSummary } from '@/server/services/pension';
+import { getNetWorthIncludingPension } from '@/server/services/reporting/net-worth-including-pension';
 import { CreateHolderForm } from './holder-forms';
+import { NetWorthFigure } from './net-worth-figure';
 import { CreatePensionAssetForm } from './pension-asset-forms';
 import { HolderSection, NoHolderSection } from './pension-group';
 
@@ -18,13 +20,16 @@ export const metadata: Metadata = { title: 'Pension · Finance Manager' };
 /**
  * The Pension page (GLOSSARY, ADR-0047): each Holder's 3a Accounts with their balance today and
  * Pension assets with their latest value and its date, and a total per Holder, then the 3a Accounts
- * naming none. Holders are renamed and deleted here; Holders and Pension assets are added from the
+ * naming none. Above them, Net worth including pension, once a Pension asset is worth something.
+ * Holders are renamed and deleted here; Holders and Pension assets are added from the
  * Add button's menu, each in its Add drawer (`?add=holder`, `?add=pension-asset`, ADR-0046).
  */
 export default async function PensionPage() {
   const ctx = await getServiceContext();
-  const [summary, fmt] = await Promise.all([
-    getPensionSummary(ctx, { date: swissToday() }),
+  const today = swissToday();
+  const [summary, includingPension, fmt] = await Promise.all([
+    getPensionSummary(ctx, { date: today }),
+    getNetWorthIncludingPension(ctx, { date: today }),
     getFormatter(),
   ]);
 
@@ -56,6 +61,8 @@ export default async function PensionPage() {
             assets are valued before tax and do not count in Net worth.
           </p>
         </header>
+
+        {includingPension && <NetWorthFigure figure={includingPension} fmt={fmt} />}
 
         {summary.holders.length === 0 && (
           <p className="text-sm text-muted">
