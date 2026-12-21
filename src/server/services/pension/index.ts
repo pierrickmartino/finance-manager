@@ -29,6 +29,7 @@ export {
   deletePensionAsset,
   getPensionAsset,
   listPensionAssets,
+  totalPensionAssets,
   updatePensionAsset,
   type PensionAsset,
   type PensionAssetDetail,

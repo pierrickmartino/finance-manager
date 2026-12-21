@@ -3,6 +3,7 @@ import { fixToday, loadSection, seedAccount, seedClassified } from '@test/suppor
 import { MONTHLY, QUARTERLY, YEARLY } from '@test/support/periods';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
+import { seedPensionAsset } from '@test/support/pension';
 import { archiveAccount, createAccount } from '@/server/services/accounts';
 import { createBank, updateBankWebsite } from '@/server/services/banks';
 import { createRealEstate, recordValuation } from '@/server/services/real-estate';
@@ -338,5 +339,56 @@ describe('Account balances in CHF', () => {
     expect(card.liquidAssets.items).toEqual([]);
     expect(card.realEstate.total).toBe(500_000_00);
     expect(card.net).toMatchObject({ total: 500_000_00, accountCount: 0, realEstateCount: 1 });
+  });
+});
+
+describe('Net worth including pension', () => {
+  it("adds every Pension asset's value today to Net worth, which stays as it was", async () => {
+    fixToday('2025-03-20');
+    await dataset();
+    await seedPensionAsset(t.ctx, 'Fund', [
+      ['2023-12-31', 400_000],
+      ['2024-12-31', 500_000],
+      ['2025-03-21', 900_000],
+    ]);
+    await seedPensionAsset(t.ctx, 'Vested', [['2024-12-31', 70_000]]);
+    await seedPensionAsset(t.ctx, 'Closed', [
+      ['2023-12-31', 30_000],
+      ['2024-12-31', 0],
+    ]);
+
+    const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
+
+    expect(card.net.total).toBe(118_800);
+    expect(card.pension).toEqual({
+      assetsMinor: 570_000,
+      netWorthIncludingPensionMinor: 688_800,
+      href: '/accounts/pension',
+    });
+  });
+
+  it('is left out when no Pension asset is worth more than zero', async () => {
+    fixToday('2025-03-20');
+    await dataset();
+    await seedPensionAsset(t.ctx, 'Unvalued', []);
+    await seedPensionAsset(t.ctx, 'Closed', [
+      ['2023-12-31', 30_000],
+      ['2024-12-31', 0],
+    ]);
+
+    const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
+
+    expect(card.pension).toBeNull();
+  });
+
+  it('shows even with nothing else recorded, on a Net worth of zero', async () => {
+    fixToday('2025-03-20');
+    await seedPensionAsset(t.ctx, 'Fund', [['2024-12-31', 500_000]]);
+
+    const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
+
+    expect(card.isEmpty).toBe(false);
+    expect(card.net.total).toBe(0);
+    expect(card.pension?.netWorthIncludingPensionMinor).toBe(500_000);
   });
 });

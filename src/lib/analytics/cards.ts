@@ -76,6 +76,17 @@ export interface AccountBalancesCard extends CardBase {
   realEstate: RealEstateStripMark;
   /** Net worth today: Liquid assets, Locked, Real Estate and Debt, the Card's foot. */
   net: AccountBalancesNet;
+  /** What the Pension assets add beside Net worth; null when none is worth more than zero today. */
+  pension: AccountBalancesPension | null;
+}
+
+/** The Card's figure beside Net worth (GLOSSARY: Net worth including pension, ADR-0047). */
+export interface AccountBalancesPension {
+  /** Every Pension asset's value today, in CHF minor units. */
+  assetsMinor: number;
+  netWorthIncludingPensionMinor: number;
+  /** The Pension page. */
+  href: string;
 }
 
 /** The Account balances Card's foot: Net worth today, every section together. */

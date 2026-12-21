@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { Icon } from '@/components/app-shell/icon';
 import { Logo } from '@/components/logo';
-import type { AccountBalancesNet } from '@/lib/analytics/cards';
+import { NET_WORTH_INCLUDING_PENSION } from '@/lib/pension/links';
+import type { AccountBalancesNet, AccountBalancesPension } from '@/lib/analytics/cards';
 import type {
   BankStripItem,
   BankStripMark,
@@ -156,6 +157,22 @@ export function NetRow({ net }: { net: AccountBalancesNet }) {
       </span>
       <span className={`tabular-nums ${toneOfAmount(net.total)}`}>
         {amountText(net.total, money)}
+      </span>
+    </Link>
+  );
+}
+
+/** Beside Net worth, quieter than it: Net worth including pension, opening the Pension page. */
+export function PensionRow({ pension }: { pension: AccountBalancesPension }) {
+  const money = useMoney();
+  return (
+    <Link
+      href={pension.href}
+      className="flex items-baseline justify-between gap-3 text-sm font-medium text-ink-soft hover:underline pointer-coarse:py-3"
+    >
+      <span>{NET_WORTH_INCLUDING_PENSION}</span>
+      <span className="whitespace-nowrap tabular-nums">
+        {money(pension.netWorthIncludingPensionMinor)}
       </span>
     </Link>
   );

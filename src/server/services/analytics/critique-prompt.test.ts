@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixToday, loadSection, seedClassified, seedEarlyStart } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
+import { seedPensionAsset } from '@test/support/pension';
 import { MONTHLY } from '@test/support/periods';
 import { presetPeriod } from '@/lib/analytics/period';
 import { createAccount, type Account } from '../accounts';
@@ -662,6 +663,50 @@ describe('Critique prompt', () => {
       ["Liquid assets: CHF 2'200", "Real Estate: CHF 500'000", "Net worth: CHF 502'200"].join('\n'),
     );
     expect(balances).not.toMatch(/Qwv/);
+  });
+
+  it('states the Pension asset total beside Net worth, naming no Holder or Pension asset', async () => {
+    fixToday('2025-05-20');
+    await household();
+    await seedPensionAsset(t.ctx, 'Qwv Fund', [['2024-12-31', 300_000_00]]);
+    await seedPensionAsset(t.ctx, 'Qwv Vested', [['2024-12-31', 50_000_00]]);
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY);
+
+    expect(section(text, 'Account balances in CHF')).toContain(
+      [
+        "Net worth: CHF 2'200",
+        "Pension assets, before tax and not counted in Net worth: CHF 350'000",
+      ].join('\n'),
+    );
+    expect(text).not.toMatch(/Qwv/);
+    // No figure of one Holder's.
+    expect(text).not.toMatch(/300'000|50'000(?!\d)(?<!350'000)/);
+  });
+
+  it('says nothing of Pension assets when none is worth more than zero', async () => {
+    fixToday('2025-05-20');
+    await household();
+    await seedPensionAsset(t.ctx, 'Fund', [
+      ['2023-12-31', 300_000_00],
+      ['2024-12-31', 0],
+    ]);
+
+    expect(await buildCritiquePrompt(t.ctx, MONTHLY)).not.toMatch(/pension/i);
+  });
+
+  it('states the Pension asset total with nothing else recorded', async () => {
+    fixToday('2025-05-20');
+    await seedPensionAsset(t.ctx, 'Fund', [['2024-12-31', 300_000_00]]);
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY);
+
+    expect(section(text, 'Account balances in CHF')).toContain(
+      [
+        'Net worth: CHF 0',
+        "Pension assets, before tax and not counted in Net worth: CHF 300'000",
+      ].join('\n'),
+    );
   });
 
   it('states Liquid assets and Locked apart, with the figures of the Card', async () => {

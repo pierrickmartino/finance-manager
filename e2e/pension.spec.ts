@@ -95,6 +95,73 @@ test('adds a Holder, names it on a 3a Account and sees that Account in its total
   await expect(section).toHaveCount(0);
 });
 
+test('adds a Holder and a Pension asset with a value, then sees Net worth including pension', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  const holder = `Lena ${suffix}`;
+  const name = `Provident ${suffix}`;
+  await withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Bank ${suffix}` });
+    await createAccount(ctx, {
+      bankId: bank.id,
+      name: `Everyday ${suffix}`,
+      currency: 'CHF',
+      kind: 'current',
+      openingBalanceMinor: 1_000_00,
+    });
+  });
+
+  await page.goto('/accounts/pension');
+  const holderDrawer = await openAddFromMenu(page, 'Holder');
+  await holderDrawer.getByLabel('Holder name').fill(holder);
+  await holderDrawer.getByRole('button', { name: 'Add Holder' }).click();
+  await expect(holderDrawer).toBeHidden();
+  const assetDrawer = await openAddFromMenu(page, 'Pension asset');
+  await assetDrawer.getByLabel('Pension asset name').fill(name);
+  await chooseOption(assetDrawer.getByLabel('Holder'), holder);
+  await assetDrawer.getByRole('button', { name: 'Add Pension asset' }).click();
+  await expect(assetDrawer).toBeHidden();
+  const section = page.getByRole('region', { name: holder });
+  await section.getByRole('link', { name }).click();
+  await page.getByRole('link', { name: 'Add value' }).click();
+  const valueDrawer = addDrawer(page, 'value');
+  await valueDrawer.getByLabel('Date', { exact: true }).fill('2025-12-31');
+  await valueDrawer.getByLabel('Value (CHF)').fill('250000');
+  await valueDrawer.getByRole('button', { name: 'Add value' }).click();
+  await expect(valueDrawer).toBeHidden();
+
+  // On the Pension page: the asset under its Holder, and the figure it counts in
+  await page.goto('/accounts/pension');
+  await expect(section).toContainText("Total CHF 250'000.00");
+  const figure = page.getByRole('group', { name: 'Net worth including pension' });
+  const amount = /CHF -?[\d']+\.\d{2}/;
+  await expect(figure).toContainText(amount);
+  const stated = (await figure.textContent())!.match(amount)![0];
+  expect((await textContrastFailures(page)).failures).toEqual([]);
+
+  // The same figure on the Accounts page, whose rows leave the Pension asset out
+  await page.goto('/accounts');
+  const line = page.getByRole('link', { name: /^Net worth including pension/ });
+  await expect(line).toContainText(stated);
+  await expect(page.getByText(name)).toHaveCount(0);
+  expect((await textContrastFailures(page)).failures).toEqual([]);
+
+  // On another date the figure is still today's, and says so
+  await page.goto('/accounts?date=2025-06-30');
+  await expect(line).toContainText(`today ${stated}`);
+  await line.click();
+  await expect(page).toHaveURL(/\/accounts\/pension$/);
+
+  // And on the Account balances Card, in full below Net worth
+  await page.goto('/analytics');
+  const row = page
+    .getByRole('region', { name: 'Account balances in CHF' })
+    .getByRole('link', { name: /^Net worth including pension/ });
+  await expect(row).toHaveAttribute('href', '/accounts/pension');
+  await expect(row).toContainText(/CHF/);
+});
+
 test('adds a Pension asset, enters its values and closes it with a final zero', async ({
   page,
 }) => {

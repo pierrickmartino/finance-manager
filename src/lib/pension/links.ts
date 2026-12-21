@@ -6,3 +6,6 @@ export const pensionAssetPath = (id: string): string => `${PENSION_PATH}/assets/
 
 /** A Life policy's own page, where its surrender values are. */
 export const lifePolicyPath = (id: string): string => `${PENSION_PATH}/life-policies/${id}`;
+
+/** The figure beside Net worth (GLOSSARY), always named in full. */
+export const NET_WORTH_INCLUDING_PENSION = 'Net worth including pension';
