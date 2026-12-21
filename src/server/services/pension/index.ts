@@ -7,6 +7,24 @@ export {
   type HolderInput,
 } from './holders';
 export {
+  createPensionAsset,
+  deletePensionAsset,
+  getPensionAsset,
+  listPensionAssets,
+  updatePensionAsset,
+  type PensionAsset,
+  type PensionAssetDetail,
+  type PensionAssetInput,
+  type ValuedPensionAsset,
+} from './pension-assets';
+export {
+  deletePensionAssetValue,
+  recordPensionAssetValue,
+  updatePensionAssetValue,
+  type PensionAssetValue,
+  type PensionAssetValueInput,
+} from './pension-asset-values';
+export {
   getPensionSummary,
   type HolderPension,
   type PensionAccount,

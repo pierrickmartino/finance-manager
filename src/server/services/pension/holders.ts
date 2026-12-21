@@ -3,7 +3,7 @@ import type { Queryable } from '@/server/db/client';
 import { mutate, type ServiceContext } from '../context';
 import { ConflictError, isUniqueViolation, NotFoundError, parseInput } from '../errors';
 
-/** The person a 3a Account belongs to, named by the user (ADR-0047). A label, not a login. */
+/** The person a 3a Account or a Pension asset belongs to, named by the user (ADR-0047). A label, not a login. */
 export interface Holder {
   id: string;
   name: string;
@@ -82,24 +82,37 @@ export async function renameHolder(
   );
 }
 
+/** What can name a Holder: what one is called, where they are, and how to free the Holder. */
+const HOLDER_USES = [
+  { item: 'a 3a Account', table: 'account', remedy: 'Change or clear the Holder there first.' },
+  { item: 'a Pension asset', table: 'pension_asset', remedy: 'Change the Holder there first.' },
+] as const;
+
+/** Refuses while something names the Holder, saying what by name. */
+async function refuseIfNamed(db: Queryable, holder: Holder): Promise<void> {
+  for (const { item, table, remedy } of HOLDER_USES) {
+    const naming = await db.query<{ name: string }>(
+      `SELECT name FROM ${table} WHERE holder_id = $1 ORDER BY lower(name), name, id`,
+      [holder.id],
+    );
+    if (naming.rows.length === 0) continue;
+    const names = naming.rows.map(({ name }) => `"${name}"`).join(', ');
+    throw new ConflictError(
+      `"${holder.name}" can't be deleted while ${item} names this Holder: ${names}. ${remedy}`,
+    );
+  }
+}
+
 /**
- * Deletes a Holder nothing names. Refused while a 3a Account names it, so no Account loses its
- * Holder by accident; the refusal names each one, as an archived one is easily forgotten. The
- * Holder's lock keeps a new one from naming it meanwhile, and its foreign key backs this up.
+ * Deletes a Holder nothing names. Refused while a 3a Account or a Pension asset names it, so none
+ * loses its Holder by accident; the refusal names each one, as an archived or closed one is easily
+ * forgotten. The Holder's lock keeps a new one from naming it meanwhile, and the foreign keys back
+ * this up.
  */
 export async function deleteHolder(ctx: ServiceContext, id: string): Promise<void> {
   await mutate(ctx, async ({ tx, history }) => {
     const before = await findHolder(tx, id, true);
-    const accounts = await tx.query<{ name: string }>(
-      'SELECT name FROM account WHERE holder_id = $1 ORDER BY lower(name), name, id',
-      [id],
-    );
-    if (accounts.rows.length > 0) {
-      const names = accounts.rows.map(({ name }) => `"${name}"`).join(', ');
-      throw new ConflictError(
-        `"${before.name}" can't be deleted while a 3a Account names this Holder: ${names}. Change or clear the Holder there first.`,
-      );
-    }
+    await refuseIfNamed(tx, before);
     await tx.query('DELETE FROM holder WHERE id = $1', [id]);
     await history.record('holder', id, { name: before.name }, null);
   });

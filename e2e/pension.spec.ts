@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
+import { createHolder } from '../src/server/services/pension';
 import { chooseOption, openAccountSettings } from './support/accounts';
-import { addDrawer } from './support/add-drawer';
+import { addDrawer, openAddFromMenu } from './support/add-drawer';
 import { textContrastFailures } from './support/contrast';
 import { withServices } from './support/services';
 
@@ -31,8 +32,7 @@ test('adds a Holder, names it on a 3a Account and sees that Account in its total
   ).toHaveCount(0);
 
   // The first Holder, from the Add button
-  await page.getByRole('link', { name: 'Add Holder' }).click();
-  const drawer = addDrawer(page, 'Holder');
+  const drawer = await openAddFromMenu(page, 'Holder');
   await drawer.getByLabel('Holder name').fill(holder);
   await drawer.getByRole('button', { name: 'Add Holder' }).click();
   await expect(drawer).toBeHidden();
@@ -93,4 +93,68 @@ test('adds a Holder, names it on a 3a Account and sees that Account in its total
   await section.getByLabel(`Edit ${holder}`).click();
   await section.getByRole('button', { name: 'Delete Holder' }).click();
   await expect(section).toHaveCount(0);
+});
+
+test('adds a Pension asset, enters its values and closes it with a final zero', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  const holder = `Paul ${suffix}`;
+  const name = `Fund ${suffix}`;
+  await withServices((ctx) => createHolder(ctx, { name: holder }));
+  page.on('dialog', (dialog) => dialog.accept());
+
+  await page.goto('/accounts/pension');
+  const drawer = await openAddFromMenu(page, 'Pension asset');
+  await drawer.getByLabel('Pension asset name').fill(name);
+  await chooseOption(drawer.getByLabel('Holder'), holder);
+  await drawer.getByRole('button', { name: 'Add Pension asset' }).click();
+  await expect(drawer).toBeHidden();
+
+  const section = page.getByRole('region', { name: holder });
+  await expect(section.getByRole('link', { name })).toContainText('No value yet');
+  await section.getByRole('link', { name }).click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+
+  const addValue = async (date: string, amount: string) => {
+    await page.getByRole('link', { name: 'Add value' }).click();
+    const valueDrawer = addDrawer(page, 'value');
+    await valueDrawer.getByLabel('Date', { exact: true }).fill(date);
+    await valueDrawer.getByLabel('Value (CHF)').fill(amount);
+    await valueDrawer.getByRole('button', { name: 'Add value' }).click();
+    await expect(valueDrawer).toBeHidden();
+  };
+  await addValue('2025-12-31', '120000');
+  await addValue('2024-12-31', '100000.50');
+  const values = page.getByRole('table', { name: 'Values' });
+  await expect(values.getByRole('row')).toHaveCount(3);
+  await expect(values).toContainText("CHF +19'999.50");
+  const today = page.getByRole('group', { name: 'Value today, before tax' });
+  await expect(today).toContainText("CHF 120'000.00");
+  expect((await textContrastFailures(page)).failures).toEqual([]);
+
+  await page.goto('/accounts/pension');
+  await expect(section.getByRole('link', { name })).toContainText('Before tax');
+  await expect(section).toContainText("Total CHF 120'000.00");
+  expect((await textContrastFailures(page)).failures).toEqual([]);
+
+  // Its Holder is kept while it names it, saying why
+  await section.getByLabel(`Edit ${holder}`).click();
+  await section.getByRole('button', { name: 'Delete Holder' }).click();
+  await expect(section.getByRole('alert')).toContainText(name);
+
+  // Closed, it stands apart and adds nothing, its values kept
+  await section.getByRole('link', { name }).click();
+  await addValue('2026-01-31', '0');
+  await expect(today).toContainText('Closed');
+  await page.goto('/accounts/pension');
+  await expect(section.getByRole('heading', { name: 'Closed Pension assets' })).toBeVisible();
+  await expect(section.getByRole('link', { name })).toContainText('Closed');
+  await expect(section).toContainText('Total CHF 0.00');
+
+  // Deleted, it is gone, and the Pension page opens
+  await section.getByRole('link', { name }).click();
+  await page.getByRole('button', { name: 'Delete Pension asset' }).click();
+  await expect(page).toHaveURL(/\/accounts\/pension$/);
+  await expect(section.getByRole('link', { name })).toHaveCount(0);
 });

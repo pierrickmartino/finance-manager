@@ -7,6 +7,7 @@ import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
 import type { HolderPension, PensionAccount, PensionGroup } from '@/server/services/pension';
 import { rowClass } from '../view';
+import { PensionAssetRows } from './pension-asset-rows';
 import { DeleteHolderButton, RenameHolderForm } from './holder-forms';
 
 interface GroupSectionProps {
@@ -16,12 +17,14 @@ interface GroupSectionProps {
   fmt: Formatter;
   /** A quiet line under the rows. */
   note?: string;
+  /** What else the group holds, in rows under its 3a Accounts. */
+  assets?: ReactNode;
   /** What manages the group, at the card's foot. */
   children?: ReactNode;
 }
 
-/** A card headed by a name and its total in CHF, with a row per 3a Account. */
-function GroupSection({ id, title, group, fmt, note, children }: GroupSectionProps) {
+/** A card headed by a name and its total in CHF, with a row per 3a Account, then `assets`. */
+function GroupSection({ id, title, group, fmt, note, assets, children }: GroupSectionProps) {
   return (
     <section aria-labelledby={id} className={`${CARD_CLASS} flex flex-col gap-2 p-5`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -43,6 +46,7 @@ function GroupSection({ id, title, group, fmt, note, children }: GroupSectionPro
           ))}
         </ul>
       )}
+      {assets}
       {note && <p className="text-sm text-muted">{note}</p>}
       {children}
     </section>
@@ -89,10 +93,11 @@ export function HolderSection({ holder, fmt }: { holder: HolderPension; fmt: For
       group={holder}
       fmt={fmt}
       note={
-        holder.accounts.length === 0
-          ? 'Nothing yet. Choose this Holder in the settings of a 3a Account.'
+        holder.accounts.length === 0 && holder.pensionAssets.length === 0
+          ? 'Nothing yet. Add a Pension asset, or choose this Holder in the settings of a 3a Account.'
           : undefined
       }
+      assets={<PensionAssetRows pensionAssets={holder.pensionAssets} fmt={fmt} />}
     >
       <details className="group">
         <summary

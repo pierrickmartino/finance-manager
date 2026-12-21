@@ -20,6 +20,8 @@ describe('readAddKind', () => {
       'real-estate',
       'valuation',
       'holder',
+      'pension-asset',
+      'pension-asset-value',
       'category',
       'category-group',
       'tag',

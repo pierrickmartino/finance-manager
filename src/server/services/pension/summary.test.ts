@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
 import { archiveAccount, createAccount, type Account, type AccountInput } from '../accounts';
 import { createBank } from '../banks';
-import { createHolder, getPensionSummary } from '.';
+import {
+  createHolder,
+  createPensionAsset,
+  getPensionSummary,
+  recordPensionAssetValue,
+  type Holder,
+} from '.';
 
 const t = setupTestDatabase();
 const TODAY = '2026-12-15';
@@ -59,13 +65,61 @@ describe("the Pension page's summary", () => {
           id: anna.id,
           name: 'Anna',
           accounts: [row(one, 1_000_00), row(two, 250_50)],
+          pensionAssets: [],
           totalMinor: 1_250_50,
           isPartial: false,
         },
-        { id: paul.id, name: 'Paul', accounts: [], totalMinor: 0, isPartial: false },
+        {
+          id: paul.id,
+          name: 'Paul',
+          accounts: [],
+          pensionAssets: [],
+          totalMinor: 0,
+          isPartial: false,
+        },
       ],
       withoutHolder: { accounts: [row(orphan, 70_00)], totalMinor: 70_00, isPartial: false },
     });
+  });
+
+  it("lists each Holder's Pension assets and counts their value on the date in its total", async () => {
+    const account = await atBank();
+    const anna = await createHolder(t.ctx, { name: 'Anna' });
+    const paul = await createHolder(t.ctx, { name: 'Paul' });
+    await account('Pillar', 100_00, { holderId: anna.id });
+    const asset = async (holder: Holder, name: string, values: Record<string, number>) => {
+      const { id } = await createPensionAsset(t.ctx, {
+        name,
+        holderId: holder.id,
+        type: 'pension_fund',
+      });
+      for (const [date, amountMinor] of Object.entries(values)) {
+        await recordPensionAssetValue(t.ctx, id, { date, amountMinor });
+      }
+    };
+    await asset(anna, 'Fund', { '2024-12-31': 4_000_00, '2025-12-31': 5_000_00 });
+    await asset(anna, 'Left job', { '2024-12-31': 900_00, '2025-06-30': 0 });
+    await asset(paul, 'Not valued', {});
+
+    const { holders } = await getPensionSummary(t.ctx, { date: TODAY });
+
+    expect(holders).toMatchObject([
+      {
+        name: 'Anna',
+        accounts: [{ name: 'Pillar' }],
+        pensionAssets: [
+          { name: 'Fund', valueMinor: 5_000_00, valueDate: '2025-12-31', isClosed: false },
+          { name: 'Left job', valueMinor: 0, valueDate: '2025-06-30', isClosed: true },
+        ],
+        totalMinor: 5_100_00,
+      },
+      {
+        name: 'Paul',
+        accounts: [],
+        pensionAssets: [{ name: 'Not valued', valueMinor: 0, valueDate: null }],
+        totalMinor: 0,
+      },
+    ]);
   });
 
   it('leaves out an archived 3a Account once it is empty, as Net worth does', async () => {
