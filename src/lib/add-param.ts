@@ -21,6 +21,8 @@ export const ADD_KINDS = [
   'holder',
   'pension-asset',
   'pension-asset-value',
+  'life-policy',
+  'life-policy-value',
   'category',
   'category-group',
   'tag',

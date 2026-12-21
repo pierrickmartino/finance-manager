@@ -25,6 +25,8 @@ interface RecordDatedValueFormProps {
   /** The item it is of, fixed and shown read-only: its glossary name, then its own. */
   owner: { label: string; name: string };
   action: ValueAction;
+  /** Under the date: which one to enter. */
+  dateHint?: string;
   /** Under the amount: what to enter, and what zero says. */
   hint: string;
 }
@@ -33,7 +35,13 @@ interface RecordDatedValueFormProps {
  * The Add drawer's form for what an item is worth on a date, in CHF only, the item fixed. Once
  * recorded, the drawer closes and the page announces it.
  */
-export function RecordDatedValueForm({ noun, owner, action, hint }: RecordDatedValueFormProps) {
+export function RecordDatedValueForm({
+  noun,
+  owner,
+  action,
+  dateHint,
+  hint,
+}: RecordDatedValueFormProps) {
   const fmt = useFormatter();
   const label = capitalized(noun);
   const [state, formAction, isPending] = useCreateAction(action, (value) => ({
@@ -42,7 +50,7 @@ export function RecordDatedValueForm({ noun, owner, action, hint }: RecordDatedV
   return (
     <AddDrawerForm action={formAction} isPending={isPending}>
       <TextField label={owner.label} value={owner.name} readOnly />
-      <DateInputField label="Date" name="date" required />
+      <DateInputField label="Date" name="date" required hint={dateHint} />
       <TextField
         label={`${label} (${BASE_CURRENCY})`}
         name="amount"

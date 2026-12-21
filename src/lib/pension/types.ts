@@ -10,3 +10,7 @@ export const PENSION_ASSET_TYPE_LABELS: Record<PensionAssetType, string> = {
   pension_fund: 'Pension fund',
   vested_benefits: 'Vested benefits',
 };
+
+/** Which of the two a Life policy is, in words. */
+export const tiedTo3aLabel = (isTiedTo3a: boolean): string =>
+  isTiedTo3a ? 'tied to 3a' : 'not tied to 3a';

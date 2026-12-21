@@ -3,6 +3,7 @@ import { listAccountBalances, type AccountBalance } from '../accounts/balances';
 import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
 import { listHolders, type Holder } from './holders';
+import { listLifePolicies, type ValuedLifePolicy } from './life-policies';
 import { listPensionAssets, type ValuedPensionAsset } from './pension-assets';
 
 /** A 3a Account on the Pension page, with its balance on the date. */
@@ -26,10 +27,12 @@ export interface PensionGroup {
   isPartial: boolean;
 }
 
-/** What one Holder has: the total counts the Pension assets too. */
+/** What one Holder has: the total counts the Pension assets and Life policies too. */
 export interface HolderPension extends Holder, PensionGroup {
   /** By name, closed ones included. */
   pensionAssets: ValuedPensionAsset[];
+  /** By name, closed ones included. */
+  lifePolicies: ValuedLifePolicy[];
 }
 
 export interface PensionSummary {
@@ -75,25 +78,36 @@ function holderPension(
   holder: Holder,
   balances: readonly AccountBalance[],
   pensionAssets: ValuedPensionAsset[],
+  lifePolicies: ValuedLifePolicy[],
 ): HolderPension {
   const group = groupOf(balances);
-  const assetsMinor = pensionAssets.reduce((sum, { valueMinor }) => sum + valueMinor, 0);
-  return { ...holder, ...group, pensionAssets, totalMinor: group.totalMinor + assetsMinor };
+  const valuedMinor = [...pensionAssets, ...lifePolicies].reduce(
+    (sum, { valueMinor }) => sum + valueMinor,
+    0,
+  );
+  return {
+    ...holder,
+    ...group,
+    pensionAssets,
+    lifePolicies,
+    totalMinor: group.totalMinor + valuedMinor,
+  };
 }
 
 /**
- * The Pension page (ADR-0047): each Holder's 3a Accounts and Pension assets on the date, with
- * their total.
+ * The Pension page (ADR-0047): each Holder's 3a Accounts, Pension assets and Life policies on the
+ * date, with their total.
  */
 export async function getPensionSummary(
   ctx: ServiceContext,
   input: PensionSummaryInput,
 ): Promise<PensionSummary> {
   const { date } = parseInput(summaryInput, input);
-  const [holders, balances, pensionAssets] = await Promise.all([
+  const [holders, balances, pensionAssets, lifePolicies] = await Promise.all([
     listHolders(ctx),
     listAccountBalances(ctx, { date }),
     listPensionAssets(ctx, { date }),
+    listLifePolicies(ctx, { date }),
   ]);
   const listed = balances.filter(isListed);
   const heldBy = (holderId: string | null) =>
@@ -106,6 +120,7 @@ export async function getPensionSummary(
         holder,
         heldBy(holder.id),
         pensionAssets.filter(({ holderId }) => holderId === holder.id),
+        lifePolicies.filter(({ holderId }) => holderId === holder.id),
       ),
     ),
     withoutHolder: unheld.length > 0 ? groupOf(unheld) : null,

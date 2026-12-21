@@ -5,9 +5,11 @@ import { CARD_CLASS, SECTION_TITLE_CLASS, SMALL_BUTTON_CLASS } from '@/component
 import { accountHref } from '@/lib/accounts/links';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
+import { lifePolicyPath, pensionAssetPath } from '@/lib/pension/links';
+import { PENSION_ASSET_TYPE_LABELS, tiedTo3aLabel } from '@/lib/pension/types';
 import type { HolderPension, PensionAccount, PensionGroup } from '@/server/services/pension';
 import { rowClass } from '../view';
-import { PensionAssetRows } from './pension-asset-rows';
+import { AssetRows } from './asset-rows';
 import { DeleteHolderButton, RenameHolderForm } from './holder-forms';
 
 interface GroupSectionProps {
@@ -84,8 +86,38 @@ function AccountRow({ account, fmt }: { account: PensionAccount; fmt: Formatter 
   );
 }
 
+/** A Holder's Pension assets, then the Life policies, each kind's closed ones after its others. */
+function HolderAssets({ holder, fmt }: { holder: HolderPension; fmt: Formatter }) {
+  return (
+    <>
+      <AssetRows
+        items={holder.pensionAssets.map((pensionAsset) => ({
+          ...pensionAsset,
+          href: pensionAssetPath(pensionAsset.id),
+          detail: PENSION_ASSET_TYPE_LABELS[pensionAsset.type],
+        }))}
+        valueLabel="Before tax"
+        closedTitle="Closed Pension assets"
+        fmt={fmt}
+      />
+      <AssetRows
+        items={holder.lifePolicies.map((lifePolicy) => ({
+          ...lifePolicy,
+          href: lifePolicyPath(lifePolicy.id),
+          detail: `Life policy, ${tiedTo3aLabel(lifePolicy.isTiedTo3a)}`,
+        }))}
+        valueLabel="Surrender value"
+        closedTitle="Closed Life policies"
+        fmt={fmt}
+      />
+    </>
+  );
+}
+
 /** What a Holder has, and, folded at the foot, renaming and deleting the Holder. */
 export function HolderSection({ holder, fmt }: { holder: HolderPension; fmt: Formatter }) {
+  const { accounts, pensionAssets, lifePolicies } = holder;
+  const isEmpty = accounts.length + pensionAssets.length + lifePolicies.length === 0;
   return (
     <GroupSection
       id={`holder-${holder.id}`}
@@ -93,11 +125,11 @@ export function HolderSection({ holder, fmt }: { holder: HolderPension; fmt: For
       group={holder}
       fmt={fmt}
       note={
-        holder.accounts.length === 0 && holder.pensionAssets.length === 0
-          ? 'Nothing yet. Add a Pension asset, or choose this Holder in the settings of a 3a Account.'
+        isEmpty
+          ? 'Nothing yet. Add a Pension asset or a Life policy, or choose this Holder in the settings of a 3a Account.'
           : undefined
       }
-      assets={<PensionAssetRows pensionAssets={holder.pensionAssets} fmt={fmt} />}
+      assets={<HolderAssets holder={holder} fmt={fmt} />}
     >
       <details className="group">
         <summary
