@@ -4,10 +4,7 @@ import { ActionForm } from '@/components/action-form';
 import { AddDrawerForm, useCreateAction } from '@/components/add-drawer';
 import { ChoiceField } from '@/components/choice-field';
 import { FieldError, SubmitButton, TextField } from '@/components/form';
-import { MissingPrerequisite } from '@/components/missing-prerequisite';
 import { DANGER_BUTTON_CLASS } from '@/components/surface';
-import { addHref } from '@/lib/add-param';
-import { PENSION_PATH } from '@/lib/pension/links';
 import { PENSION_ASSET_TYPE_LABELS, PENSION_ASSET_TYPES } from '@/lib/pension/types';
 import type { Holder, PensionAsset } from '@/server/services/pension';
 import {
@@ -15,6 +12,7 @@ import {
   deletePensionAssetAction,
   updatePensionAssetAction,
 } from './actions';
+import { HolderField, HolderNeeded } from './holder-field';
 
 const NAME_MAX_LENGTH = 100;
 
@@ -40,14 +38,7 @@ function PensionAssetFields({ holders, pensionAsset }: PensionAssetFieldsProps) 
         autoComplete="off"
         defaultValue={pensionAsset?.name}
       />
-      <ChoiceField
-        label="Holder"
-        name="holderId"
-        required
-        defaultValue={pensionAsset?.holderId}
-        placeholder="Choose whose it is"
-        options={holders.map(({ id, name }) => ({ value: id, label: name }))}
-      />
+      <HolderField holders={holders} defaultValue={pensionAsset?.holderId} />
       <ChoiceField
         label="Type"
         name="type"
@@ -64,13 +55,7 @@ function PensionAssetFields({ holders, pensionAsset }: PensionAssetFieldsProps) 
  * announces it.
  */
 export function CreatePensionAssetForm({ holders }: { holders: readonly Holder[] }) {
-  if (holders.length === 0) {
-    return (
-      <MissingPrerequisite href={addHref(PENSION_PATH, '', 'holder')} action="Add Holder">
-        A Pension asset belongs to a Holder, and there is none yet.
-      </MissingPrerequisite>
-    );
-  }
+  if (holders.length === 0) return <HolderNeeded item="Pension asset" />;
   return <CreatePensionAssetFields holders={holders} />;
 }
 

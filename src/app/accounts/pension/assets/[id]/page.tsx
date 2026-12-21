@@ -6,16 +6,9 @@ import { AddDrawer } from '@/components/add-drawer';
 import { RecordDatedValueForm } from '@/components/dated-values/dated-value-forms';
 import { DatedValuesSection } from '@/components/dated-values/dated-values-section';
 import { NAV_BACK, NavTransition } from '@/components/nav-transition';
-import {
-  BADGE_CLASS,
-  GROUP_LABEL_CLASS,
-  HEADLINE_AMOUNT_CLASS,
-  PAGE_TITLE_CLASS,
-  SECTION_TITLE_CLASS,
-} from '@/components/surface';
+import { PAGE_TITLE_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import { TitleRow } from '@/components/title-row';
 import { BASE_CURRENCY } from '@/lib/currency';
-import type { Formatter } from '@/lib/format';
 import { PENSION_PATH } from '@/lib/pension/links';
 import { PENSION_ASSET_TYPE_LABELS } from '@/lib/pension/types';
 import { getServiceContext } from '@/server/app-context';
@@ -29,6 +22,7 @@ import {
   updatePensionAssetValueAction,
 } from '../../actions';
 import { DeletePensionAssetButton, EditPensionAssetForm } from '../../pension-asset-forms';
+import { ValueToday } from '../../value-today';
 import { PENSION_VALUE_NOUN } from '../../view';
 
 export const metadata: Metadata = { title: 'Pension asset · Finance Manager' };
@@ -77,7 +71,7 @@ export default async function PensionAssetPage({ params }: { params: Promise<{ i
             {PENSION_ASSET_TYPE_LABELS[pensionAsset.type]} · {pensionAsset.holderName}
           </p>
         </header>
-        <ValueToday pensionAsset={pensionAsset} fmt={fmt} />
+        <ValueToday label="Value today, before tax" asset={pensionAsset} fmt={fmt} />
         <DatedValuesSection
           noun={PENSION_VALUE_NOUN}
           values={pensionAsset.values}
@@ -106,29 +100,5 @@ export default async function PensionAssetPage({ params }: { params: Promise<{ i
         </AddDrawer>
       </section>
     </NavTransition>
-  );
-}
-
-interface ValueTodayProps {
-  pensionAsset: PensionAssetDetail;
-  fmt: Formatter;
-}
-
-/** What it is worth today: the latest value, with its date, as it holds until the next. */
-function ValueToday({ pensionAsset, fmt }: ValueTodayProps) {
-  const { valueMinor, valueDate, isClosed } = pensionAsset;
-  return (
-    <div role="group" aria-labelledby="value" className="flex flex-col gap-1">
-      <span id="value" className={`${GROUP_LABEL_CLASS} flex items-center gap-2`}>
-        Value today, before tax
-        {isClosed && <span className={BADGE_CLASS.neutral}>Closed</span>}
-      </span>
-      <span className={HEADLINE_AMOUNT_CLASS}>
-        {fmt.amount(valueMinor, { currency: BASE_CURRENCY })}
-      </span>
-      <span className="text-sm text-muted">
-        {valueDate === null ? 'No value yet.' : `As of ${fmt.date(valueDate)}.`}
-      </span>
-    </div>
   );
 }

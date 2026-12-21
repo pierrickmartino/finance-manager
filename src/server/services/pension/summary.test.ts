@@ -4,8 +4,10 @@ import { archiveAccount, createAccount, type Account, type AccountInput } from '
 import { createBank } from '../banks';
 import {
   createHolder,
+  createLifePolicy,
   createPensionAsset,
   getPensionSummary,
+  recordLifePolicyValue,
   recordPensionAssetValue,
   type Holder,
 } from '.';
@@ -66,6 +68,7 @@ describe("the Pension page's summary", () => {
           name: 'Anna',
           accounts: [row(one, 1_000_00), row(two, 250_50)],
           pensionAssets: [],
+          lifePolicies: [],
           totalMinor: 1_250_50,
           isPartial: false,
         },
@@ -74,6 +77,7 @@ describe("the Pension page's summary", () => {
           name: 'Paul',
           accounts: [],
           pensionAssets: [],
+          lifePolicies: [],
           totalMinor: 0,
           isPartial: false,
         },
@@ -119,6 +123,45 @@ describe("the Pension page's summary", () => {
         pensionAssets: [{ name: 'Not valued', valueMinor: 0, valueDate: null }],
         totalMinor: 0,
       },
+    ]);
+  });
+
+  it("lists each Holder's Life policies and counts their value on the date in its total", async () => {
+    const anna = await createHolder(t.ctx, { name: 'Anna' });
+    const paul = await createHolder(t.ctx, { name: 'Paul' });
+    const fund = await createPensionAsset(t.ctx, {
+      name: 'Fund',
+      holderId: anna.id,
+      type: 'pension_fund',
+    });
+    await recordPensionAssetValue(t.ctx, fund.id, { date: '2025-12-31', amountMinor: 4_000_00 });
+    const policy = async (holder: Holder, name: string, values: Record<string, number>) => {
+      const { id } = await createLifePolicy(t.ctx, {
+        name,
+        holderId: holder.id,
+        isTiedTo3a: false,
+      });
+      for (const [date, amountMinor] of Object.entries(values)) {
+        await recordLifePolicyValue(t.ctx, id, { date, amountMinor });
+      }
+    };
+    await policy(anna, 'Kept', { '2024-12-31': 200_00, '2025-12-31': 300_00 });
+    await policy(anna, 'Surrendered', { '2024-12-31': 900_00, '2025-06-30': 0 });
+    await policy(paul, 'Free', { '2025-12-31': 50_00 });
+
+    const { holders } = await getPensionSummary(t.ctx, { date: TODAY });
+
+    expect(holders).toMatchObject([
+      {
+        name: 'Anna',
+        pensionAssets: [{ name: 'Fund' }],
+        lifePolicies: [
+          { name: 'Kept', valueMinor: 300_00, valueDate: '2025-12-31', isClosed: false },
+          { name: 'Surrendered', valueMinor: 0, isClosed: true },
+        ],
+        totalMinor: 4_300_00,
+      },
+      { name: 'Paul', pensionAssets: [], lifePolicies: [{ name: 'Free' }], totalMinor: 50_00 },
     ]);
   });
 

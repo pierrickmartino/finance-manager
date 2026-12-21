@@ -158,3 +158,92 @@ test('adds a Pension asset, enters its values and closes it with a final zero', 
   await expect(page).toHaveURL(/\/accounts\/pension$/);
   await expect(section.getByRole('link', { name })).toHaveCount(0);
 });
+
+test('adds a Life policy, enters its surrender values and closes it with a final zero', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  const holder = `Mia ${suffix}`;
+  const name = `Policy ${suffix}`;
+  await withServices(async (ctx) => {
+    await createHolder(ctx, { name: holder });
+    // Records to start from, whatever else the run has created
+    const bank = await createBank(ctx, { name: `Records ${suffix}` });
+    await createAccount(ctx, {
+      bankId: bank.id,
+      name: `Records ${suffix}`,
+      currency: 'CHF',
+      kind: 'current',
+      openingBalanceMinor: 0,
+      openingDate: '2025-01-01',
+    });
+  });
+  page.on('dialog', (dialog) => dialog.accept());
+
+  await page.goto('/accounts/pension');
+  await expect(page.getByText('do not count in Net worth yet')).toBeVisible();
+  const drawer = await openAddFromMenu(page, 'Life policy');
+  await drawer.getByLabel('Life policy name').fill(name);
+  await chooseOption(drawer.getByLabel('Holder'), holder);
+  // Whether it is tied to 3a is asked, never assumed
+  await drawer.getByRole('button', { name: 'Add Life policy' }).click();
+  await expect(drawer).toBeVisible();
+  await chooseOption(drawer.getByLabel('Tied to 3a'), 'Yes');
+  await drawer.getByRole('button', { name: 'Add Life policy' }).click();
+  await expect(drawer).toBeHidden();
+
+  const section = page.getByRole('region', { name: holder });
+  const row = section.getByRole('link', { name });
+  await expect(row).toContainText('Life policy, tied to 3a');
+  await expect(row).toContainText('No value yet');
+  await row.click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+
+  const valueDrawer = addDrawer(page, 'surrender value');
+  const openValueDrawer = () => page.getByRole('link', { name: 'Add surrender value' }).click();
+  const addValue = async (date: string, amount: string) => {
+    await valueDrawer.getByLabel('Date', { exact: true }).fill(date);
+    await valueDrawer.getByLabel('Surrender value (CHF)').fill(amount);
+    await valueDrawer.getByRole('button', { name: 'Add surrender value' }).click();
+    await expect(valueDrawer).toBeHidden();
+  };
+  await openValueDrawer();
+  await expect(valueDrawer).toContainText('never the insured sum');
+  await expect(valueDrawer).toContainText('when your records start');
+  await addValue('2025-01-01', '20000');
+  const values = page.getByRole('table', { name: 'Surrender values' });
+  await expect(values.getByRole('row')).toHaveCount(2);
+
+  // The start is suggested for the first value only
+  await openValueDrawer();
+  await expect(valueDrawer).toContainText('never the insured sum');
+  await expect(valueDrawer).not.toContainText('when your records start');
+  await addValue('2025-12-31', '21500');
+  await expect(values).toContainText("CHF +1'500.00");
+  const today = page.getByRole('group', { name: 'Surrender value today, before tax' });
+  await expect(today).toContainText("CHF 21'500.00");
+  expect((await textContrastFailures(page)).failures).toEqual([]);
+
+  await page.goto('/accounts/pension');
+  await expect(row).toContainText('Surrender value');
+  await expect(section).toContainText("Total CHF 21'500.00");
+  expect((await textContrastFailures(page)).failures).toEqual([]);
+
+  // Closed, it stands apart and adds nothing, its values kept
+  await row.click();
+  await openValueDrawer();
+  await addValue('2026-01-31', '0');
+  await expect(today).toContainText('Closed');
+  await page.goto('/accounts/pension');
+  await expect(section.getByRole('heading', { name: 'Closed Life policies' })).toBeVisible();
+  await expect(section).toContainText('Total CHF 0.00');
+
+  // Edited, then deleted, it is gone and the Pension page opens
+  await row.click();
+  await chooseOption(page.getByLabel('Tied to 3a'), 'No, it can be surrendered freely');
+  await page.getByRole('button', { name: 'Save Life policy' }).click();
+  await expect(page.getByText('Life policy, not tied to 3a')).toBeVisible();
+  await page.getByRole('button', { name: 'Delete Life policy' }).click();
+  await expect(page).toHaveURL(/\/accounts\/pension$/);
+  await expect(row).toHaveCount(0);
+});

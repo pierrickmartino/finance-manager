@@ -7,6 +7,24 @@ export {
   type HolderInput,
 } from './holders';
 export {
+  createLifePolicy,
+  deleteLifePolicy,
+  getLifePolicy,
+  listLifePolicies,
+  updateLifePolicy,
+  type LifePolicy,
+  type LifePolicyDetail,
+  type LifePolicyInput,
+  type ValuedLifePolicy,
+} from './life-policies';
+export {
+  deleteLifePolicyValue,
+  recordLifePolicyValue,
+  updateLifePolicyValue,
+  type LifePolicyValue,
+  type LifePolicyValueInput,
+} from './life-policy-values';
+export {
   createPensionAsset,
   deletePensionAsset,
   getPensionAsset,

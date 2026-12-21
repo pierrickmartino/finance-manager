@@ -3,7 +3,10 @@ import type { Queryable } from '@/server/db/client';
 import { mutate, type ServiceContext } from '../context';
 import { ConflictError, isUniqueViolation, NotFoundError, parseInput } from '../errors';
 
-/** The person a 3a Account or a Pension asset belongs to, named by the user (ADR-0047). A label, not a login. */
+/**
+ * The person a 3a Account, a Pension asset or a Life policy belongs to, named by the user
+ * (ADR-0047). A label, not a login.
+ */
 export interface Holder {
   id: string;
   name: string;
@@ -86,6 +89,7 @@ export async function renameHolder(
 const HOLDER_USES = [
   { item: 'a 3a Account', table: 'account', remedy: 'Change or clear the Holder there first.' },
   { item: 'a Pension asset', table: 'pension_asset', remedy: 'Change the Holder there first.' },
+  { item: 'a Life policy', table: 'life_policy', remedy: 'Change the Holder there first.' },
 ] as const;
 
 /** Refuses while something names the Holder, saying what by name. */
@@ -104,10 +108,10 @@ async function refuseIfNamed(db: Queryable, holder: Holder): Promise<void> {
 }
 
 /**
- * Deletes a Holder nothing names. Refused while a 3a Account or a Pension asset names it, so none
- * loses its Holder by accident; the refusal names each one, as an archived or closed one is easily
- * forgotten. The Holder's lock keeps a new one from naming it meanwhile, and the foreign keys back
- * this up.
+ * Deletes a Holder nothing names. Refused while a 3a Account, a Pension asset or a Life policy
+ * names it, so none loses its Holder by accident; the refusal names each one, as an archived or
+ * closed one is easily forgotten. The Holder's lock keeps a new one from naming it meanwhile, and
+ * the foreign keys back this up.
  */
 export async function deleteHolder(ctx: ServiceContext, id: string): Promise<void> {
   await mutate(ctx, async ({ tx, history }) => {

@@ -10,6 +10,7 @@ import { getFormatter } from '@/server/formatter';
 import { swissToday } from '@/server/services/fx/dates';
 import { getPensionSummary } from '@/server/services/pension';
 import { CreateHolderForm } from './holder-forms';
+import { CreateLifePolicyForm } from './life-policy-forms';
 import { CreatePensionAssetForm } from './pension-asset-forms';
 import { HolderSection, NoHolderSection } from './pension-group';
 
@@ -17,9 +18,10 @@ export const metadata: Metadata = { title: 'Pension · Finance Manager' };
 
 /**
  * The Pension page (GLOSSARY, ADR-0047): each Holder's 3a Accounts with their balance today and
- * Pension assets with their latest value and its date, and a total per Holder, then the 3a Accounts
- * naming none. Holders are renamed and deleted here; Holders and Pension assets are added from the
- * Add button's menu, each in its Add drawer (`?add=holder`, `?add=pension-asset`, ADR-0046).
+ * Pension assets and Life policies with their latest value and its date, and a total per Holder,
+ * then the 3a Accounts naming none. Holders are renamed and deleted here; Holders, Pension assets
+ * and Life policies are added from the Add button's menu, each in its Add drawer (`?add=holder`,
+ * `?add=pension-asset`, `?add=life-policy`, ADR-0046).
  */
 export default async function PensionPage() {
   const ctx = await getServiceContext();
@@ -27,6 +29,7 @@ export default async function PensionPage() {
     getPensionSummary(ctx, { date: swissToday() }),
     getFormatter(),
   ]);
+  const holders = summary.holders.map(({ id, name }) => ({ id, name }));
 
   return (
     <NavTransition>
@@ -44,6 +47,7 @@ export default async function PensionPage() {
               <AddButton
                 choices={[
                   { kind: 'pension-asset', item: 'Pension asset' },
+                  { kind: 'life-policy', item: 'Life policy' },
                   { kind: 'holder', item: 'Holder' },
                 ]}
               />
@@ -52,15 +56,17 @@ export default async function PensionPage() {
             <h1 className={PAGE_TITLE_CLASS}>Pension</h1>
           </TitleRow>
           <p className="text-sm text-muted">
-            Each Holder&apos;s 3a Accounts and Pension assets, on {fmt.date(summary.date)}. Pension
-            assets are valued before tax and do not count in Net worth.
+            Each Holder&apos;s 3a Accounts, Pension assets and Life policies, on{' '}
+            {fmt.date(summary.date)}. Pension assets are valued before tax and do not count in Net
+            worth. Life policies are valued at their surrender value and do not count in Net worth
+            yet.
           </p>
         </header>
 
         {summary.holders.length === 0 && (
           <p className="text-sm text-muted">
-            No Holders yet. A Holder is the person a 3a Account or a Pension asset belongs to: add
-            one to see what is whose.
+            No Holders yet. A Holder is the person a 3a Account, a Pension asset or a Life policy
+            belongs to: add one to see what is whose.
           </p>
         )}
         <div className="flex max-w-3xl flex-col gap-4">
@@ -73,7 +79,7 @@ export default async function PensionPage() {
         <AddDrawer
           kind="holder"
           title="Add Holder"
-          description="The person a 3a Account or a Pension asset belongs to, by name. A label only: it gives no access."
+          description="The person a 3a Account, a Pension asset or a Life policy belongs to, by name. A label only: it gives no access."
         >
           <CreateHolderForm />
         </AddDrawer>
@@ -82,7 +88,14 @@ export default async function PensionPage() {
           title="Add Pension asset"
           description="A pension fund or vested benefits balance of one Holder. Its values are added on its own page."
         >
-          <CreatePensionAssetForm holders={summary.holders.map(({ id, name }) => ({ id, name }))} />
+          <CreatePensionAssetForm holders={holders} />
+        </AddDrawer>
+        <AddDrawer
+          kind="life-policy"
+          title="Add Life policy"
+          description="A life insurance contract of one Holder. Its surrender values are added on its own page."
+        >
+          <CreateLifePolicyForm holders={holders} />
         </AddDrawer>
       </section>
     </NavTransition>
