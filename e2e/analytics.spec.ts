@@ -41,6 +41,10 @@ import {
   TODAY,
   YEAR,
 } from './support/analytics';
+import { withoutSectionReveal } from './support/view-transitions';
+
+// The sections' fade-in has its own spec (analytics-reveal.spec.ts); these measure and point.
+test.beforeEach(({ page }) => withoutSectionReveal(page));
 
 /**
  * Analytics (spec #170, #204): the Period control, and each section drawn as its own

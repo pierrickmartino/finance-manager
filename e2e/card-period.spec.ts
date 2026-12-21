@@ -13,6 +13,10 @@ import {
 } from './support/analytics';
 import { seedEurRates } from './support/eur-rates';
 import { withServices } from './support/services';
+import { withoutSectionReveal } from './support/view-transitions';
+
+// The sections' fade-in has its own spec (analytics-reveal.spec.ts); these measure and point.
+test.beforeEach(({ page }) => withoutSectionReveal(page));
 
 /**
  * Analytics' Card Periods (spec #205, ADR-0018): each pinnable Card's Period dropdown and its

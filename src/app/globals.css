@@ -185,8 +185,31 @@ html:not(
 
 html:not(
     :active-view-transition-type(nav-forward, nav-back, transaction-morph)
-  )::view-transition-new(root) {
+  )::view-transition-new(root),
+html:not(
+    :active-view-transition-type(nav-forward, nav-back, transaction-morph)
+  )::view-transition-group(root) {
+  /*
+   * The group too: while any view-transition animation runs, the elements in the transition take
+   * no pointer events, so a root animating for nothing would cost a hover on a chart.
+   */
   animation: none;
+}
+
+/*
+ * The page stays live in such a transition, so clicks reach it: an Analytics section fading in
+ * (several in a row as they stream) must not swallow them.
+ */
+html:not(:active-view-transition-type(nav-forward, nav-back, transaction-morph))::view-transition {
+  pointer-events: none;
+}
+
+/*
+ * An Analytics section's figures fade in as they arrive (StreamedSection). Its placeholder goes
+ * at once, since the page underneath stays live.
+ */
+::view-transition-new(.section-reveal) {
+  animation: nav-fade-in var(--motion-duration-nav) var(--motion-ease-nav) both;
 }
 
 /*

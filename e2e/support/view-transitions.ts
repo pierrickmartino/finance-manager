@@ -55,6 +55,21 @@ export async function viewTransitionMotionDuring(
   return animations.filter((animation) => animation.duration > 0);
 }
 
+/**
+ * `viewTransitionMotionDuring` for a full page load: records from before the page's first
+ * script, so it sees the view transitions React's server-rendered stream starts as Suspense
+ * boundaries reveal. `load` loads the page and waits for what it needs.
+ */
+export async function viewTransitionMotionDuringLoad(
+  page: Page,
+  load: () => Promise<unknown>,
+): Promise<ViewTransitionAnimation[]> {
+  await page.addInitScript(startRecording);
+  await load();
+  const animations = await page.evaluate(stopRecording);
+  return animations.filter((animation) => animation.duration > 0);
+}
+
 /*
  * Runs in the page. The animations exist only between a transition's `ready` and `finished`,
  * so each `document.startViewTransition` call (React's, or a test's) is wrapped to read them
@@ -97,6 +112,29 @@ async function stopRecording(): Promise<ViewTransitionAnimation[]> {
   delete (document as { startViewTransition?: unknown }).startViewTransition;
   delete window.__viewTransitionRecorder;
   return recorder.animations;
+}
+
+/**
+ * Turns off the Analytics sections' fade-in (`section-reveal`) on every page this `page` loads,
+ * for specs that measure a section or point the mouse at it the moment it shows: while a section
+ * fades in, it takes no pointer events and its box is the snapshot's. Its own spec checks it.
+ */
+export async function withoutSectionReveal(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const style = document.createElement('style');
+    style.textContent = '::view-transition-new(.section-reveal) { animation: none !important; }';
+    // The sections stream in while the page still parses: the style goes in as soon as there
+    // is a root element to hold it.
+    if (document.documentElement) {
+      document.documentElement.append(style);
+      return;
+    }
+    new MutationObserver((_, observer) => {
+      if (!document.documentElement) return;
+      observer.disconnect();
+      document.documentElement.append(style);
+    }).observe(document, { childList: true });
+  });
 }
 
 /**

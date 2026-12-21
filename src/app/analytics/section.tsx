@@ -1,4 +1,4 @@
-import { Suspense, type ReactNode } from 'react';
+import { Suspense, ViewTransition, type ReactNode } from 'react';
 import { PLACEHOLDER_CLASS } from '@/components/surface';
 import type { SectionTransactions } from '@/lib/analytics/section-transactions';
 import { TitleRow } from '@/components/title-row';
@@ -162,7 +162,10 @@ export function StreamedSection({
           )
         }
       >
-        {children}
+        {/* Its figures fade in as they arrive; a new Period's figures replace them in place. */}
+        <ViewTransition enter="section-reveal" default="none">
+          {children}
+        </ViewTransition>
       </Suspense>
     </SectionErrorBoundary>
   );
