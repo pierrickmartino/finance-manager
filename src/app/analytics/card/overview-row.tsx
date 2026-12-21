@@ -63,7 +63,7 @@ function SpendingColumn({ bar, money, isCurrent, onPick }: SpendingColumnProps) 
       )}
     </span>
   );
-  const className = 'flex h-full flex-col justify-end';
+  const className = 'flex h-full flex-col justify-end px-0.75';
   if (!bar.href) return <span className={className}>{drawn}</span>;
   return (
     <Link
@@ -144,7 +144,9 @@ function SpendingChart({ months, period, money }: SpendingChartProps) {
           ref={list}
           aria-label={`Spent per ${period}. Arrow keys move between bars.`}
           onKeyDown={onKeyDown}
-          className="flex h-full gap-1.5"
+          data-testid="spending-bars"
+          // The space between bars is theirs to hit: on a phone each still offers 24px.
+          className="-mx-0.75 flex h-full"
         >
           {bars.map((bar, i) => (
             <li key={bar.label} className="h-full min-w-0 flex-1">
@@ -165,7 +167,7 @@ function SpendingChart({ months, period, money }: SpendingChartProps) {
         )}
       </div>
       {/* Contained, so many labels (a day's each) truncate rather than widen the card. */}
-      <div aria-hidden className="mt-1.5 flex gap-1.5 text-xs text-muted contain-inline-size">
+      <div aria-hidden className="-mx-0.75 mt-1.5 flex text-xs text-muted contain-inline-size">
         {bars.map((bar) => (
           <span
             key={bar.label}

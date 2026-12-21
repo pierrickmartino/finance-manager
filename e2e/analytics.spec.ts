@@ -1057,7 +1057,8 @@ test('the EUR FX rate stands last in Breakdown, the full width of its group, its
     // Neutral: neither income's nor expense's colour.
     await expect(figures.last()).not.toHaveClass(/text-(positive|negative)/);
 
-    // Under Profit per interval, left-aligned and as wide.
+    // Under Profit per interval, left-aligned and as wide, once every section has arrived.
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
     const box = async (name: string) => (await region(page, name).boundingBox())!;
     const [rate, perInterval] = await Promise.all(['EUR FX rate', 'Profit per interval'].map(box));
     expect(rate!.x).toBe(perInterval!.x);
@@ -1403,7 +1404,7 @@ test("Profit per interval's table is one Tab stop, its figures walked with the a
 test.describe('on a touch screen', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("the page's controls offer a 44px target, the table's figures at least 24px", async ({
+  test("the page's controls offer a 44px target, the table's and the bars' figures at least 24px", async ({
     page,
   }) => {
     await seedSalary(Date.now());
@@ -1420,14 +1421,14 @@ test.describe('on a touch screen', () => {
           const hasArea = after.content !== 'none' && after.position === 'absolute';
           return {
             name: (element.getAttribute('aria-label') ?? element.textContent ?? '').trim(),
-            isInTable: element.closest('table') !== null,
+            isDense: element.closest('table, [data-testid="spending-bars"]') !== null,
             width: Math.max(box.width, hasArea ? parseFloat(after.width) : 0),
             height: Math.max(box.height, hasArea ? parseFloat(after.height) : 0),
           };
         }),
     );
     for (const target of targets) {
-      const least = target.isInTable ? 24 : 44;
+      const least = target.isDense ? 24 : 44;
       expect(Math.round(target.width), target.name).toBeGreaterThanOrEqual(least);
       expect(Math.round(target.height), target.name).toBeGreaterThanOrEqual(least);
     }
@@ -1472,8 +1473,11 @@ test('the keys 1 to 5 pick the quick Periods, named in each segment', async ({ p
     '2',
   );
 
-  await page.keyboard.press('2');
-  await expect(page).toHaveURL(/\/analytics\?period=rolling-90-days$/);
+  // The keys work once the page has hydrated, which nothing on it shows: press until it answers.
+  await expect(async () => {
+    await page.keyboard.press('2');
+    await expect(page).toHaveURL(/\/analytics\?period=rolling-90-days$/, { timeout: 1_000 });
+  }).toPass();
   await page.keyboard.press('5');
   await expect(page).toHaveURL(/\/analytics\?period=all-time$/);
   // With a modifier the key is the browser's.

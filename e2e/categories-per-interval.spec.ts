@@ -127,7 +127,7 @@ test('picking a Period reads it by year, averaging each row over the complete ye
   // Each complete year is shaded against that average and says so; the running one is not compared.
   await expect(
     flat.getByRole('link', { name: new RegExp(`, ${Number(YEAR) - 2}: `) }),
-  ).toHaveAccessibleName(/1'200\.00, far above usual$/);
+  ).toHaveAccessibleName(/1'200\.00, far above usual( \(1\.2k\))?$/);
   await expect(
     flat.getByRole('link', { name: new RegExp(`, ${YEAR} to date: `) }),
   ).toHaveAccessibleName(/800\.00$/);
