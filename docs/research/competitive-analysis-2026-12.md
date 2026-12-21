@@ -10,9 +10,9 @@ Finance Manager should not become a budgeting app, and it should not chase bank 
 4. **The home-ownership tax reform takes effect on 1 January 2029.** That makes maintenance before then, and the choice between repaying and refinancing, worth modelling. No reviewed product was found to do this (R4, R8).
 5. **The "no forecasting" rule is too broad.** Adding up commitments already recognised is arithmetic on recorded facts, not budgeting. It deserves a narrow exception (R10).
 6. **Bank synchronisation is a poor investment today.** Of your banks, only UBS was confirmed on the Swiss platform. The one EU account sees about five movements a year.
-7. **One defect was found.** Tag totals ignore Tags set on Split lines. Fix this before building on Tags.
+7. **One defect was found and is now fixed.** Tag totals ignored Tags set on Split lines (commit `9828649`).
 
-**Recommended order:** Tag defect, R1, R2, R5, R4 and the savings rate, then R3 in time for the 2026 tax return.
+**Recommended order:** R1, R2, R5, R4 and the savings rate, then R3 in time for the 2026 tax return.
 
 ### How far to trust this
 
@@ -64,9 +64,11 @@ R1 to R9 and R12 to R14 were not found as open issues.
 | Tag totals are per Currency, all-time, with only three top Categories | `src/server/services/tags/activity.ts` | R4 |
 | Yearly recurring cost is known, but not when it falls due | v1 spec, "Out of Scope" | R10 |
 
-### Defect: Tag totals miss Split lines
+### Defect, fixed: Tag totals missed Split lines
 
-`getTagActivity` reads `transaction_tag` but not `split_line_tag`. The test split CHF 400 and tagged one CHF 300 line "Renovation". The Tag reported one Transaction but no totals, dates or Categories. The splits spec (story 15) says only that part should count under the Tag. Analytics' report query already handles both.
+**Status:** fixed on 21 December 2026 in commit `9828649`, with tests for a Tag on a Split line and on a split Transaction.
+
+`getTagActivity` read `transaction_tag` but not `split_line_tag`. The test split CHF 400 and tagged one CHF 300 line "Renovation". The Tag reported one Transaction but no totals, dates or Categories. The splits spec (story 15) says only that part should count under the Tag. Analytics' report query already handled both.
 
 ### Check: CAMT.053 version change
 
@@ -179,7 +181,7 @@ Each criterion runs from 1 (low) to 5 (high). For complexity, 5 is hardest.
 
 ### R4. Tag report for projects
 
-- **Feature:** Fix the Split-line defect. Then give each Tag a CHF total, a breakdown by Category, a trend over a chosen Period and Drill-downs.
+- **Feature:** Give each Tag a CHF total, a breakdown by Category, a trend over a chosen Period and Drill-downs.
 - **Problem:** "What did the renovation cost?" currently needs an export or manual addition.
 - **Added value:** A complete cost for renovations, trips or vehicles. It also separates maintenance work paid before 2029.
 - **References:** Actual's [custom reports](https://actualbudget.org/docs/reports/custom-reports/) allow flexible grouping. One good Tag report meets the need without bringing back Widgets (ADR-0023).
@@ -302,7 +304,7 @@ Global search is already tracked in issue #196, so it is not scored here.
 
 ### Quick wins
 
-1. Fix Tag totals for Split lines.
+1. Done: fix Tag totals for Split lines (`9828649`).
 2. Check the Cler export, then deliver R1.
 3. Separate locked from available assets and add pension balances (R2).
 4. Import several files at once (R5).
