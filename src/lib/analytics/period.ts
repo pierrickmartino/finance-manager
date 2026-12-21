@@ -2,7 +2,7 @@ import { isPlainKeyPress, type ListStepKeyEvent } from '@/lib/list-step-keys';
 import { addDays, dateParts, isoDate, monthIndex, monthsEarlier, monthStart } from '@/lib/dates';
 import { MONTH_NAMES } from '@/lib/format';
 import type { DateSpan } from '@/server/services/reporting/periods';
-import type { TimeAxis } from '@/server/services/reporting/query';
+import type { TimeAxis } from '@/lib/reporting/axes';
 
 /**
  * The Period Analytics is read over (GLOSSARY: Period, Period preset; ADR-0016): a start date, chosen

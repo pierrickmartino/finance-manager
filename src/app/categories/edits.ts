@@ -1,10 +1,6 @@
 import { transactionCountLabel } from '@/lib/text';
-import {
-  CATEGORY_GROUP_TYPE_LABELS,
-  type Category,
-  type CategoryGroup,
-  type CategoryGroupType,
-} from '@/server/services/categories/model';
+import { CATEGORY_GROUP_TYPE_LABELS, type CategoryGroupType } from '@/lib/categories';
+import type { Category, CategoryGroup } from '@/server/services/categories/model';
 
 /** What the Category menu asks before an edit that changes more than its name. */
 

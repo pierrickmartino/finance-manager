@@ -6,7 +6,7 @@ import { DateInputField } from '@/components/date-field';
 import { FieldError, SubmitButton, TextField } from '@/components/form';
 import { useFormatter } from '@/components/formatter-provider';
 import { DANGER_BUTTON_CLASS } from '@/components/surface';
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import type { RealEstate, Valuation } from '@/server/services/real-estate';
 import {
   createRealEstateAction,

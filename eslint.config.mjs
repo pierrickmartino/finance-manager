@@ -31,6 +31,9 @@ const config = [
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
       ],
+      // `import { type A }` still loads the module for its side effects; `import type { A }`
+      // does not. One such import from a client component pulled zod into the browser bundle.
+      '@typescript-eslint/no-import-type-side-effects': 'error',
     },
   },
   {

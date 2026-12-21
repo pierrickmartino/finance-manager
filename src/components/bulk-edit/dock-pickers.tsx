@@ -5,7 +5,7 @@ import { CategoryList } from '@/components/category-field';
 import { Input } from '@/components/ui/input';
 import { SMALL_BUTTON_CLASS } from '@/components/surface';
 import type { CategoryGroup } from '@/server/services/categories';
-import { MAX_PAYEE_NAME_LENGTH } from '@/server/services/payees/model';
+import { MAX_PAYEE_NAME_LENGTH } from '@/lib/payees';
 import type { BulkChanges } from '@/server/services/transactions/bulk-edit';
 import { matchesQuery, nameChoices, tagOptions, type TagOption } from './dock-options';
 

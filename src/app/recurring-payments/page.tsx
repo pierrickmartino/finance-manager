@@ -15,7 +15,7 @@ import { plural } from '@/lib/reporting/drill-summary';
 import { logoUrl } from '@/lib/website';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import { swissToday } from '@/server/services/fx/dates';
 import {
   AMOUNT_TOLERANCE,

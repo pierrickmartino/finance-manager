@@ -2,7 +2,7 @@ import { FigureLink } from '@/app/analytics/card/figure-link';
 import { CARD_CLASS, GROUP_LABEL_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import { presetLabel } from '@/lib/analytics/period';
 import type { Formatter } from '@/lib/format';
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import type {
   MortgageFigure,
   MortgageFigureTotal,

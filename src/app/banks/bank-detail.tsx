@@ -1,4 +1,4 @@
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import Link from 'next/link';
 import { Logo } from '@/components/logo';
 import { logoUrl } from '@/lib/website';
@@ -10,7 +10,7 @@ import {
 } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import type { AccountBalance } from '@/server/services/accounts/balances';
-import { ACCOUNT_KIND_LABELS } from '@/server/services/accounts/input';
+import { ACCOUNT_KIND_LABELS } from '@/lib/accounts/kinds';
 import { addAccountHref } from '@/lib/accounts/links';
 import { accountsHref } from '../accounts/view';
 import { BankWebsiteForm } from './bank-website-form';

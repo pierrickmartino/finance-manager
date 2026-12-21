@@ -3,14 +3,13 @@ import type { Queryable } from '@/server/db/client';
 import { NotFoundError } from '../errors';
 import type { HistorySnapshot } from '../history';
 
-export const CATEGORY_GROUP_TYPES = ['income', 'expense', 'capital'] as const;
-export type CategoryGroupType = (typeof CATEGORY_GROUP_TYPES)[number];
+import type { CategoryGroupType } from '@/lib/categories';
 
-export const CATEGORY_GROUP_TYPE_LABELS: Record<CategoryGroupType, string> = {
-  income: 'Income',
-  expense: 'Expense',
-  capital: 'Capital',
-};
+export {
+  CATEGORY_GROUP_TYPE_LABELS,
+  CATEGORY_GROUP_TYPES,
+  type CategoryGroupType,
+} from '@/lib/categories';
 
 export interface Category {
   id: string;

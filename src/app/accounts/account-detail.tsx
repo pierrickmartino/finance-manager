@@ -1,4 +1,4 @@
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import Link from 'next/link';
 import {
   CARD_CLASS,

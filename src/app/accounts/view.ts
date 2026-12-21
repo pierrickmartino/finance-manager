@@ -5,7 +5,7 @@ import {
   isAccountKind,
   matchesKinds,
   type AccountKind,
-} from '@/server/services/accounts/input';
+} from '@/lib/accounts/kinds';
 
 /** The fields of an Account balance these helpers read (an `AccountBalance` fits). */
 export interface BalanceRow {

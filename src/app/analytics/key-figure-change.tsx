@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { Formatter } from '@/lib/format';
 import { directionOf } from '@/lib/reporting/change-direction';
 import type { KeyFigureChange } from '@/server/services/analytics';
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 
 /** Good in `positive`, bad in `negative`: more spending never shows in green. */
 function toneOf(isGood: boolean | null): string {

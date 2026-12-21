@@ -1,7 +1,7 @@
 import { addHref } from '@/lib/add-param';
 import { isPeriodPreset, type PeriodPreset } from '@/lib/analytics/period';
 import { searchValues, transactionsHref, withQuery } from '@/lib/transactions/links';
-import type { AccountKind } from '@/server/services/accounts/input';
+import type { AccountKind } from '@/lib/accounts/kinds';
 import type { LedgerList } from '@/server/services/accounts/ledger-locate';
 import type { DateSpan } from '@/server/services/reporting/periods';
 import type { LedgerPlace } from '@/server/services/transactions/locate';

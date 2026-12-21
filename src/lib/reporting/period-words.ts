@@ -1,4 +1,4 @@
-import type { TimeAxis } from '@/server/services/reporting/query';
+import type { TimeAxis } from '@/lib/reporting/axes';
 import type { ChartSource } from './chart-data';
 import { isDayKey } from './interval-label';
 

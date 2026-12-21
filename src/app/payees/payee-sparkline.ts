@@ -1,6 +1,6 @@
 import type { Formatter } from '@/lib/format';
 import { pathThrough } from '@/lib/reporting/smooth-path';
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import { intervalName, intervalNoun, moneyOutScale, type NamedInterval } from './interval-scale';
 
 /**

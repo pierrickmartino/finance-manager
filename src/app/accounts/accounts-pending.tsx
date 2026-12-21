@@ -19,11 +19,7 @@ import { ChoiceField } from '@/components/choice-field';
 import { DateField } from '@/components/date-field';
 import { LINK_BUTTON_CLASS } from '@/components/surface';
 import { Button } from '@/components/ui/button';
-import {
-  ACCOUNT_KIND_LABELS,
-  ACCOUNT_KINDS,
-  type AccountKind,
-} from '@/server/services/accounts/input';
+import { ACCOUNT_KIND_LABELS, ACCOUNT_KINDS, type AccountKind } from '@/lib/accounts/kinds';
 import { DETAIL_HEADING_ID } from './detail-heading';
 import { accountsHref, filtersHref, rowClass, SELECTED_ACCOUNT_COOKIE } from './view';
 

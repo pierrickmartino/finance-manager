@@ -1,12 +1,8 @@
 import { z } from 'zod';
 
-export const RATE_TYPES = ['fixed', 'saron'] as const;
-export type RateType = (typeof RATE_TYPES)[number];
+import { RATE_TYPES, type RateType } from '@/lib/mortgages/rate-types';
 
-export const RATE_TYPE_LABELS: Record<RateType, string> = {
-  fixed: 'Fixed',
-  saron: 'SARON',
-};
+export { RATE_TYPE_LABELS, RATE_TYPES, type RateType } from '@/lib/mortgages/rate-types';
 
 /** A rate of 100% in basis points: no Tranche's rate or margin goes above it. */
 const MAX_RATE_BASIS_POINTS = 10_000;

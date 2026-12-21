@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { useFormatter } from '@/components/formatter-provider';
 import { STEP_LINK_CLASS, TILE_CLASS } from '@/components/surface';
 import { leftOutForFx } from '@/lib/reporting/drill-summary';
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
-import type { TimeAxis } from '@/server/services/reporting/query';
+import { BASE_CURRENCY } from '@/lib/currency';
+import type { TimeAxis } from '@/lib/reporting/axes';
 import {
   barLabel,
   spendingBars,

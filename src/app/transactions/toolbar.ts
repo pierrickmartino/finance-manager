@@ -3,10 +3,7 @@
  * presets, a chip per active filter (each a link to the list without it) and the page numbers.
  */
 import { addDays, dateParts, monthIndex, monthStart } from '@/lib/dates';
-import {
-  CATEGORY_GROUP_TYPE_LABELS,
-  type CategoryGroupType,
-} from '@/server/services/categories/model';
+import { CATEGORY_GROUP_TYPE_LABELS, type CategoryGroupType } from '@/lib/categories';
 import { transactionsHref, type SearchValues } from './search';
 
 interface Named {

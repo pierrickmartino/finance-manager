@@ -1,5 +1,5 @@
 import { MissingPrerequisite } from '@/components/missing-prerequisite';
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
@@ -12,7 +12,7 @@ import type { Formatter } from '@/lib/format';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { listAccountBalances, type AccountBalance } from '@/server/services/accounts/balances';
-import { ACCOUNT_KIND_LABELS, type AccountKind } from '@/server/services/accounts/input';
+import { ACCOUNT_KIND_LABELS, type AccountKind } from '@/lib/accounts/kinds';
 import { listSnapshotMismatches } from '@/server/services/balance-snapshots';
 import { listBanks, type Bank } from '@/server/services/banks';
 import { listRealEstate, type RealEstateValue } from '@/server/services/real-estate';

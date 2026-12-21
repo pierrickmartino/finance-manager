@@ -1,6 +1,6 @@
 import type { CellRef } from '@/server/services/reporting/cell-ref';
 import type { ReportHeader } from '@/server/services/reporting/headers';
-import { isTimeAxis, type Measure, type TimeAxis } from '@/server/services/reporting/query';
+import { isTimeAxis, type Measure, type TimeAxis } from '@/lib/reporting/axes';
 import { drillUrl, type DrillTarget } from './drill-link';
 import { intervalLabel } from './interval-label';
 

@@ -1,5 +1,5 @@
 import type { Formatter } from '@/lib/format';
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 
 /** Whole CHF, as every Real Estate amount is shown (ADR-0045): "CHF 1'250'000". */
 export function wholeChf(minor: number, fmt: Formatter): string {

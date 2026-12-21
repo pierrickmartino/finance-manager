@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_PAYEE_NAME_LENGTH } from '@/lib/payees';
 import type { Queryable } from '@/server/db/client';
 import type { MutationScope } from '../context';
 import { ConflictError, isUniqueViolation, NotFoundError } from '../errors';
@@ -18,8 +19,7 @@ export type PayeeRef = Pick<Payee, 'id' | 'name'>;
 /** A Payee as it is shown with its logo: by id, name and website. */
 export type PayeeWithWebsite = Pick<Payee, 'id' | 'name' | 'website'>;
 
-/** Longest Payee name; pickers cap their input at it too. */
-export const MAX_PAYEE_NAME_LENGTH = 100;
+export { MAX_PAYEE_NAME_LENGTH } from '@/lib/payees';
 
 export const payeeName = z
   .string()

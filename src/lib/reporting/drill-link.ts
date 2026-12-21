@@ -1,11 +1,7 @@
 import type { AxisSelector, CellRef } from '@/server/services/reporting/cell-ref';
 import type { DateSpan } from '@/server/services/reporting/periods';
-import type {
-  ReportAxis,
-  ReportFilters,
-  TimeAxis,
-  ReportQuery,
-} from '@/server/services/reporting/query';
+import type { ReportAxis, TimeAxis } from '@/lib/reporting/axes';
+import type { ReportFilters, ReportQuery } from '@/server/services/reporting/query';
 import { originToParams, type DrillOrigin } from './drill-origin';
 import { cellToParams, queryToParams } from './report-params';
 

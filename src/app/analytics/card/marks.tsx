@@ -1,6 +1,6 @@
 'use client';
 
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import { useFormatter } from '@/components/formatter-provider';
 
 /** What Analytics' Cards share when they draw amounts: minor units, shown in CHF. */

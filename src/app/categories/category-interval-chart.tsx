@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { CHART_TOOLTIP_CLASS, tooltipSideClass } from '@/app/analytics/card/chart-tooltip';
 import { useTapToShow } from '@/app/analytics/card/use-plot-pointer';
 import { useFormatter } from '@/components/formatter-provider';
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import type { CategoryGroupType, CategoryTotalInterval } from '@/server/services/categories';
 import { categoryTransactionsHref, groupTransactionsHref } from './category-links';
 import { isIntervalLabelled } from '@/app/payees/interval-bars';

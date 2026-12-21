@@ -1,8 +1,8 @@
-import type { CategoryGroupType } from '@/server/services/categories/model';
 import {
   CATEGORY_GROUP_TYPE_LABELS,
   CATEGORY_GROUP_TYPES,
-} from '@/server/services/categories/model';
+  type CategoryGroupType,
+} from '@/lib/categories';
 import type { ReportFilters } from '@/server/services/reporting/query';
 
 /**

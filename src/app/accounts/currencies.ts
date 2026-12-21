@@ -1,4 +1,4 @@
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 
 /**
  * The Currencies a new Account can be opened in: the Base currency first, then EUR and GBP, then

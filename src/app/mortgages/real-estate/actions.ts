@@ -7,7 +7,7 @@ import { formText, runAction, type ActionResult } from '@/server/actions';
 import { getServiceContext } from '@/server/app-context';
 import { getRequestDisplaySettings } from '@/server/formatter';
 import { ValidationError } from '@/server/services/errors';
-import { BASE_CURRENCY } from '@/server/services/fx/constants';
+import { BASE_CURRENCY } from '@/lib/currency';
 import {
   createRealEstate,
   deleteRealEstate,
