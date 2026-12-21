@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Queryable } from '@/server/db/client';
 import { mutate, type ServiceContext } from '../context';
+import { onDateInput, type OnDateInput } from '../dated-values';
 import {
   ConflictError,
   isForeignKeyViolation,
@@ -8,7 +9,7 @@ import {
   NotFoundError,
   parseInput,
 } from '../errors';
-import type { Valuation } from './valuations';
+import { VALUATIONS } from './valuations';
 
 /** Land or a building the household owns, named by the user (ADR-0045). Valued in CHF only. */
 export interface RealEstate {
@@ -24,10 +25,6 @@ export interface RealEstateValue extends RealEstate {
   isSold: boolean;
 }
 
-export interface OnDateInput {
-  date: string;
-}
-
 const MAX_NAME_LENGTH = 100;
 export const REAL_ESTATE_NOT_FOUND = 'Real Estate not found';
 const realEstateId = z.uuid();
@@ -41,10 +38,6 @@ const realEstateInput = z.object({
 });
 
 export type RealEstateInput = z.input<typeof realEstateInput>;
-
-export const onDateInput = z.object({
-  date: z.iso.date({ error: 'Date must be a date (YYYY-MM-DD)' }),
-});
 
 /** Runs a write that may reuse another Real Estate's name, mapping that to a user message. */
 async function withUniqueName<T>(name: string, write: () => Promise<T>): Promise<T> {
@@ -112,16 +105,10 @@ export async function renameRealEstate(
  * (ON DELETE RESTRICT), so the delete is refused while one does: no Mortgage loses its Real Estate.
  */
 export async function deleteRealEstate(ctx: ServiceContext, id: string): Promise<void> {
-  await mutate(ctx, async ({ tx, history }) => {
+  await mutate(ctx, async (scope) => {
+    const { tx, history } = scope;
     const before = await findRealEstate(tx, id, true);
-    const valuations = await tx.query<Valuation>(
-      `DELETE FROM valuation WHERE real_estate_id = $1
-       RETURNING id, real_estate_id AS "realEstateId", date, amount_minor AS "amountMinor"`,
-      [id],
-    );
-    for (const { id: valuationId, ...valuation } of valuations.rows) {
-      await history.record('valuation', valuationId, valuation, null);
-    }
+    await VALUATIONS.removeAllOf(scope, id);
     await refuseIfReferenced(before, () => tx.query('DELETE FROM real_estate WHERE id = $1', [id]));
     await history.record('real_estate', id, { name: before.name }, null);
   });
@@ -141,24 +128,13 @@ async function refuseIfReferenced<T>(realEstate: RealEstate, write: () => Promis
   }
 }
 
-/**
- * A scalar subquery: the amount of the latest Valuation of Real Estate `r` on or before the SQL
- * date expression `date`, NULL before its first. The one place a value on a date is read.
- */
-const latestValuationOn = (date: string): string => `(
-  SELECT amount_minor FROM valuation
-  WHERE real_estate_id = r.id AND date <= ${date}
-  ORDER BY date DESC
-  LIMIT 1
-)`;
-
 // Each Real Estate with its value on $1: zero before its first Valuation, sold at a zero one.
 const SELECT_VALUES = `
   SELECT r.id, r.name,
          COALESCE(v.amount_minor, 0)::bigint AS "valueMinor",
          COALESCE(v.amount_minor = 0, false) AS "isSold"
   FROM real_estate r
-  CROSS JOIN LATERAL (SELECT ${latestValuationOn('$1')} AS amount_minor) v`;
+  CROSS JOIN LATERAL (SELECT ${VALUATIONS.latestOn('r.id', '$1')} AS amount_minor) v`;
 
 /**
  * The value of every Real Estate together on each of `dates`, in CHF minor units, in the order
@@ -174,7 +150,7 @@ export async function realEstateTotalsOn(
     `SELECT d.n::int AS n, coalesce(sum(v.amount_minor), 0)::bigint AS "totalMinor"
      FROM unnest($1::date[]) WITH ORDINALITY AS d(date, n)
      CROSS JOIN real_estate r
-     CROSS JOIN LATERAL (SELECT ${latestValuationOn('d.date')} AS amount_minor) v
+     CROSS JOIN LATERAL (SELECT ${VALUATIONS.latestOn('r.id', 'd.date')} AS amount_minor) v
      GROUP BY d.n`,
     [dates],
   );
@@ -193,7 +169,7 @@ export async function realEstateValuedBetween(
 ): Promise<string[]> {
   const result = await db.query<{ id: string }>(
     `SELECT r.id FROM real_estate r
-     WHERE ${latestValuationOn('$1')} > 0
+     WHERE ${VALUATIONS.latestOn('r.id', '$1')} > 0
      OR EXISTS (
        SELECT 1 FROM valuation
        WHERE real_estate_id = r.id AND date > $1 AND date <= $2 AND amount_minor > 0

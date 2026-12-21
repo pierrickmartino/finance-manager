@@ -10,3 +10,8 @@ export function normalizeText(text: string): string {
 export function transactionCountLabel(count: number): string {
   return `${count} Transaction${count === 1 ? '' : 's'}`;
 }
+
+/** The text with its first letter in upper case, to start a label: "value" as "Value". */
+export function capitalized(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}

@@ -11,7 +11,7 @@ import { mortgagePath } from '@/lib/mortgages/links';
 import { wholeChf } from '@/lib/real-estate/format';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { RealEstateSummary } from '@/server/services/mortgages';
-import { HEAD_CELL, NUMBER_CELL, NUMBER_HEAD_CELL } from '../../[id]/table-cells';
+import { HEAD_CELL, NUMBER_CELL, NUMBER_HEAD_CELL } from '@/components/table-cells';
 
 /** Whole CHF, as every Real Estate amount is shown; a dash when unknown. */
 function WholeChf({ minor, fmt }: { minor: number | null; fmt: Formatter }) {

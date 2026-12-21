@@ -2,12 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { parseAmount } from '@/lib/format/parse-amount';
 import { formText, runAction, type ActionResult } from '@/server/actions';
 import { getServiceContext } from '@/server/app-context';
-import { getRequestDisplaySettings } from '@/server/formatter';
-import { ValidationError } from '@/server/services/errors';
-import { BASE_CURRENCY } from '@/lib/currency';
 import {
   createRealEstate,
   deleteRealEstate,
@@ -17,10 +13,11 @@ import {
   updateValuation,
   type RealEstate,
   type Valuation,
-  type ValuationInput,
 } from '@/server/services/real-estate';
 import { REAL_ESTATE_SECTION_HREF } from '@/lib/real-estate/links';
+import { typedDatedValue } from '@/server/typed-dated-value';
 import { MORTGAGES_PATH } from '../view';
+import { VALUATION_NOUN } from './view';
 
 /** Runs a write as an action and, once it succeeds, revalidates the Mortgages pages. */
 async function runAndRevalidate<T>(write: () => Promise<T>): Promise<ActionResult<T>> {
@@ -57,28 +54,17 @@ export async function deleteRealEstateAction(id: string): Promise<ActionResult> 
   redirect(REAL_ESTATE_SECTION_HREF);
 }
 
-/** The Valuation typed in a form: its date and its amount in CHF, in the user's number format. */
-async function typedValuation(formData: FormData): Promise<ValuationInput> {
-  const { numberFormat } = await getRequestDisplaySettings();
-  const text = formText(formData, 'amount').trim();
-  if (text === '') {
-    throw new ValidationError('Valuation is required', { amountMinor: 'Valuation is required' });
-  }
-  const amountMinor = parseAmount(text, numberFormat, BASE_CURRENCY);
-  if (amountMinor === null) {
-    const message = `Valuation "${text}" is not a number`;
-    throw new ValidationError(message, { amountMinor: message });
-  }
-  return { date: formText(formData, 'date'), amountMinor };
-}
-
 export async function recordValuationAction(
   realEstateId: string,
   _previous: unknown,
   formData: FormData,
 ): Promise<ActionResult<Valuation>> {
   return runAndRevalidate(async () =>
-    recordValuation(await getServiceContext(), realEstateId, await typedValuation(formData)),
+    recordValuation(
+      await getServiceContext(),
+      realEstateId,
+      await typedDatedValue(formData, VALUATION_NOUN),
+    ),
   );
 }
 
@@ -88,7 +74,7 @@ export async function updateValuationAction(
   formData: FormData,
 ): Promise<ActionResult<Valuation>> {
   return runAndRevalidate(async () =>
-    updateValuation(await getServiceContext(), id, await typedValuation(formData)),
+    updateValuation(await getServiceContext(), id, await typedDatedValue(formData, VALUATION_NOUN)),
   );
 }
 
