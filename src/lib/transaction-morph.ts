@@ -6,6 +6,12 @@
 export type MorphPart = 'drawer' | 'detail' | 'loading';
 
 /**
+ * The transition type of a link that morphs a Transaction ("Full page", "← Transactions"): the
+ * page behind the header crossfades only in a transition that carries a type (`globals.css`).
+ */
+export const TRANSACTION_MORPH = ['transaction-morph'];
+
+/**
  * Whether `part` is the element the Transaction morphs with, given, for the loading skeleton,
  * whether another Transaction detail was on screen when it started loading (`fromDetail`: a step
  * through the Transactions list, or a Transfer's counterpart). Each page names one element per

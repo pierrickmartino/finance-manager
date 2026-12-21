@@ -10,6 +10,7 @@ import {
   DataTable,
 } from '@/components/data-table';
 import { SECTION_TITLE_CLASS } from '@/components/surface';
+import { NAV_FORWARD } from '@/components/nav-transition';
 
 interface ManualTransactionsSectionProps {
   account: Account;
@@ -68,6 +69,7 @@ export function ManualTransactionsSection({
               <td className={`${CELL} text-right`}>
                 {!account.archivedAt && (
                   <Link
+                    transitionTypes={NAV_FORWARD}
                     href={`/accounts/${account.id}/manual/${transaction.id}`}
                     aria-label={`Edit ${transaction.rawDescription} (${fmt.date(transaction.bookingDate)})`}
                     className="underline hover:no-underline"

@@ -16,6 +16,7 @@ import type { SnapshotCheck } from '@/server/services/balance-snapshots';
 import { DETAIL_HEADING_ID } from './detail-heading';
 import { AccountMismatchNotice } from './snapshot-mismatches';
 import { isOpenOn } from './view';
+import { NAV_FORWARD } from '@/components/nav-transition';
 
 /** The selected Account's balance on an earlier date, when it had one. */
 export interface EarlierBalance {
@@ -63,7 +64,11 @@ export function AccountDetail({ balance, earlier, mismatches, today, fmt }: Acco
         <div className="flex flex-col gap-0.5">
           {/* Focus lands here once a created Account's pane arrives; the name opens the Account. */}
           <h2 id={DETAIL_HEADING_ID} tabIndex={-1} className={SECTION_TITLE_CLASS}>
-            <Link href={accountHref(account.id)} className="hover:underline">
+            <Link
+              transitionTypes={NAV_FORWARD}
+              href={accountHref(account.id)}
+              className="hover:underline"
+            >
               {account.name}
             </Link>
           </h2>
@@ -104,7 +109,11 @@ export function AccountDetail({ balance, earlier, mismatches, today, fmt }: Acco
               Import a file
             </Link>
           )}
-          <Link href={accountHref(account.id)} className={`touch-target ${PRIMARY_BUTTON_CLASS}`}>
+          <Link
+            transitionTypes={NAV_FORWARD}
+            href={accountHref(account.id)}
+            className={`touch-target ${PRIMARY_BUTTON_CLASS}`}
+          >
             Open Account →
           </Link>
         </div>

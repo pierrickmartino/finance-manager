@@ -20,6 +20,7 @@ import {
   rowsWithoutRate,
   totalChfMinor,
 } from './view';
+import { NAV_FORWARD } from '@/components/nav-transition';
 
 interface AccountListProps {
   balances: AccountBalance[];
@@ -118,6 +119,7 @@ function AccountRow({ row, list }: { row: AccountBalance; list: ListContext }) {
       </AccountRowLink>
       {/* On a phone the pane would open below the whole list: the row opens the Account. */}
       <Link
+        transitionTypes={NAV_FORWARD}
         href={accountHref(account.id)}
         data-account-row=""
         className={`flex md:hidden ${rowClass(false, isArchived)}`}

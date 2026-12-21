@@ -37,6 +37,7 @@ import {
 } from '../real-estate-forms';
 import { realEstateDateOf, realEstateHref, type RealEstateParams } from '../view';
 import { EquityFigures, SecuredMortgagesSection } from './secured-mortgages';
+import { NAV_BACK, NavTransition } from '@/components/nav-transition';
 
 export const metadata: Metadata = { title: 'Real Estate · Finance Manager' };
 
@@ -67,40 +68,43 @@ export default async function RealEstatePage({ params, searchParams }: RealEstat
   const [summary, fmt] = await Promise.all([loadRealEstate(id, date), getFormatter()]);
 
   return (
-    <section className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <Link
-          href={REAL_ESTATE_SECTION_HREF}
-          className="self-start text-sm text-muted hover:underline"
+    <NavTransition>
+      <section className="flex flex-col gap-6">
+        <header className="flex flex-col gap-1">
+          <Link
+            transitionTypes={NAV_BACK}
+            href={REAL_ESTATE_SECTION_HREF}
+            className="self-start text-sm text-muted hover:underline"
+          >
+            ← Mortgages
+          </Link>
+          <TitleRow aside={<AddButton choices={[{ kind: 'valuation', item: 'Valuation' }]} />}>
+            <h1 className={PAGE_TITLE_CLASS}>{summary.name}</h1>
+          </TitleRow>
+          <DateControl id={summary.id} date={date} today={today} />
+        </header>
+        <div className="flex flex-wrap gap-x-10 gap-y-4">
+          <Value summary={summary} today={today} fmt={fmt} />
+          <EquityFigures summary={summary} fmt={fmt} />
+        </div>
+        <SecuredMortgagesSection summary={summary} fmt={fmt} />
+        <ValuationsSection summary={summary} fmt={fmt} />
+        <section aria-labelledby="manage" className="flex flex-col gap-3">
+          <h2 id="manage" className={SECTION_TITLE_CLASS}>
+            Manage
+          </h2>
+          <RenameRealEstateForm realEstate={summary} />
+          <DeleteRealEstateButton realEstate={summary} />
+        </section>
+        <AddDrawer
+          kind="valuation"
+          title="Add Valuation"
+          description={`What ${summary.name} is worth on a date, in ${BASE_CURRENCY}.`}
         >
-          ← Mortgages
-        </Link>
-        <TitleRow aside={<AddButton choices={[{ kind: 'valuation', item: 'Valuation' }]} />}>
-          <h1 className={PAGE_TITLE_CLASS}>{summary.name}</h1>
-        </TitleRow>
-        <DateControl id={summary.id} date={date} today={today} />
-      </header>
-      <div className="flex flex-wrap gap-x-10 gap-y-4">
-        <Value summary={summary} today={today} fmt={fmt} />
-        <EquityFigures summary={summary} fmt={fmt} />
-      </div>
-      <SecuredMortgagesSection summary={summary} fmt={fmt} />
-      <ValuationsSection summary={summary} fmt={fmt} />
-      <section aria-labelledby="manage" className="flex flex-col gap-3">
-        <h2 id="manage" className={SECTION_TITLE_CLASS}>
-          Manage
-        </h2>
-        <RenameRealEstateForm realEstate={summary} />
-        <DeleteRealEstateButton realEstate={summary} />
+          <RecordValuationForm realEstate={{ id: summary.id, name: summary.name }} />
+        </AddDrawer>
       </section>
-      <AddDrawer
-        kind="valuation"
-        title="Add Valuation"
-        description={`What ${summary.name} is worth on a date, in ${BASE_CURRENCY}.`}
-      >
-        <RecordValuationForm realEstate={{ id: summary.id, name: summary.name }} />
-      </AddDrawer>
-    </section>
+    </NavTransition>
   );
 }
 

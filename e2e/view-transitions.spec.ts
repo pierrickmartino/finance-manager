@@ -11,10 +11,31 @@ import {
  * navigations.
  */
 
-/** Runs one view transition on the current page, as a route navigation would. */
+/**
+ * Runs one view transition on the current page, as a link going deeper would: with a type, since
+ * the page crossfades only in a transition that carries one.
+ */
 function runViewTransition(page: Page): Promise<void> {
-  return page.evaluate(() => document.startViewTransition(() => undefined).finished);
+  return page.evaluate(
+    () =>
+      document.startViewTransition({ update: () => undefined, types: ['nav-forward'] }).finished,
+  );
 }
+
+test('a view transition with no type swaps the page instantly', async ({ page }) => {
+  await page.goto('/transactions');
+
+  const motion = await viewTransitionMotionDuring(page, () =>
+    page.evaluate(() => document.startViewTransition(() => undefined).finished),
+  );
+
+  expect(motion.map((animation) => animation.pseudoElement)).not.toContain(
+    '::view-transition-new(root)',
+  );
+  expect(motion.map((animation) => animation.pseudoElement)).not.toContain(
+    '::view-transition-old(root)',
+  );
+});
 
 test('a view transition animates with the navigation motion tokens', async ({ page }) => {
   await page.goto('/transactions');

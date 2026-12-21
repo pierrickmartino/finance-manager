@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import { GuardedLink } from '@/components/unsaved-changes';
+import { TRANSACTION_MORPH } from '@/lib/transaction-morph';
 
 interface BackToListProps {
   /** The list to return to, from its `DetailList` (ADR-0013). */
@@ -17,7 +18,11 @@ interface BackToListProps {
  */
 export function BackToList({ href, label }: BackToListProps): ReactElement {
   return (
-    <GuardedLink href={href} className="text-sm text-muted hover:underline">
+    <GuardedLink
+      href={href}
+      transitionTypes={TRANSACTION_MORPH}
+      className="text-sm text-muted hover:underline"
+    >
       ← {label}
     </GuardedLink>
   );

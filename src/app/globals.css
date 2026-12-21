@@ -172,6 +172,90 @@
 }
 
 /*
+ * React starts a view transition whenever a <ViewTransition> mounts, even one that animates
+ * nothing in this navigation, and the browser then crossfades the whole page (the root). Only a
+ * transition that carries a type animates (a slide, or the Transaction morph): without one the
+ * page swaps instantly.
+ */
+html:not(
+    :active-view-transition-type(nav-forward, nav-back, transaction-morph)
+  )::view-transition-old(root) {
+  display: none;
+}
+
+html:not(
+    :active-view-transition-type(nav-forward, nav-back, transaction-morph)
+  )::view-transition-new(root) {
+  animation: none;
+}
+
+/*
+ * The sidebar stays where it is while a page slides: its own group, not animated, drawn above
+ * the page's groups so a sliding page passes under it.
+ */
+::view-transition-group(app-sidebar) {
+  z-index: 100;
+  animation: none;
+}
+
+::view-transition-old(app-sidebar),
+::view-transition-new(app-sidebar) {
+  animation: none;
+}
+
+/*
+ * Between a list and its detail pages (NavTransition): going deeper, the page leaves to the left
+ * and the deeper one comes in from the right, fading as they move; going back, the other way.
+ */
+@keyframes nav-slide-in {
+  from {
+    translate: var(--nav-slide-offset) 0;
+  }
+}
+
+@keyframes nav-slide-out {
+  to {
+    translate: var(--nav-slide-offset) 0;
+  }
+}
+
+@keyframes nav-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes nav-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+::view-transition-old(.nav-forward),
+::view-transition-old(.nav-back) {
+  animation:
+    nav-slide-out var(--motion-duration-nav) var(--motion-ease-nav) both,
+    nav-fade-out var(--motion-duration-nav) var(--motion-ease-nav) both;
+}
+
+::view-transition-new(.nav-forward),
+::view-transition-new(.nav-back) {
+  animation:
+    nav-slide-in var(--motion-duration-nav) var(--motion-ease-nav) both,
+    nav-fade-in var(--motion-duration-nav) var(--motion-ease-nav) both;
+}
+
+::view-transition-old(.nav-forward),
+::view-transition-new(.nav-back) {
+  --nav-slide-offset: -60px;
+}
+
+::view-transition-new(.nav-forward),
+::view-transition-old(.nav-back) {
+  --nav-slide-offset: 60px;
+}
+
+/*
  * A drawer (DRAWER_CLASS) slides in from the right as it opens, with the navigation motion, and
  * holds the page still behind it while open. Under reduced motion it is simply there.
  */

@@ -102,6 +102,9 @@ export function AppShell({ showNavigation, attentionItems, children }: AppShellP
       {showNavigation && (
         <aside
           aria-label="Sidebar"
+          // Its own view-transition group, held still above the page while a page slides
+          // (`app-sidebar` in globals.css).
+          style={{ viewTransitionName: 'app-sidebar' }}
           className={`sticky top-0 z-30 hidden h-screen shrink-0 border-r border-rule lg:block ${isCollapsed ? 'w-16' : 'w-60'}`}
         >
           <Sidebar

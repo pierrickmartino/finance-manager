@@ -14,6 +14,7 @@ import { KeyFigure } from './key-figure';
 import { CreateMortgageForm } from './mortgage-forms';
 import { LOAN_TO_VALUE_TONE_CLASS, MortgagesLedger } from './mortgages-ledger';
 import { CreateRealEstateForm } from './real-estate/real-estate-forms';
+import { NavTransition } from '@/components/nav-transition';
 
 export const metadata: Metadata = { title: 'Mortgages · Finance Manager' };
 
@@ -86,52 +87,54 @@ export default async function MortgagesPage() {
   const isEmpty = overview.realEstate.length === 0 && mortgageCount === 0;
 
   return (
-    <section className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <TitleRow
-          aside={
-            <AddButton
-              choices={[
-                { kind: 'mortgage', item: 'Mortgage' },
-                { kind: 'real-estate', item: 'Real Estate' },
-              ]}
-            />
-          }
-        >
-          <h1 className={PAGE_TITLE_CLASS}>Mortgages</h1>
-        </TitleRow>
-        <p className="text-sm text-muted">
-          Each Mortgage is secured on one Real Estate and groups its Tranches. On{' '}
-          {fmt.date(overview.date)}.
-        </p>
-      </header>
-
-      {!isEmpty && <TotalsRow totals={overview.totals} mortgageCount={mortgageCount} fmt={fmt} />}
-
-      <section id="real-estate" aria-label="Real Estate" className="scroll-mt-4">
-        {isEmpty ? (
+    <NavTransition>
+      <section className="flex flex-col gap-6">
+        <header className="flex flex-col gap-1">
+          <TitleRow
+            aside={
+              <AddButton
+                choices={[
+                  { kind: 'mortgage', item: 'Mortgage' },
+                  { kind: 'real-estate', item: 'Real Estate' },
+                ]}
+              />
+            }
+          >
+            <h1 className={PAGE_TITLE_CLASS}>Mortgages</h1>
+          </TitleRow>
           <p className="text-sm text-muted">
-            No Real Estate yet. Add the Real Estate a Mortgage is secured on.
+            Each Mortgage is secured on one Real Estate and groups its Tranches. On{' '}
+            {fmt.date(overview.date)}.
           </p>
-        ) : (
-          <MortgagesLedger overview={overview} fmt={fmt} />
-        )}
-      </section>
+        </header>
 
-      <AddDrawer
-        kind="mortgage"
-        title="Add Mortgage"
-        description="A debt secured on one Real Estate, made up of Tranches. Add its Tranches from its page once it exists."
-      >
-        <CreateMortgageForm realEstate={overview.realEstate} />
-      </AddDrawer>
-      <AddDrawer
-        kind="real-estate"
-        title="Add Real Estate"
-        description="A property the household owns. Record its Valuations from its page once it exists."
-      >
-        <CreateRealEstateForm />
-      </AddDrawer>
-    </section>
+        {!isEmpty && <TotalsRow totals={overview.totals} mortgageCount={mortgageCount} fmt={fmt} />}
+
+        <section id="real-estate" aria-label="Real Estate" className="scroll-mt-4">
+          {isEmpty ? (
+            <p className="text-sm text-muted">
+              No Real Estate yet. Add the Real Estate a Mortgage is secured on.
+            </p>
+          ) : (
+            <MortgagesLedger overview={overview} fmt={fmt} />
+          )}
+        </section>
+
+        <AddDrawer
+          kind="mortgage"
+          title="Add Mortgage"
+          description="A debt secured on one Real Estate, made up of Tranches. Add its Tranches from its page once it exists."
+        >
+          <CreateMortgageForm realEstate={overview.realEstate} />
+        </AddDrawer>
+        <AddDrawer
+          kind="real-estate"
+          title="Add Real Estate"
+          description="A property the household owns. Record its Valuations from its page once it exists."
+        >
+          <CreateRealEstateForm />
+        </AddDrawer>
+      </section>
+    </NavTransition>
   );
 }

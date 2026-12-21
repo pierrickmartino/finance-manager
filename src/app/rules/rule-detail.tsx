@@ -10,6 +10,7 @@ import {
 } from '@/components/surface';
 import type { ActionResult } from '@/server/actions';
 import type { RuleActionPart, RuleSummary } from './view';
+import { NAV_FORWARD } from '@/components/nav-transition';
 
 export type BoundAction = (
   previous: ActionResult<unknown> | null,
@@ -82,7 +83,11 @@ export function RuleDetail({ rule, position, total, isPending, moveBy }: RuleDet
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t border-rule pt-4">
-        <Link href={`/rules/${rule.id}`} className={PRIMARY_BUTTON_CLASS}>
+        <Link
+          transitionTypes={NAV_FORWARD}
+          href={`/rules/${rule.id}`}
+          className={PRIMARY_BUTTON_CLASS}
+        >
           Edit Rule
         </Link>
         <Link
