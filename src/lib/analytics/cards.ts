@@ -63,13 +63,18 @@ export interface ProfitPerIntervalCard extends CardBase {
  */
 export interface AccountBalancesCard extends CardBase {
   id: 'account-balances';
-  /** Liquid assets (GLOSSARY): every shown Account but the loans, by Bank, its total the subtotal. */
+  /**
+   * Liquid assets (GLOSSARY): every shown Account but the 3a and loan ones, by Bank, its total
+   * the subtotal.
+   */
   liquidAssets: BankStripMark;
+  /** Locked (GLOSSARY): the shown 3a Accounts, by Bank, its total the subtotal; no items when none. */
+  locked: BankStripMark;
   /** Debt (GLOSSARY): the shown loan Accounts, by Bank, its total the subtotal; no items when none. */
   debt: BankStripMark;
   /** Each Real Estate worth more than zero today, its total the subtotal; no items when none. */
   realEstate: RealEstateStripMark;
-  /** Net worth today: Liquid assets, Real Estate and Debt, the Card's foot. */
+  /** Net worth today: Liquid assets, Locked, Real Estate and Debt, the Card's foot. */
   net: AccountBalancesNet;
 }
 
@@ -78,7 +83,7 @@ export interface AccountBalancesNet {
   /** CHF minor units; null when no balance could be converted. */
   total: number | null;
   href: string;
-  /** The Accounts counted on both sides. */
+  /** The Accounts counted on every side. */
   accountCount: number;
   /** The Real Estate counted. */
   realEstateCount: number;

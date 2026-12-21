@@ -581,7 +581,7 @@ test('Recent transactions and Account balances by Bank stay the same whatever th
   await expect(page).toHaveURL(/\/banks\?bank=[0-9a-f-]{36}$/);
 });
 
-test('Account balances splits loan Accounts into Debt, each side closed by its subtotal, Real Estate between them, then Net worth', async ({
+test('Account balances splits 3a Accounts into Locked and loan Accounts into Debt, each side closed by its subtotal, Real Estate before Debt, then Net worth', async ({
   page,
 }) => {
   const bank = `Split bank ${Date.now()}`;
@@ -590,7 +590,7 @@ test('Account balances splits loan Accounts into Debt, each side closed by its s
     const { id: realEstateId } = await createRealEstate(ctx, { name: home });
     await recordValuation(ctx, realEstateId, { date: '2021-01-01', amountMinor: 750_000_00 });
     const { id: bankId } = await createBank(ctx, { name: bank });
-    const account = (name: string, kind: 'current' | 'loan', openingBalanceMinor: number) =>
+    const account = (name: string, kind: 'current' | '3a' | 'loan', openingBalanceMinor: number) =>
       createAccount(ctx, {
         bankId,
         kind,
@@ -601,12 +601,13 @@ test('Account balances splits loan Accounts into Debt, each side closed by its s
         openingDate: '2021-01-01',
       });
     await account('current', 'current', 2_500_00);
+    await account('pillar', '3a', 40_000_00);
     await account('mortgage', 'loan', -300_000_00);
   });
 
   await page.goto('/analytics');
   const balances = region(page, 'Account balances in CHF');
-  // The Bank stands on both sides, each with only that side's Account.
+  // The Bank stands on every side, each with only that side's Account.
   await expect(
     balances
       .getByRole('list', { name: 'Liquid assets' })
@@ -614,16 +615,22 @@ test('Account balances splits loan Accounts into Debt, each side closed by its s
   ).toBeVisible();
   await expect(
     balances
+      .getByRole('list', { name: 'Locked' })
+      .getByRole('link', { name: new RegExp(`^${bank} 1 Account.*40\\D?000`) }),
+  ).toBeVisible();
+  await expect(
+    balances
       .getByRole('list', { name: 'Debt' })
       .getByRole('link', { name: new RegExp(`^${bank} 1 Account.*300\\D?000`) }),
   ).toBeVisible();
-  // Real Estate stands between the sides, each opening its page, never counted as an Account.
+  // Real Estate stands before Debt, each opening its page, never counted as an Account.
   await expect(
     balances
       .getByRole('list', { name: 'Real Estate' })
       .getByRole('link', { name: new RegExp(`^${home}.*750\\D?000`) }),
   ).toHaveAttribute('href', /^\/mortgages\/real-estate\/[0-9a-f-]{36}$/);
   await expect(balances.getByText('Liquid assets subtotal')).toBeVisible();
+  await expect(balances.getByText('Locked subtotal')).toBeVisible();
   await expect(balances.getByText('Real Estate subtotal')).toBeVisible();
   await expect(balances.getByText('Debt subtotal')).toBeVisible();
   await expect(

@@ -70,6 +70,7 @@ describe('Account balances in CHF', () => {
       totalHref: '/banks',
       accountCount: 2,
     });
+    expect(card.locked.items).toEqual([]);
     expect(card.debt.items).toEqual([]);
     expect(card.realEstate.items).toEqual([]);
     expect(card.net).toEqual({
@@ -201,12 +202,70 @@ describe('Account balances in CHF', () => {
     expect(card.isEmpty).toBe(false);
   });
 
+  it('stands 3a Accounts under Locked, out of Liquid assets, with Net worth counting both', async () => {
+    fixToday('2025-03-20');
+    const ubs = await seedAccount(t.ctx, 'UBS');
+    await createAccount(t.ctx, {
+      bankId: ubs.bankId,
+      name: 'Pillar 3a',
+      currency: 'CHF',
+      kind: '3a',
+      openingBalanceMinor: 30_000_00,
+    });
+    const viac = await createBank(t.ctx, { name: 'Bank VIAC' });
+    await createAccount(t.ctx, {
+      bankId: viac.id,
+      name: '3a fund',
+      currency: 'CHF',
+      kind: '3a',
+      openingBalanceMinor: 10_000_00,
+    });
+    await createAccount(t.ctx, {
+      bankId: ubs.bankId,
+      name: 'Mortgage',
+      currency: 'CHF',
+      kind: 'loan',
+      openingBalanceMinor: -400_000_00,
+    });
+    await seedClassified(t.ctx, ubs, [{ bookingDate: '2025-03-01', amountMinor: 5_000_00 }]);
+    const house = await createRealEstate(t.ctx, { name: 'House' });
+    await recordValuation(t.ctx, house.id, { date: '2024-01-01', amountMinor: 600_000_00 });
+
+    const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
+
+    // UBS holds a current Account, a 3a and a loan: it stands in each part with its own.
+    expect(card.liquidAssets).toMatchObject({
+      items: [{ key: ubs.bankId, value: 5_000_00, share: 1, accountCount: 1 }],
+      total: 5_000_00,
+      accountCount: 1,
+    });
+    expect(card.locked).toMatchObject({
+      type: 'bankStrip',
+      items: [
+        { key: ubs.bankId, value: 30_000_00, share: 0.75, accountCount: 1 },
+        { key: viac.id, value: 10_000_00, share: 0.25, accountCount: 1 },
+      ],
+      total: 40_000_00,
+      accountCount: 2,
+    });
+    // 5'000 + 40'000 + 600'000 - 400'000.
+    expect(card.realEstate.total).toBe(600_000_00);
+    expect(card.debt.total).toBe(-400_000_00);
+    expect(card.net).toEqual({
+      total: 245_000_00,
+      href: '/banks',
+      accountCount: 4,
+      realEstateCount: 1,
+    });
+  });
+
   it('is empty with no Accounts yet', async () => {
     fixToday('2025-03-20');
 
     const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
 
     expect(card.liquidAssets.items).toEqual([]);
+    expect(card.locked.items).toEqual([]);
     expect(card.debt.items).toEqual([]);
     expect(card.realEstate.items).toEqual([]);
     expect(card.net.total).toBeNull();

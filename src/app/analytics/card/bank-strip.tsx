@@ -14,9 +14,9 @@ import { useMoney } from './marks';
 
 /**
  * Analytics' Account balances by Bank (docs/design-system.md, "Bank logo"), one strip per side,
- * Liquid assets then Debt: its label, every Bank in one stacked bar, then a key of the Banks,
+ * Liquid assets, Locked then Debt: its label, every Bank in one stacked bar, then a key of the Banks,
  * largest first (a colour tick matching its segment, its logo, its name, a dot per Account and
- * its balance), and the side's subtotal at its foot. Real Estate, between them, is the same strip
+ * its balance), and the side's subtotal at its foot. Real Estate, before Debt, is the same strip
  * with a house in place of the logo and no dots: it isn't an Account (ADR-0045). The Net worth
  * row closes the Card.
  */
@@ -85,7 +85,7 @@ function ItemMarks({ item }: { item: StripItem }) {
 
 interface BankStripProps {
   mark: BankStripMark | RealEstateStripMark;
-  /** The section it draws: "Liquid assets", "Real Estate" or "Debt". */
+  /** The section it draws: "Liquid assets", "Locked", "Real Estate" or "Debt". */
   label: string;
 }
 
@@ -143,7 +143,7 @@ const countedText = ({ accountCount, realEstateCount }: AccountBalancesNet): str
     ? accounts(accountCount)
     : `${accounts(accountCount)} · ${realEstate(realEstateCount)}`;
 
-/** The Card's foot: Net worth today, Liquid assets, Real Estate and Debt, opening the Banks page. */
+/** The Card's foot: Net worth today, Liquid assets, Locked, Real Estate and Debt, opening the Banks page. */
 export function NetRow({ net }: { net: AccountBalancesNet }) {
   const money = useMoney();
   return (
