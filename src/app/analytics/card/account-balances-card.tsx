@@ -4,8 +4,8 @@ import { BankStrip, NetRow } from './bank-strip';
 import { CardTile } from './card-tile';
 
 /**
- * Account balances today by Bank, no headline: the Liquid assets strip and the Debt strip, each
- * when an Account counts on it and closed by its subtotal, then the Net.
+ * Account balances today by Bank, no headline: the Liquid assets strip, the Real Estate strip and
+ * the Debt strip, each when something counts on it and closed by its subtotal, then Net worth.
  */
 export function AccountBalancesCard({ card, className, heading }: CardProps<Card>) {
   return (
@@ -13,6 +13,9 @@ export function AccountBalancesCard({ card, className, heading }: CardProps<Card
       <div className="flex flex-col gap-5">
         {card.liquidAssets.items.length > 0 && (
           <BankStrip mark={card.liquidAssets} label="Liquid assets" />
+        )}
+        {card.realEstate.items.length > 0 && (
+          <BankStrip mark={card.realEstate} label="Real Estate" />
         )}
         {card.debt.items.length > 0 && <BankStrip mark={card.debt} label="Debt" />}
         <NetRow net={card.net} />

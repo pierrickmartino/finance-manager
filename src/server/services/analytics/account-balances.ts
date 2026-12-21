@@ -1,9 +1,16 @@
 import { logoUrl } from '@/lib/website';
 import type { AccountBalancesCard } from '@/lib/analytics/cards';
-import { bankStripMark, type BankStripMark, type RowBank } from '@/lib/reporting/bank-strip';
+import {
+  bankStripMark,
+  realEstateStripMark,
+  type BankStripMark,
+  type RowBank,
+} from '@/lib/reporting/bank-strip';
 import { BANK_BALANCE_LINKS, toChartSource } from '@/lib/reporting/pivot-source';
+import { REAL_ESTATE_SECTION_HREF, realEstatePath } from '@/lib/real-estate/links';
 import { listAccountBalances, type AccountBalance } from '../accounts/balances';
 import { listBanks, type Bank } from '../banks';
+import { listRealEstate } from '../real-estate';
 import type { ServiceContext } from '../context';
 import { BASE_CURRENCY } from '../fx/constants';
 import { BALANCE_COLUMN, isShown } from '../reporting/balances';
@@ -15,7 +22,8 @@ import { reportQueryInput, type ReportQuery } from '../reporting/query';
  * loan Accounts): each Bank's Accounts' balances today on that side, converted to the Base
  * currency at today's FX rate (an archived Account only while it still holds money), with the
  * Bank's logo and how many Accounts it holds there, each opening its Bank. A Bank holding both
- * stands on both sides. Each strip's total is its subtotal, and the Net adds the two. It doesn't
+ * stands on both sides. Between them, each Real Estate worth more than zero today, opening its
+ * page (ADR-0045). Each strip's total is its subtotal, and Net worth adds the three. It doesn't
  * depend on the Period. Its `unconvertedCount` counts Accounts left out of the totals for want of
  * an FX rate.
  */
@@ -50,6 +58,11 @@ function groupByBank(banks: readonly Bank[], balances: readonly AccountBalance[]
 function convertedSum(balances: readonly AccountBalance[]): number | null {
   const converted = balances.flatMap((balance) => (balance.chf ? [balance.chf.amountMinor] : []));
   return converted.length === 0 ? null : converted.reduce((sum, value) => sum + value, 0);
+}
+
+/** The sum of the known amounts; null when neither is known. */
+function addKnown(a: number | null, b: number | null): number | null {
+  return a === null && b === null ? null : (a ?? 0) + (b ?? 0);
 }
 
 /** The balances table by Bank (key = Bank id), shaped like a report query's result. */
@@ -92,9 +105,10 @@ export async function accountBalances(
   ctx: ServiceContext,
   today: string,
 ): Promise<AccountBalancesCard> {
-  const [banks, balances] = await Promise.all([
+  const [banks, balances, realEstateValues] = await Promise.all([
     listBanks(ctx),
     listAccountBalances(ctx, { date: today }),
+    listRealEstate(ctx, { date: today }),
   ]);
   const shown = balances.filter(isShown);
   const liquidAssets = sideStrip(
@@ -103,18 +117,25 @@ export async function accountBalances(
     today,
   );
   const debt = sideStrip(banks, shown.filter(isDebt), today);
+  const realEstate = realEstateStripMark(
+    realEstateValues,
+    realEstatePath,
+    REAL_ESTATE_SECTION_HREF,
+  );
   const counted = groupByBank(banks, shown).flatMap((group) => group.balances);
   return {
     id: 'account-balances',
     name: ACCOUNT_BALANCES,
-    isEmpty: counted.length === 0,
+    isEmpty: counted.length === 0 && realEstate.items.length === 0,
     unconvertedCount: counted.filter((balance) => balance.chf === null).length,
     liquidAssets,
     debt,
+    realEstate,
     net: {
-      total: convertedSum(counted),
+      total: addKnown(convertedSum(counted), realEstate.total),
       href: liquidAssets.totalHref,
       accountCount: counted.length,
+      realEstateCount: realEstate.items.length,
     },
   };
 }

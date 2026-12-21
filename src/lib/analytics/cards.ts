@@ -1,4 +1,4 @@
-import type { BankStripMark } from '@/lib/reporting/bank-strip';
+import type { BankStripMark, RealEstateStripMark } from '@/lib/reporting/bank-strip';
 import type { Heatmap } from '@/lib/reporting/heatmap';
 import type { IntervalFact } from '@/lib/reporting/interval-facts';
 import type { FlowPoint } from '@/lib/reporting/line-flow';
@@ -58,7 +58,8 @@ export interface ProfitPerIntervalCard extends CardBase {
 
 /**
  * Account balances today by Bank: every Bank in one stacked bar, each with its balance, logo and
- * Account count, then the total. It doesn't depend on the Period, and has no Card Period.
+ * Account count, then the total; each Real Estate's value beside them (ADR-0045). It doesn't
+ * depend on the Period, and has no Card Period.
  */
 export interface AccountBalancesCard extends CardBase {
   id: 'account-balances';
@@ -66,17 +67,21 @@ export interface AccountBalancesCard extends CardBase {
   liquidAssets: BankStripMark;
   /** Debt (GLOSSARY): the shown loan Accounts, by Bank, its total the subtotal; no items when none. */
   debt: BankStripMark;
-  /** Liquid assets plus Debt, the Card's foot. */
+  /** Each Real Estate worth more than zero today, its total the subtotal; no items when none. */
+  realEstate: RealEstateStripMark;
+  /** Net worth today: Liquid assets, Real Estate and Debt, the Card's foot. */
   net: AccountBalancesNet;
 }
 
-/** The Account balances Card's foot: both sides together. */
+/** The Account balances Card's foot: Net worth today, every section together. */
 export interface AccountBalancesNet {
   /** CHF minor units; null when no balance could be converted. */
   total: number | null;
   href: string;
   /** The Accounts counted on both sides. */
   accountCount: number;
+  /** The Real Estate counted. */
+  realEstateCount: number;
 }
 
 /** What the EUR FX rate is quoted in: under its Card's title, in its line's words and its prompt. */

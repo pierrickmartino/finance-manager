@@ -8,7 +8,8 @@ import type { CritiqueInput } from '.';
 /**
  * The Critique prompt's Account balances: one line per Account the Card counts, under the Account's
  * own name, with its balance today in CHF at today's FX rate, then the Card's subtotals (Liquid
- * assets, and Debt when a loan Account counts) and its Net. Largest first,
+ * assets, Real Estate when one is worth more than zero, and Debt when a loan Account counts) and
+ * its Net worth. Real Estate is said as its subtotal only, never by name. Largest first,
  * as the Card orders its Banks. The Card draws Banks, not Accounts, so the lines come from the
  * prompt's `accountBalances`, read at the view's today, kept to the Accounts the Card shows
  * (`isShown`). Only the Account's name and its CHF amount are said: never its Bank, IBAN, Currency
@@ -37,6 +38,8 @@ export async function accountBalancesSection({
   const heading = [`## ${ACCOUNT_BALANCES}`, ''];
   if (card.isEmpty) return [...heading, 'No Account holds money today.'].join('\n');
   const amount = (total: number | null) => (total === null ? 'no FX rate today' : chf(total));
+  const realEstate =
+    card.realEstate.items.length > 0 ? [`Real Estate: ${amount(card.realEstate.total)}`] : [];
   const debt = card.debt.items.length > 0 ? [`Debt: ${amount(card.debt.total)}`] : [];
   return [
     ...heading,
@@ -45,7 +48,8 @@ export async function accountBalancesSection({
     ...accountBalances.filter(isShown).toSorted(byChf).map(balanceLine),
     '',
     `Liquid assets: ${amount(card.liquidAssets.total)}`,
+    ...realEstate,
     ...debt,
-    `Net: ${amount(card.net.total)}`,
+    `Net worth: ${amount(card.net.total)}`,
   ].join('\n');
 }

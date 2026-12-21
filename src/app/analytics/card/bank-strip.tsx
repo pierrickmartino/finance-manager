@@ -1,16 +1,24 @@
 'use client';
 
 import Link from 'next/link';
+import { Icon } from '@/components/app-shell/icon';
 import { Logo } from '@/components/logo';
 import type { AccountBalancesNet } from '@/lib/analytics/cards';
-import type { BankStripItem, BankStripMark } from '@/lib/reporting/bank-strip';
+import type {
+  BankStripItem,
+  BankStripMark,
+  RealEstateStripItem,
+  RealEstateStripMark,
+} from '@/lib/reporting/bank-strip';
 import { useMoney } from './marks';
 
 /**
  * Analytics' Account balances by Bank (docs/design-system.md, "Bank logo"), one strip per side,
  * Liquid assets then Debt: its label, every Bank in one stacked bar, then a key of the Banks,
  * largest first (a colour tick matching its segment, its logo, its name, a dot per Account and
- * its balance), and the side's subtotal at its foot. The Net row closes the Card.
+ * its balance), and the side's subtotal at its foot. Real Estate, between them, is the same strip
+ * with a house in place of the logo and no dots: it isn't an Account (ADR-0045). The Net worth
+ * row closes the Card.
  */
 
 type Money = (minor: number) => string;
@@ -23,10 +31,14 @@ const MAX_DOTS = 5;
 
 const accounts = (count: number): string => `${count} Account${count === 1 ? '' : 's'}`;
 
-const isNegative = (item: BankStripItem): boolean => (item.value ?? 0) < 0;
+const realEstate = (count: number): string => `${count} Real Estate`;
 
-/** A Bank's colour: its ramp step by rank, or translucent `negative` below zero. */
-function toneOf(item: BankStripItem, rank: number): string {
+type StripItem = BankStripItem | RealEstateStripItem;
+
+const isNegative = (item: StripItem): boolean => (item.value ?? 0) < 0;
+
+/** An item's colour: its ramp step by rank, or translucent `negative` below zero. */
+function toneOf(item: StripItem, rank: number): string {
   return isNegative(item) ? 'bg-negative/60' : RAMP_STEPS[Math.min(rank, RAMP_STEPS.length - 1)]!;
 }
 
@@ -53,9 +65,27 @@ function AccountDots({ count }: { count: number }) {
 
 const toneOfAmount = (value: number | null): string => ((value ?? 0) < 0 ? 'text-negative' : '');
 
+/** A Real Estate's mark in the place of a Bank's logo: a house on the monogram's plate. */
+function HouseMark() {
+  return (
+    <span
+      aria-hidden
+      className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink-soft"
+    >
+      <Icon name="mortgages" className="size-4" />
+    </span>
+  );
+}
+
+/** What stands before an item's name: a Bank's logo, or a Real Estate's house. */
+function ItemMarks({ item }: { item: StripItem }) {
+  if (!('accountCount' in item)) return <HouseMark />;
+  return <Logo name={item.name} logoUrl={item.logoUrl} />;
+}
+
 interface BankStripProps {
-  mark: BankStripMark;
-  /** The side it draws: "Liquid assets" or "Debt". */
+  mark: BankStripMark | RealEstateStripMark;
+  /** The section it draws: "Liquid assets", "Real Estate" or "Debt". */
   label: string;
 }
 
@@ -85,9 +115,9 @@ export function BankStrip({ mark, label }: BankStripProps) {
               className="flex items-center gap-2 rounded-md py-1 text-sm hover:bg-sunken pointer-coarse:py-1.5"
             >
               <span aria-hidden className={`h-6 w-1 shrink-0 rounded-full ${toneOf(item, rank)}`} />
-              <Logo name={item.name} logoUrl={item.logoUrl} />
+              <ItemMarks item={item} />
               <span className="min-w-0 flex-1 truncate">{item.name}</span>
-              <AccountDots count={item.accountCount} />
+              {'accountCount' in item && <AccountDots count={item.accountCount} />}
               <span
                 className={`shrink-0 text-right whitespace-nowrap tabular-nums ${isNegative(item) ? 'text-negative' : ''}`}
               >
@@ -107,7 +137,13 @@ export function BankStrip({ mark, label }: BankStripProps) {
   );
 }
 
-/** The Card's foot: Liquid assets plus Debt, opening the Banks page. */
+/** What the foot counts: its Accounts, then its Real Estate when there is any. */
+const countedText = ({ accountCount, realEstateCount }: AccountBalancesNet): string =>
+  realEstateCount === 0
+    ? accounts(accountCount)
+    : `${accounts(accountCount)} · ${realEstate(realEstateCount)}`;
+
+/** The Card's foot: Net worth today, Liquid assets, Real Estate and Debt, opening the Banks page. */
 export function NetRow({ net }: { net: AccountBalancesNet }) {
   const money = useMoney();
   return (
@@ -116,7 +152,7 @@ export function NetRow({ net }: { net: AccountBalancesNet }) {
       className="flex items-baseline justify-between gap-3 border-t border-rule-strong pt-2 font-semibold hover:underline pointer-coarse:py-3"
     >
       <span>
-        Net <span className="text-xs font-normal text-muted">· {accounts(net.accountCount)}</span>
+        Net worth <span className="text-xs font-normal text-muted">· {countedText(net)}</span>
       </span>
       <span className={`tabular-nums ${toneOfAmount(net.total)}`}>
         {amountText(net.total, money)}

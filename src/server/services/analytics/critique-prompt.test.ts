@@ -637,12 +637,31 @@ describe('Critique prompt', () => {
         '- Trip fund: no FX rate today, so left out of the total',
         '',
         "Liquid assets: CHF 2'317",
-        "Net: CHF 2'317",
+        "Net worth: CHF 2'317",
       ].join('\n'),
     );
     const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
     expect(card.net.total).toBe(231_678);
     expect(withoutEurFxRate(text)).not.toMatch(/EUR|USD|123|457|Qwv|FR76|DE89/);
+  });
+
+  it('adds the Real Estate subtotal to Net worth, naming no Real Estate', async () => {
+    fixToday('2025-05-20');
+    await household();
+    const house = await createRealEstate(t.ctx, { name: 'Qwv House' });
+    await recordValuation(t.ctx, house.id, { date: '2023-01-01', amountMinor: 500_000_00 });
+    const sold = await createRealEstate(t.ctx, { name: 'Qwv Chalet' });
+    await recordValuation(t.ctx, sold.id, { date: '2023-01-01', amountMinor: 200_000_00 });
+    await recordValuation(t.ctx, sold.id, { date: '2024-01-01', amountMinor: 0 });
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY);
+
+    // As on the Card: the sold Chalet is worth zero, so only the house counts.
+    const balances = section(text, 'Account balances in CHF');
+    expect(balances).toContain(
+      ["Liquid assets: CHF 2'200", "Real Estate: CHF 500'000", "Net worth: CHF 502'200"].join('\n'),
+    );
+    expect(balances).not.toMatch(/Qwv/);
   });
 
   it('never names a Payee, a Bank, an IBAN or a Transaction', async () => {
