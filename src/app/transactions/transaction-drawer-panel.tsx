@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { GHOST_BUTTON_CLASS, KEY_HINT_CLASS } from '@/components/surface';
 import { GuardedLink, UnsavedChangesGuard } from '@/components/unsaved-changes';
 import type { Formatter } from '@/lib/format';
+import { TRANSACTION_MORPH } from '@/lib/transaction-morph';
 import { BankDetails } from './[id]/bank-details';
 import { DETAIL_PANEL_CLASS } from './[id]/detail-layout';
 import { ListStepper } from './[id]/list-stepper';
@@ -145,7 +146,11 @@ export function TransactionDrawerContent({
             </kbd>
           </GuardedLink>
           {stepper}
-          <GuardedLink href={fullPageHref} className="ml-auto text-sm text-muted hover:underline">
+          <GuardedLink
+            href={fullPageHref}
+            transitionTypes={TRANSACTION_MORPH}
+            className="ml-auto text-sm text-muted hover:underline"
+          >
             Full page ↗
           </GuardedLink>
         </div>

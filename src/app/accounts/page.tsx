@@ -45,6 +45,7 @@ import {
   NET_WORTH,
   totalLabel,
 } from './view';
+import { NavTransition } from '@/components/nav-transition';
 
 export const metadata: Metadata = { title: 'Accounts · Finance Manager' };
 
@@ -153,100 +154,102 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
   const listParams = { date: requestedDate, kind: kind ?? undefined };
 
   return (
-    <AccountsPendingProvider>
-      <section className="flex flex-col gap-6">
-        <TitleRow aside={<AddAccountButton />}>
-          <h1 className={PAGE_TITLE_CLASS}>Accounts</h1>
-        </TitleRow>
-        <header className="-mt-3 flex flex-wrap items-end justify-between gap-4">
-          <div className="flex flex-col gap-1">
-            {balances.length > 0 && (
-              <AccountsPendingRegion part="list">
-                <Total
+    <NavTransition>
+      <AccountsPendingProvider>
+        <section className="flex flex-col gap-6">
+          <TitleRow aside={<AddAccountButton />}>
+            <h1 className={PAGE_TITLE_CLASS}>Accounts</h1>
+          </TitleRow>
+          <header className="-mt-3 flex flex-wrap items-end justify-between gap-4">
+            <div className="flex flex-col gap-1">
+              {balances.length > 0 && (
+                <AccountsPendingRegion part="list">
+                  <Total
+                    balances={balances}
+                    realEstate={realEstate}
+                    label={totalLabel(kind)}
+                    date={shownDate}
+                    isToday={shownDate === today}
+                    links={listParams}
+                    fmt={fmt}
+                  />
+                </AccountsPendingRegion>
+              )}
+              <RateStatusLine status={rateStatus} fmt={fmt} />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <BalanceFilters
+                // Remounted with each page, so its fields show the page's date and kind.
+                key={`${shownDate}|${kind ?? ''}`}
+                shownDate={shownDate}
+                requestedDate={requestedDate}
+                // Only what the URL asked for: the Account selected by default stays out of it.
+                selected={param(params.account)}
+                kind={kind}
+                today={today}
+              />
+            </div>
+          </header>
+
+          {dateNotice && (
+            <p role="status" className="-mt-3 text-sm text-muted">
+              {dateNotice}
+            </p>
+          )}
+
+          <RateStatusNotice status={rateStatus} fmt={fmt} />
+
+          <SnapshotMismatches
+            mismatches={mismatches}
+            accounts={allBalances.map((balance) => balance.account)}
+            fmt={fmt}
+            showAccountNames
+            today={today}
+          />
+
+          {/* One column on a phone that never grows past the screen (minmax(0, 1fr)), so a long name
+            truncates instead of pushing the balances out of view. */}
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)]">
+            {balances.length > 0 ? (
+              <AccountsPendingRegion part="list" className="min-w-0">
+                <AccountList
                   balances={balances}
                   realEstate={realEstate}
-                  label={totalLabel(kind)}
-                  date={shownDate}
-                  isToday={shownDate === today}
-                  links={listParams}
+                  selected={selected}
+                  date={requestedDate}
+                  kind={kind ?? undefined}
+                  mismatchedAccounts={new Set(mismatches.map((check) => check.accountId))}
+                  bankWebsites={new Map(banks.map((bank) => [bank.id, bank.website]))}
+                  fmt={fmt}
+                />
+              </AccountsPendingRegion>
+            ) : (
+              <p className="text-sm text-muted">
+                No {kind ? ACCOUNT_KIND_LABELS[kind] : ''} Accounts.{' '}
+                <Link href={accountsHref({ date: requestedDate })} className="underline">
+                  Show every kind
+                </Link>
+              </p>
+            )}
+            {selection && (
+              // On a phone the list's rows open the Account itself, so the pane is left out there.
+              <AccountsPendingRegion part="detail" className="hidden min-w-0 md:block">
+                <RememberSelection accountId={selection.account.id} />
+                <AccountDetail
+                  key={selection.account.id}
+                  balance={selection}
+                  earlier={earlier}
+                  mismatches={mismatches.filter((check) => check.accountId === selected)}
+                  today={today}
                   fmt={fmt}
                 />
               </AccountsPendingRegion>
             )}
-            <RateStatusLine status={rateStatus} fmt={fmt} />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <BalanceFilters
-              // Remounted with each page, so its fields show the page's date and kind.
-              key={`${shownDate}|${kind ?? ''}`}
-              shownDate={shownDate}
-              requestedDate={requestedDate}
-              // Only what the URL asked for: the Account selected by default stays out of it.
-              selected={param(params.account)}
-              kind={kind}
-              today={today}
-            />
-          </div>
-        </header>
-
-        {dateNotice && (
-          <p role="status" className="-mt-3 text-sm text-muted">
-            {dateNotice}
-          </p>
-        )}
-
-        <RateStatusNotice status={rateStatus} fmt={fmt} />
-
-        <SnapshotMismatches
-          mismatches={mismatches}
-          accounts={allBalances.map((balance) => balance.account)}
-          fmt={fmt}
-          showAccountNames
-          today={today}
-        />
-
-        {/* One column on a phone that never grows past the screen (minmax(0, 1fr)), so a long name
-            truncates instead of pushing the balances out of view. */}
-        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)]">
-          {balances.length > 0 ? (
-            <AccountsPendingRegion part="list" className="min-w-0">
-              <AccountList
-                balances={balances}
-                realEstate={realEstate}
-                selected={selected}
-                date={requestedDate}
-                kind={kind ?? undefined}
-                mismatchedAccounts={new Set(mismatches.map((check) => check.accountId))}
-                bankWebsites={new Map(banks.map((bank) => [bank.id, bank.website]))}
-                fmt={fmt}
-              />
-            </AccountsPendingRegion>
-          ) : (
-            <p className="text-sm text-muted">
-              No {kind ? ACCOUNT_KIND_LABELS[kind] : ''} Accounts.{' '}
-              <Link href={accountsHref({ date: requestedDate })} className="underline">
-                Show every kind
-              </Link>
-            </p>
-          )}
-          {selection && (
-            // On a phone the list's rows open the Account itself, so the pane is left out there.
-            <AccountsPendingRegion part="detail" className="hidden min-w-0 md:block">
-              <RememberSelection accountId={selection.account.id} />
-              <AccountDetail
-                key={selection.account.id}
-                balance={selection}
-                earlier={earlier}
-                mismatches={mismatches.filter((check) => check.accountId === selected)}
-                today={today}
-                fmt={fmt}
-              />
-            </AccountsPendingRegion>
-          )}
-        </div>
-        <AddAccountDrawer banks={banks} kind={kind} />
-      </section>
-    </AccountsPendingProvider>
+          <AddAccountDrawer banks={banks} kind={kind} />
+        </section>
+      </AccountsPendingProvider>
+    </NavTransition>
   );
 }
 

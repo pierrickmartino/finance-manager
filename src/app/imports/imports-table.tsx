@@ -8,6 +8,7 @@ import {
 } from '@/components/data-table';
 import type { Formatter } from '@/lib/format';
 import type { Import } from '@/server/services/imports';
+import { NAV_FORWARD } from '@/components/nav-transition';
 
 interface ImportsTableProps {
   imports: Import[];
@@ -43,6 +44,7 @@ export function ImportsTable({ imports, fmt }: ImportsTableProps) {
             </td>
             <td className={`${CELL} break-words`}>
               <Link
+                transitionTypes={NAV_FORWARD}
                 href={`/accounts/${row.accountId}/imports/${row.id}`}
                 className="font-medium underline hover:no-underline"
               >

@@ -20,6 +20,7 @@ import { AddDrawers } from './add-drawers';
 import { AddButton } from '@/components/add-button';
 import { HEADLINE_AMOUNT_CLASS, PAGE_TITLE_CLASS } from '@/components/surface';
 import { TitleRow } from '@/components/title-row';
+import { NAV_BACK, NavTransition } from '@/components/nav-transition';
 
 export const metadata: Metadata = { title: 'Account · Finance Manager' };
 
@@ -63,80 +64,86 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
   const historyHref = `/history?entityType=account&entityId=${encodeURIComponent(account.id)}`;
 
   return (
-    <section className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <Link href="/accounts" className="text-sm text-muted hover:underline">
-          ← Accounts
-        </Link>
-        <TitleRow
-          aside={
-            <AddButton
-              choices={[
-                { kind: 'manual-transaction', item: 'Manual transaction' },
-                { kind: 'balance-snapshot', item: 'Balance snapshot' },
-              ]}
-            />
-          }
-        >
-          <h1 className={PAGE_TITLE_CLASS}>{account.name}</h1>
-        </TitleRow>
-        <p className="mt-1">
-          <span className="sr-only">Balance </span>
-          <span className={HEADLINE_AMOUNT_CLASS}>
-            {fmt.amount(account.balanceMinor, { currency: account.currency })}
-          </span>
-        </p>
-        <p className="text-sm text-muted">
-          {account.bankName}
-          {account.balanceSnapshotDate && (
-            <> · per the Balance snapshot of {fmt.date(account.balanceSnapshotDate)}</>
-          )}
-          {account.archivedAt && <> · Archived on {fmt.date(account.archivedAt)}</>}
-          {mortgage && (
-            <>
-              {' '}
-              · Holds Tranches of{' '}
-              <Link href={mortgagePath(mortgage.id)} className="underline hover:no-underline">
-                {mortgage.name}
-              </Link>
-            </>
-          )}
-        </p>
-      </div>
-
-      <SnapshotMismatches mismatches={mismatches} accounts={[account]} fmt={fmt} />
-      <CompletenessNotice
-        accountId={account.id}
-        entry={completeness.find((entry) => entry.account.id === account.id)}
-        fmt={fmt}
-      />
-
-      <AccountTabs
-        accountId={account.id}
-        tab={tab}
-        period={preset}
-        aside={
+    <NavTransition>
+      <section className="flex flex-col gap-6">
+        <div className="flex flex-col gap-1">
           <Link
-            href={historyHref}
-            aria-label="History of this Account"
-            className="text-ink-soft hover:text-ink hover:underline"
+            transitionTypes={NAV_BACK}
+            href="/accounts"
+            className="text-sm text-muted hover:underline"
           >
-            History
+            ← Accounts
           </Link>
-        }
-      />
+          <TitleRow
+            aside={
+              <AddButton
+                choices={[
+                  { kind: 'manual-transaction', item: 'Manual transaction' },
+                  { kind: 'balance-snapshot', item: 'Balance snapshot' },
+                ]}
+              />
+            }
+          >
+            <h1 className={PAGE_TITLE_CLASS}>{account.name}</h1>
+          </TitleRow>
+          <p className="mt-1">
+            <span className="sr-only">Balance </span>
+            <span className={HEADLINE_AMOUNT_CLASS}>
+              {fmt.amount(account.balanceMinor, { currency: account.currency })}
+            </span>
+          </p>
+          <p className="text-sm text-muted">
+            {account.bankName}
+            {account.balanceSnapshotDate && (
+              <> · per the Balance snapshot of {fmt.date(account.balanceSnapshotDate)}</>
+            )}
+            {account.archivedAt && <> · Archived on {fmt.date(account.archivedAt)}</>}
+            {mortgage && (
+              <>
+                {' '}
+                · Holds Tranches of{' '}
+                <Link href={mortgagePath(mortgage.id)} className="underline hover:no-underline">
+                  {mortgage.name}
+                </Link>
+              </>
+            )}
+          </p>
+        </div>
 
-      {tab === 'ledger' ? (
-        <LedgerTab
-          account={account}
-          preset={preset}
-          selected={typeof query.selected === 'string' ? query.selected.trim() : ''}
+        <SnapshotMismatches mismatches={mismatches} accounts={[account]} fmt={fmt} />
+        <CompletenessNotice
+          accountId={account.id}
+          entry={completeness.find((entry) => entry.account.id === account.id)}
           fmt={fmt}
         />
-      ) : (
-        <ManageTab account={account} snapshots={snapshots} fmt={fmt} />
-      )}
-      <AddDrawers account={account} today={swissToday()} />
-    </section>
+
+        <AccountTabs
+          accountId={account.id}
+          tab={tab}
+          period={preset}
+          aside={
+            <Link
+              href={historyHref}
+              aria-label="History of this Account"
+              className="text-ink-soft hover:text-ink hover:underline"
+            >
+              History
+            </Link>
+          }
+        />
+
+        {tab === 'ledger' ? (
+          <LedgerTab
+            account={account}
+            preset={preset}
+            selected={typeof query.selected === 'string' ? query.selected.trim() : ''}
+            fmt={fmt}
+          />
+        ) : (
+          <ManageTab account={account} snapshots={snapshots} fmt={fmt} />
+        )}
+        <AddDrawers account={account} today={swissToday()} />
+      </section>
+    </NavTransition>
   );
 }

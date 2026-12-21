@@ -10,6 +10,7 @@ import type {
   RealEstateOverview,
 } from '@/server/services/mortgages';
 import { mortgagePath, timeLeftLabel } from './view';
+import { NAV_FORWARD } from '@/components/nav-transition';
 
 /** Amber past first-rank lending, coral past the usual maximum: attention, never decoration. */
 export const LOAN_TO_VALUE_TONE_CLASS: Record<LoanToValueTone, string> = {
@@ -65,7 +66,11 @@ function RealEstateRow({ item, fmt }: RowProps<RealEstateOverview>) {
   return (
     <tr className="bg-sunken/50">
       <th scope="rowgroup" className={`${NAME_CLASS} font-medium`}>
-        <Link href={realEstatePath(item.id)} className="hover:underline">
+        <Link
+          transitionTypes={NAV_FORWARD}
+          href={realEstatePath(item.id)}
+          className="hover:underline"
+        >
           {item.name}
         </Link>
         {item.isSold && <span className={`${BADGE_CLASS.neutral} ml-2`}>Sold</span>}
@@ -96,7 +101,11 @@ function MortgageRow({ item, date, fmt }: RowProps<MortgageOverview>) {
   return (
     <tr className="hover:bg-sunken">
       <th scope="row" className={`${NAME_CLASS} pl-8`}>
-        <Link href={mortgagePath(item.id)} className="hover:underline">
+        <Link
+          transitionTypes={NAV_FORWARD}
+          href={mortgagePath(item.id)}
+          className="hover:underline"
+        >
           {item.name}
         </Link>
         <span className="ml-2 text-xs text-muted">

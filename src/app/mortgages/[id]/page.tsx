@@ -31,6 +31,7 @@ import { MortgagePeriodControl } from './mortgage-period-control';
 import { PeriodBreakdown, PeriodSection } from './period-section';
 import { HEAD_CELL, NUMBER_CELL, NUMBER_HEAD_CELL } from './table-cells';
 import { TrancheTimeline } from './tranche-timeline';
+import { NAV_BACK, NavTransition } from '@/components/nav-transition';
 
 export const metadata: Metadata = { title: 'Mortgage · Finance Manager' };
 
@@ -77,55 +78,61 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
   );
 
   return (
-    <PeriodPendingProvider>
-      <section className="flex flex-col gap-8">
-        <header className="flex flex-col gap-1">
-          <Link href={MORTGAGES_PATH} className="self-start text-sm text-muted hover:underline">
-            ← Mortgages
-          </Link>
-          <TitleRow aside={<AddButton choices={[{ kind: 'tranche', item: 'Tranche' }]} />}>
-            <h1 className={PAGE_TITLE_CLASS}>{summary.name}</h1>
-          </TitleRow>
-          <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
-            <SecuredOn realEstate={summary.realEstate} />
-            {/* Keyed by Period, so More shows the Period read once a pick arrives. */}
-            <MortgagePeriodControl
-              key={preset}
-              mortgageId={summary.id}
-              period={preset}
-              today={today}
-            />
-          </div>
-        </header>
-        <PeriodPendingRegion>
-          <div className="flex flex-col gap-8">
-            <KeyFigures summary={summary} period={period} fmt={fmt} />
-            <TrancheTimeline summary={summary} fmt={fmt} />
-            <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-2">
-              <PeriodSection period={period} fmt={fmt} />
-              <PledgedSection summary={summary} fmt={fmt} />
+    <NavTransition>
+      <PeriodPendingProvider>
+        <section className="flex flex-col gap-8">
+          <header className="flex flex-col gap-1">
+            <Link
+              transitionTypes={NAV_BACK}
+              href={MORTGAGES_PATH}
+              className="self-start text-sm text-muted hover:underline"
+            >
+              ← Mortgages
+            </Link>
+            <TitleRow aside={<AddButton choices={[{ kind: 'tranche', item: 'Tranche' }]} />}>
+              <h1 className={PAGE_TITLE_CLASS}>{summary.name}</h1>
+            </TitleRow>
+            <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+              <SecuredOn realEstate={summary.realEstate} />
+              {/* Keyed by Period, so More shows the Period read once a pick arrives. */}
+              <MortgagePeriodControl
+                key={preset}
+                mortgageId={summary.id}
+                period={preset}
+                today={today}
+              />
             </div>
-            <PeriodBreakdown period={period} fmt={fmt} />
-          </div>
-        </PeriodPendingRegion>
-        <ManageMortgage
-          summary={summary}
-          pledgeCandidates={pledgeCandidates}
-          realEstate={realEstate}
-        />
-        <AddDrawer
-          kind="tranche"
-          title="Add Tranche"
-          description={`A part of ${summary.name}, held in a loan Account, with its own terms.`}
-        >
-          <AddTrancheForm
-            mortgage={{ id: summary.id, name: summary.name }}
-            candidates={trancheCandidates}
-            tranches={summary.tranches}
+          </header>
+          <PeriodPendingRegion>
+            <div className="flex flex-col gap-8">
+              <KeyFigures summary={summary} period={period} fmt={fmt} />
+              <TrancheTimeline summary={summary} fmt={fmt} />
+              <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-2">
+                <PeriodSection period={period} fmt={fmt} />
+                <PledgedSection summary={summary} fmt={fmt} />
+              </div>
+              <PeriodBreakdown period={period} fmt={fmt} />
+            </div>
+          </PeriodPendingRegion>
+          <ManageMortgage
+            summary={summary}
+            pledgeCandidates={pledgeCandidates}
+            realEstate={realEstate}
           />
-        </AddDrawer>
-      </section>
-    </PeriodPendingProvider>
+          <AddDrawer
+            kind="tranche"
+            title="Add Tranche"
+            description={`A part of ${summary.name}, held in a loan Account, with its own terms.`}
+          >
+            <AddTrancheForm
+              mortgage={{ id: summary.id, name: summary.name }}
+              candidates={trancheCandidates}
+              tranches={summary.tranches}
+            />
+          </AddDrawer>
+        </section>
+      </PeriodPendingProvider>
+    </NavTransition>
   );
 }
 

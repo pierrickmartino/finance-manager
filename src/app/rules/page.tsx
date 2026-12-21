@@ -23,6 +23,7 @@ import { ruleToDraft } from './rule-draft';
 import type { RuleDetailRule } from './rule-detail';
 import { RulesWorkbench } from './rules-workbench';
 import { parseGroupBy } from './view';
+import { NavTransition } from '@/components/nav-transition';
 
 export const metadata: Metadata = { title: 'Rules · Finance Manager' };
 
@@ -79,55 +80,57 @@ export default async function RulesPage({ searchParams }: RulesPageProps) {
   const enabled = rows.filter((row) => row.enabled).length;
 
   return (
-    <section className="flex flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        <TitleRow
-          aside={
-            <div className="flex items-center gap-2">
-              {rows.length > 0 && (
-                <Link href="/rules/apply" className={GHOST_BUTTON_CLASS}>
-                  Apply all Rules
-                </Link>
-              )}
-              <AddButton choices={[{ kind: 'rule', item: 'Rule' }]} />
-            </div>
-          }
-        >
-          <h1 className={PAGE_TITLE_CLASS}>Rules</h1>
-        </TitleRow>
-        <p className="max-w-2xl text-sm text-muted">
-          {rows.length} Rule{rows.length === 1 ? '' : 's'}, {enabled} enabled. They run top to
-          bottom on imports and Manual transactions: per field the first match wins, Tags add up,
-          and fields you edited by hand are never changed.
-        </p>
-      </header>
-      <RulesWorkbench
-        // A new list from the server (added, removed or toggled Rules) resets the run order.
-        key={rows.map((row) => `${row.id}:${row.enabled}`).join()}
-        rules={rows}
-        query={param(params.q) ?? ''}
-        groupBy={parseGroupBy(param(params.group))}
-        ruleId={param(params.rule)}
-        reorder={reorderRulesAction}
-      />
-      <AddDrawer
-        kind="rule"
-        title="Add Rule"
-        description={
-          suggestion
-            ? 'Prefilled from the Transaction. Once added, preview applying it to the Transactions it matches.'
-            : 'Classifies imports and Manual transactions: when all its conditions match, it sets what it says.'
-        }
-        ownParams={['fromTransaction']}
-      >
-        <CreateRuleForm
-          // A Rule from another Transaction starts from its own suggestion.
-          key={param(params.fromTransaction) ?? ''}
-          initial={ruleToDraft(suggestion, fmt)}
-          options={options}
-          isFromTransaction={suggestion !== null}
+    <NavTransition>
+      <section className="flex flex-col gap-6">
+        <header className="flex flex-col gap-2">
+          <TitleRow
+            aside={
+              <div className="flex items-center gap-2">
+                {rows.length > 0 && (
+                  <Link href="/rules/apply" className={GHOST_BUTTON_CLASS}>
+                    Apply all Rules
+                  </Link>
+                )}
+                <AddButton choices={[{ kind: 'rule', item: 'Rule' }]} />
+              </div>
+            }
+          >
+            <h1 className={PAGE_TITLE_CLASS}>Rules</h1>
+          </TitleRow>
+          <p className="max-w-2xl text-sm text-muted">
+            {rows.length} Rule{rows.length === 1 ? '' : 's'}, {enabled} enabled. They run top to
+            bottom on imports and Manual transactions: per field the first match wins, Tags add up,
+            and fields you edited by hand are never changed.
+          </p>
+        </header>
+        <RulesWorkbench
+          // A new list from the server (added, removed or toggled Rules) resets the run order.
+          key={rows.map((row) => `${row.id}:${row.enabled}`).join()}
+          rules={rows}
+          query={param(params.q) ?? ''}
+          groupBy={parseGroupBy(param(params.group))}
+          ruleId={param(params.rule)}
+          reorder={reorderRulesAction}
         />
-      </AddDrawer>
-    </section>
+        <AddDrawer
+          kind="rule"
+          title="Add Rule"
+          description={
+            suggestion
+              ? 'Prefilled from the Transaction. Once added, preview applying it to the Transactions it matches.'
+              : 'Classifies imports and Manual transactions: when all its conditions match, it sets what it says.'
+          }
+          ownParams={['fromTransaction']}
+        >
+          <CreateRuleForm
+            // A Rule from another Transaction starts from its own suggestion.
+            key={param(params.fromTransaction) ?? ''}
+            initial={ruleToDraft(suggestion, fmt)}
+            options={options}
+            isFromTransaction={suggestion !== null}
+          />
+        </AddDrawer>
+      </section>
+    </NavTransition>
   );
 }
