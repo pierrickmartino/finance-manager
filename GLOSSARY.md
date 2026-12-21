@@ -38,7 +38,7 @@ On the Account balances Card, the sum in the Base currency of every shown Accoun
 _Avoid_: Cash, available money
 
 **Debt**:
-On the Account balances Card, the sum in the Base currency of every shown loan Account's balance today, each converted at today's FX rate. Liquid assets plus Debt is the Card's Net.
+On the Account balances Card, the sum in the Base currency of every shown loan Account's balance today, each converted at today's FX rate. Liquid assets, Real Estate and Debt make the Card's Net worth.
 _Avoid_: Liabilities, loans total
 
 **FX effect**:
@@ -52,7 +52,7 @@ _Avoid_: Revaluation, appreciation, property gain
 ### Borrowing
 
 **Real Estate**:
-A property the household owns, named by the user, valued in the Base currency. It is not an Account: it has no Bank, no Transactions and no Import. Its value on a date is its latest Valuation on or before that date, and nothing before its first one; once sold, its last Valuation is zero. It is never written in the plural: "Real Estate" names the list too.
+A property the household owns, named by the user, valued in the Base currency. It is not an Account: it has no Bank, no Transactions and no Import. Its value on a date is its latest Valuation on or before that date, and nothing before its first one; once sold, its last Valuation is zero. The Account balances Card shows each Real Estate worth more than zero today, beside the Accounts. It is never written in the plural: "Real Estate" names the list too.
 _Avoid_: Home, property, house, asset, Real Estates
 
 **Valuation**:

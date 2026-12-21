@@ -3,6 +3,7 @@ import { periodDates } from '../src/lib/analytics/period';
 import { formatPeriod } from '../src/lib/format';
 import { createAccount, listAccounts } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
+import { createRealEstate, recordValuation } from '../src/server/services/real-estate';
 import { createCategory, createCategoryGroup } from '../src/server/services/categories';
 import { backfillRates, type EcbRateSource } from '../src/server/services/fx';
 import { addDays, swissToday } from '../src/server/services/fx/dates';
@@ -576,11 +577,14 @@ test('Recent transactions and Account balances by Bank stay the same whatever th
   await expect(page).toHaveURL(/\/banks\?bank=[0-9a-f-]{36}$/);
 });
 
-test('Account balances splits loan Accounts into Debt, each side closed by its subtotal, then the Net', async ({
+test('Account balances splits loan Accounts into Debt, each side closed by its subtotal, Real Estate between them, then Net worth', async ({
   page,
 }) => {
   const bank = `Split bank ${Date.now()}`;
+  const home = `Split home ${Date.now()}`;
   await withServices(async (ctx) => {
+    const { id: realEstateId } = await createRealEstate(ctx, { name: home });
+    await recordValuation(ctx, realEstateId, { date: '2021-01-01', amountMinor: 750_000_00 });
     const { id: bankId } = await createBank(ctx, { name: bank });
     const account = (name: string, kind: 'current' | 'loan', openingBalanceMinor: number) =>
       createAccount(ctx, {
@@ -609,12 +613,18 @@ test('Account balances splits loan Accounts into Debt, each side closed by its s
       .getByRole('list', { name: 'Debt' })
       .getByRole('link', { name: new RegExp(`^${bank} 1 Account.*300\\D?000`) }),
   ).toBeVisible();
+  // Real Estate stands between the sides, each opening its page, never counted as an Account.
+  await expect(
+    balances
+      .getByRole('list', { name: 'Real Estate' })
+      .getByRole('link', { name: new RegExp(`^${home}.*750\\D?000`) }),
+  ).toHaveAttribute('href', /^\/mortgages\/real-estate\/[0-9a-f-]{36}$/);
   await expect(balances.getByText('Liquid assets subtotal')).toBeVisible();
+  await expect(balances.getByText('Real Estate subtotal')).toBeVisible();
   await expect(balances.getByText('Debt subtotal')).toBeVisible();
-  await expect(balances.getByRole('link', { name: /^Net · \d+ Accounts/ })).toHaveAttribute(
-    'href',
-    '/banks',
-  );
+  await expect(
+    balances.getByRole('link', { name: /^Net worth · \d+ Accounts · \d+ Real Estate/ }),
+  ).toHaveAttribute('href', '/banks');
 });
 
 test('Recent transactions says which way each row moved money, a Transfer on both its sides, and View all opens the Transactions', async ({

@@ -58,3 +58,48 @@ export function bankStripMark(data: ChartSource, rowBanks: readonly RowBank[]): 
     accountCount: items.reduce((sum, item) => sum + item.accountCount, 0),
   };
 }
+
+/** A Real Estate as the Account balances Card lists it: its value today, share and page. */
+export interface RealEstateStripItem {
+  key: string;
+  name: string;
+  /** CHF minor units, above zero. */
+  value: number;
+  /** Its part of every listed Real Estate's value. */
+  share: number;
+  href: string;
+}
+
+/**
+ * The Account balances Card's Real Estate (ADR-0045): each Real Estate worth more than zero today
+ * in one stacked bar, largest first, then the total. No Bank, logo or Account count: it isn't an
+ * Account.
+ */
+export interface RealEstateStripMark {
+  type: 'realEstateStrip';
+  /** Largest first. */
+  items: RealEstateStripItem[];
+  /** CHF minor units; null when none is listed. */
+  total: number | null;
+  totalHref: string;
+}
+
+/** The Real Estate strip: largest first, ties kept in the given order; none worth zero. */
+export function realEstateStripMark(
+  values: readonly { id: string; name: string; valueMinor: number }[],
+  href: (id: string) => string,
+  totalHref: string,
+): RealEstateStripMark {
+  const listed = values.filter((item) => item.valueMinor > 0);
+  const whole = listed.reduce((sum, item) => sum + item.valueMinor, 0);
+  const items = listed
+    .map((item) => ({
+      key: item.id,
+      name: item.name,
+      value: item.valueMinor,
+      share: whole === 0 ? 0 : item.valueMinor / whole,
+      href: href(item.id),
+    }))
+    .toSorted((a, b) => b.value - a.value);
+  return { type: 'realEstateStrip', items, total: items.length === 0 ? null : whole, totalHref };
+}
