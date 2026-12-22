@@ -60,8 +60,12 @@ _Avoid_: Revaluation, appreciation, property gain
 ### Pension and insurance
 
 **Holder**:
-The person a 3a Account, a Pension asset or a Life policy belongs to, by name. It is a label, not a login.
+A person an Account, a Real Estate, a Pension asset or a Life policy belongs to, by name. A 3a Account, a Pension asset and a Life policy have one Holder at most; any other Account and a Real Estate may have several. One with no Holder is not said to be anyone's yet, which is not the same as Joint. It is a label, not a login.
 _Avoid_: Owner, user, member
+
+**Joint**:
+Said of an Account or a Real Estate with two or more Holders.
+_Avoid_: Shared, common, both
 
 **Pension asset**:
 A pension fund or vested benefits balance of one Holder, valued by hand in the Base currency, before tax, from its certificate. It is not an Account. Its value on a date is the latest entered on or before that date, and nothing before the first; once closed, its last value is zero. It counts only in Net worth including pension.
