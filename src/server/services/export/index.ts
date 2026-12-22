@@ -164,8 +164,8 @@ const SELECT_LINES = `
   WHERE sl.transaction_id = ANY($1::uuid[])`;
 
 /**
- * The batch's Split lines by Transaction id, in line order. Under a Category, group type or
- * Payee filter, only the lines that match it: a split Transaction exports the part that matched.
+ * The batch's Split lines by Transaction id, in line order. Under a Category, group type, Payee
+ * or Tag filter, only the lines that match it: a split Transaction exports the part that matched.
  */
 async function loadLines(
   ctx: ServiceContext,
