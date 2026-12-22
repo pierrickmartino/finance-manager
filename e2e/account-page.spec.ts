@@ -1,9 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createAccount } from '../src/server/services/accounts';
-import {
-  deleteBalanceSnapshot,
-  recordBalanceSnapshot,
-} from '../src/server/services/balance-snapshots';
+import { recordBalanceSnapshot } from '../src/server/services/balance-snapshots';
 import { createBank } from '../src/server/services/banks';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
 import { swissToday } from '../src/lib/dates';
@@ -48,8 +45,23 @@ async function seedAccount(
     }
     return account.id;
   });
+  seededIds = [...seededIds, id];
   return { id, name, path: `/accounts/${id}` };
 }
+
+/** The Accounts seeded by the running test. */
+let seededIds: string[] = [];
+
+// The run shares one database, and later specs read its totals, dates and warnings.
+test.afterEach(async () => {
+  const ids = seededIds;
+  seededIds = [];
+  await withServices(async (ctx) => {
+    await ctx.db.query('DELETE FROM balance_snapshot WHERE account_id = ANY($1::uuid[])', [ids]);
+    await ctx.db.query('DELETE FROM "transaction" WHERE account_id = ANY($1::uuid[])', [ids]);
+    await ctx.db.query('DELETE FROM account WHERE id = ANY($1::uuid[])', [ids]);
+  });
+});
 
 const ledger = (page: Page) => page.getByRole('table', { name: 'Ledger' });
 
@@ -170,7 +182,7 @@ test('Manage lists the latest Manual transactions, every one on request, and ope
 
 test('a phone shows every button whole', async ({ page }) => {
   const { id, path } = await seedAccount('Phone', { transactions: 1 });
-  const snapshot = await withServices((ctx) =>
+  await withServices((ctx) =>
     recordBalanceSnapshot(ctx, { accountId: id, date: '2025-03-31', balanceMinor: 900_00 }),
   );
   await page.setViewportSize({ width: 320, height: PHONE.height });
@@ -186,9 +198,6 @@ test('a phone shows every button whole', async ({ page }) => {
   for (const name of ['Cancel', 'Add and add another', 'Add Manual transaction']) {
     await expect(drawer.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
   }
-
-  // The run shares its Accounts: no mismatch is left for the Accounts page's own tests to meet
-  await withServices((ctx) => deleteBalanceSnapshot(ctx, snapshot.id));
 });
 
 test('the tab names the Account, and a missing one leads back to Accounts', async ({ page }) => {
