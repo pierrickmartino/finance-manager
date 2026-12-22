@@ -53,8 +53,13 @@ function cellKeyOn(query: ReportQuery, cell: CellRef, axis: ReportAxis): string 
 
 /**
  * The Transactions List filtered to the ones a cell leaves out for want of an FX rate, as close
- * as the list can express: the cell's dates, and each Account, Category, Payee, Tag or Category
- * Group type the cell or the Card's filters narrow to a single one of.
+ * as the list can express: the cell's dates, the report's money direction, and each Account,
+ * Category, Payee, Tag or Category Group type the cell or the Card's filters narrow to a single
+ * one of. Transfers are excluded, as a report never counts them.
+ *
+ * A split Transaction can still differ by direction: the report reads each Split line's own sign,
+ * the list the whole Transaction's. The direction of Unclassified amounts alone
+ * (`unclassifiedDirection`) is not carried, as the list can't narrow only those.
  */
 export function unconvertedUrl(query: ReportQuery, cell: CellRef, span: DateSpan | null): string {
   const dates: [string, string][] = span
@@ -68,5 +73,13 @@ export function unconvertedUrl(query: ReportQuery, cell: CellRef, span: DateSpan
     const value = cellKeyOn(query, cell, axis) ?? (values.length === 1 ? values[0] : undefined);
     return value === undefined ? [] : [[param, value]];
   });
-  return `/transactions?${new URLSearchParams([['fxRate', 'missing'], ...dates, ...narrowed])}`;
+  const { direction } = query.filters;
+  const params = new URLSearchParams([
+    ['fxRate', 'missing'],
+    ['transfer', 'exclude'],
+    ...dates,
+    ...(direction ? [['direction', direction]] : []),
+    ...narrowed,
+  ]);
+  return `/transactions?${params}`;
 }

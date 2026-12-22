@@ -3,19 +3,13 @@ import type { PeriodPreset } from '@/lib/analytics/period';
 import { seedAccount, seedClassified } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
+import { expenseCategory, reportOf, TODAY } from '@test/support/tags';
 import { createCategory, createCategoryGroup } from '../categories';
 import { splitTransaction } from '../transactions';
 import { linkTransfer, splitLineSide, transactionSide } from '../transfers';
-import { createTag, getTagReport, listTagTotals, type TagReport } from '.';
+import { createTag, listTagTotals } from '.';
 
 const t = setupTestDatabase();
-
-/** The tests' today: Last 12 months is 21 Mar 2024 to 20 Mar 2025. */
-const TODAY = '2025-03-20';
-
-async function reportOf(tagId: string, preset: PeriodPreset = 'all-time'): Promise<TagReport> {
-  return getTagReport(t.ctx, TODAY, preset, tagId);
-}
 
 /** A Tag's total and Transactions as the Tags list shows them. */
 async function listedTotalOf(tagId: string, preset: PeriodPreset = 'all-time') {
@@ -23,12 +17,6 @@ async function listedTotalOf(tagId: string, preset: PeriodPreset = 'all-time') {
   const found = totals.find((total) => total.tagId === tagId);
   if (!found) throw new Error(`No Tag total for ${tagId}`);
   return { totalMinor: found.totalMinor, transactionCount: found.transactionCount };
-}
-
-/** An Expense Category, for Split lines (every line needs one). */
-async function expenseCategory() {
-  const group = await createCategoryGroup(t.ctx, { name: 'Home', type: 'expense' });
-  return createCategory(t.ctx, { groupId: group.id, name: 'Works' });
 }
 
 describe('Tag totals', () => {
@@ -43,7 +31,7 @@ describe('Tag totals', () => {
       { bookingDate: '2023-08-21', amountMinor: -99999 },
     ]);
 
-    expect(await reportOf(trip.id)).toMatchObject({
+    expect(await reportOf(t.ctx, trip.id)).toMatchObject({
       totalMinor: -43000,
       outMinor: -48000,
       inMinor: 5000,
@@ -64,7 +52,7 @@ describe('Tag totals', () => {
       { bookingDate: '2025-03-21', amountMinor: -80000, classify: tagged },
     ]);
 
-    expect(await reportOf(car.id, 'rolling-12-months')).toMatchObject({
+    expect(await reportOf(t.ctx, car.id, 'rolling-12-months')).toMatchObject({
       totalMinor: -700,
       outMinor: -1000,
       inMinor: 300,
@@ -94,7 +82,7 @@ describe('Tag totals', () => {
     ]);
 
     // CHF -10.00, EUR -100.00 at 0.94 and EUR 50.00 at 0.98.
-    expect(await reportOf(trip.id)).toMatchObject({
+    expect(await reportOf(t.ctx, trip.id)).toMatchObject({
       totalMinor: -5500,
       outMinor: -10400,
       inMinor: 4900,
@@ -116,13 +104,13 @@ describe('Tag totals', () => {
       { bookingDate: '2024-12-02', amountMinor: -1500, classify: { tagIds: [renovation.id] } },
     ]);
 
-    expect((await reportOf(renovation.id)).totalMinor).toBe(-5001500);
+    expect((await reportOf(t.ctx, renovation.id)).totalMinor).toBe(-5001500);
     expect((await listedTotalOf(renovation.id)).totalMinor).toBe(-5001500);
   });
 
   it('counts only the Split lines carrying the Tag, out and in by their own sign', async () => {
     const ubs = await seedAccount(t.ctx, 'UBS');
-    const works = await expenseCategory();
+    const works = await expenseCategory(t.ctx);
     const renovation = await createTag(t.ctx, 'Renovation');
     const [invoice] = await seedClassified(t.ctx, ubs, [
       { bookingDate: '2024-07-02', amountMinor: -40000 },
@@ -134,7 +122,7 @@ describe('Tag totals', () => {
       { amountMinor: 5000, categoryId: works.id, tagNames: ['Renovation'] },
     ]);
 
-    expect(await reportOf(renovation.id)).toMatchObject({
+    expect(await reportOf(t.ctx, renovation.id)).toMatchObject({
       totalMinor: -30000,
       outMinor: -35000,
       inMinor: 5000,
@@ -148,7 +136,7 @@ describe('Tag totals', () => {
 
   it('counts every line of a split Transaction carrying the Tag, once when a line has it too', async () => {
     const ubs = await seedAccount(t.ctx, 'UBS');
-    const works = await expenseCategory();
+    const works = await expenseCategory(t.ctx);
     const trip = await createTag(t.ctx, 'Vacation 2024');
     const [stay] = await seedClassified(t.ctx, ubs, [
       { bookingDate: '2024-07-02', amountMinor: -40000, classify: { tagIds: [trip.id] } },
@@ -158,7 +146,7 @@ describe('Tag totals', () => {
       { amountMinor: -10000, categoryId: works.id },
     ]);
 
-    expect(await reportOf(trip.id)).toMatchObject({
+    expect(await reportOf(t.ctx, trip.id)).toMatchObject({
       totalMinor: -40000,
       outMinor: -40000,
       inMinor: 0,
@@ -170,7 +158,7 @@ describe('Tag totals', () => {
   it('leaves out tagged Transfers and Split lines that are Transfer sides', async () => {
     const ubs = await seedAccount(t.ctx, 'UBS');
     const savings = await seedAccount(t.ctx, 'Savings');
-    const works = await expenseCategory();
+    const works = await expenseCategory(t.ctx);
     const renovation = await createTag(t.ctx, 'Renovation');
     const tagged = { tagIds: [renovation.id] };
     const [out, billAndSaving] = await seedClassified(t.ctx, ubs, [
@@ -191,7 +179,7 @@ describe('Tag totals', () => {
     });
 
     // Only the -500.00 line that is no Transfer side.
-    expect(await reportOf(renovation.id)).toMatchObject({
+    expect(await reportOf(t.ctx, renovation.id)).toMatchObject({
       totalMinor: -50000,
       outMinor: -50000,
       inMinor: 0,
@@ -227,7 +215,7 @@ describe('Tag totals', () => {
     ]);
 
     for (const tag of [unused, old]) {
-      expect(await reportOf(tag.id, 'year-to-date')).toMatchObject({
+      expect(await reportOf(t.ctx, tag.id, 'year-to-date')).toMatchObject({
         totalMinor: null,
         outMinor: 0,
         inMinor: 0,
@@ -238,20 +226,20 @@ describe('Tag totals', () => {
         transactionCount: 0,
       });
     }
-    expect((await reportOf(old.id)).totalMinor).toBe(-4000);
-    expect((await reportOf(evened.id, 'year-to-date')).totalMinor).toBe(0);
+    expect((await reportOf(t.ctx, old.id)).totalMinor).toBe(-4000);
+    expect((await reportOf(t.ctx, evened.id, 'year-to-date')).totalMinor).toBe(0);
     expect((await listedTotalOf(evened.id, 'year-to-date')).totalMinor).toBe(0);
   });
 
   it('has no total before any Transaction exists', async () => {
     const tag = await createTag(t.ctx, 'First');
 
-    expect((await reportOf(tag.id)).totalMinor).toBeNull();
+    expect((await reportOf(t.ctx, tag.id)).totalMinor).toBeNull();
     expect((await listedTotalOf(tag.id)).totalMinor).toBeNull();
   });
 
   it('rejects an unknown Tag', async () => {
-    await expect(reportOf('00000000-0000-4000-8000-000000000000')).rejects.toMatchObject({
+    await expect(reportOf(t.ctx, '00000000-0000-4000-8000-000000000000')).rejects.toMatchObject({
       code: 'not_found',
     });
   });

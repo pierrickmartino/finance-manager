@@ -3,28 +3,18 @@ import type { PeriodPreset } from '@/lib/analytics/period';
 import { seedAccount, seedClassified } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
-import { createCategory, createCategoryGroup } from '../categories';
+import { expenseCategory, reportOf } from '@test/support/tags';
 import { splitTransaction } from '../transactions';
 import { linkTransfer, splitLineSide, transactionSide } from '../transfers';
-import { createTag, getTagReport } from '.';
+import { createTag } from '.';
 
 /** What a Tag total leaves out over the Period: tagged Transfer sides, and amounts with no FX rate. */
 
 const t = setupTestDatabase();
 
-/** The tests' today: Last 12 months is 21 Mar 2024 to 20 Mar 2025. */
-const TODAY = '2025-03-20';
-
 async function leftOutOf(tagId: string, preset: PeriodPreset = 'all-time') {
-  const { transferSideCount, unconvertedCount } = (await getTagReport(t.ctx, TODAY, preset, tagId))
-    .leftOut;
+  const { transferSideCount, unconvertedCount } = (await reportOf(t.ctx, tagId, preset)).leftOut;
   return { transferSideCount, unconvertedCount };
-}
-
-/** An Expense Category, for Split lines. */
-async function expenseCategory() {
-  const group = await createCategoryGroup(t.ctx, { name: 'Home', type: 'expense' });
-  return createCategory(t.ctx, { groupId: group.id, name: 'Works' });
 }
 
 describe('what a Tag total leaves out', () => {
@@ -47,7 +37,7 @@ describe('what a Tag total leaves out', () => {
   it('counts the tagged Transfer sides of the Period, whole Transactions and Split lines alike', async () => {
     const ubs = await seedAccount(t.ctx, 'UBS');
     const savings = await seedAccount(t.ctx, 'Savings');
-    const works = await expenseCategory();
+    const works = await expenseCategory(t.ctx);
     const renovation = await createTag(t.ctx, 'Renovation');
     const tagged = { tagIds: [renovation.id] };
     const [before, both, taggedDebit, lineDebit, untagged] = await seedClassified(t.ctx, ubs, [
@@ -101,7 +91,7 @@ describe('what a Tag total leaves out', () => {
   it('counts the Transactions of the Period with no FX rate, a split one once, Transfers aside', async () => {
     const ca = await seedAccount(t.ctx, 'CA', 'EUR');
     const livret = await seedAccount(t.ctx, 'Livret', 'EUR');
-    const works = await expenseCategory();
+    const works = await expenseCategory(t.ctx);
     const trip = await createTag(t.ctx, 'Rome');
     const tagged = { tagIds: [trip.id] };
     await seedEurRates(t.ctx, [['2025-03-01', '0.9400']]);

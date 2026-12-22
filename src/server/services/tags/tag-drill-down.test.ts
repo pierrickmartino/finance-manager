@@ -3,19 +3,18 @@ import type { PeriodPreset } from '@/lib/analytics/period';
 import { seedAccount, seedClassified } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
+import { expenseCategory, reportOf } from '@test/support/tags';
 import { createCategory, createCategoryGroup } from '../categories';
 import { listCellTransactions } from '../reporting';
 import { splitTransaction } from '../transactions';
 import { linkTransfer, transactionSide } from '../transfers';
-import { createTag, getTagReport } from '.';
+import { createTag } from '.';
 
 const t = setupTestDatabase();
 
-const TODAY = '2025-03-20';
-
 /** Each figure's Drill-down: its value, and what each Transaction listed counts, newest first. */
 async function drillsOf(tagId: string, preset: PeriodPreset = 'all-time') {
-  const { queries } = await getTagReport(t.ctx, TODAY, preset, tagId);
+  const { queries } = await reportOf(t.ctx, tagId, preset);
   const drill = async (query: (typeof queries)['total']) => {
     const { value, transactions } = await listCellTransactions(t.ctx, query, {});
     return { value, counted: transactions.map((transaction) => transaction.chfMinor) };
@@ -39,7 +38,7 @@ describe('Tag Drill-downs', () => {
       { bookingDate: '2025-02-06', amountMinor: -99 },
     ]);
 
-    expect(await getTagReport(t.ctx, TODAY, 'year-to-date', trip.id)).toMatchObject({
+    expect(await reportOf(t.ctx, trip.id, 'year-to-date')).toMatchObject({
       totalMinor: -35000,
       outMinor: -40000,
       inMinor: 5000,
@@ -53,8 +52,7 @@ describe('Tag Drill-downs', () => {
 
   it('show only the counted part of a split Transaction, by each line’s own sign', async () => {
     const ubs = await seedAccount(t.ctx, 'UBS');
-    const group = await createCategoryGroup(t.ctx, { name: 'Home', type: 'expense' });
-    const works = await createCategory(t.ctx, { groupId: group.id, name: 'Works' });
+    const works = await expenseCategory(t.ctx);
     const renovation = await createTag(t.ctx, 'Renovation');
     const [invoice] = await seedClassified(t.ctx, ubs, [
       { bookingDate: '2024-07-02', amountMinor: -40000 },

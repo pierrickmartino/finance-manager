@@ -3,18 +3,17 @@ import type { PeriodPreset } from '@/lib/analytics/period';
 import { seedAccount, seedClassified } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
+import { reportOf } from '@test/support/tags';
 import { createCategory, createCategoryGroup } from '../categories';
 import { listCellTransactions } from '../reporting';
 import { splitTransaction } from '../transactions';
-import { createTag, getTagReport } from '.';
+import { createTag } from '.';
 
 const t = setupTestDatabase();
 
-const TODAY = '2025-03-20';
-
 /** The rows as the pane shows them: each Category's name and its net. */
 async function rowsOf(tagId: string, preset: PeriodPreset = 'all-time') {
-  const { categories } = await getTagReport(t.ctx, TODAY, preset, tagId);
+  const { categories } = await reportOf(t.ctx, tagId, preset);
   return categories.map(({ label, totalMinor }) => [label, totalMinor]);
 }
 
@@ -67,7 +66,7 @@ describe('A Tag’s Categories', () => {
       ['Home › Subsidy', 5000],
       ['Unclassified', -990000],
     ]);
-    const { totalMinor } = await getTagReport(t.ctx, TODAY, 'all-time', renovation.id);
+    const { totalMinor } = await reportOf(t.ctx, renovation.id);
     expect(totalMinor).toBe(-1913400);
   });
 
@@ -131,7 +130,7 @@ describe('A Tag’s Categories', () => {
       { amountMinor: -10000, categoryId: works },
     ]);
 
-    const { categories, queries } = await getTagReport(t.ctx, TODAY, 'all-time', renovation.id);
+    const { categories, queries } = await reportOf(t.ctx, renovation.id);
     const drills = [];
     for (const { categoryId, label } of categories) {
       const { value, transactions } = await listCellTransactions(t.ctx, queries.byCategory, {
