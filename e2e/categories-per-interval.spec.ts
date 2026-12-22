@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { listAccounts } from '../src/server/services/accounts';
 import { createCategory, createCategoryGroup } from '../src/server/services/categories';
 import { swissToday } from '../src/server/services/fx/dates';
@@ -29,6 +29,17 @@ const NAME = 'Categories per interval';
 
 /** The page's search parameters, as it reads them. */
 const searchOf = (page: Page) => Object.fromEntries(new URL(page.url()).searchParams);
+
+/**
+ * The table's scrolling box once the page has hydrated: from then on it holds its last columns at
+ * its edge, which moves how far it scrolls to show a figure, and remembers its place.
+ */
+async function readyScroller(page: Page): Promise<Locator> {
+  const scroller = region(page, NAME).getByTestId('heatmap-scroll');
+  // Longer than usual: the table holds every Category the run has seeded, and hydrates whole.
+  await expect(scroller).toHaveAttribute('style', /--pinned-width/, { timeout: 15_000 });
+  return scroller;
+}
 
 /**
  * Rent in a complete year and today, on seedSalary's Account: a Category with something to
@@ -196,7 +207,7 @@ test('on a wide enough tile, Total and Average stay at the right edge as the Int
   await page.goto('/analytics/categories');
   const table = heatmap(page, NAME);
   await expect(table).toBeVisible();
-  const scroller = region(page, NAME).getByTestId('heatmap-scroll');
+  const scroller = await readyScroller(page);
   const total = table.getByRole('columnheader', { name: 'Total' });
   const average = table.getByRole('columnheader', { name: /^Average/ });
   const box = (await scroller.boundingBox())!;
@@ -261,13 +272,15 @@ test('back from a Drill-down, the table is scrolled where it was and the figure 
   await page.setViewportSize({ width: 1024, height: 768 });
   const suffix = Date.now();
   await seedSalary(suffix);
+  // So that the quarter read below is whole: the Period starts at the first Transaction.
+  await seedOldPurchase(suffix);
   const home = await seedRent(suffix);
 
-  // Five years by month: far wider than the tile.
-  await page.goto('/analytics/categories?period=this-year-and-last-4&interval=month');
-  const scroller = region(page, NAME).getByTestId('heatmap-scroll');
+  // Five years by quarter: wider than the tile, whose rows are every Category the run has seeded.
+  await page.goto('/analytics/categories?period=this-year-and-last-4&interval=quarter');
+  const scroller = await readyScroller(page);
   const figure = heatmapRow(page, NAME, `${home} › Flat`).getByRole('link', {
-    name: new RegExp(`, Jun ${Number(YEAR) - 2}: `),
+    name: new RegExp(`, Q2 ${Number(YEAR) - 2}: `),
   });
   await figure.scrollIntoViewIfNeeded();
   const before = await scroller.evaluate((box) => [box.scrollLeft, box.scrollTop]);
@@ -276,6 +289,7 @@ test('back from a Drill-down, the table is scrolled where it was and the figure 
   await figure.click();
   await expect(page).toHaveURL(/\/drill\?/);
   await page.getByRole('link', { name: 'Back to Categories per interval' }).click();
+  await readyScroller(page);
 
   await expect(figure).toBeFocused();
   expect(await scroller.evaluate((box) => [box.scrollLeft, box.scrollTop])).toEqual(before);
