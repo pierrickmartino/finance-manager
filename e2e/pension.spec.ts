@@ -248,7 +248,7 @@ test('adds a Life policy, enters its surrender values and closes it with a final
   page.on('dialog', (dialog) => dialog.accept());
 
   await page.goto('/accounts/pension');
-  await expect(page.getByText('do not count in Net worth yet')).toBeVisible();
+  await expect(page.getByText('surrender value, which counts in Net worth')).toBeVisible();
   const drawer = await openAddFromMenu(page, 'Life policy');
   await drawer.getByLabel('Life policy name').fill(name);
   await chooseOption(drawer.getByLabel('Holder'), holder);
@@ -295,6 +295,25 @@ test('adds a Life policy, enters its surrender values and closes it with a final
   await expect(row).toContainText('Surrender value');
   await expect(section).toContainText("Total CHF 21'500.00");
   expect((await textContrastFailures(page)).failures).toEqual([]);
+
+  // Net worth counts it: the Accounts page lists it with its value on the date
+  await page.goto('/accounts');
+  const listed = page.getByRole('region', { name: 'Life policies' }).getByRole('link', { name });
+  await expect(listed).toContainText("CHF 21'500.00");
+  await expect(page.getByText(/^Every Account.* and Life policy in CHF/)).toBeVisible();
+  expect((await textContrastFailures(page)).failures).toEqual([]);
+  await page.goto('/accounts?date=2025-06-30');
+  await expect(listed).toContainText("CHF 20'000.00");
+  await page.goto('/accounts?date=2024-12-31');
+  await expect(listed).toContainText('No value yet');
+  // Narrowed to one kind, it is left out
+  await page.goto('/accounts?kind=current');
+  await expect(page.getByRole('heading', { name: 'Accounts', level: 1 })).toBeVisible();
+  await expect(listed).toHaveCount(0);
+  await page.goto('/accounts');
+  await listed.click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+  await page.goto('/accounts/pension');
 
   // Closed, it stands apart and adds nothing, its values kept
   await row.click();

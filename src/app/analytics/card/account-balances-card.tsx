@@ -4,7 +4,7 @@ import { BankStrip, NetRow, PensionRow } from './bank-strip';
 import { CardTile } from './card-tile';
 
 /**
- * Account balances today by Bank, no headline: the Liquid assets, Locked, Real Estate and Debt
+ * Account balances today by Bank, Life policies among them, no headline: the Liquid assets, Locked, Real Estate and Debt
  * strips, each when something counts on it and closed by its subtotal, then Net worth and, once
  * a Pension asset is worth something, Net worth including pension.
  */

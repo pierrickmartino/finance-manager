@@ -19,6 +19,7 @@ const PATHS = {
   menu: 'M4 6h16M4 12h16M4 18h16',
   close: 'M6 6l12 12M18 6L6 18',
   bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
+  shield: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
   pin: 'M12 16v6M8 3h8l-1.5 6L18 12v4H6v-4l3.5-3z',
   import: 'M12 3v12M7 10l5 5 5-5M4 21h16',

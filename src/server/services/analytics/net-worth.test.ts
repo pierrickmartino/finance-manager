@@ -3,6 +3,7 @@ import { fixToday, seedEarlyStart } from '@test/support/analytics';
 import { MONTHLY, QUARTERLY, YEARLY } from '@test/support/periods';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
+import { seedLifePolicy } from '@test/support/pension';
 import { seedTransactions } from '@test/support/transactions';
 import { archiveAccount, createAccount } from '../accounts';
 import { listAccountBalances } from '../accounts/balances';
@@ -269,6 +270,24 @@ describe('Net worth trend valuation (ADR-0014)', () => {
     const trend = await trendFrom('2025-01-01');
 
     expect(monthEnds(trend)).toEqual([0, 600_000, 600_000]);
+  });
+
+  it("adds each Life policy's surrender value on the point's date, tied to 3a or not", async () => {
+    fixToday('2025-05-31');
+    await seedLifePolicy(t.ctx, 'Free', false, [
+      ['2025-01-15', 60_000],
+      ['2025-03-31', 65_000],
+    ]);
+    // Surrendered in May: a last value of zero.
+    await seedLifePolicy(t.ctx, 'Tied', true, [
+      ['2025-02-01', 20_000],
+      ['2025-05-10', 0],
+    ]);
+
+    // Counted even before any Account exists, and nothing before the first value.
+    expect(monthEnds(await trendFrom('2024-12-01'))).toEqual([
+      0, 60_000, 80_000, 85_000, 85_000, 65_000,
+    ]);
   });
 
   it("counts a credit card's negative balance against Net worth, as a loan's", async () => {

@@ -63,8 +63,7 @@ export default async function PensionPage() {
           <p className="text-sm text-muted">
             Each Holder&apos;s 3a Accounts, Pension assets and Life policies, on{' '}
             {fmt.date(summary.date)}. Pension assets are valued before tax and do not count in Net
-            worth. Life policies are valued at their surrender value and do not count in Net worth
-            yet.
+            worth. Life policies are valued at their surrender value, which counts in Net worth.
           </p>
         </header>
 

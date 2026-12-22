@@ -69,6 +69,12 @@ export interface DatedValues<V> {
    * value on a date is read.
    */
   latestOn(ownerId: string, date: string, columns?: string): string;
+  /**
+   * The value of every owner together on each of `dates`, in CHF minor units, in the order asked:
+   * each one's latest value on or before the date, zero before its first. What this kind adds to
+   * Net worth on each date (ADR-0045, ADR-0047).
+   */
+  totalsOn(db: Queryable, dates: readonly string[]): Promise<number[]>;
 }
 
 /** Each value with its change since the one before, oldest first in, newest first out. */
@@ -136,6 +142,15 @@ export function datedValues<OwnerField extends string>(
     }
   }
 
+  function latestOn(ownerId: string, date: string, selected = 'amount_minor'): string {
+    return `(
+        SELECT ${selected} FROM ${table}
+        WHERE ${owner.column} = ${ownerId} AND date <= ${date}
+        ORDER BY date DESC
+        LIMIT 1
+      )`;
+  }
+
   return {
     async record(ctx, ownerId, input) {
       const values = parseInput(valueInput, input);
@@ -201,13 +216,20 @@ export function datedValues<OwnerField extends string>(
       return withChanges(result.rows);
     },
 
-    latestOn(ownerId, date, selected = 'amount_minor') {
-      return `(
-        SELECT ${selected} FROM ${table}
-        WHERE ${owner.column} = ${ownerId} AND date <= ${date}
-        ORDER BY date DESC
-        LIMIT 1
-      )`;
+    latestOn,
+
+    async totalsOn(db, dates) {
+      if (dates.length === 0) return [];
+      const result = await db.query<{ n: number; totalMinor: number }>(
+        `SELECT d.n::int AS n, coalesce(sum(v.amount_minor), 0)::bigint AS "totalMinor"
+         FROM unnest($1::date[]) WITH ORDINALITY AS d(date, n)
+         CROSS JOIN ${owner.table} o
+         CROSS JOIN LATERAL (SELECT ${latestOn('o.id', 'd.date')} AS amount_minor) v
+         GROUP BY d.n`,
+        [dates],
+      );
+      const byIndex = new Map(result.rows.map((row) => [row.n - 1, row.totalMinor]));
+      return dates.map((_, index) => byIndex.get(index) ?? 0);
     },
   };
 }

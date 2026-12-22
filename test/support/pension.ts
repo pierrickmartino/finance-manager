@@ -1,8 +1,11 @@
 import type { ServiceContext } from '@/server/services/context';
 import {
   createHolder,
+  createLifePolicy,
   createPensionAsset,
+  recordLifePolicyValue,
   recordPensionAssetValue,
+  type LifePolicy,
   type PensionAsset,
 } from '@/server/services/pension';
 
@@ -18,4 +21,19 @@ export async function seedPensionAsset(
     await recordPensionAssetValue(ctx, asset.id, { date, amountMinor });
   }
   return asset;
+}
+
+/** A Life policy of a Holder of its own, given each `[date, surrender value in CHF minor units]`. */
+export async function seedLifePolicy(
+  ctx: ServiceContext,
+  name: string,
+  isTiedTo3a: boolean,
+  values: readonly (readonly [date: string, amountMinor: number])[],
+): Promise<LifePolicy> {
+  const holder = await createHolder(ctx, { name: `Holder of ${name}` });
+  const policy = await createLifePolicy(ctx, { name, holderId: holder.id, isTiedTo3a });
+  for (const [date, amountMinor] of values) {
+    await recordLifePolicyValue(ctx, policy.id, { date, amountMinor });
+  }
+  return policy;
 }

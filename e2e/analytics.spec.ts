@@ -3,6 +3,11 @@ import { periodDates } from '../src/lib/analytics/period';
 import { formatPeriod } from '../src/lib/format';
 import { createAccount, listAccounts } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
+import {
+  createHolder,
+  createLifePolicy,
+  recordLifePolicyValue,
+} from '../src/server/services/pension';
 import { createRealEstate, recordValuation } from '../src/server/services/real-estate';
 import { createCategory, createCategoryGroup } from '../src/server/services/categories';
 import { backfillRates, type EcbRateSource } from '../src/server/services/fx';
@@ -586,9 +591,17 @@ test('Account balances splits 3a Accounts into Locked and loan Accounts into Deb
 }) => {
   const bank = `Split bank ${Date.now()}`;
   const home = `Split home ${Date.now()}`;
+  const policy = `Split policy ${Date.now()}`;
   await withServices(async (ctx) => {
     const { id: realEstateId } = await createRealEstate(ctx, { name: home });
     await recordValuation(ctx, realEstateId, { date: '2021-01-01', amountMinor: 750_000_00 });
+    const { id: holderId } = await createHolder(ctx, { name: `Split holder ${Date.now()}` });
+    const { id: policyId } = await createLifePolicy(ctx, {
+      name: policy,
+      holderId,
+      isTiedTo3a: true,
+    });
+    await recordLifePolicyValue(ctx, policyId, { date: '2021-01-01', amountMinor: 12_000_00 });
     const { id: bankId } = await createBank(ctx, { name: bank });
     const account = (name: string, kind: 'current' | '3a' | 'loan', openingBalanceMinor: number) =>
       createAccount(ctx, {
@@ -618,6 +631,12 @@ test('Account balances splits 3a Accounts into Locked and loan Accounts into Deb
       .getByRole('list', { name: 'Locked' })
       .getByRole('link', { name: new RegExp(`^${bank} 1 Account.*40\\D?000`) }),
   ).toBeVisible();
+  // A Life policy tied to 3a is Locked too, named as what it is, never counted as an Account.
+  await expect(
+    balances
+      .getByRole('list', { name: 'Locked' })
+      .getByRole('link', { name: new RegExp(`^${policy} Life policy.*12\\D?000`) }),
+  ).toHaveAttribute('href', /^\/accounts\/pension\/life-policies\/[0-9a-f-]{36}$/);
   await expect(
     balances
       .getByRole('list', { name: 'Debt' })
@@ -634,7 +653,9 @@ test('Account balances splits 3a Accounts into Locked and loan Accounts into Deb
   await expect(balances.getByText('Real Estate subtotal')).toBeVisible();
   await expect(balances.getByText('Debt subtotal')).toBeVisible();
   await expect(
-    balances.getByRole('link', { name: /^Net worth · \d+ Accounts · \d+ Real Estate/ }),
+    balances.getByRole('link', {
+      name: /^Net worth · \d+ Accounts · \d+ Real Estate · \d+ Life polic/,
+    }),
   ).toHaveAttribute('href', '/banks');
 });
 

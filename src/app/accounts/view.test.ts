@@ -12,6 +12,7 @@ import {
   isOpenOn,
   rowsWithoutRate,
   selectAccount,
+  netWorthNote,
   totalChfMinor,
   totalLabel,
   type BalanceRow,
@@ -172,10 +173,10 @@ describe('totalChfMinor', () => {
     });
   });
 
-  test('adds each Real Estate listed under the Accounts, as Net worth does', () => {
-    const realEstate = [{ valueMinor: 900_000 }, { valueMinor: 0 }];
+  test('adds each Real Estate and Life policy listed under the Accounts, as Net worth does', () => {
+    const valued = [{ valueMinor: 900_000 }, { valueMinor: 0 }];
 
-    expect(totalChfMinor([row('a1', {}, 1_000), row('a2', {}, null)], realEstate)).toEqual({
+    expect(totalChfMinor([row('a1', {}, 1_000), row('a2', {}, null)], valued)).toEqual({
       amountMinor: 901_000,
       missingRates: 1,
       counted: 3,
@@ -190,6 +191,23 @@ describe('totalChfMinor', () => {
       missingRates: 0,
       counted: 1,
     });
+  });
+});
+
+describe('netWorthNote', () => {
+  test('names what the total counts beside the Accounts', () => {
+    const line = [{ valueMinor: 1 }];
+
+    expect(netWorthNote([], [])).toBe('Every Account in CHF; a loan counts against it.');
+    expect(netWorthNote(line, [])).toBe(
+      'Every Account and Real Estate in CHF; a loan counts against it.',
+    );
+    expect(netWorthNote([], line)).toBe(
+      'Every Account and Life policy in CHF; a loan counts against it.',
+    );
+    expect(netWorthNote(line, line)).toBe(
+      'Every Account, Real Estate and Life policy in CHF; a loan counts against it.',
+    );
   });
 });
 
