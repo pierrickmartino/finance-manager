@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import type { ReactNode } from 'react';
 import { RECENT_TRANSACTIONS } from '@/lib/reporting/recent-transactions';
 import { ALL_TRANSACTIONS, periodTransactions } from '@/lib/analytics/section-transactions';
 import {
@@ -104,8 +105,24 @@ export default async function AnalyticsPage({
   const legacy = legacyPeriod(params);
   const cardPeriods = cardPeriodsFromParams(params);
   if (legacy) redirect(analyticsHref({ period: legacy, cardPeriods }));
-  const [ctx, fmt] = await Promise.all([getServiceContext(), getFormatter()]);
   const chosen = periodFromParams(params);
+  // PROTOTYPE, throwaway (../prototype): `?variant=A|B|C` swaps the rendering. Imported here, in
+  // development only, so a production build holds none of it.
+  let prototypeSwitcher: ReactNode = null;
+  if (process.env.NODE_ENV !== 'production') {
+    const { AnalyticsPrototype, PrototypeSwitcher, variantFrom } = await import('../prototype');
+    const variant = variantFrom(params.variant);
+    prototypeSwitcher = <PrototypeSwitcher />;
+    if (variant) {
+      return (
+        <>
+          <AnalyticsPrototype variant={variant} period={chosen} />
+          {prototypeSwitcher}
+        </>
+      );
+    }
+  }
+  const [ctx, fmt] = await Promise.all([getServiceContext(), getFormatter()]);
   // Started now, and awaited by the section that shows each (nothing is awaited in between).
   const { sections, today, presetDates, hasTransactions, reading, readingFor } =
     await loadAnalytics(ctx, chosen, cardPeriods);
@@ -233,6 +250,7 @@ export default async function AnalyticsPage({
             </div>
           </div>
         </PeriodPendingRegion>
+        {prototypeSwitcher}
       </section>
     </PeriodPendingProvider>
   );
