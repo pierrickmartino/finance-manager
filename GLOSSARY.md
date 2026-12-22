@@ -269,6 +269,10 @@ _Avoid_: Payee spend, payee balance, yearly total
 A free label cutting across Categories, many per Transaction, such as "Vacation 2024".
 _Avoid_: Label, project
 
+**Tag total**:
+A Tag's net signed amount in the Base currency over the Tags page's Period (by default All time). It counts every Transaction and Split line carrying the Tag, a Split line carrying its Transaction's Tags as well as its own, Capital and Unclassified ones included, and no Transfer side; a refund reduces it.
+_Avoid_: Project cost, tag spend, tag balance
+
 **Unclassified**:
 The state of a Transaction that has neither a Category nor a Transfer, or that has a Split line with neither. A Transaction awaiting confirmation as a Transfer is still Unclassified. Unclassified money is in or out by the sign of each such amount, a Split line's own, not its Transaction's.
 _Avoid_: Uncategorised, inbox
