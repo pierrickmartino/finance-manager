@@ -203,13 +203,27 @@ function categoryPlaceholders(
   };
 }
 
-/** The filters the export applies to each Split line: the Category filters and the Payee. */
-export type SplitLineFilter = Pick<ParsedQuery, 'categoryId' | 'groupId' | 'groupType' | 'payeeId'>;
+/** Whether a Transaction (alias `t`) itself carries the Tag in placeholder `p`. */
+function transactionHasTag(p: string): string {
+  return `EXISTS (SELECT 1 FROM transaction_tag tt WHERE tt.transaction_id = t.id AND tt.tag_id = ${p}::uuid)`;
+}
+
+/** Whether a Split line (alias `sl`) itself carries the Tag in placeholder `p`. */
+function splitLineHasTag(p: string): string {
+  return `EXISTS (SELECT 1 FROM split_line_tag slt WHERE slt.split_line_id = sl.id AND slt.tag_id = ${p}::uuid)`;
+}
+
+/** The filters the export applies to each Split line: the Category filters, the Payee and the Tag. */
+export type SplitLineFilter = Pick<
+  ParsedQuery,
+  'categoryId' | 'groupId' | 'groupType' | 'payeeId' | 'tagId'
+>;
 
 /**
- * The Category and Payee filters as conditions on a Split line (alias `sl`, its Transaction
+ * The Category, Payee and Tag filters as conditions on a Split line (alias `sl`, its Transaction
  * `t`), with parameters numbered from `$<firstParam>`: the export writes only the Split lines
- * that match. A line matches the Payee filter by its reported Payee (ADR-0006).
+ * that match. A line matches the Payee filter by its reported Payee (ADR-0006),
+ * and the Tag filter by its own Tags or its Transaction's.
  */
 export function splitLineFilter(
   input: SplitLineFilter,
@@ -221,12 +235,14 @@ export function splitLineFilter(
     return `$${firstParam + params.length - 1}`;
   };
   const placeholders = categoryPlaceholders(input, param);
+  const tag = input.tagId === undefined ? undefined : param(input.tagId);
   return {
     conditions: [
       ...categoryConditions('sl.category_id', placeholders),
       ...(input.payeeId === undefined
         ? []
         : [`${REPORTED_PAYEE_ID} = ${param(input.payeeId)}::uuid`]),
+      ...(tag === undefined ? [] : [`(${splitLineHasTag(tag)} OR ${transactionHasTag(tag)})`]),
     ],
     params,
   };
@@ -253,16 +269,17 @@ export function matchingAmountSql(
  * The Transaction list's filters as a parameterised WHERE clause, used by the list and the CSV
  * export. The Category filters match a Transaction by its own Category or, for a split
  * Transaction, by any one Split line meeting all of them (ADR-0004). The Payee filter matches a
- * Transaction by its own Payee or by any Split line naming that Payee itself (ADR-0006).
+ * Transaction by its own Payee or by any Split line naming that Payee itself (ADR-0006), and
+ * the Tag filter by its own Tags or those of any Split line.
  */
 export function filterConditions(input: ParsedQuery): SqlCondition {
   return buildConditions(input, true);
 }
 
 /**
- * The same filters for applying Rules to existing Transactions: the Category and Payee filters
- * match the Transaction's own Category and Payee only. A split Transaction has none, so Rules,
- * which never classify a split Transaction, don't select it by its Split lines (ADR-0004).
+ * The same filters for applying Rules to existing Transactions: the Category, Payee and
+ * Tag filters match the Transaction's own Category, Payee and Tags only. Rules never classify a
+ * split Transaction, so they don't select it by its Split lines (ADR-0004).
  */
 export function ruleFilterConditions(input: ParsedQuery): SqlCondition {
   return buildConditions(input, false);
@@ -313,7 +330,9 @@ function buildConditions(input: ParsedQuery, matchSplitLines: boolean): SqlCondi
   }
   where(
     (p) =>
-      `EXISTS (SELECT 1 FROM transaction_tag tt WHERE tt.transaction_id = t.id AND tt.tag_id = ${p}::uuid)`,
+      matchSplitLines
+        ? `(${transactionHasTag(p)} OR ${splitLineExists(splitLineHasTag(p))})`
+        : transactionHasTag(p),
     input.tagId,
   );
   where((p) => `(${UNCLASSIFIED_CONDITION}) = ${p}`, input.unclassified);
