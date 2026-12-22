@@ -18,6 +18,7 @@
 | OFX | Crédit Agricole account export |
 | UBS CSV | UBS account export |
 | Viseca CSV | Viseca booked credit-card movements |
+| Cler CSV | Cler account export |
 
 Each Account uses one Import format. CSV support is specific to the layouts above, not a generic spreadsheet mapper. Use a Balance snapshot when you need a bank balance that the export does not supply.
 
