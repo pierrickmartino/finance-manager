@@ -98,17 +98,25 @@ async function listNetWorthLines(
   return { accounts, realEstate, lifePolicies };
 }
 
+interface LoadedBalances extends NetWorthLines {
+  /** The day the lines stand at. */
+  date: string;
+  error: string | null;
+}
+
 /** Net worth's lines on the requested date; on an invalid date, today's, with the error to show. */
 async function loadBalances(
   ctx: ServiceContext,
-  date: string,
+  requestedDate: string,
   kind: AccountKind | null,
-): Promise<NetWorthLines & { error: string | null }> {
+): Promise<LoadedBalances> {
+  const today = swissToday();
+  const date = requestedDate || today;
   try {
-    return { ...(await listNetWorthLines(ctx, date || swissToday(), kind)), error: null };
+    return { ...(await listNetWorthLines(ctx, date, kind)), date, error: null };
   } catch (error: unknown) {
     if (!(error instanceof ServiceError)) throw error;
-    return { ...(await listNetWorthLines(ctx, swissToday(), kind)), error: error.message };
+    return { ...(await listNetWorthLines(ctx, today, kind)), date: today, error: error.message };
   }
 }
 
@@ -130,8 +138,9 @@ async function loadEarlier(
  * Accounts (story 95, spec 43) as master / detail: the Accounts grouped by Bank on the left,
  * the selected one (`?account=`, else the one last selected, else the first) on the right.
  * Balances are on `?date=`, today by default; `?kind=` narrows the list to one account kind. An
- * Account is added from the Add button, in the Add drawer (`?add=account`, ADR-0046); with no
- * Account yet, the page says so beside it.
+ * Account is added from the Add button, in the Add drawer (`?add=account`, ADR-0046). With no
+ * Account yet the page says so, beside the Real Estate and Life policies Net worth counts, or alone
+ * when there is none.
  */
 export default async function AccountsPage({ searchParams }: AccountsPageProps) {
   const ctx = await getServiceContext();
@@ -142,7 +151,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
   // Nothing is booked after today yet: a future date would show today's balances under its name.
   const isFuture = isFutureDate(requestedDate, today);
   const [
-    { accounts: allBalances, realEstate, lifePolicies, error },
+    { accounts: allBalances, realEstate, lifePolicies, date: shownDate, error },
     rateStatus,
     banks,
     holders,
@@ -160,7 +169,8 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
     getFormatter(),
     cookies(),
   ]);
-  if (allBalances.length === 0) {
+  const hasAccounts = allBalances.length > 0;
+  if (!hasAccounts && realEstate.length + lifePolicies.length === 0) {
     return (
       <FirstAccount
         banks={banks}
@@ -172,12 +182,13 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
     );
   }
 
-  const shownDate = allBalances[0]?.date ?? (isFuture ? today : requestedDate);
   // Not an error: the date was read as today, and the page says so.
   const dateNotice = isFuture
     ? `${fmt.date(requestedDate)} is still to come, so these are today's balances.`
     : error && invalidDateMessage(requestedDate);
   const balances = filterByKind(allBalances, kind);
+  // None are listed when the page is narrowed to a kind.
+  const hasLines = balances.length + realEstate.length + lifePolicies.length > 0;
   const remembered = cookieStore.get(SELECTED_ACCOUNT_COOKIE)?.value;
   const selection = selectAccount(balances, param(params.account), remembered);
   const selected = selection?.account.id;
@@ -199,7 +210,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
           </TitleRow>
           <header className="-mt-3 flex flex-wrap items-end justify-between gap-4">
             <div className="flex flex-col gap-1">
-              {balances.length > 0 && (
+              {hasLines && (
                 <AccountsPendingRegion part="list">
                   <Total
                     balances={balances}
@@ -216,7 +227,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
               {!kind && (
                 <PensionLine figure={includingPension} isToday={shownDate === today} fmt={fmt} />
               )}
-              <RateStatusLine status={rateStatus} fmt={fmt} />
+              {hasAccounts && <RateStatusLine status={rateStatus} fmt={fmt} />}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <BalanceFilters
@@ -238,7 +249,8 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
             </p>
           )}
 
-          <RateStatusNotice status={rateStatus} fmt={fmt} />
+          {/* Real Estate and Life policies are in CHF: with no Account, no FX rate is needed. */}
+          {hasAccounts && <RateStatusNotice status={rateStatus} fmt={fmt} />}
 
           <SnapshotMismatches
             mismatches={mismatches}
@@ -251,7 +263,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
           {/* One column on a phone that never grows past the screen (minmax(0, 1fr)), so a long name
             truncates instead of pushing the balances out of view. */}
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)]">
-            {balances.length > 0 ? (
+            {hasLines ? (
               <AccountsPendingRegion part="list" className="min-w-0">
                 <AccountList
                   balances={balances}
@@ -273,6 +285,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
                 </Link>
               </p>
             )}
+            {!hasAccounts && <NoAccountYet />}
             {selection && (
               // On a phone the list's rows open the Account itself, so the pane is left out there.
               <AccountsPendingRegion part="detail" className="hidden min-w-0 md:block">
@@ -338,8 +351,17 @@ interface FirstAccountProps extends AddAccountDrawerProps {
   fmt: Formatter;
 }
 
+/** Said beside the Add button until the first Account is added. */
+function NoAccountYet() {
+  return (
+    <p className="text-sm text-muted">
+      No Accounts yet. An Account holds a balance at a Bank: add one to follow it here.
+    </p>
+  );
+}
+
 /**
- * The page before the first Account: no filters, total or FX notices over nothing, only the
+ * The page with nothing Net worth counts: no filters, total or FX notices over nothing, only the
  * Add button and a line saying there is no Account yet.
  */
 function FirstAccount({ banks, holders, kind, includingPension, fmt }: FirstAccountProps) {
@@ -349,9 +371,12 @@ function FirstAccount({ banks, holders, kind, includingPension, fmt }: FirstAcco
         <TitleRow aside={<AddAccountButton />}>
           <h1 className={PAGE_TITLE_CLASS}>Accounts</h1>
         </TitleRow>
-        <p className="text-sm text-muted">
-          No Accounts yet. An Account holds a balance at a Bank: add one to follow it here.
-        </p>
+        <NoAccountYet />
+        {kind && (
+          <Link href={accountsHref({})} className="self-start text-sm text-muted underline">
+            Show every kind
+          </Link>
+        )}
         {!kind && <PensionLine figure={includingPension} isToday fmt={fmt} />}
         <AddAccountDrawer banks={banks} holders={holders} kind={kind} />
       </section>
