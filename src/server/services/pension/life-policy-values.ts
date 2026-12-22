@@ -1,4 +1,5 @@
 import { datedValues, type DatedValue, type DatedValueInput } from '../dated-values';
+import type { Queryable } from '@/server/db/client';
 import type { ServiceContext } from '../context';
 
 /** A Life policy's surrender value on a date, never its insured sum: CHF minor units, before tax. */
@@ -40,4 +41,12 @@ export function updateLifePolicyValue(
 
 export function deleteLifePolicyValue(ctx: ServiceContext, id: string): Promise<void> {
   return LIFE_POLICY_VALUES.remove(ctx, id);
+}
+
+/**
+ * The surrender value of every Life policy together on each of `dates`, in the order asked: what
+ * Life policies add to Net worth on each date (ADR-0047).
+ */
+export function lifePolicyTotalsOn(db: Queryable, dates: readonly string[]): Promise<number[]> {
+  return LIFE_POLICY_VALUES.totalsOn(db, dates);
 }

@@ -2,7 +2,8 @@ import type { ChartSource } from './chart-data';
 
 /**
  * Analytics' Account balances by Bank (docs/design-system.md, "Bank logo"): every Bank in one
- * stacked bar, largest first, each with its balance, logo and Account count, then the total.
+ * stacked bar, largest first, each with its balance, logo and Account count, then the total. Life
+ * policies stand among the Banks of their side (ADR-0047).
  */
 
 /** What Account balances by Bank shows of a Bank besides its balance. */
@@ -19,43 +20,79 @@ export interface BankStripItem extends RowBank {
   name: string;
   /** CHF minor units; null when none of its Accounts has an FX rate. */
   value: number | null;
-  /** Its part of every Bank's balance, by magnitude. */
+  /** Its part of the whole strip, by magnitude. */
   share: number;
   href: string;
 }
 
-/** Account balances by Bank: every Bank in one stacked bar, then each with its balance, and the total. */
+/** A Life policy as the Account balances Card lists it among the Banks: no Bank, no Account. */
+export interface LifePolicyStripItem {
+  key: string;
+  name: string;
+  /** Its surrender value in CHF minor units, above zero. */
+  value: number;
+  /** Its part of the whole strip, by magnitude. */
+  share: number;
+  /** Its own page. */
+  href: string;
+  isLifePolicy: true;
+}
+
+/** A Life policy to list among the Banks. */
+export type LifePolicyStripInput = Pick<LifePolicyStripItem, 'key' | 'name' | 'value' | 'href'>;
+
+/**
+ * Account balances by Bank: every Bank, and every Life policy counted with them, in one stacked
+ * bar, then each with its amount, and the total.
+ */
 export interface BankStripMark {
   type: 'bankStrip';
   /** Largest first, by magnitude. */
-  items: BankStripItem[];
+  items: (BankStripItem | LifePolicyStripItem)[];
   total: number | null;
   totalHref: string;
   /** The Accounts counted under every Bank. */
   accountCount: number;
 }
 
-/** Account balances by Bank as a strip: every Bank, largest first, nothing folded away. */
-export function bankStripMark(data: ChartSource, rowBanks: readonly RowBank[]): BankStripMark {
+/** The sum of the known amounts; null when neither is known. */
+export function addKnown(a: number | null, b: number | null): number | null {
+  return a === null && b === null ? null : (a ?? 0) + (b ?? 0);
+}
+
+/**
+ * Account balances by Bank as a strip: every Bank and Life policy, largest first, nothing folded
+ * away.
+ */
+export function bankStripMark(
+  data: ChartSource,
+  rowBanks: readonly RowBank[],
+  lifePolicies: readonly LifePolicyStripInput[] = [],
+): BankStripMark {
   const magnitude = (r: number) => Math.abs(data.rowTotals[r] ?? 0);
-  const whole = data.rows.reduce((sum, _, r) => sum + magnitude(r), 0);
-  const items = data.rows
-    .map((row, r) => ({
-      key: row.key ?? row.label,
-      name: row.label,
-      value: data.rowTotals[r] ?? null,
-      share: whole === 0 ? 0 : magnitude(r) / whole,
-      href: data.hrefs.rowTotals[r]!,
-      logoUrl: rowBanks[r]?.logoUrl ?? null,
-      accountCount: rowBanks[r]?.accountCount ?? 0,
-    }))
-    .sort((a, b) => b.share - a.share);
+  const lifePoliciesMinor =
+    lifePolicies.length === 0 ? null : lifePolicies.reduce((sum, { value }) => sum + value, 0);
+  const whole = data.rows.reduce((sum, _, r) => sum + magnitude(r), lifePoliciesMinor ?? 0);
+  const banks = data.rows.map((row, r): BankStripItem => ({
+    key: row.key ?? row.label,
+    name: row.label,
+    value: data.rowTotals[r] ?? null,
+    share: whole === 0 ? 0 : magnitude(r) / whole,
+    href: data.hrefs.rowTotals[r]!,
+    logoUrl: rowBanks[r]?.logoUrl ?? null,
+    accountCount: rowBanks[r]?.accountCount ?? 0,
+  }));
+  const policies = lifePolicies.map((policy): LifePolicyStripItem => ({
+    ...policy,
+    share: policy.value / whole,
+    isLifePolicy: true,
+  }));
   return {
     type: 'bankStrip',
-    items,
-    total: data.total,
+    items: [...banks, ...policies].toSorted((a, b) => b.share - a.share),
+    total: addKnown(data.total, lifePoliciesMinor),
     totalHref: data.hrefs.total,
-    accountCount: items.reduce((sum, item) => sum + item.accountCount, 0),
+    accountCount: banks.reduce((sum, item) => sum + item.accountCount, 0),
   };
 }
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { seedAccount, seedClassified } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
-import { seedPensionAsset } from '@test/support/pension';
+import { seedLifePolicy, seedPensionAsset } from '@test/support/pension';
 import { createRealEstate, recordValuation } from '../real-estate';
 import { getNetWorthIncludingPension } from './net-worth-including-pension';
 
@@ -26,6 +26,17 @@ describe('getNetWorthIncludingPension', () => {
     expect(await getNetWorthIncludingPension(t.ctx, { date: TODAY })).toEqual({
       // 1'000.00 + 188.00 + 7'000.00 of Net worth, then 5'700.00.
       totalMinor: 1_388_800,
+      isPartial: false,
+    });
+  });
+
+  it('counts each Life policy once, in Net worth', async () => {
+    await seedLifePolicy(t.ctx, 'Free', false, [['2024-12-31', 40_000]]);
+    await seedLifePolicy(t.ctx, 'Tied', true, [['2024-12-31', 20_000]]);
+    await seedPensionAsset(t.ctx, 'Fund', [['2024-12-31', 500_000]]);
+
+    expect(await getNetWorthIncludingPension(t.ctx, { date: TODAY })).toEqual({
+      totalMinor: 560_000,
       isPartial: false,
     });
   });

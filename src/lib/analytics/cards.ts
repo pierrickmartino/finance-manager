@@ -64,11 +64,14 @@ export interface ProfitPerIntervalCard extends CardBase {
 export interface AccountBalancesCard extends CardBase {
   id: 'account-balances';
   /**
-   * Liquid assets (GLOSSARY): every shown Account but the 3a and loan ones, by Bank, its total
-   * the subtotal.
+   * Liquid assets (GLOSSARY): every shown Account but the 3a and loan ones, by Bank, and each Life
+   * policy not tied to 3a, its total the subtotal.
    */
   liquidAssets: BankStripMark;
-  /** Locked (GLOSSARY): the shown 3a Accounts, by Bank, its total the subtotal; no items when none. */
+  /**
+   * Locked (GLOSSARY): the shown 3a Accounts, by Bank, and each Life policy tied to 3a, its total
+   * the subtotal; no items when none.
+   */
   locked: BankStripMark;
   /** Debt (GLOSSARY): the shown loan Accounts, by Bank, its total the subtotal; no items when none. */
   debt: BankStripMark;
@@ -98,6 +101,8 @@ export interface AccountBalancesNet {
   accountCount: number;
   /** The Real Estate counted. */
   realEstateCount: number;
+  /** The Life policies counted, on either side. */
+  lifePolicyCount: number;
 }
 
 /** What the EUR FX rate is quoted in: under its Card's title, in its line's words and its prompt. */

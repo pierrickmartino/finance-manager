@@ -3,6 +3,7 @@ import { nativeBalancesAt, type AccountBalance, type DatedAccount } from '../acc
 import type { ServiceContext } from '../context';
 import { loadRateTable } from '../fx';
 import { swissToday } from '../fx/dates';
+import { lifePolicyTotalsOn, listLifePolicies } from '../pension';
 import { listRealEstate, realEstateTotalsOn } from '../real-estate';
 import type { ReportTable } from './engine';
 import type { ReportHeader } from './headers';
@@ -76,8 +77,9 @@ export interface NetWorthPoint extends ReportHeader {
 /**
  * Net worth at each of `points` (oldest first) on every Account (ADR-0014): each Account's
  * balance at the end of the point's date, as the Accounts page computes it, converted at that
- * day's FX rate (ADR-0002), loans counting against it, plus every Real Estate's value on that
- * date, so it steps at each Valuation (ADR-0045). One row per point and one column, each
+ * day's FX rate (ADR-0002), loans counting against it, plus every Real Estate's and Life policy's
+ * value on that date, so it steps at each Valuation (ADR-0045) and surrender value (ADR-0047),
+ * never at a Pension asset's. One row per point and one column, each
  * row's total its Net worth and the range's value its latest point's (a stock): the trend of a
  * fixed stretch whose points the caller dates, as Analytics' Period does (ADR-0016). With no
  * Account, no points at all. Accounts with no FX rate on a date are left out of that point and
@@ -90,21 +92,27 @@ export async function runNetWorthPoints(
 ): Promise<ReportTable> {
   const first = points[0]?.date ?? swissToday();
   const last = points.at(-1)?.date ?? first;
-  const [accounts, realEstate] = await Promise.all([
+  const [accounts, realEstate, lifePolicies] = await Promise.all([
     listAccounts(ctx),
     listRealEstate(ctx, { date: last }),
+    listLifePolicies(ctx, { date: last }),
   ]);
-  // Nothing to count until an Account or a Real Estate exists (ADR-0045).
-  const shown = accounts.length === 0 && realEstate.length === 0 ? [] : points;
+  // Nothing to count until an Account, a Real Estate or a Life policy exists (ADR-0045, ADR-0047).
+  const isCounting = accounts.length + realEstate.length + lifePolicies.length > 0;
+  const shown = isCounting ? points : [];
   const dates = shown.map((point) => point.date);
-  const [valued, realEstateTotals] = await Promise.all([
+  const [valued, realEstateTotals, lifePolicyTotals] = await Promise.all([
     valueBalances(ctx, accounts, dates),
     realEstateTotalsOn(ctx.db, dates),
+    lifePolicyTotalsOn(ctx.db, dates),
   ]);
   const totals = dates.map((date, index) =>
     valued
       .filter((balance) => balance.date === date)
-      .reduce((sum, balance) => sum + (balance.chfMinor ?? 0), realEstateTotals[index]!),
+      .reduce(
+        (sum, balance) => sum + (balance.chfMinor ?? 0),
+        realEstateTotals[index]! + lifePolicyTotals[index]!,
+      ),
   );
   const unconverted = valued.filter((balance) => balance.chfMinor === null);
   return {

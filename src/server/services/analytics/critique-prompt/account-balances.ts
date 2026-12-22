@@ -9,9 +9,10 @@ import type { CritiqueInput } from '.';
  * The Critique prompt's Account balances: one line per Account the Card counts, under the Account's
  * own name, with its balance today in CHF at today's FX rate, then the Card's subtotals (Liquid
  * assets, Locked, Real Estate and Debt, each only when the Card shows it) and its Net worth, and the
- * Pension assets' total beside it when they are worth something (ADR-0047). Real Estate is said as its subtotal only, never by name, and
- * so are the Pension assets, with no Holder and no figure of one Holder's. Largest first,
- * as the Card orders its Banks. The Card draws Banks, not Accounts, so the lines come from the
+ * Pension assets' total beside it when they are worth something (ADR-0047). Real Estate is said as
+ * its subtotal only, never by name, and so are the Pension assets, with no Holder and no figure of
+ * one Holder's. Life policies count in the Liquid assets and Locked subtotals, which the prompt says
+ * without naming or listing any, since the Accounts alone don't add up to them. Largest first, as the Card orders its Banks. The Card draws Banks, not Accounts, so the lines come from the
  * prompt's `accountBalances`, read at the view's today, kept to the Accounts the Card shows
  * (`isShown`). Only the Account's name and its CHF amount are said: never its Bank, IBAN, Currency
  * or balance in that Currency. One with no FX rate today is named as left out of the total, as on
@@ -47,6 +48,11 @@ export async function accountBalancesSection({
     '',
     ...accountBalances.filter(isShown).toSorted(byChf).map(balanceLine),
     '',
+    ...(card.net.lifePolicyCount > 0
+      ? [
+          'Liquid assets and Locked also count Life policies at their surrender value, not listed here.',
+        ]
+      : []),
     ...subtotal('Liquid assets', card.liquidAssets),
     ...subtotal('Locked', card.locked),
     ...subtotal('Real Estate', card.realEstate),

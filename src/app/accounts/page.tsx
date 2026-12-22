@@ -15,7 +15,12 @@ import { listAccountBalances, type AccountBalance } from '@/server/services/acco
 import { ACCOUNT_KIND_LABELS, type AccountKind } from '@/lib/accounts/kinds';
 import { listSnapshotMismatches } from '@/server/services/balance-snapshots';
 import { listBanks, type Bank } from '@/server/services/banks';
-import { listHolders, type Holder } from '@/server/services/pension';
+import {
+  listHolders,
+  listLifePolicies,
+  type Holder,
+  type ValuedLifePolicy,
+} from '@/server/services/pension';
 import { listRealEstate, type RealEstateValue } from '@/server/services/real-estate';
 import {
   getNetWorthIncludingPension,
@@ -49,6 +54,7 @@ import {
   selectAccount,
   totalChfMinor,
   NET_WORTH,
+  netWorthNote,
   totalLabel,
 } from './view';
 import { NavTransition } from '@/components/nav-transition';
@@ -68,23 +74,26 @@ interface NetWorthLines {
   accounts: AccountBalance[];
   /** Each Real Estate (by name) with its value on the date; none when narrowed to a kind. */
   realEstate: RealEstateValue[];
+  /** Each Life policy (by name) with its value on the date; none when narrowed to a kind. */
+  lifePolicies: ValuedLifePolicy[];
 }
 
 /**
  * The page's lines on `date`: every Account's balance and, listed under them, each Real Estate's
- * value, both counted in Net worth (ADR-0045). Narrowed to one Account `kind`, the total is only
- * that kind's, so Real Estate is left out.
+ * and Life policy's value, all counted in Net worth (ADR-0045, ADR-0047). Narrowed to one Account
+ * `kind`, the total is only that kind's, so Real Estate and Life policies are left out.
  */
 async function listNetWorthLines(
   ctx: ServiceContext,
   date: string,
   kind: AccountKind | null,
 ): Promise<NetWorthLines> {
-  const [accounts, realEstate] = await Promise.all([
+  const [accounts, realEstate, lifePolicies] = await Promise.all([
     listAccountBalances(ctx, { date }),
     kind ? [] : listRealEstate(ctx, { date }),
+    kind ? [] : listLifePolicies(ctx, { date }),
   ]);
-  return { accounts, realEstate };
+  return { accounts, realEstate, lifePolicies };
 }
 
 /** Net worth's lines on the requested date; on an invalid date, today's, with the error to show. */
@@ -131,7 +140,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
   // Nothing is booked after today yet: a future date would show today's balances under its name.
   const isFuture = isFutureDate(requestedDate, today);
   const [
-    { accounts: allBalances, realEstate, error },
+    { accounts: allBalances, realEstate, lifePolicies, error },
     rateStatus,
     banks,
     holders,
@@ -187,6 +196,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
                   <Total
                     balances={balances}
                     realEstate={realEstate}
+                    lifePolicies={lifePolicies}
                     label={totalLabel(kind)}
                     date={shownDate}
                     isToday={shownDate === today}
@@ -238,6 +248,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
                 <AccountList
                   balances={balances}
                   realEstate={realEstate}
+                  lifePolicies={lifePolicies}
                   selected={selected}
                   date={requestedDate}
                   kind={kind ?? undefined}
@@ -346,6 +357,8 @@ interface TotalProps {
   balances: AccountBalance[];
   /** Each Real Estate counted in Net worth; none for a kind's total. */
   realEstate: readonly RealEstateValue[];
+  /** Each Life policy counted in Net worth; none for a kind's total. */
+  lifePolicies: readonly ValuedLifePolicy[];
   /** "Net worth", or the total of the kind the list is narrowed to. */
   label: string;
   date: string;
@@ -357,13 +370,22 @@ interface TotalProps {
 
 /**
  * The page's figure, drawn as Analytics' Key figures are: its name and when it stands, then the CHF
- * total of the Accounts open on the date and, over every kind, of each Real Estate. A balance is stated, not judged: the figure stays `ink`
+ * total of the Accounts open on the date and, over every kind, of each Real Estate and Life policy. A balance is stated, not judged: the figure stays `ink`
  * below zero too (a mortgage makes Net worth negative by design). The Accounts it leaves out for
  * want of an FX rate are named, each linked to its row. With nothing to sum it shows a dash and
  * says why, never CHF 0.00.
  */
-function Total({ balances, realEstate, label, date, isToday, links, fmt }: TotalProps) {
-  const { amountMinor, counted } = totalChfMinor(balances, realEstate);
+function Total({
+  balances,
+  realEstate,
+  lifePolicies,
+  label,
+  date,
+  isToday,
+  links,
+  fmt,
+}: TotalProps) {
+  const { amountMinor, counted } = totalChfMinor(balances, [...realEstate, ...lifePolicies]);
   const leftOut = rowsWithoutRate(balances);
   const isNetWorth = label === NET_WORTH;
   return (
@@ -386,11 +408,7 @@ function Total({ balances, realEstate, label, date, isToday, links, fmt }: Total
         </p>
       )}
       {isNetWorth && counted > 0 && (
-        <p className="text-xs text-muted">
-          {realEstate.length > 0
-            ? 'Every Account and Real Estate in CHF; a loan counts against it.'
-            : 'Every Account in CHF; a loan counts against it.'}
-        </p>
+        <p className="text-xs text-muted">{netWorthNote(realEstate, lifePolicies)}</p>
       )}
       {leftOut.length > 0 ? (
         <p className="text-sm text-warning">

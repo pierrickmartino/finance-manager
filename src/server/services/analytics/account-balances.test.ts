@@ -3,7 +3,7 @@ import { fixToday, loadSection, seedAccount, seedClassified } from '@test/suppor
 import { MONTHLY, QUARTERLY, YEARLY } from '@test/support/periods';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
-import { seedPensionAsset } from '@test/support/pension';
+import { seedLifePolicy, seedPensionAsset } from '@test/support/pension';
 import { archiveAccount, createAccount } from '@/server/services/accounts';
 import { createBank, updateBankWebsite } from '@/server/services/banks';
 import { createRealEstate, recordValuation } from '@/server/services/real-estate';
@@ -79,6 +79,7 @@ describe('Account balances in CHF', () => {
       href: '/banks',
       accountCount: 2,
       realEstateCount: 0,
+      lifePolicyCount: 0,
     });
   });
 
@@ -199,6 +200,7 @@ describe('Account balances in CHF', () => {
       href: '/banks',
       accountCount: 3,
       realEstateCount: 0,
+      lifePolicyCount: 0,
     });
     expect(card.isEmpty).toBe(false);
   });
@@ -257,6 +259,7 @@ describe('Account balances in CHF', () => {
       href: '/banks',
       accountCount: 4,
       realEstateCount: 1,
+      lifePolicyCount: 0,
     });
   });
 
@@ -325,6 +328,7 @@ describe('Account balances in CHF', () => {
       href: '/banks',
       accountCount: 2,
       realEstateCount: 2,
+      lifePolicyCount: 0,
     });
   });
 
@@ -339,6 +343,92 @@ describe('Account balances in CHF', () => {
     expect(card.liquidAssets.items).toEqual([]);
     expect(card.realEstate.total).toBe(500_000_00);
     expect(card.net).toMatchObject({ total: 500_000_00, accountCount: 0, realEstateCount: 1 });
+  });
+});
+
+describe('Life policies on the Account balances Card', () => {
+  it('stand under Locked when tied to 3a, else under Liquid assets, among the Banks by size', async () => {
+    fixToday('2025-03-20');
+    const ubs = await seedAccount(t.ctx, 'UBS');
+    await createAccount(t.ctx, {
+      bankId: ubs.bankId,
+      name: 'Pillar 3a',
+      currency: 'CHF',
+      kind: '3a',
+      openingBalanceMinor: 30_000_00,
+    });
+    await seedClassified(t.ctx, ubs, [{ bookingDate: '2025-03-01', amountMinor: 5_000_00 }]);
+    const free = await seedLifePolicy(t.ctx, 'Free', false, [
+      ['2023-12-31', 12_000_00],
+      ['2024-12-31', 15_000_00],
+      ['2025-03-21', 99_000_00],
+    ]);
+    const tied = await seedLifePolicy(t.ctx, 'Tied', true, [['2024-12-31', 10_000_00]]);
+    await seedLifePolicy(t.ctx, 'Unvalued', false, []);
+    await seedLifePolicy(t.ctx, 'Closed', true, [
+      ['2023-12-31', 8_000_00],
+      ['2024-12-31', 0],
+    ]);
+
+    const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
+
+    expect(card.liquidAssets).toMatchObject({
+      items: [
+        {
+          key: free.id,
+          name: 'Free',
+          value: 15_000_00,
+          share: 0.75,
+          href: `/accounts/pension/life-policies/${free.id}`,
+        },
+        { key: ubs.bankId, value: 5_000_00, share: 0.25, accountCount: 1 },
+      ],
+      total: 20_000_00,
+      // A Life policy is no Account.
+      accountCount: 1,
+    });
+    expect(card.locked).toMatchObject({
+      items: [
+        { key: ubs.bankId, value: 30_000_00, share: 0.75, accountCount: 1 },
+        { key: tied.id, name: 'Tied', value: 10_000_00, share: 0.25 },
+      ],
+      total: 40_000_00,
+      accountCount: 1,
+    });
+    expect(card.net).toEqual({
+      total: 60_000_00,
+      href: '/banks',
+      accountCount: 2,
+      realEstateCount: 0,
+      lifePolicyCount: 2,
+    });
+  });
+
+  it('draw the Card alone, with no Account yet', async () => {
+    fixToday('2025-03-20');
+    await seedLifePolicy(t.ctx, 'Tied', true, [['2024-12-31', 10_000_00]]);
+
+    const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
+
+    expect(card.isEmpty).toBe(false);
+    expect(card.liquidAssets.items).toEqual([]);
+    expect(card.locked.total).toBe(10_000_00);
+    expect(card.net.total).toBe(10_000_00);
+  });
+
+  it('count once in Net worth including pension', async () => {
+    fixToday('2025-03-20');
+    await dataset();
+    await seedLifePolicy(t.ctx, 'Free', false, [['2024-12-31', 40_000]]);
+    await seedLifePolicy(t.ctx, 'Tied', true, [['2024-12-31', 20_000]]);
+    await seedPensionAsset(t.ctx, 'Fund', [['2024-12-31', 500_000]]);
+
+    const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
+
+    // 1'188.00 on the Accounts, 600.00 of Life policies, then the 5'000.00 fund.
+    expect(card.net.total).toBe(178_800);
+    expect(card.pension?.netWorthIncludingPensionMinor).toBe(678_800);
+    expect(card.pension?.assetsMinor).toBe(500_000);
   });
 });
 

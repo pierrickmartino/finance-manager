@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixToday, loadSection, seedClassified, seedEarlyStart } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
-import { seedPensionAsset } from '@test/support/pension';
+import { seedLifePolicy, seedPensionAsset } from '@test/support/pension';
 import { MONTHLY } from '@test/support/periods';
 import { presetPeriod } from '@/lib/analytics/period';
 import { createAccount, type Account } from '../accounts';
@@ -663,6 +663,36 @@ describe('Critique prompt', () => {
       ["Liquid assets: CHF 2'200", "Real Estate: CHF 500'000", "Net worth: CHF 502'200"].join('\n'),
     );
     expect(balances).not.toMatch(/Qwv/);
+  });
+
+  it('counts Life policies in Liquid assets and Locked, naming no Life policy or Holder', async () => {
+    fixToday('2025-05-20');
+    await household();
+    await seedLifePolicy(t.ctx, 'Qwv Free', false, [['2024-12-31', 15_000_00]]);
+    await seedLifePolicy(t.ctx, 'Qwv Tied', true, [['2024-12-31', 40_000_00]]);
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY);
+
+    const balances = section(text, 'Account balances in CHF');
+    expect(balances).toContain(
+      ["Liquid assets: CHF 17'200", "Locked: CHF 40'000", "Net worth: CHF 57'200"].join('\n'),
+    );
+    // The Account lines alone don't add up to the subtotals, so the prompt says why.
+    expect(balances).toContain(
+      'Liquid assets and Locked also count Life policies at their surrender value, not listed here.',
+    );
+    expect(text).not.toMatch(/Qwv/);
+  });
+
+  it('says nothing of Life policies when none is worth more than zero', async () => {
+    fixToday('2025-05-20');
+    await household();
+    await seedLifePolicy(t.ctx, 'Closed', true, [
+      ['2023-12-31', 8_000_00],
+      ['2024-12-31', 0],
+    ]);
+
+    expect(await buildCritiquePrompt(t.ctx, MONTHLY)).not.toMatch(/Life polic|Locked/);
   });
 
   it('states the Pension asset total beside Net worth, naming no Holder or Pension asset', async () => {

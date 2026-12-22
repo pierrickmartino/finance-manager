@@ -2,17 +2,18 @@ import type { AccountKind } from '@/lib/accounts/kinds';
 import { logoUrl } from '@/lib/website';
 import type { AccountBalancesCard } from '@/lib/analytics/cards';
 import {
+  addKnown,
   bankStripMark,
   realEstateStripMark,
   type BankStripMark,
   type RowBank,
 } from '@/lib/reporting/bank-strip';
 import { BANK_BALANCE_LINKS, toChartSource } from '@/lib/reporting/pivot-source';
-import { PENSION_PATH } from '@/lib/pension/links';
+import { lifePolicyPath, PENSION_PATH } from '@/lib/pension/links';
 import { REAL_ESTATE_SECTION_HREF, realEstatePath } from '@/lib/real-estate/links';
 import { listAccountBalances, type AccountBalance } from '../accounts/balances';
 import { listBanks, type Bank } from '../banks';
-import { totalPensionAssets } from '../pension';
+import { listLifePolicies, totalPensionAssets, type ValuedLifePolicy } from '../pension';
 import { listRealEstate } from '../real-estate';
 import type { ServiceContext } from '../context';
 import { BASE_CURRENCY } from '../fx/constants';
@@ -25,11 +26,13 @@ import { reportQueryInput, type ReportQuery } from '../reporting/query';
  * 3a Accounts, ADR-0047) and Debt (the loan Accounts): each Bank's Accounts' balances today on
  * that side, converted to the Base currency at today's FX rate (an archived Account only while it
  * still holds money), with the Bank's logo and how many Accounts it holds there, each opening its
- * Bank. A Bank stands on every side it holds an Account of. Between Locked and Debt, each Real
- * Estate worth more than zero today, opening its page (ADR-0045). Each strip's total is its
- * subtotal, and Net worth adds the four. The Pension assets never enter it: they make the second
- * figure, Net worth including pension, null when none is worth more than zero. It doesn't depend on the Period. Its `unconvertedCount`
- * counts Accounts left out of the totals for want of an FX rate.
+ * Bank. A Bank stands on every side it holds an Account of. Among the Banks, each Life policy worth
+ * more than zero today, opening its page: under Locked when tied to 3a, else under Liquid assets
+ * (ADR-0047). Between Locked and Debt, each Real Estate worth more than zero today, opening its page
+ * (ADR-0045). Each strip's total is its subtotal, and Net worth adds the four. The Pension assets
+ * never enter it: they make the second figure, Net worth including pension, null when none is worth
+ * more than zero. It doesn't depend on the Period. Its `unconvertedCount` counts Accounts left out
+ * of the totals for want of an FX rate.
  */
 
 export const ACCOUNT_BALANCES = `Account balances in ${BASE_CURRENCY}`;
@@ -64,11 +67,6 @@ function convertedSum(balances: readonly AccountBalance[]): number | null {
   return converted.length === 0 ? null : converted.reduce((sum, value) => sum + value, 0);
 }
 
-/** The sum of the known amounts; null when neither is known. */
-function addKnown(a: number | null, b: number | null): number | null {
-  return a === null && b === null ? null : (a ?? 0) + (b ?? 0);
-}
-
 /** The balances table by Bank (key = Bank id), shaped like a report query's result. */
 function bankTable(groups: readonly BankGroup[], date: string): ReportTable {
   const values = groups.map((group) => convertedSum(group.balances));
@@ -99,10 +97,15 @@ const SIDE_BY_KIND: Record<AccountKind, Side> = {
   loan: 'debt',
 };
 
-/** One side's strip: its Banks, largest first, its total the side's subtotal. */
+/** Where a Life policy counts on the Card (GLOSSARY: Liquid assets, Locked). */
+const sideOfLifePolicy = ({ isTiedTo3a }: ValuedLifePolicy): Side =>
+  isTiedTo3a ? 'locked' : 'liquidAssets';
+
+/** One side's strip: its Banks and Life policies, largest first, its total the side's subtotal. */
 function sideStrip(
   banks: readonly Bank[],
   balances: readonly AccountBalance[],
+  lifePolicies: readonly ValuedLifePolicy[],
   date: string,
 ): BankStripMark {
   const groups = groupByBank(banks, balances);
@@ -110,50 +113,69 @@ function sideStrip(
     logoUrl: logoUrl(bank.website),
     accountCount: held.length,
   }));
-  return bankStripMark(toChartSource(bankTable(groups, date), BANK_BALANCE_LINKS), rowBanks);
+  return bankStripMark(
+    toChartSource(bankTable(groups, date), BANK_BALANCE_LINKS),
+    rowBanks,
+    lifePolicies.map(({ id, name, valueMinor }) => ({
+      key: id,
+      name,
+      value: valueMinor,
+      href: lifePolicyPath(id),
+    })),
+  );
 }
 
 export async function accountBalances(
   ctx: ServiceContext,
   today: string,
 ): Promise<AccountBalancesCard> {
-  const [banks, balances, realEstateValues, pensionAssetsMinor] = await Promise.all([
-    listBanks(ctx),
-    listAccountBalances(ctx, { date: today }),
-    listRealEstate(ctx, { date: today }),
-    totalPensionAssets(ctx, { date: today }),
-  ]);
+  const [banks, balances, realEstateValues, lifePolicyValues, pensionAssetsMinor] =
+    await Promise.all([
+      listBanks(ctx),
+      listAccountBalances(ctx, { date: today }),
+      listRealEstate(ctx, { date: today }),
+      listLifePolicies(ctx, { date: today }),
+      totalPensionAssets(ctx, { date: today }),
+    ]);
   const shown = balances.filter(isShown);
+  const lifePolicies = lifePolicyValues.filter(({ valueMinor }) => valueMinor > 0);
   const strip = (side: Side): BankStripMark =>
     sideStrip(
       banks,
       shown.filter((balance) => SIDE_BY_KIND[balance.account.kind] === side),
+      lifePolicies.filter((policy) => sideOfLifePolicy(policy) === side),
       today,
     );
   const liquidAssets = strip('liquidAssets');
+  const locked = strip('locked');
+  const debt = strip('debt');
   const realEstate = realEstateStripMark(
     realEstateValues,
     realEstatePath,
     REAL_ESTATE_SECTION_HREF,
   );
   const counted = groupByBank(banks, shown).flatMap((group) => group.balances);
+  const isCounting = counted.length + lifePolicies.length + realEstate.items.length > 0;
   // Pension assets alone stand beside a Net worth of zero, not an unknown one.
-  const accountsMinor = counted.length === 0 && pensionAssetsMinor > 0 ? 0 : convertedSum(counted);
-  const netWorthMinor = addKnown(accountsMinor, realEstate.total);
+  const netWorthMinor =
+    !isCounting && pensionAssetsMinor > 0
+      ? 0
+      : [liquidAssets, locked, realEstate, debt].map(({ total }) => total).reduce(addKnown, null);
   return {
     id: 'account-balances',
     name: ACCOUNT_BALANCES,
-    isEmpty: counted.length === 0 && realEstate.items.length === 0 && pensionAssetsMinor === 0,
+    isEmpty: !isCounting && pensionAssetsMinor === 0,
     unconvertedCount: counted.filter((balance) => balance.chf === null).length,
     liquidAssets,
-    locked: strip('locked'),
-    debt: strip('debt'),
+    locked,
+    debt,
     realEstate,
     net: {
       total: netWorthMinor,
       href: liquidAssets.totalHref,
       accountCount: counted.length,
       realEstateCount: realEstate.items.length,
+      lifePolicyCount: lifePolicies.length,
     },
     pension:
       pensionAssetsMinor > 0
