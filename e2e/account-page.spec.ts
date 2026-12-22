@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createAccount } from '../src/server/services/accounts';
-import { recordBalanceSnapshot } from '../src/server/services/balance-snapshots';
+import {
+  deleteBalanceSnapshot,
+  recordBalanceSnapshot,
+} from '../src/server/services/balance-snapshots';
 import { createBank } from '../src/server/services/banks';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
 import { swissToday } from '../src/lib/dates';
@@ -167,7 +170,7 @@ test('Manage lists the latest Manual transactions, every one on request, and ope
 
 test('a phone shows every button whole', async ({ page }) => {
   const { id, path } = await seedAccount('Phone', { transactions: 1 });
-  await withServices((ctx) =>
+  const snapshot = await withServices((ctx) =>
     recordBalanceSnapshot(ctx, { accountId: id, date: '2025-03-31', balanceMinor: 900_00 }),
   );
   await page.setViewportSize({ width: 320, height: PHONE.height });
@@ -183,6 +186,9 @@ test('a phone shows every button whole', async ({ page }) => {
   for (const name of ['Cancel', 'Add and add another', 'Add Manual transaction']) {
     await expect(drawer.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
   }
+
+  // The run shares its Accounts: no mismatch is left for the Accounts page's own tests to meet
+  await withServices((ctx) => deleteBalanceSnapshot(ctx, snapshot.id));
 });
 
 test('the tab names the Account, and a missing one leads back to Accounts', async ({ page }) => {
