@@ -14,7 +14,8 @@ import { BACKDROP_CLASS, SHEET_CLASS } from '../surface';
  * reduced motion (`globals.css`).
  */
 export function Drawer(props: ComponentProps<typeof DrawerPrimitive.Root>) {
-  return <DrawerPrimitive.Root data-slot="drawer" {...props} />;
+  // vaul leaves focus on the page behind unless told otherwise (`autoFocus`).
+  return <DrawerPrimitive.Root data-slot="drawer" autoFocus {...props} />;
 }
 
 /** Closes the drawer when activated; with `asChild`, the app's own button. */

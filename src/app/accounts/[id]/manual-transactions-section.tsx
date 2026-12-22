@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { accountHref } from '@/lib/accounts/links';
+import type { PeriodPreset } from '@/lib/analytics/period';
 import type { Formatter } from '@/lib/format';
 import type { Account } from '@/server/services/accounts';
 import type { Transaction } from '@/server/services/transactions/model';
@@ -10,24 +12,36 @@ import {
   DataTable,
 } from '@/components/data-table';
 import { SECTION_TITLE_CLASS } from '@/components/surface';
-import { NAV_FORWARD } from '@/components/nav-transition';
+
+/** The newest ones, listed until every one is asked for: the Ledger holds them all. */
+const LATEST_COUNT = 10;
 
 interface ManualTransactionsSectionProps {
   account: Account;
+  /** Oldest first, as the Ledger. */
   transactions: Transaction[];
+  /** Lists every one of them, not only the latest. */
+  showsAll: boolean;
+  /** The Ledger's Period in the URL, kept by the link to every one. */
+  period: PeriodPreset | undefined;
   fmt: Formatter;
 }
 
 /**
- * The list of an Account's Manual transactions (spec 39–40), each edited on its own page. They
- * are added from the Account page's Add button, in the Add drawer.
+ * An Account's latest Manual transactions (spec 39–40), newest first, each opening in the
+ * Transaction drawer over the Ledger, as its Ledger row does, with its "Edit details". They are
+ * added from the Account page's Add button, in the Add drawer.
  */
 export function ManualTransactionsSection({
   account,
   transactions,
+  showsAll,
+  period,
   fmt,
 }: ManualTransactionsSectionProps) {
   const { currency } = account;
+  const newestFirst = transactions.toReversed();
+  const shown = showsAll ? newestFirst : newestFirst.slice(0, LATEST_COUNT);
   return (
     <section aria-labelledby="manual-transactions" className="flex flex-col gap-3">
       <h2 id="manual-transactions" className={SECTION_TITLE_CLASS}>
@@ -44,19 +58,22 @@ export function ManualTransactionsSection({
               <th className={HEAD}>Description</th>
               <th className={`${WIDE} ${HEAD}`}>Counterparty</th>
               <th className={`${HEAD} text-right`}>Amount</th>
-              <th className={HEAD}>
-                <span className="sr-only">Actions</span>
-              </th>
             </>
           }
         >
-          {transactions.map((transaction) => (
-            <tr key={transaction.id}>
+          {shown.map((transaction) => (
+            <tr key={transaction.id} className="relative hover:bg-sunken">
               <td className={`${WIDE} ${CELL} whitespace-nowrap text-muted tabular-nums`}>
                 {fmt.date(transaction.bookingDate)}
               </td>
               <td className={CELL}>
-                {transaction.rawDescription}
+                {/* The link covers its row, as in the Ledger. All time holds it, whatever its date. */}
+                <Link
+                  href={accountHref(account.id, { period: 'all-time', selected: transaction.id })}
+                  className="font-medium after:absolute after:inset-0 hover:underline"
+                >
+                  {transaction.rawDescription}
+                </Link>
                 <div className={`${DATA_PHONE_LINE_CLASS} tabular-nums`}>
                   {fmt.date(transaction.bookingDate)}
                   {transaction.counterpartyName && <> · {transaction.counterpartyName}</>}
@@ -66,21 +83,18 @@ export function ManualTransactionsSection({
               <td className={`${CELL} text-right whitespace-nowrap tabular-nums`}>
                 {fmt.amount(transaction.amountMinor, { currency })}
               </td>
-              <td className={`${CELL} text-right`}>
-                {!account.archivedAt && (
-                  <Link
-                    transitionTypes={NAV_FORWARD}
-                    href={`/accounts/${account.id}/manual/${transaction.id}`}
-                    aria-label={`Edit ${transaction.rawDescription} (${fmt.date(transaction.bookingDate)})`}
-                    className="underline hover:no-underline"
-                  >
-                    Edit
-                  </Link>
-                )}
-              </td>
             </tr>
           ))}
         </DataTable>
+      )}
+      {shown.length < transactions.length && (
+        <Link
+          href={accountHref(account.id, { tab: 'manage', period, showsAllManual: true })}
+          scroll={false}
+          className="touch-target self-start text-sm underline"
+        >
+          Show all {transactions.length} Manual transactions
+        </Link>
       )}
     </section>
   );

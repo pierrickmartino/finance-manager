@@ -22,12 +22,16 @@ export interface ManualTransactionEntry {
   counterparty?: string;
 }
 
-/** Fills the Manual transaction drawer's fields (its Account aside). */
+/**
+ * Fills the Manual transaction drawer's fields (its Account aside). The amount is signed as it will
+ * be booked: without a minus it is money in, which the drawer asks for (money out is its default).
+ */
 export async function fillManualTransaction(
   drawer: Locator,
   { date, amount, description, counterparty }: ManualTransactionEntry,
 ): Promise<void> {
   await drawer.getByLabel('Date', { exact: true }).fill(date);
+  if (!amount.startsWith('-')) await drawer.getByText('Money in', { exact: true }).click();
   await drawer.getByLabel(/^Amount/).fill(amount);
   await drawer.getByLabel('Description').fill(description);
   if (counterparty !== undefined) await drawer.getByLabel('Counterparty').fill(counterparty);

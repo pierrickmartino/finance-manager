@@ -4,6 +4,12 @@ import { revalidatePath } from 'next/cache';
 import { accountHref } from '@/lib/accounts/links';
 import { redirect } from 'next/navigation';
 import { parseAmount } from '@/lib/format/parse-amount';
+import { createFormatter } from '@/lib/format';
+import {
+  DIRECTION_FIELD,
+  moneyDirectionOf,
+  signedAmount,
+} from '@/lib/manual-transactions/direction';
 import { formText, runAction, type ActionResult } from '@/server/actions';
 import { getServiceContext } from '@/server/app-context';
 import { getRequestDisplaySettings } from '@/server/formatter';
@@ -23,7 +29,13 @@ import {
 } from '@/server/services/transactions/manual';
 import type { Transaction } from '@/server/services/transactions/model';
 
-/** Reads an amount typed in the user's number format, in the Account's Currency. */
+/** The amount an unreadable one is answered with, in the user's number format. */
+const EXAMPLE_AMOUNT_MINOR = 1_234_50;
+
+/**
+ * Reads an amount typed in the user's number format, in the Account's Currency. A failure names
+ * its field, so the form shows it there.
+ */
 async function readAmount(
   ctx: ServiceContext,
   accountId: string,
@@ -32,13 +44,20 @@ async function readAmount(
   label: string,
 ): Promise<number> {
   const text = formText(formData, field).trim();
-  if (text === '') throw new ValidationError(`${label} is required`);
-  const [{ currency }, { numberFormat }] = await Promise.all([
+  if (text === '') {
+    const message = `${label} is required`;
+    throw new ValidationError(message, { [field]: message });
+  }
+  const [{ currency }, settings] = await Promise.all([
     getAccount(ctx, accountId),
     getRequestDisplaySettings(),
   ]);
-  const minor = parseAmount(text, numberFormat, currency);
-  if (minor === null) throw new ValidationError(`${label} "${text}" is not an amount`);
+  const minor = parseAmount(text, settings.numberFormat, currency);
+  if (minor === null) {
+    const example = createFormatter(settings).amount(EXAMPLE_AMOUNT_MINOR);
+    const message = `"${text}" is not an amount. Type one like ${example}.`;
+    throw new ValidationError(message, { [field]: message });
+  }
   return minor;
 }
 
@@ -47,9 +66,10 @@ async function manualFormInput(
   accountId: string,
   formData: FormData,
 ): Promise<ManualTransactionInput> {
+  const typedMinor = await readAmount(ctx, accountId, formData, 'amount', 'Amount');
   return {
     bookingDate: formText(formData, 'bookingDate'),
-    amountMinor: await readAmount(ctx, accountId, formData, 'amount', 'Amount'),
+    amountMinor: signedAmount(typedMinor, moneyDirectionOf(formData.get(DIRECTION_FIELD))),
     description: formText(formData, 'description'),
     counterpartyName: formText(formData, 'counterpartyName'),
   };

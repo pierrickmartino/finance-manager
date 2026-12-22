@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+  accountAddHref,
   accountHref,
   addAccountHref,
   accountTabOf,
@@ -148,5 +149,26 @@ describe('addAccountHref', () => {
 
   test('narrows the list to the kind the new Account starts as', () => {
     expect(addAccountHref('loan')).toBe('/accounts?kind=loan&add=account');
+  });
+});
+
+describe('accountAddHref', () => {
+  test('opens an Add drawer on the bare Account page', () => {
+    expect(accountAddHref('a1', 'balance-snapshot')).toBe('/accounts/a1?add=balance-snapshot');
+  });
+
+  test('keeps the Ledger Period behind the drawer', () => {
+    expect(accountAddHref('a1', 'manual-transaction', { period: 'all-time' })).toBe(
+      '/accounts/a1?period=all-time&add=manual-transaction',
+    );
+  });
+});
+
+describe('accountHref with every Manual transaction', () => {
+  test('asks for them on the Manage tab only', () => {
+    expect(accountHref('a1', { tab: 'manage', showsAllManual: true })).toBe(
+      '/accounts/a1?tab=manage&manual=all',
+    );
+    expect(accountHref('a1', { showsAllManual: true })).toBe('/accounts/a1');
   });
 });

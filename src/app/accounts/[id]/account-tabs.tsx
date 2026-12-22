@@ -29,7 +29,7 @@ export function AccountTabs({ accountId, tab, period, aside }: AccountTabsProps)
               href={accountHref(accountId, { tab: candidate, period })}
               scroll={false}
               aria-current={isOpen ? 'page' : undefined}
-              className={isOpen ? TAB_CLASS.on : TAB_CLASS.off}
+              className={`touch-target ${isOpen ? TAB_CLASS.on : TAB_CLASS.off}`}
             >
               {TAB_LABELS[candidate]}
             </Link>

@@ -51,7 +51,7 @@ test("reads an Account's Ledger over its Period, opens a row and keeps the Perio
     .getByRole('row')
     .filter({ has: page.locator('[data-transaction-row]') });
   // The last Transaction's balance after it is the closing balance
-  await expect(transactionRows.last().getByRole('cell').last()).toHaveText("CHF 12'903.05");
+  await expect(transactionRows.last().getByRole('cell').last()).toHaveText("12'903.05");
 
   // A row opens in the Transaction drawer, which steps through the Ledger in its order
   const first = await rows.first().getAttribute('data-transaction-row');

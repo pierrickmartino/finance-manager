@@ -1,4 +1,4 @@
-import { addHref } from '@/lib/add-param';
+import { addHref, type AddKind } from '@/lib/add-param';
 import { isPeriodPreset, type PeriodPreset } from '@/lib/analytics/period';
 import { originToParams, type DrillOrigin } from '@/lib/reporting/drill-origin';
 import { searchValues, transactionsHref, withQuery } from '@/lib/transactions/links';
@@ -57,14 +57,36 @@ export function accountTabOf(param: string | string[] | undefined): AccountTab {
  */
 export function accountHref(
   accountId: string,
-  params: { tab?: AccountTab; period?: PeriodPreset; selected?: string } = {},
+  params: {
+    tab?: AccountTab;
+    period?: PeriodPreset;
+    selected?: string;
+    /** Every Manual transaction on the Manage tab, not only the latest ones. */
+    showsAllManual?: boolean;
+  } = {},
 ): AccountPageHref {
   const path: AccountPageHref = `/accounts/${encodeURIComponent(accountId)}`;
   const query = new URLSearchParams();
   if (params.tab === 'manage') query.set('tab', 'manage');
   if (params.period) query.set('period', params.period);
   if (params.selected && params.tab !== 'manage') query.set('selected', params.selected);
+  if (params.showsAllManual && params.tab === 'manage') query.set('manual', 'all');
   return withQuery(path, query);
+}
+
+/** An Account's page with an Add drawer open on it, on the given tab and Ledger Period. */
+export function accountAddHref(
+  accountId: string,
+  kind: AddKind,
+  params: { tab?: AccountTab; period?: PeriodPreset } = {},
+): string {
+  const [path = '', query = ''] = accountHref(accountId, params).split('?');
+  return addHref(path, query, kind);
+}
+
+/** The id of a Balance snapshot's row in the Ledger, which a mismatch links to. */
+export function snapshotRowId(date: string): string {
+  return `snapshot-${date}`;
 }
 
 /** The URL parameter naming the Account whose Ledger a Transaction detail was opened from. */

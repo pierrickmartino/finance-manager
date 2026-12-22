@@ -255,9 +255,6 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
           <SnapshotMismatches
             mismatches={mismatches}
             accounts={allBalances.map((balance) => balance.account)}
-            fmt={fmt}
-            showAccountNames
-            today={today}
           />
 
           {/* One column on a phone that never grows past the screen (minmax(0, 1fr)), so a long name

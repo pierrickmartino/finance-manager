@@ -16,6 +16,8 @@ interface Figure {
   tone: string;
   /** Its CHF value (null: no FX rate); left out for a CHF Account or a money figure. */
   chf?: ChfValue | null;
+  /** Left out on a phone, where the headline and the table's first and last rows say it already. */
+  isWideOnly?: boolean;
 }
 
 /**
@@ -29,6 +31,7 @@ interface Figure {
 export function LedgerSummary({ ledger, fmt }: LedgerSummaryProps) {
   const { currency } = ledger.account;
   const { chf } = ledger;
+  const isWideOnly = showsMoneyInOut(ledger.mode);
   const opened = showsMoneyInOut(ledger.mode) ? accountOpeningMinor(ledger.rows) : null;
   const money: Figure[] = showsMoneyInOut(ledger.mode)
     ? [
@@ -48,6 +51,7 @@ export function LedgerSummary({ ledger, fmt }: LedgerSummaryProps) {
       label: 'Opening balance',
       minor: ledger.opening.balanceMinor,
       tone: '',
+      isWideOnly,
       ...(chf && { chf: chf.opening }),
     },
     ...money,
@@ -55,13 +59,14 @@ export function LedgerSummary({ ledger, fmt }: LedgerSummaryProps) {
       label: 'Closing balance',
       minor: ledger.closing.balanceMinor,
       tone: '',
+      isWideOnly,
       ...(chf && { chf: chf.closing }),
     },
   ];
   return (
     <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:flex sm:flex-wrap sm:gap-x-10">
-      {figures.map(({ label, minor, tone, chf: value }) => (
-        <div key={label} className="flex flex-col">
+      {figures.map(({ label, minor, tone, chf: value, isWideOnly: isHiddenOnPhone }) => (
+        <div key={label} className={`flex-col ${isHiddenOnPhone ? 'hidden sm:flex' : 'flex'}`}>
           <dt className="text-xs text-muted">{label}</dt>
           <dd className={`font-semibold tabular-nums ${tone}`}>
             {fmt.amount(minor, { currency })}

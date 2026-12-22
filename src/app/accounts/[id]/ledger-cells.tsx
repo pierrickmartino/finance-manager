@@ -13,6 +13,15 @@ export const WIDE = 'hidden sm:table-cell';
 export const PHONE = 'sm:hidden';
 /** Rows carry their own solid fill, so the dense list stays crisp. */
 export const ROW_CLASS = 'bg-surface';
+/**
+ * From `sm` up the column heads and the open month stay in view while the page scrolls. The card
+ * clips instead of scrolling there (`overflow-clip`), or it would hold them to itself.
+ */
+export const STICKY_HEAD_CLASS = 'sm:sticky sm:top-0 sm:z-20 sm:bg-surface';
+/** Under the heads (a `text-xs` line in `py-2`: 2rem), a pixel up so no row shows between them. */
+export const STICKY_MONTH_CLASS = 'sm:sticky sm:top-[calc(2rem-1px)] sm:z-10';
+/** Where a linked row comes to rest: clear of the sticky heads and month. */
+export const ROW_ANCHOR_CLASS = 'scroll-mt-20';
 
 interface SpanningCellProps {
   /** The columns it spans on the wide table, and on the phone's. */
@@ -48,10 +57,10 @@ export function amountTone(minor: number, positive = ''): string {
   return minor > 0 ? positive : '';
 }
 
-/** Where the Manage tab fills the Ledger: its Import form, or its Manual transactions. */
+/** A section of the Manage tab: its Import form, or its Balance snapshots. */
 export function manageSectionHref(
   accountId: string,
-  section: 'import-file' | 'manual-transactions',
+  section: 'import-file' | 'balance-snapshots',
 ): string {
   return `${accountHref(accountId, { tab: 'manage' })}#${section}`;
 }
