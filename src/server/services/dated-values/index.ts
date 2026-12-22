@@ -75,6 +75,11 @@ export interface DatedValues<V> {
    * Net worth on each date (ADR-0045, ADR-0048).
    */
   totalsOn(db: Queryable, dates: readonly string[]): Promise<number[]>;
+  /**
+   * The ids of every owner with a value above zero at some time from `from` to `to`, both
+   * included: above zero on `from`, or by a value dated after it up to `to`. Sorted.
+   */
+  valuedBetween(db: Queryable, from: string, to: string): Promise<string[]>;
 }
 
 /** Each value with its change since the one before, oldest first in, newest first out. */
@@ -230,6 +235,20 @@ export function datedValues<OwnerField extends string>(
       );
       const byIndex = new Map(result.rows.map((row) => [row.n - 1, row.totalMinor]));
       return dates.map((_, index) => byIndex.get(index) ?? 0);
+    },
+
+    async valuedBetween(db, from, to) {
+      const result = await db.query<{ id: string }>(
+        `SELECT o.id FROM ${owner.table} o
+         WHERE ${latestOn('o.id', '$1')} > 0
+         OR EXISTS (
+           SELECT 1 FROM ${table}
+           WHERE ${owner.column} = o.id AND date > $1 AND date <= $2 AND amount_minor > 0
+         )
+         ORDER BY o.id`,
+        [from, to],
+      );
+      return result.rows.map((row) => row.id);
     },
   };
 }

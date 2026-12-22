@@ -13,7 +13,6 @@ import {
 } from './by-group-type';
 import { cellOf } from './figures';
 import { flowFigures } from './flow-figures';
-import type { FxEffectPart } from './fx-effect';
 import {
   bothStretchesQuery,
   comparesFlows,
@@ -64,6 +63,15 @@ export type ProfitAndLossRowId =
  */
 export type ProfitAndLossRowKind = 'flow' | 'balance';
 
+/** A part of a row's amount, said under it: an Account of the FX effect, Real Estate. */
+export interface ProfitAndLossPart {
+  label: string;
+  /** CHF minor units. */
+  value: number;
+  /** The page the part opens, when it has one. */
+  href?: string;
+}
+
 export interface ProfitAndLossRow {
   id: ProfitAndLossRowId;
   kind: ProfitAndLossRowKind;
@@ -72,13 +80,17 @@ export interface ProfitAndLossRow {
   value: number;
   /**
    * What the amount opens: a flow its Drill-down over the Period, which adds up to it; a balance the Accounts,
-   * the Valuation effect its Real Estate (or the Real Estate section when several have a value).
+   * the Valuation effect what has a value: its Real Estate (or the Real Estate section when
+   * several have one), the Pension page for Life policies, the Accounts when both do.
    */
   href: string;
   /** A flow's Transactions, or a balance's Accounts, left out for want of an FX rate. */
   unconverted: number;
-  /** What makes the amount up, said under it: the FX effect's Accounts; none for any other row. */
-  parts: readonly FxEffectPart[];
+  /**
+   * What makes the amount up, said under it: the FX effect's Accounts, the Valuation effect's Real
+   * Estate and Life policies when both have a value; none for any other row.
+   */
+  parts: readonly ProfitAndLossPart[];
   /**
    * Over the Comparison period, CHF minor units, as `value` is read; null when the Account data
    * doesn't reach back to the Comparison period.

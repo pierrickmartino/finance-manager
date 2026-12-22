@@ -9,7 +9,11 @@ import {
   deleteLifePolicy,
   recordLifePolicyValue,
 } from '../src/server/services/pension';
-import { createRealEstate, recordValuation } from '../src/server/services/real-estate';
+import {
+  createRealEstate,
+  deleteRealEstate,
+  recordValuation,
+} from '../src/server/services/real-estate';
 import { createCategory, createCategoryGroup } from '../src/server/services/categories';
 import { backfillRates, type EcbRateSource } from '../src/server/services/fx';
 import { addDays, swissToday } from '../src/server/services/fx/dates';
@@ -698,6 +702,44 @@ test('Account balances splits 3a Accounts into Locked and loan Accounts into Deb
   } finally {
     // Its value is old, so it would need attention: later specs never see it.
     await withServices((ctx) => deleteLifePolicy(ctx, lifePolicyId));
+  }
+});
+
+test('the Valuation effect tells Real Estate and Life policies apart when both moved, each opening its page', async ({
+  page,
+}) => {
+  const stamp = Date.now();
+  const seeded = await withServices(async (ctx) => {
+    const { id: realEstateId } = await createRealEstate(ctx, { name: `Effect home ${stamp}` });
+    await recordValuation(ctx, realEstateId, { date: TODAY, amountMinor: 750_000_00 });
+    const { id: holderId } = await createHolder(ctx, { name: `Effect holder ${stamp}` });
+    const { id: lifePolicyId } = await createLifePolicy(ctx, {
+      name: `Effect policy ${stamp}`,
+      holderId,
+      isTiedTo3a: false,
+    });
+    await recordLifePolicyValue(ctx, lifePolicyId, { date: TODAY, amountMinor: 12_000_00 });
+    return { realEstateId, lifePolicyId };
+  });
+
+  try {
+    await page.goto('/analytics');
+    const statement = region(page, 'Profit and loss');
+    const row = statement.getByRole('rowheader', { name: /Valuation effect/ });
+    await expect(row.getByRole('link', { name: /^Real Estate .*\d/ })).toHaveAttribute(
+      'href',
+      /^\/mortgages(#real-estate|\/real-estate\/[0-9a-f-]{36})$/,
+    );
+    await expect(
+      statement.getByText('what new values of Real Estate and Life policies did to Net worth.'),
+    ).toBeVisible();
+    await row.getByRole('link', { name: /^Life policies .*12\D?000/ }).click();
+    await expect(page).toHaveURL(/\/accounts\/pension$/);
+  } finally {
+    await withServices(async (ctx) => {
+      await deleteLifePolicy(ctx, seeded.lifePolicyId);
+      await deleteRealEstate(ctx, seeded.realEstateId);
+    });
   }
 });
 

@@ -50,3 +50,12 @@ export function deleteLifePolicyValue(ctx: ServiceContext, id: string): Promise<
 export function lifePolicyTotalsOn(db: Queryable, dates: readonly string[]): Promise<number[]> {
   return LIFE_POLICY_VALUES.totalsOn(db, dates);
 }
+
+/** The ids of every Life policy with a surrender value above zero at some time from `from` to `to`. */
+export function lifePoliciesValuedBetween(
+  db: Queryable,
+  from: string,
+  to: string,
+): Promise<string[]> {
+  return LIFE_POLICY_VALUES.valuedBetween(db, from, to);
+}
