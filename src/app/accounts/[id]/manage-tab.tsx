@@ -1,4 +1,5 @@
 import { SECTION_TITLE_CLASS } from '@/components/surface';
+import type { PeriodPreset } from '@/lib/analytics/period';
 import type { Formatter } from '@/lib/format';
 import { getServiceContext } from '@/server/app-context';
 import { IMPORT_FORMAT_LABELS, type Account } from '@/server/services/accounts';
@@ -15,10 +16,15 @@ import { archiveAccountAction, updateAccountAction } from '../actions';
 import { ArchiveAccountButton } from './archive-account-button';
 import { BalanceSnapshotsSection } from './balance-snapshots-section';
 import { ManualTransactionsSection } from './manual-transactions-section';
+import { SettingsFold } from './settings-fold';
 
 interface ManageTabProps {
   account: Account;
   snapshots: SnapshotCheck[];
+  /** Every Manual transaction (`?manual=all`), not only the latest ones. */
+  showsAllManual: boolean;
+  /** The Ledger's Period in the URL, kept by the tab's links. */
+  period: PeriodPreset | undefined;
   fmt: Formatter;
 }
 
@@ -28,18 +34,24 @@ function sectionsOf(account: Account): { id: string; label: string }[] {
   return [
     ...(canImport ? [{ id: 'import-file', label: 'Import a file' }] : []),
     { id: 'imports', label: 'Imports' },
-    { id: 'manual-transactions', label: 'Manual transactions' },
     { id: 'balance-snapshots', label: 'Balance snapshots' },
+    { id: 'manual-transactions', label: 'Manual transactions' },
     { id: 'settings', label: 'Settings' },
   ];
 }
 
 /**
- * The Account page's Manage tab: an index of its sections, then its Import form, Imports, Manual
- * transactions and Balance snapshots, the work that fills the Ledger. Its settings and Archive,
+ * The Account page's Manage tab: an index of its sections, then its Import form, Imports, Balance
+ * snapshots and latest Manual transactions, the work that fills the Ledger. Its settings and Archive,
  * rarely needed, wait folded at the end. Only the Import form's button is primary.
  */
-export async function ManageTab({ account, snapshots, fmt }: ManageTabProps) {
+export async function ManageTab({
+  account,
+  snapshots,
+  showsAllManual,
+  period,
+  fmt,
+}: ManageTabProps) {
   const ctx = await getServiceContext();
   const [banks, holders, imports, manualTransactions] = await Promise.all([
     listBanks(ctx),
@@ -54,7 +66,7 @@ export async function ManageTab({ account, snapshots, fmt }: ManageTabProps) {
           <a
             key={section.id}
             href={`#${section.id}`}
-            className="text-ink-soft hover:text-ink hover:underline"
+            className="text-ink-soft hover:text-ink hover:underline pointer-coarse:py-3"
           >
             {section.label}
           </a>
@@ -80,20 +92,29 @@ export async function ManageTab({ account, snapshots, fmt }: ManageTabProps) {
         <ImportsTable imports={imports} fmt={fmt} />
       </section>
 
-      <ManualTransactionsSection account={account} transactions={manualTransactions} fmt={fmt} />
-
       <BalanceSnapshotsSection account={account} snapshots={snapshots} fmt={fmt} />
 
-      <details className="group flex flex-col gap-3">
-        <summary className="cursor-pointer marker:text-muted">
-          <h2 id="settings" className={`${SECTION_TITLE_CLASS} inline`}>
-            Settings
-          </h2>
-          <span className="ml-2 text-sm text-muted group-open:hidden">
-            Bank, name, Currency, {account.kind === '3a' && 'Holder, '}IBAN, Import format, opening
-            balance, Archive
-          </span>
-        </summary>
+      <ManualTransactionsSection
+        account={account}
+        transactions={manualTransactions}
+        showsAll={showsAllManual}
+        period={period}
+        fmt={fmt}
+      />
+
+      <SettingsFold
+        summary={
+          <>
+            <h2 id="settings" className={`${SECTION_TITLE_CLASS} inline`}>
+              Settings
+            </h2>
+            <span className="ml-2 text-sm text-muted group-open:hidden">
+              Bank, name, kind, Currency, {account.kind === '3a' && 'Holder, '}IBAN, Import format,
+              opening balance, Archive
+            </span>
+          </>
+        }
+      >
         <div className="flex flex-col gap-6 pt-3">
           <AccountForm
             key={JSON.stringify(account)}
@@ -108,7 +129,7 @@ export async function ManageTab({ account, snapshots, fmt }: ManageTabProps) {
             <ArchiveAccountButton action={archiveAccountAction.bind(null, account.id)} />
           )}
         </div>
-      </details>
+      </SettingsFold>
     </>
   );
 }

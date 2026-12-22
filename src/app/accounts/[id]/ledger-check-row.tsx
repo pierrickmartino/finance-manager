@@ -1,12 +1,18 @@
 import Link from 'next/link';
 import { BADGE_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
-import type { LedgerGapRow, LedgerStatementBalanceRow } from '@/server/services/accounts/ledger';
+import { accountAddHref, snapshotRowId } from '@/lib/accounts/links';
+import type {
+  Ledger,
+  LedgerGapRow,
+  LedgerStatementBalanceRow,
+} from '@/server/services/accounts/ledger';
 import {
   AMOUNT_CELL,
   CELL,
   manageSectionHref,
   PHONE,
+  ROW_ANCHOR_CLASS,
   ROW_CLASS,
   SpanningCell,
   WIDE,
@@ -14,17 +20,18 @@ import {
 
 interface LedgerCheckRowProps {
   row: LedgerStatementBalanceRow | LedgerGapRow;
-  accountId: string;
+  ledger: Ledger;
   fmt: Formatter;
+  /** An amount as the table's columns write it, without its Currency. */
   amount: (minor: number) => string;
 }
 
 /** A Ledger row that checks the balance without moving it: a Statement balance or a Gap. */
-export function LedgerCheckRow({ row, accountId, fmt, amount }: LedgerCheckRowProps) {
+export function LedgerCheckRow({ row, ledger, fmt, amount }: LedgerCheckRowProps) {
   return row.kind === 'gap' ? (
-    <GapRow row={row} accountId={accountId} fmt={fmt} />
+    <GapRow row={row} ledger={ledger} fmt={fmt} />
   ) : (
-    <StatementBalanceRow row={row} fmt={fmt} amount={amount} />
+    <StatementBalanceRow row={row} ledger={ledger} fmt={fmt} amount={amount} />
   );
 }
 
@@ -40,15 +47,23 @@ const SOURCE_TEXT: Record<LedgerStatementBalanceRow['source'], string> = {
  */
 function StatementBalanceRow({
   row,
+  ledger,
   fmt,
   amount,
 }: {
   row: LedgerStatementBalanceRow;
+  ledger: Ledger;
   fmt: Formatter;
   amount: (minor: number) => string;
 }) {
+  // Within a sentence an amount keeps its Currency.
+  const said = (minor: number) => fmt.amount(minor, { currency: ledger.account.currency });
   return (
-    <tr className={ROW_CLASS}>
+    <tr
+      // A Balance snapshot's mismatch notice links here.
+      id={row.source === 'snapshot' ? snapshotRowId(row.date) : undefined}
+      className={`${ROW_CLASS} ${ROW_ANCHOR_CLASS} target:bg-accent-tint`}
+    >
       <td className={`${WIDE} ${CELL} whitespace-nowrap text-muted tabular-nums`}>
         {fmt.date(row.date)}
       </td>
@@ -56,14 +71,14 @@ function StatementBalanceRow({
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium text-ink-soft">Statement balance</span>
           {row.isMismatch && (
-            <span className={BADGE_CLASS.warning}>Differs by {amount(row.differenceMinor)}</span>
+            <span className={BADGE_CLASS.warning}>Differs by {said(row.differenceMinor)}</span>
           )}
         </div>
         <div className="text-xs text-muted">
           <span className={`${PHONE} tabular-nums`}>{fmt.date(row.date)} · </span>
           {SOURCE_TEXT[row.source]}:{' '}
           <span className={`tabular-nums ${row.isMismatch ? 'text-warning' : 'text-ink-soft'}`}>
-            {amount(row.balanceMinor)}
+            {said(row.balanceMinor)}
           </span>
         </div>
       </td>
@@ -77,8 +92,9 @@ function StatementBalanceRow({
   );
 }
 
-/** A Gap's days: the balance after it may be missing Transactions; fixed on the Manage tab's Import form. */
-function GapRow({ row, accountId, fmt }: { row: LedgerGapRow; accountId: string; fmt: Formatter }) {
+/** A Gap's days: the balance after it may be missing Transactions; an Import or Manual transactions fill it. */
+function GapRow({ row, ledger, fmt }: { row: LedgerGapRow; ledger: Ledger; fmt: Formatter }) {
+  const accountId = ledger.account.id;
   const days =
     row.from === row.to ? fmt.date(row.from) : `${fmt.date(row.from)} – ${fmt.date(row.to)}`;
   return (
@@ -94,7 +110,15 @@ function GapRow({ row, accountId, fmt }: { row: LedgerGapRow; accountId: string;
             href={manageSectionHref(accountId, 'import-file')}
             className="font-medium text-accent-ink hover:underline"
           >
-            Import a file or add Manual transactions →
+            Import a file
+          </Link>
+          <span className="text-muted">or</span>
+          <Link
+            href={accountAddHref(accountId, 'manual-transaction', { period: ledger.preset })}
+            scroll={false}
+            className="font-medium text-accent-ink hover:underline"
+          >
+            add a Manual transaction
           </Link>
         </div>
       </SpanningCell>

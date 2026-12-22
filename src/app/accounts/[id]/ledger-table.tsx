@@ -12,15 +12,18 @@ import type {
   LedgerTransactionRow,
 } from '@/server/services/accounts/ledger';
 import type { ChfValue } from '@/server/services/fx';
-import { ChfLine } from './ledger-chf';
+import { ChfLine, MissingRateNote } from './ledger-chf';
 import { LedgerCheckRow } from './ledger-check-row';
 import {
   AMOUNT_CELL,
   amountTone,
   CELL,
   PHONE,
+  ROW_ANCHOR_CLASS,
   ROW_CLASS,
   SpanningCell,
+  STICKY_HEAD_CLASS,
+  STICKY_MONTH_CLASS,
   WIDE,
 } from './ledger-cells';
 import { classificationKindClass } from '../../transactions/transaction-display';
@@ -37,11 +40,12 @@ interface LedgerTableProps {
 /**
  * An Account's Ledger (GLOSSARY: Ledger): its rows oldest first between the opening balance on
  * top and the closing balance at the bottom, money in set apart from money out. Months without
- * rows fold into one quiet row; on a phone each row is its name and its amount.
+ * rows fold into one quiet row; on a phone each row is its name and its amount. The Ledger holds
+ * one Currency, so its table names it once, in the head, and its figures stand bare.
  */
 export function LedgerTable({ ledger, selected, fmt }: LedgerTableProps) {
   const { currency } = ledger.account;
-  const amount = (minor: number) => fmt.amount(minor, { currency });
+  const amount = (minor: number) => fmt.amount(minor, { currency, hasCurrencyCode: false });
   const showsMoney = showsMoneyInOut(ledger.mode);
   return (
     <section aria-labelledby="ledger-title" className="flex flex-col gap-3">
@@ -55,18 +59,21 @@ export function LedgerTable({ ledger, selected, fmt }: LedgerTableProps) {
         · {periodDates(ledger.period)}
       </p>
       <LedgerSummary ledger={ledger} fmt={fmt} />
+      <MissingRateNote ledger={ledger} fmt={fmt} />
       <div
         // Focusable, so a keyboard can scroll it should a long amount ever overflow (zoomed in).
         tabIndex={0}
         role="region"
         aria-label="Ledger rows"
-        className={`${CARD_CLASS} overflow-x-auto`}
+        className={`${CARD_CLASS} max-sm:overflow-x-auto sm:overflow-clip`}
       >
         <table aria-label="Ledger" className="w-full text-sm">
-          <thead className="border-b border-rule text-xs text-muted">
+          <thead className={`${STICKY_HEAD_CLASS} border-b border-rule text-xs text-muted`}>
             <tr>
               <th className={`${WIDE} ${CELL} text-left font-medium`}>Date</th>
-              <th className={`${CELL} w-full text-left font-medium`}>Transaction</th>
+              <th className={`${CELL} w-full text-left font-medium`}>
+                Transaction <span className="font-normal">· amounts in {currency}</span>
+              </th>
               <th className={`${WIDE} ${CELL} text-right font-medium whitespace-nowrap`}>
                 Money in
               </th>
@@ -111,7 +118,7 @@ export function LedgerTable({ ledger, selected, fmt }: LedgerTableProps) {
                         <LedgerCheckRow
                           key={`${row.kind}-${row.date}-${index}`}
                           row={row}
-                          accountId={ledger.account.id}
+                          ledger={ledger}
                           fmt={fmt}
                           amount={amount}
                         />
@@ -131,6 +138,7 @@ export function LedgerTable({ ledger, selected, fmt }: LedgerTableProps) {
               )
             )}
             <BalanceRow
+              id={LEDGER_END_ID}
               label="Closing balance"
               balance={ledger.closing}
               chf={ledger.chf ? ledger.chf.closing : undefined}
@@ -143,6 +151,9 @@ export function LedgerTable({ ledger, selected, fmt }: LedgerTableProps) {
     </section>
   );
 }
+
+/** The closing balance's row, which "Latest" jumps to. */
+export const LEDGER_END_ID = 'ledger-end';
 
 const rowKey = (row: LedgerMovementRow): string =>
   row.kind === 'transaction' ? row.id : `${row.kind}-${row.date}`;
@@ -197,7 +208,10 @@ function Row({ row, ledger, isSelected, fmt, amount }: RowProps) {
   return (
     <tr
       aria-current={isSelected ? 'true' : undefined}
-      className={isSelected ? 'bg-accent-tint' : ROW_CLASS}
+      className={`${isSelected ? 'bg-accent-tint' : ROW_CLASS} ${
+        // The Transaction's link covers its row (`after:inset-0`), so the whole row opens it.
+        row.kind === 'transaction' ? `relative ${isSelected ? '' : 'hover:bg-sunken'}` : ''
+      }`}
     >
       <td className={`${WIDE} ${CELL} whitespace-nowrap text-muted tabular-nums`}>
         {fmt.date(row.date)}
@@ -261,7 +275,7 @@ function TransactionCell({
         // The drawer's ROW_LINK_ATTRIBUTE: focus returns here once it closes.
         data-transaction-row={row.id}
         title={name}
-        className="block truncate font-medium hover:underline"
+        className="block truncate font-medium after:absolute after:inset-0 hover:underline"
       >
         {name}
       </Link>
@@ -287,16 +301,22 @@ interface MonthRowProps {
 /**
  * A calendar month's heading: its money in, money out and closing balance, counting only the
  * month's days within the Period. A partial first or last month is set apart beside its name,
- * in `muted` ("from 12 Sep", "to date"). A snapshot-only Ledger's month shows its closing balance
- * alone; on a phone every month does.
+ * in `muted` ("from 12 Sep", "to date"). The balance is named, since it stands above the rows that
+ * lead to it. On a phone the money in and out fold under the month's name; a snapshot-only
+ * Ledger's month has none.
  */
 function MonthRow({ month, showsMoney, fmt, amount }: MonthRowProps) {
   const note = monthNote(month);
   return (
-    <tr className="bg-sunken font-semibold">
+    <tr className={`${STICKY_MONTH_CLASS} bg-sunken font-semibold`}>
       <SpanningCell wide={2} phone={1} scope="rowgroup" className={`${CELL} text-left`}>
         {fmt.period(month.key)}
         {note && <span className="font-normal text-muted"> · {note}</span>}
+        {showsMoney && (
+          <div className={`${PHONE} text-xs font-normal text-muted tabular-nums`}>
+            In {amount(month.moneyInMinor)} · Out {amount(month.moneyOutMinor)}
+          </div>
+        )}
       </SpanningCell>
       <td className={`${WIDE} ${AMOUNT_CELL} ${amountTone(month.moneyInMinor, 'text-positive')}`}>
         {showsMoney ? amount(month.moneyInMinor) : ''}
@@ -304,7 +324,12 @@ function MonthRow({ month, showsMoney, fmt, amount }: MonthRowProps) {
       <td className={`${WIDE} ${AMOUNT_CELL} ${amountTone(month.moneyOutMinor)}`}>
         {showsMoney ? amount(month.moneyOutMinor) : ''}
       </td>
-      <td className={AMOUNT_CELL}>{amount(month.closing.balanceMinor)}</td>
+      <td className={AMOUNT_CELL}>
+        <span className="text-xs font-normal text-muted">
+          {month.isToDate ? 'now at' : 'closes at'}
+        </span>{' '}
+        {amount(month.closing.balanceMinor)}
+      </td>
     </tr>
   );
 }
@@ -346,6 +371,8 @@ function QuietMonthsRow({ first, last, mode, fmt, amount }: QuietMonthsRowProps)
 }
 
 interface BalanceRowProps {
+  /** The row's id, for a link to jump to. */
+  id?: string;
   label: string;
   balance: LedgerBalance;
   /** Its CHF value (null: no FX rate); left out for a CHF Account. */
@@ -355,9 +382,9 @@ interface BalanceRowProps {
 }
 
 /** The opening or closing balance: the computed balance at the end of its day (ADR-0014). */
-function BalanceRow({ label, balance, chf, fmt, amount }: BalanceRowProps) {
+function BalanceRow({ id, label, balance, chf, fmt, amount }: BalanceRowProps) {
   return (
-    <tr className={`${ROW_CLASS} font-semibold`}>
+    <tr id={id} className={`${ROW_CLASS} ${ROW_ANCHOR_CLASS} font-semibold`}>
       <td className={`${WIDE} ${CELL} whitespace-nowrap font-normal text-muted tabular-nums`}>
         {fmt.date(balance.date)}
       </td>

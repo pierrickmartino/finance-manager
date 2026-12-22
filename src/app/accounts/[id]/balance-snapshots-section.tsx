@@ -6,6 +6,7 @@ import { deleteBalanceSnapshotAction } from './actions';
 import {
   DATA_CELL_CLASS as CELL,
   DATA_HEAD_CLASS as HEAD,
+  DATA_PHONE_LINE_CLASS,
   DATA_WIDE_CLASS as WIDE,
   DataTable,
 } from '@/components/data-table';
@@ -18,14 +19,15 @@ interface BalanceSnapshotsSectionProps {
 }
 
 function checkLabel(check: SnapshotCheck, fmt: Formatter, currency: string): string {
-  if (check.computedMinor === null) return 'Snapshot only';
+  if (check.computedMinor === null) return 'Not checked: no Transactions';
   if (!check.isMismatch) return 'Matches';
   return `Differs by ${fmt.amount(check.differenceMinor ?? 0, { currency })}`;
 }
 
 /**
  * An Account's Balance snapshots (spec 42–44), each checked against the computed balance. They
- * are added from the Account page's Add button, in the Add drawer.
+ * are added from the Account page's Add button, in the Add drawer. On a phone the check stands
+ * under the snapshot's balance.
  */
 export function BalanceSnapshotsSection({ account, snapshots, fmt }: BalanceSnapshotsSectionProps) {
   const { currency } = account;
@@ -44,7 +46,7 @@ export function BalanceSnapshotsSection({ account, snapshots, fmt }: BalanceSnap
               <th className={HEAD}>Date</th>
               <th className={`${HEAD} text-right`}>Snapshot</th>
               <th className={`${WIDE} ${HEAD} text-right`}>Computed</th>
-              <th className={HEAD}>Check</th>
+              <th className={`${WIDE} ${HEAD}`}>Check</th>
               <th className={HEAD}>
                 <span className="sr-only">Actions</span>
               </th>
@@ -58,6 +60,11 @@ export function BalanceSnapshotsSection({ account, snapshots, fmt }: BalanceSnap
               </td>
               <td className={`${CELL} text-right whitespace-nowrap tabular-nums`}>
                 {fmt.amount(check.balanceMinor, { currency })}
+                <div className={`${DATA_PHONE_LINE_CLASS} whitespace-normal`}>
+                  <span className={check.isMismatch ? 'font-medium text-warning' : undefined}>
+                    {checkLabel(check, fmt, currency)}
+                  </span>
+                </div>
               </td>
               <td className={`${WIDE} ${CELL} text-right whitespace-nowrap tabular-nums`}>
                 {check.computedMinor === null ? (
@@ -66,14 +73,16 @@ export function BalanceSnapshotsSection({ account, snapshots, fmt }: BalanceSnap
                   fmt.amount(check.computedMinor, { currency })
                 )}
               </td>
-              <td className={`${CELL} ${check.isMismatch ? 'font-medium text-warning' : ''}`}>
+              <td
+                className={`${WIDE} ${CELL} ${check.isMismatch ? 'font-medium text-warning' : ''}`}
+              >
                 {checkLabel(check, fmt, currency)}
               </td>
               <td className={`${CELL} text-right`}>
                 <ConfirmActionButton
                   label="Delete"
                   ariaLabel={`Delete Balance snapshot of ${fmt.date(check.date)}`}
-                  confirmMessage="Delete this Balance snapshot?"
+                  confirmMessage={`Delete the Balance snapshot of ${fmt.date(check.date)}, ${fmt.amount(check.balanceMinor, { currency })}?`}
                   action={deleteBalanceSnapshotAction.bind(null, account.id, check.id)}
                 />
               </td>

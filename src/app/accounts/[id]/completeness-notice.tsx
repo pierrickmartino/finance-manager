@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { WARNING_NOTICE_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
-import type { CompletenessEntry } from '@/server/services/completeness';
+import { STALE_AFTER_DAYS, type CompletenessEntry } from '@/server/services/completeness';
 import { manageSectionHref } from './ledger-cells';
 
 interface CompletenessNoticeProps {
@@ -44,7 +44,7 @@ function problemSentences(entry: CompletenessEntry, fmt: Formatter): string[] {
   if (entry.problems.some((problem) => problem.kind === 'stale')) {
     sentences.push(
       entry.dataEnd
-        ? `This Account is Stale: its data ends ${fmt.date(entry.dataEnd)}.`
+        ? `This Account is Stale: its data ends ${fmt.date(entry.dataEnd)}, more than ${STALE_AFTER_DAYS} days ago.`
         : 'This Account is Stale: its Imports cover no day yet.',
     );
   }

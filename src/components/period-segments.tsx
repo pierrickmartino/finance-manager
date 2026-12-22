@@ -96,6 +96,9 @@ export function PeriodSegments({
     if (!onNavigate) return;
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented) return;
+      // Keys pressed in a drawer or dialog over the page are its own.
+      if (event.target instanceof Element && event.target.closest('dialog, [role="dialog"]'))
+        return;
       const value = quickPresetForKey(keyPressOf(event));
       if (!value || !presets.includes(value)) return;
       event.preventDefault();

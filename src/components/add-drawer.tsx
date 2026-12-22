@@ -6,6 +6,7 @@ import {
   useActionState,
   useCallback,
   useContext,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -143,6 +144,28 @@ function focusAddButton(): void {
   document.querySelector<HTMLElement>(`[${ADD_BUTTON_ATTRIBUTE}]`)?.focus();
 }
 
+/** The form fields that can take focus as the drawer opens: a picker's button among them. */
+const FIELD_SELECTOR = ['input:not([type="hidden"])', 'textarea', 'button[role="combobox"]']
+  .map((field) => `form ${field}:not([aria-hidden="true"]):not(:disabled)`)
+  .join(', ');
+
+/**
+ * Moves focus into the drawer as it opens: to the field marked `data-autofocus`, else the form's
+ * first. On a touch screen it goes to the sheet itself, so the keyboard doesn't rise over a form
+ * not read yet. With no form (a missing prerequisite), the dialog's own first control takes it.
+ */
+function focusFirstField(event: Event): void {
+  const sheet = event.currentTarget;
+  if (!(sheet instanceof HTMLElement)) return;
+  const field =
+    sheet.querySelector<HTMLElement>('[data-autofocus]') ??
+    sheet.querySelector<HTMLElement>(FIELD_SELECTOR);
+  if (!field) return;
+  event.preventDefault();
+  const isTouch = window.matchMedia('(pointer: coarse)').matches;
+  (isTouch ? sheet : field).focus({ preventScroll: true });
+}
+
 interface AddDrawerProps {
   /** The kind this drawer creates: it is open while the page's URL reads `?add=<kind>`. */
   kind: AddKind;
@@ -270,6 +293,7 @@ function AddDrawerSheet({
         <DrawerContent
           // Without a description, say so, or Radix warns that the dialog has none.
           {...(description ? {} : { 'aria-describedby': undefined })}
+          onOpenAutoFocus={focusFirstField}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             if (hasPageTakenFocus.current) hasPageTakenFocus.current = false;
@@ -289,7 +313,12 @@ function AddDrawerSheet({
             </div>
           </div>
           <footer className="border-t border-rule">
-            <div className="mx-auto flex w-full max-w-xl justify-end gap-2 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <div
+              className={`mx-auto w-full max-w-xl justify-end gap-2 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${
+                // Three buttons don't fit a phone's width: the submit button takes a row of its own.
+                hasForm && canAddAnother ? 'grid grid-cols-[auto_1fr] sm:flex' : 'flex'
+              }`}
+            >
               <Button type="button" variant="secondary" onClick={requestClose}>
                 Cancel
               </Button>
@@ -306,7 +335,12 @@ function AddDrawerSheet({
                 </Button>
               )}
               {hasForm && (
-                <Button type="submit" form={formId} disabled={isPending || isFinished}>
+                <Button
+                  type="submit"
+                  form={formId}
+                  disabled={isPending || isFinished}
+                  className={canAddAnother ? 'col-span-2' : undefined}
+                >
                   {title}
                 </Button>
               )}
@@ -377,6 +411,19 @@ export function AddDrawerForm({
     if (changes > 0 && formRef.current) setDraft(serialize(formRef.current));
   }, [changes]);
 
+  // Disabling the fields while the create runs drops focus. When it fails, focus goes to the field
+  // it failed on, else back to where it was.
+  const focusedAtSubmit = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const previous = focusedAtSubmit.current;
+    if (isBusy || !previous) return;
+    focusedAtSubmit.current = null;
+    if (!isEditing) return;
+    const invalid = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (invalid) invalid.focus();
+    else if (document.activeElement === document.body) previous.focus();
+  }, [isBusy, isEditing]);
+
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     // Submitted by hand rather than through `action`, which would reset the fields afterwards,
     // even on an error the user is meant to fix.
@@ -387,6 +434,9 @@ export function AddDrawerForm({
       event.currentTarget,
       (event.nativeEvent as SubmitEvent).submitter,
     );
+    if (document.activeElement instanceof HTMLElement) {
+      focusedAtSubmit.current = document.activeElement;
+    }
     startTransition(async () => {
       await action(formData);
     });

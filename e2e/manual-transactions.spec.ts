@@ -49,13 +49,13 @@ test('enters several Manual transactions in a row from the Add drawer, then chec
 
   const drawer = await openAccountAdd(page, 'Manual transaction');
   await expect(page).toHaveURL(/[?&]add=manual-transaction/);
-  // The Account is the page's, fixed and shown read-only
-  const account = drawer.getByLabel('Account', { exact: true });
-  await expect(account).toHaveValue(accountName);
-  await expect(account).not.toBeEditable();
+  // The Account is the page's, stated as text; the cursor starts in Amount
+  await expect(drawer.getByText(accountName, { exact: true })).toBeVisible();
+  await expect(drawer.getByLabel('Account', { exact: true })).toHaveCount(0);
   const date = drawer.getByLabel('Date', { exact: true });
   const amount = drawer.getByLabel('Amount (CHF)');
   const description = drawer.getByLabel('Description');
+  await expect(amount).toBeFocused();
   const another = drawer.getByRole('button', { name: 'Add and add another' });
 
   // Row 1: "Add and add another" keeps the drawer open, the date and the Account
@@ -69,14 +69,14 @@ test('enters several Manual transactions in a row from the Add drawer, then chec
   await expect(announced(page, 'Manual transaction Coop Pronto added.')).toHaveCount(1);
   await expect(drawer).toBeVisible();
   await expect(date).toHaveValue('01.03.2025');
-  await expect(account).toHaveValue(accountName);
   await expect(amount).toHaveValue('');
   await expect(description).toHaveValue('');
   await expect(drawer.getByLabel('Counterparty')).toHaveValue('');
   await expect(amount).toBeFocused();
 
-  // Row 2: typed on, the cursor back in Amount
-  await page.keyboard.type('-12');
+  // Row 2: typed on, the cursor back in Amount; money out needs no minus
+  await expect(drawer.getByRole('radio', { name: 'Money out' })).toBeChecked();
+  await page.keyboard.type('12');
   await page.keyboard.press('Tab');
   await page.keyboard.type('Migros');
   await another.click();
@@ -97,18 +97,19 @@ test('enters several Manual transactions in a row from the Add drawer, then chec
   await expect(rows).toHaveCount(3);
   await expect(page).toHaveURL(/\?tab=manage$/);
 
-  await expect(rows.nth(0)).toContainText('01.03.2025');
-  await expect(rows.nth(0)).toContainText('Coop Pronto');
+  // Newest first
+  await expect(rows.nth(0)).toContainText("2'000.00");
   await expect(rows.nth(1)).toContainText('-12.00');
-  await expect(rows.nth(2)).toContainText("2'000.00");
+  await expect(rows.nth(2)).toContainText('01.03.2025');
+  await expect(rows.nth(2)).toContainText('Coop Pronto');
   await expect(page.getByText("Balance CHF 2'942.10")).toBeVisible();
 
   // A Balance snapshot that disagrees, from the Add drawer: warned on the Account and in the overview
   const snapshots = page.getByRole('region', { name: 'Balance snapshots' });
   await expect(snapshots.getByLabel('Snapshot date', { exact: true })).toHaveCount(0);
   const snapshot = await openAccountAdd(page, 'Balance snapshot');
-  await expect(snapshot.getByLabel('Account', { exact: true })).toHaveValue(accountName);
-  await expect(snapshot.getByLabel('Account', { exact: true })).not.toBeEditable();
+  await expect(snapshot.getByText(accountName, { exact: true })).toBeVisible();
+  await expect(snapshot.getByLabel('Snapshot date', { exact: true })).toBeFocused();
   await snapshot.getByLabel('Snapshot date', { exact: true }).fill('2025-03-31');
   await snapshot.getByLabel('Balance (CHF)').fill("2'900");
   await snapshot.getByRole('button', { name: 'Add Balance snapshot' }).click();
@@ -151,7 +152,8 @@ test('enters several Manual transactions in a row from the Add drawer, then chec
   await expect(warning).toHaveCount(0);
 
   // Fix a typo, then delete a row
-  await entry.getByRole('link', { name: 'Edit Migros (01.03.2025)' }).click();
+  await entry.getByRole('link', { name: 'Migros', exact: true }).click();
+  await page.getByRole('link', { name: 'Edit details' }).click();
   await expect(page.getByRole('heading', { name: 'Manual transaction' })).toBeVisible();
   await page.getByLabel('Description').fill('Migros Plainpalais');
   await page.getByRole('button', { name: 'Save' }).click();
@@ -210,7 +212,9 @@ test('adds a Manual transaction from the Transactions list, choosing its Account
   await expect(drawer.getByLabel('Amount (CHF)')).toBeVisible();
   await drawer.getByLabel('Amount (CHF)').fill('8x');
   await drawer.getByRole('button', { name: 'Add Manual transaction' }).click();
-  await expect(drawer.getByRole('alert')).toContainText('"8x" is not an amount');
+  const unreadable = drawer.getByLabel('Amount (CHF)');
+  await expect(unreadable).toHaveAccessibleDescription(/^"8x" is not an amount\. Type one like /);
+  await expect(unreadable).toBeFocused();
   await expect(drawer.getByLabel('Description')).toHaveValue(`Bakery ${suffix}`);
 
   // Fixed, it is added and shows in the list

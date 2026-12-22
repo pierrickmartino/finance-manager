@@ -119,12 +119,7 @@ export function AccountDetail({ balance, earlier, mismatches, today, fmt }: Acco
         </div>
       </div>
 
-      <AccountMismatchNotice
-        mismatches={mismatches}
-        currency={account.currency}
-        today={today}
-        fmt={fmt}
-      />
+      <AccountMismatchNotice mismatches={mismatches} currency={account.currency} fmt={fmt} />
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
         {facts.map(([label, value]) => (
