@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { FigureLink } from '@/app/analytics/card/figure-link';
 import { ActionForm } from '@/components/action-form';
 import { Menu } from '@/components/menu';
 import {
@@ -25,6 +26,7 @@ import type { Tag, TagActivity, TagReport } from '@/server/services/tags';
 import type { TransactionListItem } from '@/server/services/transactions';
 import { RecentRow } from '@/app/transactions/recent-row';
 import { deleteTagAction, mergeTagAction, renameTagAction } from './actions';
+import { tagDrillHref } from './drill-links';
 import { LocationFields } from './form-location';
 import type { TagsPageLocation } from './location';
 
@@ -40,7 +42,7 @@ interface TagDetailProps {
   activity: TagActivity;
   /** Its latest Transactions, newest first. */
   recent: TransactionListItem[];
-  /** The list's filter and Period, which a merge or delete keeps. */
+  /** The list's filter and Period, which a merge or delete keeps and a Drill-down returns to. */
   location: TagsPageLocation;
   fmt: Formatter;
 }
@@ -85,7 +87,7 @@ export function TagDetail({
             <TagMenu tag={tag} tags={tags} location={location} />
           </div>
 
-          <Total report={report} periodLabel={periodLabel} fmt={fmt} />
+          <Total report={report} periodLabel={periodLabel} location={location} fmt={fmt} />
 
           {activity.topCategories.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 border-t border-rule px-4 py-3">
@@ -131,12 +133,16 @@ export function TagDetail({
 interface TotalProps {
   report: TagReport;
   periodLabel: string;
+  location: TagsPageLocation;
   fmt: Formatter;
 }
 
-/** The Tag total over the Period, the money out and in under it, or that there is nothing. */
-function Total({ report, periodLabel, fmt }: TotalProps) {
-  const { totalMinor, outMinor, inMinor, transactionCount } = report;
+/**
+ * The Tag total over the Period, the money out and in under it, each opening its Drill-down; or
+ * that there is nothing.
+ */
+function Total({ report, periodLabel, location, fmt }: TotalProps) {
+  const { totalMinor, outMinor, inMinor, transactionCount, queries } = report;
   return (
     <dl className="flex flex-col gap-1 p-4">
       <dt className={GROUP_LABEL_CLASS}>Total · {periodLabel}</dt>
@@ -145,11 +151,19 @@ function Total({ report, periodLabel, fmt }: TotalProps) {
       ) : (
         <>
           <dd className="font-display text-2xl tracking-tight tabular-nums">
-            {fmt.amount(totalMinor, { currency: BASE_CURRENCY })}
+            <FigureLink href={tagDrillHref(location, queries.total)}>
+              {fmt.amount(totalMinor, { currency: BASE_CURRENCY })}
+            </FigureLink>
           </dd>
           <dd className="text-xs text-muted tabular-nums">
-            out {fmt.amount(outMinor)} · in {fmt.amount(inMinor)} ·{' '}
-            {transactionCountLabel(transactionCount)}
+            <FigureLink href={tagDrillHref(location, queries.out)}>
+              out {fmt.amount(outMinor)}
+            </FigureLink>{' '}
+            ·{' '}
+            <FigureLink href={tagDrillHref(location, queries.in)}>
+              in {fmt.amount(inMinor)}
+            </FigureLink>{' '}
+            · {transactionCountLabel(transactionCount)}
           </dd>
         </>
       )}

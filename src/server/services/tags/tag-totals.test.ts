@@ -13,8 +13,13 @@ const t = setupTestDatabase();
 /** The tests' today: Last 12 months is 21 Mar 2024 to 20 Mar 2025. */
 const TODAY = '2025-03-20';
 
-async function reportOf(tagId: string, preset: PeriodPreset = 'all-time'): Promise<TagReport> {
-  return getTagReport(t.ctx, TODAY, preset, tagId);
+/** A Tag's figures; the queries behind them are covered by `tag-drill-down.test.ts`. */
+async function reportOf(
+  tagId: string,
+  preset: PeriodPreset = 'all-time',
+): Promise<Omit<TagReport, 'queries'>> {
+  const { queries: _queries, ...figures } = await getTagReport(t.ctx, TODAY, preset, tagId);
+  return figures;
 }
 
 /** A Tag's total and Transactions as the Tags list shows them. */

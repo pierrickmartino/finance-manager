@@ -3,6 +3,14 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { accountDetail, chooseOption, openAccountManage, openAddAccount } from './support/accounts';
 import { addExpenseCategory } from './support/categories';
 import { addTag, addTagDrawer } from './support/tags';
+import { swissToday } from '../src/server/services/fx/dates';
+import { createAccount } from '../src/server/services/accounts';
+import { createBank } from '../src/server/services/banks';
+import { createCategory, createCategoryGroup } from '../src/server/services/categories';
+import { createTag } from '../src/server/services/tags';
+import { editClassification, splitTransaction } from '../src/server/services/transactions';
+import { createManualTransaction } from '../src/server/services/transactions/manual';
+import { withServices } from './support/services';
 import { chooseCategory, openMoreFilters, openTransaction } from './support/transactions';
 
 const UBS_OCTOBER = path.join(
@@ -210,4 +218,64 @@ test('manages Tags as master / detail, with each Tag’s totals and latest Trans
   await expect(page.getByRole('region', { name: `Tag ${unused}` })).toHaveCount(0);
   await expect(list.getByRole('link', { name: new RegExp(unused) })).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`/tags\\?q=${suffix}&period=year-to-date$`));
+});
+
+/** A Tag on CHF -30 of a split CHF -50 bill and on a CHF 10 refund, both booked today. */
+async function seedProject(suffix: string): Promise<string> {
+  return withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Project bank ${suffix}` });
+    const account = await createAccount(ctx, {
+      bankId: bank.id,
+      kind: 'current',
+      importFormat: null,
+      name: `Project account ${suffix}`,
+      currency: 'CHF',
+      openingBalanceMinor: 0,
+      openingDate: '2021-01-01',
+    });
+    const group = await createCategoryGroup(ctx, { name: `Project ${suffix}`, type: 'expense' });
+    const works = await createCategory(ctx, { groupId: group.id, name: 'Works' });
+    const tag = await createTag(ctx, `Project ${suffix}`);
+    const book = (amountMinor: number, description: string) =>
+      createManualTransaction(ctx, {
+        accountId: account.id,
+        bookingDate: swissToday(),
+        amountMinor,
+        description: `${description} ${suffix}`,
+      });
+    const bill = await book(-50_00, 'Bill');
+    await splitTransaction(ctx, bill.id, [
+      { amountMinor: -30_00, categoryId: works.id, tagNames: [tag.name] },
+      { amountMinor: -20_00, categoryId: works.id },
+    ]);
+    const refund = await book(10_00, 'Refund');
+    await editClassification(ctx, refund.id, { tagIds: [tag.id] });
+    return tag.name;
+  });
+}
+
+test('opens the Transactions behind a Tag’s total, out and in, and returns to the same place', async ({
+  page,
+}) => {
+  const suffix = Date.now().toString(36);
+  const name = await seedProject(suffix);
+  await page.goto(`/tags?q=${suffix}&period=rolling-30-days`);
+  const pane = page.getByRole('region', { name: `Tag ${name}` });
+  const rows = page.locator('tbody tr');
+
+  for (const { figure, headline, counted } of [
+    { figure: /^CHF\s*-20\.00$/, headline: /^2 Transactions, total CHF\s*-20\.00$/, counted: 2 },
+    { figure: /^out -30\.00$/, headline: /^1 Transaction, total CHF\s*-30\.00$/, counted: 1 },
+    { figure: /^in 10\.00$/, headline: /^1 Transaction, total CHF\s*10\.00$/, counted: 1 },
+  ]) {
+    await pane.getByRole('definition').getByRole('link', { name: figure }).click();
+    await expect(page.getByRole('status').filter({ hasText: headline })).toBeVisible();
+    await expect(rows).toHaveCount(counted);
+
+    await page.getByRole('link', { name: 'Back to Tags' }).click();
+    await expect(page).toHaveURL(
+      new RegExp(`/tags\\?tag=[0-9a-f-]+&q=${suffix}&period=rolling-30-days$`),
+    );
+    await expect(pane).toContainText('Total · Last 30 days');
+  }
 });
