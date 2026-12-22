@@ -7,7 +7,7 @@ import { tagsHref, tagsLocationOf, tagsSearchParams, type TagsLocation } from '.
  */
 
 /** A URL parameter of the Tags page's location. */
-export type TagsLocationField = 'tag' | 'q' | 'period';
+export type TagsLocationField = 'tag' | 'q' | 'sort' | 'period';
 
 interface LocationFieldsProps {
   location: TagsLocation;

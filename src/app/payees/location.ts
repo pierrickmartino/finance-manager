@@ -1,5 +1,5 @@
 import { DEFAULT_PERIOD, isPeriodPreset, type PeriodPreset } from '@/lib/analytics/period';
-import { parsePayeeSort, type PayeeSort } from './sort';
+import { parseListOrder, type ListOrder } from '@/lib/spend-order';
 
 /**
  * Where the Payees page stands, as its URL names it: the Payee the detail pane opens, the list's
@@ -11,7 +11,7 @@ export interface PayeesLocation {
   payeeId?: string;
   /** The list's filter (`?q=`). */
   query?: string;
-  sort?: PayeeSort;
+  sort?: ListOrder;
   /** The page's own Period (`?period=`), apart from Analytics'; Last 12 months when absent. */
   period?: PeriodPreset;
 }
@@ -43,7 +43,7 @@ export function payeesHref(location: PayeesLocation): string {
 /** Where the Payees page stands, every part read: the Payee if any, the filter, order and Period. */
 export interface PayeesPageLocation extends PayeesLocation {
   query: string;
-  sort: PayeeSort;
+  sort: ListOrder;
   period: PeriodPreset;
 }
 
@@ -59,7 +59,7 @@ export function payeesLocationOf(params: PayeesParams): PayeesPageLocation {
   return {
     payeeId: typeof payee === 'string' ? payee : undefined,
     query: typeof q === 'string' ? q : '',
-    sort: parsePayeeSort(sort),
+    sort: parseListOrder(sort),
     period: isPeriodPreset(period) ? period : DEFAULT_PAYEES_PERIOD,
   };
 }
