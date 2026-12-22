@@ -1,0 +1,12 @@
+Date de comptabilisation;Type d'ordre;Libellé;Montant débité (CHF);Montant crédité (CHF);Solde (CHF)
+01.12.2025;Achat TWINT;Boulangerie Exemple, Lausanne;95.25;;300.00
+25.11.2025;Vergütung;"Muster Immobilien AG
+Rückzahlung Nebenkosten";;75.25;395.25
+03.11.2025;Prix des prestations;Frais de tenue de compte;5.00;;320.00
+12.10.2025;Achat TWINT;Café Exemple, Genève;12.50;;325.00
+12.10.2025;Achat TWINT;Café Exemple, Genève;12.50;;337.50
+12.10.2025;Crédit;"Association ""Les Amis"" Exemple
+Remboursement; frais de course";;400.00;350.00
+12.10.2025;Dauerauftrag;"Miete Oktober für die Wohnung an der Musterstrasse 45 in 8000 Zür
+ich, Überweisung an Muster Immobilien AG, Referenz des Mieters: A
+lex Muster, zweiter Stock links";1350.00;;-50.00

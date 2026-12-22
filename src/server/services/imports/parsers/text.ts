@@ -3,19 +3,22 @@ import { UnreadableFileError } from './types';
 /** Text decoding shared by the parsers. */
 
 const QUOTE = '"';
+const LINE_BREAK = '\n';
 
 /**
- * Splits one CSV line on `separator`, honouring double quotes (`""` is a literal quote).
+ * Splits CSV text into records of fields on `separator`, honouring double quotes (`""` is a
+ * literal quote). A quoted field may span several lines; any other LF ends the record.
  * Throws `UnreadableFileError` when a quoted field is not closed.
  */
-export function splitLine(line: string, separator: string): string[] {
-  const fields: string[] = [];
+export function splitRecords(text: string, separator: string): string[][] {
+  const records: string[][] = [];
+  let fields: string[] = [];
   let field = '';
   let quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i]!;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i]!;
     if (quoted) {
-      if (char === QUOTE && line[i + 1] === QUOTE) {
+      if (char === QUOTE && text[i + 1] === QUOTE) {
         field += QUOTE;
         i++;
       } else if (char === QUOTE) {
@@ -25,16 +28,24 @@ export function splitLine(line: string, separator: string): string[] {
       }
     } else if (char === QUOTE) {
       quoted = true;
-    } else if (char === separator) {
+    } else if (char === separator || char === LINE_BREAK) {
       fields.push(field);
       field = '';
+      if (char === LINE_BREAK) {
+        records.push(fields);
+        fields = [];
+      }
     } else {
       field += char;
     }
   }
   if (quoted) throw new UnreadableFileError('a quoted field is not closed');
-  fields.push(field);
-  return fields;
+  return [...records, [...fields, field]];
+}
+
+/** Splits one CSV line (without its line break) as `splitRecords` does. */
+export function splitLine(line: string, separator: string): string[] {
+  return splitRecords(line, separator)[0]!;
 }
 
 /** UTF-8 text (a BOM is dropped). Throws `UnreadableFileError` on invalid bytes. */
