@@ -4,7 +4,7 @@
 
 Finance Manager should not become a budgeting app, and it should not chase bank synchronisation. Its strengths are a reconciled record, correct Transfers, honest CHF reporting and mortgage tracking. The best opportunities finish the household picture and use the data already held.
 
-1. **Remove the last manual ledger first.** The v1 spec says Cler has no export. A third-party import guide describes a Bank Cler CSV export and a camt.053 file. If either is available to you, a small change removes the slowest monthly task (R1).
+1. **Remove the last manual ledger first.** Cler was typed by hand because the v1 spec said it had no export. It does offer a CSV, and the app now imports it (R1).
 2. **Net worth was incomplete for a Swiss household; R2 now fills the gap.** Pension fund assets had no place in the model, and 3a balances counted as Liquid assets although they are locked. Insurance and pension claims are 40% of Swiss household financial assets ([SNB, end of 2024](https://www.snb.ch/public/asset/en/www-snb-ch/publications/communication/press-releases/2025/pre_20250428_1/publications0_en/pre_20250428.en.pdf)) (R2).
 3. **Tax is the strongest Swiss opportunity.** The app already holds most of the figures a tax return asks for. Among the products reviewed, only BudgetHub was found to offer a Swiss tax file (R3).
 4. **The home-ownership tax reform takes effect on 1 January 2029.** That makes maintenance before then, and the choice between repaying and refinancing, worth modelling. No reviewed product was found to do this (R4, R8).
@@ -12,7 +12,7 @@ Finance Manager should not become a budgeting app, and it should not chase bank 
 6. **Bank synchronisation is a poor investment today.** Of your banks, only UBS was confirmed on the Swiss platform. The one EU account sees about five movements a year.
 7. **One defect was found and is now fixed.** Tag totals ignored Tags set on Split lines (commit `9828649`).
 
-**Recommended order:** R1, R5, R4 and the savings rate, then R3 in time for the 2026 tax return.
+**Recommended order:** R1 (built), R5, R4 and the savings rate, then R3 in time for the 2026 tax return.
 
 ### How far to trust this
 
@@ -57,8 +57,8 @@ R1 to R9 and R12 to R14 were not found as open issues.
 
 | Finding | Evidence | Leads to |
 | --- | --- | --- |
-| Cler movements are typed by hand | v1 spec, "Sample status" | R1 |
-| An Account with Transactions cannot gain an Import format, even if it never had one | `src/server/services/accounts/index.ts:186` | R1 |
+| Resolved: Cler movements were typed by hand | v1 spec, "Sample status", before issue #500 | R1 |
+| Resolved: an Account with Transactions could not gain an Import format, even if it never had one | `src/server/services/accounts/index.ts`, before issue #500 | R1 |
 | One file per upload, started from each Account | `src/app/imports/import-file-form.tsx` | R5 |
 | Resolved: 3a counted in Liquid assets; pension fund assets had no home | `GLOSSARY.md`, "Liquid assets", before issue #490 | R2 |
 | Tag totals are per Currency, all-time, with only three top Categories | `src/server/services/tags/activity.ts` | R4 |
@@ -134,7 +134,7 @@ Each criterion runs from 1 (low) to 5 (high). For complexity, 5 is hardest.
 
 | ID | Recommendation | Value | Differentiation | Alignment | Complexity | Score | Priority |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| R1 | Import Cler files | 5 | 1 | 5 | 1 | 20 | P1 |
+| R1 | Import Cler files | 5 | 1 | 5 | 1 | 20 | Built |
 | R2 | Pension assets and locked wealth | 4 | 4 | 5 | 2 | 20 | Built |
 | R3 | Swiss tax-year file | 5 | 4 | 4 | 3 | 19 | P1 |
 | R4 | Tag report for projects | 4 | 2 | 5 | 2 | 18 | P1 |
@@ -151,14 +151,14 @@ Each criterion runs from 1 (low) to 5 (high). For complexity, 5 is hardest.
 
 ### R1. Import Cler files
 
-**Status:** specified on 22 December 2026, not built (`docs/specs/cler-import.md`, ADR-0049). Cler offers a CSV with a balance on every row, but no IBAN or bank reference. The text below is the original recommendation.
+**Status:** built on 22 December 2026 (issue #500, `docs/specs/cler-import.md`, ADR-0049). Cler is imported from its CSV, which has a balance on every row, but no IBAN or bank reference. Rows already typed by hand are linked to their Manual transactions in the preview. The text below is the original recommendation.
 
 - **Feature:** Check Cler e-banking for a CSV or camt.053 export. If there is one, let an Account that has no Import format gain one after it has Transactions. Use the existing CAMT parser, or add a Cler CSV layout.
 - **Problem:** Cler is typed by hand, and the monthly time target excludes it.
 - **Added value:** Less typing, fewer errors, and statement balances if camt.053 is available.
 - **References:** [Importly's Bank Cler guide](https://importly.ch/en/blog/import-bank-cler-statement), a third-party source aimed at accounting users. No official Cler page was found.
 - **Complexity:** Low with camt.053; moderate for a new CSV layout.
-- **Priority:** P1. Do the check before writing code. If no export exists, paste-in entry of several rows is the fallback.
+- **Priority:** P1, now built. Do the check before writing code. If no export exists, paste-in entry of several rows is the fallback.
 - **Design challenge:** ADR-0003 fixes the format because Fingerprints differ between formats. Manual transactions have no Fingerprint, so that reason does not cover moving from no format to one. The preview already treats matching Manual transactions as possible duplicates.
 
 ### R2. Pension assets and locked wealth
@@ -315,7 +315,7 @@ Global search is already tracked in issue #196, so it is not scored here.
 ### Quick wins
 
 1. Done: fix Tag totals for Split lines (`9828649`).
-2. Deliver R1. The export is checked: Cler offers a CSV (`docs/specs/cler-import.md`).
+2. Done: import the Cler CSV (R1, issue #500).
 3. Done: separate locked from available assets and add pension balances (R2, issue #490).
 4. Import several files at once (R5).
 5. Tag report (R4) and savings rate (first part of R6).

@@ -1,4 +1,8 @@
-import type { ManualMatchDecision, ManualMatchDecisions } from '@/server/services/imports';
+import type {
+  ManualMatchDecision,
+  ManualMatchDecisions,
+  PreviewEntry,
+} from '@/server/services/imports';
 
 /** Form field name prefix of a row's Link, Add as new or Skip choice; the Fingerprint follows. */
 export const MANUAL_MATCH_FIELD_PREFIX = 'manualMatch:';
@@ -13,6 +17,29 @@ export const SKIP_ROW = 'skip';
 export const linkValue = (transactionId: string): string => `${LINK_PREFIX}${transactionId}`;
 
 export const isLinkValue = (value: string): boolean => value.startsWith(LINK_PREFIX);
+
+/**
+ * The Link choice, by Fingerprint, of each row still without a choice that has a Manual match on
+ * its own date. Each Manual transaction goes to one row at most, those already linked included.
+ */
+export function linkSameDateMatches(
+  entries: readonly Pick<PreviewEntry, 'fingerprint' | 'bookingDate' | 'manualMatches'>[],
+  choices: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const taken = new Set(Object.values(choices).filter(isLinkValue));
+  const links: Record<string, string> = {};
+  for (const { fingerprint, bookingDate, manualMatches } of entries) {
+    if (choices[fingerprint] !== undefined) continue;
+    const link = manualMatches
+      .filter((match) => match.bookingDate === bookingDate)
+      .map((match) => linkValue(match.id))
+      .find((value) => !taken.has(value));
+    if (link === undefined) continue;
+    taken.add(link);
+    links[fingerprint] = link;
+  }
+  return links;
+}
 
 /**
  * Reads the choices the commit form submits. A row with no choice, or an unknown one, is left out:

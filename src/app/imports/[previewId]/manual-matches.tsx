@@ -1,12 +1,13 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { SECTION_TITLE_CLASS } from '@/components/surface';
+import { SECONDARY_BUTTON_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import { useFormatter } from '@/components/formatter-provider';
 import { daysBetween } from '@/lib/dates';
 import type { PreviewEntry } from '@/server/services/imports';
 import {
   ADD_AS_NEW,
+  linkSameDateMatches,
   linkValue,
   MANUAL_MATCH_FIELD_PREFIX,
   SKIP_ROW,
@@ -68,6 +69,9 @@ export function ManualMatches({ entries, currency }: ManualMatchesProps) {
   const { manualMatches: choices, chooseManualMatches } = useImportChoices();
   if (entries.length === 0) return null;
   const linkedRows = rowsByLink(choices);
+  const hasSameDateMatch = Object.keys(linkSameDateMatches(entries, {})).length > 0;
+  const sameDateLinks = linkSameDateMatches(entries, choices);
+  const sameDateCount = Object.keys(sameDateLinks).length;
   return (
     <section aria-labelledby="manual-matches" className="flex flex-col gap-2">
       <h2 id="manual-matches" className={SECTION_TITLE_CLASS}>
@@ -78,6 +82,16 @@ export function ManualMatches({ entries, currency }: ManualMatchesProps) {
         date. Link one to keep its Payee, Category, Tags, Splits and Transfer and take the
         bank&apos;s date and description. Rules then fill only what is empty.
       </p>
+      {hasSameDateMatch && (
+        <button
+          type="button"
+          onClick={() => chooseManualMatches(sameDateLinks)}
+          disabled={sameDateCount === 0}
+          className={`${SECONDARY_BUTTON_CLASS} self-start`}
+        >
+          Link every match with the same date{sameDateCount > 0 && ` (${sameDateCount})`}
+        </button>
+      )}
       {entries.map((entry) => {
         const { fingerprint, bookingDate } = entry;
         const name = `${MANUAL_MATCH_FIELD_PREFIX}${fingerprint}`;
