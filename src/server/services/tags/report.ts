@@ -7,6 +7,7 @@ import {
   type ReportQuery,
   type ReportQueryInput,
 } from '../reporting';
+import { countTaggedTransferSides, type TagLeftOut } from './left-out';
 import { findTag } from './model';
 
 /** One Tag's report over the Tags page's Period, in CHF minor units, for its detail pane. */
@@ -21,6 +22,8 @@ export interface TagReport {
   transactionCount: number;
   /** The query each figure was read with: what its Drill-down lists. */
   queries: Record<'total' | 'out' | 'in', ReportQuery>;
+  /** What the Tag total leaves out. */
+  leftOut: TagLeftOut;
 }
 
 /**
@@ -43,10 +46,11 @@ export async function getTagReport(
     measure: 'sum',
     includeCapital: true,
   });
-  const [net, out, into] = await Promise.all([
+  const [net, out, into, transferSideCount] = await Promise.all([
     runReportQuery(ctx, queryOf()),
     runReportQuery(ctx, queryOf('out')),
     runReportQuery(ctx, queryOf('in')),
+    countTaggedTransferSides(ctx, tagId, dates),
   ]);
   return {
     totalMinor: net.total,
@@ -54,5 +58,6 @@ export async function getTagReport(
     inMinor: into.total ?? 0,
     transactionCount: net.rowCounts[0] ?? 0,
     queries: { total: net.query, out: out.query, in: into.query },
+    leftOut: { dates, transferSideCount, unconvertedCount: net.unconvertedCount },
   };
 }

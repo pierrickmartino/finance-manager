@@ -28,6 +28,7 @@ import { RecentRow } from '@/app/transactions/recent-row';
 import { deleteTagAction, mergeTagAction, renameTagAction } from './actions';
 import { tagDrillHref } from './drill-links';
 import { LocationFields } from './form-location';
+import { LeftOutNotices } from './left-out-notices';
 import type { TagsPageLocation } from './location';
 
 interface TagDetailProps {
@@ -88,6 +89,7 @@ export function TagDetail({
           </div>
 
           <Total report={report} periodLabel={periodLabel} location={location} fmt={fmt} />
+          <LeftOutNotices tagId={id} leftOut={report.leftOut} />
 
           {activity.topCategories.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 border-t border-rule px-4 py-3">
@@ -139,15 +141,19 @@ interface TotalProps {
 
 /**
  * The Tag total over the Period, the money out and in under it, each opening its Drill-down; or
- * that there is nothing.
+ * that there is nothing: no activity, or none of it counted (the notices under it then say what
+ * was left out).
  */
 function Total({ report, periodLabel, location, fmt }: TotalProps) {
-  const { totalMinor, outMinor, inMinor, transactionCount, queries } = report;
+  const { totalMinor, outMinor, inMinor, transactionCount, queries, leftOut } = report;
+  const hasLeftOut = leftOut.transferSideCount > 0 || leftOut.unconvertedCount > 0;
   return (
     <dl className="flex flex-col gap-1 p-4">
       <dt className={GROUP_LABEL_CLASS}>Total · {periodLabel}</dt>
       {totalMinor === null ? (
-        <dd className="text-sm text-muted">No activity in the Period</dd>
+        <dd className="text-sm text-muted">
+          {hasLeftOut ? 'Nothing counted in the Period' : 'No activity in the Period'}
+        </dd>
       ) : (
         <>
           <dd className="font-display text-2xl tracking-tight tabular-nums">

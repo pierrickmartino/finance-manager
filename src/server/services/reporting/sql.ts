@@ -37,7 +37,7 @@ const AMOUNT_MINOR = 'coalesce(sl.amount_minor, t.amount_minor)';
  * The Tags of a reportable row, as a subquery of distinct `tag_id`s: its Transaction's Tags
  * plus, for a Split line, the line's own (a Tag on both counts once).
  */
-function rowTags(transactionId: string, lineId: string): string {
+export function rowTags(transactionId: string, lineId: string): string {
   return `(SELECT tag_id FROM transaction_tag WHERE transaction_id = ${transactionId}
            UNION SELECT tag_id FROM split_line_tag WHERE split_line_id = ${lineId})`;
 }

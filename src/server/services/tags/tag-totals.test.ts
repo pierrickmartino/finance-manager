@@ -13,13 +13,8 @@ const t = setupTestDatabase();
 /** The tests' today: Last 12 months is 21 Mar 2024 to 20 Mar 2025. */
 const TODAY = '2025-03-20';
 
-/** A Tag's figures; the queries behind them are covered by `tag-drill-down.test.ts`. */
-async function reportOf(
-  tagId: string,
-  preset: PeriodPreset = 'all-time',
-): Promise<Omit<TagReport, 'queries'>> {
-  const { queries: _queries, ...figures } = await getTagReport(t.ctx, TODAY, preset, tagId);
-  return figures;
+async function reportOf(tagId: string, preset: PeriodPreset = 'all-time'): Promise<TagReport> {
+  return getTagReport(t.ctx, TODAY, preset, tagId);
 }
 
 /** A Tag's total and Transactions as the Tags list shows them. */
@@ -48,7 +43,7 @@ describe('Tag totals', () => {
       { bookingDate: '2023-08-21', amountMinor: -99999 },
     ]);
 
-    expect(await reportOf(trip.id)).toEqual({
+    expect(await reportOf(trip.id)).toMatchObject({
       totalMinor: -43000,
       outMinor: -48000,
       inMinor: 5000,
@@ -69,7 +64,7 @@ describe('Tag totals', () => {
       { bookingDate: '2025-03-21', amountMinor: -80000, classify: tagged },
     ]);
 
-    expect(await reportOf(car.id, 'rolling-12-months')).toEqual({
+    expect(await reportOf(car.id, 'rolling-12-months')).toMatchObject({
       totalMinor: -700,
       outMinor: -1000,
       inMinor: 300,
@@ -139,7 +134,7 @@ describe('Tag totals', () => {
       { amountMinor: 5000, categoryId: works.id, tagNames: ['Renovation'] },
     ]);
 
-    expect(await reportOf(renovation.id)).toEqual({
+    expect(await reportOf(renovation.id)).toMatchObject({
       totalMinor: -30000,
       outMinor: -35000,
       inMinor: 5000,
@@ -163,7 +158,7 @@ describe('Tag totals', () => {
       { amountMinor: -10000, categoryId: works.id },
     ]);
 
-    expect(await reportOf(trip.id)).toEqual({
+    expect(await reportOf(trip.id)).toMatchObject({
       totalMinor: -40000,
       outMinor: -40000,
       inMinor: 0,
@@ -196,7 +191,7 @@ describe('Tag totals', () => {
     });
 
     // Only the -500.00 line that is no Transfer side.
-    expect(await reportOf(renovation.id)).toEqual({
+    expect(await reportOf(renovation.id)).toMatchObject({
       totalMinor: -50000,
       outMinor: -50000,
       inMinor: 0,
@@ -232,7 +227,7 @@ describe('Tag totals', () => {
     ]);
 
     for (const tag of [unused, old]) {
-      expect(await reportOf(tag.id, 'year-to-date')).toEqual({
+      expect(await reportOf(tag.id, 'year-to-date')).toMatchObject({
         totalMinor: null,
         outMinor: 0,
         inMinor: 0,
