@@ -22,7 +22,7 @@ export function matchesKinds(
 }
 
 /** The Import formats an Account can be bound to (ADR-0003). */
-export const IMPORT_FORMATS = ['camt053', 'ubs_csv', 'ofx', 'viseca_csv'] as const;
+export const IMPORT_FORMATS = ['camt053', 'ubs_csv', 'ofx', 'viseca_csv', 'cler_csv'] as const;
 export type ImportFormat = (typeof IMPORT_FORMATS)[number];
 
 export const ACCOUNT_KIND_LABELS: Record<AccountKind, string> = {
@@ -38,4 +38,5 @@ export const IMPORT_FORMAT_LABELS: Record<ImportFormat, string> = {
   ubs_csv: 'UBS CSV',
   ofx: 'Crédit Agricole OFX',
   viseca_csv: 'Viseca CSV',
+  cler_csv: 'Cler CSV',
 };

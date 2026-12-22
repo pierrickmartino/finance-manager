@@ -1,0 +1,17 @@
+Date de comptabilisation;Type d'ordre;Libellé;Montant débité (CHF);Montant crédité (CHF);Solde (CHF)
+03.11.2025;Prix des prestations;Frais de tenue de compte;5.00;;320.00
+12.10.2025;Achat TWINT;Café Exemple, Genève;12.50;;325.00
+12.10.2025;Achat TWINT;Café Exemple, Genève;12.50;;337.50
+12.10.2025;Crédit;"Association ""Les Amis"" Exemple
+Remboursement; frais de course";;400.00;350.00
+12.10.2025;Dauerauftrag;"Miete Oktober für die Wohnung an der Musterstrasse 45 in 8000 Zür
+ich, Überweisung an Muster Immobilien AG, Referenz des Mieters: A
+lex Muster, zweiter Stock links";1350.00;;-50.00
+05.10.2025;Paiement en Suisse via conseiller;"Régie Exemple SA
+Avenue Fictive 3
+1003 Lausanne
+Garantie de loyer";200.00;;1300.00
+01.10.2025;Crédit;"Employeur Exemple SA
+Rue des Entreprises 12, 1200 Genève
+Salaire octobre 2025 selon décompte transmis séparément par le se
+rvice des ressources humaines";;1500.00;1500.00
