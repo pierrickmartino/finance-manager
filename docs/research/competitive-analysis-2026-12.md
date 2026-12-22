@@ -12,7 +12,7 @@ Finance Manager should not become a budgeting app, and it should not chase bank 
 6. **Bank synchronisation is a poor investment today.** Of your banks, only UBS was confirmed on the Swiss platform. The one EU account sees about five movements a year.
 7. **One defect was found and is now fixed.** Tag totals ignored Tags set on Split lines (commit `9828649`).
 
-**Recommended order:** R1 (built), R5, R4 and the savings rate, then R3 in time for the 2026 tax return.
+**Recommended order:** R1, R2 and R4 are built. Next come R5 and the savings rate, then R3 in time for the 2026 tax return.
 
 ### How far to trust this
 
@@ -40,9 +40,9 @@ The user is one person doing an unhurried weekly or monthly desk review for a ho
 Several ideas common in other products already exist here and are not proposed: subscription detection, price-rise alerts, classification suggestions, property equity, and a figures-only AI export.
 Recurring payment recognition has known weaknesses, though, described in issue #329.
 
-### Overlap with open issues
+### Overlap with existing issues
 
-This report extends work already in the tracker rather than replacing it.
+This report extends work already in the tracker rather than replacing it. Issues #330 and #345 were closed on 22 December 2026; the others are open.
 
 | Issue | Covers | Relation |
 | --- | --- | --- |
@@ -51,7 +51,7 @@ This report extends work already in the tracker rather than replacing it.
 | #97 | Natural-language questions | R11 could serve this without a model inside the app |
 | #329, #330 | Missed subscriptions, duplicates and unclassified groups | Prerequisites for trusting R10; rank them above it |
 
-R1 to R9 and R12 to R14 were not found as open issues.
+At the time of the review, R1 to R9 and R12 to R14 were not found as open issues.
 
 ### Friction and gaps in the current journey
 
@@ -61,14 +61,16 @@ R1 to R9 and R12 to R14 were not found as open issues.
 | Resolved: an Account with Transactions could not gain an Import format, even if it never had one | `src/server/services/accounts/index.ts`, before issue #500 | R1 |
 | One file per upload, started from each Account | `src/app/imports/import-file-form.tsx` | R5 |
 | Resolved: 3a counted in Liquid assets; pension fund assets had no home | `GLOSSARY.md`, "Liquid assets", before issue #490 | R2 |
-| Tag totals are per Currency, all-time, with only three top Categories | `src/server/services/tags/activity.ts` | R4 |
+| Resolved: Tag totals were per Currency, all-time, with only three top Categories | `src/server/services/tags/activity.ts`, before issue #507 | R4 |
 | Yearly recurring cost is known, but not when it falls due | v1 spec, "Out of Scope" | R10 |
 
 ### Defect, fixed: Tag totals missed Split lines
 
 **Status:** fixed on 21 December 2026 in commit `9828649`, with tests for a Tag on a Split line and on a split Transaction.
 
-`getTagActivity` read `transaction_tag` but not `split_line_tag`. The test split CHF 400 and tagged one CHF 300 line "Renovation". The Tag reported one Transaction but no totals, dates or Categories. The splits spec (story 15) says only that part should count under the Tag. Analytics' report query already handled both.
+`getTagActivity` read `transaction_tag` but not `split_line_tag`. The test split CHF 400 and tagged one CHF 300 line "Renovation". The Tag reported one Transaction but no totals, dates or Categories. The splits spec (story 15) says only that part should count under the Tag. Analytics' report query already handled both. R4 has since replaced `getTagActivity` with that query.
+
+Two related defects in the Transactions list were fixed on 22 December 2026. Its Tag filter missed Tags set on Split lines (issue #506). Under a Tag or Payee filter, its totals counted a split Transaction whole instead of only the matching lines (issue #514).
 
 ### Check: CAMT.053 version change
 
@@ -137,7 +139,7 @@ Each criterion runs from 1 (low) to 5 (high). For complexity, 5 is hardest.
 | R1 | Import Cler files | 5 | 1 | 5 | 1 | 20 | Built |
 | R2 | Pension assets and locked wealth | 4 | 4 | 5 | 2 | 20 | Built |
 | R3 | Swiss tax-year file | 5 | 4 | 4 | 3 | 19 | P1 |
-| R4 | Tag report for projects | 4 | 2 | 5 | 2 | 18 | P1 |
+| R4 | Tag report for projects | 4 | 2 | 5 | 2 | 18 | Built |
 | R5 | Import several files at once | 4 | 2 | 5 | 2 | 18 | P1 |
 | R7 | Expected reimbursements | 4 | 4 | 4 | 3 | 17 | P2 |
 | R8 | Mortgage decision comparison | 4 | 5 | 4 | 4 | 17 | P2 |
@@ -190,14 +192,21 @@ Each criterion runs from 1 (low) to 5 (high). For complexity, 5 is hardest.
 
 ### R4. Tag report for projects
 
+**Status:** built on 22 December 2026 (issue #507). The text below is the original recommendation. What was built, on the Tags page:
+
+- Each Tag has one total in CHF over a chosen Period, All time by default, with the money out and money in behind it.
+- Every Category's net is listed, largest cost first, and a trend covers the Tag's own dates.
+- Each of these figures opens the Transactions behind it.
+- The list shows each Tag's total and can put the largest spend first.
+- Transfers are not counted. The page says how many tagged Transfer sides are left out, and how many Transactions have no FX rate yet.
+
 - **Feature:** Give each Tag a CHF total, a breakdown by Category, a trend over a chosen Period and Drill-downs.
 - **Problem:** "What did the renovation cost?" currently needs an export or manual addition.
 - **Added value:** A complete cost for renovations, trips or vehicles.
 - **References:** Actual's [custom reports](https://actualbudget.org/docs/reports/custom-reports/) allow flexible grouping. One good Tag report meets the need without bringing back Widgets (ADR-0023).
 - **Complexity:** Low to moderate; the report query already understands Tags on lines.
-- **Priority:** P1.
+- **Priority:** P1, now built.
 - **Boundary:** It does not separate work paid before 2029: a Period always ends today (ADR-0021). Tax-year totals belong to R3.
-- **Status:** specified on 22 December 2026 in issue #507, after the Tag filter fix in issue #506.
 
 ### R5. Import several files at once
 
@@ -319,8 +328,9 @@ Global search is already tracked in issue #196, so it is not scored here.
 1. Done: fix Tag totals for Split lines (`9828649`).
 2. Done: import the Cler CSV (R1, issue #500).
 3. Done: separate locked from available assets and add pension balances (R2, issue #490).
-4. Import several files at once (R5).
-5. Tag report (R4) and savings rate (first part of R6).
+4. Done: Tag report (R4, issue #507).
+5. Import several files at once (R5).
+6. Savings rate (first part of R6).
 
 **Success looks like:** no typed ledger if an export exists, the whole monthly import under the existing ten-minute target, and pension wealth visible.
 
