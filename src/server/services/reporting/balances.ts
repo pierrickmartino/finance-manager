@@ -1,5 +1,10 @@
 import { listAccounts, type Account } from '../accounts';
-import { nativeBalancesAt, type AccountBalance, type DatedAccount } from '../accounts/balances';
+import {
+  isOpenOn,
+  nativeBalancesAt,
+  type AccountBalance,
+  type DatedAccount,
+} from '../accounts/balances';
 import type { ServiceContext } from '../context';
 import { loadRateTable } from '../fx';
 import { swissToday } from '../fx/dates';
@@ -17,9 +22,9 @@ export const BALANCE_COLUMN: ReportHeader = {
   isPartial: false,
 };
 
-/** An archived Account shows only while it still holds money. */
-export function isShown(balance: AccountBalance): boolean {
-  return balance.account.archivedAt === null || balance.balanceMinor !== 0;
+/** An Account shows once it is open; an archived one only while it still holds money. */
+export function isShown({ account, balanceMinor, date }: AccountBalance): boolean {
+  return isOpenOn(account, date) && (account.archivedAt === null || balanceMinor !== 0);
 }
 
 /**
@@ -29,11 +34,6 @@ export function isShown(balance: AccountBalance): boolean {
 export function netWorthPointDate(key: string, axis: TimeAxis, today: string): string {
   const end = periodSpan(key, axis).to;
   return end > today ? today : end;
-}
-
-/** An Account adds nothing before its opening date. */
-function isOpenOn(account: Account, date: string): boolean {
-  return account.openingDate === null || account.openingDate <= date;
 }
 
 /** An Account's balance on a point's date in CHF; null with no FX rate for it. */

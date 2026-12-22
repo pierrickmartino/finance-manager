@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { seedAccount, seedClassified } from '@test/support/analytics';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fixToday, loadSection, seedAccount, seedClassified } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
 import { seedLifePolicy, seedPensionAsset } from '@test/support/pension';
+import { MONTHLY } from '@test/support/periods';
+import { createAccount } from '../accounts';
+import { recordBalanceSnapshot } from '../balance-snapshots';
+import { createBank } from '../banks';
 import { createRealEstate, recordValuation } from '../real-estate';
 import { getNetWorthIncludingPension } from './net-worth-including-pension';
 
@@ -10,6 +14,10 @@ import { getNetWorthIncludingPension } from './net-worth-including-pension';
 
 const t = setupTestDatabase();
 const TODAY = '2025-03-20';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('getNetWorthIncludingPension', () => {
   it("adds every Pension asset's value to the Accounts and Real Estate of Net worth", async () => {
@@ -39,6 +47,60 @@ describe('getNetWorthIncludingPension', () => {
       totalMinor: 560_000,
       isPartial: false,
     });
+  });
+
+  it.each([
+    { currency: 'CHF', expected: 30_000 },
+    { currency: 'EUR', expected: 28_200 },
+  ])(
+    'states what the Account balances Card does with a $currency Balance snapshot before the opening date',
+    async ({ currency, expected }) => {
+      fixToday(TODAY);
+      await seedEurRates(t.ctx, [[TODAY, '0.9400']]);
+      const bank = await createBank(t.ctx, { name: 'Bank' });
+      const account = await createAccount(t.ctx, {
+        bankId: bank.id,
+        name: 'Opens later',
+        currency,
+        kind: 'savings',
+        openingBalanceMinor: 90_000,
+        openingDate: '2025-04-01',
+      });
+      await recordBalanceSnapshot(t.ctx, {
+        accountId: account.id,
+        date: '2025-03-10',
+        balanceMinor: 30_000,
+      });
+      await seedPensionAsset(t.ctx, 'Fund', [['2024-12-31', 500_000]]);
+
+      const stated = await getNetWorthIncludingPension(t.ctx, { date: TODAY });
+      const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
+
+      expect(stated).toEqual({ totalMinor: expected + 500_000, isPartial: false });
+      expect(card.pension?.netWorthIncludingPensionMinor).toBe(stated?.totalMinor);
+    },
+  );
+
+  it('leaves out, as the Account balances Card does, an Account not open yet', async () => {
+    fixToday(TODAY);
+    const bank = await createBank(t.ctx, { name: 'Bank' });
+    const account = await createAccount(t.ctx, {
+      bankId: bank.id,
+      name: 'Opens later',
+      currency: 'CHF',
+      kind: 'savings',
+      openingBalanceMinor: 90_000,
+      openingDate: '2025-04-01',
+    });
+    // An import can book before the opening date, whose balance already includes it.
+    await seedClassified(t.ctx, account, [{ bookingDate: '2025-03-01', amountMinor: 4_000 }]);
+    await seedPensionAsset(t.ctx, 'Fund', [['2024-12-31', 500_000]]);
+
+    const stated = await getNetWorthIncludingPension(t.ctx, { date: TODAY });
+    const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
+
+    expect(stated?.totalMinor).toBe(500_000);
+    expect(card.pension?.netWorthIncludingPensionMinor).toBe(500_000);
   });
 
   it('is null when no Pension asset is worth more than zero', async () => {
