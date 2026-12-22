@@ -134,14 +134,14 @@ const movesOver = (moves: ValuationMoves, earlier: ValuationMoves): BridgeFigure
 
 /** The Valuation effect's row: Real Estate and Life policies together, told apart when both count. */
 function valuationRow(over: ValuationEffect, earlier: ValuationEffect): BridgeRow {
-  const houses = [...new Set([...over.realEstate.valued, ...earlier.realEstate.valued])];
+  const realEstateIds = [...new Set([...over.realEstate.valued, ...earlier.realEstate.valued])];
   const hasLifePolicies =
     over.lifePolicies.valued.length > 0 || earlier.lifePolicies.valued.length > 0;
   const realEstate = movesOver(over.realEstate, earlier.realEstate);
   const lifePolicies = movesOver(over.lifePolicies, earlier.lifePolicies);
   const realEstateHref =
-    houses.length === 1 ? realEstatePath(houses[0]!) : REAL_ESTATE_SECTION_HREF;
-  const hasBoth = houses.length > 0 && hasLifePolicies;
+    realEstateIds.length === 1 ? realEstatePath(realEstateIds[0]!) : REAL_ESTATE_SECTION_HREF;
+  const hasBoth = realEstateIds.length > 0 && hasLifePolicies;
   const parts: ProfitAndLossPart[] = [
     { label: 'Real Estate', value: realEstate.value, href: realEstateHref },
     { label: 'Life policies', value: lifePolicies.value, href: PENSION_PATH },
@@ -152,7 +152,7 @@ function valuationRow(over: ValuationEffect, earlier: ValuationEffect): BridgeRo
     label: 'Valuation effect',
     goodDirection: 'neither',
     unconverted: 0,
-    isShown: () => houses.length > 0 || hasLifePolicies,
+    isShown: () => realEstateIds.length > 0 || hasLifePolicies,
     figures: {
       value: realEstate.value + lifePolicies.value,
       earlier: realEstate.earlier + lifePolicies.earlier,

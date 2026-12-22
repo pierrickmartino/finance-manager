@@ -12,7 +12,7 @@ export const PENSION_ASSET_VALUES = datedValues({
   entityType: 'pension_asset_value',
   table: 'pension_asset_value',
   uniqueConstraint: 'pension_asset_value_date_unique',
-  owner: {
+  asset: {
     name: 'Pension asset',
     table: 'pension_asset',
     column: 'pension_asset_id',

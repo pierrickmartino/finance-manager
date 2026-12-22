@@ -98,7 +98,7 @@ export default async function LifePolicyPage({ params }: { params: Promise<{ id:
         >
           <RecordDatedValueForm
             noun={SURRENDER_VALUE_NOUN}
-            owner={{ label: 'Life policy', name: lifePolicy.name }}
+            asset={{ label: 'Life policy', name: lifePolicy.name }}
             action={recordLifePolicyValueAction.bind(null, lifePolicy.id)}
             dateHint={firstDateHint(lifePolicy, accountData, fmt)}
             hint="The surrender value from its certificate, never the insured sum. Zero closes it and keeps its history."

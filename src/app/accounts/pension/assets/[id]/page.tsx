@@ -93,7 +93,7 @@ export default async function PensionAssetPage({ params }: { params: Promise<{ i
         >
           <RecordDatedValueForm
             noun={PENSION_VALUE_NOUN}
-            owner={{ label: 'Pension asset', name: pensionAsset.name }}
+            asset={{ label: 'Pension asset', name: pensionAsset.name }}
             action={recordPensionAssetValueAction.bind(null, pensionAsset.id)}
             hint="Before tax, from its certificate. Zero closes it and keeps its history."
           />

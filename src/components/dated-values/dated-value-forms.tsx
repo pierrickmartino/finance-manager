@@ -23,7 +23,7 @@ interface RecordDatedValueFormProps {
   /** The value inside a sentence: "Valuation", "value". */
   noun: string;
   /** The item it is of, fixed and shown read-only: its glossary name, then its own. */
-  owner: { label: string; name: string };
+  asset: { label: string; name: string };
   action: ValueAction;
   /** Under the date: which one to enter. */
   dateHint?: string;
@@ -37,7 +37,7 @@ interface RecordDatedValueFormProps {
  */
 export function RecordDatedValueForm({
   noun,
-  owner,
+  asset,
   action,
   dateHint,
   hint,
@@ -49,7 +49,7 @@ export function RecordDatedValueForm({
   }));
   return (
     <AddDrawerForm action={formAction} isPending={isPending}>
-      <TextField label={owner.label} value={owner.name} readOnly />
+      <TextField label={asset.label} value={asset.name} readOnly />
       <DateInputField label="Date" name="date" required hint={dateHint} />
       <TextField
         label={`${label} (${BASE_CURRENCY})`}

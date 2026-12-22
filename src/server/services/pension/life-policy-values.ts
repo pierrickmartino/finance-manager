@@ -13,7 +13,7 @@ export const LIFE_POLICY_VALUES = datedValues({
   entityType: 'life_policy_value',
   table: 'life_policy_value',
   uniqueConstraint: 'life_policy_value_date_unique',
-  owner: {
+  asset: {
     name: 'Life policy',
     table: 'life_policy',
     column: 'life_policy_id',
