@@ -1,5 +1,6 @@
 import type { ImportFormat } from '../../accounts';
 import { camt053Parser } from './camt053';
+import { clerCsvParser } from './cler-csv';
 import type { ImportParser } from './types';
 import { ofxParser } from './ofx';
 import { ubsCsvParser } from './ubs-csv';
@@ -23,6 +24,7 @@ const PARSERS: Partial<Record<ImportFormat, ImportParser>> = {
   camt053: camt053Parser,
   ofx: ofxParser,
   viseca_csv: visecaCsvParser,
+  cler_csv: clerCsvParser,
 };
 
 export function parserFor(format: ImportFormat): ImportParser | null {

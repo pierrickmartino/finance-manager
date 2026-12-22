@@ -431,7 +431,7 @@ describe('an Account with Transactions', () => {
     await expect(
       updateAccount(t.ctx, account.id, { ...current, importFormat: 'camt053' }),
     ).rejects.toThrow(
-      "The Import format and Currency can't change once the Account has Transactions",
+      "The Import format can't change once an Import has added Transactions to the Account",
     );
     await expect(updateAccount(t.ctx, account.id, { ...current, currency: 'EUR' })).rejects.toThrow(
       "can't change once the Account has Transactions",

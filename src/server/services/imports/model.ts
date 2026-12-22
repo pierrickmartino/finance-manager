@@ -17,6 +17,9 @@ export interface Import {
   openingBalanceMinor: number | null;
   closingBalanceMinor: number | null;
   addedCount: number;
+  /** Rows linked to a Manual transaction (ADR-0049). */
+  linkedCount: number;
+  /** Rows neither added nor linked. */
   duplicateCount: number;
   reconciliationStatus: Reconciliation['status'];
   reconciliation: Reconciliation;
@@ -44,7 +47,8 @@ export const SELECT_IMPORT = `
          i.statement_from AS "statementFrom", i.statement_to AS "statementTo",
          i.opening_balance_minor AS "openingBalanceMinor",
          i.closing_balance_minor AS "closingBalanceMinor",
-         i.added_count AS "addedCount", i.duplicate_count AS "duplicateCount",
+         i.added_count AS "addedCount", i.linked_count AS "linkedCount",
+         i.duplicate_count AS "duplicateCount",
          i.reconciliation_status AS "reconciliationStatus", i.reconciliation,
          i.undone_at AS "undoneAt"
   FROM import i`;
@@ -71,6 +75,7 @@ export function importSnapshot(row: Import): HistorySnapshot {
     openingBalanceMinor: row.openingBalanceMinor,
     closingBalanceMinor: row.closingBalanceMinor,
     addedCount: row.addedCount,
+    linkedCount: row.linkedCount,
     duplicateCount: row.duplicateCount,
     reconciliationStatus: row.reconciliationStatus,
     undoneAt: row.undoneAt?.toISOString() ?? null,

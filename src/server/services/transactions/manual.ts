@@ -98,13 +98,19 @@ async function lockOpenAccount(db: Queryable, accountId: string): Promise<OpenAc
  * The opening balance is the balance at the start of the opening date, so it already includes
  * everything booked before it (for example when an Import derived it). A Manual transaction
  * dated earlier would count twice: the user must first move the opening date and balance back.
+ * Returns what to tell the user, or null when the date is fine.
  */
+export function beforeOpeningRefusal(
+  { openingDate }: { openingDate: string | null },
+  bookingDate: string,
+): string | null {
+  if (!openingDate || bookingDate >= openingDate) return null;
+  return `This Account's opening balance is dated ${openingDate} and already includes everything before. To record earlier history, first set an earlier opening date and balance on the Account page`;
+}
+
 function refuseBeforeOpening(account: OpenAccount, bookingDate: string): void {
-  if (account.openingDate && bookingDate < account.openingDate) {
-    throw new ValidationError(
-      `This Account's opening balance is dated ${account.openingDate} and already includes everything before. To record earlier history, first set an earlier opening date and balance on the Account page`,
-    );
-  }
+  const refusal = beforeOpeningRefusal(account, bookingDate);
+  if (refusal) throw new ValidationError(refusal);
 }
 
 /**

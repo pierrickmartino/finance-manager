@@ -127,6 +127,17 @@ export async function hasTransactions(db: Queryable, id: string): Promise<boolea
   return result.rows[0]!.exists;
 }
 
+/** Whether any of the Account's Transactions has a Fingerprint: its Import format is then locked. */
+async function hasFingerprints(db: Queryable, id: string): Promise<boolean> {
+  const result = await db.query<{ exists: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1 FROM "transaction" WHERE account_id = $1 AND fingerprint IS NOT NULL
+     ) AS "exists"`,
+    [id],
+  );
+  return result.rows[0]!.exists;
+}
+
 /** Runs a write that may hit the Account unique constraints, mapping them to user messages. */
 async function withUniqueChecks<T>(
   input: ValidAccountInput,
@@ -180,6 +191,25 @@ export async function createAccount(ctx: ServiceContext, input: AccountInput): P
   });
 }
 
+/**
+ * Refuses a new Currency once the Account has any Transaction, whose amount would change meaning,
+ * and a new Import format once one has a Fingerprint, which that format defines (ADR-0003).
+ */
+async function refuseLockedChanges(
+  db: Queryable,
+  before: Account,
+  values: ValidAccountInput,
+): Promise<void> {
+  if (values.currency !== before.currency && (await hasTransactions(db, before.id))) {
+    throw new ConflictError("The Currency can't change once the Account has Transactions");
+  }
+  if (values.importFormat !== before.importFormat && (await hasFingerprints(db, before.id))) {
+    throw new ConflictError(
+      "The Import format can't change once an Import has added Transactions to the Account",
+    );
+  }
+}
+
 export async function updateAccount(
   ctx: ServiceContext,
   id: string,
@@ -191,13 +221,7 @@ export async function updateAccount(
     const bankName = await requireBankName(tx, values.bankId);
     // Locked so it can't be deleted before the Account names it.
     if (values.holderId) await findHolder(tx, values.holderId, true);
-    const changesLedger =
-      values.importFormat !== before.importFormat || values.currency !== before.currency;
-    if (changesLedger && (await hasTransactions(tx, id))) {
-      throw new ConflictError(
-        "The Import format and Currency can't change once the Account has Transactions",
-      );
-    }
+    await refuseLockedChanges(tx, before, values);
     await refuseOpeningAfterTransactions(tx, id, values.openingDate);
     await withUniqueChecks(values, bankName, () =>
       tx.query(

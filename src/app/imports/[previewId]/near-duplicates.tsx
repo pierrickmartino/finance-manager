@@ -1,7 +1,7 @@
 import type { Formatter } from '@/lib/format';
 import type { PreviewEntry } from '@/server/services/imports';
 import { NEAR_DUPLICATE_FIELD_PREFIX } from '../near-duplicate-decisions';
-import { SECTION_TITLE_CLASS } from '@/components/surface';
+import { CHOICE_LABEL_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 
 const CELL = 'px-3 py-2 text-left align-top';
 
@@ -50,8 +50,7 @@ export function NearDuplicates({ entries, currency, fmt }: NearDuplicatesProps) 
       </h2>
       <p className="text-sm text-ink-soft">
         These entries have the same date and amount as a Transaction already on this Account, but a
-        different reference. Keep the ones that are really new. Skipped ones are not imported. The
-        reconciliation above counts them as skipped.
+        different reference. Keep the ones that are really new. Skipped ones are not imported.
       </p>
       {entries.map((entry) => (
         <fieldset
@@ -84,7 +83,7 @@ export function NearDuplicates({ entries, currency, fmt }: NearDuplicatesProps) 
                 {entry.nearDuplicates.map((existing) => (
                   <tr key={existing.id} className="text-ink-soft">
                     <th scope="row" className={`${CELL} font-medium`}>
-                      {existing.isManual ? 'Manual transaction' : 'Already on the Account'}
+                      Already on the Account
                     </th>
                     <SideCells side={existing} currency={currency} fmt={fmt} />
                   </tr>
@@ -93,7 +92,7 @@ export function NearDuplicates({ entries, currency, fmt }: NearDuplicatesProps) 
             </table>
           </div>
           <div className="flex gap-4 text-sm">
-            <label className="flex items-center gap-1">
+            <label className={CHOICE_LABEL_CLASS}>
               <input
                 type="radio"
                 name={`${NEAR_DUPLICATE_FIELD_PREFIX}${entry.fingerprint}`}
@@ -102,7 +101,7 @@ export function NearDuplicates({ entries, currency, fmt }: NearDuplicatesProps) 
               />
               Skip
             </label>
-            <label className="flex items-center gap-1">
+            <label className={CHOICE_LABEL_CLASS}>
               <input
                 type="radio"
                 name={`${NEAR_DUPLICATE_FIELD_PREFIX}${entry.fingerprint}`}

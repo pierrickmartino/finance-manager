@@ -231,6 +231,29 @@ for (const r of vis2.booked.filter((x) => vis1.booked.some((o) => o.ref === x.re
   check(a.amount === r.amount && a.date === r.date, `viseca overlap: ${r.ref} differs`);
 }
 
+// ---------- Cler CSV ----------
+// Newest first. A quoted Libellé spans lines, so a row starts at a line opening with a date.
+function cler(file) {
+  const text = readFileSync(join(ROOT, file)).toString('latin1');
+  const [head, ...body] = text.trimEnd().split(/\n(?=\d{2}\.\d{2}\.\d{4};)/);
+  const raw = body.reverse();
+  const rows = raw.map(splitCsv).map((f) => ({ amount: f[3] ? -cents(f[3]) : cents(f[4]), solde: cents(f[5]) }));
+  const open = rows[0].solde - rows[0].amount;
+  let bal = open;
+  const reconciles = rows.every((r) => (bal += r.amount) === r.solde);
+  return { text, head, raw, open, close: bal, reconciles };
+}
+const cler1 = cler('cler/20251120_0915_mouvements.csv');
+const cler2 = cler('cler/20251210_1430_mouvements-overlap.csv');
+for (const f of [cler1, cler2]) {
+  check(f.reconciles && f.raw.length === 7, 'cler: 7 rows, running balance holds');
+  check(!f.text.includes('\r') && f.text.includes('Z\u00fcr\nich'), 'cler: LF, Windows-1252, a word cut at 65 characters');
+  check(f.head.split(';').length === 6, 'cler: 6 header columns');
+}
+check(cler1.open === 0 && cler1.close === 32000, 'cler full history: 0.00 to 320.00');
+check(cler2.open === 130000 && cler2.close === 30000, 'cler overlap: 1300.00 to 300.00');
+check(cler1.raw.slice(2).join() === cler2.raw.slice(0, 5).join(), 'cler overlap: 5 shared rows are identical');
+
 // Transfers across files
 const ubsXfer = ubsA.rows.find((r) => r.ref === '9930287TI0000106');
 const eurIn = eurOct.booked.find((e) => e.ref === 'BCGE20251015000613');

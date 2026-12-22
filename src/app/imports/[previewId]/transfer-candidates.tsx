@@ -1,6 +1,7 @@
 import type { Formatter } from '@/lib/format';
 import type { PreviewEntry } from '@/server/services/imports';
 import { NOT_A_TRANSFER, TRANSFER_FIELD_PREFIX } from '../transfer-decisions';
+import { UnlessLinked } from './import-choices';
 import { SECTION_TITLE_CLASS } from '@/components/surface';
 
 const CELL = 'px-3 py-2 text-left align-top';
@@ -35,66 +36,67 @@ export function TransferCandidates({ entries, currency, fmt }: TransferCandidate
         const hasPreselection = entry.transferCandidates.some((c) => c.isPreselected);
         const label = `${fmt.date(entry.bookingDate)} ${fmt.amount(entry.amountMinor, { currency })}`;
         return (
-          <fieldset
-            key={entry.fingerprint}
-            aria-label={`Transfer for ${entry.bankReference ?? label}`}
-            className="flex flex-col gap-2 rounded-md border border-info p-3"
-          >
-            <legend className="px-1 text-sm font-medium">
-              {label} · {entry.counterpartyName ?? entry.rawDescription}
-            </legend>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="border-b border-rule">
-                  <tr>
-                    <th className={CELL}>Link with</th>
-                    <th className={CELL}>Account</th>
-                    <th className={CELL}>Booking date</th>
-                    <th className={CELL}>Description</th>
-                    <th className={`${CELL} text-right`}>Amount</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-rule">
-                  {entry.transferCandidates.map(({ transaction, isPreselected, isIbanMatch }) => (
-                    <tr key={transaction.id}>
-                      <td className={CELL}>
-                        <label className="flex items-center gap-1">
-                          <input
-                            type="radio"
-                            name={name}
-                            value={transaction.id}
-                            defaultChecked={isPreselected}
-                            aria-label={`Link with ${transaction.accountName} ${fmt.date(transaction.bookingDate)}`}
-                          />
-                          {isIbanMatch && <span className="text-xs text-info">IBAN match</span>}
-                        </label>
-                      </td>
-                      <td className={CELL}>{transaction.accountName}</td>
-                      <td className={CELL}>{fmt.date(transaction.bookingDate)}</td>
-                      <td className={CELL}>
-                        {transaction.counterpartyName ?? transaction.rawDescription}
-                        <div className="font-mono text-xs text-muted">
-                          {transaction.bankReference ?? 'No reference'}
-                        </div>
-                      </td>
-                      <td className={`${CELL} text-right tabular-nums`}>
-                        {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
-                      </td>
+          <UnlessLinked key={entry.fingerprint} fingerprint={entry.fingerprint}>
+            <fieldset
+              aria-label={`Transfer for ${entry.bankReference ?? label}`}
+              className="flex flex-col gap-2 rounded-md border border-info p-3"
+            >
+              <legend className="px-1 text-sm font-medium">
+                {label} · {entry.counterpartyName ?? entry.rawDescription}
+              </legend>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="border-b border-rule">
+                    <tr>
+                      <th className={CELL}>Link with</th>
+                      <th className={CELL}>Account</th>
+                      <th className={CELL}>Booking date</th>
+                      <th className={CELL}>Description</th>
+                      <th className={`${CELL} text-right`}>Amount</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <label className="flex items-center gap-1 text-sm">
-              <input
-                type="radio"
-                name={name}
-                value={NOT_A_TRANSFER}
-                defaultChecked={!hasPreselection}
-              />
-              Not a Transfer
-            </label>
-          </fieldset>
+                  </thead>
+                  <tbody className="divide-y divide-rule">
+                    {entry.transferCandidates.map(({ transaction, isPreselected, isIbanMatch }) => (
+                      <tr key={transaction.id}>
+                        <td className={CELL}>
+                          <label className="flex items-center gap-1">
+                            <input
+                              type="radio"
+                              name={name}
+                              value={transaction.id}
+                              defaultChecked={isPreselected}
+                              aria-label={`Link with ${transaction.accountName} ${fmt.date(transaction.bookingDate)}`}
+                            />
+                            {isIbanMatch && <span className="text-xs text-info">IBAN match</span>}
+                          </label>
+                        </td>
+                        <td className={CELL}>{transaction.accountName}</td>
+                        <td className={CELL}>{fmt.date(transaction.bookingDate)}</td>
+                        <td className={CELL}>
+                          {transaction.counterpartyName ?? transaction.rawDescription}
+                          <div className="font-mono text-xs text-muted">
+                            {transaction.bankReference ?? 'No reference'}
+                          </div>
+                        </td>
+                        <td className={`${CELL} text-right tabular-nums`}>
+                          {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <label className="flex items-center gap-1 text-sm">
+                <input
+                  type="radio"
+                  name={name}
+                  value={NOT_A_TRANSFER}
+                  defaultChecked={!hasPreselection}
+                />
+                Not a Transfer
+              </label>
+            </fieldset>
+          </UnlessLinked>
         );
       })}
     </section>

@@ -19,6 +19,7 @@ All IBANs have valid checksums. They share one owner, "Alex Muster", so Transfer
 | BCGE EUR | BCGE / CAMT.053 | `CH3100788000050012399` | EUR | `bcge/bcge-eur-*.xml` |
 | Crédit Agricole EUR | Crédit Agricole / OFX | `FR7618206004006123456789050` (not in the file) | EUR | `credit-agricole/*.ofx` |
 | Viseca card CHF (kind credit card) | Viseca / Viseca CSV | none | CHF | `viseca/*.csv` |
+| Cler CHF | Cler / Cler CSV | none | CHF | `cler/*.csv` |
 
 The OFX file has no IBAN. It identifies the account by `BANKID 18206`, `BRANCHID 00400` and `ACCTID 61234567890`, which are the bank, branch and account parts of the FR IBAN (RIB key `50`).
 
@@ -54,6 +55,10 @@ The OFX file has no IBAN. It identifies the account by `BANKID 18206`, `BRANCHID
 | Back-to-back Viseca bills (no Gap) | `Last_Bill-2025-10-24-to-2025-11-23.csv` then `Last_Bill-2025-11-24-to-2025-12-23.csv` |
 | Viseca period from row dates (renamed file) | `Last_Bill-2025-10-24-to-2025-11-23.csv` uploaded under another name |
 | Viseca row dated outside the file name's dates (period widened) | `Last_Bill-2025-12-24-to-2026-01-23.csv`, `TRX2025122900000100012` (2025-12-22) |
+| Cler text cut at 65 characters inside a word | `20251120_0915_mouvements.csv`, 2025-10-01 (`se`/`rvice`) and 2025-10-12 -1350.00 (`Zür`/`ich`, `A`/`lex`) |
+| Cler doubled quotes, and a `;` inside quoted text | `20251120_0915_mouvements.csv`, 2025-10-12 +400.00 |
+| Cler identical same-day rows, no reference (occurrence index 0 and 1) | `20251120_0915_mouvements.csv`, two -12.50 on 2025-10-12 |
+| Cler negative running balance | `20251120_0915_mouvements.csv`, -50.00 after the 2025-10-12 -1350.00 |
 
 Transfer notes:
 - Each side names the other Account's IBAN, except Crédit Agricole. UBS gives it in `Description3`. CAMT gives it in `RltdPties/CdtrAcct` (debits) or `DbtrAcct` (credits).
@@ -310,6 +315,49 @@ No BOM. Follows the next bill back to back, but one row is dated 2025-12-22, bef
 | 2025-12-22 | 2025-12-29 | -32.80 | TRX2025122900000100012 | **Dated before the bill's start**, Pharmacie Exemple, Genève, CHE |
 | 2025-12-28 | 2025-12-24 | +120.95 | TRX2025122900000100014 | **Bill payment** of the next bill |
 | 2026-01-02 | 2026-01-03 | -58.40 | TRX2026010300000100013 | Migros Exemple, Zürich, CHE |
+
+## Cler CSV (`cler/`)
+
+The format:
+- Windows-1252, LF line endings, `;` separators. One header row and no metadata block. The **newest row comes first**.
+- Columns: `Date de comptabilisation`, `Type d'ordre`, `Libellé`, `Montant débité (CHF)`, `Montant crédité (CHF)`, `Solde (CHF)`. The Currency is only in the amount headers.
+- Dates are `DD.MM.YYYY`. Amounts are unsigned with a decimal point, in either the debit or the credit column. `Solde` is the balance after the row, and may be negative.
+- `Libellé` is quoted when it spans several lines or holds `"` (doubled) or `;`. Cler cuts text every 65 characters, even inside a word: such a line continues in the next. Other line breaks separate words.
+- No IBAN, bank reference, value date or statement period. The file name starts with the export's date and time (`YYYYMMDD_HHMM_`).
+- Order types are French or German, as the order was given.
+
+### `20251120_0915_mouvements.csv`
+
+The full history, from a balance of 0.00. Period 2025-10-01 – 2025-11-20.
+
+| Opening | Closing | Rows |
+|---|---|---|
+| 0.00 | 320.00 | 7 |
+
+Oldest first:
+
+| Booking | Order type | Amount | Solde | Note |
+|---|---|---|---|---|
+| 2025-10-01 | Crédit | +1500.00 | 1500.00 | Employeur Exemple SA, 4 lines, one cut at 65 characters |
+| 2025-10-05 | Paiement en Suisse via conseiller | -200.00 | 1300.00 | Régie Exemple SA, 4 lines |
+| 2025-10-12 | Dauerauftrag | -1350.00 | -50.00 | German, 3 lines, two cut at 65 characters |
+| 2025-10-12 | Crédit | +400.00 | 350.00 | Association "Les Amis" Exemple |
+| 2025-10-12 | Achat TWINT | -12.50 | 337.50 | Café Exemple, first of two identical rows |
+| 2025-10-12 | Achat TWINT | -12.50 | 325.00 | Café Exemple, second |
+| 2025-11-03 | Prix des prestations | -5.00 | 320.00 | Account fee |
+
+### `20251210_1430_mouvements-overlap.csv` (overlapping)
+
+Period 2025-10-12 – 2025-12-10. It holds the 5 rows of the full history from 2025-10-12 on, byte-identical, plus 2 new ones.
+
+| Opening | Closing | Rows |
+|---|---|---|
+| 1300.00 | 300.00 | 7 |
+
+| Booking | Order type | Amount | Solde | Note |
+|---|---|---|---|---|
+| 2025-11-25 | Vergütung | +75.25 | 395.25 | Muster Immobilien AG |
+| 2025-12-01 | Achat TWINT | -95.25 | 300.00 | Boulangerie Exemple |
 
 ## `.gitattributes`
 

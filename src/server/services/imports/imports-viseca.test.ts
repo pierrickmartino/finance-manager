@@ -315,7 +315,7 @@ describe('a Viseca card with Transactions', () => {
     await expect(
       updateAccount(t.ctx, account.id, { ...current, importFormat: 'ubs_csv' }),
     ).rejects.toThrow(
-      "The Import format and Currency can't change once the Account has Transactions",
+      "The Import format can't change once an Import has added Transactions to the Account",
     );
     await expect(
       updateAccount(t.ctx, account.id, { ...current, importFormat: 'viseca_csv', name: 'Visa' }),

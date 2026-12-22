@@ -200,3 +200,44 @@ describe('naming the Holder of a 3a Account (ADR-0048)', () => {
     });
   });
 });
+
+describe('storing the Import format that read a previewed file', () => {
+  const name = `${inject('testDatabase').prefix}_preview_format`;
+  const url = databaseUrl(name);
+  const MIGRATION = '20261222180000_store_import_preview_format';
+  let client: pg.Client;
+
+  beforeAll(async () => {
+    await createDatabase(name);
+    await migrate(url, { quiet: true });
+    // Rolls back every later migration too, so the test holds as new ones are added.
+    for (;;) {
+      const [rolledBack] = await migrate(url, { direction: 'down', quiet: true });
+      if (!rolledBack || rolledBack === MIGRATION) break;
+    }
+    client = new pg.Client({ connectionString: url });
+    await client.connect();
+  });
+  afterAll(async () => {
+    await client?.end();
+    await dropDatabase(name);
+  });
+
+  it("gives each existing preview its Account's format, and drops those of an Account without one", async () => {
+    await client.query(`
+      WITH b AS (INSERT INTO bank (name) VALUES ('UBS') RETURNING id),
+        a AS (
+          INSERT INTO account (bank_id, name, kind, currency, import_format)
+          SELECT b.id, v.name, 'current', 'CHF', v.format
+          FROM b, (VALUES ('With', 'ubs_csv'), ('Without', NULL)) AS v (name, format)
+          RETURNING id, name)
+      INSERT INTO import_preview (account_id, file_name, statement) SELECT id, name, '{}' FROM a`);
+
+    await migrate(url, { quiet: true });
+
+    const previews = await client.query(
+      `SELECT file_name AS "fileName", import_format AS "importFormat" FROM import_preview`,
+    );
+    expect(previews.rows).toEqual([{ fileName: 'With', importFormat: 'ubs_csv' }]);
+  });
+});

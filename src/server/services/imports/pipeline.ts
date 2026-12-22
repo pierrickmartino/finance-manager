@@ -8,12 +8,23 @@ import {
   type RuleClassification,
 } from '../rules/apply';
 import { evaluateRules } from '../rules/evaluator';
+import {
+  loadClassifications,
+  type Classification,
+  type ClassificationField,
+} from '../transactions/classification';
 import { SELECT_TRANSACTION, TRANSACTION_ORDER, type Transaction } from '../transactions/model';
 import {
   findImportTransferCandidates,
   type ImportTransferCandidate,
 } from '../transfers/candidates';
 import { fingerprintEntries } from './fingerprint';
+import {
+  findManualMatches,
+  resolveLinks,
+  type ChosenLink,
+  type ManualMatchDecisions,
+} from './manual-matches';
 import {
   parserFor,
   UnreadableFileError,
@@ -41,21 +52,29 @@ export interface ImportAccount {
   currency: string;
   iban: string | null;
   importFormat: ImportFormat | null;
+  openingDate: string | null;
 }
 
 /**
  * `new`: will be added on commit. `duplicate`: same Fingerprint as a Transaction the Account
  * already holds (or an earlier entry of the same file), skipped silently (spec 21).
- * `near_duplicate`: a different Fingerprint, but the Account already holds a Transaction with
- * the same amount and booking date (spec 22). The user keeps or skips it; skip by default.
+ * `manual_match`: it may be a Transaction the user typed (ADR-0049). The user must link it, add it
+ * as new or skip it before committing.
+ * `near_duplicate`: a different Fingerprint, but the Account already holds an imported Transaction
+ * with the same amount and booking date (spec 22). The user keeps or skips it; skip by default.
  */
-export type EntryStatus = 'new' | 'duplicate' | 'near_duplicate';
+export type EntryStatus = 'new' | 'duplicate' | 'manual_match' | 'near_duplicate';
 
 export interface PreviewEntry extends ParsedEntry {
   fingerprint: string;
   status: EntryStatus;
-  /** For a `near_duplicate`: the Account's Transactions it may repeat. Empty otherwise. */
+  /**
+   * The Account's imported Transactions it may repeat. Empty for a `new` or `duplicate` entry;
+   * a `manual_match` can have some too.
+   */
   nearDuplicates: Transaction[];
+  /** For a `manual_match`: the Manual transactions it may be, nearest date first. */
+  manualMatches: Transaction[];
   /**
    * The Payee, Category and Tags the Rules give the entry, and which Rule set each (spec 29).
    * Committing writes exactly this. Null for a duplicate, which is never added.
@@ -72,10 +91,37 @@ export type NearDuplicateDecision = 'keep' | 'skip';
 /** The user's choice per near-duplicate entry, keyed by the entry's Fingerprint. */
 export type NearDuplicateDecisions = Readonly<Record<string, NearDuplicateDecision>>;
 
-/** Whether committing adds the entry: new ones always, near-duplicates only when kept. */
-export function isAdded(entry: PreviewEntry, decisions: NearDuplicateDecisions): boolean {
-  if (entry.status === 'near_duplicate') return decisions[entry.fingerprint] === 'keep';
+/** The user's decisions on a preview's entries, each keyed by the entry's Fingerprint. */
+export interface ImportDecisions {
+  /** Unlisted near-duplicates are skipped. */
+  nearDuplicates?: NearDuplicateDecisions;
+  /** Entries with a Manual match and no choice are neither added nor linked. */
+  manualMatches?: ManualMatchDecisions;
+}
+
+/**
+ * Whether committing adds the entry: new ones always, near-duplicates only when kept, and those
+ * with a Manual match only when chosen. That last choice holds even if the Manual transaction is
+ * gone since, so a row the user skipped is never added.
+ */
+function isAdded(entry: PreviewEntry, decisions: ImportDecisions): boolean {
+  if (entry.status === 'duplicate') return false;
+  const manualMatch = decisions.manualMatches?.[entry.fingerprint];
+  if (manualMatch !== undefined) return manualMatch === 'add';
+  if (entry.status === 'near_duplicate') {
+    return decisions.nearDuplicates?.[entry.fingerprint] === 'keep';
+  }
   return entry.status === 'new';
+}
+
+/** The entries with a Manual match the user has not decided on yet. */
+export function undecidedEntries(
+  entries: readonly PreviewEntry[],
+  decisions: ManualMatchDecisions = {},
+): PreviewEntry[] {
+  return entries.filter(
+    (entry) => entry.status === 'manual_match' && decisions[entry.fingerprint] === undefined,
+  );
 }
 
 export interface PreviewBody {
@@ -91,8 +137,10 @@ export interface PreviewBody {
   isOpeningBalanceDerived: boolean;
   /** Oldest first. */
   entries: PreviewEntry[];
-  /** The entries committing adds, given the near-duplicate decisions (skip by default). */
+  /** The entries committing adds, given the user's choices. */
   added: PreviewEntry[];
+  /** The entries committing links to a Manual transaction, given the user's choices. */
+  linked: ChosenLink<PreviewEntry>[];
   counts: { total: number; new: number; duplicate: number; nearDuplicate: number };
   /** Reconciles with the `added` entries. */
   reconciliation: Reconciliation;
@@ -214,9 +262,8 @@ const sameDayAmount = (bookingDate: string, amountMinor: number): string =>
   `${bookingDate}|${amountMinor}`;
 
 /**
- * The Account's Transactions with the booking date and amount of one of the entries, grouped by
- * that pair. Manual transactions count too: a Manual one entered before the bank file arrives
- * is the typical near-duplicate.
+ * The Account's imported Transactions with the booking date and amount of one of the entries,
+ * grouped by that pair. Manual transactions are looked up by `findManualMatches` instead.
  */
 async function loadSameDayAmounts(
   db: Queryable,
@@ -227,7 +274,7 @@ async function loadSameDayAmounts(
   if (entries.length === 0) return byKey;
   const result = await db.query<Transaction>(
     `${SELECT_TRANSACTION}
-     WHERE t.account_id = $1
+     WHERE t.account_id = $1 AND NOT t.is_manual
        AND (t.booking_date, t.amount_minor) IN (
          SELECT * FROM unnest($2::date[], $3::bigint[]))
      ORDER BY ${TRANSACTION_ORDER}`,
@@ -240,10 +287,21 @@ async function loadSameDayAmounts(
   return byKey;
 }
 
+function entryStatus(
+  isDuplicate: boolean,
+  manualMatches: readonly Transaction[],
+  nearDuplicates: readonly Transaction[],
+): EntryStatus {
+  if (isDuplicate) return 'duplicate';
+  if (manualMatches.length > 0) return 'manual_match';
+  return nearDuplicates.length > 0 ? 'near_duplicate' : 'new';
+}
+
 /**
  * Stages 3 and 4: Fingerprint each entry and classify it against the Account's Transactions:
- * a known Fingerprint is a duplicate; otherwise an existing Transaction with the same booking
- * date and amount makes it a near-duplicate; otherwise it is new.
+ * a known Fingerprint is a duplicate; otherwise a Manual transaction it may be makes it a Manual
+ * match; otherwise an imported Transaction with the same booking date and amount makes it a
+ * near-duplicate; otherwise it is new.
  */
 async function classifyEntries(
   db: Queryable,
@@ -257,57 +315,85 @@ async function classifyEntries(
   );
   const known = new Set(existing.rows.map((row) => row.fingerprint));
   const sameDayAmounts = await loadSameDayAmounts(db, account.id, entries);
+  const manualMatches = await findManualMatches(db, account.id, entries);
   return entries.map((entry, index) => {
     const fingerprint = fingerprints[index]!;
     const isDuplicate = known.has(fingerprint);
     known.add(fingerprint);
+    const matches = isDuplicate ? [] : manualMatches[index]!;
     const candidates = isDuplicate
       ? []
       : (sameDayAmounts.get(sameDayAmount(entry.bookingDate, entry.amountMinor)) ?? []);
-    const status: EntryStatus = isDuplicate
-      ? 'duplicate'
-      : candidates.length > 0
-        ? 'near_duplicate'
-        : 'new';
+    const status = entryStatus(isDuplicate, matches, candidates);
     return {
       ...entry,
       fingerprint,
       status,
       nearDuplicates: candidates,
+      manualMatches: matches,
       classification: null,
       transferCandidates: [],
     };
   });
 }
 
+/** The fields Rules must leave alone on a linked Transaction: the locked and the filled ones. */
+function keptFields(classification: Classification): ClassificationField[] {
+  const { payee, category, tags, splitLines, lockedFields } = classification;
+  return [
+    ...lockedFields,
+    ...(payee ? (['payee'] as const) : []),
+    ...(category || splitLines.length > 0 ? (['category'] as const) : []),
+    ...(tags.length > 0 ? (['tags'] as const) : []),
+  ];
+}
+
 /**
- * Stage 5: run the Rules on every entry a commit may add. New entries have no Payee, no locks
- * and no Transfer yet, so only the bank fields matter.
+ * Stage 5: run the Rules on every entry a commit may add or link. New entries have no Payee, no
+ * locks and no Transfer yet, so only the bank fields matter. On a linked Transaction, Rules see
+ * the row's bank fields and fill only what is empty (ADR-0049).
  */
 async function applyRules(
   db: Queryable,
   account: ImportAccount,
   entries: readonly PreviewEntry[],
+  links: ReadonlyMap<string, Transaction>,
 ): Promise<PreviewEntry[]> {
   const engine = await loadRuleEngine(db);
+  const linkedIds = [...links.values()].map((transaction) => transaction.id);
+  const loaded = linkedIds.length === 0 ? [] : await loadClassifications(db, linkedIds);
+  const classifications = new Map(loaded.map((row) => [row.transactionId, row]));
   return entries.map((entry) => {
     if (entry.status === 'duplicate') return entry;
-    const subject = ruleSubject({ ...entry, accountId: account.id }, null, false);
+    const linked = links.get(entry.fingerprint);
+    const current = linked && classifications.get(linked.id);
+    const subject = ruleSubject(
+      { ...entry, accountId: account.id },
+      current ? { payee: current.payee, lockedFields: keptFields(current) } : null,
+      linked !== undefined && linked.transferId !== null,
+    );
     const evaluation = evaluateRules(engine.compiled, subject);
     return { ...entry, classification: describeEvaluation(engine, evaluation) };
   });
 }
 
-/** Stage 6: Transfer candidates on all other Accounts for every entry a commit may add. */
+/**
+ * Stage 6: Transfer candidates on all other Accounts for every entry a commit may add. A linked
+ * Transaction keeps the Transfer and Category it has, so its entry gets none.
+ */
 async function findTransfers(
   db: Queryable,
   account: ImportAccount,
   entries: readonly PreviewEntry[],
+  links: ReadonlyMap<string, Transaction>,
 ): Promise<PreviewEntry[]> {
   const candidates = await findImportTransferCandidates(
     db,
     account.id,
-    entries.map((entry) => ({ ...entry, skip: entry.status === 'duplicate' })),
+    entries.map((entry) => ({
+      ...entry,
+      skip: entry.status === 'duplicate' || links.has(entry.fingerprint),
+    })),
   );
   return entries.map((entry, index) => ({ ...entry, transferCandidates: candidates[index]! }));
 }
@@ -321,21 +407,34 @@ function periodEnd(statement: ParsedStatement): string | null {
   return statement.to ?? statement.entries.at(-1)?.bookingDate ?? null;
 }
 
+/** The Account's balances around the period, with each linked Transaction on its row's date. */
 async function loadBalances(
   db: Queryable,
   accountId: string,
   statement: ParsedStatement,
+  linked: readonly ChosenLink<PreviewEntry>[],
 ): Promise<AccountBalances> {
   const result = await db.query<AccountBalances>(
-    `SELECT EXISTS (SELECT 1 FROM "transaction" t WHERE t.account_id = a.id) AS "hasTransactions",
-            a.opening_balance_minor + COALESCE((SELECT sum(t.amount_minor) FROM "transaction" t
-              WHERE t.account_id = a.id AND ($2::date IS NULL OR t.booking_date < $2)), 0)::bigint
+    `WITH held AS (
+       SELECT t.amount_minor, coalesce(l.booking_date, t.booking_date) AS booking_date
+       FROM "transaction" t
+       LEFT JOIN unnest($4::uuid[], $5::date[]) AS l (id, booking_date) ON l.id = t.id
+       WHERE t.account_id = $1)
+     SELECT EXISTS (SELECT 1 FROM held) AS "hasTransactions",
+            a.opening_balance_minor + COALESCE((SELECT sum(h.amount_minor) FROM held h
+              WHERE $2::date IS NULL OR h.booking_date < $2), 0)::bigint
               AS "balanceBeforePeriodMinor",
-            a.opening_balance_minor + COALESCE((SELECT sum(t.amount_minor) FROM "transaction" t
-              WHERE t.account_id = a.id AND ($3::date IS NULL OR t.booking_date <= $3)), 0)::bigint
+            a.opening_balance_minor + COALESCE((SELECT sum(h.amount_minor) FROM held h
+              WHERE $3::date IS NULL OR h.booking_date <= $3), 0)::bigint
               AS "balanceAtPeriodEndMinor"
      FROM account a WHERE a.id = $1`,
-    [accountId, periodStart(statement), periodEnd(statement)],
+    [
+      accountId,
+      periodStart(statement),
+      periodEnd(statement),
+      linked.map((link) => link.transaction.id),
+      linked.map((link) => link.entry.bookingDate),
+    ],
   );
   return result.rows[0]!;
 }
@@ -343,20 +442,31 @@ async function loadBalances(
 /**
  * Runs the stages after parsing against the Account's current Transactions. Read-only, so a
  * preview can be rebuilt at any time; commit rebuilds it inside its transaction with the
- * user's near-duplicate decisions (none: every near-duplicate is skipped).
+ * user's choices.
  */
 export async function buildPreview(
   db: Queryable,
   account: ImportAccount,
   statement: ParsedStatement,
-  decisions: NearDuplicateDecisions = {},
+  decisions: ImportDecisions = {},
 ): Promise<PreviewBody> {
   checkStatementAccount(account, statement);
   const classified = await classifyEntries(db, account, statement.entries);
-  const entries = await findTransfers(db, account, await applyRules(db, account, classified));
+  const links = new Map(
+    resolveLinks(classified, decisions.manualMatches ?? {}, account).map((link) => [
+      link.entry.fingerprint,
+      link.transaction,
+    ]),
+  );
+  const ruled = await applyRules(db, account, classified, links);
+  const entries = await findTransfers(db, account, ruled, links);
+  const linked = entries.flatMap((entry) => {
+    const transaction = links.get(entry.fingerprint);
+    return transaction ? [{ entry, transaction }] : [];
+  });
   const newEntries = entries.filter((entry) => entry.status === 'new');
   const added = entries.filter((entry) => isAdded(entry, decisions));
-  const balances = await loadBalances(db, account.id, statement);
+  const balances = await loadBalances(db, account.id, statement, linked);
   const opening = statementOpeningMinor(statement);
   const start = periodStart(statement);
   const { from, to, currency, closingBalanceMinor } = statement;
@@ -365,6 +475,7 @@ export async function buildPreview(
     isOpeningBalanceDerived: statement.openingBalanceMinor === null && opening !== null,
     entries,
     added,
+    linked,
     counts: {
       total: entries.length,
       new: newEntries.length,

@@ -241,6 +241,12 @@ export const STEP_LINK_CLASS =
   'touch-target inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft hover:underline';
 export const STEP_LINK_DISABLED_CLASS =
   'inline-flex items-center gap-1.5 text-sm font-medium text-faint';
+/**
+ * A radio button's label in a list of choices. On a touch screen its own height is the 44px
+ * target: a `touch-target` overlay would reach the choice above or below (ADR-0034).
+ */
+export const CHOICE_LABEL_CLASS =
+  'flex items-baseline gap-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center';
 /** A keyboard shortcut's hint beside the control it triggers (`j`, `k`): a small key cap. */
 export const KEY_HINT_CLASS =
   'rounded-md border border-rule bg-sunken px-1 font-mono text-xs leading-4 font-normal text-muted';
