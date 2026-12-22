@@ -1,6 +1,7 @@
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { BadgeTone } from '@/components/surface';
 import { NUMBER_FORMATS, type Formatter } from '@/lib/format';
+import { logoUrl } from '@/lib/website';
 import type { UrlParams } from '@/lib/reporting/report-params';
 import {
   chargeKey,
@@ -154,5 +155,60 @@ export function sectionsOf<T extends Pick<RecurringPayment, 'dismissalId'>>(list
     recurringPayments: list.recurringPayments.filter(isKept),
     ended: list.ended.filter(isKept),
     dismissed: [...list.recurringPayments, ...list.ended].filter((payment) => !isKept(payment)),
+  };
+}
+
+/** How many of its latest charges an opened row lists; its Drill-down lists them all. */
+const LATEST_CHARGES = 6;
+
+/** A listed Recurring payment as plain data, its words written, for the client's what-if list. */
+export interface PaymentRowData {
+  /** A series has no stored id: its first charge names it. */
+  key: string;
+  name: string;
+  logoUrl: string | null;
+  /** Its Drill-down. */
+  href: string;
+  cadence: string;
+  /** "Next around 5 April". */
+  nextText: string;
+  nextDate: string;
+  /** In CHF minor units; null, as its text, when there is no FX rate yet. */
+  yearlyMinor: number | null;
+  yearlyText: string | null;
+  working: string;
+  badges: Badge[];
+  charges: ChargeRef[];
+  /** Newest first. */
+  latestCharges: { key: string; dateText: string; amountText: string }[];
+}
+
+export function paymentRowData(
+  payment: RecurringPayment,
+  today: string,
+  fmt: Formatter,
+): PaymentRowData {
+  const { charges, currency, yearlyCost } = payment;
+  return {
+    key: chargeKey(charges[0]!),
+    name: payment.payee.name,
+    logoUrl: logoUrl(payment.payee.website),
+    href: drillHref(payment),
+    cadence: cadenceLabel(payment.cadence),
+    nextText: `Next ${aroundDate(payment.nextExpectedDate, today)}`,
+    nextDate: payment.nextExpectedDate,
+    yearlyMinor: yearlyCost?.amountMinor ?? null,
+    yearlyText: yearlyCost && fmt.amount(yearlyCost.amountMinor, { currency: BASE_CURRENCY }),
+    working: yearlyCostWorking(payment, fmt),
+    badges: badgesOf(payment, fmt),
+    charges: charges.map(({ kind, id }) => ({ kind, id })),
+    latestCharges: charges
+      .slice(-LATEST_CHARGES)
+      .reverse()
+      .map((charge) => ({
+        key: chargeKey(charge),
+        dateText: fmt.date(charge.bookingDate),
+        amountText: fmt.amount(charge.amountMinor, { currency }),
+      })),
   };
 }

@@ -6,12 +6,10 @@ import { Logo } from '@/components/logo';
 import {
   BADGE_CLASS,
   CARD_CLASS,
-  HEADLINE_AMOUNT_CLASS,
   PAGE_TITLE_CLASS,
   SMALL_BUTTON_CLASS,
 } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
-import { plural } from '@/lib/reporting/drill-summary';
 import { logoUrl } from '@/lib/website';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
@@ -27,9 +25,6 @@ import {
   type RecurringPayment,
   type RecurringPaymentList,
 } from '@/server/services/recurring-payments';
-import { PrototypeSwitcher } from './prototype/prototype-switcher';
-import { RecurringPrototype, type VariantKey } from './prototype/recurring-prototype';
-import { toPrototype } from './prototype/to-prototype';
 import { dismissRecurringPaymentAction, restoreRecurringPaymentAction } from './actions';
 import {
   aroundDate,
@@ -37,45 +32,26 @@ import {
   cadenceLabel,
   drillHref,
   minimumChargesText,
+  paymentRowData,
   sectionsOf,
   yearlyCostWorking,
 } from './view';
+import { WhatIfPayments } from './what-if';
 
 export const metadata: Metadata = { title: 'Recurring payments · Finance Manager' };
-
-const PROTOTYPE_VARIANTS: readonly VariantKey[] = ['A', 'B', 'C'];
 
 /**
  * The Recurring payments page (spec: Recurring payments; ADR-0011): the series recognised from
  * recorded Transactions as of today, highest yearly cost first, with the total of the active,
- * Missed and Not yet imported ones. Below, collapsed and out of the total: the Ended ones, and the
+ * Missed and Not yet imported ones, each of which can be left out to see the year without it
+ * (ADR-0050). Below, collapsed and out of the total: the Ended ones, and the
  * dismissed ones (Ended or not), where they can be restored.
  */
-export default async function RecurringPaymentsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ variant?: string | string[] }>;
-}) {
+export default async function RecurringPaymentsPage() {
   const ctx = await getServiceContext();
   const today = swissToday();
   const [list, fmt] = await Promise.all([listRecurringPayments(ctx, { today }), getFormatter()]);
   const isEmpty = list.recurringPayments.length === 0 && list.ended.length === 0;
-
-  // PROTOTYPE (see ./prototype/model.ts): `?variant=A|B|C` swaps the rendering, never in production.
-  const isPrototyping = process.env.NODE_ENV !== 'production' && !isEmpty;
-  const { variant: requested } = await searchParams;
-  const variant = isPrototyping
-    ? (PROTOTYPE_VARIANTS.find((key) => key === requested) ?? null)
-    : null;
-  if (variant) {
-    const payments = toPrototype([...list.recurringPayments, ...list.ended], today, fmt);
-    return (
-      <>
-        <RecurringPrototype variant={variant} today={today} payments={payments} />
-        <PrototypeSwitcher current={variant} />
-      </>
-    );
-  }
 
   return (
     <section className="flex flex-col gap-6">
@@ -86,7 +62,6 @@ export default async function RecurringPaymentsPage({
         </p>
       </header>
       {isEmpty ? <EmptyState /> : <PaymentSections list={list} today={today} fmt={fmt} />}
-      {isPrototyping && <PrototypeSwitcher current={null} />}
     </section>
   );
 }
@@ -101,25 +76,14 @@ interface PaymentSectionsProps extends RowContext {
   list: RecurringPaymentList;
 }
 
-/** The total, the listed series, then the collapsed Ended and Dismissed sections. */
+/** The total beside the listed series, then the collapsed Ended and Dismissed sections. */
 function PaymentSections({ list, today, fmt }: PaymentSectionsProps) {
   const { recurringPayments, ended, dismissed } = sectionsOf(list);
   return (
     <>
-      <section aria-label="Yearly cost" className="flex flex-col gap-1">
-        <p className="text-sm text-muted">Yearly cost</p>
-        <p className={HEADLINE_AMOUNT_CLASS}>
-          {fmt.amount(list.totalYearlyCostMinor, { currency: BASE_CURRENCY })}
-        </p>
-        <p className="text-sm text-muted">
-          {plural(recurringPayments.length, 'Recurring payment')}
-        </p>
-      </section>
-      {recurringPayments.length > 0 && (
-        <ul aria-label="Recurring payments" className={`${CARD_CLASS} divide-y divide-rule`}>
-          <PaymentRows payments={recurringPayments} today={today} fmt={fmt} action="dismiss" />
-        </ul>
-      )}
+      <WhatIfPayments
+        payments={recurringPayments.map((payment) => paymentRowData(payment, today, fmt))}
+      />
       {ended.length > 0 && <EndedSection ended={ended} today={today} fmt={fmt} />}
       <DismissedSection payments={dismissed} today={today} fmt={fmt} />
     </>

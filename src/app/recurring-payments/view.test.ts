@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createFormatter, DEFAULT_DISPLAY_SETTINGS } from '@/lib/format';
-import { CADENCES } from '@/server/services/recurring-payments';
+import { CADENCES, type RecurringPayment } from '@/server/services/recurring-payments';
 import {
   aroundDate,
   badgesOf,
@@ -8,6 +8,7 @@ import {
   chargeFromParams,
   drillHref,
   minimumChargesText,
+  paymentRowData,
   sectionsOf,
   yearlyCostWorking,
 } from './view';
@@ -182,5 +183,48 @@ describe('sectionsOf', () => {
       ended: [series('Spotify', null)],
       dismissed: [series('Gym', 'd1'), series('Magazine', 'd2')],
     });
+  });
+});
+
+describe('paymentRowData', () => {
+  const charges = Array.from({ length: 8 }, (_, index) => ({
+    kind: 'transaction' as const,
+    id: `00000000-0000-4000-8000-00000000000${index}`,
+    transactionId: `00000000-0000-4000-8000-00000000000${index}`,
+    accountId: 'account',
+    bookingDate: `2025-0${index + 1}-05`,
+    amountMinor: 2190,
+  }));
+  const payment: RecurringPayment = {
+    payee: { id: 'payee', name: 'Streamflix', website: null },
+    currency: 'CHF',
+    cadence: 'monthly',
+    chargesPerYear: 12,
+    lastAmountMinor: 2190,
+    previousAmountMinor: 2190,
+    lastChargeDate: '2025-08-05',
+    nextExpectedDate: '2025-09-05',
+    yearlyCost: null,
+    state: 'active',
+    flags: [],
+    dismissalId: null,
+    charges,
+  };
+
+  it('lists the latest six charges, newest first, and keeps every charge for Dismiss', () => {
+    const row = paymentRowData(payment, '2025-08-20', fmt);
+    expect(row.latestCharges).toHaveLength(6);
+    expect(row.latestCharges[0]).toMatchObject({
+      dateText: '05.08.2025',
+      amountText: 'CHF 21.90',
+    });
+    expect(row.charges).toHaveLength(8);
+    expect(row.nextText).toBe('Next around 5 September');
+  });
+
+  it('has no yearly cost, as a figure or as text, without an FX rate', () => {
+    const row = paymentRowData(payment, '2025-08-20', fmt);
+    expect(row.yearlyMinor).toBeNull();
+    expect(row.yearlyText).toBeNull();
   });
 });

@@ -63,8 +63,9 @@ A Recurring payments page recognises, from Transactions already recorded, each P
 - **Page.**
   - A new route, with a nav entry in the Money group of `NAV_GROUPS`.
   - A headline total, then one row per series: Payee, cadence, last amount, yearly cost with its working, next expected date, and flags. Ordered by yearly cost, highest first.
+  - Each payment can be left out of the total to see the year without it; nothing is saved (ADR-0050).
   - Collapsed Ended and Dismissed sections below.
-  - A row opens a Drill-down of its charges. The yearly cost is shown as text, not as a drillable number.
+  - A row opens in place to its latest charges, with a link to a Drill-down of all of them. The yearly cost is shown as text, not as a drillable number.
   - Styled with `docs/design-system.md` tokens and the `surface.ts` primitives.
 - **Docs.** The glossary defines Recurring payment, Missed and Ended. The v1 spec's Out of Scope list is narrowed: forecasting is still out except a Recurring payment's next expected date, and scheduled Transactions are still out.
 
