@@ -30,15 +30,23 @@ The rate on a given date for converting one Currency into the Base currency. A C
 _Avoid_: Exchange rate, conversion rate
 
 **Net worth**:
-The sum, in the Base currency, of every Account's balance on a date, each converted at that date's FX rate, plus every Real Estate's value on that date. A loan's balance counts against it. It moves with FX rates even when no money moves.
+The sum, in the Base currency, of every Account's balance on a date, each converted at that date's FX rate, plus every Real Estate's and Life policy's value on that date. A loan's balance counts against it, and a Pension asset never counts in it. It moves with FX rates even when no money moves.
 _Avoid_: Wealth, assets, total balance
 
+**Net worth including pension**:
+Net worth plus the value today of every Pension asset, before tax. It is always named in full, never "Net worth".
+_Avoid_: Total wealth, gross net worth
+
 **Liquid assets**:
-On the Account balances Card, the sum in the Base currency of every shown Account's balance today except a loan's, each converted at today's FX rate. Every kind but loan counts, a 3a or credit card Account included.
+On the Account balances Card, what the household can use: the sum in the Base currency of every shown Account's balance today except a loan's or a 3a's, each converted at today's FX rate, plus the value today of every Life policy not tied to 3a. A credit card Account counts.
 _Avoid_: Cash, available money
 
+**Locked**:
+On the Account balances Card, what counts in Net worth but can only be withdrawn in the cases the law allows: the sum of every shown 3a Account's balance today and the value today of every Life policy tied to 3a. A Pension asset is not Locked; it stands outside Net worth.
+_Avoid_: Blocked, frozen, illiquid assets
+
 **Debt**:
-On the Account balances Card, the sum in the Base currency of every shown loan Account's balance today, each converted at today's FX rate. Liquid assets, Real Estate and Debt make the Card's Net worth.
+On the Account balances Card, the sum in the Base currency of every shown loan Account's balance today, each converted at today's FX rate. Liquid assets, Locked, Real Estate and Debt make the Card's Net worth.
 _Avoid_: Liabilities, loans total
 
 **FX effect**:
@@ -46,8 +54,26 @@ The part of the change in Net worth over a stretch of time that comes from FX ra
 _Avoid_: Forex effect, currency gain, currency loss, exchange effect
 
 **Valuation effect**:
-The part of the change in Net worth over a stretch of time that comes from Real Estate values moving: each Real Estate's value at the stretch's end less its value at its start.
+The part of the change in Net worth over a stretch of time that comes from the values of Real Estate and Life policies moving: each one's value at the stretch's end less its value at its start. Pension assets never count in it.
 _Avoid_: Revaluation, appreciation, property gain
+
+### Pension and insurance
+
+**Holder**:
+The person a 3a Account, a Pension asset or a Life policy belongs to, by name. It is a label, not a login.
+_Avoid_: Owner, user, member
+
+**Pension asset**:
+A pension fund or vested benefits balance of one Holder, valued by hand in the Base currency, before tax, from its certificate. It is not an Account. Its value on a date is the latest entered on or before that date, and nothing before the first; once closed, its last value is zero. It counts only in Net worth including pension.
+_Avoid_: Second pillar, LPP, retirement account
+
+**Life policy**:
+A life insurance contract of one Holder, valued by hand in the Base currency at its surrender value, never its insured sum, and dated as a Pension asset is. It is either tied to 3a or can be surrendered freely. It counts in Net worth.
+_Avoid_: Insurance, insured sum
+
+**Pension page**:
+The page of each Holder's 3a Accounts, Pension assets and Life policies, with their total per Holder and the date of each entered value, and Net worth including pension.
+_Avoid_: Retirement page
 
 ### Borrowing
 
@@ -198,7 +224,7 @@ The state of an imported Account whose data ends too long ago, counted from the 
 _Avoid_: Outdated, old
 
 **Attention item**:
-A condition in the current data that asks the user to act, one per kind and subject: the FX rates are Stale; an Account fails the Completeness check (Stale, never imported, with Gaps, or not adding up to its Statement balance); Transactions are Unclassified; a Recurring payment is Missed or has a Price increase; a Tranche reaches its Maturity date within six months, or has passed it with a balance left; a Mortgage names no Real Estate. It exists only while its condition holds and goes away by itself once fixed. It is never stored, and it links to where it is fixed.
+A condition in the current data that asks the user to act, one per kind and subject: the FX rates are Stale; an Account fails the Completeness check (Stale, never imported, with Gaps, or not adding up to its Statement balance); Transactions are Unclassified; a Recurring payment is Missed or has a Price increase; a Tranche reaches its Maturity date within six months, or has passed it with a balance left; a Mortgage names no Real Estate; a Pension asset's or Life policy's last value, unless zero, is more than 15 months old. It exists only while its condition holds and goes away by itself once fixed. It is never stored, and it links to where it is fixed.
 _Avoid_: Notification, alert, event, warning
 
 ### Classification
@@ -302,7 +328,7 @@ The landing page: a single fixed page of reports, read over one Period at a time
 _Avoid_: Analysis page, reports page, dashboard, widget
 
 **Critique prompt**:
-Text built from Analytics as read, its Period and each Card's Card Period, for the reader to copy and paste into an AI assistant of their choice, asking it to critique the household's finances. It carries figures only, never a Transaction, Payee or Bank, and the app never sends it anywhere itself.
+Text built from Analytics as read, its Period and each Card's Card Period, for the reader to copy and paste into an AI assistant of their choice, asking it to critique the household's finances. It carries figures only, never a Transaction, Payee, Bank or Holder, and the app never sends it anywhere itself.
 _Avoid_: Export, share, AI prompt, report
 
 **Categories per interval**:
@@ -342,11 +368,11 @@ All the money that moved in and out over a stretch of time, Transfers left out: 
 _Avoid_: Net incl. Capital, net profit, net result, bottom line
 
 **Profit and loss**:
-The statement of a Period on Analytics: its Income, Expense, Profit, Capital, Unclassified (when there is any) and Net cash flow, then the FX effect (when any Account outside the Base currency holds money or moves it in the Period or its Comparison period), the Valuation effect (when any Real Estate has a value in the Period or its Comparison period), Other balance changes (when there are any in the Period or its Comparison period) and the change in Net worth over the Period, which they add up to from Net cash flow; each beside its value over the Comparison period and the change. Capital, Unclassified, the FX effect, the Valuation effect and Other balance changes are neither good nor bad. The FX effect, Other balance changes and the change in Net worth open the Accounts, and the Valuation effect its Real Estate, not a Drill-down.
+The statement of a Period on Analytics: its Income, Expense, Profit, Capital, Unclassified (when there is any) and Net cash flow, then the FX effect (when any Account outside the Base currency holds money or moves it in the Period or its Comparison period), the Valuation effect (when any Real Estate or Life policy has a value in the Period or its Comparison period), Other balance changes (when there are any in the Period or its Comparison period) and the change in Net worth over the Period, which they add up to from Net cash flow; each beside its value over the Comparison period and the change. Capital, Unclassified, the FX effect, the Valuation effect and Other balance changes are neither good nor bad. The FX effect, Other balance changes and the change in Net worth open the Accounts, and the Valuation effect its Real Estate or the Pension page (the Accounts when both have a value, with what each did under it, opening its own page), not a Drill-down.
 _Avoid_: P&L, income statement, statement, summary
 
 **Other balance changes**:
-The part of the change in Net worth over a stretch of time that is neither Net cash flow nor the FX effect: an Account's opening balance when it opens within the stretch, a change in a loan's Balance snapshots, an Account left out for want of an FX rate. A cross-currency Transfer whose sides fall on different days counts what it gained or lost against the FX rate on the later side's date; until then, the money in transit is an Other balance change.
+The part of the change in Net worth over a stretch of time that is none of Net cash flow, the FX effect and the Valuation effect: an Account's opening balance when it opens within the stretch, a change in a loan's Balance snapshots, an Account left out for want of an FX rate. A cross-currency Transfer whose sides fall on different days counts what it gained or lost against the FX rate on the later side's date; until then, the money in transit is an Other balance change.
 _Avoid_: Remainder, unexplained, adjustments
 
 **Comparison period**:

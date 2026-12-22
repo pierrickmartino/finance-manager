@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { whileTableLocked } from './support/table-lock';
 import { WIDE } from './support/transactions';
 import {
   viewTransitionMotionDuring,
@@ -22,12 +23,25 @@ async function openAnalytics(page: Page): Promise<void> {
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
 }
 
+/**
+ * Loads Analytics with some of its sections sure to arrive after the page: Account balances waits
+ * on the Real Estate values, which the app shell does not read, until the page has shown.
+ */
+async function loadWithLateSections(page: Page): Promise<void> {
+  await whileTableLocked('valuation', async () => {
+    await page.goto('/analytics', { waitUntil: 'commit' });
+    // The page itself, not its skeleton, which has no Period control.
+    await expect(page.getByRole('form', { name: 'Period' })).toBeVisible();
+    await expect(page.locator('[aria-busy="true"]').first()).toBeVisible();
+  });
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+}
+
 test('sections streamed after the page fade in, and nothing else moves', async ({ page }) => {
   await page.setViewportSize(WIDE);
 
   const motion = await viewTransitionMotionDuringLoad(page, async () => {
-    await page.goto('/analytics');
-    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+    await loadWithLateSections(page);
   });
 
   const fades = motion.filter((animation) =>
@@ -79,8 +93,7 @@ test('under reduced motion, streamed sections appear without a fade', async ({ p
   await page.setViewportSize(WIDE);
 
   const motion = await viewTransitionMotionDuringLoad(page, async () => {
-    await page.goto('/analytics');
-    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+    await loadWithLateSections(page);
   });
 
   expect(motion).toEqual([]);

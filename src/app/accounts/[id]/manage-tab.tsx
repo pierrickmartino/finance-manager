@@ -4,6 +4,7 @@ import { getServiceContext } from '@/server/app-context';
 import { IMPORT_FORMAT_LABELS, type Account } from '@/server/services/accounts';
 import type { SnapshotCheck } from '@/server/services/balance-snapshots';
 import { listBanks } from '@/server/services/banks';
+import { listHolders } from '@/server/services/pension';
 import { listImports } from '@/server/services/imports';
 import { listManualTransactions } from '@/server/services/transactions/manual';
 import { previewImportAction } from '../../imports/actions';
@@ -40,8 +41,9 @@ function sectionsOf(account: Account): { id: string; label: string }[] {
  */
 export async function ManageTab({ account, snapshots, fmt }: ManageTabProps) {
   const ctx = await getServiceContext();
-  const [banks, imports, manualTransactions] = await Promise.all([
+  const [banks, holders, imports, manualTransactions] = await Promise.all([
     listBanks(ctx),
+    listHolders(ctx),
     listImports(ctx, account.id),
     listManualTransactions(ctx, account.id),
   ]);
@@ -88,13 +90,15 @@ export async function ManageTab({ account, snapshots, fmt }: ManageTabProps) {
             Settings
           </h2>
           <span className="ml-2 text-sm text-muted group-open:hidden">
-            Bank, name, Currency, IBAN, Import format, opening balance, Archive
+            Bank, name, Currency, {account.kind === '3a' && 'Holder, '}IBAN, Import format, opening
+            balance, Archive
           </span>
         </summary>
         <div className="flex flex-col gap-6 pt-3">
           <AccountForm
             key={JSON.stringify(account)}
             banks={banks}
+            holders={holders}
             account={account}
             action={updateAccountAction.bind(null, account.id)}
             submitLabel="Save"

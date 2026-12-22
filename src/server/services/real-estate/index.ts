@@ -1,3 +1,4 @@
+export type { OnDateInput } from '../dated-values';
 export {
   createRealEstate,
   deleteRealEstate,
@@ -6,7 +7,6 @@ export {
   realEstateTotalsOn,
   realEstateValuedBetween,
   renameRealEstate,
-  type OnDateInput,
   type RealEstate,
   type RealEstateInput,
   type RealEstateValue,

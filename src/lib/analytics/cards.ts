@@ -65,14 +65,33 @@ export interface ProfitPerIntervalCard extends CardBase {
  */
 export interface AccountBalancesCard extends CardBase {
   id: 'account-balances';
-  /** Liquid assets (GLOSSARY): every shown Account but the loans, by Bank, its total the subtotal. */
+  /**
+   * Liquid assets (GLOSSARY): every shown Account but the 3a and loan ones, by Bank, and each Life
+   * policy not tied to 3a, its total the subtotal.
+   */
   liquidAssets: BankStripMark;
+  /**
+   * Locked (GLOSSARY): the shown 3a Accounts, by Bank, and each Life policy tied to 3a, its total
+   * the subtotal; no items when none.
+   */
+  locked: BankStripMark;
   /** Debt (GLOSSARY): the shown loan Accounts, by Bank, its total the subtotal; no items when none. */
   debt: BankStripMark;
   /** Each Real Estate worth more than zero today, its total the subtotal; no items when none. */
   realEstate: RealEstateStripMark;
-  /** Net worth today: Liquid assets, Real Estate and Debt, the Card's foot. */
+  /** Net worth today: Liquid assets, Locked, Real Estate and Debt, the Card's foot. */
   net: AccountBalancesNet;
+  /** What the Pension assets add beside Net worth; null when none is worth more than zero today. */
+  pension: AccountBalancesPension | null;
+}
+
+/** The Card's figure beside Net worth (GLOSSARY: Net worth including pension, ADR-0048). */
+export interface AccountBalancesPension {
+  /** Every Pension asset's value today, in CHF minor units. */
+  assetsMinor: number;
+  netWorthIncludingPensionMinor: number;
+  /** The Pension page. */
+  href: string;
 }
 
 /** The Account balances Card's foot: Net worth today, every section together. */
@@ -80,10 +99,12 @@ export interface AccountBalancesNet {
   /** CHF minor units; null when no balance could be converted. */
   total: number | null;
   href: string;
-  /** The Accounts counted on both sides. */
+  /** The Accounts counted on every side. */
   accountCount: number;
   /** The Real Estate counted. */
   realEstateCount: number;
+  /** The Life policies counted, on either side. */
+  lifePolicyCount: number;
 }
 
 /** What the EUR FX rate is quoted in: under its Card's title, in its line's words and its prompt. */

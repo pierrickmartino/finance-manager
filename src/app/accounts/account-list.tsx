@@ -7,9 +7,10 @@ import type { Formatter } from '@/lib/format';
 import { logoUrl } from '@/lib/website';
 import type { AccountBalance } from '@/server/services/accounts/balances';
 import type { AccountKind } from '@/lib/accounts/kinds';
+import type { ValuedLifePolicy } from '@/server/services/pension';
 import type { RealEstateValue } from '@/server/services/real-estate';
 import { AccountListNav, AccountRowLink } from './accounts-pending';
-import { RealEstateLines } from './real-estate-lines';
+import { LifePolicyLines, RealEstateLines } from './valued-lines';
 import {
   accountsHref,
   groupByBank,
@@ -26,6 +27,8 @@ interface AccountListProps {
   balances: AccountBalance[];
   /** Each Real Estate, listed under the Accounts; none when the list is narrowed to a kind. */
   realEstate: readonly RealEstateValue[];
+  /** Each Life policy, listed after them; none when the list is narrowed to a kind. */
+  lifePolicies: readonly ValuedLifePolicy[];
   /** The selected Account's id; none while no Account is listed. */
   selected: string | undefined;
   /** The requested `?date=`, kept by every link. */
@@ -52,10 +55,10 @@ interface ListContext {
 /**
  * The master list: Accounts grouped by Bank, each Bank with its logo and its CHF total, each
  * Account with its balance in its own Currency. Archived Accounts that hold nothing on the date are
- * folded away under "Archived" at the end, open while one of them is selected. Each Real Estate
- * follows the Accounts, as Net worth counts it too.
+ * folded away under "Archived" at the end, open while one of them is selected. Each Real Estate, then
+ * each Life policy, follows the Accounts, as Net worth counts them too.
  */
-export function AccountList({ balances, realEstate, ...context }: AccountListProps) {
+export function AccountList({ balances, realEstate, lifePolicies, ...context }: AccountListProps) {
   const list: ListContext = {
     ...context,
     withoutRate: new Set(rowsWithoutRate(balances).map((row) => row.account.id)),
@@ -66,6 +69,7 @@ export function AccountList({ balances, realEstate, ...context }: AccountListPro
     <AccountListNav className={`${CARD_CLASS} flex min-w-0 flex-col p-2`}>
       <BankGroups rows={shown} list={list} />
       <RealEstateLines realEstate={realEstate} date={context.date} fmt={context.fmt} />
+      <LifePolicyLines lifePolicies={lifePolicies} fmt={context.fmt} />
       {folded.length > 0 && (
         <details
           open={folded.some((row) => row.account.id === context.selected)}

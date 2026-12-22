@@ -44,6 +44,8 @@ async function accountFormInput(formData: FormData): Promise<AccountInput> {
     kind: formText(formData, 'kind') as AccountKind,
     importFormat: formText(formData, 'importFormat') as ImportFormat | '',
     openingDate: formText(formData, 'openingDate'),
+    // Asked for a 3a Account only: any other kind sends none, which clears it.
+    holderId: formText(formData, 'holderId'),
   };
   if (openingBalanceMinor === null) {
     // Say what else is wrong at the same time, so the form shows every error in one go.

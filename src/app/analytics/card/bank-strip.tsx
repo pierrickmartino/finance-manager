@@ -1,12 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { Icon } from '@/components/app-shell/icon';
+import { Icon, type IconName } from '@/components/app-shell/icon';
 import { Logo } from '@/components/logo';
-import type { AccountBalancesNet } from '@/lib/analytics/cards';
+import { NET_WORTH_INCLUDING_PENSION } from '@/lib/pension/links';
+import type { AccountBalancesNet, AccountBalancesPension } from '@/lib/analytics/cards';
 import type {
   BankStripItem,
   BankStripMark,
+  LifePolicyStripItem,
   RealEstateStripItem,
   RealEstateStripMark,
 } from '@/lib/reporting/bank-strip';
@@ -14,9 +16,10 @@ import { useMoney } from './marks';
 
 /**
  * Analytics' Account balances by Bank (docs/design-system.md, "Bank logo"), one strip per side,
- * Liquid assets then Debt: its label, every Bank in one stacked bar, then a key of the Banks,
+ * Liquid assets, Locked then Debt: its label, every Bank in one stacked bar, then a key of the Banks,
  * largest first (a colour tick matching its segment, its logo, its name, a dot per Account and
- * its balance), and the side's subtotal at its foot. Real Estate, between them, is the same strip
+ * its balance), and the side's subtotal at its foot. A Life policy stands among the Banks of its side
+ * with a shield in place of the logo and no dots (ADR-0048). Real Estate, before Debt, is the same strip
  * with a house in place of the logo and no dots: it isn't an Account (ADR-0045). The Net worth
  * row closes the Card.
  */
@@ -33,7 +36,10 @@ const accounts = (count: number): string => `${count} Account${count === 1 ? '' 
 
 const realEstate = (count: number): string => `${count} Real Estate`;
 
-type StripItem = BankStripItem | RealEstateStripItem;
+const lifePolicies = (count: number): string =>
+  `${count} Life ${count === 1 ? 'policy' : 'policies'}`;
+
+type StripItem = BankStripItem | LifePolicyStripItem | RealEstateStripItem;
 
 const isNegative = (item: StripItem): boolean => (item.value ?? 0) < 0;
 
@@ -63,21 +69,22 @@ function AccountDots({ count }: { count: number }) {
   );
 }
 
-/** A Real Estate's mark in the place of a Bank's logo: a house on the monogram's plate. */
-function HouseMark() {
+/** What has no logo, in the place of a Bank's: an icon on the monogram's plate. */
+function IconMark({ name }: { name: IconName }) {
   return (
     <span
       aria-hidden
       className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink-soft"
     >
-      <Icon name="mortgages" className="size-4" />
+      <Icon name={name} className="size-4" />
     </span>
   );
 }
 
-/** What stands before an item's name: a Bank's logo, or a Real Estate's house. */
+/** What stands before an item's name: a Bank's logo, a Life policy's shield or a Real Estate's house. */
 function ItemMarks({ item }: { item: StripItem }) {
-  if (!('accountCount' in item)) return <HouseMark />;
+  if ('isLifePolicy' in item) return <IconMark name="shield" />;
+  if (!('accountCount' in item)) return <IconMark name="mortgages" />;
   return <Logo name={item.name} logoUrl={item.logoUrl} />;
 }
 
@@ -92,7 +99,7 @@ function isOffByRounding({ items, total }: BankStripMark | RealEstateStripMark):
 
 interface BankStripProps {
   mark: BankStripMark | RealEstateStripMark;
-  /** The section it draws: "Liquid assets", "Real Estate" or "Debt". */
+  /** The section it draws: "Liquid assets", "Locked", "Real Estate" or "Debt". */
   label: string;
 }
 
@@ -125,6 +132,7 @@ export function BankStrip({ mark, label }: BankStripProps) {
               <ItemMarks item={item} />
               <span className="min-w-0 flex-1 truncate">{item.name}</span>
               {'accountCount' in item && <AccountDots count={item.accountCount} />}
+              {'isLifePolicy' in item && <span className="sr-only">Life policy</span>}
               {/* A balance is stated, never coloured (ADR-0044). */}
               <span className="shrink-0 text-right whitespace-nowrap tabular-nums">
                 {amountText(item.value, money)}
@@ -148,13 +156,15 @@ export function BankStrip({ mark, label }: BankStripProps) {
   );
 }
 
-/** What the foot counts: its Accounts, then its Real Estate when there is any. */
-const countedText = ({ accountCount, realEstateCount }: AccountBalancesNet): string =>
-  realEstateCount === 0
-    ? accounts(accountCount)
-    : `${accounts(accountCount)} · ${realEstate(realEstateCount)}`;
+/** What the foot counts: its Accounts, then its Real Estate and Life policies when there are any. */
+const countedText = (net: AccountBalancesNet): string =>
+  [
+    accounts(net.accountCount),
+    ...(net.realEstateCount > 0 ? [realEstate(net.realEstateCount)] : []),
+    ...(net.lifePolicyCount > 0 ? [lifePolicies(net.lifePolicyCount)] : []),
+  ].join(' · ');
 
-/** The Card's foot: Net worth today, Liquid assets, Real Estate and Debt, opening the Banks page. */
+/** The Card's foot: Net worth today, Liquid assets, Locked, Real Estate and Debt, opening the Banks page. */
 export function NetRow({ net }: { net: AccountBalancesNet }) {
   const money = useMoney();
   return (
@@ -165,7 +175,23 @@ export function NetRow({ net }: { net: AccountBalancesNet }) {
       <span>
         Net worth <span className="text-xs font-normal text-muted">· {countedText(net)}</span>
       </span>
-      <span className="tabular-nums">{amountText(net.total, money)}</span>
+      <span className="whitespace-nowrap tabular-nums">{amountText(net.total, money)}</span>
+    </Link>
+  );
+}
+
+/** Beside Net worth, quieter than it: Net worth including pension, opening the Pension page. */
+export function PensionRow({ pension }: { pension: AccountBalancesPension }) {
+  const money = useMoney();
+  return (
+    <Link
+      href={pension.href}
+      className="flex items-baseline justify-between gap-3 text-sm font-medium text-ink-soft hover:underline pointer-coarse:py-3"
+    >
+      <span>{NET_WORTH_INCLUDING_PENSION}</span>
+      <span className="whitespace-nowrap tabular-nums">
+        {money(pension.netWorthIncludingPensionMinor)}
+      </span>
     </Link>
   );
 }

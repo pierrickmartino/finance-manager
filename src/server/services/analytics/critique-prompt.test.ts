@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixToday, loadSection, seedClassified, seedEarlyStart } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
+import { seedLifePolicy, seedPensionAsset } from '@test/support/pension';
 import { MONTHLY } from '@test/support/periods';
 import { presetPeriod } from '@/lib/analytics/period';
 import { createAccount, type Account } from '../accounts';
@@ -663,6 +664,121 @@ describe('Critique prompt', () => {
       ["Liquid assets: CHF 2'200", "Real Estate: CHF 500'000", "Net worth: CHF 502'200"].join('\n'),
     );
     expect(balances).not.toMatch(/Qwv/);
+  });
+
+  it('counts Life policies in Liquid assets and Locked, naming no Life policy or Holder', async () => {
+    fixToday('2025-05-20');
+    await household();
+    await seedLifePolicy(t.ctx, 'Qwv Free', false, [['2024-12-31', 15_000_00]]);
+    await seedLifePolicy(t.ctx, 'Qwv Tied', true, [['2024-12-31', 40_000_00]]);
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY);
+
+    const balances = section(text, 'Account balances in CHF');
+    expect(balances).toContain(
+      ["Liquid assets: CHF 17'200", "Locked: CHF 40'000", "Net worth: CHF 57'200"].join('\n'),
+    );
+    // The Account lines alone don't add up to the subtotals, so the prompt says why.
+    expect(balances).toContain(
+      'Liquid assets and Locked also count Life policies at their surrender value, not listed here.',
+    );
+    expect(text).not.toMatch(/Qwv/);
+  });
+
+  it('says nothing of Life policies when none is worth more than zero', async () => {
+    fixToday('2025-05-20');
+    await household();
+    await seedLifePolicy(t.ctx, 'Closed', true, [
+      ['2023-12-31', 8_000_00],
+      ['2024-12-31', 0],
+    ]);
+
+    expect(await buildCritiquePrompt(t.ctx, MONTHLY)).not.toMatch(/Life polic|Locked/);
+  });
+
+  it('states the Pension asset total beside Net worth, naming no Holder or Pension asset', async () => {
+    fixToday('2025-05-20');
+    await household();
+    await seedPensionAsset(t.ctx, 'Qwv Fund', [['2024-12-31', 300_000_00]]);
+    await seedPensionAsset(t.ctx, 'Qwv Vested', [['2024-12-31', 50_000_00]]);
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY);
+
+    expect(section(text, 'Account balances in CHF')).toContain(
+      [
+        "Net worth: CHF 2'200",
+        "Pension assets, before tax and not counted in Net worth: CHF 350'000",
+      ].join('\n'),
+    );
+    expect(text).not.toMatch(/Qwv/);
+    // No figure of one Holder's.
+    expect(text).not.toMatch(/300'000|50'000(?!\d)(?<!350'000)/);
+  });
+
+  it('says nothing of Pension assets when none is worth more than zero', async () => {
+    fixToday('2025-05-20');
+    await household();
+    await seedPensionAsset(t.ctx, 'Fund', [
+      ['2023-12-31', 300_000_00],
+      ['2024-12-31', 0],
+    ]);
+
+    expect(await buildCritiquePrompt(t.ctx, MONTHLY)).not.toMatch(/pension/i);
+  });
+
+  it('states the Pension asset total with nothing else recorded', async () => {
+    fixToday('2025-05-20');
+    await seedPensionAsset(t.ctx, 'Fund', [['2024-12-31', 300_000_00]]);
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY);
+
+    expect(section(text, 'Account balances in CHF')).toContain(
+      [
+        'Net worth: CHF 0',
+        "Pension assets, before tax and not counted in Net worth: CHF 300'000",
+      ].join('\n'),
+    );
+  });
+
+  it('states Liquid assets and Locked apart, with the figures of the Card', async () => {
+    fixToday('2025-05-20');
+    await household();
+    const bank = await createBank(t.ctx, { name: 'Qwv Bank' });
+    await createAccount(t.ctx, {
+      bankId: bank.id,
+      name: 'Retirement',
+      currency: 'CHF',
+      kind: '3a',
+      openingBalanceMinor: 40_000_00,
+    });
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY);
+
+    expect(section(text, 'Account balances in CHF')).toContain(
+      ["Liquid assets: CHF 2'200", "Locked: CHF 40'000", "Net worth: CHF 42'200"].join('\n'),
+    );
+    const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
+    expect(card.liquidAssets.total).toBe(219_950);
+    expect(card.locked.total).toBe(40_000_00);
+    expect(card.net.total).toBe(4_219_950);
+  });
+
+  it('states no Liquid assets when every Account is Locked, as the Card shows none', async () => {
+    fixToday('2025-05-20');
+    const bank = await createBank(t.ctx, { name: 'Qwv Bank' });
+    await createAccount(t.ctx, {
+      bankId: bank.id,
+      name: 'Retirement',
+      currency: 'CHF',
+      kind: '3a',
+      openingBalanceMinor: 40_000_00,
+    });
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY);
+
+    const balances = section(text, 'Account balances in CHF');
+    expect(balances).toContain(["Locked: CHF 40'000", "Net worth: CHF 40'000"].join('\n'));
+    expect(balances).not.toContain('Liquid assets');
   });
 
   it('never names a Payee, a Bank, an IBAN or a Transaction', async () => {

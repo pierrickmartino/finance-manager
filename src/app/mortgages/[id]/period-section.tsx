@@ -11,7 +11,8 @@ import type {
   TranchePeriod,
 } from '@/server/services/mortgages';
 import { mortgageDrillHref, type MortgageDrillRef } from '../view';
-import { ContractRate, HEAD_CELL, NUMBER_CELL, NUMBER_HEAD_CELL, Rate } from './table-cells';
+import { HEAD_CELL, NUMBER_CELL, NUMBER_HEAD_CELL } from '@/components/table-cells';
+import { ContractRate, Rate } from './table-cells';
 
 interface PeriodSectionProps {
   period: MortgagePeriod;

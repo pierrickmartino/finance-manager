@@ -73,6 +73,15 @@ function balanceOn(account: Account, date: string, laterMinor: number): number {
   return account.balanceMinor - laterMinor - opening;
 }
 
+/**
+ * Whether the Account counts on `date`: from its opening date on, or earlier once a Balance
+ * snapshot gives its balance. A snapshot-only Account always does, its balance being zero before
+ * its first snapshot.
+ */
+export function isOpenOn({ openingDate, balanceSnapshotDate }: Account, date: string): boolean {
+  return balanceSnapshotDate !== null || openingDate === null || openingDate <= date;
+}
+
 /** An Account and the day whose end its balance is asked for. */
 export interface DatedAccount {
   account: Account;

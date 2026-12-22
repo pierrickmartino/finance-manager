@@ -3,19 +3,29 @@ import { periodDates } from '../src/lib/analytics/period';
 import { formatPeriod } from '../src/lib/format';
 import { createAccount, listAccounts } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
-import { createRealEstate, recordValuation } from '../src/server/services/real-estate';
+import {
+  createHolder,
+  createLifePolicy,
+  deleteLifePolicy,
+  recordLifePolicyValue,
+} from '../src/server/services/pension';
+import {
+  createRealEstate,
+  deleteRealEstate,
+  recordValuation,
+} from '../src/server/services/real-estate';
 import { createCategory, createCategoryGroup } from '../src/server/services/categories';
 import { backfillRates, type EcbRateSource } from '../src/server/services/fx';
 import { addDays, swissToday } from '../src/server/services/fx/dates';
 import { editClassification } from '../src/server/services/transactions';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
-import { createDb } from '../src/server/db/client';
-import { databaseUrl } from '../test/support/postgres';
 import { keepFxRates, type RestoreFxRates } from './support/attention';
 import { card, cardPlaceholder } from './support/card-layout';
 import { setAsideEurRates } from './support/eur-rates';
 import { expectDirections, seedDirections } from './support/recent-transactions';
+import { hydrated } from './support/hydration';
 import { withServices } from './support/services';
+import { whileTableLocked } from './support/table-lock';
 import {
   columns,
   CURRENT_MONTH,
@@ -616,16 +626,24 @@ test('Recent transactions and Account balances by Bank stay the same whatever th
   await expect(page).toHaveURL(/\/banks\?bank=[0-9a-f-]{36}$/);
 });
 
-test('Account balances splits loan Accounts into Debt, each side closed by its subtotal, Real Estate between them, then Net worth', async ({
+test('Account balances splits 3a Accounts into Locked and loan Accounts into Debt, each side closed by its subtotal, Real Estate before Debt, then Net worth', async ({
   page,
 }) => {
   const bank = `Split bank ${Date.now()}`;
   const home = `Split home ${Date.now()}`;
-  await withServices(async (ctx) => {
+  const policy = `Split policy ${Date.now()}`;
+  const lifePolicyId = await withServices(async (ctx) => {
     const { id: realEstateId } = await createRealEstate(ctx, { name: home });
     await recordValuation(ctx, realEstateId, { date: '2021-01-01', amountMinor: 750_000_00 });
+    const { id: holderId } = await createHolder(ctx, { name: `Split holder ${Date.now()}` });
+    const { id: policyId } = await createLifePolicy(ctx, {
+      name: policy,
+      holderId,
+      isTiedTo3a: true,
+    });
+    await recordLifePolicyValue(ctx, policyId, { date: '2021-01-01', amountMinor: 12_000_00 });
     const { id: bankId } = await createBank(ctx, { name: bank });
-    const account = (name: string, kind: 'current' | 'loan', openingBalanceMinor: number) =>
+    const account = (name: string, kind: 'current' | '3a' | 'loan', openingBalanceMinor: number) =>
       createAccount(ctx, {
         bankId,
         kind,
@@ -636,34 +654,93 @@ test('Account balances splits loan Accounts into Debt, each side closed by its s
         openingDate: '2021-01-01',
       });
     await account('current', 'current', 2_500_00);
+    await account('pillar', '3a', 40_000_00);
     await account('mortgage', 'loan', -300_000_00);
+    return policyId;
   });
 
-  await page.goto('/analytics');
-  const balances = region(page, 'Account balances in CHF');
-  // The Bank stands on both sides, each with only that side's Account.
-  await expect(
-    balances
-      .getByRole('list', { name: 'Liquid assets' })
-      .getByRole('link', { name: new RegExp(`^${bank} 1 Account.*2\\D?500`) }),
-  ).toBeVisible();
-  await expect(
-    balances
-      .getByRole('list', { name: 'Debt' })
-      .getByRole('link', { name: new RegExp(`^${bank} 1 Account.*300\\D?000`) }),
-  ).toBeVisible();
-  // Real Estate stands between the sides, each opening its page, never counted as an Account.
-  await expect(
-    balances
-      .getByRole('list', { name: 'Real Estate' })
-      .getByRole('link', { name: new RegExp(`^${home}.*750\\D?000`) }),
-  ).toHaveAttribute('href', /^\/mortgages\/real-estate\/[0-9a-f-]{36}$/);
-  await expect(balances.getByText('Liquid assets subtotal')).toBeVisible();
-  await expect(balances.getByText('Real Estate subtotal')).toBeVisible();
-  await expect(balances.getByText('Debt subtotal')).toBeVisible();
-  await expect(
-    balances.getByRole('link', { name: /^Net worth · \d+ Accounts · \d+ Real Estate/ }),
-  ).toHaveAttribute('href', '/banks');
+  try {
+    await page.goto('/analytics');
+    const balances = region(page, 'Account balances in CHF');
+    // The Bank stands on every side, each with only that side's Account.
+    await expect(
+      balances
+        .getByRole('list', { name: 'Liquid assets' })
+        .getByRole('link', { name: new RegExp(`^${bank} 1 Account.*2\\D?500`) }),
+    ).toBeVisible();
+    await expect(
+      balances
+        .getByRole('list', { name: 'Locked' })
+        .getByRole('link', { name: new RegExp(`^${bank} 1 Account.*40\\D?000`) }),
+    ).toBeVisible();
+    // A Life policy tied to 3a is Locked too, named as what it is, never counted as an Account.
+    await expect(
+      balances
+        .getByRole('list', { name: 'Locked' })
+        .getByRole('link', { name: new RegExp(`^${policy} Life policy.*12\\D?000`) }),
+    ).toHaveAttribute('href', /^\/accounts\/pension\/life-policies\/[0-9a-f-]{36}$/);
+    await expect(
+      balances
+        .getByRole('list', { name: 'Debt' })
+        .getByRole('link', { name: new RegExp(`^${bank} 1 Account.*300\\D?000`) }),
+    ).toBeVisible();
+    // Real Estate stands before Debt, each opening its page, never counted as an Account.
+    await expect(
+      balances
+        .getByRole('list', { name: 'Real Estate' })
+        .getByRole('link', { name: new RegExp(`^${home}.*750\\D?000`) }),
+    ).toHaveAttribute('href', /^\/mortgages\/real-estate\/[0-9a-f-]{36}$/);
+    await expect(balances.getByText('Liquid assets subtotal')).toBeVisible();
+    await expect(balances.getByText('Locked subtotal')).toBeVisible();
+    await expect(balances.getByText('Real Estate subtotal')).toBeVisible();
+    await expect(balances.getByText('Debt subtotal')).toBeVisible();
+    await expect(
+      balances.getByRole('link', {
+        name: /^Net worth · \d+ Accounts · \d+ Real Estate · \d+ Life polic/,
+      }),
+    ).toHaveAttribute('href', '/banks');
+  } finally {
+    // Its value is old, so it would need attention: later specs never see it.
+    await withServices((ctx) => deleteLifePolicy(ctx, lifePolicyId));
+  }
+});
+
+test('the Valuation effect tells Real Estate and Life policies apart when both moved, each opening its page', async ({
+  page,
+}) => {
+  const stamp = Date.now();
+  const seeded = await withServices(async (ctx) => {
+    const { id: realEstateId } = await createRealEstate(ctx, { name: `Effect home ${stamp}` });
+    await recordValuation(ctx, realEstateId, { date: TODAY, amountMinor: 750_000_00 });
+    const { id: holderId } = await createHolder(ctx, { name: `Effect holder ${stamp}` });
+    const { id: lifePolicyId } = await createLifePolicy(ctx, {
+      name: `Effect policy ${stamp}`,
+      holderId,
+      isTiedTo3a: false,
+    });
+    await recordLifePolicyValue(ctx, lifePolicyId, { date: TODAY, amountMinor: 12_000_00 });
+    return { realEstateId, lifePolicyId };
+  });
+
+  try {
+    await page.goto('/analytics');
+    const statement = region(page, 'Profit and loss');
+    const row = statement.getByRole('rowheader', { name: /Valuation effect/ });
+    await expect(row.getByRole('link', { name: /^Real Estate .*\d/ })).toHaveAttribute(
+      'href',
+      /^\/mortgages(#real-estate|\/real-estate\/[0-9a-f-]{36})$/,
+    );
+    await expect(
+      statement.getByText('what new values of Real Estate and Life policies did to Net worth.'),
+    ).toBeVisible();
+    await row.getByRole('link', { name: /^Life policies .*12\D?000/ }).click();
+    await expect(page).toHaveURL(/\/accounts\/pension$/);
+  } finally {
+    await withServices(async (ctx) => {
+      await deleteLifePolicy(ctx, seeded.lifePolicyId);
+      await deleteRealEstate(ctx, seeded.realEstateId);
+    });
+  }
 });
 
 test('Recent transactions says which way each row moved money, a Transfer on both its sides, and View all opens the Transactions', async ({
@@ -1159,6 +1236,7 @@ async function openRateCard(page: Page) {
   const rateCard = region(page, 'EUR FX rate');
   const plot = rateCard.getByRole('group', { name: /^EUR FX rate line, 3 publication days\./ });
   await plot.scrollIntoViewIfNeeded();
+  await hydrated(plot);
   return {
     days: days.map(displayDate),
     rateCard,
@@ -1241,17 +1319,7 @@ test.describe('on a touch screen', () => {
  * which draws each section's own placeholder.
  */
 async function whileRatesLocked(run: () => Promise<void>): Promise<void> {
-  const db = createDb(databaseUrl(process.env.E2E_DATABASE_NAME!));
-  const lock = await db.connect();
-  try {
-    await lock.query('BEGIN');
-    await lock.query('LOCK TABLE fx_rate IN ACCESS EXCLUSIVE MODE');
-    await run();
-  } finally {
-    await lock.query('ROLLBACK');
-    lock.release();
-    await db.end();
-  }
+  await whileTableLocked('fx_rate', run);
 }
 
 for (const width of [1440, 390]) {

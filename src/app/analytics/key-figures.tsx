@@ -3,6 +3,7 @@ import { KEY_FIGURE_AMOUNT_CLASS, PLACEHOLDER_CLASS, TITLE_ROW_CLASS } from '@/c
 import type { Formatter } from '@/lib/format';
 import { KEY_FIGURES, type AnalyticsKeyFigures, type KeyFigure } from '@/server/services/analytics';
 import { BASE_CURRENCY } from '@/lib/currency';
+import { listed } from '@/lib/text';
 import { FIGURE_LINK_CLASS } from './card/figure-link';
 import { FigureSparklineMark } from './figure-sparkline-mark';
 import { ChangeLine } from './key-figure-change';
@@ -36,6 +37,16 @@ export function KeyFiguresPlaceholder() {
       ))}
     </section>
   );
+}
+
+/** What moves Net worth besides money moving: FX rates, and the entered values it counts. */
+function netWorthMoves({ hasRealEstate, hasLifePolicies }: KeyFigure): string {
+  const moves = [
+    'currency moves',
+    ...(hasRealEstate ? ['Real Estate Valuations'] : []),
+    ...(hasLifePolicies ? ['Life policy values'] : []),
+  ];
+  return `Includes ${listed(moves)}.`;
 }
 
 interface FigureCellProps {
@@ -83,11 +94,7 @@ function FigureCell({ figure, fmt }: FigureCellProps) {
           {(change || periodChange) && figure.id === 'netWorth' && (
             // Net worth moves with FX rates and Valuations even when no money moves (GLOSSARY: Net
             // worth).
-            <p className="text-sm text-muted">
-              {figure.hasRealEstate
-                ? 'Includes currency moves and Real Estate Valuations.'
-                : 'Includes currency moves.'}
-            </p>
+            <p className="text-sm text-muted">{netWorthMoves(figure)}</p>
           )}
           {/* Where the converted figures are read first, not only on the rate's own Card. */}
           {figure.staleReason && (

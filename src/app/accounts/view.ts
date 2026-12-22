@@ -19,14 +19,15 @@ export interface BalanceRow {
   chf: { amountMinor: number } | null;
 }
 
-/** The field of a Real Estate line the total reads (a `RealEstateValue` fits). */
-export interface RealEstateLine {
+/** The field of a line valued by hand the total reads (a Real Estate or a Life policy fits). */
+export interface ValuedLine {
   /** Its value on the page's date, in CHF minor units. */
   valueMinor: number;
 }
 
 import { LIST_ITEM_CLASS } from '@/components/surface';
 import { accountsHref } from '@/lib/accounts/links';
+import { listed } from '@/lib/text';
 
 export { accountsHref };
 
@@ -82,14 +83,15 @@ export function isOpenOn(row: Pick<BalanceRow, 'account' | 'date' | 'snapshotDat
 /**
  * The CHF total of the Accounts open on the date, as Net worth sums them (GLOSSARY): an archived
  * Account counts while it still holds money, and a zero balance needs no FX rate. Accounts without
- * one cannot be summed: they are left out and counted, so the page can say so. Each Real Estate
- * listed under the Accounts adds its value on the date, in CHF (ADR-0045). `counted` is how many
+ * one cannot be summed: they are left out and counted, so the page can say so. Each Real Estate and
+ * Life policy listed under the Accounts (`valued`) adds its value on the date, in CHF (ADR-0045,
+ * ADR-0048). `counted` is how many
  * lines the total sums; with none, there is no total to show (never a CHF 0.00 that means
  * nothing).
  */
 export function totalChfMinor(
   rows: readonly BalanceRow[],
-  realEstate: readonly RealEstateLine[] = [],
+  valued: readonly ValuedLine[] = [],
 ): {
   amountMinor: number;
   missingRates: number;
@@ -100,7 +102,7 @@ export function totalChfMinor(
   );
   const values = summable.map((row) => row.chf?.amountMinor ?? (row.balanceMinor === 0 ? 0 : null));
   const rated = values.filter((value) => value !== null);
-  const summed = [...rated, ...realEstate.map((line) => line.valueMinor)];
+  const summed = [...rated, ...valued.map((line) => line.valueMinor)];
   return {
     amountMinor: summed.reduce((sum, value) => sum + value, 0),
     missingRates: values.length - rated.length,
@@ -133,6 +135,19 @@ export const NET_WORTH = 'Net worth';
 /** What the page total is: Net worth over every kind, else the total of the kind shown. */
 export function totalLabel(kind: AccountKind | null): string {
   return kind ? `Total of ${ACCOUNT_KIND_LABELS[kind].toLowerCase()} Accounts` : NET_WORTH;
+}
+
+/** What Net worth sums, under its total: the Accounts, and what is valued by hand beside them. */
+export function netWorthNote(
+  realEstate: readonly ValuedLine[],
+  lifePolicies: readonly ValuedLine[],
+): string {
+  const counted = [
+    'Account',
+    ...(realEstate.length > 0 ? ['Real Estate'] : []),
+    ...(lifePolicies.length > 0 ? ['Life policy'] : []),
+  ];
+  return `Every ${listed(counted)} in CHF; a loan counts against it.`;
 }
 
 const MAX_QUOTED_LENGTH = 20;

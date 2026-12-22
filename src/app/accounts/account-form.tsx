@@ -25,6 +25,7 @@ import {
 } from '@/lib/accounts/kinds';
 import type { Account } from '@/server/services/accounts';
 import type { Bank } from '@/server/services/banks';
+import type { Holder } from '@/server/services/pension';
 import { usePendingGo } from './accounts-pending';
 import { createAccountAction } from './actions';
 import { currencyChoices } from './currencies';
@@ -116,6 +117,8 @@ function generalErrorOf(state: ActionResult<Account> | null): string | null {
 
 interface AccountFieldsProps {
   banks: Bank[];
+  /** Whom a 3a Account can belong to. */
+  holders: Holder[];
   errors: Record<string, string>;
   /** Prefills the fields for editing. */
   account?: Account;
@@ -127,8 +130,9 @@ interface AccountFieldsProps {
  * An Account's fields in the order it is set up: where it is and what it is, then where its
  * balance starts, then, apart, what only a statement import needs. Optional fields say so.
  */
-function AccountFields({ banks, errors, account, defaultKind }: AccountFieldsProps) {
+function AccountFields({ banks, holders, errors, account, defaultKind }: AccountFieldsProps) {
   const fmt = useFormatter();
+  const [kind, setKind] = useState<string>(account?.kind ?? defaultKind ?? 'current');
   const currencies = currencyChoices(account?.currency);
   // A new Account asks for its Bank, unless there is only one to choose from.
   const asksForBank = !account && banks.length > 1;
@@ -157,7 +161,8 @@ function AccountFields({ banks, errors, account, defaultKind }: AccountFieldsPro
         <ChoiceField
           label="Kind"
           name="kind"
-          defaultValue={account?.kind ?? defaultKind ?? 'current'}
+          value={kind}
+          onValueChange={setKind}
           options={KIND_OPTIONS}
           error={errors.kind}
         />
@@ -184,6 +189,19 @@ function AccountFields({ banks, errors, account, defaultKind }: AccountFieldsPro
           defaultValue={account?.openingDate ?? ''}
           error={errors.openingDate}
         />
+        {kind === '3a' && (
+          <ChoiceField
+            label="Holder (optional)"
+            name="holderId"
+            hint="Whose 3a it is. Holders are added on the Pension page."
+            defaultValue={account?.holderId ?? ''}
+            options={[
+              { value: '', label: 'No holder' },
+              ...holders.map((holder) => ({ value: holder.id, label: holder.name })),
+            ]}
+            error={errors.holderId}
+          />
+        )}
       </div>
       <fieldset className="grid gap-3 border-t border-rule pt-3 sm:grid-cols-2">
         <legend className="float-left mb-1 text-sm text-muted sm:col-span-2">
@@ -210,6 +228,7 @@ function AccountFields({ banks, errors, account, defaultKind }: AccountFieldsPro
 
 interface AccountFormProps {
   banks: Bank[];
+  holders: Holder[];
   /** Prefills the form. */
   account: Account;
   action: AccountAction;
@@ -219,7 +238,14 @@ interface AccountFormProps {
 }
 
 /** An Account's settings, edited where the Account is managed. */
-export function AccountForm({ banks, account, action, submitLabel, submitTone }: AccountFormProps) {
+export function AccountForm({
+  banks,
+  holders,
+  account,
+  action,
+  submitLabel,
+  submitTone,
+}: AccountFormProps) {
   const { errors, fieldsRef, onChange, checkMissing, settle, rejections } = useAccountFormErrors();
   const [state, formAction, isPending] = useActionState(
     async (previous: ActionResult<Account> | null, formData: FormData) => {
@@ -243,7 +269,7 @@ export function AccountForm({ banks, account, action, submitLabel, submitTone }:
   return (
     <form noValidate onSubmit={onSubmit} className="flex flex-col gap-3">
       <div ref={fieldsRef} onChange={onChange} className="flex flex-col gap-3">
-        <AccountFields banks={banks} errors={errors} account={account} />
+        <AccountFields banks={banks} holders={holders} errors={errors} account={account} />
       </div>
       <div>
         <SubmitButton isPending={isPending} tone={submitTone}>
@@ -262,6 +288,7 @@ export function AccountForm({ banks, account, action, submitLabel, submitTone }:
 
 interface CreateAccountFormProps {
   banks: Bank[];
+  holders: Holder[];
   /** The kind the list is narrowed to: the form's kind to start with. */
   defaultKind?: AccountKind;
 }
@@ -271,7 +298,7 @@ interface CreateAccountFormProps {
  * right away with focus on its pane's heading (the page held as pending meanwhile), and the page
  * announces it.
  */
-export function CreateAccountForm({ banks, defaultKind }: CreateAccountFormProps) {
+export function CreateAccountForm({ banks, holders, defaultKind }: CreateAccountFormProps) {
   const { finish } = useAddDrawer();
   const go = usePendingGo();
   const { errors, fieldsRef, onChange, checkMissing, settle, rejections } = useAccountFormErrors();
@@ -300,7 +327,7 @@ export function CreateAccountForm({ banks, defaultKind }: CreateAccountFormProps
   return (
     <AddDrawerForm action={formAction} isPending={isPending} noValidate>
       <div ref={fieldsRef} onChange={onChange} className="flex flex-col gap-4">
-        <AccountFields banks={banks} errors={errors} defaultKind={defaultKind} />
+        <AccountFields banks={banks} holders={holders} errors={errors} defaultKind={defaultKind} />
       </div>
       {generalError && <FieldError message={generalError} />}
     </AddDrawerForm>

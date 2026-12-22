@@ -15,6 +15,12 @@ describe('accountFormErrors', () => {
     });
   });
 
+  test('shows a refused Holder beside its field', () => {
+    expect(accountFormErrors({ holderId: 'Unknown Holder' })).toEqual({
+      holderId: 'Unknown Holder',
+    });
+  });
+
   test('keeps only the fields the form shows', () => {
     expect(accountFormErrors({ archivedAt: 'Nope' })).toEqual({});
     expect(accountFormErrors(undefined)).toEqual({});

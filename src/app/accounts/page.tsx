@@ -15,7 +15,17 @@ import { listAccountBalances, type AccountBalance } from '@/server/services/acco
 import { ACCOUNT_KIND_LABELS, type AccountKind } from '@/lib/accounts/kinds';
 import { listSnapshotMismatches } from '@/server/services/balance-snapshots';
 import { listBanks, type Bank } from '@/server/services/banks';
+import {
+  listHolders,
+  listLifePolicies,
+  type Holder,
+  type ValuedLifePolicy,
+} from '@/server/services/pension';
 import { listRealEstate, type RealEstateValue } from '@/server/services/real-estate';
+import {
+  getNetWorthIncludingPension,
+  type NetWorthIncludingPension,
+} from '@/server/services/reporting/net-worth-including-pension';
 import type { ServiceContext } from '@/server/services/context';
 import { ServiceError } from '@/server/services/errors';
 import { getRateStatus } from '@/server/services/fx';
@@ -31,6 +41,7 @@ import {
   RememberSelection,
 } from './accounts-pending';
 import { AccountList } from './account-list';
+import { PensionLine } from './pension-line';
 import { RateStatusLine, RateStatusNotice } from './rate-status';
 import { SnapshotMismatches } from './snapshot-mismatches';
 import {
@@ -45,6 +56,7 @@ import {
   selectAccount,
   totalChfMinor,
   NET_WORTH,
+  netWorthNote,
   totalLabel,
 } from './view';
 import { NavTransition } from '@/components/nav-transition';
@@ -64,36 +76,47 @@ interface NetWorthLines {
   accounts: AccountBalance[];
   /** Each Real Estate (by name) with its value on the date; none when narrowed to a kind. */
   realEstate: RealEstateValue[];
+  /** Each Life policy (by name) with its value on the date; none when narrowed to a kind. */
+  lifePolicies: ValuedLifePolicy[];
 }
 
 /**
  * The page's lines on `date`: every Account's balance and, listed under them, each Real Estate's
- * value, both counted in Net worth (ADR-0045). Narrowed to one Account `kind`, the total is only
- * that kind's, so Real Estate is left out.
+ * and Life policy's value, all counted in Net worth (ADR-0045, ADR-0048). Narrowed to one Account
+ * `kind`, the total is only that kind's, so Real Estate and Life policies are left out.
  */
 async function listNetWorthLines(
   ctx: ServiceContext,
   date: string,
   kind: AccountKind | null,
 ): Promise<NetWorthLines> {
-  const [accounts, realEstate] = await Promise.all([
+  const [accounts, realEstate, lifePolicies] = await Promise.all([
     listAccountBalances(ctx, { date }),
     kind ? [] : listRealEstate(ctx, { date }),
+    kind ? [] : listLifePolicies(ctx, { date }),
   ]);
-  return { accounts, realEstate };
+  return { accounts, realEstate, lifePolicies };
+}
+
+interface LoadedBalances extends NetWorthLines {
+  /** The day the lines stand at. */
+  date: string;
+  error: string | null;
 }
 
 /** Net worth's lines on the requested date; on an invalid date, today's, with the error to show. */
 async function loadBalances(
   ctx: ServiceContext,
-  date: string,
+  requestedDate: string,
   kind: AccountKind | null,
-): Promise<NetWorthLines & { error: string | null }> {
+): Promise<LoadedBalances> {
+  const today = swissToday();
+  const date = requestedDate || today;
   try {
-    return { ...(await listNetWorthLines(ctx, date || swissToday(), kind)), error: null };
+    return { ...(await listNetWorthLines(ctx, date, kind)), date, error: null };
   } catch (error: unknown) {
     if (!(error instanceof ServiceError)) throw error;
-    return { ...(await listNetWorthLines(ctx, swissToday(), kind)), error: error.message };
+    return { ...(await listNetWorthLines(ctx, today, kind)), date: today, error: error.message };
   }
 }
 
@@ -115,8 +138,9 @@ async function loadEarlier(
  * Accounts (story 95, spec 43) as master / detail: the Accounts grouped by Bank on the left,
  * the selected one (`?account=`, else the one last selected, else the first) on the right.
  * Balances are on `?date=`, today by default; `?kind=` narrows the list to one account kind. An
- * Account is added from the Add button, in the Add drawer (`?add=account`, ADR-0046); with no
- * Account yet, the page says so beside it.
+ * Account is added from the Add button, in the Add drawer (`?add=account`, ADR-0046). With no
+ * Account yet the page says so, beside the Real Estate and Life policies Net worth counts, or alone
+ * when there is none.
  */
 export default async function AccountsPage({ searchParams }: AccountsPageProps) {
   const ctx = await getServiceContext();
@@ -127,28 +151,44 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
   // Nothing is booked after today yet: a future date would show today's balances under its name.
   const isFuture = isFutureDate(requestedDate, today);
   const [
-    { accounts: allBalances, realEstate, error },
+    { accounts: allBalances, realEstate, lifePolicies, date: shownDate, error },
     rateStatus,
     banks,
+    holders,
     mismatches,
+    includingPension,
     fmt,
     cookieStore,
   ] = await Promise.all([
     loadBalances(ctx, isFuture ? '' : requestedDate, kind),
     getRateStatus(ctx),
     listBanks(ctx),
+    listHolders(ctx),
     listSnapshotMismatches(ctx),
+    kind ? null : getNetWorthIncludingPension(ctx, { date: today }),
     getFormatter(),
     cookies(),
   ]);
-  if (allBalances.length === 0) return <FirstAccount banks={banks} kind={kind} />;
+  const hasAccounts = allBalances.length > 0;
+  if (!hasAccounts && realEstate.length + lifePolicies.length === 0) {
+    return (
+      <FirstAccount
+        banks={banks}
+        holders={holders}
+        kind={kind}
+        includingPension={includingPension}
+        fmt={fmt}
+      />
+    );
+  }
 
-  const shownDate = allBalances[0]?.date ?? (isFuture ? today : requestedDate);
   // Not an error: the date was read as today, and the page says so.
   const dateNotice = isFuture
     ? `${fmt.date(requestedDate)} is still to come, so these are today's balances.`
     : error && invalidDateMessage(requestedDate);
   const balances = filterByKind(allBalances, kind);
+  // None are listed when the page is narrowed to a kind.
+  const hasLines = balances.length + realEstate.length + lifePolicies.length > 0;
   const remembered = cookieStore.get(SELECTED_ACCOUNT_COOKIE)?.value;
   const selection = selectAccount(balances, param(params.account), remembered);
   const selected = selection?.account.id;
@@ -170,11 +210,12 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
           </TitleRow>
           <header className="-mt-3 flex flex-wrap items-end justify-between gap-4">
             <div className="flex flex-col gap-1">
-              {balances.length > 0 && (
+              {hasLines && (
                 <AccountsPendingRegion part="list">
                   <Total
                     balances={balances}
                     realEstate={realEstate}
+                    lifePolicies={lifePolicies}
                     label={totalLabel(kind)}
                     date={shownDate}
                     isToday={shownDate === today}
@@ -183,7 +224,10 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
                   />
                 </AccountsPendingRegion>
               )}
-              <RateStatusLine status={rateStatus} fmt={fmt} />
+              {!kind && (
+                <PensionLine figure={includingPension} isToday={shownDate === today} fmt={fmt} />
+              )}
+              {hasAccounts && <RateStatusLine status={rateStatus} fmt={fmt} />}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <BalanceFilters
@@ -205,7 +249,8 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
             </p>
           )}
 
-          <RateStatusNotice status={rateStatus} fmt={fmt} />
+          {/* Real Estate and Life policies are in CHF: with no Account, no FX rate is needed. */}
+          {hasAccounts && <RateStatusNotice status={rateStatus} fmt={fmt} />}
 
           <SnapshotMismatches
             mismatches={mismatches}
@@ -218,11 +263,12 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
           {/* One column on a phone that never grows past the screen (minmax(0, 1fr)), so a long name
             truncates instead of pushing the balances out of view. */}
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)]">
-            {balances.length > 0 ? (
+            {hasLines ? (
               <AccountsPendingRegion part="list" className="min-w-0">
                 <AccountList
                   balances={balances}
                   realEstate={realEstate}
+                  lifePolicies={lifePolicies}
                   selected={selected}
                   date={requestedDate}
                   kind={kind ?? undefined}
@@ -239,6 +285,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
                 </Link>
               </p>
             )}
+            {!hasAccounts && <NoAccountYet />}
             {selection && (
               // On a phone the list's rows open the Account itself, so the pane is left out there.
               <AccountsPendingRegion part="detail" className="hidden min-w-0 md:block">
@@ -254,7 +301,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
               </AccountsPendingRegion>
             )}
           </div>
-          <AddAccountDrawer banks={banks} kind={kind} />
+          <AddAccountDrawer banks={banks} holders={holders} kind={kind} />
         </section>
       </AccountsPendingProvider>
     </NavTransition>
@@ -267,6 +314,8 @@ function AddAccountButton() {
 
 interface AddAccountDrawerProps {
   banks: Bank[];
+  /** Whom a 3a Account can belong to. */
+  holders: Holder[];
   /** The kind the list is narrowed to: the new Account's kind to start with. */
   kind: AccountKind | null;
 }
@@ -275,7 +324,7 @@ interface AddAccountDrawerProps {
  * The Add drawer creating an Account (`?add=account`): its form, or, with no Bank yet, what is
  * missing and the way to add it.
  */
-function AddAccountDrawer({ banks, kind }: AddAccountDrawerProps) {
+function AddAccountDrawer({ banks, holders, kind }: AddAccountDrawerProps) {
   return (
     <AddDrawer
       kind="account"
@@ -283,7 +332,7 @@ function AddAccountDrawer({ banks, kind }: AddAccountDrawerProps) {
       description="Where money is held at a Bank, with the balance it starts from."
     >
       {banks.length > 0 ? (
-        <CreateAccountForm banks={banks} defaultKind={kind ?? undefined} />
+        <CreateAccountForm banks={banks} holders={holders} defaultKind={kind ?? undefined} />
       ) : (
         <MissingPrerequisite
           href={addHref('/banks', '', 'bank')}
@@ -297,21 +346,39 @@ function AddAccountDrawer({ banks, kind }: AddAccountDrawerProps) {
   );
 }
 
+interface FirstAccountProps extends AddAccountDrawerProps {
+  includingPension: NetWorthIncludingPension | null;
+  fmt: Formatter;
+}
+
+/** Said beside the Add button until the first Account is added. */
+function NoAccountYet() {
+  return (
+    <p className="text-sm text-muted">
+      No Accounts yet. An Account holds a balance at a Bank: add one to follow it here.
+    </p>
+  );
+}
+
 /**
- * The page before the first Account: no filters, total or FX notices over nothing, only the
+ * The page with nothing Net worth counts: no filters, total or FX notices over nothing, only the
  * Add button and a line saying there is no Account yet.
  */
-function FirstAccount({ banks, kind }: AddAccountDrawerProps) {
+function FirstAccount({ banks, holders, kind, includingPension, fmt }: FirstAccountProps) {
   return (
     <AccountsPendingProvider>
       <section className="flex flex-col gap-6">
         <TitleRow aside={<AddAccountButton />}>
           <h1 className={PAGE_TITLE_CLASS}>Accounts</h1>
         </TitleRow>
-        <p className="text-sm text-muted">
-          No Accounts yet. An Account holds a balance at a Bank: add one to follow it here.
-        </p>
-        <AddAccountDrawer banks={banks} kind={kind} />
+        <NoAccountYet />
+        {kind && (
+          <Link href={accountsHref({})} className="self-start text-sm text-muted underline">
+            Show every kind
+          </Link>
+        )}
+        {!kind && <PensionLine figure={includingPension} isToday fmt={fmt} />}
+        <AddAccountDrawer banks={banks} holders={holders} kind={kind} />
       </section>
     </AccountsPendingProvider>
   );
@@ -323,6 +390,8 @@ interface TotalProps {
   balances: AccountBalance[];
   /** Each Real Estate counted in Net worth; none for a kind's total. */
   realEstate: readonly RealEstateValue[];
+  /** Each Life policy counted in Net worth; none for a kind's total. */
+  lifePolicies: readonly ValuedLifePolicy[];
   /** "Net worth", or the total of the kind the list is narrowed to. */
   label: string;
   date: string;
@@ -334,13 +403,22 @@ interface TotalProps {
 
 /**
  * The page's figure, drawn as Analytics' Key figures are: its name and when it stands, then the CHF
- * total of the Accounts open on the date and, over every kind, of each Real Estate. A balance is stated, not judged: the figure stays `ink`
+ * total of the Accounts open on the date and, over every kind, of each Real Estate and Life policy. A balance is stated, not judged: the figure stays `ink`
  * below zero too (a mortgage makes Net worth negative by design). The Accounts it leaves out for
  * want of an FX rate are named, each linked to its row. With nothing to sum it shows a dash and
  * says why, never CHF 0.00.
  */
-function Total({ balances, realEstate, label, date, isToday, links, fmt }: TotalProps) {
-  const { amountMinor, counted } = totalChfMinor(balances, realEstate);
+function Total({
+  balances,
+  realEstate,
+  lifePolicies,
+  label,
+  date,
+  isToday,
+  links,
+  fmt,
+}: TotalProps) {
+  const { amountMinor, counted } = totalChfMinor(balances, [...realEstate, ...lifePolicies]);
   const leftOut = rowsWithoutRate(balances);
   const isNetWorth = label === NET_WORTH;
   return (
@@ -363,11 +441,7 @@ function Total({ balances, realEstate, label, date, isToday, links, fmt }: Total
         </p>
       )}
       {isNetWorth && counted > 0 && (
-        <p className="text-xs text-muted">
-          {realEstate.length > 0
-            ? 'Every Account and Real Estate in CHF; a loan counts against it.'
-            : 'Every Account in CHF; a loan counts against it.'}
-        </p>
+        <p className="text-xs text-muted">{netWorthNote(realEstate, lifePolicies)}</p>
       )}
       {leftOut.length > 0 ? (
         <p className="text-sm text-warning">
