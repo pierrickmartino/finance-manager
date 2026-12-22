@@ -1,9 +1,9 @@
 import { presetPeriod, type PeriodPreset } from '@/lib/analytics/period';
 import type { ServiceContext } from '../context';
-import { runReportQuery } from '../reporting';
+import { runReportQuery, type TimeAxis } from '../reporting';
 import { intersect, periodSpan, type DateSpan } from '../reporting/periods';
 import { loadDataStart } from './data-start';
-import { readingOf, type AnalyticsReading } from './reading';
+import { isIncomplete, readingOf, type AnalyticsInterval, type AnalyticsReading } from './reading';
 
 /**
  * Totals over a page's own Period, per Interval of it, of every Payee, Category, Category group or
@@ -54,6 +54,14 @@ export interface PeriodReading {
   dates: DateSpan;
 }
 
+/** The same days as `period`, split by `grain` instead of the one its length gives. */
+export function regrained({ dates }: PeriodReading, grain: TimeAxis): PeriodReading {
+  return {
+    reading: readingOf({ kind: 'custom', from: dates.from }, dates.to, null, grain),
+    dates,
+  };
+}
+
 /**
  * `preset` on `today` (a Swiss calendar day), read as Analytics reads it: cut to the household's
  * first Transaction (All time starts there), split by the grain its length gives.
@@ -68,6 +76,22 @@ export async function readPresetPeriod(
   return { reading, dates: { from: reading.from, to: reading.to } };
 }
 
+/** An Interval of a Period with its net: its days inside the Period, set apart when incomplete. */
+export function totalInterval(
+  { reading, dates }: PeriodReading,
+  interval: AnalyticsInterval,
+  valueMinor: number,
+): TotalInterval {
+  return {
+    key: interval.key,
+    label: interval.label,
+    ...(intersect(periodSpan(interval.key, reading.grain), dates) ?? dates),
+    valueMinor,
+    isPartial: isIncomplete(interval),
+    isToDate: interval.isToDate,
+  };
+}
+
 /**
  * The total of each of `ids` (Payees, Categories, Category groups or Tags, by `axis`) over `preset`
  * on `today`, in their order, the Period read by `readPresetPeriod`. One with nothing
@@ -80,7 +104,8 @@ export async function readIntervalTotals(
   axis: TotalAxis,
   ids: readonly string[],
 ): Promise<IntervalTotal[]> {
-  const { reading, dates } = await readPresetPeriod(ctx, today, preset);
+  const period = await readPresetPeriod(ctx, today, preset);
+  const { reading, dates } = period;
   const report = await runReportQuery(ctx, {
     dateRange: { kind: 'fixed', ...dates },
     rows: axis,
@@ -94,17 +119,9 @@ export async function readIntervalTotals(
   return ids.map((id) => {
     const r = rowIndex.get(id);
     const cells = r === undefined ? [] : report.cells[r]!;
-    const intervals = reading.intervals.map((interval): TotalInterval => {
+    const intervals = reading.intervals.map((interval) => {
       const c = columnIndex.get(interval.key);
-      const span = intersect(periodSpan(interval.key, reading.grain), dates) ?? dates;
-      return {
-        key: interval.key,
-        label: interval.label,
-        ...span,
-        valueMinor: (c === undefined ? null : cells[c]) ?? 0,
-        isPartial: interval.isPartial || interval.isToDate,
-        isToDate: interval.isToDate,
-      };
+      return totalInterval(period, interval, (c === undefined ? null : cells[c]) ?? 0);
     });
     return {
       totalMinor: r === undefined ? null : report.rowTotals[r]!,

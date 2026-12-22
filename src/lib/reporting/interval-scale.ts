@@ -1,12 +1,13 @@
-import { intervalLabel } from '@/lib/reporting/interval-label';
-import { periodWords } from '@/lib/reporting/period-words';
+import { intervalLabel } from './interval-label';
+import { periodWords } from './period-words';
 
 /**
- * What a Payee's Interval charts share (the detail pane's bars, the list's sparkline): one scale
+ * What the charts of a net by Interval share (the Payee and Tag panes' bars, the Payees list's
+ * sparkline): one scale
  * with money out drawn up, and the Interval's name with a partial one set apart.
  */
 
-/** How far a Payee's Intervals reach either side of zero, in minor units, both positive. */
+/** How far some Intervals reach either side of zero, in minor units, both positive. */
 export interface MoneyOutScale {
   /** The largest Interval of money out (its net, sign flipped): drawn up from zero. */
   out: number;
@@ -23,7 +24,7 @@ export function moneyOutScale(valuesMinor: readonly number[]): MoneyOutScale {
   return { out, into, span: out + into };
 }
 
-/** A Payee's Interval as a chart names it. */
+/** An Interval as a chart names it. */
 export interface NamedInterval {
   /** The Interval's key: `2025-03`, `2025-Q1` or `2025`. */
   key: string;
@@ -40,7 +41,7 @@ export function intervalName(interval: Omit<NamedInterval, 'key'>): string {
   return intervalLabel({ ...interval, isRunning: interval.isToDate });
 }
 
-/** What a Payee's Intervals are, read from their keys: "month", "quarter" or "year". */
+/** What some Intervals are, read from their keys: "month", "quarter" or "year". */
 export function intervalNoun(intervals: readonly Pick<NamedInterval, 'key'>[]): string {
   // periodWords reads the keys alone; a row's label is only filled in.
   const rows = intervals.map(({ key }) => ({ key, label: key, isPartial: false }));

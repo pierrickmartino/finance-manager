@@ -9,6 +9,7 @@ export { getTagActivity, type TagActivity } from './activity';
 export type { TagLeftOut } from './left-out';
 export { getTagReport, type TagReport } from './report';
 export { listTagTotals, type TagTotal } from './totals';
+export type { TagTrend } from './trend';
 
 /** What a merge or delete did: how many Transactions it touched, and its Batch. */
 export interface TagChangeResult {

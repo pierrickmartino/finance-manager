@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { addDays } from '../src/lib/dates';
+import { addDays, monthsEarlier } from '../src/lib/dates';
 import { createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
 import { createCategory, createCategoryGroup } from '../src/server/services/categories';
@@ -416,4 +416,92 @@ test('opens the Transactions behind a Tag’s total, out and in, and returns to 
     );
     await expect(pane).toContainText('Total · Last 30 days');
   }
+});
+
+/** A Tag on CHF -90 four months ago, a CHF 20 refund two months ago and CHF -40 today. */
+async function seedTrendTag(suffix: string): Promise<string> {
+  return withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Trend bank ${suffix}` });
+    const account = await createAccount(ctx, {
+      bankId: bank.id,
+      kind: 'current',
+      importFormat: null,
+      name: `Trend account ${suffix}`,
+      currency: 'CHF',
+      openingBalanceMinor: 0,
+      openingDate: '2021-01-01',
+    });
+    const tag = await createTag(ctx, `Trend ${suffix}`);
+    const today = swissToday();
+    for (const { bookingDate, amountMinor } of [
+      { bookingDate: monthsEarlier(today, 4), amountMinor: -90_00 },
+      { bookingDate: monthsEarlier(today, 2), amountMinor: 20_00 },
+      { bookingDate: today, amountMinor: -40_00 },
+    ]) {
+      const transaction = await createManualTransaction(ctx, {
+        accountId: account.id,
+        bookingDate,
+        amountMinor,
+        description: `Works ${suffix}`,
+      });
+      await editClassification(ctx, transaction.id, { tagIds: [tag.id] });
+    }
+    return tag.name;
+  });
+}
+
+test('draws a Tag’s own months under All time, each bar opening its Transactions', async ({
+  page,
+}) => {
+  const suffix = Date.now().toString(36);
+  const name = await seedTrendTag(suffix);
+  await page.goto(`/tags?q=${suffix}`);
+  const pane = page.getByRole('region', { name: `Tag ${name}` });
+  const bars = pane.getByRole('figure', { name: `${name} by month` }).getByRole('link');
+
+  // From the first booking's month to today's, the empty ones between kept.
+  await expect(bars).toHaveCount(5);
+  const amounts = [
+    /-90\.00$/,
+    /[^\d]0\.00$/,
+    /[^-]20\.00$/,
+    /[^\d]0\.00$/,
+    /to date: CHF\s*-40\.00$/,
+  ];
+  for (const [i, amount] of amounts.entries()) {
+    await expect(bars.nth(i)).toHaveAccessibleName(amount);
+  }
+
+  // By keyboard: one Tab stop, the arrow keys walking the bars, Enter opening one.
+  await bars.first().focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(bars.nth(2)).toBeFocused();
+  await page.keyboard.press('Enter');
+  const headline = page
+    .getByRole('status')
+    .filter({ hasText: /^1 Transaction, total CHF\s*20\.00$/ });
+  await expect(headline).toBeVisible();
+
+  await page.getByRole('link', { name: 'Back to Tags' }).click();
+  await expect(page).toHaveURL(new RegExp(`/tags\\?tag=[0-9a-f-]+&q=${suffix}$`));
+  await expect(bars).toHaveCount(5);
+
+  // On a phone the chart stays inside the page.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(bars.last()).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+
+  // Nothing is drawn when the Period holds nothing.
+  await withServices(async (ctx) => {
+    await createTag(ctx, `Idle ${suffix}`);
+  });
+  await page.goto(`/tags?q=${encodeURIComponent(`Idle ${suffix}`)}`);
+  await expect(page.getByRole('region', { name: `Tag Idle ${suffix}` })).toContainText(
+    'No activity in the Period',
+  );
+  await expect(page.getByRole('figure')).toHaveCount(0);
 });

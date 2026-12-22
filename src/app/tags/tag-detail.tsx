@@ -30,6 +30,7 @@ import { tagDrillHref } from './drill-links';
 import { LocationFields } from './form-location';
 import { LeftOutNotices } from './left-out-notices';
 import type { TagsPageLocation } from './location';
+import { TagTrend } from './tag-trend';
 
 interface TagDetailProps {
   tag: Tag;
@@ -50,7 +51,7 @@ interface TagDetailProps {
 
 /**
  * The detail pane, in two cards side by side on a wide screen: one Tag's header and edits, its Tag
- * total over the Period and its Categories; then its latest Transactions and a link to all of them
+ * total over the Period, its trend and its Categories; then its latest Transactions and a link to all of them
  * (of all time, whatever the Period).
  */
 export function TagDetail({
@@ -90,6 +91,7 @@ export function TagDetail({
 
           <Total report={report} periodLabel={periodLabel} location={location} fmt={fmt} />
           <LeftOutNotices tagId={id} leftOut={report.leftOut} />
+          <TagTrend tagName={name} trend={report.trend} location={location} />
 
           {activity.topCategories.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 border-t border-rule px-4 py-3">

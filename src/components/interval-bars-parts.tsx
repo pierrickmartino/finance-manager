@@ -4,7 +4,7 @@ import { useState, type KeyboardEvent } from 'react';
 import { nextBar } from '@/lib/reporting/next-bar';
 
 /**
- * What the Categories and Payees pages' bar charts share: the bars as one Tab stop walked with
+ * What the Categories, Payees and Tags pages' bar charts share: the bars as one Tab stop walked with
  * the arrow keys (ADR-0034), and the dashed line naming the plot's top, the bars' only scale.
  */
 
