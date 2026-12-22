@@ -111,7 +111,7 @@ export function DeleteDatedValueButton({ noun, value, action }: DeleteDatedValue
       label={`Delete the ${noun} of ${date}`}
       confirmMessage={`Delete the ${noun} of ${date}?`}
     >
-      <button type="submit" className={DANGER_BUTTON_CLASS}>
+      <button type="submit" className={`touch-target ${DANGER_BUTTON_CLASS}`}>
         Delete
       </button>
     </ActionForm>
