@@ -50,8 +50,7 @@ export function NearDuplicates({ entries, currency, fmt }: NearDuplicatesProps) 
       </h2>
       <p className="text-sm text-ink-soft">
         These entries have the same date and amount as a Transaction already on this Account, but a
-        different reference. Keep the ones that are really new. Skipped ones are not imported. The
-        reconciliation above counts them as skipped.
+        different reference. Keep the ones that are really new. Skipped ones are not imported.
       </p>
       {entries.map((entry) => (
         <fieldset
@@ -84,7 +83,7 @@ export function NearDuplicates({ entries, currency, fmt }: NearDuplicatesProps) 
                 {entry.nearDuplicates.map((existing) => (
                   <tr key={existing.id} className="text-ink-soft">
                     <th scope="row" className={`${CELL} font-medium`}>
-                      {existing.isManual ? 'Manual transaction' : 'Already on the Account'}
+                      Already on the Account
                     </th>
                     <SideCells side={existing} currency={currency} fmt={fmt} />
                   </tr>

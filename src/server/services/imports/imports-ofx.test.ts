@@ -90,6 +90,7 @@ describe('preview an Import (Crédit Agricole OFX)', () => {
       runningBalanceMinor: null,
       status: 'new',
       nearDuplicates: [],
+      manualMatches: [],
       classification: { payee: null, category: null, tags: [] },
       transferCandidates: [],
     });

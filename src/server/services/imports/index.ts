@@ -14,10 +14,14 @@ import {
   type Transaction,
 } from '../transactions/model';
 import type { ParsedStatement } from './parsers';
+import { linkTransactions } from './links';
+import type { ManualMatchDecisions } from './manual-matches';
 import {
   buildPreview,
   parseFile,
+  undecidedEntries,
   type ImportAccount,
+  type ImportChoices,
   type NearDuplicateDecisions,
   type PreviewBody,
   type PreviewEntry,
@@ -34,6 +38,7 @@ import {
 
 export type {
   EntryStatus,
+  ImportChoices,
   NearDuplicateDecision,
   NearDuplicateDecisions,
   PreviewEntry,
@@ -41,6 +46,7 @@ export type {
 } from './pipeline';
 export type { BalanceCheck, Reconciliation, RunningBalanceBreak } from './reconcile';
 export type { Import } from './model';
+export type { ManualMatchDecision, ManualMatchDecisions } from './manual-matches';
 export type { ImportTransferCandidate } from '../transfers/candidates';
 export { deleteImportedTransaction, undoImport } from './undo';
 
@@ -67,6 +73,11 @@ export interface CommitImportInput {
   acceptOpeningBalance?: boolean;
   /** Keep or skip per near-duplicate, keyed by its Fingerprint. Unlisted ones are skipped. */
   nearDuplicateDecisions?: NearDuplicateDecisions;
+  /**
+   * Link, add or skip per entry with a Manual match, keyed by its Fingerprint. Each such entry
+   * needs one: the commit is refused otherwise.
+   */
+  manualMatchDecisions?: ManualMatchDecisions;
   /**
    * The Transfer candidates the user confirmed: per entry Fingerprint, the id of the existing
    * Transaction to link it with. Entries not listed are linked to nothing (spec 87).
@@ -96,6 +107,9 @@ const commitImportInput = z.object({
   previewId: z.uuid({ error: 'Import preview not found' }),
   acceptOpeningBalance: z.boolean().default(true),
   nearDuplicateDecisions: z.record(z.string(), z.enum(['keep', 'skip'])).default({}),
+  manualMatchDecisions: z
+    .record(z.string(), z.union([z.enum(['add', 'skip']), z.object({ link: z.uuid() })]))
+    .default({}),
   transferDecisions: z
     .record(z.string(), z.uuid({ error: 'This Transaction is no longer a Transfer candidate' }))
     .default({}),
@@ -124,6 +138,15 @@ function confirmedTransfers(
   return confirmed;
 }
 
+/** Skipping by default could drop a movement, and adding by default could double one. */
+function refuseUndecided(entries: readonly PreviewEntry[], decisions: ManualMatchDecisions): void {
+  const { length } = undecidedEntries(entries, decisions);
+  if (length === 0) return;
+  throw new ValidationError(
+    `Choose Link, Add as new or Skip for every row that may be a Manual transaction (${length} left)`,
+  );
+}
+
 const PREVIEW_NOT_FOUND = 'This Import preview no longer exists. Upload the file again.';
 
 async function findImportAccount(
@@ -132,7 +155,8 @@ async function findImportAccount(
   lock = false,
 ): Promise<ImportAccount> {
   const result = await db.query<ImportAccount>(
-    `SELECT id, currency, iban, import_format AS "importFormat" FROM account WHERE id = $1
+    `SELECT id, currency, iban, import_format AS "importFormat", opening_date AS "openingDate"
+     FROM account WHERE id = $1
      ${lock ? 'FOR UPDATE' : ''}`,
     [accountId],
   );
@@ -184,14 +208,15 @@ export async function previewImport(
   return { id: stored.rows[0]!.id, accountId: account.id, fileName: values.fileName, ...body };
 }
 
-/** A stored preview, rebuilt against the Account's current Transactions. */
+/** A stored preview, rebuilt against the Account's current Transactions with the given choices. */
 export async function getImportPreview(
   ctx: ServiceContext,
   previewId: string,
+  choices: ImportChoices = {},
 ): Promise<ImportPreview> {
   const preview = await findPreview(ctx.db, previewId);
   const account = await findImportAccount(ctx.db, preview.accountId);
-  const body = await buildPreview(ctx.db, account, preview.statement);
+  const body = await buildPreview(ctx.db, account, preview.statement, choices);
   return { id: preview.id, accountId: preview.accountId, fileName: preview.fileName, ...body };
 }
 
@@ -248,20 +273,19 @@ export async function commitImport(ctx: ServiceContext, input: CommitImportInput
     const { tx, history } = scope;
     const stored = await findPreview(tx, values.previewId, true);
     const account = await findImportAccount(tx, stored.accountId, true);
-    const preview = await buildPreview(
-      tx,
-      account,
-      stored.statement,
-      values.nearDuplicateDecisions,
-    );
-    const { statement, reconciliation, entries, added } = preview;
+    const preview = await buildPreview(tx, account, stored.statement, {
+      nearDuplicates: values.nearDuplicateDecisions,
+      manualMatches: values.manualMatchDecisions,
+    });
+    const { statement, reconciliation, entries, added, linked } = preview;
+    refuseUndecided(entries, values.manualMatchDecisions);
     const transfers = confirmedTransfers(added, values.transferDecisions);
 
     await tx.query(
       `INSERT INTO import (id, account_id, file_name, import_format, statement_from, statement_to,
-         opening_balance_minor, closing_balance_minor, added_count, duplicate_count,
-         reconciliation_status, reconciliation)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+         opening_balance_minor, closing_balance_minor, added_count, linked_count,
+         duplicate_count, reconciliation_status, reconciliation)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
       [
         importId,
         account.id,
@@ -272,7 +296,8 @@ export async function commitImport(ctx: ServiceContext, input: CommitImportInput
         statement.openingBalanceMinor,
         statement.closingBalanceMinor,
         added.length,
-        entries.length - added.length,
+        linked.length,
+        entries.length - added.length - linked.length,
         reconciliation.status,
         JSON.stringify(reconciliation),
       ],
@@ -280,6 +305,7 @@ export async function commitImport(ctx: ServiceContext, input: CommitImportInput
     const created = await findImport(tx, importId);
     await history.record('import', importId, null, importSnapshot(created));
 
+    await linkTransactions(scope, importId, linked);
     const inserted: Transaction[] = [];
     for (const entry of added) inserted.push(await insertTransaction(tx, account, importId, entry));
     await history.recordMany(
@@ -290,6 +316,11 @@ export async function commitImport(ctx: ServiceContext, input: CommitImportInput
         after: transactionSnapshot(transaction),
       })),
     );
+    for (const { entry, transaction } of linked) {
+      if (entry.classification) {
+        await applyRuleAssignments(scope, transaction.id, entry.classification);
+      }
+    }
     for (const [index, entry] of added.entries()) {
       const transaction = inserted[index]!;
       const otherSide = transfers.get(entry.fingerprint);

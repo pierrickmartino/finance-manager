@@ -10,9 +10,12 @@ import {
   commitImport,
   deleteImportedTransaction,
   discardImport,
+  getImportPreview,
   previewImport,
   undoImport,
+  type Reconciliation,
 } from '@/server/services/imports';
+import { readManualMatchDecisions } from './manual-match-decisions';
 import { readNearDuplicateDecisions } from './near-duplicate-decisions';
 import { readTransferDecisions } from './transfer-decisions';
 
@@ -37,6 +40,31 @@ export async function previewImportAction(
   redirect(`/imports/${result.data.id}`);
 }
 
+/** What committing a preview with the choices made so far would do. */
+export interface ImportOutcome {
+  addedCount: number;
+  linkedCount: number;
+  reconciliation: Reconciliation;
+}
+
+/** Works out the outcome of the choices in the commit form. Saves nothing. */
+export async function importOutcomeAction(
+  previewId: string,
+  formData: FormData,
+): Promise<ActionResult<ImportOutcome>> {
+  return runAction(async () => {
+    const preview = await getImportPreview(await getServiceContext(), previewId, {
+      nearDuplicates: readNearDuplicateDecisions(formData),
+      manualMatches: readManualMatchDecisions(formData),
+    });
+    return {
+      addedCount: preview.added.length,
+      linkedCount: preview.linked.length,
+      reconciliation: preview.reconciliation,
+    };
+  });
+}
+
 export async function commitImportAction(
   previewId: string,
   _previous: ActionResult | null,
@@ -47,6 +75,7 @@ export async function commitImportAction(
       previewId,
       acceptOpeningBalance: formText(formData, 'acceptOpeningBalance') === 'on',
       nearDuplicateDecisions: readNearDuplicateDecisions(formData),
+      manualMatchDecisions: readManualMatchDecisions(formData),
       transferDecisions: readTransferDecisions(formData),
     }),
   );
@@ -65,7 +94,10 @@ export async function discardImportAction(
   redirect(accountHref(accountId, { tab: 'manage' }));
 }
 
-/** Undoes a whole Import: its Transactions are deleted and it is marked undone. */
+/**
+ * Undoes a whole Import: the Transactions it added are deleted, those it linked become Manual
+ * again, and it is marked undone.
+ */
 export async function undoImportAction(
   importId: string,
   _previous: ActionResult | null,

@@ -31,6 +31,14 @@ async function orNotFound<T>(read: Promise<T>): Promise<T> {
 }
 
 /** One committed Import (spec 32-34): its Transactions, undo, and deleting one Transaction. */
+function undoQuestion(transactionCount: number, linkedCount: number): string {
+  const consequence =
+    linkedCount === 0
+      ? `Its ${transactionCount} Transactions are deleted.`
+      : 'The Transactions it added are deleted. The ones it linked become Manual again, with the date and description you typed.';
+  return `Undo this Import? ${consequence} You can import the file again later.`;
+}
+
 export default async function ImportPage({ params }: ImportPageProps) {
   const { id, importId } = await params;
   const ctx = await getServiceContext();
@@ -62,6 +70,7 @@ export default async function ImportPage({ params }: ImportPageProps) {
           <h1 className={PAGE_TITLE_CLASS}>Import {found.fileName}</h1>
           <p className="text-sm text-ink-soft">
             Imported on {fmt.date(found.importedAt)} · {found.addedCount} added ·{' '}
+            {found.linkedCount > 0 && <>{found.linkedCount} linked · </>}
             {found.duplicateCount} skipped
             {found.undoneAt && <> · Undone on {fmt.date(found.undoneAt)}</>}
           </p>
@@ -73,7 +82,7 @@ export default async function ImportPage({ params }: ImportPageProps) {
         {!found.undoneAt && (
           <ConfirmActionButton
             label="Undo import"
-            confirmMessage={`Undo this Import? Its ${transactions.length} Transactions are deleted. You can import the file again later.`}
+            confirmMessage={undoQuestion(transactions.length, found.linkedCount)}
             action={undoImportAction.bind(null, found.id)}
           />
         )}

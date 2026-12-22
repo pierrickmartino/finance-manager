@@ -5,6 +5,7 @@ import { NotFoundError, ValidationError } from '../errors';
 import { deletionSnapshots } from '../transactions/classification';
 import { SELECT_TRANSACTION, TRANSACTION_ORDER } from '../transactions/model';
 import type { Transaction } from '../transactions/model';
+import { unlinkTransactions } from './links';
 import { findImport, id, importSnapshot, type Import, type OpeningChange } from './model';
 import { unlinkTransfers } from '../transfers/link';
 
@@ -63,22 +64,26 @@ async function restoreOpeningBalance(scope: Scope, undone: Import): Promise<void
 }
 
 /**
- * Undoes an Import (spec 33): deletes all of its Transactions, unlinks the Transfers they belong
- * to, restores the opening balance it set when nothing else relies on it, and marks it undone,
- * all in one History Batch. Its file can be imported again afterwards.
+ * Undoes an Import (spec 33): marks it undone, turns the Transactions it linked back into the
+ * Manual transactions they were (ADR-0049), deletes the ones it added, unlinks the Transfers those
+ * belong to, and restores the opening balance it set when nothing else relies on it, all in one
+ * History Batch. Its file can be imported again afterwards.
  */
 export async function undoImport(ctx: ServiceContext, importId: string): Promise<Import> {
   return mutate(ctx, async ({ tx, history }) => {
     const before = await findImport(tx, importId, true);
     if (before.undoneAt) throw new ValidationError('This Import has already been undone');
     await lockAccount(tx, before.accountId);
-    const transactions = await tx.query<Transaction>(
+    await tx.query('UPDATE import SET undone_at = now() WHERE id = $1', [importId]);
+    const { date: openingDate } = await getOpeningBalance(tx, before.accountId);
+    await unlinkTransactions({ tx, history }, importId, { openingDate });
+    // What is left on the Import is what it added.
+    const added = await tx.query<Transaction>(
       `${SELECT_TRANSACTION} WHERE t.import_id = $1 ORDER BY ${TRANSACTION_ORDER}`,
       [importId],
     );
-    await deleteTransactions({ tx, history }, transactions.rows);
+    await deleteTransactions({ tx, history }, added.rows);
     await restoreOpeningBalance({ tx, history }, before);
-    await tx.query('UPDATE import SET undone_at = now() WHERE id = $1', [importId]);
     const after = await findImport(tx, importId);
     await history.record('import', importId, importSnapshot(before), importSnapshot(after));
     return after;

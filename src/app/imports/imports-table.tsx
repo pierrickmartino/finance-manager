@@ -52,10 +52,14 @@ export function ImportsTable({ imports, fmt }: ImportsTableProps) {
               </Link>
               <div className={`${DATA_PHONE_LINE_CLASS} tabular-nums`}>
                 {period} · {row.addedCount} added
+                {row.linkedCount > 0 && ` · ${row.linkedCount} linked`}
               </div>
             </td>
             <td className={`${WIDE} ${CELL} whitespace-nowrap tabular-nums`}>{period}</td>
-            <td className={`${WIDE} ${CELL} text-right tabular-nums`}>{row.addedCount}</td>
+            <td className={`${WIDE} ${CELL} text-right tabular-nums`}>
+              {row.addedCount}
+              {row.linkedCount > 0 && ` + ${row.linkedCount} linked`}
+            </td>
             <td className={`${WIDE} ${CELL} text-right tabular-nums`}>{row.duplicateCount}</td>
             <td
               className={`${CELL} ${row.reconciliationStatus === 'ok' ? '' : 'font-medium text-warning'}`}
