@@ -6,7 +6,8 @@ import { chf, readingInWords, share } from './format';
 /**
  * The Critique prompt's Spending by Category, as its Card shows it: the
  * named Categories largest first, then "Other", each with its amount and share; then, set apart
- * and last, what is still Unclassified; then what was spent in all. Its amounts read as spending,
+ * and last, the money out still Unclassified; then what was spent in all, and the Unclassified money in it
+ * leaves out. Its amounts read as spending,
  * positive, as the Card's do, so a Category whose refunds outweigh its spending reads negative.
  * It is read over its Card Period when pinned, and says so, over the page's Period otherwise.
  */
@@ -32,5 +33,8 @@ export async function spendingByCategorySection({ sections }: AnalyticsView): Pr
     ...(unclassified ? ['', `Unclassified, not yet given a Category: ${spent(unclassified)}`] : []),
     '',
     `Spent in total: ${card.total.value === null ? 'no FX rate' : chf(-card.total.value)}`,
+    ...(card.unclassifiedIn > 0
+      ? [`Not counted: ${chf(card.unclassifiedIn)} of Unclassified money in.`]
+      : []),
   ].join('\n');
 }

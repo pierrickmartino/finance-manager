@@ -6,8 +6,8 @@ import { intervalLabel, isRunningInterval } from './interval-label';
 
 /**
  * A table Card: the engine's rows × columns grid as a heatmap, each
- * cell shaded by its size against the largest cell (ADR-0009, now in the ramp). Rows run largest total
- * first; every cell keeps its drill-down link. The component only draws what this returns.
+ * cell shaded by its size against the largest cell (ADR-0009, now in the ramp). Rows keep the
+ * source's order; every cell keeps its drill-down link. The component only draws what this returns.
  */
 
 /** The token the shades are mixed from, into the card's `surface`. */
@@ -45,6 +45,23 @@ export const UNCLASSIFIED_LEVELS: readonly { mix: number; text: HeatText }[] = [
   { mix: 32, text: 'ink' },
   { mix: 44, text: 'ink' },
   { mix: 76, text: 'paper' },
+  { mix: 100, text: 'paper' },
+];
+
+/** The token a loss's shades are mixed from: money lost, as a negative figure is written. */
+export const LOSS_HUE = 'negative' as const;
+
+/**
+ * A loss's shades (a Profit or a Net cash flow below zero), quietest first, as HEAT_LEVELS but of
+ * `LOSS_HUE`, so a bad month never looks like a good one of its size (ADR-0047): `ink` on the
+ * first four, dark `paper` on the last two. Checked by src/lib/color/design-tokens.test.ts.
+ */
+export const LOSS_LEVELS: readonly { mix: number; text: HeatText }[] = [
+  { mix: 8, text: 'ink' },
+  { mix: 18, text: 'ink' },
+  { mix: 28, text: 'ink' },
+  { mix: 38, text: 'ink' },
+  { mix: 82, text: 'paper' },
   { mix: 100, text: 'paper' },
 ];
 
@@ -260,15 +277,13 @@ function isSignedSource(data: ChartSource): boolean {
   return values.some((value) => value > 0) && values.some((value) => value < 0);
 }
 
+/** A table's rows in the source's order, every cell shaded against the largest. */
 export function toHeatmap(data: ChartSource): Heatmap {
   const all = data.rows.map((_, r) => r);
   const largest = largestCell(data, all);
-  const order = all.sort(
-    (a, b) => Math.abs(data.rowTotals[b] ?? 0) - Math.abs(data.rowTotals[a] ?? 0),
-  );
   return {
     columns: columns(data.columns),
-    rows: order.map((r) => heatRow(data, r, largest)),
+    rows: all.map((r) => heatRow(data, r, largest)),
     hasTotal: data.columns.length > 1,
     isSigned: isSignedSource(data),
   };

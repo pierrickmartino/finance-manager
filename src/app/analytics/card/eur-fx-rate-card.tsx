@@ -16,12 +16,13 @@ function AccountsLink() {
 
 /**
  * Why the FX rates are Stale, when they are, in the Accounts page's words, linking there: above
- * the figures, or above the empty line when there are none.
+ * the figures, or above the empty line when there are none. A quiet line: Net worth, which the rates
+ * convert, says it at the top of the page.
  */
 function RateStaleNotice({ card, className = '' }: { card: Card; className?: string }) {
   if (!card.staleReason) return null;
   return (
-    <StaleRatesNotice reason={card.staleReason} className={`text-sm ${className}`}>
+    <StaleRatesNotice reason={card.staleReason} isQuiet className={`text-sm ${className}`}>
       <AccountsLink />
     </StaleRatesNotice>
   );
@@ -30,7 +31,7 @@ function RateStaleNotice({ card, className = '' }: { card: Card; className?: str
 /**
  * The EUR FX rate (GLOSSARY: EUR FX rate Card): its quote under its title, why the rates are Stale
  * when they are (the Accounts page's notice's reason, linking there), its start, end and change,
- * then its line by publication day. Half width, so its figures sit in one row.
+ * then its line by publication day. The page's full width: its figures beside its line, over it on a narrow Card.
  */
 export function EurFxRateCard({ card, className, titleAside }: CardProps<Card>) {
   return (
@@ -42,8 +43,10 @@ export function EurFxRateCard({ card, className, titleAside }: CardProps<Card>) 
       header={<p className="mt-0.5 text-sm text-muted">{EUR_FX_RATE_SUBTITLE}</p>}
     >
       <RateStaleNotice card={card} />
-      <RateFigures card={card} />
-      <RateLine card={card} />
+      <div className="flex flex-col gap-4 @3xl:flex-row @3xl:gap-8">
+        <RateFigures card={card} />
+        <RateLine card={card} />
+      </div>
     </CardTile>
   );
 }

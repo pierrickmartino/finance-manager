@@ -21,7 +21,9 @@ interface ChangeWords {
 
 function wordsOf(change: KeyFigureChange, fmt: Formatter): ChangeWords {
   const { arrow, sign, word } = directionOf(change.amount);
-  const amount = `${sign}${fmt.amount(Math.abs(change.amount), { currency: BASE_CURRENCY, isWhole: true })}`;
+  // The code, then the number with its sign, as every signed amount is written (ADR-0044).
+  const number = fmt.amount(Math.abs(change.amount), { isWhole: true });
+  const amount = `${BASE_CURRENCY} ${sign}${number}`;
   const percent =
     change.percent === null ? null : `${sign}${fmt.percent(Math.abs(change.percent))}`;
   const allFigures = [amount, percent].filter(Boolean).join(' · ');
@@ -70,7 +72,7 @@ interface ChangeLineProps {
 
 /**
  * A figure's change line under its amount: the arrow, the absolute change, the % when there is
- * one, and the dates it is compared with ("↗ +CHF 500 · +25.0% vs 1–22 Oct").
+ * one, and the dates it is compared with ("↗ CHF +500 · +25.0% vs 1–22 Oct").
  */
 export function ChangeLine({ change, fmt, isLabelHidden = false }: ChangeLineProps) {
   const words = wordsOf(change, fmt);

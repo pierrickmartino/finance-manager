@@ -119,7 +119,7 @@ export function NotificationsBell({ items: served, placement = 'below' }: Notifi
         aria-expanded={isOpen}
         aria-controls={panelId}
         onClick={() => setIsOpen(!isOpen)}
-        className={`relative ${BAR_ICON_BUTTON_CLASS}`}
+        className={`touch-target relative ${BAR_ICON_BUTTON_CLASS}`}
       >
         <Icon name="bell" />
         <Suspense fallback={<span className="sr-only">{bellLabel(0)}</span>}>

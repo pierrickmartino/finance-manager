@@ -120,17 +120,17 @@ describe('"Other" drills down to what it folds', () => {
 describe("the overview's figures are what their Drill-downs work out", () => {
   it('the insight opens the latest month only, and its change from the months subtotalled', async () => {
     await dataset();
-    const found = insightFlowOf(incomeAndExpenseOf(await sourceOf(flowQuery)));
+    const found = insightFlowOf(await sourceOf(flowQuery));
     const latest = found.months.at(-1)!;
 
     const month = await open(found.latestHref);
     expect(month.span).toEqual({ from: '2025-03-01', to: '2025-03-31' });
-    expect(month.value).toBe(latest.net);
+    expect(month.value).toBe(latest.income - latest.spent);
 
     const change = await open(found.changeHref);
     expect(change.subtotals?.map((period) => period.key)).toEqual(MONTHS.toReversed());
     expect(change.subtotals?.map((period) => -period.sumChfMinor)).toEqual(
-      found.months.map((period) => period.expense).toReversed(),
+      found.months.map((period) => period.spent).toReversed(),
     );
     const percent = spendingInsight(found.months)!.detail[1].match(/^(\d+)%/)![1];
     const working = changeWorking(

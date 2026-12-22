@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useId, type ReactNode } from 'react';
+import { useCallback, useId, type CSSProperties, type ReactNode } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
 import { usePinnedColumns } from '@/components/pinned-columns';
-import { useScrollEdges, useScrollFade } from '@/components/scroll-fade';
+import { scrollFadeMask, useScrollEdges } from '@/components/scroll-fade';
 import { useReturnPlace } from '@/components/use-return-place';
 import { useRovingLinks } from '@/components/use-roving-links';
 import { BASE_CURRENCY } from '@/lib/currency';
@@ -15,6 +15,8 @@ import {
   DEVIATION_LEVELS,
   HEAT_HUE,
   HEAT_LEVELS,
+  LOSS_HUE,
+  LOSS_LEVELS,
   partialKey,
   UNCLASSIFIED_HUE,
   UNCLASSIFIED_LEVELS,
@@ -83,7 +85,7 @@ function useText(isSigned: boolean, { hasCurrency = true, unit }: TextOptions = 
 
 /** A step of a scale: the token mixed into `surface`, how much, its number's text and meaning. */
 interface ScaleShade {
-  hue: HeatShade['hue'] | typeof UNCLASSIFIED_HUE;
+  hue: HeatShade['hue'] | typeof UNCLASSIFIED_HUE | typeof LOSS_HUE;
   mix: number;
   text: HeatText;
   /** What the shade says of a cell, added to its name; none where size alone is shown. */
@@ -105,6 +107,13 @@ const UNCLASSIFIED_SCALE: HeatScaleSpec = UNCLASSIFIED_LEVELS.map((level) => ({
   hue: UNCLASSIFIED_HUE,
 }));
 
+/** A loss's scale, of `negative`: a Profit or Net cash flow below zero (ADR-0047). */
+const LOSS_SCALE: HeatScaleSpec = LOSS_LEVELS.map((level) => ({
+  ...level,
+  hue: LOSS_HUE,
+  meaning: 'a loss',
+}));
+
 /**
  * Each hue a scale mixes from, its variable written out: Tailwind only emits a theme variable a
  * source file names, and a name built at run time is never seen.
@@ -114,6 +123,7 @@ const HUE_VARIABLE: Record<ScaleShade['hue'], string> = {
   [BELOW_HUE]: 'var(--color-ramp-below)',
   rule: 'var(--color-rule)',
   [UNCLASSIFIED_HUE]: 'var(--color-warning)',
+  [LOSS_HUE]: 'var(--color-negative)',
 };
 
 const shade = ({ hue, mix }: ScaleShade) =>
@@ -174,6 +184,8 @@ interface ColumnHeadsProps {
   /** The Interval the Average is per, when there is an Average column. */
   averagePer?: IntervalUnit;
   isSticky?: boolean;
+  /** Total alone is held at the right edge, its table's head row scrolling with the page. */
+  isTotalPinned?: boolean;
   /** The currency every figure is in, said once in the corner when the figures leave it out. */
   currency?: string;
 }
@@ -183,6 +195,7 @@ function ColumnHeads({
   hasTotal,
   averagePer,
   isSticky = false,
+  isTotalPinned = false,
   currency,
 }: ColumnHeadsProps) {
   const sticky = isSticky ? STICKY_HEAD_CLASS : '';
@@ -209,9 +222,7 @@ function ColumnHeads({
             {column.isPartial && (
               <>
                 {' '}
-                <span className="block text-[0.625rem]">
-                  {column.isRunning ? 'to date' : 'partial'}
-                </span>
+                <span className="block text-xs">{column.isRunning ? 'to date' : 'partial'}</span>
               </>
             )}
           </th>
@@ -220,7 +231,7 @@ function ColumnHeads({
           <th
             scope="col"
             data-pin="total"
-            className={`px-1 text-right font-normal text-muted ${sticky} ${isSticky ? PIN_TOTAL_HEAD_CLASS : ''}`}
+            className={`px-1 text-right font-normal text-muted ${sticky} ${isSticky ? PIN_TOTAL_HEAD_CLASS : ''} ${isTotalPinned ? `bg-surface ${PIN_TOTAL_CLASS}` : ''}`}
           >
             Total
           </th>
@@ -233,7 +244,7 @@ function ColumnHeads({
             data-pin="average"
             className={`px-1 text-right leading-tight font-normal whitespace-nowrap text-muted ${sticky} ${isSticky ? PIN_AVERAGE_HEAD_CLASS : ''}`}
           >
-            Average <span className="block text-[0.625rem]">per {averagePer}</span>
+            Average <span className="block text-xs">per {averagePer}</span>
           </th>
         )}
       </tr>
@@ -280,18 +291,21 @@ function HeatCell({ cell, column, label, text, scale }: CellProps) {
     );
   const level = cell.level === null ? null : scale[cell.level]!;
   const said = [text.full(cell.value), level?.meaning].filter(Boolean).join(', ');
+  const shown = text.compact(cell.value);
+  // The name holds the text seen, so asking for it by voice finds the cell (WCAG 2.5.3).
+  const seen = said.includes(shown) ? '' : ` (${shown})`;
   return (
     <td className="p-0">
       <Link
         href={cell.href}
-        aria-label={`${label}, ${column.fullLabel}: ${said}`}
+        aria-label={`${label}, ${column.fullLabel}: ${said}${seen}`}
         title={said}
-        className={`block min-w-12 rounded-md px-2 py-2 text-right tabular-nums hover:ring-2 hover:ring-accent ${
+        className={`block min-w-12 rounded-md px-2 py-2 pointer-coarse:py-3.5 text-right tabular-nums hover:ring-2 hover:ring-accent ${
           level ? TEXT_CLASS[level.text] : `text-ink-soft ${UNCOMPARED_CLASS}`
         }`}
         style={level ? { backgroundColor: shade(level) } : undefined}
       >
-        {text.compact(cell.value)}
+        {shown}
       </Link>
     </td>
   );
@@ -398,34 +412,72 @@ function averageNote(map: TreeHeatmap): string {
   return ` · Average: per complete ${map.interval}`;
 }
 
-/** Rows ranked by their total, largest first, every cell shaded against the largest. */
-export function RankedHeatmapGrid({ map }: { map: Heatmap }) {
+/** The rows whose figure below zero is a loss: their cells take the loss scale (ADR-0047). */
+const LOSS_ROWS: ReadonlySet<string> = new Set(['profit', 'netCashFlow']);
+
+/** The one row booked negative by nature: spending, which is no bad news in itself. */
+const SPENDING_ROW = 'expense';
+
+/** The Total's place at the right edge: one border spacing in (PIN_TOTAL_CLASS). */
+const TOTAL_AT_EDGE = '0.25rem';
+
+/** The first column, held at the left edge once the Card is wide enough to hold both. */
+const PIN_LABEL_CLASS =
+  '@2xl:sticky @2xl:left-1 @2xl:z-10 @2xl:shadow-[-0.25rem_0_0_var(--color-surface),0.25rem_0_0_var(--color-surface),0_0_0_1px_var(--color-surface)] @2xl:group-data-[before]/scroll:shadow-[-0.25rem_0_0_var(--color-surface),0.1875rem_0_0_var(--color-surface),0.25rem_0_0_var(--color-rule-strong),0_0_0_1px_var(--color-surface)]';
+
+const scaleOfCell = (row: HeatmapRow, cell: HeatmapCell | null): HeatScaleSpec =>
+  cell !== null && cell.value < 0 && LOSS_ROWS.has(row.key) ? LOSS_SCALE : CATEGORY_SCALE;
+
+const hasLoss = (map: Heatmap): boolean =>
+  map.rows.some((row) => row.cells.some((cell) => scaleOfCell(row, cell) === LOSS_SCALE));
+
+interface HeatmapGridProps {
+  map: Heatmap;
+  /** The table's accessible name: what it lays out. */
+  label: string;
+}
+
+/**
+ * Rows in their own order, every cell shaded against the largest, a loss in its own hue. Its row
+ * names and Totals stay in view while its Intervals scroll; on a Card too narrow for that, the
+ * side with more to see fades.
+ */
+export function HeatmapGrid({ map, label }: HeatmapGridProps) {
   const text = useText(map.isSigned);
-  // Cut at the Card's edge on a narrow screen: the hidden side fades, so it reads as scrolling.
-  const [fadeRef, fadeStyle] = useScrollFade<HTMLElement>();
+  const [edgesRef, edges] = useScrollEdges<HTMLElement>();
   // One Tab stop for the whole table, its cells walked with the arrow keys.
   const [rovingRef, roving] = useRovingLinks(map);
   const hintId = useId();
+  const style = {
+    '--scroll-fade': scrollFadeMask(edges) ?? 'none',
+    '--total-right': TOTAL_AT_EDGE,
+  } as CSSProperties;
   return (
-    <figure ref={fadeRef} style={fadeStyle} className="relative min-h-0 overflow-x-auto">
+    <figure
+      ref={edgesRef}
+      style={style}
+      data-before={edges.before || undefined}
+      data-after={edges.after || undefined}
+      className="group/scroll relative min-h-0 overflow-x-auto [mask-image:var(--scroll-fade)] @2xl:scroll-px-28 @2xl:[mask-image:none]"
+    >
       <p id={hintId} className="sr-only">
         Use the arrow keys to move between figures.
       </p>
       <table
         ref={rovingRef}
         {...roving}
-        aria-label="Heatmap"
+        aria-label={label}
         aria-describedby={hintId}
         className="w-full border-separate border-spacing-1 text-xs"
       >
-        <ColumnHeads columns={map.columns} hasTotal={map.hasTotal} />
+        <ColumnHeads columns={map.columns} hasTotal={map.hasTotal} isTotalPinned />
         <tbody>
           {map.rows.map((row) => (
             <tr key={row.key}>
               <th
                 scope="row"
                 title={row.label}
-                className="max-w-40 truncate pr-2 text-left font-medium"
+                className={`max-w-40 truncate bg-surface pr-2 text-left font-medium ${PIN_LABEL_CLASS}`}
               >
                 {row.label}
               </th>
@@ -436,17 +488,32 @@ export function RankedHeatmapGrid({ map }: { map: Heatmap }) {
                   column={map.columns[c]!}
                   label={row.label}
                   text={text}
-                  scale={CATEGORY_SCALE}
+                  scale={scaleOfCell(row, cell)}
                 />
               ))}
-              {map.hasTotal && <RowTotal row={row} text={text} className="font-semibold" />}
+              {map.hasTotal && (
+                <RowTotal
+                  row={row}
+                  text={text}
+                  className={`bg-surface font-semibold ${PIN_TOTAL_CLASS} ${(row.total ?? 0) < 0 && row.key !== SPENDING_ROW ? 'text-negative' : ''}`}
+                />
+              )}
             </tr>
           ))}
         </tbody>
       </table>
-      <figcaption className="mt-2 flex items-center gap-2 text-xs text-muted">
-        <HeatScale />
-        Brighter is larger{partialNote(map.columns)}
+      <figcaption className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+        <span className={KEY_ITEM_CLASS}>
+          <HeatScale />
+          Brighter is larger
+        </span>
+        {hasLoss(map) && (
+          <span className={KEY_ITEM_CLASS}>
+            <HeatScale scale={LOSS_SCALE} />
+            Below zero
+          </span>
+        )}
+        {partialKey(map.columns) && <span>{partialKey(map.columns)}</span>}
       </figcaption>
     </figure>
   );

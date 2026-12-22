@@ -24,6 +24,7 @@ import {
   periodDates,
   periodStart,
   quickPresetForKey,
+  unknownCardPeriods,
   unknownPeriod,
   unpinnedPage,
   type AnalyticsPage,
@@ -459,5 +460,14 @@ describe('the shortest Period preset reaching back to a date', () => {
 
   it('is All time for a date before every dated preset', () => {
     expect(presetReaching('2010-01-01', today)).toBe('all-time');
+  });
+});
+
+describe('unknownCardPeriods', () => {
+  it('names each pin that is no preset, so its Card says it follows the page', () => {
+    expect(
+      unknownCardPeriods({ 'spending-by-category': 'foo', 'eur-fx-rate': 'all-time', other: 'x' }),
+    ).toEqual([{ section: 'spending-by-category', slug: 'foo' }]);
+    expect(unknownCardPeriods({})).toEqual([]);
   });
 });

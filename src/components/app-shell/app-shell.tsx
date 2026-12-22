@@ -37,11 +37,11 @@ function PhoneBar({ onOpenMenu, bell }: { onOpenMenu: () => void; bell: ReactNod
         type="button"
         aria-label="Open menu"
         onClick={onOpenMenu}
-        className={BAR_ICON_BUTTON_CLASS}
+        className={`touch-target ${BAR_ICON_BUTTON_CLASS}`}
       >
         <Icon name="menu" />
       </button>
-      <Link href="/" className="flex items-center gap-1.5 font-display text-base">
+      <Link href="/" className="touch-target flex items-center gap-1.5 font-display text-base">
         <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent" />
         Finance Manager
       </Link>

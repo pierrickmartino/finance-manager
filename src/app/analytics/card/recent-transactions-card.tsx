@@ -73,7 +73,12 @@ export function RecentTransactionsCard({ recent }: RecentTransactionsCardProps) 
  */
 function RecentTransactionLink({ transaction }: { transaction: RecentTransactionRow }) {
   const fmt = useFormatter();
-  const sign = transaction.amountMinor > 0 ? '+' : '';
+  const { amountMinor, currency } = transaction;
+  // The code, then the number with its sign (ADR-0044): a receipt's plus stands where a minus would.
+  const amount =
+    amountMinor > 0
+      ? `${currency} +${fmt.amount(amountMinor, { currency, hasCurrencyCode: false })}`
+      : fmt.amount(amountMinor, { currency });
   const when = relativeDay(transaction.daysAgo) ?? fmt.date(transaction.bookingDate);
   return (
     <Link
@@ -90,9 +95,9 @@ function RecentTransactionLink({ transaction }: { transaction: RecentTransaction
         </span>
       </span>
       <span
-        className={`shrink-0 text-right whitespace-nowrap tabular-nums ${amountClass(transaction.amountMinor)}`}
+        className={`shrink-0 text-right whitespace-nowrap tabular-nums ${amountClass(amountMinor)}`}
       >
-        {`${sign}${fmt.amount(transaction.amountMinor, { currency: transaction.currency })}`}
+        {amount}
       </span>
     </Link>
   );

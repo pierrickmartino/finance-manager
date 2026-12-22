@@ -47,9 +47,9 @@ describe('intervalFacts', () => {
 
     // Assert
     expect(facts).toEqual([
-      { label: 'Best month: Mar 2026', value: 500_01, href: 'cell:profit/2' },
-      { label: 'Weakest month: Feb 2026', value: -100_00, href: 'cell:profit/1' },
-      { label: 'Monthly average', value: 233_34, href: null },
+      { label: 'Best month: Mar 2026', value: 500_01, href: 'cell:profit/2', leftOut: 0 },
+      { label: 'Weakest month: Feb 2026', value: -100_00, href: 'cell:profit/1', leftOut: 0 },
+      { label: 'Monthly average', value: 233_34, href: null, leftOut: 0 },
     ]);
   });
 
@@ -62,6 +62,7 @@ describe('intervalFacts', () => {
       label: 'Weakest month: Jan 2026',
       value: 100_00,
       href: 'cell:profit/0',
+      leftOut: 0,
     });
   });
 
@@ -69,10 +70,23 @@ describe('intervalFacts', () => {
     const map = heatmap(MONTHS.slice(0, 2), [row('profit', [400_00, null])]);
 
     expect(intervalFacts(map, 'profit')).toEqual([
-      { label: 'Best month: Jan 2026', value: 400_00, href: 'cell:profit/0' },
-      { label: 'Weakest month: Feb 2026', value: 0, href: null },
-      { label: 'Monthly average', value: 200_00, href: null },
+      { label: 'Best month: Jan 2026', value: 400_00, href: 'cell:profit/0', leftOut: 0 },
+      { label: 'Weakest month: Feb 2026', value: 0, href: null, leftOut: 0 },
+      { label: 'Monthly average', value: 200_00, href: null, leftOut: 0 },
     ]);
+  });
+
+  it('says what a ranked Interval leaves out, as classifying it could change the ranking', () => {
+    const map = heatmap(MONTHS, [
+      row('profit', [100_00, 400_00, 200_00, 0]),
+      row('unclassified', [null, -2_450_00, null, null]),
+    ]);
+
+    const [best, weakest, average] = intervalFacts(map, 'profit', 'unclassified');
+
+    expect(best).toMatchObject({ label: 'Best month: Feb 2026', leftOut: -2_450_00 });
+    expect(weakest?.leftOut).toBe(0);
+    expect(average?.leftOut).toBe(0);
   });
 
   it('speaks of the grain the columns are in', () => {
@@ -90,7 +104,7 @@ describe('intervalFacts', () => {
     const map = heatmap(MONTHS.slice(2), [row('profit', [50_00, 10_00])]);
 
     expect(intervalFacts(map, 'profit')).toEqual([
-      { label: 'Monthly average', value: 50_00, href: null },
+      { label: 'Monthly average', value: 50_00, href: null, leftOut: 0 },
     ]);
   });
 

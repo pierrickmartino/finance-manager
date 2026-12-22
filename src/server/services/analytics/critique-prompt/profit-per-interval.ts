@@ -47,7 +47,12 @@ function factLines(facts: readonly IntervalFact[]): string[] {
   if (!average) return ['No complete Interval yet: Profit has no best, weakest or average.'];
   return [
     'Profit across the complete Intervals:',
-    ...facts.slice(0, -1).map(({ label, value }) => `- ${label} (${chf(value)}).`),
+    ...facts
+      .slice(0, -1)
+      .map(
+        ({ label, value, leftOut }) =>
+          `- ${label} (${chf(value)}${leftOut === 0 ? '' : `, leaving out ${chf(leftOut)} still Unclassified`}).`,
+      ),
     `- ${average.label}: ${chf(average.value)}.`,
   ];
 }

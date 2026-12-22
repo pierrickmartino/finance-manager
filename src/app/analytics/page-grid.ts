@@ -18,28 +18,25 @@ export const PERIOD_HEADER_CLASS =
 export const PARTS_CLASS = 'flex min-w-0 flex-col gap-10';
 
 /**
- * The body under the Key figures, from `lg` up: three equal columns. Profit and loss, the spine,
+ * The body under the Key figures, from `xl` up (narrower, the aside's names would be cut): three equal columns. Profit and loss, the spine,
  * takes the first two, the quiet spending insight under it; the aside the third: what stands
  * today whatever the Period, Recent transactions then Account balances. Under both, across the
- * whole page, the Cards read over the Period (ADR-0031). Below `lg`, one column in the DOM's
- * order: the statement and the insight, the aside, then the Cards. Generous between those parts,
+ * whole page, the Cards read over the Period (ADR-0031). Below `xl`, one column in the DOM's
+ * order: the statement and the insight, the aside (its two sections abreast from `md`), then the
+ * Cards. Generous between those parts,
  * tighter within them.
  */
-export const BODY_CLASS = 'grid min-w-0 grid-cols-1 gap-x-5 gap-y-10 lg:grid-cols-3';
-export const SPINE_CLASS = 'flex min-w-0 flex-col gap-8 lg:col-span-2';
-export const ASIDE_CLASS = 'flex min-w-0 flex-col gap-5 lg:col-start-3 lg:row-start-1';
+export const BODY_CLASS = 'grid min-w-0 grid-cols-1 gap-x-5 gap-y-10 xl:grid-cols-3';
+export const SPINE_CLASS = 'flex min-w-0 flex-col gap-8 xl:col-span-2';
+export const ASIDE_CLASS =
+  'grid min-w-0 grid-cols-1 content-start gap-5 md:grid-cols-2 xl:col-start-3 xl:row-start-1 xl:grid-cols-1';
 /** The Cards, under the spine and the aside, the page's full width. */
-export const CARD_GROUPS_CLASS = 'flex min-w-0 flex-col gap-10 lg:col-span-3';
+export const CARD_GROUPS_CLASS = 'flex min-w-0 flex-col gap-10 xl:col-span-3';
 /**
- * Two Cards abreast from `md` up, each as tall as the taller (Spending by Category, Income vs.
+ * Two Cards abreast from `xl` up, each as tall as the taller (Spending by Category, Income vs.
  * expense); one column below.
  */
-export const CARD_PAIR_CLASS = 'grid min-w-0 grid-cols-1 gap-5 md:grid-cols-2';
-/**
- * A Card standing alone in a pair's left half from `md` up, the half beside it left empty (the
- * EUR FX rate); the full width below.
- */
-export const CARD_HALF_CLASS = CARD_PAIR_CLASS;
+export const CARD_PAIR_CLASS = 'grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-2';
 
 /**
  * How tall each section's placeholder block stands, so the section it holds the place of arrives
@@ -60,9 +57,9 @@ export const PLACEHOLDER_BLOCK_CLASS = {
   spendingByCategory: 'h-135 @md:h-66',
   /** Five rows of cells, the key and the facts under them, stacked on a narrow Card. */
   profitPerInterval: 'h-102 @md:h-72',
-  /** Its subtitle, its three figures in a row and its line with its dates under it. */
-  eurFxRate: 'h-62',
+  /** Its subtitle, its three figures in a row and its line, beside them on a wide Card. */
+  eurFxRate: 'h-62 @3xl:h-44',
 } as const;
 
 /** The Cards' group heading (GLOSSARY: Analytics). */
-export const PERIOD_GROUP = 'Over the Period';
+export const BREAKDOWN_GROUP = 'Breakdown';

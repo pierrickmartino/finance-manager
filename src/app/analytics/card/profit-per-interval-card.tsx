@@ -4,7 +4,7 @@ import { Amount } from './amount';
 import type { CardDeclaration, CardProps } from './card-declaration';
 import { CardTile } from './card-tile';
 import { FigureLink } from './figure-link';
-import { RankedHeatmapGrid } from './heatmap-grid';
+import { HeatmapGrid } from './heatmap-grid';
 
 /**
  * Profit read across the complete Intervals, under the table: the best and the weakest, each
@@ -25,6 +25,12 @@ function ProfitFacts({ facts }: { facts: IntervalFact[] }) {
               <Amount value={fact.value} />
             </FigureLink>
           </dd>
+          {/* It could change the ranking once classified, so the claim carries it. */}
+          {fact.leftOut !== 0 && (
+            <dd className="text-xs text-warning tabular-nums">
+              Leaves out <Amount value={fact.leftOut} /> Unclassified
+            </dd>
+          )}
         </div>
       ))}
     </dl>
@@ -38,7 +44,7 @@ function ProfitFacts({ facts }: { facts: IntervalFact[] }) {
 export function ProfitPerIntervalCard({ card, className, titleAside }: CardProps<Card>) {
   return (
     <CardTile id={card.id} card={card} className={className} titleAside={titleAside}>
-      <RankedHeatmapGrid map={card.heatmap} />
+      <HeatmapGrid map={card.heatmap} label={card.name} />
       {card.facts.length > 0 && <ProfitFacts facts={card.facts} />}
     </CardTile>
   );

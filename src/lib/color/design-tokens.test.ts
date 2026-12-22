@@ -7,6 +7,8 @@ import {
   DEVIATION_LEVELS,
   HEAT_HUE,
   HEAT_LEVELS,
+  LOSS_HUE,
+  LOSS_LEVELS,
   UNCLASSIFIED_HUE,
   UNCLASSIFIED_LEVELS,
 } from '@/lib/reporting/heatmap';
@@ -207,6 +209,25 @@ describe("the heatmap's Unclassified rows", () => {
 
   it('the shades step up from the card: the largest is the brightest', () => {
     const luminances = UNCLASSIFIED_LEVELS.map((level) => relativeLuminance(shadeOf(level.mix)));
+    expect(luminances).toEqual([...luminances].sort((a, b) => a - b));
+    expect(luminances[0]).toBeGreaterThan(relativeLuminance(token('surface')));
+  });
+});
+
+describe("the heatmap's losses", () => {
+  const shadeOf = (mix: number) => mixSrgb(token(LOSS_HUE), token('surface'), mix / 100);
+
+  LOSS_LEVELS.forEach((level, i) => {
+    it(`level ${i + 1}'s number passes AA on its shade (${level.mix}% of ${LOSS_HUE})`, () => {
+      const ratio = contrastRatio(token(level.text), shadeOf(level.mix));
+      expect(ratio, `${level.text} on ${level.mix}%: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(
+        AA_TEXT,
+      );
+    });
+  });
+
+  it('the shades step up from the card: the largest is the brightest', () => {
+    const luminances = LOSS_LEVELS.map((level) => relativeLuminance(shadeOf(level.mix)));
     expect(luminances).toEqual([...luminances].sort((a, b) => a - b));
     expect(luminances[0]).toBeGreaterThan(relativeLuminance(token('surface')));
   });

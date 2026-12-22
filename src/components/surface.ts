@@ -21,17 +21,17 @@ export const GROUP_LABEL_CLASS = 'text-xs font-medium text-muted';
 export const HEADLINE_AMOUNT_CLASS = 'font-display text-3xl tracking-tight tabular-nums';
 /**
  * A Key figure's amount, one of Analytics' ruled row of figures: the headline amount from `sm`
- * up, a step smaller on phones where two figures share the width, and free to wrap after its
- * Currency, never cut.
+ * up, a step smaller on phones where two figures share the width. It wraps after its Currency only
+ * on a phone, never cut.
  */
 export const KEY_FIGURE_AMOUNT_CLASS =
-  'font-display text-xl leading-tight tracking-tight tabular-nums sm:text-3xl';
+  'font-display text-xl leading-tight tracking-tight tabular-nums sm:text-3xl sm:whitespace-nowrap';
 /**
- * The figure a statement comes to, set above it at display size (Profit and loss's Net cash flow):
- * the page's largest number, so the spine reads first. Narrowed display face, tight leading.
+ * The figure a statement is about, set above it (Profit and loss's Profit): a step under the Key
+ * figures, which lead the page (ADR-0047). Narrowed display face, tight leading.
  */
 export const STATEMENT_HEADLINE_CLASS =
-  'font-display text-4xl leading-none tracking-tight tabular-nums sm:text-6xl';
+  'font-display text-xl leading-tight tracking-tight tabular-nums sm:text-2xl';
 
 // Surfaces -------------------------------------------------------------------------------------
 

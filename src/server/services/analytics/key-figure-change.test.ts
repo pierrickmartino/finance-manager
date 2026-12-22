@@ -226,7 +226,7 @@ describe("a figure's change", () => {
     ]);
   });
 
-  it("gives no % when Income's or Expense's earlier value is zero or negative, Profit's against an earlier loss's size, and counts Expense going down as good", async () => {
+  it("gives no % when Income's or Expense's earlier value is zero or negative, none from a loss to a gain, and counts Expense going down as good", async () => {
     fixToday('2025-05-20');
     const { salary, groceries } = await categories();
     const ubs = await seedAccount(t.ctx, 'UBS');
@@ -239,11 +239,12 @@ describe("a figure's change", () => {
 
     const { income, expense, profit } = await figuresAt(SINCE_MAY);
 
-    // April 11-30: no income, CHF 400 out, a Profit of −CHF 400; CHF 800 better is +200%.
+    // April 11-30: no income, CHF 400 out, a Profit of −CHF 400; CHF 800 better turns the loss into a
+    // gain, which no share of the loss says.
     expect([income.change, expense.change, profit.change]).toMatchObject([
       { amount: 50_000, percent: null, direction: 'up', isGood: true },
       { amount: -30_000, percent: -0.75, direction: 'down', isGood: true },
-      { amount: 80_000, percent: 2, direction: 'up', isGood: true },
+      { amount: 80_000, percent: null, direction: 'up', isGood: true },
     ]);
   });
 
@@ -311,14 +312,19 @@ describe("a figure's change", () => {
       direction: 'down',
       isGood: false,
       label: 'vs 30 Apr',
-      href: '/accounts?date=2025-04-30',
+      href: expect.stringMatching(/^\/accounts\?date=2025-04-30&origin=analytics&/),
     });
     expect(quarter.change).toMatchObject({
       amount: 45_000,
       percent: 4.5,
       isGood: true,
       label: 'vs 31 Mar',
-      href: '/accounts?date=2025-03-31',
+      href: expect.stringMatching(/^\/accounts\?date=2025-03-31&origin=analytics&/),
+    });
+    // Over the Period, from the end of the day before it starts, whatever the grain.
+    expect('periodChange' in month && month.periodChange).toMatchObject({
+      amount: 55_000,
+      label: 'since 21 May 2024',
     });
   });
 

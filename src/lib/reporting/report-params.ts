@@ -91,13 +91,17 @@ function readFilters(
   return filters as ReportFilters;
 }
 
-/** The report filters that take one value: Unclassified, and money in or out. */
+/** The report filters that take one value: Unclassified (whole, or one direction of it), and money in or out. */
 function readSingleFilters(
   params: UrlParams,
-): Pick<ReportFilters, 'includeUnclassified' | 'direction'> {
+): Pick<ReportFilters, 'includeUnclassified' | 'unclassifiedDirection' | 'direction'> {
   const direction = first(params.direction);
+  const unclassifiedDirection = first(params.unclassifiedDirection);
   return {
     ...(first(params.unclassified) === '1' ? { includeUnclassified: true } : {}),
+    ...(unclassifiedDirection
+      ? { unclassifiedDirection: unclassifiedDirection as MoneyDirection }
+      : {}),
     ...(direction ? { direction: direction as MoneyDirection } : {}),
   };
 }
@@ -144,6 +148,9 @@ export function queryToParams(query: ReportQueryInput): URLSearchParams {
     for (const value of query.filters?.[field] ?? []) params.append(param, value);
   }
   if (query.filters?.includeUnclassified) params.set('unclassified', '1');
+  if (query.filters?.unclassifiedDirection) {
+    params.set('unclassifiedDirection', query.filters.unclassifiedDirection);
+  }
   if (query.filters?.direction) params.set('direction', query.filters.direction);
   return params;
 }

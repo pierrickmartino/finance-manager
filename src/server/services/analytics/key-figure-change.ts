@@ -1,6 +1,5 @@
-import { accountsHref } from '@/lib/accounts/links';
-import { analyticsDrillUrl } from '@/lib/analytics/links';
-import { periodDates } from '@/lib/analytics/period';
+import { analyticsAccountsHref, analyticsDrillUrl } from '@/lib/analytics/links';
+import { dayInWords, periodDates } from '@/lib/analytics/period';
 import { daysBetween } from '@/lib/dates';
 import type { ServiceContext } from '../context';
 import { addDays } from '../fx/dates';
@@ -50,6 +49,7 @@ export interface KeyFigureChange {
   /**
    * The change as a share of the earlier value (0.25 for +25%); null unless it is above zero, or
    * for a figure measured against the earlier value's size (`PercentBase`), unless it is not zero.
+   * Null too where a % says nothing (`MAX_PERCENT`): the sign flipped, or the base is tiny.
    */
   percent: number | null;
   direction: ChangeDirection;
@@ -89,9 +89,15 @@ export interface Comparison {
 const directionOf = (amount: number): ChangeDirection =>
   amount > 0 ? 'up' : amount < 0 ? 'down' : 'flat';
 
+/** Past ten times the earlier value (1000%), the base is too small for a % to say anything. */
+const MAX_PERCENT = 10;
+
 function percentOf(amount: number, earlier: number, base: PercentBase): number | null {
-  if (base === 'size') return earlier === 0 ? null : amount / Math.abs(earlier);
-  return earlier > 0 ? amount / earlier : null;
+  if (earlier === 0 || (base === 'positive' && earlier < 0)) return null;
+  // From a gain to a loss, or back: no share of the one is the other.
+  if (Math.sign(earlier + amount) === -Math.sign(earlier)) return null;
+  const percent = amount / Math.abs(earlier);
+  return Math.abs(percent) > MAX_PERCENT ? null : percent;
 }
 
 function changeOf(
@@ -215,6 +221,13 @@ export function periodChange(
   return changeOf(values, { ...options, period, today: reading.to });
 }
 
+/** Whether the Account data reaches back to the Comparison period's start: balances compare. */
+export const comparesBalances = ({ dataStart, period }: ComparisonWindow): boolean =>
+  reachesBack({ dataStart }, period.from);
+
+/** Whether the Transactions cover the Comparison period: flows compare. */
+export const comparesFlows = (window: ComparisonWindow): boolean => flowsCover(window);
+
 /**
  * A balance figure's change against its value over the Comparison period (the Profit and loss's
  * change in Net worth), opening `href`; null when the Account data doesn't reach back to the
@@ -227,7 +240,7 @@ export function balanceChange(
   options: { goodDirection: GoodDirection; href: string },
 ): KeyFigureChange | null {
   const { reading, period } = window;
-  if (!reachesBack(window, period.from)) return null;
+  if (!comparesBalances(window)) return null;
   return changeOf(values, { ...options, period, today: reading.to });
 }
 
@@ -261,6 +274,28 @@ export function netWorthChange(
     period: { from: end, to: end },
     today,
     goodDirection: 'up',
-    href: accountsHref({ date: end }),
+    href: analyticsAccountsHref(comparison.reading.page, end),
   });
+}
+
+/**
+ * Net worth's change over the Period: today's against the trend's first point, the end of the day
+ * before it starts, as the Profit and loss's foot reads it; null when the data doesn't reach back.
+ */
+export function netWorthPeriodChange(
+  comparison: Comparison,
+  trend: ReportTable,
+  value: number,
+): KeyFigureChange | null {
+  const { from, to: today } = comparison.reading;
+  const start = addDays(from, -1);
+  const first = trend.rowTotals[0];
+  if (first === undefined || first === null || !reachesBack(comparison, start)) return null;
+  const change = changeOf([value, first], {
+    period: { from: start, to: start },
+    today,
+    goodDirection: 'up',
+    href: analyticsAccountsHref(comparison.reading.page, start),
+  });
+  return { ...change, label: `since ${dayInWords(from, true)}` };
 }
