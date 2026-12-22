@@ -3,12 +3,15 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { addDays } from '../src/lib/dates';
 import { createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
+import { createCategory, createCategoryGroup } from '../src/server/services/categories';
 import { swissToday } from '../src/server/services/fx/dates';
 import { createTag } from '../src/server/services/tags';
-import { editClassification } from '../src/server/services/transactions';
+import { editClassification, splitTransaction } from '../src/server/services/transactions';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
+import { linkTransfer, transactionSide } from '../src/server/services/transfers';
 import { accountDetail, chooseOption, openAccountManage, openAddAccount } from './support/accounts';
 import { addExpenseCategory } from './support/categories';
+import { setAsideEurRates } from './support/eur-rates';
 import { withServices } from './support/services';
 import { addTag, addTagDrawer } from './support/tags';
 import { chooseCategory, openMoreFilters, openTransaction } from './support/transactions';
@@ -286,4 +289,71 @@ test('orders the Tags by largest spend, keeping the order through Period, Tag an
   await list.getByLabel('Filter Tags').press('Enter');
   await expect(page).toHaveURL(new RegExp(`sort=spend&period=rolling-30-days&q=${suffix}$`));
   await expect(rows).toHaveText(bySpend);
+});
+
+/**
+ * Seeds a Tag on nothing but what its total leaves out: a Transfer side between two EUR Accounts
+ * and, on one Split line only, a EUR purchase.
+ */
+async function seedLeftOutTag(suffix: string): Promise<{ tagId: string; purchase: string }> {
+  const purchase = `Tiles ${suffix}`;
+  return withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Left out bank ${suffix}` });
+    const [current, savings] = await Promise.all(
+      ['Current', 'Savings'].map((name) =>
+        createAccount(ctx, {
+          bankId: bank.id,
+          name: `${name} ${suffix}`,
+          currency: 'EUR',
+          iban: null,
+          kind: 'current',
+          importFormat: 'ofx',
+          openingBalanceMinor: 0,
+        }),
+      ),
+    );
+    const group = await createCategoryGroup(ctx, { name: `Home ${suffix}`, type: 'expense' });
+    const category = await createCategory(ctx, { groupId: group.id, name: 'Works' });
+    const tag = await createTag(ctx, `Left out ${suffix}`);
+    const book = (accountId: string, amountMinor: number, description: string) =>
+      createManualTransaction(ctx, {
+        accountId,
+        bookingDate: addDays(swissToday(), -3),
+        amountMinor,
+        description,
+      });
+    const bought = await book(current!.id, -9000, purchase);
+    const debit = await book(current!.id, -5000, `To savings ${suffix}`);
+    const credit = await book(savings!.id, 5000, `From current ${suffix}`);
+    await splitTransaction(ctx, bought.id, [
+      { amountMinor: -6000, categoryId: category.id, tagIds: [tag.id] },
+      { amountMinor: -3000, categoryId: category.id },
+    ]);
+    await editClassification(ctx, debit.id, { tagIds: [tag.id] });
+    await linkTransfer(ctx, { sides: [transactionSide(debit.id), transactionSide(credit.id)] });
+    return { tagId: tag.id, purchase };
+  });
+}
+
+test('says what a Tag total leaves out, even all of it, and opens the Transactions with no FX rate', async ({
+  page,
+}) => {
+  const suffix = Date.now().toString(36);
+  const { tagId, purchase } = await seedLeftOutTag(suffix);
+  const restore = await setAsideEurRates();
+  try {
+    await page.goto(`/tags?tag=${tagId}`);
+    const pane = page.getByRole('region', { name: `Tag Left out ${suffix}` });
+
+    await expect(pane).toContainText('Nothing counted in the Period');
+    await expect(pane).toContainText('1 tagged Transfer side is not counted.');
+    await expect(pane.getByRole('status')).toContainText('1 Transaction left out: no FX rate yet');
+
+    await pane.getByRole('link', { name: 'See it in Transactions' }).click();
+    const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText(purchase);
+  } finally {
+    await withServices(restore);
+  }
 });
