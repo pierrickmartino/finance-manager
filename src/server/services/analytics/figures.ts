@@ -41,10 +41,10 @@ export function statusOf(report: ReportTable): SectionStatus {
 
 /**
  * What the Key figures read from elsewhere, sharing their promises rather than run them again:
- * the Account balances (their status, and whether any Real Estate or Life policy counts) and Net worth's trend.
+ * the Account balances (what Net worth counts, and what is left out) and Net worth's trend.
  */
 export interface SharedSections {
-  balances: Promise<SectionStatus & Pick<AccountBalancesCard, 'realEstate' | 'net'>>;
+  balances: Promise<Pick<AccountBalancesCard, 'net' | 'unconvertedCount'>>;
   trend: Promise<ReportTable>;
 }
 

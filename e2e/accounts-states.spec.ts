@@ -1,6 +1,19 @@
 import { expect, test } from '@playwright/test';
 import { createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
+import type { ServiceContext } from '../src/server/services/context';
+import {
+  createHolder,
+  createLifePolicy,
+  deleteHolder,
+  deleteLifePolicy,
+  recordLifePolicyValue,
+} from '../src/server/services/pension';
+import {
+  createRealEstate,
+  deleteRealEstate,
+  recordValuation,
+} from '../src/server/services/real-estate';
 import {
   accountDetail,
   accountListEntry,
@@ -225,6 +238,63 @@ test('with no Account yet, the page says so beside Add Account and opens no form
     await expect(addAccountDrawer(page).getByLabel('Account name')).toBeVisible();
   } finally {
     await restore('account');
+  }
+});
+
+test('with no Account yet, the Real Estate and Life policies Net worth counts are listed with their total', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seed(suffix);
+  const names = { holder: `Holder ${suffix}`, policy: `Policy ${suffix}`, home: `Home ${suffix}` };
+  const removeSeeded = await withServices(async (ctx) => {
+    const holder = await createHolder(ctx, { name: names.holder });
+    const policy = await createLifePolicy(ctx, {
+      name: names.policy,
+      holderId: holder.id,
+      isTiedTo3a: false,
+    });
+    await recordLifePolicyValue(ctx, policy.id, { date: '2024-01-01', amountMinor: 21_500_00 });
+    const home = await createRealEstate(ctx, { name: names.home });
+    await recordValuation(ctx, home.id, { date: '2024-06-01', amountMinor: 400_000_00 });
+    return async (services: ServiceContext) => {
+      await deleteLifePolicy(services, policy.id);
+      await deleteHolder(services, holder.id);
+      await deleteRealEstate(services, home.id);
+    };
+  });
+  await setAside('account');
+  const total = page.getByRole('group', { name: 'Net worth' });
+  const policy = page
+    .getByRole('region', { name: 'Life policies' })
+    .getByRole('link', { name: names.policy });
+  try {
+    await page.goto('/accounts');
+    await expect(policy).toContainText("CHF 21'500.00");
+    await expect(
+      page.getByRole('region', { name: 'Real Estate' }).getByRole('link', { name: names.home }),
+    ).toContainText("CHF 400'000");
+    await expect(total).toContainText("CHF 421'500.00");
+    await expect(total).toContainText('Today');
+
+    // On another date too, before the house's first Valuation
+    await page.goto('/accounts?date=2024-03-31');
+    await expect(total).toContainText("CHF 21'500.00");
+
+    // The first Account can still be added
+    await expect(page.getByText('No Accounts yet.')).toBeVisible();
+    await addAccountButton(page).click();
+    await expect(addAccountDrawer(page).getByLabel('Account name')).toBeVisible();
+
+    // Narrowed to one kind they are left out, with a way back
+    await page.goto('/accounts?kind=3a');
+    await expect(page.getByText('No Accounts yet.')).toBeVisible();
+    await expect(policy).toHaveCount(0);
+    await page.getByRole('link', { name: 'Show every kind' }).click();
+    await expect(policy).toBeVisible();
+  } finally {
+    await restore('account');
+    await withServices(removeSeeded);
   }
 });
 

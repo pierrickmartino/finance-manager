@@ -5,6 +5,7 @@ import { mutate, type ServiceContext } from '../context';
 import { onDateInput, type DatedValueChange, type OnDateInput } from '../dated-values';
 import { NotFoundError, parseInput } from '../errors';
 import type { HistorySnapshot } from '../history';
+import { HELD_VALUE_COLUMNS, heldFields, type HeldValue } from './held-assets';
 import { findHolder } from './holders';
 import { PENSION_ASSET_VALUES, type PensionAssetValue } from './pension-asset-values';
 
@@ -20,15 +21,7 @@ export interface PensionAsset {
 }
 
 /** A Pension asset with its value on a date. */
-export interface ValuedPensionAsset extends PensionAsset {
-  holderName: string;
-  /** The latest value on or before the date, in CHF minor units; zero before the first. */
-  valueMinor: number;
-  /** When that value was dated; null before the first. */
-  valueDate: string | null;
-  /** The latest value on or before the date is zero: the Pension asset was closed. */
-  isClosed: boolean;
-}
+export interface ValuedPensionAsset extends PensionAsset, HeldValue {}
 
 /** A Pension asset read on a date, with every value, newest first. */
 export interface PensionAssetDetail extends ValuedPensionAsset {
@@ -41,18 +34,12 @@ export interface PensionAssetInput {
   type: string;
 }
 
-const MAX_NAME_LENGTH = 100;
 const PENSION_ASSET_NOT_FOUND = 'Pension asset not found';
 const pensionAssetId = z.uuid();
 const COLUMNS = `id, name, holder_id AS "holderId", type`;
 
 const pensionAssetInput = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, 'Pension asset name is required')
-    .max(MAX_NAME_LENGTH, `Pension asset name must be at most ${MAX_NAME_LENGTH} characters`),
-  holderId: z.string({ error: 'Holder is required' }).min(1, 'Holder is required'),
+  ...heldFields('Pension asset'),
   type: z.enum(PENSION_ASSET_TYPES, { error: 'Type must be pension fund or vested benefits' }),
 });
 
@@ -120,12 +107,9 @@ export async function deletePensionAsset(ctx: ServiceContext, id: string): Promi
   });
 }
 
-// Each Pension asset with its value on $1: zero and no date before its first, closed at a zero one.
+// Each Pension asset with its value on $1.
 const SELECT_VALUED = `
-  SELECT p.id, p.name, p.holder_id AS "holderId", p.type, h.name AS "holderName",
-         COALESCE(v.amount_minor, 0)::bigint AS "valueMinor",
-         v.date AS "valueDate",
-         COALESCE(v.amount_minor = 0, false) AS "isClosed"
+  SELECT p.id, p.name, p.holder_id AS "holderId", p.type, ${HELD_VALUE_COLUMNS}
   FROM pension_asset p
   JOIN holder h ON h.id = p.holder_id
   LEFT JOIN LATERAL ${PENSION_ASSET_VALUES.latestOn('p.id', '$1', 'date, amount_minor')} v ON true`;

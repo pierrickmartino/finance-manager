@@ -12,7 +12,7 @@ export const VALUATIONS = datedValues({
   entityType: 'valuation',
   table: 'valuation',
   uniqueConstraint: 'valuation_real_estate_date_unique',
-  owner: {
+  asset: {
     name: 'Real Estate',
     table: 'real_estate',
     column: 'real_estate_id',

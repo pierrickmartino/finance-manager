@@ -102,7 +102,7 @@ export default async function RealEstatePage({ params, searchParams }: RealEstat
         >
           <RecordDatedValueForm
             noun={VALUATION_NOUN}
-            owner={{ label: 'Real Estate', name: summary.name }}
+            asset={{ label: 'Real Estate', name: summary.name }}
             action={recordValuationAction.bind(null, summary.id)}
             hint="Zero records a sale."
           />

@@ -25,6 +25,7 @@ import { keepFxRates, type RestoreFxRates } from './support/attention';
 import { card, cardPlaceholder } from './support/card-layout';
 import { setAsideEurRates } from './support/eur-rates';
 import { expectDirections, seedDirections } from './support/recent-transactions';
+import { hydrated } from './support/hydration';
 import { withServices } from './support/services';
 import {
   columns,
@@ -1236,6 +1237,7 @@ async function openRateCard(page: Page) {
   const rateCard = region(page, 'EUR FX rate');
   const plot = rateCard.getByRole('group', { name: /^EUR FX rate line, 3 publication days\./ });
   await plot.scrollIntoViewIfNeeded();
+  await hydrated(plot);
   return {
     days: days.map(displayDate),
     rateCard,

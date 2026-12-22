@@ -17,11 +17,13 @@ import { NotFoundError } from '@/server/services/errors';
 import { swissToday } from '@/server/services/fx/dates';
 import { getPensionAsset, listHolders, type PensionAssetDetail } from '@/server/services/pension';
 import {
+  deletePensionAssetAction,
   deletePensionAssetValueAction,
   recordPensionAssetValueAction,
   updatePensionAssetValueAction,
 } from '../../actions';
-import { DeletePensionAssetButton, EditPensionAssetForm } from '../../pension-asset-forms';
+import { DeleteHeldAssetButton } from '../../held-asset-forms';
+import { EditPensionAssetForm } from '../../pension-asset-forms';
 import { ValueToday } from '../../value-today';
 import { PENSION_VALUE_NOUN } from '../../view';
 
@@ -84,7 +86,12 @@ export default async function PensionAssetPage({ params }: { params: Promise<{ i
             Manage
           </h2>
           <EditPensionAssetForm pensionAsset={pensionAsset} holders={holders} />
-          <DeletePensionAssetButton pensionAsset={pensionAsset} />
+          <DeleteHeldAssetButton
+            item="Pension asset"
+            name={pensionAsset.name}
+            noun={PENSION_VALUE_NOUN}
+            action={deletePensionAssetAction.bind(null, pensionAsset.id)}
+          />
         </section>
         <AddDrawer
           kind="pension-asset-value"
@@ -93,7 +100,7 @@ export default async function PensionAssetPage({ params }: { params: Promise<{ i
         >
           <RecordDatedValueForm
             noun={PENSION_VALUE_NOUN}
-            owner={{ label: 'Pension asset', name: pensionAsset.name }}
+            asset={{ label: 'Pension asset', name: pensionAsset.name }}
             action={recordPensionAssetValueAction.bind(null, pensionAsset.id)}
             hint="Before tax, from its certificate. Zero closes it and keeps its history."
           />

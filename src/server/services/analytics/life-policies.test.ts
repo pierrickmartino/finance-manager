@@ -36,6 +36,23 @@ describe('Life policies in Net worth', () => {
     expect(netWorth!.change).toMatchObject({ amount: 50_000, label: 'vs 30 Apr' });
   });
 
+  it('are named by the Key figure while one held value within the Period, closed since or not', async () => {
+    fixToday('2025-05-20');
+    await seedEveryday();
+    await seedLifePolicy(t.ctx, 'Closed in the Period', false, [
+      ['2024-06-01', 500_000],
+      ['2025-04-15', 0],
+    ]);
+
+    const [closedWithin] = (await loadSection(t.ctx, MONTHLY, 'keyFigures')).figures;
+    // A Period starting after it was closed.
+    fixToday('2027-05-20');
+    const [closedBefore] = (await loadSection(t.ctx, MONTHLY, 'keyFigures')).figures;
+
+    expect(closedWithin).toMatchObject({ hasLifePolicies: true, hasRealEstate: false });
+    expect(closedBefore).toMatchObject({ hasLifePolicies: false, hasRealEstate: false });
+  });
+
   it('keep the Profit and loss adding up to the change in Net worth, over each interval too', async () => {
     fixToday('2025-05-20');
     const account = await seedAccount(t.ctx, 'Everyday');

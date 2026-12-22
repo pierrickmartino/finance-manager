@@ -71,7 +71,7 @@ export function LifePolicyLines({ lifePolicies, fmt }: LifePolicyLinesProps) {
 }
 
 /** What is valued by hand and counted in Net worth, as a row of the list. */
-interface ValuedLine {
+interface ListedLine {
   id: string;
   name: string;
   href: string;
@@ -85,7 +85,7 @@ interface ValuedLinesProps {
   title: string;
   headingId: string;
   total: string;
-  lines: readonly ValuedLine[];
+  lines: readonly ListedLine[];
   transitionTypes?: ComponentProps<typeof Link>['transitionTypes'];
 }
 

@@ -51,5 +51,4 @@ export {
   type PensionAccount,
   type PensionGroup,
   type PensionSummary,
-  type PensionSummaryInput,
 } from './summary';

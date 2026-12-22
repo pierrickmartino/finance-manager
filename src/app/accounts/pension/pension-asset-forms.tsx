@@ -3,18 +3,12 @@
 import { ActionForm } from '@/components/action-form';
 import { AddDrawerForm, useCreateAction } from '@/components/add-drawer';
 import { ChoiceField } from '@/components/choice-field';
-import { FieldError, SubmitButton, TextField } from '@/components/form';
-import { DANGER_BUTTON_CLASS } from '@/components/surface';
+import { FieldError, SubmitButton } from '@/components/form';
 import { PENSION_ASSET_TYPE_LABELS, PENSION_ASSET_TYPES } from '@/lib/pension/types';
 import type { Holder, PensionAsset } from '@/server/services/pension';
-import {
-  createPensionAssetAction,
-  deletePensionAssetAction,
-  updatePensionAssetAction,
-} from './actions';
-import { HolderField, HolderNeeded } from './holder-field';
-
-const NAME_MAX_LENGTH = 100;
+import { createPensionAssetAction, updatePensionAssetAction } from './actions';
+import { HeldAssetFields } from './held-asset-forms';
+import { HolderNeeded } from './holder-field';
 
 const TYPE_OPTIONS = PENSION_ASSET_TYPES.map((type) => ({
   value: type,
@@ -30,15 +24,7 @@ interface PensionAssetFieldsProps {
 function PensionAssetFields({ holders, pensionAsset }: PensionAssetFieldsProps) {
   return (
     <>
-      <TextField
-        label="Pension asset name"
-        name="name"
-        required
-        maxLength={NAME_MAX_LENGTH}
-        autoComplete="off"
-        defaultValue={pensionAsset?.name}
-      />
-      <HolderField holders={holders} defaultValue={pensionAsset?.holderId} />
+      <HeldAssetFields item="Pension asset" holders={holders} asset={pensionAsset} />
       <ChoiceField
         label="Type"
         name="type"
@@ -88,21 +74,6 @@ export function EditPensionAssetForm({ pensionAsset, holders }: EditPensionAsset
       <SubmitButton isPending={false} tone="secondary">
         Save Pension asset
       </SubmitButton>
-    </ActionForm>
-  );
-}
-
-/** Deletes the Pension asset with its values, once confirmed. */
-export function DeletePensionAssetButton({ pensionAsset }: { pensionAsset: PensionAsset }) {
-  return (
-    <ActionForm
-      action={deletePensionAssetAction.bind(null, pensionAsset.id)}
-      label={`Delete ${pensionAsset.name}`}
-      confirmMessage={`Delete ${pensionAsset.name} and its values? To keep its history, record a value of zero instead.`}
-    >
-      <button type="submit" className={`touch-target ${DANGER_BUTTON_CLASS}`}>
-        Delete Pension asset
-      </button>
     </ActionForm>
   );
 }

@@ -1,5 +1,5 @@
 import { listAccounts, type Account } from '../accounts';
-import { nativeBalancesAt, type DatedAccount } from '../accounts/balances';
+import { isOpenOn, nativeBalancesAt, type DatedAccount } from '../accounts/balances';
 import type { ServiceContext } from '../context';
 import { loadRateTable, type RateTable } from '../fx';
 import { BASE_CURRENCY } from '../fx/constants';
@@ -51,9 +51,6 @@ interface Movement {
   date: string;
   amountMinor: number;
 }
-
-const isOpenOn = (account: Account, date: string): boolean =>
-  account.openingDate === null || account.openingDate <= date;
 
 /** Every Transaction of the Accounts booked after `from`, up to and including `to`. */
 async function transactionsWithin(

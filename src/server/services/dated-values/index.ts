@@ -10,7 +10,7 @@ import type { HistoryEntityType, HistorySnapshot } from '../history';
  * and the values of what stands beside the Accounts. The rules are the same for each: zero or
  * more, at most one per item and date, and the latest on or before a date holds until the next.
  */
-export type DatedValue<OwnerField extends string> = Record<OwnerField, string> & {
+export type DatedValue<AssetField extends string> = Record<AssetField, string> & {
   id: string;
   date: string;
   amountMinor: number;
@@ -33,50 +33,50 @@ const isoDate = z.iso.date({ error: 'Date must be a date (YYYY-MM-DD)' });
 /** The date a value is read on. */
 export const onDateInput = z.object({ date: isoDate });
 
-interface DatedValueKind<OwnerField extends string> {
+interface DatedValueKind<AssetField extends string> {
   /** One value in user messages, inside a sentence: "Valuation", "value". */
   noun: string;
   entityType: HistoryEntityType;
   /**
    * The table of values, with `id`, `date` and `amount_minor`, and its unique constraint on the
-   * owner and date. Names from the code, never from input: they are written into the SQL.
+   * asset and date. Names from the code, never from input: they are written into the SQL.
    */
   table: string;
   uniqueConstraint: string;
   /** What the values are of. */
-  owner: {
+  asset: {
     /** In user messages: "Real Estate". */
     name: string;
     table: string;
     /** The values' column naming it, and the field that column is read as. */
     column: string;
-    field: OwnerField;
+    field: AssetField;
   };
 }
 
 /** One kind of dated value: writes with their History, and reads. */
 export interface DatedValues<V> {
-  record(ctx: ServiceContext, ownerId: string, input: DatedValueInput): Promise<V>;
+  record(ctx: ServiceContext, assetId: string, input: DatedValueInput): Promise<V>;
   update(ctx: ServiceContext, id: string, input: DatedValueInput): Promise<V>;
   remove(ctx: ServiceContext, id: string): Promise<void>;
-  /** Deletes every value of one owner, as part of deleting the owner itself. */
-  removeAllOf(scope: MutationScope, ownerId: string): Promise<void>;
-  /** Every value of one owner, newest first, each with its change since the one before. */
-  listChanges(db: Queryable, ownerId: string): Promise<DatedValueChange<V>[]>;
+  /** Deletes every value of one asset, as part of deleting the asset itself. */
+  removeAllOf(scope: MutationScope, assetId: string): Promise<void>;
+  /** Every value of one asset, newest first, each with its change since the one before. */
+  listChanges(db: Queryable, assetId: string): Promise<DatedValueChange<V>[]>;
   /**
    * A subquery of `columns` of the latest value on or before the SQL date expression `date`, of
-   * the owner whose id is the SQL expression `ownerId`; no row before its first. The one place a
+   * the asset whose id is the SQL expression `assetId`; no row before its first. The one place a
    * value on a date is read.
    */
-  latestOn(ownerId: string, date: string, columns?: string): string;
+  latestOn(assetId: string, date: string, columns?: string): string;
   /**
-   * The value of every owner together on each of `dates`, in CHF minor units, in the order asked:
+   * The value of every asset together on each of `dates`, in CHF minor units, in the order asked:
    * each one's latest value on or before the date, zero before its first. What this kind adds to
    * Net worth on each date (ADR-0045, ADR-0048).
    */
   totalsOn(db: Queryable, dates: readonly string[]): Promise<number[]>;
   /**
-   * The ids of every owner with a value above zero at some time from `from` to `to`, both
+   * The ids of every asset with a value above zero at some time from `from` to `to`, both
    * included: above zero on `from`, or by a value dated after it up to `to`. Sorted.
    */
   valuedBetween(db: Queryable, from: string, to: string): Promise<string[]>;
@@ -97,13 +97,13 @@ function withChanges<V extends { amountMinor: number }>(
 
 const uuid = z.uuid();
 
-export function datedValues<OwnerField extends string>(
-  kind: DatedValueKind<OwnerField>,
-): DatedValues<DatedValue<OwnerField>> {
-  type Value = DatedValue<OwnerField>;
-  const { noun, table, owner } = kind;
+export function datedValues<AssetField extends string>(
+  kind: DatedValueKind<AssetField>,
+): DatedValues<DatedValue<AssetField>> {
+  type Value = DatedValue<AssetField>;
+  const { noun, table, asset } = kind;
   const label = capitalized(noun);
-  const columns = `id, ${owner.column} AS "${owner.field}", date, amount_minor AS "amountMinor"`;
+  const columns = `id, ${asset.column} AS "${asset.field}", date, amount_minor AS "amountMinor"`;
 
   const valueInput = z.object({
     date: isoDate,
@@ -115,15 +115,15 @@ export function datedValues<OwnerField extends string>(
   });
 
   function snapshot(value: Value): HistorySnapshot {
-    return { [owner.field]: value[owner.field], date: value.date, amountMinor: value.amountMinor };
+    return { [asset.field]: value[asset.field], date: value.date, amountMinor: value.amountMinor };
   }
 
-  /** Checks the owner exists, keeping it from being deleted until the transaction ends. */
-  async function requireOwner(db: Queryable, id: string): Promise<void> {
+  /** Checks the asset exists, keeping it from being deleted until the transaction ends. */
+  async function requireAsset(db: Queryable, id: string): Promise<void> {
     const found =
       uuid.safeParse(id).success &&
-      (await db.query(`SELECT 1 FROM ${owner.table} WHERE id = $1 FOR KEY SHARE`, [id])).rows[0];
-    if (!found) throw new NotFoundError(`${owner.name} not found`);
+      (await db.query(`SELECT 1 FROM ${asset.table} WHERE id = $1 FOR KEY SHARE`, [id])).rows[0];
+    if (!found) throw new NotFoundError(`${asset.name} not found`);
   }
 
   async function findLocked(db: Queryable, id: string): Promise<Value> {
@@ -141,31 +141,31 @@ export function datedValues<OwnerField extends string>(
       return await write();
     } catch (error: unknown) {
       if (isUniqueViolation(error, kind.uniqueConstraint)) {
-        throw new ConflictError(`This ${owner.name} already has a ${noun} on ${date}`);
+        throw new ConflictError(`This ${asset.name} already has a ${noun} on ${date}`);
       }
       throw error;
     }
   }
 
-  function latestOn(ownerId: string, date: string, selected = 'amount_minor'): string {
+  function latestOn(assetId: string, date: string, selected = 'amount_minor'): string {
     return `(
         SELECT ${selected} FROM ${table}
-        WHERE ${owner.column} = ${ownerId} AND date <= ${date}
+        WHERE ${asset.column} = ${assetId} AND date <= ${date}
         ORDER BY date DESC
         LIMIT 1
       )`;
   }
 
   return {
-    async record(ctx, ownerId, input) {
+    async record(ctx, assetId, input) {
       const values = parseInput(valueInput, input);
       return mutate(ctx, async ({ tx, history }) => {
-        await requireOwner(tx, ownerId);
+        await requireAsset(tx, assetId);
         const result = await withOnePerDate(values.date, () =>
           tx.query<Value>(
-            `INSERT INTO ${table} (${owner.column}, date, amount_minor) VALUES ($1, $2, $3)
+            `INSERT INTO ${table} (${asset.column}, date, amount_minor) VALUES ($1, $2, $3)
              RETURNING ${columns}`,
-            [ownerId, values.date, values.amountMinor],
+            [assetId, values.date, values.amountMinor],
           ),
         );
         const created = result.rows[0]!;
@@ -198,10 +198,10 @@ export function datedValues<OwnerField extends string>(
       });
     },
 
-    async removeAllOf({ tx, history }, ownerId) {
+    async removeAllOf({ tx, history }, assetId) {
       const deleted = await tx.query<Value>(
-        `DELETE FROM ${table} WHERE ${owner.column} = $1 RETURNING ${columns}`,
-        [ownerId],
+        `DELETE FROM ${table} WHERE ${asset.column} = $1 RETURNING ${columns}`,
+        [assetId],
       );
       await history.recordMany(
         kind.entityType,
@@ -213,10 +213,10 @@ export function datedValues<OwnerField extends string>(
       );
     },
 
-    async listChanges(db, ownerId) {
+    async listChanges(db, assetId) {
       const result = await db.query<Value>(
-        `SELECT ${columns} FROM ${table} WHERE ${owner.column} = $1 ORDER BY date`,
-        [ownerId],
+        `SELECT ${columns} FROM ${table} WHERE ${asset.column} = $1 ORDER BY date`,
+        [assetId],
       );
       return withChanges(result.rows);
     },
@@ -228,8 +228,8 @@ export function datedValues<OwnerField extends string>(
       const result = await db.query<{ n: number; totalMinor: number }>(
         `SELECT d.n::int AS n, coalesce(sum(v.amount_minor), 0)::bigint AS "totalMinor"
          FROM unnest($1::date[]) WITH ORDINALITY AS d(date, n)
-         CROSS JOIN ${owner.table} o
-         CROSS JOIN LATERAL (SELECT ${latestOn('o.id', 'd.date')} AS amount_minor) v
+         CROSS JOIN ${asset.table} a
+         CROSS JOIN LATERAL (SELECT ${latestOn('a.id', 'd.date')} AS amount_minor) v
          GROUP BY d.n`,
         [dates],
       );
@@ -239,13 +239,13 @@ export function datedValues<OwnerField extends string>(
 
     async valuedBetween(db, from, to) {
       const result = await db.query<{ id: string }>(
-        `SELECT o.id FROM ${owner.table} o
-         WHERE ${latestOn('o.id', '$1')} > 0
+        `SELECT a.id FROM ${asset.table} a
+         WHERE ${latestOn('a.id', '$1')} > 0
          OR EXISTS (
            SELECT 1 FROM ${table}
-           WHERE ${owner.column} = o.id AND date > $1 AND date <= $2 AND amount_minor > 0
+           WHERE ${asset.column} = a.id AND date > $1 AND date <= $2 AND amount_minor > 0
          )
-         ORDER BY o.id`,
+         ORDER BY a.id`,
         [from, to],
       );
       return result.rows.map((row) => row.id);

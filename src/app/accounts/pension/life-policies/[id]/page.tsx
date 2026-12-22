@@ -19,11 +19,13 @@ import { NotFoundError } from '@/server/services/errors';
 import { swissToday } from '@/server/services/fx/dates';
 import { getLifePolicy, listHolders, type LifePolicyDetail } from '@/server/services/pension';
 import {
+  deleteLifePolicyAction,
   deleteLifePolicyValueAction,
   recordLifePolicyValueAction,
   updateLifePolicyValueAction,
 } from '../../actions';
-import { DeleteLifePolicyButton, EditLifePolicyForm } from '../../life-policy-forms';
+import { DeleteHeldAssetButton } from '../../held-asset-forms';
+import { EditLifePolicyForm } from '../../life-policy-forms';
 import { ValueToday } from '../../value-today';
 import { SURRENDER_VALUE_NOUN } from '../../view';
 
@@ -89,7 +91,12 @@ export default async function LifePolicyPage({ params }: { params: Promise<{ id:
             Manage
           </h2>
           <EditLifePolicyForm lifePolicy={lifePolicy} holders={holders} />
-          <DeleteLifePolicyButton lifePolicy={lifePolicy} />
+          <DeleteHeldAssetButton
+            item="Life policy"
+            name={lifePolicy.name}
+            noun={SURRENDER_VALUE_NOUN}
+            action={deleteLifePolicyAction.bind(null, lifePolicy.id)}
+          />
         </section>
         <AddDrawer
           kind="life-policy-value"
@@ -98,7 +105,7 @@ export default async function LifePolicyPage({ params }: { params: Promise<{ id:
         >
           <RecordDatedValueForm
             noun={SURRENDER_VALUE_NOUN}
-            owner={{ label: 'Life policy', name: lifePolicy.name }}
+            asset={{ label: 'Life policy', name: lifePolicy.name }}
             action={recordLifePolicyValueAction.bind(null, lifePolicy.id)}
             dateHint={firstDateHint(lifePolicy, accountData, fmt)}
             hint="The surrender value from its certificate, never the insured sum. Zero closes it and keeps its history."

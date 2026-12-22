@@ -91,7 +91,7 @@ function DatedValueRow({ noun, value, update, remove, isWhole = false, fmt }: Da
         <div className="flex flex-wrap items-start justify-end gap-3">
           <details className="group">
             <summary
-              className={`${SMALL_BUTTON_CLASS} inline-block cursor-pointer list-none group-open:bg-sunken`}
+              className={`touch-target ${SMALL_BUTTON_CLASS} inline-block cursor-pointer list-none group-open:bg-sunken`}
             >
               Edit
             </summary>

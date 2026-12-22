@@ -38,7 +38,7 @@ function itemLine(item: AttentionItem, fmt: Formatter): string {
     case 'no-real-estate':
       return `${item.mortgageName} names no Real Estate: choose the one it is secured on`;
     case 'old-value':
-      return `${item.assetName} was last valued ${fmt.date(item.valueDate)}: enter its new certificate`;
+      return `${item.name} was last valued ${fmt.date(item.valueDate)}: enter its new certificate`;
     case 'unclassified':
       return `${transactionCountLabel(item.count)} ${item.count === 1 ? 'is' : 'are'} Unclassified`;
   }

@@ -1,9 +1,12 @@
 import { analyticsAccountsHref, analyticsDrillUrl } from '@/lib/analytics/links';
+import type { AccountBalancesCard } from '@/lib/analytics/cards';
 import { periodCaption } from '@/lib/analytics/period';
 import { BASE_CURRENCY } from '@/lib/currency';
 import { listAccounts } from '../accounts';
 import type { ServiceContext } from '../context';
 import { getRateStatus } from '../fx';
+import { lifePoliciesValuedBetween } from '../pension';
+import { realEstateValuedBetween } from '../real-estate';
 import { runReportQuery, type ReportTable } from '../reporting';
 import type { SharedSections } from './figures';
 import {
@@ -19,6 +22,7 @@ import {
   netWorthSparkline,
   type SparklinePoint,
 } from './key-figure-sparklines';
+import { netWorthTrendDates } from './net-worth';
 import type { AnalyticsReading } from './reading';
 
 /**
@@ -65,9 +69,9 @@ export interface KeyFigure {
   change: KeyFigureChange | null;
   /** Why there is no change, where the reader should be told (`flowsComparisonNote`); else null. */
   changeNote: string | null;
-  /** Net worth also counts Real Estate, whose Valuations move it. */
+  /** Net worth counted Real Estate at some time in the Period, whose Valuations move it. */
   hasRealEstate: boolean;
-  /** Net worth also counts Life policies, whose entered values move it. */
+  /** Net worth counted Life policies at some time in the Period, whose entered values move it. */
   hasLifePolicies: boolean;
   /** Why the FX rates it is converted at are Stale; null when they are not, or it needs none. */
   staleReason: string | null;
@@ -104,6 +108,13 @@ async function staleReasonOf(ctx: ServiceContext): Promise<string | null> {
   return accounts.some(({ currency }) => currency !== BASE_CURRENCY) ? status.staleReason : null;
 }
 
+/**
+ * Whether Net worth counts anything today. Pension assets alone draw the Account balances Card, but
+ * never reach Net worth (ADR-0048).
+ */
+const isCounting = ({ net }: Pick<AccountBalancesCard, 'net'>): boolean =>
+  net.accountCount + net.realEstateCount + net.lifePolicyCount > 0;
+
 export async function keyFigures(
   ctx: ServiceContext,
   reading: AnalyticsReading,
@@ -111,13 +122,18 @@ export async function keyFigures(
   comparisonLoad: Promise<Comparison>,
 ): Promise<AnalyticsKeyFigures> {
   const { from, to: today } = reading;
-  const [flow, comparison, balances, trend, staleReason] = await Promise.all([
-    runNetCashFlow(ctx, reading),
-    comparisonLoad,
-    sections.balances,
-    sections.trend,
-    staleReasonOf(ctx),
-  ]);
+  // Net worth's change starts from its balance at the end of the day before the Period.
+  const start = netWorthTrendDates(reading)[0] ?? from;
+  const [flow, comparison, balances, trend, staleReason, valuedRealEstate, valuedLifePolicies] =
+    await Promise.all([
+      runNetCashFlow(ctx, reading),
+      comparisonLoad,
+      sections.balances,
+      sections.trend,
+      staleReasonOf(ctx),
+      realEstateValuedBetween(ctx.db, start, today),
+      lifePoliciesValuedBetween(ctx.db, start, today),
+    ]);
   const netWorthValue = netWorthToday(trend);
   const netCashFlowValue = flow.total ?? 0;
   return {
@@ -128,14 +144,14 @@ export async function keyFigures(
         caption: 'Today',
         value: netWorthValue,
         // Real Estate counts in Net worth even with no Account (ADR-0045).
-        isEmpty: balances.isEmpty && trend.rows.length === 0,
+        isEmpty: !isCounting(balances) && trend.rows.length === 0,
         href: analyticsAccountsHref(reading.page, today),
         unconverted: { count: balances.unconvertedCount, counted: 'Account' },
         periodChange: netWorthPeriodChange(comparison, trend, netWorthValue),
         change: netWorthChange(comparison, trend, netWorthValue),
         changeNote: null,
-        hasRealEstate: balances.realEstate.items.length > 0,
-        hasLifePolicies: balances.net.lifePolicyCount > 0,
+        hasRealEstate: valuedRealEstate.length > 0,
+        hasLifePolicies: valuedLifePolicies.length > 0,
         staleReason,
         sparkline: netWorthSparkline(trend),
       },

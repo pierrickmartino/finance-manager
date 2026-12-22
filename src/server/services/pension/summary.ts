@@ -1,6 +1,6 @@
-import { z } from 'zod';
 import { listAccountBalances, type AccountBalance } from '../accounts/balances';
 import type { ServiceContext } from '../context';
+import { onDateInput, type OnDateInput } from '../dated-values';
 import { parseInput } from '../errors';
 import { listHolders, type Holder } from './holders';
 import { listLifePolicies, type ValuedLifePolicy } from './life-policies';
@@ -42,12 +42,6 @@ export interface PensionSummary {
   /** The 3a Accounts naming no Holder; null when each names one. */
   withoutHolder: PensionGroup | null;
 }
-
-const summaryInput = z.object({
-  date: z.iso.date({ error: 'Date must be a date (YYYY-MM-DD)' }),
-});
-
-export type PensionSummaryInput = z.input<typeof summaryInput>;
 
 /** An archived Account counts while it still holds money, as in Net worth. */
 const isListed = ({ account, balanceMinor }: AccountBalance): boolean =>
@@ -100,9 +94,9 @@ function holderPension(
  */
 export async function getPensionSummary(
   ctx: ServiceContext,
-  input: PensionSummaryInput,
+  input: OnDateInput,
 ): Promise<PensionSummary> {
-  const { date } = parseInput(summaryInput, input);
+  const { date } = parseInput(onDateInput, input);
   const [holders, balances, pensionAssets, lifePolicies] = await Promise.all([
     listHolders(ctx),
     listAccountBalances(ctx, { date }),

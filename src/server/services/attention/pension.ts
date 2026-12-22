@@ -15,9 +15,9 @@ const CURRENT_VALUE_MONTHS = 15;
 /** A Pension asset or Life policy whose last value is above zero and more than 15 months old. */
 export interface OldValueAttentionItem {
   kind: 'old-value';
-  /** The Pension asset or Life policy. */
+  /** The Pension asset's or Life policy's id, then its name. */
   subject: string;
-  assetName: string;
+  name: string;
   /** When its last value was dated. */
   valueDate: string;
   /** Its own page, where the new value is entered. */
@@ -34,7 +34,7 @@ function itemsOf(
   const { id, name, valueDate, valueMinor } = asset;
   if (valueDate === null || valueMinor === 0) return [];
   if (monthsLater(valueDate, CURRENT_VALUE_MONTHS) >= today) return [];
-  return [{ kind: 'old-value', subject: id, assetName: name, valueDate, href, tone: 'warning' }];
+  return [{ kind: 'old-value', subject: id, name, valueDate, href, tone: 'warning' }];
 }
 
 /**
