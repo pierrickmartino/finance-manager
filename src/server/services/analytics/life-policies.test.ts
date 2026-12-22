@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixToday, loadSection, seedAccount, seedClassified } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
-import { seedLifePolicy } from '@test/support/pension';
+import { seedLifePolicy, seedPensionAsset } from '@test/support/pension';
 import { MONTHLY } from '@test/support/periods';
+import { presetPeriod } from '@/lib/analytics/period';
+import { createRealEstate, recordValuation } from '../real-estate';
+import type { ProfitAndLossRow } from './profit-and-loss';
 
 /** Life policies count in Net worth (ADR-0048): Analytics' figures agree on them. */
 
@@ -55,10 +58,120 @@ describe('Life policies in Net worth', () => {
     const bridge = rows.slice(flow, rows.indexOf(netWorth));
     expect(netWorth.value).toBe(160_000);
     expect(bridge.reduce((sum, row) => sum + row.value, 0)).toBe(160_000);
+    // The closed policy leaves nothing, the other its first value; nothing is left unexplained.
+    expect(bridge.map((row) => [row.id, row.value])).toEqual([
+      ['netCashFlow', 120_000],
+      ['valuationEffect', 40_000],
+    ]);
     expect(netWorth.sparkline.length).toBeGreaterThan(1);
     netWorth.sparkline.forEach((point, index) => {
       const steps = bridge.map((row) => row.sparkline[index]!.value);
       expect(steps.reduce((sum, step) => sum + step, 0)).toBe(point.value);
     });
+  });
+});
+
+const QUARTER_TO_DATE = presetPeriod('quarter-to-date');
+
+/** The Profit and loss for the quarter to 20 May 2025, compared with 1 January to 19 February. */
+async function quarterRows(): Promise<readonly ProfitAndLossRow[]> {
+  return (await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss')).rows;
+}
+
+const effectOf = (rows: readonly ProfitAndLossRow[]): ProfitAndLossRow | undefined =>
+  rows.find((row) => row.id === 'valuationEffect');
+
+async function seedHouse(valuations: readonly (readonly [string, number])[]): Promise<string> {
+  const { id } = await createRealEstate(t.ctx, { name: 'House' });
+  for (const [date, amountMinor] of valuations) {
+    await recordValuation(t.ctx, id, { date, amountMinor });
+  }
+  return id;
+}
+
+/** An Account whose data reaches back past the Comparison period, moving in neither stretch. */
+async function seedEveryday(): Promise<void> {
+  const account = await seedAccount(t.ctx, 'Everyday');
+  await seedClassified(t.ctx, account, [{ bookingDate: '2024-06-25', amountMinor: 10_000 }]);
+}
+
+describe('Life policies in the Valuation effect', () => {
+  it('count over the Period, its Comparison period and each Interval, opening the Pension page', async () => {
+    fixToday('2025-05-20');
+    await seedEveryday();
+    await seedLifePolicy(t.ctx, 'Free', false, [
+      ['2024-06-01', 500_000],
+      ['2025-02-01', 520_000],
+      ['2025-04-15', 550_000],
+      ['2025-05-10', 545_000],
+    ]);
+
+    const rows = await quarterRows();
+
+    const effect = effectOf(rows)!;
+    expect(effect).toMatchObject({
+      value: 25_000,
+      earlier: 20_000,
+      href: '/accounts/pension',
+      parts: [],
+    });
+    expect(effect.change).toMatchObject({
+      amount: 5_000,
+      isGood: null,
+      href: '/accounts/pension',
+    });
+    expect(effect.sparkline.map((point) => point.value)).toEqual([30_000, -5_000]);
+    expect(rows.find((row) => row.id === 'otherBalanceChanges')).toBeUndefined();
+  });
+
+  it('stand apart from Real Estate when both moved, each part opening its page', async () => {
+    fixToday('2025-05-20');
+    await seedEveryday();
+    const houseId = await seedHouse([
+      ['2024-06-01', 100_000_000],
+      ['2025-04-15', 101_000_000],
+    ]);
+    await seedLifePolicy(t.ctx, 'Free', false, [
+      ['2024-06-01', 500_000],
+      ['2025-04-15', 450_000],
+    ]);
+
+    const effect = effectOf(await quarterRows())!;
+
+    expect(effect.value).toBe(950_000);
+    expect(effect.parts).toEqual([
+      { label: 'Real Estate', value: 1_000_000, href: `/mortgages/real-estate/${houseId}` },
+      { label: 'Life policies', value: -50_000, href: '/accounts/pension' },
+    ]);
+    // The amount holds both, so it opens the Accounts, which list both.
+    expect(effect.href).toMatch(/^\/accounts(\?|$)/);
+  });
+
+  it('name what moved when the other kept its value', async () => {
+    fixToday('2025-05-20');
+    await seedEveryday();
+    await seedHouse([['2024-06-01', 100_000_000]]);
+    await seedLifePolicy(t.ctx, 'Free', false, [['2025-04-15', 450_000]]);
+
+    const effect = effectOf(await quarterRows())!;
+
+    expect(effect.value).toBe(450_000);
+    expect(effect.parts).toEqual([
+      { label: 'Life policies', value: 450_000, href: '/accounts/pension' },
+    ]);
+  });
+
+  it('show the row at zero when a policy kept its value, and never for a Pension asset', async () => {
+    fixToday('2025-05-20');
+    await seedEveryday();
+    await seedPensionAsset(t.ctx, 'Fund', [['2025-04-15', 9_000_000]]);
+
+    const withAsset = await quarterRows();
+    await seedLifePolicy(t.ctx, 'Free', false, [['2024-06-01', 450_000]]);
+    const withPolicy = await quarterRows();
+
+    expect(effectOf(withAsset)).toBeUndefined();
+    expect(withAsset.find((row) => row.id === 'netWorthChange')?.value).toBe(0);
+    expect(effectOf(withPolicy)).toMatchObject({ value: 0, earlier: 0, parts: [] });
   });
 });

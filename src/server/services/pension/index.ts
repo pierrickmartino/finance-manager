@@ -19,6 +19,7 @@ export {
 } from './life-policies';
 export {
   deleteLifePolicyValue,
+  lifePoliciesValuedBetween,
   lifePolicyTotalsOn,
   recordLifePolicyValue,
   updateLifePolicyValue,

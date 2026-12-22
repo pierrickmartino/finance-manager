@@ -1,10 +1,11 @@
 import { analyticsAccountsHref } from '@/lib/analytics/links';
+import { PENSION_PATH } from '@/lib/pension/links';
 import { REAL_ESTATE_SECTION_HREF, realEstatePath } from '@/lib/real-estate/links';
 import type { ServiceContext } from '../context';
 import { addDays } from '../fx/dates';
 import { runNetWorthPoints, type ReportTable } from '../reporting';
 import { sum } from './figures';
-import { measureFxEffect, type FxEffectPart } from './fx-effect';
+import { measureFxEffect } from './fx-effect';
 import {
   balanceChange,
   comparesBalances,
@@ -12,22 +13,28 @@ import {
   type GoodDirection,
 } from './key-figure-change';
 import { netWorthTrendDates } from './net-worth';
-import type { ProfitAndLossRow, ProfitAndLossRowId } from './profit-and-loss';
+import type { ProfitAndLossPart, ProfitAndLossRow, ProfitAndLossRowId } from './profit-and-loss';
 import { isIncomplete, type AnalyticsReading } from './reading';
-import { measureValuationEffect } from './valuation-effect';
+import {
+  measureValuationEffect,
+  type ValuationEffect,
+  type ValuationMoves,
+} from './valuation-effect';
 
 /**
  * The Profit and loss's bridge from Net cash flow to Net worth (spec #421): the rows after Net
  * cash flow, read from balances rather than flows. Each opens the Accounts rather than a
- * Drill-down (the Valuation effect opens its Real Estate), has no Category group, counts the
+ * Drill-down (the Valuation effect opens what has a value), has no Category group, counts the
  * Accounts left out for want of an FX rate, and is compared whenever the Account data reaches back
  * to the Comparison period's start (`balanceChange`).
  *
  * - The FX effect, measured (`./fx-effect.ts`, ADR-0041), shown when an Account outside the Base
  *   currency holds or moves money in the Period or its Comparison period, even at zero.
- * - The Valuation effect, measured (`./valuation-effect.ts`, ADR-0045), shown when any Real Estate
- *   has a value in the Period or its Comparison period, even at zero. It opens its Real Estate, or
- *   the Real Estate section of the Mortgages page when several have a value.
+ * - The Valuation effect, measured (`./valuation-effect.ts`, ADR-0045, ADR-0048), shown when any
+ *   Real Estate or Life policy has a value in the Period or its Comparison period, even at zero. It
+ *   opens its Real Estate (the Real Estate section of the Mortgages page when several have a value),
+ *   or the Pension page for Life policies. When both have a value it opens the Accounts, which list
+ *   both, and what each did is said under it, opening its own page.
  * - Other balance changes: the change in Net worth less Net cash flow, the FX effect and the
  *   Valuation effect, shown only when not zero in the Period, or in a Comparison period it is
  *   compared with (opening
@@ -60,8 +67,8 @@ interface BridgeRow {
   unconverted: number;
   isShown: (figures: BridgeFigures) => boolean;
   figures: BridgeFigures;
-  /** What makes it up, said under it (the FX effect's Accounts). */
-  parts?: readonly FxEffectPart[];
+  /** What makes it up, said under it (the FX effect's Accounts, the Valuation effect's kinds). */
+  parts?: readonly ProfitAndLossPart[];
   /** What the row and its change open, when not the Accounts on their stretch's last day. */
   href?: string;
 }
@@ -118,6 +125,46 @@ function balanceRow(
   };
 }
 
+/** One kind's moves over the Period, over the Comparison period and per interval. */
+const movesOver = (moves: ValuationMoves, earlier: ValuationMoves): BridgeFigures => ({
+  value: sum(moves.steps),
+  earlier: sum(earlier.steps),
+  perInterval: moves.steps,
+});
+
+/** The Valuation effect's row: Real Estate and Life policies together, told apart when both count. */
+function valuationRow(over: ValuationEffect, earlier: ValuationEffect): BridgeRow {
+  const houses = [...new Set([...over.realEstate.valued, ...earlier.realEstate.valued])];
+  const hasLifePolicies =
+    over.lifePolicies.valued.length > 0 || earlier.lifePolicies.valued.length > 0;
+  const realEstate = movesOver(over.realEstate, earlier.realEstate);
+  const lifePolicies = movesOver(over.lifePolicies, earlier.lifePolicies);
+  const realEstateHref =
+    houses.length === 1 ? realEstatePath(houses[0]!) : REAL_ESTATE_SECTION_HREF;
+  const hasBoth = houses.length > 0 && hasLifePolicies;
+  const parts: ProfitAndLossPart[] = [
+    { label: 'Real Estate', value: realEstate.value, href: realEstateHref },
+    { label: 'Life policies', value: lifePolicies.value, href: PENSION_PATH },
+  ];
+  const onlyHref = hasLifePolicies ? PENSION_PATH : realEstateHref;
+  return {
+    id: 'valuationEffect',
+    label: 'Valuation effect',
+    goodDirection: 'neither',
+    unconverted: 0,
+    isShown: () => houses.length > 0 || hasLifePolicies,
+    figures: {
+      value: realEstate.value + lifePolicies.value,
+      earlier: realEstate.earlier + lifePolicies.earlier,
+      perInterval: realEstate.perInterval.map(
+        (step, index) => step + (lifePolicies.perInterval[index] ?? 0),
+      ),
+    },
+    parts: hasBoth ? parts.filter((part) => part.value !== 0) : [],
+    href: hasBoth ? undefined : onlyHref,
+  };
+}
+
 /** The bridge's rows, in order, after Net cash flow. */
 export async function bridgeRows(
   ctx: ServiceContext,
@@ -148,12 +195,8 @@ export async function bridgeRows(
     earlier: sum(earlierFx.steps),
     perInterval: fx.steps,
   };
-  const valuationEffect: BridgeFigures = {
-    value: sum(valuations.steps),
-    earlier: sum(earlierValuations.steps),
-    perInterval: valuations.steps,
-  };
-  const explained = [netCashFlow, fxEffect, valuationEffect];
+  const valuationEffect = valuationRow(valuations, earlierValuations);
+  const explained = [netCashFlow, fxEffect, valuationEffect.figures];
   // Whatever else moved Net worth, so the rows add up to its change by construction.
   const other: BridgeFigures = {
     value: explained.reduce((rest, figures) => rest - figures.value, netWorth.value),
@@ -162,7 +205,6 @@ export async function bridgeRows(
       explained.reduce((rest, figures) => rest - (figures.perInterval[index] ?? 0), step),
     ),
   };
-  const valued = new Set([...valuations.valued, ...earlierValuations.valued]);
   const context = { reading, comparison };
   const unconverted = trend.unconvertedCount;
   // A Comparison period nothing is compared with is no reason to show a row of zeros.
@@ -177,15 +219,7 @@ export async function bridgeRows(
       figures: fxEffect,
       parts: fx.parts,
     },
-    {
-      id: 'valuationEffect',
-      label: 'Valuation effect',
-      goodDirection: 'neither',
-      unconverted: 0,
-      isShown: () => valued.size > 0,
-      figures: valuationEffect,
-      href: valued.size === 1 ? realEstatePath([...valued][0]!) : REAL_ESTATE_SECTION_HREF,
-    },
+    valuationEffect,
     {
       id: 'otherBalanceChanges',
       label: 'Other balance changes',

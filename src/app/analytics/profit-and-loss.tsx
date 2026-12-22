@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import Link from 'next/link';
 import { STATEMENT_HEADLINE_CLASS } from '@/components/surface';
 import { periodDates } from '@/lib/analytics/period';
@@ -6,6 +7,7 @@ import {
   PROFIT_AND_LOSS,
   type AnalyticsProfitAndLoss,
   type Pinnable,
+  type ProfitAndLossPart,
   type ProfitAndLossRow,
   type ProfitAndLossRowId,
 } from '@/server/services/analytics';
@@ -132,6 +134,22 @@ function ComparisonCells({ row, fmt }: Omit<StatementRowProps, 'hasComparison'>)
   );
 }
 
+interface RowPartProps {
+  part: ProfitAndLossPart;
+  money: (minor: number) => string;
+}
+
+/** A part of a row's amount, opening its own page when it has one. */
+function RowPart({ part, money }: RowPartProps) {
+  const text = `${part.label} ${money(part.value)}`;
+  if (!part.href) return text;
+  return (
+    <Link href={part.href} className={FIGURE_LINK_CLASS}>
+      {text}
+    </Link>
+  );
+}
+
 /**
  * One row: its label (and what it leaves out), its amount to date opening what is behind it, then
  * its amount over the Comparison period and the change. The label's column takes the width the figures leave.
@@ -155,7 +173,12 @@ function StatementRow({
         {row.label}
         {row.parts.length > 0 && (
           <div className="pl-4 text-xs font-normal text-muted tabular-nums">
-            {row.parts.map((part) => `${part.label} ${money(part.value)}`).join(' · ')}
+            {row.parts.map((part, index) => (
+              <Fragment key={part.label}>
+                {index > 0 && ' · '}
+                <RowPart part={part} money={money} />
+              </Fragment>
+            ))}
           </div>
         )}
         {row.unconverted > 0 && (
@@ -242,9 +265,8 @@ const ROW_NOTES: Partial<Record<ProfitAndLossRowId, string>> = {
   capital: 'money in or out that is neither Income nor Expense.',
   unclassified: 'money in or out with no Category yet, so not in Profit.',
   fxEffect: 'what moving FX rates did to balances outside CHF.',
-  valuationEffect: 'what new Valuations did to your Real Estate.',
-  otherBalanceChanges:
-    'opening balances, Balance snapshots, Life policy values and Accounts with no FX rate.',
+  valuationEffect: 'what new values of Real Estate and Life policies did to Net worth.',
+  otherBalanceChanges: 'opening balances, Balance snapshots and Accounts with no FX rate.',
 };
 
 const notesOf = (rows: readonly ProfitAndLossRow[]): { label: string; note: string }[] =>
@@ -265,7 +287,8 @@ interface ProfitAndLossSectionProps {
  * and Other balance changes when shown and the change in Net worth, double-ruled at its foot, each
  * with its sparkline across the Period's intervals from `sm` up. Expense reads positive; each
  * amount opens the Transactions behind it, for the
- * Valuation effect its Real Estate, or for the FX effect, Other balance changes and the change in
+ * Valuation effect its Real Estate, the Pension page or, when both have a value, the Accounts (each
+ * part under it opening its own page), or for the FX effect, Other balance changes and the change in
  * Net worth the Accounts. Beside it, when the
  * Account data reaches back that far, each row's amount over the Comparison period and its %
  * change, under one header naming the Comparison period's dates. Under it, a line for each shown row

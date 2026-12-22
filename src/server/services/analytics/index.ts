@@ -270,6 +270,7 @@ export type { KeyFigureChange } from './key-figure-change';
 export type {
   AnalyticsProfitAndLoss,
   ProfitAndLossRow,
+  ProfitAndLossPart,
   ProfitAndLossRowId,
 } from './profit-and-loss';
 export type { RecentTransaction, RecentTransactions } from './recent-transactions';
