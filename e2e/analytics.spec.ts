@@ -6,6 +6,7 @@ import { createBank } from '../src/server/services/banks';
 import {
   createHolder,
   createLifePolicy,
+  deleteLifePolicy,
   recordLifePolicyValue,
 } from '../src/server/services/pension';
 import { createRealEstate, recordValuation } from '../src/server/services/real-estate';
@@ -627,7 +628,7 @@ test('Account balances splits 3a Accounts into Locked and loan Accounts into Deb
   const bank = `Split bank ${Date.now()}`;
   const home = `Split home ${Date.now()}`;
   const policy = `Split policy ${Date.now()}`;
-  await withServices(async (ctx) => {
+  const lifePolicyId = await withServices(async (ctx) => {
     const { id: realEstateId } = await createRealEstate(ctx, { name: home });
     await recordValuation(ctx, realEstateId, { date: '2021-01-01', amountMinor: 750_000_00 });
     const { id: holderId } = await createHolder(ctx, { name: `Split holder ${Date.now()}` });
@@ -651,47 +652,53 @@ test('Account balances splits 3a Accounts into Locked and loan Accounts into Deb
     await account('current', 'current', 2_500_00);
     await account('pillar', '3a', 40_000_00);
     await account('mortgage', 'loan', -300_000_00);
+    return policyId;
   });
 
-  await page.goto('/analytics');
-  const balances = region(page, 'Account balances in CHF');
-  // The Bank stands on every side, each with only that side's Account.
-  await expect(
-    balances
-      .getByRole('list', { name: 'Liquid assets' })
-      .getByRole('link', { name: new RegExp(`^${bank} 1 Account.*2\\D?500`) }),
-  ).toBeVisible();
-  await expect(
-    balances
-      .getByRole('list', { name: 'Locked' })
-      .getByRole('link', { name: new RegExp(`^${bank} 1 Account.*40\\D?000`) }),
-  ).toBeVisible();
-  // A Life policy tied to 3a is Locked too, named as what it is, never counted as an Account.
-  await expect(
-    balances
-      .getByRole('list', { name: 'Locked' })
-      .getByRole('link', { name: new RegExp(`^${policy} Life policy.*12\\D?000`) }),
-  ).toHaveAttribute('href', /^\/accounts\/pension\/life-policies\/[0-9a-f-]{36}$/);
-  await expect(
-    balances
-      .getByRole('list', { name: 'Debt' })
-      .getByRole('link', { name: new RegExp(`^${bank} 1 Account.*300\\D?000`) }),
-  ).toBeVisible();
-  // Real Estate stands before Debt, each opening its page, never counted as an Account.
-  await expect(
-    balances
-      .getByRole('list', { name: 'Real Estate' })
-      .getByRole('link', { name: new RegExp(`^${home}.*750\\D?000`) }),
-  ).toHaveAttribute('href', /^\/mortgages\/real-estate\/[0-9a-f-]{36}$/);
-  await expect(balances.getByText('Liquid assets subtotal')).toBeVisible();
-  await expect(balances.getByText('Locked subtotal')).toBeVisible();
-  await expect(balances.getByText('Real Estate subtotal')).toBeVisible();
-  await expect(balances.getByText('Debt subtotal')).toBeVisible();
-  await expect(
-    balances.getByRole('link', {
-      name: /^Net worth · \d+ Accounts · \d+ Real Estate · \d+ Life polic/,
-    }),
-  ).toHaveAttribute('href', '/banks');
+  try {
+    await page.goto('/analytics');
+    const balances = region(page, 'Account balances in CHF');
+    // The Bank stands on every side, each with only that side's Account.
+    await expect(
+      balances
+        .getByRole('list', { name: 'Liquid assets' })
+        .getByRole('link', { name: new RegExp(`^${bank} 1 Account.*2\\D?500`) }),
+    ).toBeVisible();
+    await expect(
+      balances
+        .getByRole('list', { name: 'Locked' })
+        .getByRole('link', { name: new RegExp(`^${bank} 1 Account.*40\\D?000`) }),
+    ).toBeVisible();
+    // A Life policy tied to 3a is Locked too, named as what it is, never counted as an Account.
+    await expect(
+      balances
+        .getByRole('list', { name: 'Locked' })
+        .getByRole('link', { name: new RegExp(`^${policy} Life policy.*12\\D?000`) }),
+    ).toHaveAttribute('href', /^\/accounts\/pension\/life-policies\/[0-9a-f-]{36}$/);
+    await expect(
+      balances
+        .getByRole('list', { name: 'Debt' })
+        .getByRole('link', { name: new RegExp(`^${bank} 1 Account.*300\\D?000`) }),
+    ).toBeVisible();
+    // Real Estate stands before Debt, each opening its page, never counted as an Account.
+    await expect(
+      balances
+        .getByRole('list', { name: 'Real Estate' })
+        .getByRole('link', { name: new RegExp(`^${home}.*750\\D?000`) }),
+    ).toHaveAttribute('href', /^\/mortgages\/real-estate\/[0-9a-f-]{36}$/);
+    await expect(balances.getByText('Liquid assets subtotal')).toBeVisible();
+    await expect(balances.getByText('Locked subtotal')).toBeVisible();
+    await expect(balances.getByText('Real Estate subtotal')).toBeVisible();
+    await expect(balances.getByText('Debt subtotal')).toBeVisible();
+    await expect(
+      balances.getByRole('link', {
+        name: /^Net worth · \d+ Accounts · \d+ Real Estate · \d+ Life polic/,
+      }),
+    ).toHaveAttribute('href', '/banks');
+  } finally {
+    // Its value is old, so it would need attention: later specs never see it.
+    await withServices((ctx) => deleteLifePolicy(ctx, lifePolicyId));
+  }
 });
 
 test('Recent transactions says which way each row moved money, a Transfer on both its sides, and View all opens the Transactions', async ({
