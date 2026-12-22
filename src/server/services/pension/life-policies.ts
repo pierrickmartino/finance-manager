@@ -4,6 +4,7 @@ import { mutate, type ServiceContext } from '../context';
 import { onDateInput, type DatedValueChange, type OnDateInput } from '../dated-values';
 import { NotFoundError, parseInput } from '../errors';
 import type { HistorySnapshot } from '../history';
+import { HELD_VALUE_COLUMNS, heldFields, type HeldValue } from './held-assets';
 import { findHolder } from './holders';
 import { LIFE_POLICY_VALUES, type LifePolicyValue } from './life-policy-values';
 
@@ -20,15 +21,7 @@ export interface LifePolicy {
 }
 
 /** A Life policy with its surrender value on a date. */
-export interface ValuedLifePolicy extends LifePolicy {
-  holderName: string;
-  /** The latest value on or before the date, in CHF minor units; zero before the first. */
-  valueMinor: number;
-  /** When that value was dated; null before the first. */
-  valueDate: string | null;
-  /** The latest value on or before the date is zero: the Life policy was closed. */
-  isClosed: boolean;
-}
+export interface ValuedLifePolicy extends LifePolicy, HeldValue {}
 
 /** A Life policy read on a date, with every value, newest first. */
 export interface LifePolicyDetail extends ValuedLifePolicy {
@@ -42,18 +35,12 @@ export interface LifePolicyInput {
   isTiedTo3a: boolean | null;
 }
 
-const MAX_NAME_LENGTH = 100;
 const LIFE_POLICY_NOT_FOUND = 'Life policy not found';
 const lifePolicyId = z.uuid();
 const COLUMNS = `id, name, holder_id AS "holderId", is_tied_to_3a AS "isTiedTo3a"`;
 
 const lifePolicyInput = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, 'Life policy name is required')
-    .max(MAX_NAME_LENGTH, `Life policy name must be at most ${MAX_NAME_LENGTH} characters`),
-  holderId: z.string({ error: 'Holder is required' }).min(1, 'Holder is required'),
+  ...heldFields('Life policy'),
   isTiedTo3a: z.boolean({ error: 'Choose whether it is tied to 3a' }),
 });
 
@@ -122,13 +109,10 @@ export async function deleteLifePolicy(ctx: ServiceContext, id: string): Promise
   });
 }
 
-// Each Life policy with its value on $1: zero and no date before its first, closed at a zero one.
+// Each Life policy with its value on $1.
 const SELECT_VALUED = `
   SELECT p.id, p.name, p.holder_id AS "holderId", p.is_tied_to_3a AS "isTiedTo3a",
-         h.name AS "holderName",
-         COALESCE(v.amount_minor, 0)::bigint AS "valueMinor",
-         v.date AS "valueDate",
-         COALESCE(v.amount_minor = 0, false) AS "isClosed"
+         ${HELD_VALUE_COLUMNS}
   FROM life_policy p
   JOIN holder h ON h.id = p.holder_id
   LEFT JOIN LATERAL ${LIFE_POLICY_VALUES.latestOn('p.id', '$1', 'date, amount_minor')} v ON true`;

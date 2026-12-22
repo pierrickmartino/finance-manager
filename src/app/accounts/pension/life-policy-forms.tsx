@@ -3,14 +3,12 @@
 import { ActionForm } from '@/components/action-form';
 import { AddDrawerForm, useCreateAction } from '@/components/add-drawer';
 import { ChoiceField } from '@/components/choice-field';
-import { FieldError, SubmitButton, TextField } from '@/components/form';
-import { DANGER_BUTTON_CLASS } from '@/components/surface';
+import { FieldError, SubmitButton } from '@/components/form';
 import type { Holder, LifePolicy } from '@/server/services/pension';
-import { createLifePolicyAction, deleteLifePolicyAction, updateLifePolicyAction } from './actions';
-import { HolderField, HolderNeeded } from './holder-field';
+import { createLifePolicyAction, updateLifePolicyAction } from './actions';
+import { HeldAssetFields } from './held-asset-forms';
+import { HolderNeeded } from './holder-field';
 import { TIED_TO_3A_CHOICE } from './view';
-
-const NAME_MAX_LENGTH = 100;
 
 const TIED_TO_3A_OPTIONS = [
   { value: TIED_TO_3A_CHOICE.yes, label: 'Yes' },
@@ -31,15 +29,7 @@ function tiedTo3aDefault(lifePolicy: LifePolicy | undefined): string | undefined
 function LifePolicyFields({ holders, lifePolicy }: LifePolicyFieldsProps) {
   return (
     <>
-      <TextField
-        label="Life policy name"
-        name="name"
-        required
-        maxLength={NAME_MAX_LENGTH}
-        autoComplete="off"
-        defaultValue={lifePolicy?.name}
-      />
-      <HolderField holders={holders} defaultValue={lifePolicy?.holderId} />
+      <HeldAssetFields item="Life policy" holders={holders} asset={lifePolicy} />
       <ChoiceField
         label="Tied to 3a"
         name="isTiedTo3a"
@@ -90,21 +80,6 @@ export function EditLifePolicyForm({ lifePolicy, holders }: EditLifePolicyFormPr
       <SubmitButton isPending={false} tone="secondary">
         Save Life policy
       </SubmitButton>
-    </ActionForm>
-  );
-}
-
-/** Deletes the Life policy with its values, once confirmed. */
-export function DeleteLifePolicyButton({ lifePolicy }: { lifePolicy: LifePolicy }) {
-  return (
-    <ActionForm
-      action={deleteLifePolicyAction.bind(null, lifePolicy.id)}
-      label={`Delete ${lifePolicy.name}`}
-      confirmMessage={`Delete ${lifePolicy.name} and its surrender values? To keep its history, record a surrender value of zero instead.`}
-    >
-      <button type="submit" className={`touch-target ${DANGER_BUTTON_CLASS}`}>
-        Delete Life policy
-      </button>
     </ActionForm>
   );
 }
