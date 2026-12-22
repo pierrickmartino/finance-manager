@@ -187,7 +187,11 @@ _Avoid_: Internal movement
 A suggested, not yet confirmed, pairing of two whole Transactions as a Transfer. Split lines are never suggested.
 
 **Manual transaction**:
-A Transaction entered by hand, for an Account with no usable bank export or for a period its export doesn't cover.
+A Transaction entered by hand, for an Account with no usable bank export or for a period its export doesn't cover. It becomes an imported Transaction when an Import links a row to it, and a Manual transaction again if that Import is undone.
+
+**Manual match**:
+A Manual transaction that a row of a previewed Import may be: same Account and amount, dates at most 5 days apart. The user links them, adds the row as new or skips it.
+_Avoid_: Duplicate, Transfer candidate
 
 ### Import
 
@@ -197,7 +201,8 @@ _Avoid_: Sync, upload
 
 **Import format**:
 The one file format (CAMT.053, OFX, or a specific bank CSV layout) an Account is imported from.
-The bank CSV layouts are UBS CSV and Viseca CSV: a Viseca credit card bill, one row per card movement with purchases positive and refunds and bill payments negative (the sign is flipped on import), no IBAN, no balances, only `BOOKED` rows kept, and a statement period read from its file name (`…YYYY-MM-DD-to-YYYY-MM-DD.csv`), widened to cover every row, or else spanning its rows.
+The bank CSV layouts are UBS CSV, Viseca CSV and Cler CSV. Viseca CSV is a Viseca credit card bill, one row per card movement with purchases positive and refunds and bill payments negative (the sign is flipped on import), no IBAN, no balances, only `BOOKED` rows kept, and a statement period read from its file name (`…YYYY-MM-DD-to-YYYY-MM-DD.csv`), widened to cover every row, or else spanning its rows. Cler CSV is a Cler account export with a balance on every row, no IBAN and no bank reference, and a period running from its oldest row to the export date in its file name, or else to its newest row.
+It can be set or changed only while none of the Account's Transactions has a Fingerprint.
 _Avoid_: File type, parser
 
 **Fingerprint**:

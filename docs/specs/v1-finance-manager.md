@@ -307,7 +307,7 @@ A self-hosted, single-user web app (Next.js, PostgreSQL, Tailwind, hosted on Rai
 - **Sample status:**
   - UBS CSV, BCGE CAMT.053 (camt.053.001.04) and Crédit Agricole OFX samples exist but contain personal data. They must go through the anonymiser and be reviewed before being committed as fixtures.
   - Crédit Agricole exports OFX 1.02 (sample received, contains personal data, anonymise before committing). Online history only reaches back to about 2025-10, so earlier Crédit Agricole movements (about 5 a year) are entered as Manual transactions from 2021-01-01.
-  - Cler has no export.
+  - Cler was thought to have no export. It does offer a CSV (found 22 December 2026): see `docs/specs/cler-import.md`.
 - **Open questions:**
   - The Cler current start date (2021-01-01 or later).
   - Which machine pulls the nightly backup.

@@ -151,6 +151,8 @@ Each criterion runs from 1 (low) to 5 (high). For complexity, 5 is hardest.
 
 ### R1. Import Cler files
 
+**Status:** specified on 22 December 2026, not built (`docs/specs/cler-import.md`, ADR-0049). Cler offers a CSV with a balance on every row, but no IBAN or bank reference. The text below is the original recommendation.
+
 - **Feature:** Check Cler e-banking for a CSV or camt.053 export. If there is one, let an Account that has no Import format gain one after it has Transactions. Use the existing CAMT parser, or add a Cler CSV layout.
 - **Problem:** Cler is typed by hand, and the monthly time target excludes it.
 - **Added value:** Less typing, fewer errors, and statement balances if camt.053 is available.
@@ -313,7 +315,7 @@ Global search is already tracked in issue #196, so it is not scored here.
 ### Quick wins
 
 1. Done: fix Tag totals for Split lines (`9828649`).
-2. Check the Cler export, then deliver R1.
+2. Deliver R1. The export is checked: Cler offers a CSV (`docs/specs/cler-import.md`).
 3. Done: separate locked from available assets and add pension balances (R2, issue #490).
 4. Import several files at once (R5).
 5. Tag report (R4) and savings rate (first part of R6).
@@ -341,7 +343,7 @@ Global search is already tracked in issue #196, so it is not scored here.
 
 ## 7. Decisions needed from the owner
 
-1. Does your Cler e-banking offer a CSV or camt.053 download?
+1. Answered on 22 December 2026: Cler e-banking offers a CSV, and R1 uses it.
 2. May the "no forecasting" rule be narrowed as described in R10?
 3. Do two people in the household hold 3a or pension assets? R2 added Holders for these. If so, R9 can now be built for each person.
 4. When does the next Tranche mature? A date within two years moves R8 forward.
