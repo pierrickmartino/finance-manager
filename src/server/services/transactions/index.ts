@@ -5,9 +5,8 @@ import { loadClassifications, type Classification } from './classification';
 import { SELECT_TRANSACTION, type Transaction } from './model';
 import {
   filterConditions,
-  matchingAmountSql,
+  matchingSplitAmountSql,
   transactionQueryInput,
-  type CategoryFilter,
   type TransactionQuery,
 } from './query';
 
@@ -43,43 +42,20 @@ export interface TransactionListItem extends Transaction {
   /** Its Split lines in their order; empty when it is not split (then `category` holds it). */
   splitLines: Classification['splitLines'];
   /**
-   * When the list is filtered by a Category or a Category group type and the Transaction is
-   * split: the summed amount of its Split lines matching the filter, the part of it that
-   * belongs there. Null otherwise.
+   * When the list is filtered by a Category, its group or type, a Payee or a Tag and the
+   * Transaction is split: the summed amount of its Split lines meeting all these filters, the
+   * part of it that belongs there. Null otherwise.
    */
   matchingSplitAmountMinor: number | null;
 }
 
-type ClassificationKey = 'payee' | 'category' | 'tags' | 'splitLines' | 'matchingSplitAmountMinor';
+type ClassificationKey = 'payee' | 'category' | 'tags' | 'splitLines';
 type TransactionRow = Omit<TransactionListItem, ClassificationKey>;
 
-/**
- * The summed amount of the Split lines matching the Category filters; null when no filter is
- * set or no line matches. Mirrors the filter's Split line conditions.
- */
-function matchingSplitAmount(
-  splitLines: Classification['splitLines'],
-  { categoryId, groupId, groupType }: CategoryFilter,
-): number | null {
-  if (categoryId === undefined && groupId === undefined && groupType === undefined) return null;
-  const matching = splitLines.filter(
-    (line) =>
-      (categoryId === undefined || line.category?.id === categoryId) &&
-      (groupId === undefined || line.category?.groupId === groupId) &&
-      (groupType === undefined || line.category?.groupType === groupType),
-  );
-  if (matching.length === 0) return null;
-  return matching.reduce((sum, line) => sum + line.amountMinor, 0);
-}
-
-/**
- * Adds the Payee, Category, Tags and Split lines to rows read with SELECT_TRANSACTION, and the
- * amount of the Split lines matching the list's Category filters when given.
- */
+/** Adds the Payee, Category, Tags and Split lines to rows read with SELECT_TRANSACTION. */
 async function withClassification<T extends TransactionRow>(
   ctx: ServiceContext,
   rows: T[],
-  categoryFilter: CategoryFilter = {},
 ): Promise<(T & Pick<TransactionListItem, ClassificationKey>)[]> {
   const classifications = new Map(
     (
@@ -91,14 +67,12 @@ async function withClassification<T extends TransactionRow>(
   );
   return rows.map((row) => {
     const classification = classifications.get(row.id);
-    const splitLines = classification?.splitLines ?? [];
     return {
       ...row,
       payee: classification?.payee ?? null,
       category: classification?.category ?? null,
       tags: classification?.tags ?? [],
-      splitLines,
-      matchingSplitAmountMinor: matchingSplitAmount(splitLines, categoryFilter),
+      splitLines: classification?.splitLines ?? [],
     };
   });
 }
@@ -112,8 +86,8 @@ export interface TransactionPage {
   pageCount: number;
   /**
    * What the matching Transactions add up to, on every page: one sum per currency (money in
-   * less money out), by currency code. Under a Category filter a split Transaction counts its
-   * matching Split lines, as its row shows.
+   * less money out), by currency code. Under a Category, Payee or Tag filter a split Transaction
+   * counts its matching Split lines, as its row shows and the CSV export writes.
    */
   totals: CurrencyTotal[];
 }
@@ -132,12 +106,23 @@ export interface TransactionDetail extends TransactionListItem {
 
 const FROM_LIST = `FROM "transaction" t JOIN account a ON a.id = t.account_id`;
 
-/** SELECT_TRANSACTION plus the Account name and any extra columns and joins. */
-function transactionListSql(extraColumns = '', extraJoins = ''): string {
-  return SELECT_TRANSACTION.replace(
-    'FROM "transaction" t',
-    `, a.name AS "accountName" ${extraColumns} ${FROM_LIST} ${extraJoins}`,
-  );
+interface ListSqlParts {
+  /** SQL of `matchingSplitAmountMinor`; NULL outside a filtered list. */
+  matchingAmount?: string;
+  extraColumns?: string;
+  extraJoins?: string;
+}
+
+/** SELECT_TRANSACTION plus the Account name, the matching amount and any extra columns and joins. */
+function transactionListSql({
+  matchingAmount = 'NULL::bigint',
+  extraColumns = '',
+  extraJoins = '',
+}: ListSqlParts = {}): string {
+  const from = `, a.name AS "accountName", ${matchingAmount} AS "matchingSplitAmountMinor"
+    ${extraColumns} ${FROM_LIST} ${extraJoins}`;
+  // A function, as a replacement string would read the `$n` placeholders as its own patterns.
+  return SELECT_TRANSACTION.replace('FROM "transaction" t', () => from);
 }
 
 /** Transactions matching every filter, newest booking date first, one page at a time. */
@@ -148,28 +133,29 @@ export async function listTransactions(
   const input = parseInput(transactionQueryInput, query);
   const { page, pageSize } = input;
   const where = filterConditions(input);
-  const limit = where.params.length + 1;
-  const amount = matchingAmountSql(input, where.params.length + 1);
+  const matching = matchingSplitAmountSql(input, where.params.length + 1);
+  const params = [...where.params, ...matching.params];
+  const limit = params.length + 1;
   const [count, sums, rows] = await Promise.all([
     ctx.db.query<{ total: number }>(
       `SELECT count(*)::int AS total ${FROM_LIST} ${where.sql}`,
       where.params,
     ),
     ctx.db.query<CurrencyTotal>(
-      `SELECT t.currency, sum(${amount.sql})::bigint AS "amountMinor" ${FROM_LIST} ${where.sql}
+      `SELECT t.currency, sum(coalesce(${matching.sql}, t.amount_minor))::bigint AS "amountMinor" ${FROM_LIST} ${where.sql}
        GROUP BY t.currency ORDER BY t.currency`,
-      [...where.params, ...amount.params],
+      params,
     ),
     ctx.db.query<TransactionRow>(
-      `${transactionListSql()} ${where.sql}
+      `${transactionListSql({ matchingAmount: matching.sql })} ${where.sql}
        ORDER BY t.booking_date DESC, t.entry_order DESC
        LIMIT $${limit} OFFSET $${limit + 1}`,
-      [...where.params, pageSize, (page - 1) * pageSize],
+      [...params, pageSize, (page - 1) * pageSize],
     ),
   ]);
   const total = count.rows[0]?.total ?? 0;
   return {
-    transactions: await withClassification(ctx, rows.rows, input),
+    transactions: await withClassification(ctx, rows.rows),
     total,
     page,
     pageSize,
@@ -200,11 +186,11 @@ export async function getTransaction(ctx: ServiceContext, id: string): Promise<T
   const notFound = new NotFoundError('Transaction not found');
   if (!transactionId.safeParse(id).success) throw notFound;
   const result = await ctx.db.query<Omit<TransactionDetail, ClassificationKey>>(
-    `${transactionListSql(
-      `, CASE WHEN i.id IS NULL THEN NULL ELSE json_build_object(
+    `${transactionListSql({
+      extraColumns: `, CASE WHEN i.id IS NULL THEN NULL ELSE json_build_object(
            'id', i.id, 'fileName', i.file_name, 'importedAt', i.imported_at) END AS "import"`,
-      'LEFT JOIN import i ON i.id = t.import_id',
-    )}
+      extraJoins: 'LEFT JOIN import i ON i.id = t.import_id',
+    })}
      WHERE t.id = $1`,
     [id],
   );

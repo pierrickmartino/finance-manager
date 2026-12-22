@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { rowTotals, totalsLabel } from './totals';
+import { partlyMatchingAmount, rowTotals, totalsLabel } from './totals';
 
 const row = (
   currency: string,
@@ -19,7 +19,7 @@ describe('rowTotals', () => {
     ]);
   });
 
-  test("counts a split row by its lines matching the list's Category, as the row shows", () => {
+  test("counts a split row by its lines matching the list's filters, as the row shows", () => {
     expect(rowTotals([row('CHF', -10000, -6000), row('CHF', -4590)])).toEqual([
       { currency: 'CHF', amountMinor: -10590 },
     ]);
@@ -27,6 +27,20 @@ describe('rowTotals', () => {
 
   test('is empty for no rows', () => {
     expect(rowTotals([])).toEqual([]);
+  });
+});
+
+describe('partlyMatchingAmount', () => {
+  test("is a split row's matching amount when it is a part of the row's", () => {
+    expect(partlyMatchingAmount(row('CHF', -40000, -30000))).toBe(-30000);
+  });
+
+  test('is null when the matching lines add up to the whole row', () => {
+    expect(partlyMatchingAmount(row('CHF', -40000, -40000))).toBeNull();
+  });
+
+  test('is null for a row that is not split or not filtered', () => {
+    expect(partlyMatchingAmount(row('CHF', -40000))).toBeNull();
   });
 });
 

@@ -3,9 +3,10 @@ import { expect, test } from '@playwright/test';
 import { addDays } from '../src/lib/dates';
 import { createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
+import { createCategory, createCategoryGroup } from '../src/server/services/categories';
 import { swissToday } from '../src/server/services/fx/dates';
 import { createPayee } from '../src/server/services/payees';
-import { editClassification } from '../src/server/services/transactions';
+import { editClassification, splitTransaction } from '../src/server/services/transactions';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
 import { seedLogo } from './support/logos';
 import { withServices } from './support/services';
@@ -275,6 +276,77 @@ test('shows each Payee’s total over the last 12 months, and its Transaction co
   const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('-20.99');
+});
+
+test('counts a split Transaction under the Payees its Split lines report, not the one they replace', async ({
+  page,
+}) => {
+  const suffix = Date.now().toString(36);
+  const [twint, bundler, coop] = [`Twint ${suffix}`, `Bundler ${suffix}`, `Coop ${suffix}`];
+  const today = swissToday();
+  await withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Split bank ${suffix}` });
+    const account = await createAccount(ctx, {
+      bankId: bank.id,
+      kind: 'current',
+      importFormat: null,
+      name: `Split account ${suffix}`,
+      currency: 'CHF',
+      openingBalanceMinor: 0,
+      openingDate: '2021-01-01',
+    });
+    const group = await createCategoryGroup(ctx, { name: `Shops ${suffix}`, type: 'expense' });
+    const category = await createCategory(ctx, { groupId: group.id, name: `Food ${suffix}` });
+    const coopId = (await createPayee(ctx, coop)).id;
+    const pay = async (payeeId: string, description: string): Promise<string> => {
+      const { id } = await createManualTransaction(ctx, {
+        accountId: account.id,
+        bookingDate: today,
+        amountMinor: -40000,
+        description: `${description} ${suffix}`,
+      });
+      await editClassification(ctx, id, { payeeId });
+      return id;
+    };
+    const twintId = (await createPayee(ctx, twint)).id;
+    const bundlerId = (await createPayee(ctx, bundler)).id;
+    await pay(twintId, 'PLAIN');
+    // Every line of both split payments names Coop, so neither is listed under its own Payee.
+    for (const id of [await pay(twintId, 'BUNDLE A'), await pay(bundlerId, 'BUNDLE B')]) {
+      await splitTransaction(ctx, id, [
+        { amountMinor: -30000, categoryId: category.id, payeeId: coopId },
+        { amountMinor: -10000, categoryId: category.id, payeeId: coopId },
+      ]);
+    }
+    // Only a part of this one is Coop's.
+    await splitTransaction(ctx, await pay(twintId, 'BUNDLE C'), [
+      { amountMinor: -30000, categoryId: category.id, payeeId: coopId },
+      { amountMinor: -10000, categoryId: category.id },
+    ]);
+  });
+
+  // Three Transactions use Twint; the bundle whose lines all name Coop isn't listed under it.
+  await page.goto(`/payees?q=${suffix}`);
+  const list = page.getByRole('navigation', { name: 'Payees' });
+  await list.getByRole('link', { name: new RegExp(twint) }).click();
+  const twintPane = page.getByRole('region', { name: `Payee ${twint}` });
+  await expect(twintPane.getByRole('link', { name: 'All 2 Transactions →' })).toBeVisible();
+
+  // In use without a listed Transaction: neither unused nor offered for deletion.
+  await list.getByRole('link', { name: new RegExp(bundler) }).click();
+  const bundlerPane = page.getByRole('region', { name: `Payee ${bundler}` });
+  await expect(bundlerPane.getByText(/^No Transactions listed under it/)).toBeVisible();
+  await expect(bundlerPane.getByRole('link', { name: /^All .* →$/ })).toHaveCount(0);
+  await expect(bundlerPane.getByText('Unused')).toHaveCount(0);
+
+  // The list states the matching part of a row only where it isn't the whole row.
+  await list.getByRole('link', { name: new RegExp(coop) }).click();
+  const coopPane = page.getByRole('region', { name: `Payee ${coop}` });
+  await coopPane.getByRole('link', { name: 'All 3 Transactions →' }).click();
+  await expect(page).toHaveURL(/\/transactions\?payeeId=/);
+  await expect(page.locator('tr[data-row-id]')).toHaveCount(3);
+  await expect(page.getByText('of which CHF -300.00 matches the filter')).toHaveCount(1);
+  await expect(page.getByText(/of which/)).toHaveCount(1);
 });
 
 test('orders the Payees by largest spend, keeping the order through filter and selection', async ({
