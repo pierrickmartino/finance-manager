@@ -5,14 +5,14 @@
 Finance Manager should not become a budgeting app, and it should not chase bank synchronisation. Its strengths are a reconciled record, correct Transfers, honest CHF reporting and mortgage tracking. The best opportunities finish the household picture and use the data already held.
 
 1. **Remove the last manual ledger first.** The v1 spec says Cler has no export. A third-party import guide describes a Bank Cler CSV export and a camt.053 file. If either is available to you, a small change removes the slowest monthly task (R1).
-2. **Net worth is incomplete for a Swiss household.** Pension fund assets have no place in the model, and 3a balances count as Liquid assets although they are locked. Insurance and pension claims are 40% of Swiss household financial assets ([SNB, end of 2024](https://www.snb.ch/public/asset/en/www-snb-ch/publications/communication/press-releases/2025/pre_20250428_1/publications0_en/pre_20250428.en.pdf)) (R2).
+2. **Net worth was incomplete for a Swiss household; R2 now fills the gap.** Pension fund assets had no place in the model, and 3a balances counted as Liquid assets although they are locked. Insurance and pension claims are 40% of Swiss household financial assets ([SNB, end of 2024](https://www.snb.ch/public/asset/en/www-snb-ch/publications/communication/press-releases/2025/pre_20250428_1/publications0_en/pre_20250428.en.pdf)) (R2).
 3. **Tax is the strongest Swiss opportunity.** The app already holds most of the figures a tax return asks for. Among the products reviewed, only BudgetHub was found to offer a Swiss tax file (R3).
 4. **The home-ownership tax reform takes effect on 1 January 2029.** That makes maintenance before then, and the choice between repaying and refinancing, worth modelling. No reviewed product was found to do this (R4, R8).
 5. **The "no forecasting" rule is too broad.** Adding up commitments already recognised is arithmetic on recorded facts, not budgeting. It deserves a narrow exception (R10).
 6. **Bank synchronisation is a poor investment today.** Of your banks, only UBS was confirmed on the Swiss platform. The one EU account sees about five movements a year.
 7. **One defect was found and is now fixed.** Tag totals ignored Tags set on Split lines (commit `9828649`).
 
-**Recommended order:** R1, R2, R5, R4 and the savings rate, then R3 in time for the 2026 tax return.
+**Recommended order:** R1, R5, R4 and the savings rate, then R3 in time for the 2026 tax return.
 
 ### How far to trust this
 
@@ -60,7 +60,7 @@ R1 to R9 and R12 to R14 were not found as open issues.
 | Cler movements are typed by hand | v1 spec, "Sample status" | R1 |
 | An Account with Transactions cannot gain an Import format, even if it never had one | `src/server/services/accounts/index.ts:186` | R1 |
 | One file per upload, started from each Account | `src/app/imports/import-file-form.tsx` | R5 |
-| 3a counts in Liquid assets; pension fund assets have no home | `GLOSSARY.md`, "Liquid assets" | R2 |
+| Resolved: 3a counted in Liquid assets; pension fund assets had no home | `GLOSSARY.md`, "Liquid assets", before issue #490 | R2 |
 | Tag totals are per Currency, all-time, with only three top Categories | `src/server/services/tags/activity.ts` | R4 |
 | Yearly recurring cost is known, but not when it falls due | v1 spec, "Out of Scope" | R10 |
 
@@ -135,7 +135,7 @@ Each criterion runs from 1 (low) to 5 (high). For complexity, 5 is hardest.
 | ID | Recommendation | Value | Differentiation | Alignment | Complexity | Score | Priority |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | R1 | Import Cler files | 5 | 1 | 5 | 1 | 20 | P1 |
-| R2 | Pension assets and locked wealth | 4 | 4 | 5 | 2 | 20 | P1 |
+| R2 | Pension assets and locked wealth | 4 | 4 | 5 | 2 | 20 | Built |
 | R3 | Swiss tax-year file | 5 | 4 | 4 | 3 | 19 | P1 |
 | R4 | Tag report for projects | 4 | 2 | 5 | 2 | 18 | P1 |
 | R5 | Import several files at once | 4 | 2 | 5 | 2 | 18 | P1 |
@@ -161,13 +161,20 @@ Each criterion runs from 1 (low) to 5 (high). For complexity, 5 is hardest.
 
 ### R2. Pension assets and locked wealth
 
+**Status:** built on 22 December 2026 (issue #490, ADR-0048). The text below is the original recommendation. What was built:
+
+- 3a balances count as Locked, apart from Liquid assets.
+- Pension fund and vested-benefits values are entered by date, for each Holder. They stay out of Net worth and appear in a separate figure, Net worth including pension.
+- Life policies were added to the scope. They count in Net worth at their surrender value, and changes in that value appear in the Valuation effect.
+- An Attention item asks for a new certificate when a value is more than 15 months old.
+
 - **Feature:** Record pension fund and vested-benefits balances by date, entered from the yearly certificate. Split assets into available and locked, with 3a on the locked side. Show Net worth with and without pension assets.
 - **Problem:** A large part of household wealth is missing, and money that cannot be spent appears as Liquid assets.
 - **Added value:** A truthful answer to both "what are we worth?" and "what could we use now?"
 - **References:** Finary and Monarch combine several asset types in one wealth view. Swiss pension support was not confirmed in either.
 - **Complexity:** Low to moderate. Dated values can follow the Valuation pattern.
-- **Priority:** P1.
-- **Design challenge:** The current definition of Liquid assets is misleading. Keep the headline Net worth comparable over time by adding pension assets as a separate figure first. Any change in value also needs its own line, as ADR-0045 did for property.
+- **Priority:** P1, now built.
+- **Design challenge:** The definition of Liquid assets at the time of the review was misleading. Keep the headline Net worth comparable over time by adding pension assets as a separate figure first. Any change in value also needs its own line, as ADR-0045 did for property.
 
 ### R3. Swiss tax-year file
 
@@ -260,7 +267,8 @@ Each criterion runs from 1 (low) to 5 (high). For complexity, 5 is hardest.
 ### R12. Account holder
 
 - **Feature:** Record whether an Account belongs to one person or both, and filter balances by holder.
-- **Problem:** 3a limits and pension assets are personal, but the app has no concept of a person.
+- **Status:** partly covered by R2. A Holder can be named on a 3a Account, a Pension asset or a Life policy. Other Accounts and filtering by Holder remain.
+- **Problem:** 3a limits and pension assets are personal, but the app had no concept of a person.
 - **Added value:** Supports R2, R3 and R9, and gives each partner a clear picture.
 - **References:** Monarch's shared views label accounts and transactions by owner.
 - **Complexity:** Low to moderate.
@@ -306,7 +314,7 @@ Global search is already tracked in issue #196, so it is not scored here.
 
 1. Done: fix Tag totals for Split lines (`9828649`).
 2. Check the Cler export, then deliver R1.
-3. Separate locked from available assets and add pension balances (R2).
+3. Done: separate locked from available assets and add pension balances (R2, issue #490).
 4. Import several files at once (R5).
 5. Tag report (R4) and savings rate (first part of R6).
 
@@ -335,6 +343,6 @@ Global search is already tracked in issue #196, so it is not scored here.
 
 1. Does your Cler e-banking offer a CSV or camt.053 download?
 2. May the "no forecasting" rule be narrowed as described in R10?
-3. Do two people in the household hold 3a or pension assets? If so, R12 moves forward.
+3. Do two people in the household hold 3a or pension assets? R2 added Holders for these. If so, R9 can now be built for each person.
 4. When does the next Tranche mature? A date within two years moves R8 forward.
 5. How often did you use the Critique prompt in the last three months? If rarely, drop R11.
