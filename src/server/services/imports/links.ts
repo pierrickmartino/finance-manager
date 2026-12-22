@@ -3,6 +3,7 @@ import type { MutationScope } from '../context';
 import { ValidationError } from '../errors';
 import { beforeOpeningRefusal } from '../transactions/manual';
 import { SELECT_TRANSACTION, transactionSnapshot, type Transaction } from '../transactions/model';
+import { bankColumns } from './bank-columns';
 import type { ChosenLink } from './manual-matches';
 import type { PreviewEntry } from './pipeline';
 
@@ -50,25 +51,12 @@ export async function linkTransactions(
        FROM "transaction" WHERE id = $1`,
       [transaction.id, importId],
     );
+    const bank = bankColumns(entry, 3);
     await tx.query(
       `UPDATE "transaction"
-       SET import_id = $2, is_manual = false, booking_date = $3, value_date = $4,
-           fingerprint = $5, bank_reference = $6, raw_description = $7, counterparty_name = $8,
-           counterparty_iban = $9, payment_reference = $10, bundled_details = $11
+       SET import_id = $2, is_manual = false, (${bank.names}) = ROW(${bank.parameters})
        WHERE id = $1`,
-      [
-        transaction.id,
-        importId,
-        entry.bookingDate,
-        entry.valueDate,
-        entry.fingerprint,
-        entry.bankReference,
-        entry.rawDescription,
-        entry.counterpartyName,
-        entry.counterpartyIban,
-        entry.paymentReference,
-        entry.bundledDetails === null ? null : JSON.stringify(entry.bundledDetails),
-      ],
+      [transaction.id, importId, ...bank.values],
     );
   }
   await recordChanges(

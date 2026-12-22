@@ -111,6 +111,20 @@ describe('preview an Import (Cler CSV)', () => {
     ]);
   });
 
+  it('turns every other line break into one space, whatever blanks surround it', async () => {
+    const preview = await previewRows(
+      `03.11.2025;Ordre;"${'a'.repeat(65)}\n\nfin";1.00;;-3.00`,
+      '02.11.2025;Ordre;"Rue Fictive 3\n\n \nLausanne\n";1.00;;-2.00',
+      '01.11.2025;Ordre;"Rue Fictive 3 \n Lausanne";1.00;;-1.00',
+    );
+
+    expect(preview.entries.map((e) => e.rawDescription)).toEqual([
+      'Ordre · Rue Fictive 3 Lausanne',
+      'Ordre · Rue Fictive 3 Lausanne',
+      `Ordre · ${'a'.repeat(65)} fin`,
+    ]);
+  });
+
   it('describes a row without text by its order type alone', async () => {
     const preview = await previewRows('01.11.2025;Crédit;;;1.00;1.00');
 

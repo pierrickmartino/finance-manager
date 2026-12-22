@@ -359,6 +359,21 @@ describe('reconciliation with links', () => {
 });
 
 describe('links refused on commit', () => {
+  it('refuses a malformed choice with the same message in the outcome and on commit', async () => {
+    const account = await ubsAccount();
+    await typed(account, '2025-10-14');
+    const preview = await previewFile(account);
+    const malformed = { [TELECOM]: { link: 'not-an-id' } };
+    const refusal = 'A choice for a possible Manual transaction is not valid. Reload the page';
+
+    await expect(getImportPreview(t.ctx, preview.id, { manualMatches: malformed })).rejects.toThrow(
+      refusal,
+    );
+    await expect(
+      commitImport(t.ctx, { previewId: preview.id, manualMatchDecisions: malformed }),
+    ).rejects.toThrow(refusal);
+  });
+
   it('refuses a Manual transaction that is gone, or edited so that it no longer matches', async () => {
     const account = await ubsAccount();
     const manual = await typed(account, '2025-10-14');

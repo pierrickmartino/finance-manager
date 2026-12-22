@@ -30,7 +30,7 @@ async function orNotFound<T>(read: Promise<T>): Promise<T> {
   }
 }
 
-/** One committed Import (spec 32-34): its Transactions, undo, and deleting one Transaction. */
+/** What undoing the Import does to its Transactions, as the confirmation asks it. */
 function undoQuestion(transactionCount: number, linkedCount: number): string {
   const consequence =
     linkedCount === 0
@@ -39,6 +39,7 @@ function undoQuestion(transactionCount: number, linkedCount: number): string {
   return `Undo this Import? ${consequence} You can import the file again later.`;
 }
 
+/** One committed Import (spec 32-34): its Transactions, undo, and deleting one Transaction. */
 export default async function ImportPage({ params }: ImportPageProps) {
   const { id, importId } = await params;
   const ctx = await getServiceContext();

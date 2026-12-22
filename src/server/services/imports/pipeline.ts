@@ -91,8 +91,8 @@ export type NearDuplicateDecision = 'keep' | 'skip';
 /** The user's choice per near-duplicate entry, keyed by the entry's Fingerprint. */
 export type NearDuplicateDecisions = Readonly<Record<string, NearDuplicateDecision>>;
 
-/** The user's choices on a preview's entries, each keyed by the entry's Fingerprint. */
-export interface ImportChoices {
+/** The user's decisions on a preview's entries, each keyed by the entry's Fingerprint. */
+export interface ImportDecisions {
   /** Unlisted near-duplicates are skipped. */
   nearDuplicates?: NearDuplicateDecisions;
   /** Entries with a Manual match and no choice are neither added nor linked. */
@@ -104,12 +104,12 @@ export interface ImportChoices {
  * with a Manual match only when chosen. That last choice holds even if the Manual transaction is
  * gone since, so a row the user skipped is never added.
  */
-function isAdded(entry: PreviewEntry, choices: ImportChoices): boolean {
+function isAdded(entry: PreviewEntry, decisions: ImportDecisions): boolean {
   if (entry.status === 'duplicate') return false;
-  const manualMatch = choices.manualMatches?.[entry.fingerprint];
+  const manualMatch = decisions.manualMatches?.[entry.fingerprint];
   if (manualMatch !== undefined) return manualMatch === 'add';
   if (entry.status === 'near_duplicate') {
-    return choices.nearDuplicates?.[entry.fingerprint] === 'keep';
+    return decisions.nearDuplicates?.[entry.fingerprint] === 'keep';
   }
   return entry.status === 'new';
 }
@@ -448,12 +448,12 @@ export async function buildPreview(
   db: Queryable,
   account: ImportAccount,
   statement: ParsedStatement,
-  choices: ImportChoices = {},
+  decisions: ImportDecisions = {},
 ): Promise<PreviewBody> {
   checkStatementAccount(account, statement);
   const classified = await classifyEntries(db, account, statement.entries);
   const links = new Map(
-    resolveLinks(classified, choices.manualMatches ?? {}, account).map((link) => [
+    resolveLinks(classified, decisions.manualMatches ?? {}, account).map((link) => [
       link.entry.fingerprint,
       link.transaction,
     ]),
@@ -465,7 +465,7 @@ export async function buildPreview(
     return transaction ? [{ entry, transaction }] : [];
   });
   const newEntries = entries.filter((entry) => entry.status === 'new');
-  const added = entries.filter((entry) => isAdded(entry, choices));
+  const added = entries.filter((entry) => isAdded(entry, decisions));
   const balances = await loadBalances(db, account.id, statement, linked);
   const opening = statementOpeningMinor(statement);
   const start = periodStart(statement);

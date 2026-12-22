@@ -7,7 +7,12 @@ import { getFormatter } from '@/server/formatter';
 import { getAccount } from '@/server/services/accounts';
 import { BundledDetails } from '@/components/bundled-details';
 import { NotFoundError } from '@/server/services/errors';
-import { getImportPreview, type EntryStatus, type ImportPreview } from '@/server/services/imports';
+import {
+  getImportPreview,
+  StalePreviewError,
+  type EntryStatus,
+  type ImportPreview,
+} from '@/server/services/imports';
 import { commitImportAction, discardImportAction, importOutcomeAction } from '../actions';
 import { CommitImportForm } from './commit-import-form';
 import { ImportChoicesProvider, ReconciliationOfChoices } from './import-choices';
@@ -15,7 +20,7 @@ import { ManualMatches } from './manual-matches';
 import { NearDuplicates } from './near-duplicates';
 import { RuleClassificationCell } from './rule-classification';
 import { TransferCandidates } from './transfer-candidates';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
+import { PAGE_TITLE_CLASS, SECONDARY_BUTTON_CLASS } from '@/components/surface';
 
 export const metadata: Metadata = { title: 'Import preview · Finance Manager' };
 
@@ -39,25 +44,79 @@ interface PreviewPageProps {
   params: Promise<{ previewId: string }>;
 }
 
-async function loadPreview(previewId: string): Promise<ImportPreview> {
+/** The preview, or why it can't be shown any more; the 404 page once it is gone. */
+async function loadPreview(previewId: string): Promise<ImportPreview | StalePreviewError> {
   try {
     return await getImportPreview(await getServiceContext(), previewId);
   } catch (error: unknown) {
     if (error instanceof NotFoundError) notFound();
+    if (error instanceof StalePreviewError) return error;
     throw error;
   }
+}
+
+/** Shown in place of a preview read with another Import format than the Account now has. */
+function StalePreview({ message, accountId }: { message: string; accountId: string }) {
+  return (
+    <section className="flex flex-col gap-4">
+      <h1 className={PAGE_TITLE_CLASS}>Import preview</h1>
+      <p role="alert" className="text-sm text-negative">
+        {message}
+      </p>
+      <Link
+        href={accountHref(accountId, { tab: 'manage' })}
+        className={`touch-target ${SECONDARY_BUTTON_CLASS} self-start`}
+      >
+        Go to the Account
+      </Link>
+    </section>
+  );
+}
+
+interface PreviewSummaryProps {
+  preview: ImportPreview;
+  money: (minor: number | null) => string;
+}
+
+/** The file's balances, and how many of its entries are new, known or need a choice. */
+function PreviewSummary({ preview, money }: PreviewSummaryProps) {
+  const { statement, counts, entries } = preview;
+  const manualMatchCount = entries.filter((entry) => entry.status === 'manual_match').length;
+  return (
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
+      <dt className="text-muted">
+        {preview.isOpeningBalanceDerived
+          ? 'Opening balance (derived from the closing balance)'
+          : 'Opening balance'}
+      </dt>
+      <dd className="tabular-nums">{money(statement.openingBalanceMinor)}</dd>
+      <dt className="text-muted">Closing balance</dt>
+      <dd className="tabular-nums">{money(statement.closingBalanceMinor)}</dd>
+      <dt className="text-muted">New</dt>
+      <dd>{counts.new}</dd>
+      <dt className="text-muted">Already imported (skipped)</dt>
+      <dd>{counts.duplicate}</dd>
+      <dt className="text-muted">Possible Manual transactions</dt>
+      <dd>{manualMatchCount}</dd>
+      <dt className="text-muted">Possible duplicates</dt>
+      <dd>{counts.nearDuplicate}</dd>
+    </dl>
+  );
 }
 
 export default async function ImportPreviewPage({ params }: PreviewPageProps) {
   const { previewId } = await params;
   const preview = await loadPreview(previewId);
+  if (preview instanceof StalePreviewError) {
+    return <StalePreview message={preview.message} accountId={preview.accountId} />;
+  }
   const [account, fmt] = await Promise.all([
     getAccount(await getServiceContext(), preview.accountId),
     getFormatter(),
   ]);
   const money = (minor: number | null) =>
     minor === null ? '—' : fmt.amount(minor, { currency: account.currency });
-  const { statement, counts } = preview;
+  const { statement } = preview;
   const withManualMatches = preview.entries.filter((entry) => entry.status === 'manual_match');
 
   return (
@@ -90,24 +149,7 @@ export default async function ImportPreviewPage({ params }: PreviewPageProps) {
           </p>
         </div>
 
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
-          <dt className="text-muted">
-            {preview.isOpeningBalanceDerived
-              ? 'Opening balance (derived from the closing balance)'
-              : 'Opening balance'}
-          </dt>
-          <dd className="tabular-nums">{money(statement.openingBalanceMinor)}</dd>
-          <dt className="text-muted">Closing balance</dt>
-          <dd className="tabular-nums">{money(statement.closingBalanceMinor)}</dd>
-          <dt className="text-muted">New</dt>
-          <dd>{counts.new}</dd>
-          <dt className="text-muted">Already imported (skipped)</dt>
-          <dd>{counts.duplicate}</dd>
-          <dt className="text-muted">Possible Manual transactions</dt>
-          <dd>{withManualMatches.length}</dd>
-          <dt className="text-muted">Possible duplicates</dt>
-          <dd>{counts.nearDuplicate}</dd>
-        </dl>
+        <PreviewSummary preview={preview} money={money} />
 
         <ReconciliationOfChoices
           currency={account.currency}

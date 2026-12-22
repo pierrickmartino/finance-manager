@@ -55,14 +55,14 @@ The OFX file has no IBAN. It identifies the account by `BANKID 18206`, `BRANCHID
 | Back-to-back Viseca bills (no Gap) | `Last_Bill-2025-10-24-to-2025-11-23.csv` then `Last_Bill-2025-11-24-to-2025-12-23.csv` |
 | Viseca period from row dates (renamed file) | `Last_Bill-2025-10-24-to-2025-11-23.csv` uploaded under another name |
 | Viseca row dated outside the file name's dates (period widened) | `Last_Bill-2025-12-24-to-2026-01-23.csv`, `TRX2025122900000100012` (2025-12-22) |
-
-Transfer notes:
-- Each side names the other Account's IBAN, except Crédit Agricole. UBS gives it in `Description3`. CAMT gives it in `RltdPties/CdtrAcct` (debits) or `DbtrAcct` (credits).
-- The CHF → EUR rate implied is 1.0725 EUR per CHF (0.93240 CHF per EUR). A stubbed rate within ±2% of that accepts the pair, for example 0.9324 CHF/EUR. A rate 3% off rejects it, for example 0.9604 CHF/EUR.
 | Cler text cut at 65 characters inside a word | `20251120_0915_mouvements.csv`, 2025-10-01 (`se`/`rvice`) and 2025-10-12 -1350.00 (`Zür`/`ich`, `A`/`lex`) |
 | Cler doubled quotes, and a `;` inside quoted text | `20251120_0915_mouvements.csv`, 2025-10-12 +400.00 |
 | Cler identical same-day rows, no reference (occurrence index 0 and 1) | `20251120_0915_mouvements.csv`, two -12.50 on 2025-10-12 |
 | Cler negative running balance | `20251120_0915_mouvements.csv`, -50.00 after the 2025-10-12 -1350.00 |
+
+Transfer notes:
+- Each side names the other Account's IBAN, except Crédit Agricole. UBS gives it in `Description3`. CAMT gives it in `RltdPties/CdtrAcct` (debits) or `DbtrAcct` (credits).
+- The CHF → EUR rate implied is 1.0725 EUR per CHF (0.93240 CHF per EUR). A stubbed rate within ±2% of that accepts the pair, for example 0.9324 CHF/EUR. A rate 3% off rejects it, for example 0.9604 CHF/EUR.
 
 ## UBS CSV (`ubs/`)
 

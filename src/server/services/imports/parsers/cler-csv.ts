@@ -104,15 +104,17 @@ function readMovementMinor(row: Row, currency: string, rowLabel: string): number
     : 0 - readUnsignedMinor(debit, currency, `${rowLabel} ${COLUMNS.debit}`);
 }
 
-/** The text on one line: a line cut at the full width continues in the next, others end a word. */
+/**
+ * The text on one line: a line cut at the full width continues in the next exactly as it stands,
+ * and any other line break, with the blanks around it, is one space.
+ */
 function joinLines(text: string): string {
   const lines = text.split('\n');
-  return lines
-    .map((line, index) => {
-      const isLast = index === lines.length - 1;
-      return isLast || line.length === LINE_WIDTH ? line : `${line} `;
-    })
-    .join('');
+  return lines.reduce((joined, line, index) =>
+    lines[index - 1]!.length === LINE_WIDTH
+      ? `${joined}${line}`
+      : `${joined.trimEnd()} ${line.trimStart()}`,
+  );
 }
 
 /**

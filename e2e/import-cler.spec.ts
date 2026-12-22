@@ -27,11 +27,8 @@ async function previewClerExport(page: Page): Promise<void> {
   await expect(page.getByRole('table', { name: 'Entries' })).toBeVisible();
 }
 
-test('an Account kept by hand gains the Cler CSV format, imports with links, and re-imports with nothing new', async ({
-  page,
-}) => {
-  // Shared E2E database: unique names
-  const name = `Cler ${Date.now()}`;
+/** A Bank and an Account of that name, kept by hand, open on its Manage tab. */
+async function addClerAccount(page: Page, name: string): Promise<void> {
   await page.goto('/banks?add=bank');
   await page.getByLabel('Bank name').fill(name);
   await page.getByRole('button', { name: 'Add Bank' }).click();
@@ -43,6 +40,14 @@ test('an Account kept by hand gains the Cler CSV format, imports with links, and
   await form.getByLabel('Opening date (optional)', { exact: true }).fill('2025-10-01');
   await form.getByRole('button', { name: 'Add Account' }).click();
   await openAccountManage(page, name);
+}
+
+test('an Account kept by hand gains the Cler CSV format, imports with links, and re-imports with nothing new', async ({
+  page,
+}) => {
+  // Shared E2E database: unique names
+  const name = `Cler ${Date.now()}`;
+  await addClerAccount(page, name);
   for (const entry of TYPED) await addManualTransaction(page, entry);
 
   // The Account gains the format although it has Transactions
@@ -94,4 +99,30 @@ test('an Account kept by hand gains the Cler CSV format, imports with links, and
   await page.getByRole('button', { name: 'Commit import (0 new)' }).click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   await expect(page.getByText('Balance CHF 320.00')).toBeVisible();
+});
+
+test('a preview made before the Import format changed says to upload the file again', async ({
+  page,
+}) => {
+  const name = `Cler stale ${Date.now()}`;
+  await addClerAccount(page, name);
+  await openAccountSettings(page);
+  await chooseOption(page.getByLabel('Import format'), 'Cler CSV');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await previewClerExport(page);
+  const preview = page.url();
+
+  await page.getByRole('link', { name: `← ${name}` }).click();
+  await openAccountSettings(page);
+  await chooseOption(page.getByLabel('Import format'), 'UBS CSV');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByLabel('Bank file (UBS CSV)')).toBeVisible();
+  await page.goto(preview);
+
+  await expect(page.getByText(/Import format has changed since this preview was made/)).toHaveText(
+    /Upload the file again/,
+  );
+  await expect(page.getByRole('button', { name: /^Commit import/ })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Go to the Account' }).click();
+  await expect(page.getByLabel('Bank file (UBS CSV)')).toBeVisible();
 });

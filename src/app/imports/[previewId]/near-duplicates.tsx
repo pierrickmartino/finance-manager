@@ -1,7 +1,7 @@
 import type { Formatter } from '@/lib/format';
 import type { PreviewEntry } from '@/server/services/imports';
 import { NEAR_DUPLICATE_FIELD_PREFIX } from '../near-duplicate-decisions';
-import { SECTION_TITLE_CLASS } from '@/components/surface';
+import { CHOICE_LABEL_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 
 const CELL = 'px-3 py-2 text-left align-top';
 
@@ -92,7 +92,7 @@ export function NearDuplicates({ entries, currency, fmt }: NearDuplicatesProps) 
             </table>
           </div>
           <div className="flex gap-4 text-sm">
-            <label className="flex items-center gap-1">
+            <label className={CHOICE_LABEL_CLASS}>
               <input
                 type="radio"
                 name={`${NEAR_DUPLICATE_FIELD_PREFIX}${entry.fingerprint}`}
@@ -101,7 +101,7 @@ export function NearDuplicates({ entries, currency, fmt }: NearDuplicatesProps) 
               />
               Skip
             </label>
-            <label className="flex items-center gap-1">
+            <label className={CHOICE_LABEL_CLASS}>
               <input
                 type="radio"
                 name={`${NEAR_DUPLICATE_FIELD_PREFIX}${entry.fingerprint}`}

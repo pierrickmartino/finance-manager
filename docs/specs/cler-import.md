@@ -50,12 +50,17 @@ Add a **Cler CSV** Import format. Let an Account gain or change its Import forma
 - The Import can't be committed while a row with a Manual match has no choice. Skipping by default could drop a movement, and adding by default could double one.
 - Near-duplicates against imported Transactions keep today's keep or skip choice.
 - Linking gives the Transaction the row's bank fields, its Fingerprint and the Import, and it stops being Manual. History records the change.
+- The preview keeps the Import format that read its file. Once the Account's format is another one, or none, the preview is neither shown nor committed: the file must be uploaded again.
 - Commit rebuilds the preview, as today. It refuses a link whose Manual transaction has since changed so that it no longer matches, or is gone.
+- Linking is refused for a row dated before the Account's opening date: the opening balance already includes that movement, so it would count twice. The way out is to choose Skip for the row, or to set an earlier opening date with the balance of that day, and link it then.
+- A linked row gets no Transfer candidates. The Transaction keeps the Transfer it has, and one without a Transfer can be linked as one after the Import.
+- On a linked Transaction, Rules add Tags only when it has none. They never extend a set of Tags the user chose.
 - Reconciliation counts a linked Transaction once, on the bank's date.
 
 ### Undo
 
 - Undo deletes the Transactions the Import added, and turns the linked ones back into Manual transactions with the date and description that were typed. Classification stays as it is at that moment.
+- Undo is refused while the typed date of a linked Transaction is before the Account's opening date, which can happen when the opening date moved after the link. The Manual transaction would come back before an opening balance that already includes it, and count twice. The way out is to set the opening date back to the typed date or earlier, with the balance of that day, and undo again.
 - The typed values must be stored with the link or read from History.
 - The database trigger `transaction_bank_fields_immutable` refuses this change today, so a migration must allow it for undo only.
 

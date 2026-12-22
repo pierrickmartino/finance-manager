@@ -4,7 +4,16 @@ import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
 import { createBank } from '../banks';
 import { listHistory } from '../history';
-import { commitImport, previewImport, undoImport, type Import } from '../imports';
+import {
+  commitImport,
+  discardImport,
+  getImportPreview,
+  listImports,
+  previewImport,
+  undoImport,
+  type Import,
+  type ImportPreview,
+} from '../imports';
 import { createManualTransaction } from '../transactions/manual';
 import { createAccount, getAccount, updateAccount, type Account, type AccountInput } from '.';
 
@@ -46,12 +55,16 @@ async function addManualTransaction(accountId: string): Promise<void> {
   });
 }
 
-async function importFixture(accountId: string, name: string): Promise<Import> {
-  const preview = await previewImport(t.ctx, {
+async function previewFixture(accountId: string, name: string): Promise<ImportPreview> {
+  return previewImport(t.ctx, {
     accountId,
     fileName: path.basename(name),
     content: readFileSync(path.join(FIXTURES, name)),
   });
+}
+
+async function importFixture(accountId: string, name: string): Promise<Import> {
+  const preview = await previewFixture(accountId, name);
   return commitImport(t.ctx, { previewId: preview.id });
 }
 
@@ -96,6 +109,42 @@ describe("an Account's Import format", () => {
     await undoImport(t.ctx, october.id);
     await expect(change(id, { importFormat: 'camt053' })).resolves.toMatchObject({
       importFormat: 'camt053',
+    });
+  });
+});
+
+describe('an Import preview made before the Import format changed', () => {
+  const stale =
+    "The Account's Import format has changed since this preview was made. Upload the file again.";
+
+  it.each([
+    ['changed to another format', 'cler_csv'],
+    ['removed', null],
+  ] as const)(
+    'is neither shown nor committed once the format is %s, and can be discarded',
+    async (_case, importFormat) => {
+      const { id } = await account('ubs_csv');
+      await addManualTransaction(id);
+      const preview = await previewFixture(id, UBS_OCTOBER);
+
+      await change(id, { importFormat });
+
+      await expect(getImportPreview(t.ctx, preview.id)).rejects.toThrow(stale);
+      await expect(commitImport(t.ctx, { previewId: preview.id })).rejects.toThrow(stale);
+      await expect(listImports(t.ctx, id)).resolves.toEqual([]);
+      await expect(discardImport(t.ctx, preview.id)).resolves.toBeUndefined();
+    },
+  );
+
+  it('is committed as before when the Account changes but its format does not', async () => {
+    const { id } = await account('ubs_csv');
+    const preview = await previewFixture(id, UBS_OCTOBER);
+
+    await change(id, { name: 'UBS renamed' });
+
+    await expect(getImportPreview(t.ctx, preview.id)).resolves.toMatchObject({ id: preview.id });
+    await expect(commitImport(t.ctx, { previewId: preview.id })).resolves.toMatchObject({
+      importFormat: 'ubs_csv',
     });
   });
 });
