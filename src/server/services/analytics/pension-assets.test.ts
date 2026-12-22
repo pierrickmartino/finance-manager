@@ -36,4 +36,15 @@ describe('A Pension asset', () => {
     expect(after.net.total).toBe(100_000);
     expect(after).toEqual(before);
   });
+
+  it('alone, leaves the Key figures as they read with nothing recorded', async () => {
+    fixToday('2025-03-20');
+    const before = await loadSection(t.ctx, MONTHLY, 'keyFigures');
+
+    await seedPensionAsset(t.ctx, 'Fund', [['2024-12-31', 400_000]]);
+
+    const after = await loadSection(t.ctx, MONTHLY, 'keyFigures');
+    expect(after).toEqual(before);
+    expect(after.figures[0]).toMatchObject({ id: 'netWorth', isEmpty: true });
+  });
 });

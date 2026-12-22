@@ -218,6 +218,18 @@ describe('Key figures', () => {
     expect(netWorth.change).toMatchObject({ amount: -112_000 + 50_000, label: 'vs 30 Apr' });
   });
 
+  it('names Real Estate sold within the Period, whose Valuations moved Net worth', async () => {
+    fixToday('2025-05-20');
+    await dataset();
+    const house = await createRealEstate(t.ctx, { name: 'House' });
+    await recordValuation(t.ctx, house.id, { date: '2024-01-01', amountMinor: 600_000 });
+    await recordValuation(t.ctx, house.id, { date: '2025-04-15', amountMinor: 0 });
+
+    const [netWorth] = await figuresOf(MONTHLY);
+
+    expect(netWorth).toMatchObject({ hasRealEstate: true, hasLifePolicies: false });
+  });
+
   it('with no Accounts, has no Net worth to show and CHF 0 for the Period', async () => {
     fixToday('2025-05-20');
 
