@@ -1,6 +1,6 @@
 # Spec: Pension assets, Life policies and Locked wealth
 
-Status: agreed, not built. Issue #490 is the full spec to build from; where the two differ, the issue wins. `GLOSSARY.md` already uses the target vocabulary, so until each step ships it runs ahead of the app. The binding decision is ADR-0048.
+Status: built, all three steps. Issue #490 is the full spec it was built from; where the two differ, the issue wins. The binding decision is ADR-0048.
 
 ## Problem Statement
 

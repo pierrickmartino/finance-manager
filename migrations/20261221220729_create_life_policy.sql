@@ -1,6 +1,6 @@
 -- Up Migration
 
--- A life insurance contract of one Holder (ADR-0047), valued at its surrender value in the Base
+-- A life insurance contract of one Holder (ADR-0048), valued at its surrender value in the Base
 -- currency (CHF) only. Tied to 3a it is Locked; otherwise it can be surrendered freely. Which one
 -- is always said, so there is no default. A Holder it names can't be deleted.
 CREATE TABLE life_policy (

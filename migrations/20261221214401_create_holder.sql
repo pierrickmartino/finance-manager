@@ -1,6 +1,6 @@
 -- Up Migration
 
--- The person a 3a Account belongs to, by name (ADR-0047). A label, not a login: it grants no
+-- The person a 3a Account belongs to, by name (ADR-0048). A label, not a login: it grants no
 -- access and filters nothing.
 CREATE TABLE holder (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

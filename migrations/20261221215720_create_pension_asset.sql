@@ -1,6 +1,6 @@
 -- Up Migration
 
--- A pension fund or vested benefits balance of one Holder (ADR-0047). It is not an Account: it has
+-- A pension fund or vested benefits balance of one Holder (ADR-0048). It is not an Account: it has
 -- no Bank, Transactions or Import, and no Currency, being valued in the Base currency (CHF) only.
 -- Two may share a name: each Holder can have a "Pension fund". A Holder it names can't be deleted.
 CREATE TABLE pension_asset (
