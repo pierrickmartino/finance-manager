@@ -135,7 +135,8 @@ const PARTIAL_STYLE = {
 
 /**
  * An Interval's bar: from the zero line up (money out) or down (a positive net), anchored to the
- * zero line so a tiny Interval's 2px stub never crosses it; hatched if partial.
+ * zero line so a tiny Interval's 2px stub never crosses it; hatched if partial. It stays slim and centred when
+ * few Intervals leave it a wide slot.
  */
 function BarMark({ bar }: { bar: IntervalBar }) {
   if (bar.height === 0) return null;
@@ -145,7 +146,7 @@ function BarMark({ bar }: { bar: IntervalBar }) {
   return (
     <span
       data-partial={bar.isPartial || undefined}
-      className={`absolute inset-x-0 group-hover/bar:opacity-80 ${
+      className={`absolute inset-x-0 mx-auto max-w-24 group-hover/bar:opacity-80 ${
         bar.isPartial ? 'border border-ink-soft' : 'bg-ink-soft'
       } ${bar.isAboveZero ? 'rounded-t-sm' : 'rounded-b-sm'}`}
       style={{

@@ -493,6 +493,9 @@ test('opens the Transactions behind a Tag’s Category and returns to the same T
   }
 });
 
+/** The widest an Interval's bar is drawn (docs/design-system.md, "Charts"). */
+const MAX_BAR_WIDTH_PX = 96;
+
 /** A Tag on CHF -90 four months ago, a CHF 20 refund two months ago and CHF -40 today. */
 async function seedTrendTag(suffix: string): Promise<string> {
   return withServices(async (ctx) => {
@@ -579,4 +582,21 @@ test('draws a Tag’s own months under All time, each bar opening its Transactio
     'No activity in the Period',
   );
   await expect(page.getByRole('figure')).toHaveCount(0);
+});
+
+test('keeps the only bar of a Tag within one month slim, its whole width still a link', async ({
+  page,
+}) => {
+  const suffix = Date.now().toString(36);
+  const name = await seedTrendTag(suffix);
+  await page.goto(`/tags?q=${suffix}&period=rolling-30-days`);
+  const bars = page.getByRole('figure', { name: `${name} by month` }).getByRole('link');
+  await expect(bars).toHaveCount(1);
+
+  const link = (await bars.first().boundingBox())!;
+  const mark = (await bars.first().locator('[data-partial]').boundingBox())!;
+  expect(mark.width).toBeLessThanOrEqual(MAX_BAR_WIDTH_PX);
+  expect(link.width).toBeGreaterThan(MAX_BAR_WIDTH_PX * 2);
+  // Centred, over its label and under its plate.
+  expect(Math.abs(mark.x + mark.width / 2 - (link.x + link.width / 2))).toBeLessThanOrEqual(1);
 });
