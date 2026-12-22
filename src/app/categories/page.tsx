@@ -20,6 +20,11 @@ import { categoriesHref, categoriesLocationOf, categoriesSearchParams } from './
 import { CreateCategoryForm, CreateCategoryGroupForm } from './add-forms';
 import { TYPE_OPTIONS } from './styles';
 import { groupsByType, selectCategory, selectGroup } from './view';
+import { CategoriesPrototype } from './prototype/categories-prototype';
+import { VARIANTS, type VariantKey } from './prototype/model';
+import { ProtoPeriodControl } from './prototype/proto-period-control';
+import { PrototypeSwitcher } from './prototype/prototype-switcher';
+import { toPrototype } from './prototype/to-prototype';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
@@ -47,7 +52,8 @@ export default async function CategoriesPage({ searchParams }: CategoriesPagePro
   // First run happens at setup; this covers a database set up before Categories existed.
   await seedStarterCategories(ctx);
   const today = swissToday();
-  const asked = categoriesLocationOf(await searchParams);
+  const params = await searchParams;
+  const asked = categoriesLocationOf(params);
   const [groups, categoryTotals, groupTotals, fmt] = await Promise.all([
     listCategoryGroups(ctx),
     listCategoryTotals(ctx, today, asked.period),
@@ -74,6 +80,15 @@ export default async function CategoriesPage({ searchParams }: CategoriesPagePro
         ).transactions
       : [];
 
+  // PROTOTYPE (see ./prototype/model.ts): `?variant=A|B|C` swaps the body, never in production.
+  const isPrototyping = process.env.NODE_ENV !== 'production';
+  const variant = isPrototyping
+    ? VARIANTS.map(({ key }) => key).find(
+        (key): key is VariantKey => key !== 'current' && key === params.variant,
+      )
+    : undefined;
+  const prototypeGroups = variant && (await toPrototype(ctx, groups, byGroup, totals));
+
   return (
     <PeriodPendingProvider>
       <section className="flex flex-col gap-6">
@@ -96,38 +111,52 @@ export default async function CategoriesPage({ searchParams }: CategoriesPagePro
               {categories.length === 1 ? 'Category' : 'Categories'}
             </p>
             {/* Keyed by location, so More shows the Period read once a pick arrives. */}
-            <CategoriesPeriodControl
-              key={categoriesHref(location)}
-              location={location}
-              today={today}
-            />
+            {variant ? (
+              <ProtoPeriodControl variant={variant} period={asked.period} today={today} />
+            ) : (
+              <CategoriesPeriodControl
+                key={categoriesHref(location)}
+                location={location}
+                today={today}
+              />
+            )}
           </div>
         </header>
-        <PeriodPendingRegion className="grid items-start gap-6 md:grid-cols-[16rem_1fr] lg:grid-cols-[18rem_1fr]">
-          <GroupList groups={groups} totals={byGroup} location={location} fmt={fmt} />
-          {selected ? (
-            // Keyed by group: its forms' fields (the Edit group menu's name and Type) start from
-            // this group's values, never the group read before it.
-            <GroupDetail
-              key={selected.id}
-              group={selected}
-              groups={groups}
-              categories={categories}
-              isFirstOfType={sameType[0]?.id === selected.id}
-              isLastOfType={sameType.at(-1)?.id === selected.id}
-              groupTotal={byGroup.get(selected.id)}
-              totals={totals}
-              focus={focus}
-              periodLabel={presetLabel(location.period, today)}
-              recent={recent}
-              location={location}
-              isNamed={asked.groupId === selected.id}
-              fmt={fmt}
+        {variant && prototypeGroups ? (
+          <PeriodPendingRegion>
+            <CategoriesPrototype
+              variant={variant}
+              groups={prototypeGroups}
+              periodLabel={presetLabel(asked.period, today)}
             />
-          ) : (
-            <p className="text-sm text-muted">No Category groups yet.</p>
-          )}
-        </PeriodPendingRegion>
+          </PeriodPendingRegion>
+        ) : (
+          <PeriodPendingRegion className="grid items-start gap-6 md:grid-cols-[16rem_1fr] lg:grid-cols-[18rem_1fr]">
+            <GroupList groups={groups} totals={byGroup} location={location} fmt={fmt} />
+            {selected ? (
+              // Keyed by group: its forms' fields (the Edit group menu's name and Type) start from
+              // this group's values, never the group read before it.
+              <GroupDetail
+                key={selected.id}
+                group={selected}
+                groups={groups}
+                categories={categories}
+                isFirstOfType={sameType[0]?.id === selected.id}
+                isLastOfType={sameType.at(-1)?.id === selected.id}
+                groupTotal={byGroup.get(selected.id)}
+                totals={totals}
+                focus={focus}
+                periodLabel={presetLabel(location.period, today)}
+                recent={recent}
+                location={location}
+                isNamed={asked.groupId === selected.id}
+                fmt={fmt}
+              />
+            ) : (
+              <p className="text-sm text-muted">No Category groups yet.</p>
+            )}
+          </PeriodPendingRegion>
+        )}
         <AddDrawer
           kind="category"
           title="Add Category"
@@ -157,6 +186,7 @@ export default async function CategoriesPage({ searchParams }: CategoriesPagePro
         >
           <CreateCategoryGroupForm types={TYPE_OPTIONS} />
         </AddDrawer>
+        {isPrototyping && <PrototypeSwitcher current={variant ?? 'current'} />}
       </section>
     </PeriodPendingProvider>
   );
