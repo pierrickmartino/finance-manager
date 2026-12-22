@@ -27,6 +27,10 @@ import {
 } from '@/components/surface';
 import { TitleRow } from '@/components/title-row';
 import { NAV_BACK, NavTransition } from '@/components/nav-transition';
+import { PrototypeSwitcher } from '@/components/prototype-switcher';
+import { readLedger } from '@/server/services/accounts/ledger';
+import { PrototypeVariant } from './prototype';
+import { VARIANTS, variantOf } from './prototype/model';
 
 interface AccountPageProps {
   params: Promise<{ id: string }>;
@@ -80,6 +84,36 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
     ]),
   );
   const canImport = account.importFormat !== null && account.archivedAt === null;
+
+  // PROTOTYPE: `?variant=A|B|C` draws the Ledger tab another way (./prototype); never in production.
+  const variant = tab === 'ledger' ? variantOf(query.variant) : null;
+  const variantLedger = variant && (await readLedger(ctx, { accountId: id, preset }));
+  const switcher = <PrototypeSwitcher variants={VARIANTS} current={variant ?? ''} />;
+  if (variant && variantLedger && variantLedger.mode !== 'empty') {
+    return (
+      <NavTransition>
+        <section>
+          <PrototypeVariant
+            variant={variant}
+            ledger={variantLedger}
+            notices={
+              <>
+                <MismatchNotice account={account} snapshots={snapshots} fmt={fmt} />
+                <CompletenessNotice
+                  accountId={account.id}
+                  entry={completeness.find((entry) => entry.account.id === account.id)}
+                  fmt={fmt}
+                />
+              </>
+            }
+          />
+          <AddDrawers account={account} today={today} />
+          {switcher}
+        </section>
+      </NavTransition>
+    );
+  }
+
   const historyHref = `/history?entityType=account&entityId=${encodeURIComponent(account.id)}`;
 
   return (
@@ -179,6 +213,7 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
           />
         )}
         <AddDrawers account={account} today={today} />
+        {switcher}
       </section>
     </NavTransition>
   );
