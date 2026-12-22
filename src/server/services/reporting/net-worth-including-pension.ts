@@ -3,7 +3,7 @@ import type { OnDateInput } from '../dated-values';
 import { totalPensionAssets } from '../pension';
 import { runNetWorthPoints } from './balances';
 
-/** Net worth plus every Pension asset's value on a date (GLOSSARY, ADR-0047). */
+/** Net worth plus every Pension asset's value on a date (GLOSSARY, ADR-0048). */
 export interface NetWorthIncludingPension {
   /** CHF minor units. */
   totalMinor: number;

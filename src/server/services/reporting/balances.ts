@@ -78,7 +78,7 @@ export interface NetWorthPoint extends ReportHeader {
  * Net worth at each of `points` (oldest first) on every Account (ADR-0014): each Account's
  * balance at the end of the point's date, as the Accounts page computes it, converted at that
  * day's FX rate (ADR-0002), loans counting against it, plus every Real Estate's and Life policy's
- * value on that date, so it steps at each Valuation (ADR-0045) and surrender value (ADR-0047),
+ * value on that date, so it steps at each Valuation (ADR-0045) and surrender value (ADR-0048),
  * never at a Pension asset's. One row per point and one column, each
  * row's total its Net worth and the range's value its latest point's (a stock): the trend of a
  * fixed stretch whose points the caller dates, as Analytics' Period does (ADR-0016). With no
@@ -97,7 +97,7 @@ export async function runNetWorthPoints(
     listRealEstate(ctx, { date: last }),
     listLifePolicies(ctx, { date: last }),
   ]);
-  // Nothing to count until an Account, a Real Estate or a Life policy exists (ADR-0045, ADR-0047).
+  // Nothing to count until an Account, a Real Estate or a Life policy exists (ADR-0045, ADR-0048).
   const isCounting = accounts.length + realEstate.length + lifePolicies.length > 0;
   const shown = isCounting ? points : [];
   const dates = shown.map((point) => point.date);

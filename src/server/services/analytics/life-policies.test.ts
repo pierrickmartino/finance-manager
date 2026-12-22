@@ -4,7 +4,7 @@ import { setupTestDatabase } from '@test/support/db';
 import { seedLifePolicy } from '@test/support/pension';
 import { MONTHLY } from '@test/support/periods';
 
-/** Life policies count in Net worth (ADR-0047): Analytics' figures agree on them. */
+/** Life policies count in Net worth (ADR-0048): Analytics' figures agree on them. */
 
 const t = setupTestDatabase();
 

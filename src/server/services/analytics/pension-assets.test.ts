@@ -4,7 +4,7 @@ import { setupTestDatabase } from '@test/support/db';
 import { seedPensionAsset } from '@test/support/pension';
 import { MONTHLY } from '@test/support/periods';
 
-/** Pension assets stand beside Net worth (ADR-0047): Analytics' other figures never see them. */
+/** Pension assets stand beside Net worth (ADR-0048): Analytics' other figures never see them. */
 
 const t = setupTestDatabase();
 

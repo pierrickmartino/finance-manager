@@ -9,7 +9,7 @@ import type { CritiqueInput } from '.';
  * The Critique prompt's Account balances: one line per Account the Card counts, under the Account's
  * own name, with its balance today in CHF at today's FX rate, then the Card's subtotals (Liquid
  * assets, Locked, Real Estate and Debt, each only when the Card shows it) and its Net worth, and the
- * Pension assets' total beside it when they are worth something (ADR-0047). Real Estate is said as
+ * Pension assets' total beside it when they are worth something (ADR-0048). Real Estate is said as
  * its subtotal only, never by name, and so are the Pension assets, with no Holder and no figure of
  * one Holder's. Life policies count in the Liquid assets and Locked subtotals, which the prompt says
  * without naming or listing any, since the Accounts alone don't add up to them. Largest first, as the Card orders its Banks. The Card draws Banks, not Accounts, so the lines come from the

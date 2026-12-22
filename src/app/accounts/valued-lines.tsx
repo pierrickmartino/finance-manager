@@ -47,7 +47,7 @@ interface LifePolicyLinesProps {
 }
 
 /**
- * Each Life policy under the Accounts, as Net worth counts it (ADR-0047): its name, a closed one
+ * Each Life policy under the Accounts, as Net worth counts it (ADR-0048): its name, a closed one
  * marked and muted, and its surrender value on the page's date, saying so before its first, each
  * linking to its own page. The heading carries their CHF total. Nothing when there is none.
  */

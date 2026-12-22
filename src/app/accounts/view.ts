@@ -84,7 +84,7 @@ export function isOpenOn(row: Pick<BalanceRow, 'account' | 'date' | 'snapshotDat
  * Account counts while it still holds money, and a zero balance needs no FX rate. Accounts without
  * one cannot be summed: they are left out and counted, so the page can say so. Each Real Estate and
  * Life policy listed under the Accounts (`valued`) adds its value on the date, in CHF (ADR-0045,
- * ADR-0047). `counted` is how many
+ * ADR-0048). `counted` is how many
  * lines the total sums; with none, there is no total to show (never a CHF 0.00 that means
  * nothing).
  */

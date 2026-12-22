@@ -39,7 +39,7 @@ async function loadLifePolicy(id: string): Promise<LifePolicyDetail> {
 }
 
 /**
- * A Life policy's page (ADR-0047), as a Pension asset's: its surrender value today with that
+ * A Life policy's page (ADR-0048), as a Pension asset's: its surrender value today with that
  * value's date, then every value, newest first, each with its change since the one before, to edit
  * and delete. A value is added from the Add button, in the Add drawer (`?add=life-policy-value`,
  * ADR-0046).
@@ -111,7 +111,7 @@ export default async function LifePolicyPage({ params }: { params: Promise<{ id:
 
 /**
  * Suggests dating the first value from when the records start, so that a policy held before then
- * does not read as a gain later on (ADR-0047). Nothing once it has a value, or with no records.
+ * does not read as a gain later on (ADR-0048). Nothing once it has a value, or with no records.
  */
 function firstDateHint(
   { values }: LifePolicyDetail,

@@ -72,7 +72,7 @@ export interface DatedValues<V> {
   /**
    * The value of every owner together on each of `dates`, in CHF minor units, in the order asked:
    * each one's latest value on or before the date, zero before its first. What this kind adds to
-   * Net worth on each date (ADR-0045, ADR-0047).
+   * Net worth on each date (ADR-0045, ADR-0048).
    */
   totalsOn(db: Queryable, dates: readonly string[]): Promise<number[]>;
 }

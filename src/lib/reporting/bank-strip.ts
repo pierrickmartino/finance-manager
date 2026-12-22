@@ -3,7 +3,7 @@ import type { ChartSource } from './chart-data';
 /**
  * Analytics' Account balances by Bank (docs/design-system.md, "Bank logo"): every Bank in one
  * stacked bar, largest first, each with its balance, logo and Account count, then the total. Life
- * policies stand among the Banks of their side (ADR-0047).
+ * policies stand among the Banks of their side (ADR-0048).
  */
 
 /** What Account balances by Bank shows of a Bank besides its balance. */

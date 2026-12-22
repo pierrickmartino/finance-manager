@@ -85,7 +85,7 @@ export interface AccountBalancesCard extends CardBase {
   pension: AccountBalancesPension | null;
 }
 
-/** The Card's figure beside Net worth (GLOSSARY: Net worth including pension, ADR-0047). */
+/** The Card's figure beside Net worth (GLOSSARY: Net worth including pension, ADR-0048). */
 export interface AccountBalancesPension {
   /** Every Pension asset's value today, in CHF minor units. */
   assetsMinor: number;

@@ -45,7 +45,7 @@ export function deleteLifePolicyValue(ctx: ServiceContext, id: string): Promise<
 
 /**
  * The surrender value of every Life policy together on each of `dates`, in the order asked: what
- * Life policies add to Net worth on each date (ADR-0047).
+ * Life policies add to Net worth on each date (ADR-0048).
  */
 export function lifePolicyTotalsOn(db: Queryable, dates: readonly string[]): Promise<number[]> {
   return LIFE_POLICY_VALUES.totalsOn(db, dates);

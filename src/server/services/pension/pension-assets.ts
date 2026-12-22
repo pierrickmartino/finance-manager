@@ -9,7 +9,7 @@ import { findHolder } from './holders';
 import { PENSION_ASSET_VALUES, type PensionAssetValue } from './pension-asset-values';
 
 /**
- * A pension fund or vested benefits balance of one Holder (ADR-0047). Valued by hand in CHF, before
+ * A pension fund or vested benefits balance of one Holder (ADR-0048). Valued by hand in CHF, before
  * tax; it never counts in Net worth.
  */
 export interface PensionAsset {

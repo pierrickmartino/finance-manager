@@ -6,7 +6,7 @@ import { seedLifePolicy, seedPensionAsset } from '@test/support/pension';
 import { createRealEstate, recordValuation } from '../real-estate';
 import { getNetWorthIncludingPension } from './net-worth-including-pension';
 
-/** Net worth including pension (GLOSSARY, ADR-0047), as the Pension and Accounts pages state it. */
+/** Net worth including pension (GLOSSARY, ADR-0048), as the Pension and Accounts pages state it. */
 
 const t = setupTestDatabase();
 const TODAY = '2025-03-20';

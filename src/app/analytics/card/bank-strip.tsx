@@ -19,7 +19,7 @@ import { useMoney } from './marks';
  * Liquid assets, Locked then Debt: its label, every Bank in one stacked bar, then a key of the Banks,
  * largest first (a colour tick matching its segment, its logo, its name, a dot per Account and
  * its balance), and the side's subtotal at its foot. A Life policy stands among the Banks of its side
- * with a shield in place of the logo and no dots (ADR-0047). Real Estate, before Debt, is the same strip
+ * with a shield in place of the logo and no dots (ADR-0048). Real Estate, before Debt, is the same strip
  * with a house in place of the logo and no dots: it isn't an Account (ADR-0045). The Net worth
  * row closes the Card.
  */

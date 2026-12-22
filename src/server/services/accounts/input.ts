@@ -93,7 +93,7 @@ export interface AccountInput {
   importFormat?: ImportFormat | '' | null;
   openingBalanceMinor: number;
   openingDate?: string | null;
-  /** The Holder's id; only a 3a Account can have one (ADR-0047). */
+  /** The Holder's id; only a 3a Account can have one (ADR-0048). */
   holderId?: string | null;
 }
 

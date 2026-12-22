@@ -5,7 +5,7 @@ import { ConflictError, isUniqueViolation, NotFoundError, parseInput } from '../
 
 /**
  * The person a 3a Account, a Pension asset or a Life policy belongs to, named by the user
- * (ADR-0047). A label, not a login.
+ * (ADR-0048). A label, not a login.
  */
 export interface Holder {
   id: string;

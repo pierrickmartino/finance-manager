@@ -19,7 +19,7 @@ import { HolderSection, NoHolderSection } from './pension-group';
 export const metadata: Metadata = { title: 'Pension · Finance Manager' };
 
 /**
- * The Pension page (GLOSSARY, ADR-0047): each Holder's 3a Accounts with their balance today and
+ * The Pension page (GLOSSARY, ADR-0048): each Holder's 3a Accounts with their balance today and
  * Pension assets and Life policies with their latest value and its date, and a total per Holder,
  * then the 3a Accounts naming none. Above them, Net worth including pension, once a Pension
  * asset is worth something. Holders are renamed and deleted here; Holders, Pension assets

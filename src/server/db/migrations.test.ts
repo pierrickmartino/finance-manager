@@ -142,7 +142,7 @@ describe('linking each Mortgage to its Real Estate (ADR-0045)', () => {
   });
 });
 
-describe('naming the Holder of a 3a Account (ADR-0047)', () => {
+describe('naming the Holder of a 3a Account (ADR-0048)', () => {
   const name = `${inject('testDatabase').prefix}_account_holder`;
   const url = databaseUrl(name);
   const MIGRATION = '20261221214401_create_holder';

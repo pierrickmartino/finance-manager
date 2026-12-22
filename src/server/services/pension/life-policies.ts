@@ -8,7 +8,7 @@ import { findHolder } from './holders';
 import { LIFE_POLICY_VALUES, type LifePolicyValue } from './life-policy-values';
 
 /**
- * A life insurance contract of one Holder (ADR-0047), valued by hand in CHF at its surrender value,
+ * A life insurance contract of one Holder (ADR-0048), valued by hand in CHF at its surrender value,
  * never its insured sum.
  */
 export interface LifePolicy {

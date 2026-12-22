@@ -16,7 +16,7 @@ interface PensionLineProps {
 
 /**
  * The line under the Accounts page's total opening the Pension page, which has no navigation item
- * of its own (ADR-0047). It states Net worth including pension, always today's (GLOSSARY), or reads
+ * of its own (ADR-0048). It states Net worth including pension, always today's (GLOSSARY), or reads
  * "Pension", so the first Holder can be added even while nothing is recorded; a page narrowed to
  * one kind leaves it out.
  */

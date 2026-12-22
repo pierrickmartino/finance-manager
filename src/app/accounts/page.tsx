@@ -82,7 +82,7 @@ interface NetWorthLines {
 
 /**
  * The page's lines on `date`: every Account's balance and, listed under them, each Real Estate's
- * and Life policy's value, all counted in Net worth (ADR-0045, ADR-0047). Narrowed to one Account
+ * and Life policy's value, all counted in Net worth (ADR-0045, ADR-0048). Narrowed to one Account
  * `kind`, the total is only that kind's, so Real Estate and Life policies are left out.
  */
 async function listNetWorthLines(

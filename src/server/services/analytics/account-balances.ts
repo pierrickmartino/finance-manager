@@ -23,12 +23,12 @@ import { reportQueryInput, type ReportQuery } from '../reporting/query';
 
 /**
  * Analytics' Account balances in CHF, drawn as three strips of Banks, Liquid assets, Locked (the
- * 3a Accounts, ADR-0047) and Debt (the loan Accounts): each Bank's Accounts' balances today on
+ * 3a Accounts, ADR-0048) and Debt (the loan Accounts): each Bank's Accounts' balances today on
  * that side, converted to the Base currency at today's FX rate (an archived Account only while it
  * still holds money), with the Bank's logo and how many Accounts it holds there, each opening its
  * Bank. A Bank stands on every side it holds an Account of. Among the Banks, each Life policy worth
  * more than zero today, opening its page: under Locked when tied to 3a, else under Liquid assets
- * (ADR-0047). Between Locked and Debt, each Real Estate worth more than zero today, opening its page
+ * (ADR-0048). Between Locked and Debt, each Real Estate worth more than zero today, opening its page
  * (ADR-0045). Each strip's total is its subtotal, and Net worth adds the four. The Pension assets
  * never enter it: they make the second figure, Net worth including pension, null when none is worth
  * more than zero. It doesn't depend on the Period. Its `unconvertedCount` counts Accounts left out

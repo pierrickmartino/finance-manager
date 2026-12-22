@@ -37,7 +37,7 @@ async function loadPensionAsset(id: string): Promise<PensionAssetDetail> {
 }
 
 /**
- * A Pension asset's page (ADR-0047): its value today with that value's date, then every value,
+ * A Pension asset's page (ADR-0048): its value today with that value's date, then every value,
  * newest first, each with its change since the one before, to edit and delete. A value is added
  * from the Add button, in the Add drawer (`?add=pension-asset-value`, ADR-0046).
  */

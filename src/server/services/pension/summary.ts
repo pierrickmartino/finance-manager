@@ -95,7 +95,7 @@ function holderPension(
 }
 
 /**
- * The Pension page (ADR-0047): each Holder's 3a Accounts, Pension assets and Life policies on the
+ * The Pension page (ADR-0048): each Holder's 3a Accounts, Pension assets and Life policies on the
  * date, with their total.
  */
 export async function getPensionSummary(
