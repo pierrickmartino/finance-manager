@@ -25,7 +25,7 @@ import {
   transactionName,
 } from './transaction-display';
 import { ROW_LINK_ATTRIBUTE } from './transaction-drawer';
-import { rowTotals, totalsLabel } from './totals';
+import { partlyMatchingAmount, rowTotals, totalsLabel } from './totals';
 
 const CELL = 'px-3 py-2 align-top';
 
@@ -194,6 +194,7 @@ function Row({
   const original = transaction.payee ? null : bankText(transaction);
   const description = rowDescription(transaction);
   const date = fmt.date(transaction.bookingDate);
+  const matchingPart = partlyMatchingAmount(transaction);
   // Rows carry their own solid fill, so a dense list stays crisp.
   const rowClass = isTicked ? 'bg-accent-tint' : isOpen ? 'bg-sunken' : 'bg-surface hover:bg-paper';
   return (
@@ -242,11 +243,10 @@ function Row({
         className={`${CELL} text-right font-medium whitespace-nowrap tabular-nums ${amountClass(transaction.amountMinor)}`}
       >
         {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
-        {transaction.matchingSplitAmountMinor !== null && (
+        {matchingPart !== null && (
           <div className="text-xs font-normal text-muted">
-            of which{' '}
-            {fmt.amount(transaction.matchingSplitAmountMinor, { currency: transaction.currency })}{' '}
-            matches the filter
+            of which {fmt.amount(matchingPart, { currency: transaction.currency })} matches the
+            filter
           </div>
         )}
       </td>

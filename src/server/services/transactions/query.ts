@@ -164,7 +164,7 @@ export interface SqlCondition {
 }
 
 /** The filters on a Category: the Category itself, its group and the group's type. */
-export type CategoryFilter = Pick<ParsedQuery, 'categoryId' | 'groupId' | 'groupType'>;
+type CategoryFilter = Pick<ParsedQuery, 'categoryId' | 'groupId' | 'groupType'>;
 
 /** Placeholders (`$n`) of the Category filters that are set. */
 interface CategoryPlaceholders {
@@ -214,31 +214,64 @@ function splitLineHasTag(p: string): string {
   return `EXISTS (SELECT 1 FROM split_line_tag slt WHERE slt.split_line_id = sl.id AND slt.tag_id = ${p}::uuid)`;
 }
 
-/**
- * The list's Tag filter: a Transaction carrying the Tag in placeholder `p` itself or through any
- * Split line. With Transfers excluded, a part that is a Transfer side matches nothing: neither a
- * Transfer line's own Tag, nor its Transaction's when every line is a Transfer side.
- */
-function tagCondition(p: string, excludesTransfers: boolean): string {
-  if (!excludesTransfers) {
-    return `(${transactionHasTag(p)} OR ${splitLineExists(splitLineHasTag(p))})`;
-  }
-  const counted = 'sl.transfer_id IS NULL';
-  return `((${transactionHasTag(p)} AND (NOT ${IS_SPLIT} OR ${splitLineExists(counted)}))
-    OR ${splitLineExists(`${counted} AND ${splitLineHasTag(p)}`)})`;
-}
-
-/** The filters the export applies to each Split line: the Category filters, the Payee and the Tag. */
+/** The filters a Split line meets or not: the Category filters, the Payee and the Tag. */
 export type SplitLineFilter = Pick<
   ParsedQuery,
-  'categoryId' | 'groupId' | 'groupType' | 'payeeId' | 'tagId'
+  'categoryId' | 'groupId' | 'groupType' | 'payeeId' | 'tagId' | 'transfer'
 >;
+
+/** Placeholders (`$n`) of the Split line filters that are set. */
+interface SplitLinePlaceholders {
+  category: CategoryPlaceholders;
+  payeeId?: string;
+  tagId?: string;
+}
+
+/** Adds the set Split line filters to `params`, returning their placeholders. */
+function splitLinePlaceholders(
+  input: SplitLineFilter,
+  param: (value: unknown) => string,
+): SplitLinePlaceholders {
+  return {
+    category: categoryPlaceholders(input, param),
+    payeeId: input.payeeId === undefined ? undefined : param(input.payeeId),
+    tagId: input.tagId === undefined ? undefined : param(input.tagId),
+  };
+}
+
+/** The Category, Payee and Tag filters on the Transaction's (alias `t`) own values. */
+function ownConditions({ category, payeeId, tagId }: SplitLinePlaceholders): string[] {
+  return [
+    ...(payeeId ? [`t.payee_id = ${payeeId}::uuid`] : []),
+    ...categoryConditions('t.category_id', category),
+    ...(tagId ? [transactionHasTag(tagId)] : []),
+  ];
+}
+
+const NOT_A_TRANSFER_LINE = 'sl.transfer_id IS NULL';
+
+/**
+ * The same filters on one Split line (alias `sl`, its Transaction `t`). A line matches the Payee
+ * filter by its reported Payee, which a Transfer line has none of (ADR-0006), and the Tag filter
+ * by its own Tags or its Transaction's. With Transfers excluded, a Transfer line carries no
+ * matching Tag, as a Tag total leaves it out.
+ */
+function lineConditions(
+  { category, payeeId, tagId }: SplitLinePlaceholders,
+  excludesTransfers: boolean,
+): string[] {
+  return [
+    ...categoryConditions('sl.category_id', category),
+    ...(payeeId ? [NOT_A_TRANSFER_LINE, `${REPORTED_PAYEE_ID} = ${payeeId}::uuid`] : []),
+    ...(tagId ? [`(${splitLineHasTag(tagId)} OR ${transactionHasTag(tagId)})`] : []),
+    ...(tagId && excludesTransfers ? [NOT_A_TRANSFER_LINE] : []),
+  ];
+}
 
 /**
  * The Category, Payee and Tag filters as conditions on a Split line (alias `sl`, its Transaction
- * `t`), with parameters numbered from `$<firstParam>`: the export writes only the Split lines
- * that match. A line matches the Payee filter by its reported Payee (ADR-0006),
- * and the Tag filter by its own Tags or its Transaction's.
+ * `t`), with parameters numbered from `$<firstParam>`: a split Transaction's part that matched,
+ * which the export writes and the list's totals count. Empty when none is set.
  */
 export function splitLineFilter(
   input: SplitLineFilter,
@@ -249,43 +282,32 @@ export function splitLineFilter(
     params.push(value);
     return `$${firstParam + params.length - 1}`;
   };
-  const placeholders = categoryPlaceholders(input, param);
-  const tag = input.tagId === undefined ? undefined : param(input.tagId);
-  return {
-    conditions: [
-      ...categoryConditions('sl.category_id', placeholders),
-      ...(input.payeeId === undefined
-        ? []
-        : [`${REPORTED_PAYEE_ID} = ${param(input.payeeId)}::uuid`]),
-      ...(tag === undefined ? [] : [`(${splitLineHasTag(tag)} OR ${transactionHasTag(tag)})`]),
-    ],
-    params,
-  };
+  const placeholders = splitLinePlaceholders(input, param);
+  return { conditions: lineConditions(placeholders, input.transfer === 'exclude'), params };
 }
 
 /**
- * SQL (alias `t`) for the amount a Transaction counts for in a list's totals, with parameters
- * numbered from `$<firstParam>`: its own amount; under a Category filter, a split Transaction's
- * Split lines matching it, the part its row shows as belonging there.
+ * SQL (alias `t`) for the summed amount of a split Transaction's Split lines matching the
+ * Category, Payee and Tag filters, the part of it the list counts, with parameters numbered from
+ * `$<firstParam>`. NULL for an unsplit Transaction, or when none of these filters is set: it
+ * counts whole.
  */
-export function matchingAmountSql(
-  input: CategoryFilter,
+export function matchingSplitAmountSql(
+  input: SplitLineFilter,
   firstParam: number,
 ): { sql: string; params: unknown[] } {
-  const { categoryId, groupId, groupType } = input;
-  const { conditions, params } = splitLineFilter({ categoryId, groupId, groupType }, firstParam);
-  if (conditions.length === 0) return { sql: 't.amount_minor', params };
-  const lines = `SELECT coalesce(sum(sl.amount_minor), 0) FROM split_line sl
-                 WHERE sl.transaction_id = t.id AND ${conditions.join(' AND ')}`;
-  return { sql: `CASE WHEN ${IS_SPLIT} THEN (${lines}) ELSE t.amount_minor END`, params };
+  const { conditions, params } = splitLineFilter(input, firstParam);
+  if (conditions.length === 0) return { sql: 'NULL::bigint', params };
+  const sql = `(SELECT sum(sl.amount_minor)::bigint FROM split_line sl
+                WHERE sl.transaction_id = t.id AND ${conditions.join(' AND ')})`;
+  return { sql, params };
 }
 
 /**
- * The Transaction list's filters as a parameterised WHERE clause, used by the list and the CSV
- * export. The Category filters match a Transaction by its own Category or, for a split
- * Transaction, by any one Split line meeting all of them (ADR-0004). The Payee filter matches a
- * Transaction by its own Payee or by any Split line naming that Payee itself (ADR-0006), and
- * the Tag filter by its own Tags or those of any Split line (see `tagCondition`).
+ * The Transaction list's filters as a parameterised WHERE clause, used by the list, the CSV
+ * export and Bulk edits. The Category, Payee and Tag filters match an unsplit Transaction by its
+ * own values, and a split one by any one Split line meeting all of them (ADR-0004, ADR-0006), so
+ * every split Transaction listed has a part that matched.
  */
 export function filterConditions(input: ParsedQuery): SqlCondition {
   return buildConditions(input, true);
@@ -326,27 +348,14 @@ function buildConditions(input: ParsedQuery, matchSplitLines: boolean): SqlCondi
     (p) => `t.search_text LIKE '%' || normalize_search_text(${p}) || '%'`,
     input.text && escapeLike(input.text),
   );
-  // A Split line's own Payee also matches (ADR-0006); a line inheriting the Transaction's Payee
-  // adds nothing beyond `t.payee_id`, so only `sl.payee_id` is checked, never the inherited one.
-  where(
-    (p) =>
-      matchSplitLines
-        ? `(t.payee_id = ${p}::uuid OR ${splitLineExists(`sl.payee_id = ${p}::uuid`)})`
-        : `t.payee_id = ${p}::uuid`,
-    input.payeeId,
-  );
-  const category = categoryPlaceholders(input, param);
-  const own = categoryConditions('t.category_id', category).join(' AND ');
-  if (own && matchSplitLines) {
-    const line = categoryConditions('sl.category_id', category).join(' AND ');
-    conditions.push(`((${own}) OR ${splitLineExists(line)})`);
-  } else if (own) {
-    conditions.push(own);
+  const placeholders = splitLinePlaceholders(input, param);
+  const own = ownConditions(placeholders);
+  if (own.length > 0 && matchSplitLines) {
+    const line = lineConditions(placeholders, input.transfer === 'exclude').join(' AND ');
+    conditions.push(`((NOT ${IS_SPLIT} AND ${own.join(' AND ')}) OR ${splitLineExists(line)})`);
+  } else {
+    conditions.push(...own);
   }
-  where(
-    (p) => (matchSplitLines ? tagCondition(p, input.transfer === 'exclude') : transactionHasTag(p)),
-    input.tagId,
-  );
   where((p) => `(${UNCLASSIFIED_CONDITION}) = ${p}`, input.unclassified);
   where((p) => `t.description_key = ${p}`, input.descriptionKey);
   if (input.transfer === 'only') {

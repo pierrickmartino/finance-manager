@@ -43,6 +43,11 @@ interface PayeeDetailProps {
   payees: Payee[];
   /** Its latest Transactions, newest first. */
   recent: TransactionListItem[];
+  /**
+   * How many Transactions the Transactions list shows under it, of all time. Fewer than those
+   * using it when a split Transaction's lines all name other Payees (ADR-0006).
+   */
+  listedCount: number;
   /** The list's filter, order and Period, which a merge keeps as it opens the Payee merged into. */
   location: PayeesPageLocation;
   /** Whether the URL names the Payee, so a phone, where the pane sits under the list, shows it. */
@@ -61,6 +66,7 @@ export function PayeeDetail({
   periodLabel,
   payees,
   recent,
+  listedCount,
   location,
   isNamed,
   fmt,
@@ -100,7 +106,9 @@ export function PayeeDetail({
           </h3>
           {recent.length === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-muted">
-              No Transactions. An unused Payee can be deleted from Edit Payee.
+              {transactionCount === 0
+                ? 'No Transactions. An unused Payee can be deleted from Edit Payee.'
+                : 'No Transactions listed under it: the Split lines of those using it name other Payees or are Transfers.'}
             </p>
           ) : (
             <ul aria-label={`Recent Transactions of ${name}`} className="divide-y divide-rule">
@@ -109,12 +117,12 @@ export function PayeeDetail({
               ))}
             </ul>
           )}
-          {transactionCount > 0 && (
+          {listedCount > 0 && (
             <Link
               href={payeeTransactionsHref(id)}
               className="border-t border-rule px-4 py-3 text-sm font-medium text-ink-soft hover:bg-paper"
             >
-              All {transactionCountLabel(transactionCount)} →
+              All {transactionCountLabel(listedCount)} →
             </Link>
           )}
         </div>

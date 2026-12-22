@@ -49,9 +49,9 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
   const visible = asked.sort === 'spend' ? orderBySpend(filtered, totals) : filtered;
   const selected = selectPayee(payees, visible, asked.payeeId);
   const location = { ...asked, payeeId: selected?.id };
-  const recent = selected
-    ? (await listTransactions(ctx, { payeeId: selected.id, pageSize: RECENT_COUNT })).transactions
-    : [];
+  const listed = selected
+    ? await listTransactions(ctx, { payeeId: selected.id, pageSize: RECENT_COUNT })
+    : null;
 
   return (
     <PeriodPendingProvider>
@@ -79,7 +79,8 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
               payeeTotal={totals.get(selected.id)}
               periodLabel={presetLabel(location.period, today)}
               payees={payees}
-              recent={recent}
+              recent={listed?.transactions ?? []}
+              listedCount={listed?.total ?? 0}
               location={location}
               isNamed={asked.payeeId === selected.id}
               fmt={fmt}
