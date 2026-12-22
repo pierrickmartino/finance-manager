@@ -27,6 +27,9 @@ import {
   type RecurringPayment,
   type RecurringPaymentList,
 } from '@/server/services/recurring-payments';
+import { PrototypeSwitcher } from './prototype/prototype-switcher';
+import { RecurringPrototype, type VariantKey } from './prototype/recurring-prototype';
+import { toPrototype } from './prototype/to-prototype';
 import { dismissRecurringPaymentAction, restoreRecurringPaymentAction } from './actions';
 import {
   aroundDate,
@@ -40,17 +43,39 @@ import {
 
 export const metadata: Metadata = { title: 'Recurring payments · Finance Manager' };
 
+const PROTOTYPE_VARIANTS: readonly VariantKey[] = ['A', 'B', 'C'];
+
 /**
  * The Recurring payments page (spec: Recurring payments; ADR-0011): the series recognised from
  * recorded Transactions as of today, highest yearly cost first, with the total of the active,
  * Missed and Not yet imported ones. Below, collapsed and out of the total: the Ended ones, and the
  * dismissed ones (Ended or not), where they can be restored.
  */
-export default async function RecurringPaymentsPage() {
+export default async function RecurringPaymentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ variant?: string | string[] }>;
+}) {
   const ctx = await getServiceContext();
   const today = swissToday();
   const [list, fmt] = await Promise.all([listRecurringPayments(ctx, { today }), getFormatter()]);
   const isEmpty = list.recurringPayments.length === 0 && list.ended.length === 0;
+
+  // PROTOTYPE (see ./prototype/model.ts): `?variant=A|B|C` swaps the rendering, never in production.
+  const isPrototyping = process.env.NODE_ENV !== 'production' && !isEmpty;
+  const { variant: requested } = await searchParams;
+  const variant = isPrototyping
+    ? (PROTOTYPE_VARIANTS.find((key) => key === requested) ?? null)
+    : null;
+  if (variant) {
+    const payments = toPrototype([...list.recurringPayments, ...list.ended], today, fmt);
+    return (
+      <>
+        <RecurringPrototype variant={variant} today={today} payments={payments} />
+        <PrototypeSwitcher current={variant} />
+      </>
+    );
+  }
 
   return (
     <section className="flex flex-col gap-6">
@@ -61,6 +86,7 @@ export default async function RecurringPaymentsPage() {
         </p>
       </header>
       {isEmpty ? <EmptyState /> : <PaymentSections list={list} today={today} fmt={fmt} />}
+      {isPrototyping && <PrototypeSwitcher current={null} />}
     </section>
   );
 }
