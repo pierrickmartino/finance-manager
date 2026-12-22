@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { presetLabel } from '@/lib/analytics/period';
+import { orderBySpend } from '@/lib/spend-order';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { swissToday } from '@/server/services/fx/dates';
@@ -10,7 +11,6 @@ import { PayeeList } from './payee-list';
 import { PeriodPendingProvider, PeriodPendingRegion } from '@/app/analytics/period-pending';
 import { PayeesPeriodControl } from './payees-period-control';
 import { payeesHref, payeesLocationOf } from './location';
-import { orderBySpend } from './sort';
 import { filterPayees, selectPayee } from './view';
 import { CreatePayeeForm } from './create-payee-form';
 import { AddButton } from '@/components/add-button';

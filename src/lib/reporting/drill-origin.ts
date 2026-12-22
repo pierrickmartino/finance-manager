@@ -10,15 +10,23 @@ import {
   type IntervalGrain,
   type PresetPeriod,
 } from '@/lib/analytics/period';
+import {
+  TAGS_FIELDS,
+  tagsHref,
+  tagsLocationOf,
+  tagsSearchParams,
+  type TagsPageLocation,
+} from '@/lib/tags/location';
 import type { UrlParams } from './report-params';
 
 /**
  * Where a Drill-down was opened from, so it can link back there: the Recurring payments page
- * (a Recurring payment's charges), Analytics over a Period with its Cards' pins, or Categories
- * per interval over its Period. It travels in the URL as a type (`origin=recurringPayment`) or a
+ * (a Recurring payment's charges), Analytics over a Period with its Cards' pins, Categories
+ * per interval over its Period, or the Tags page as it stood. It travels in the URL as a type (`origin=recurringPayment`) or a
  * Period and its pins, their parameters prefixed `origin`
  * (`origin=analytics&originPeriod=year-to-date`; `originSpendingByCategory=rolling-90-days` for a
- * pin; `origin=categoriesPerInterval&originPeriod=year-to-date`), never as a path, so a forged
+ * pin; `origin=categoriesPerInterval&originPeriod=year-to-date`;
+ * `origin=tags&originTag=<id>&originPeriod=year-to-date`), never as a path, so a forged
  * or former value (a Dashboard's, a Widget's) can only ever fall back to Analytics over the
  * default Period.
  */
@@ -27,7 +35,9 @@ export type DrillOrigin =
   /** Analytics: its page's Period and its Card Periods (GLOSSARY). */
   | { kind: 'analytics'; page: AnalyticsPage }
   /** Categories per interval (GLOSSARY): its page's Period, and any Interval chosen. */
-  | { kind: 'categoriesPerInterval'; period: PresetPeriod; interval?: IntervalGrain };
+  | { kind: 'categoriesPerInterval'; period: PresetPeriod; interval?: IntervalGrain }
+  /** The Tags page: every part of its location (its Tag, its list, its Period). */
+  | { kind: 'tags'; location: TagsPageLocation };
 
 /** A Recurring payment's charges, opened from the Recurring payments page. */
 export const RECURRING_PAYMENT: DrillOrigin = { kind: 'recurringPayment' };
@@ -37,17 +47,15 @@ function first(value: string | string[] | undefined): string {
 }
 
 /**
- * An Analytics parameter's name in an origin: `period` travels as `originPeriod`, and a pin's
+ * A page parameter's name in an origin: `period` travels as `originPeriod`, and a pin's
  * `spending-by-category` as `originSpendingByCategory`.
  */
 const originName = (name: string) =>
   `origin${name.replace(/(?:^|-)(\w)/g, (_, letter: string) => letter.toUpperCase())}`;
 
-/** The Analytics parameters an origin carries, each by its own name, read from their `origin` twins. */
-function analyticsParams(params: UrlParams): Record<string, string | string[] | undefined> {
-  return Object.fromEntries(
-    ['period', ...PINNABLE_SECTIONS].map((name) => [name, params[originName(name)]]),
-  );
+/** The parameters of `names` an origin carries, each by its own name, read from their `origin` twins. */
+function originParams(names: readonly string[], params: UrlParams): UrlParams {
+  return Object.fromEntries(names.map((name) => [name, params[originName(name)]]));
 }
 
 /** Analytics as an origin: its page's Period and every Card's pin. */
@@ -65,9 +73,14 @@ export function categoriesPerIntervalDrillOrigin(
     : { kind: 'categoriesPerInterval', period };
 }
 
+/** The Tags page as an origin, as it stands: the way back returns to the same place on it. */
+export function tagsDrillOrigin(location: TagsPageLocation): DrillOrigin {
+  return { kind: 'tags', location };
+}
+
 /**
  * The `origin` parameter of an origin, and for Analytics its Period and pins, for Categories per
- * interval its Period.
+ * interval its Period, for the Tags page what its own URL carries.
  */
 export function originToParams(origin: DrillOrigin): URLSearchParams {
   const params = new URLSearchParams({ origin: origin.kind });
@@ -79,6 +92,11 @@ export function originToParams(origin: DrillOrigin): URLSearchParams {
   if (origin.kind === 'categoriesPerInterval') {
     params.set(originName('period'), origin.period.preset);
     if (origin.interval) params.set(originName('interval'), origin.interval);
+  }
+  if (origin.kind === 'tags') {
+    for (const [name, value] of tagsSearchParams(origin.location)) {
+      params.set(originName(name), value);
+    }
   }
   return params;
 }
@@ -92,7 +110,12 @@ export function originFromParams(params: UrlParams): DrillOrigin {
       intervalFromParams({ interval: params[originName('interval')] }),
     );
   }
-  const analytics = first(params.origin) === 'analytics' ? analyticsParams(params) : {};
+  if (first(params.origin) === 'tags')
+    return tagsDrillOrigin(tagsLocationOf(originParams(TAGS_FIELDS, params)));
+  const analytics =
+    first(params.origin) === 'analytics'
+      ? originParams(['period', ...PINNABLE_SECTIONS], params)
+      : {};
   return analyticsDrillOrigin({
     period: periodFromParams(analytics),
     cardPeriods: cardPeriodsFromParams(analytics),
@@ -116,5 +139,7 @@ export function backLink(origin: DrillOrigin): BackLink {
         href: categoriesPerIntervalHref(origin.period, origin.interval),
         label: 'Back to Categories per interval',
       };
+    case 'tags':
+      return { href: tagsHref(origin.location), label: 'Back to Tags' };
   }
 }

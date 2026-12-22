@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import type { PayeeTotalInterval } from '@/server/services/payees';
-import { isIntervalLabelled, payeeIntervalBars, payeeTransactionsHref } from './interval-bars';
+import { intervalBars, isIntervalLabelled, type LinkedInterval } from './interval-bars';
 
-function interval(key: string, valueMinor: number, extra: Partial<PayeeTotalInterval> = {}) {
+function interval(key: string, valueMinor: number, extra: Partial<LinkedInterval> = {}) {
   const [year, m] = key.split('-');
   return {
     key,
@@ -12,40 +11,14 @@ function interval(key: string, valueMinor: number, extra: Partial<PayeeTotalInte
     valueMinor,
     isPartial: false,
     isToDate: false,
+    href: `/behind/${key}`,
     ...extra,
-  } satisfies PayeeTotalInterval;
+  } satisfies LinkedInterval;
 }
 
-describe('payeeTransactionsHref', () => {
-  test('opens the Transactions list filtered to the Payee and an Interval', () => {
-    expect(payeeTransactionsHref('p1', interval('2026-03', -2099, { to: '2026-03-31' }))).toBe(
-      '/transactions?from=2026-03-01&to=2026-03-31&payeeId=p1',
-    );
-  });
-
-  test('opens every Transaction of the Payee without days', () => {
-    expect(payeeTransactionsHref('p1')).toBe('/transactions?payeeId=p1');
-  });
-
-  test('keeps an Interval clipped to the Period to its days in the Period', () => {
-    const toDate = interval('2026-12', -500, {
-      from: '2026-12-01',
-      to: '2026-12-03',
-      isPartial: true,
-      isToDate: true,
-    });
-    expect(payeeTransactionsHref('p1', toDate)).toBe(
-      '/transactions?from=2026-12-01&to=2026-12-03&payeeId=p1',
-    );
-  });
-});
-
-describe('payeeIntervalBars', () => {
+describe('intervalBars', () => {
   test('draws money out above the zero line, scaled to the largest interval', () => {
-    const { zeroTop, bars } = payeeIntervalBars('p1', [
-      interval('2026-01', -1000),
-      interval('2026-02', -500),
-    ]);
+    const { zeroTop, bars } = intervalBars([interval('2026-01', -1000), interval('2026-02', -500)]);
     expect(zeroTop).toBe(100);
     expect(bars.map(({ top, height, isAboveZero }) => ({ top, height, isAboveZero }))).toEqual([
       { top: 0, height: 100, isAboveZero: true },
@@ -54,33 +27,24 @@ describe('payeeIntervalBars', () => {
   });
 
   test('names the largest Interval of money out as what the plot’s top stands for', () => {
-    const { topMinor } = payeeIntervalBars('p1', [
-      interval('2026-01', -750),
-      interval('2026-02', 250),
-    ]);
+    const { topMinor } = intervalBars([interval('2026-01', -750), interval('2026-02', 250)]);
     expect(topMinor).toBe(750);
   });
 
   test('draws an Interval with a positive net below the zero line', () => {
-    const { zeroTop, bars } = payeeIntervalBars('p1', [
-      interval('2026-01', -750),
-      interval('2026-02', 250),
-    ]);
+    const { zeroTop, bars } = intervalBars([interval('2026-01', -750), interval('2026-02', 250)]);
     expect(zeroTop).toBe(75);
     expect(bars[1]).toMatchObject({ top: 75, height: 25, isAboveZero: false, valueMinor: 250 });
   });
 
   test('draws nothing for an empty Interval, and only a zero line for an all-zero Period', () => {
-    const { zeroTop, bars } = payeeIntervalBars('p1', [
-      interval('2026-01', 0),
-      interval('2026-02', 0),
-    ]);
+    const { zeroTop, bars } = intervalBars([interval('2026-01', 0), interval('2026-02', 0)]);
     expect(zeroTop).toBe(100);
     expect(bars.map((bar) => bar.height)).toEqual([0, 0]);
   });
 
   test('sets the "to date" interval apart, and names each Interval', () => {
-    const { bars } = payeeIntervalBars('p1', [
+    const { bars } = intervalBars([
       interval('2025-12', -100, { label: 'Dec 2025', isPartial: true }),
       interval('2026-01', -100, { label: 'Jan 2026' }),
       interval('2026-02', -100, { label: 'Feb 2026', isPartial: true, isToDate: true }),
@@ -92,9 +56,9 @@ describe('payeeIntervalBars', () => {
     ]);
   });
 
-  test('links each bar to its interval’s Transactions', () => {
-    const { bars } = payeeIntervalBars('p1', [interval('2026-01', -100)]);
-    expect(bars[0]!.href).toBe('/transactions?from=2026-01-01&to=2026-01-28&payeeId=p1');
+  test('links each bar to what is behind its Interval', () => {
+    const { bars } = intervalBars([interval('2026-01', -100)]);
+    expect(bars[0]!.href).toBe('/behind/2026-01');
   });
 });
 

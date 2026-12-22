@@ -192,10 +192,12 @@ Each criterion runs from 1 (low) to 5 (high). For complexity, 5 is hardest.
 
 - **Feature:** Give each Tag a CHF total, a breakdown by Category, a trend over a chosen Period and Drill-downs.
 - **Problem:** "What did the renovation cost?" currently needs an export or manual addition.
-- **Added value:** A complete cost for renovations, trips or vehicles. It also separates maintenance work paid before 2029.
+- **Added value:** A complete cost for renovations, trips or vehicles.
 - **References:** Actual's [custom reports](https://actualbudget.org/docs/reports/custom-reports/) allow flexible grouping. One good Tag report meets the need without bringing back Widgets (ADR-0023).
 - **Complexity:** Low to moderate; the report query already understands Tags on lines.
 - **Priority:** P1.
+- **Boundary:** It does not separate work paid before 2029: a Period always ends today (ADR-0021). Tax-year totals belong to R3.
+- **Status:** specified on 22 December 2026 in issue #507, after the Tag filter fix in issue #506.
 
 ### R5. Import several files at once
 

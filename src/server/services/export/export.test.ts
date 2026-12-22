@@ -6,6 +6,7 @@ import { createBank } from '../banks';
 import { createCategory, createCategoryGroup } from '../categories';
 import { backfillRates, convertToChf, type EcbRateSource } from '../fx';
 import { createPayee } from '../payees';
+import { createTag } from '../tags';
 import { ValidationError } from '../errors';
 import { editClassification, getTransaction, splitTransaction } from '../transactions';
 import { createManualTransaction } from '../transactions/manual';
@@ -436,6 +437,41 @@ describe('CSV export of Split lines with their own Payee', () => {
     expect(rows.map((row) => [row[20], row[5], row[11]])).toEqual([
       [id, '-20.00', 'Migros'],
       [id, '-10.00', 'Migros'],
+    ]);
+  });
+});
+
+describe('CSV export of Split lines under a Tag filter', () => {
+  /** A −100.00 Transaction split into a −70.00 line tagged "Renovation" and an untagged −30.00. */
+  async function splitWithTaggedLine() {
+    const id = await seedOne(await account('UBS', 'Compte courant'), { amountMinor: -10000 });
+    const group = await createCategoryGroup(t.ctx, { name: 'Logement', type: 'expense' });
+    const works = await createCategory(t.ctx, { groupId: group.id, name: 'Travaux' });
+    const tag = await createTag(t.ctx, 'Renovation');
+    await splitTransaction(t.ctx, id, [
+      { amountMinor: -7000, categoryId: works.id, tagIds: [tag.id] },
+      { amountMinor: -3000, categoryId: works.id },
+    ]);
+    return { id, tag };
+  }
+
+  it('writes only the lines carrying the Tag', async () => {
+    const { id, tag } = await splitWithTaggedLine();
+
+    const rows = await exportRows({ tagId: tag.id });
+
+    expect(rows.map((row) => [row[20], row[5]])).toEqual([[id, '-70.00']]);
+  });
+
+  it('writes every line when the Transaction carries the Tag', async () => {
+    const { id, tag } = await splitWithTaggedLine();
+    await editClassification(t.ctx, id, { tagIds: [tag.id] });
+
+    const rows = await exportRows({ tagId: tag.id });
+
+    expect(rows.map((row) => [row[20], row[5]])).toEqual([
+      [id, '-70.00'],
+      [id, '-30.00'],
     ]);
   });
 });

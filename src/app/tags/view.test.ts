@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Tag } from '@/server/services/tags';
-import { filterTags, selectTag, tagHref } from './view';
+import { filterTags, selectTag } from './view';
 
 function tag(name: string, transactionCount = 0): Tag {
   return { id: `g-${name}`, name, transactionCount };
@@ -41,12 +41,5 @@ describe('selectTag', () => {
 
   test('returns nothing when no Tag is shown', () => {
     expect(selectTag(tags, [], undefined)).toBeUndefined();
-  });
-});
-
-describe('tagHref', () => {
-  test('opens the Tag, keeping the filter when there is one', () => {
-    expect(tagHref('g-1', '')).toBe('/tags?tag=g-1');
-    expect(tagHref('g-1', 'vacation 2025')).toBe('/tags?tag=g-1&q=vacation+2025');
   });
 });

@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { formText, runAction, type ActionResult } from '@/server/actions';
 import { getServiceContext } from '@/server/app-context';
 import { createTag, deleteTag, mergeTags, renameTag, type Tag } from '@/server/services/tags';
+import { tagsHrefAfterForm } from './form-location';
 
 async function run<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
   const result = await runAction(fn);
@@ -31,7 +32,10 @@ export async function renameTagAction(
   return run(async () => renameTag(await getServiceContext(), id, formText(formData, 'name')));
 }
 
-/** Merges a Tag into another and opens that one: the merged Tag no longer exists. */
+/**
+ * Merges a Tag into another and opens that one (the merged Tag no longer exists), keeping the
+ * list's filter, order and Period.
+ */
 export async function mergeTagAction(
   id: string,
   _previous: ActionResult<unknown> | null,
@@ -40,12 +44,16 @@ export async function mergeTagAction(
   const targetId = formText(formData, 'targetId');
   const result = await run(async () => mergeTags(await getServiceContext(), id, targetId));
   if (!result.ok) return result;
-  redirect(`/tags?tag=${targetId}`);
+  redirect(tagsHrefAfterForm(formData, targetId));
 }
 
+/** Deletes a Tag, then opens the list without it, keeping its filter, order and Period. */
 export async function deleteTagAction(
   id: string,
   _previous: ActionResult<unknown> | null,
+  formData: FormData,
 ): Promise<ActionResult<unknown>> {
-  return run(async () => deleteTag(await getServiceContext(), id));
+  const result = await run(async () => deleteTag(await getServiceContext(), id));
+  if (!result.ok) return result;
+  redirect(tagsHrefAfterForm(formData, undefined));
 }

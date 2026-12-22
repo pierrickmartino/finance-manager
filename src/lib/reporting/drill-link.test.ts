@@ -8,11 +8,16 @@ const query = (more: Partial<ReportQuery>): ReportQuery => ({ ...DEFAULT_REPORT_
 const paramsOf = (url: string) => Object.fromEntries(new URL(url, 'http://x').searchParams);
 
 describe('unconvertedUrl', () => {
-  it("lists the Transactions with no FX rate in the cell's dates", () => {
+  it("lists the Transactions with no FX rate in the cell's dates, Transfers left out", () => {
     const url = unconvertedUrl(query({}), {}, SPAN);
 
     expect(url.startsWith('/transactions?')).toBe(true);
-    expect(paramsOf(url)).toEqual({ fxRate: 'missing', from: '2025-01-01', to: '2025-03-31' });
+    expect(paramsOf(url)).toEqual({
+      fxRate: 'missing',
+      transfer: 'exclude',
+      from: '2025-01-01',
+      to: '2025-03-31',
+    });
   });
 
   it('narrows by each filter the Card sets to exactly one value', () => {
@@ -33,6 +38,13 @@ describe('unconvertedUrl', () => {
       tagId: 't1',
       groupType: 'expense',
     });
+  });
+
+  it('keeps the money direction the report is narrowed to', () => {
+    const out = query({ filters: { direction: 'out' } });
+
+    expect(paramsOf(unconvertedUrl(out, {}, SPAN))).toMatchObject({ direction: 'out' });
+    expect(paramsOf(unconvertedUrl(query({}), {}, SPAN))).not.toHaveProperty('direction');
   });
 
   it('leaves out a filter on several values, which the list cannot express', () => {
@@ -70,7 +82,12 @@ describe('unconvertedUrl', () => {
     );
     const none = paramsOf(unconvertedUrl(query({ rows: 'payee' }), { row: null }, SPAN));
 
-    expect(params).toEqual({ fxRate: 'missing', from: '2025-01-01', to: '2025-03-31' });
+    expect(params).toEqual({
+      fxRate: 'missing',
+      transfer: 'exclude',
+      from: '2025-01-01',
+      to: '2025-03-31',
+    });
     expect(none).not.toHaveProperty('payeeId');
   });
 });

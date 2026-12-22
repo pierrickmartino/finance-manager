@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ListOrderControl } from '@/components/list-order-control';
 import { Input } from '@/components/ui/input';
 import {
   CARD_CLASS,
@@ -8,13 +9,12 @@ import {
   LIST_ITEM_QUIET_CLASS,
 } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
+import type { ListOrder } from '@/lib/spend-order';
 import type { Payee, PayeeTotal } from '@/server/services/payees';
 import { payeeSparklineText } from './payee-sparkline';
 import { PayeeSparklineMark } from './payee-sparkline-mark';
 import { LocationFields } from './form-location';
 import { payeesHref, type PayeesPageLocation } from './location';
-import type { PayeeSort } from './sort';
-import { PayeeSortControl } from './sort-control';
 import {
   payeeCountText,
   payeeHref,
@@ -38,7 +38,7 @@ interface PayeeListProps {
  */
 function sectionsOf(
   payees: Payee[],
-  sort: PayeeSort,
+  sort: ListOrder,
 ): Array<Partial<InitialSection> & { payees: Payee[] }> {
   return sort === 'spend' ? [{ payees }] : payeesByInitial(payees);
 }
@@ -52,7 +52,11 @@ export function PayeeList({ payees, totals, location, fmt }: PayeeListProps) {
   return (
     <nav aria-label="Payees" className={`${CARD_CLASS} flex flex-col gap-3 p-3`}>
       <PayeeFilter location={location} />
-      <PayeeSortControl location={location} />
+      <ListOrderControl
+        label="Order Payees"
+        order={location.sort}
+        href={(sort) => payeesHref({ ...location, sort })}
+      />
       <div className="flex max-h-[65vh] flex-col gap-3 overflow-y-auto">
         {sectionsOf(payees, location.sort).map(({ initial, payees: ofInitial }) => (
           <div key={initial ?? location.sort} className="flex flex-col gap-1">

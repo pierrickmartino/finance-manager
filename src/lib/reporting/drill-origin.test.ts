@@ -6,6 +6,7 @@ import {
   originFromParams,
   originToParams,
   RECURRING_PAYMENT,
+  tagsDrillOrigin,
   type DrillOrigin,
 } from './drill-origin';
 
@@ -200,5 +201,40 @@ describe('Drill-down origin', () => {
         originInterval: 'week',
       }),
     ).toEqual({ kind: 'categoriesPerInterval', period: presetPeriod('all-time') });
+  });
+
+  it('round-trips the Tags page with its Tag, filter, order and Period, and links back to it', () => {
+    const origin = tagsDrillOrigin({
+      tagId: OLD_ID,
+      query: 'été & co',
+      sort: 'spend',
+      period: 'year-to-date',
+    });
+    const params = Object.fromEntries(originToParams(origin));
+
+    expect(params).toEqual({
+      origin: 'tags',
+      originTag: OLD_ID,
+      originQ: 'été & co',
+      originSort: 'spend',
+      originPeriod: 'year-to-date',
+    });
+    expect(originFromParams(params)).toEqual(origin);
+    expect(backLink(originFromParams(params))).toEqual({
+      href: `/tags?tag=${OLD_ID}&q=%C3%A9t%C3%A9+%26+co&sort=spend&period=year-to-date`,
+      label: 'Back to Tags',
+    });
+  });
+
+  it('reads the Tags page with missing or unknown parts as its defaults', () => {
+    for (const params of [{ origin: 'tags' }, { origin: 'tags', originPeriod: 'week' }]) {
+      expect(backLink(originFromParams(params)).href).toBe('/tags');
+    }
+  });
+
+  it("keeps the Tags page's own parameters apart from the Drill-down's Tag filter", () => {
+    const origin = originFromParams({ origin: 'tags', originTag: OLD_ID, tag: 'other', q: 'x' });
+
+    expect(backLink(origin).href).toBe(`/tags?tag=${OLD_ID}`);
   });
 });

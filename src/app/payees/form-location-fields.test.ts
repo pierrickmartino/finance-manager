@@ -1,8 +1,8 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test } from 'vitest';
-import { LocationFields, type PayeesLocationField } from './form-location';
-import type { PayeesPageLocation } from './location';
+import { LocationFields } from './form-location';
+import type { PayeesLocationField, PayeesPageLocation } from './location';
 
 /** The hidden fields LocationFields renders, as name=value pairs. */
 function fieldsOf(location: PayeesPageLocation, omit?: PayeesLocationField[]): string[] {
