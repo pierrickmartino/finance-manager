@@ -270,7 +270,7 @@ A free label cutting across Categories, many per Transaction, such as "Vacation 
 _Avoid_: Label, project
 
 **Tag total**:
-A Tag's net signed amount in the Base currency over the Tags page's Period (by default All time). It counts every Transaction and Split line carrying the Tag, a Split line carrying its Transaction's Tags as well as its own, Capital and Unclassified ones included, and no Transfer side; a refund reduces it.
+A Tag's net signed amount in the Base currency over the Tags page's Period (by default All time). It counts every Transaction and Split line carrying the Tag, a Split line carrying its Transaction's Tags as well as its own, Capital and Unclassified ones included, and no Transfer side; a refund reduces it. Its trend runs per Interval from the Tag's first to its last amount in the Period. Tag totals are never added together, as one Transaction may carry several Tags.
 _Avoid_: Project cost, tag spend, tag balance
 
 **Unclassified**:
@@ -345,7 +345,7 @@ A page of its own, beside Analytics, read over one Period chosen by preset: ever
 _Avoid_: Category breakdown, category report
 
 **Period**:
-The stretch of days Analytics, Categories per interval, the Categories page, the Payees page, a Ledger, or one of Analytics' Cards, is read over: from a start date, never before the first Transaction (for a Ledger, its Account's first Transaction or Balance snapshot), to today. It is split into months, quarters or years by its length, except on the Income vs. expense Card, which is always split into days, and in a Ledger, always into months; its first Interval starts at the start date and its last is shown "to date", both set apart from complete ones. The spending insight always speaks of the last complete month, whatever the Period.
+The stretch of days Analytics, Categories per interval, the Categories page, the Payees page, the Tags page, a Ledger, or one of Analytics' Cards, is read over: from a start date, never before the first Transaction (for a Ledger, its Account's first Transaction or Balance snapshot), to today. It is split into months, quarters or years by its length, except on the Income vs. expense Card, which is always split into days, in a Ledger, always into months, and in a Tag total's trend, by the length of the stretch it runs over; its first Interval starts at the start date and its last is shown "to date", both set apart from complete ones. The spending insight always speaks of the last complete month, whatever the Period.
 _Avoid_: Span, date range, period window, period view, lookback
 
 **Interval**:
