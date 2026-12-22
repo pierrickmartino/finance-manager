@@ -5,7 +5,7 @@ import { usePeriodPending } from '@/app/analytics/period-pending';
 import { PeriodSegments } from '@/components/period-segments';
 import type { PeriodPreset } from '@/lib/analytics/period';
 import { LocationFields } from './form-location';
-import { tagsHref, type TagsPageLocation } from './location';
+import { tagsHref, type TagsPageLocation } from '@/lib/tags/location';
 
 interface TagsPeriodControlProps {
   /** Where the page stands: its Period's segment is the chosen one. */

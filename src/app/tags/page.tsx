@@ -1,22 +1,27 @@
 import type { Metadata } from 'next';
+import type { ReactElement } from 'react';
 import { PeriodPendingProvider, PeriodPendingRegion } from '@/app/analytics/period-pending';
-import { presetLabel } from '@/lib/analytics/period';
+import { presetLabel, type PeriodPreset } from '@/lib/analytics/period';
 import { orderBySpend } from '@/lib/spend-order';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
+import type { ServiceContext } from '@/server/services/context';
 import { swissToday } from '@/server/services/fx/dates';
-import { getTagDates, getTagReport, listTags, listTagTotals } from '@/server/services/tags';
+import {
+  getTagDates,
+  getTagReport,
+  listTags,
+  listTagTotals,
+  type Tag,
+} from '@/server/services/tags';
 import { listTransactions } from '@/server/services/transactions';
 import { CreateTagForm } from './create-tag-form';
-import { tagsHref, tagsLocationOf } from './location';
+import { tagsLocationOf } from '@/lib/tags/location';
 import { TagDetail } from './tag-detail';
 import { TagList } from './tag-list';
-import { TagsPeriodControl } from './tags-period-control';
+import { TagsHeader } from './tags-header';
 import { filterTags, selectTag } from './view';
-import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
-import { TitleRow } from '@/components/title-row';
 
 export const metadata: Metadata = { title: 'Tags · Finance Manager' };
 
@@ -34,7 +39,7 @@ interface TagsPageProps {
  * Period and its latest Transactions. A Tag is added from the Add button, in the Add drawer
  * (`?add=tag`, ADR-0046), or typed on a Transaction.
  */
-export default async function TagsPage({ searchParams }: TagsPageProps) {
+export default async function TagsPage({ searchParams }: TagsPageProps): Promise<ReactElement> {
   const ctx = await getServiceContext();
   const today = swissToday();
   const asked = tagsLocationOf(await searchParams);
@@ -48,60 +53,67 @@ export default async function TagsPage({ searchParams }: TagsPageProps) {
   const visible = asked.sort === 'spend' ? orderBySpend(filtered, totals) : filtered;
   const selected = selectTag(tags, visible, asked.tagId);
   const location = { ...asked, tagId: selected?.id };
-  const [report, dates, recent] = selected
-    ? await Promise.all([
-        getTagReport(ctx, today, asked.period, selected.id),
-        getTagDates(ctx, selected.id),
-        listTransactions(ctx, { tagId: selected.id, pageSize: RECENT_COUNT }),
-      ])
-    : [null, null, null];
+  const detail = selected && (await readDetail(ctx, today, asked.period, selected));
 
   return (
     <PeriodPendingProvider>
       <section className="flex flex-col gap-6">
-        <header className="flex flex-col gap-2">
-          <TitleRow aside={<AddButton choices={[{ kind: 'tag', item: 'Tag' }]} />}>
-            <h1 className={PAGE_TITLE_CLASS}>Tags</h1>
-          </TitleRow>
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <p className="text-sm text-muted">
-              {tags.length} Tag{tags.length === 1 ? '' : 's'}
-            </p>
-            {/* Keyed by location, so More shows the Period read once a pick arrives. */}
-            <TagsPeriodControl key={tagsHref(location)} location={location} today={today} />
-          </div>
-        </header>
+        <TagsHeader tagCount={tags.length} location={location} today={today} />
         <PeriodPendingRegion className="grid items-start gap-6 md:grid-cols-[18rem_1fr] lg:grid-cols-[20rem_1fr]">
           <TagList tags={visible} totals={totals} location={location} fmt={fmt} />
-          {selected && report && recent ? (
+          {detail ? (
             // Keyed by Tag, so opening another one (a merge's target) starts with its menu closed.
             <TagDetail
-              key={selected.id}
-              tag={selected}
+              key={detail.tag.id}
+              {...detail}
               tags={tags}
-              report={report}
-              periodLabel={presetLabel(asked.period, today)}
-              dates={dates}
-              recent={recent.transactions}
               location={location}
+              isNamed={asked.tagId === detail.tag.id}
               fmt={fmt}
             />
           ) : (
-            <p className="text-sm text-muted">
-              {tags.length === 0
-                ? 'No Tags yet. Add one, or type a new one on a Transaction.'
-                : 'Pick a Tag.'}
-            </p>
+            <NoTag hasTags={tags.length > 0} />
           )}
         </PeriodPendingRegion>
-        <AddDrawer
-          kind="tag"
-          title="Add Tag"
-          description="A free label cutting across Categories, such as “Vacation 2024”. A Transaction can carry several."
-        >
-          <CreateTagForm />
-        </AddDrawer>
+        <AddTagDrawer />
       </section>
     </PeriodPendingProvider>
+  );
+}
+
+/** What the detail pane shows of the selected Tag: its report over the Period, its dates and latest Transactions. */
+async function readDetail(ctx: ServiceContext, today: string, period: PeriodPreset, tag: Tag) {
+  const [report, dates, recent] = await Promise.all([
+    getTagReport(ctx, today, period, tag.id),
+    getTagDates(ctx, tag.id),
+    listTransactions(ctx, { tagId: tag.id, pageSize: RECENT_COUNT }),
+  ]);
+  return {
+    tag,
+    report,
+    periodLabel: presetLabel(period, today),
+    dates,
+    recent: recent.transactions,
+  };
+}
+
+/** In the pane's place when no Tag is selected. */
+function NoTag({ hasTags }: { hasTags: boolean }) {
+  return (
+    <p className="text-sm text-muted">
+      {hasTags ? 'Pick a Tag.' : 'No Tags yet. Add one, or type a new one on a Transaction.'}
+    </p>
+  );
+}
+
+function AddTagDrawer() {
+  return (
+    <AddDrawer
+      kind="tag"
+      title="Add Tag"
+      description="A free label cutting across Categories, such as “Vacation 2024”. A Transaction can carry several."
+    >
+      <CreateTagForm />
+    </AddDrawer>
   );
 }

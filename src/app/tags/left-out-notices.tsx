@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { ReactElement } from 'react';
 import { INFO_NOTICE_CLASS, WARNING_NOTICE_CLASS } from '@/components/surface';
 import { leftOutForFx } from '@/lib/reporting/drill-summary';
 import type { TagLeftOut } from '@/server/services/tags';
@@ -13,7 +14,7 @@ interface LeftOutNoticesProps {
  * What a Tag total leaves out over the Period, each said only when there is some: its Transfer
  * sides, never counted, and the Transactions with no FX rate yet, linked to see them.
  */
-export function LeftOutNotices({ tagId, leftOut }: LeftOutNoticesProps) {
+export function LeftOutNotices({ tagId, leftOut }: LeftOutNoticesProps): ReactElement | null {
   const { dates, transferSideCount, unconvertedCount } = leftOut;
   if (transferSideCount === 0 && unconvertedCount === 0) return null;
   return (

@@ -1,7 +1,8 @@
+import type { ReactElement } from 'react';
 import { IntervalBarChart } from '@/components/interval-bar-chart';
 import type { TagTrend as Trend } from '@/server/services/tags';
 import { tagDrillHref } from './drill-links';
-import type { TagsPageLocation } from './location';
+import type { TagsPageLocation } from '@/lib/tags/location';
 
 interface TagTrendProps {
   tagName: string;
@@ -14,7 +15,7 @@ interface TagTrendProps {
  * A Tag's net by Interval, from its first counted amount in the Period to its last, each bar
  * opening its Drill-down; nothing when the Period holds nothing.
  */
-export function TagTrend({ tagName, trend, location }: TagTrendProps) {
+export function TagTrend({ tagName, trend, location }: TagTrendProps): ReactElement | null {
   if (trend.intervals.length === 0) return null;
   return (
     <IntervalBarChart

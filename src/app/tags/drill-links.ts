@@ -2,7 +2,7 @@ import { drillUrl } from '@/lib/reporting/drill-link';
 import { tagsDrillOrigin } from '@/lib/reporting/drill-origin';
 import type { CellRef } from '@/server/services/reporting/cell-ref';
 import type { ReportQuery } from '@/server/services/reporting/query';
-import type { TagsPageLocation } from './location';
+import type { TagsPageLocation } from '@/lib/tags/location';
 
 /**
  * The Drill-down of a figure of a Tag's report (GLOSSARY: Drill-down), from the query it was read

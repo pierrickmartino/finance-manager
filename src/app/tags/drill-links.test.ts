@@ -8,7 +8,7 @@ import {
 } from '@/lib/reporting/report-params';
 import type { ReportQuery } from '@/server/services/reporting/query';
 import { tagDrillHref } from './drill-links';
-import { tagsLocationOf } from './location';
+import { tagsLocationOf } from '@/lib/tags/location';
 
 const TAG_ID = '0b6f4c1e-3a52-4d8e-9a7e-1f2d3c4b5a60';
 

@@ -1,10 +1,4 @@
 import {
-  tagsHref,
-  tagsLocationOf,
-  tagsSearchParams,
-  type TagsPageLocation,
-} from '@/app/tags/location';
-import {
   analyticsHref,
   cardPeriodsFromParams,
   categoriesPerIntervalHref,
@@ -16,6 +10,13 @@ import {
   type IntervalGrain,
   type PresetPeriod,
 } from '@/lib/analytics/period';
+import {
+  TAGS_FIELDS,
+  tagsHref,
+  tagsLocationOf,
+  tagsSearchParams,
+  type TagsPageLocation,
+} from '@/lib/tags/location';
 import type { UrlParams } from './report-params';
 
 /**
@@ -46,28 +47,15 @@ function first(value: string | string[] | undefined): string {
 }
 
 /**
- * An Analytics parameter's name in an origin: `period` travels as `originPeriod`, and a pin's
+ * A page parameter's name in an origin: `period` travels as `originPeriod`, and a pin's
  * `spending-by-category` as `originSpendingByCategory`.
  */
 const originName = (name: string) =>
   `origin${name.replace(/(?:^|-)(\w)/g, (_, letter: string) => letter.toUpperCase())}`;
 
-/** The Analytics parameters an origin carries, each by its own name, read from their `origin` twins. */
-function analyticsParams(params: UrlParams): Record<string, string | string[] | undefined> {
-  return Object.fromEntries(
-    ['period', ...PINNABLE_SECTIONS].map((name) => [name, params[originName(name)]]),
-  );
-}
-
-/** Every parameter an origin carries, by the name its page gives it (`originTag` is `tag`). */
-function originParams(params: UrlParams): UrlParams {
-  return Object.fromEntries(
-    Object.entries(params).flatMap(([name, value]) => {
-      const carried = /^origin([A-Z]\w*)$/.exec(name)?.[1];
-      if (!carried) return [];
-      return [[carried.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`).slice(1), value]];
-    }),
-  );
+/** The parameters of `names` an origin carries, each by its own name, read from their `origin` twins. */
+function originParams(names: readonly string[], params: UrlParams): UrlParams {
+  return Object.fromEntries(names.map((name) => [name, params[originName(name)]]));
 }
 
 /** Analytics as an origin: its page's Period and every Card's pin. */
@@ -122,8 +110,12 @@ export function originFromParams(params: UrlParams): DrillOrigin {
       intervalFromParams({ interval: params[originName('interval')] }),
     );
   }
-  if (first(params.origin) === 'tags') return tagsDrillOrigin(tagsLocationOf(originParams(params)));
-  const analytics = first(params.origin) === 'analytics' ? analyticsParams(params) : {};
+  if (first(params.origin) === 'tags')
+    return tagsDrillOrigin(tagsLocationOf(originParams(TAGS_FIELDS, params)));
+  const analytics =
+    first(params.origin) === 'analytics'
+      ? originParams(['period', ...PINNABLE_SECTIONS], params)
+      : {};
   return analyticsDrillOrigin({
     period: periodFromParams(analytics),
     cardPeriods: cardPeriodsFromParams(analytics),

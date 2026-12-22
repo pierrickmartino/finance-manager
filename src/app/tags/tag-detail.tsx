@@ -1,36 +1,25 @@
 import Link from 'next/link';
+import type { ReactElement } from 'react';
 import { FigureLink } from '@/app/analytics/card/figure-link';
-import { ActionForm } from '@/components/action-form';
-import { Menu } from '@/components/menu';
+import { ScrollIntoViewOnPhone } from '@/components/scroll-into-view-on-phone';
 import {
   BADGE_CLASS,
   CARD_CLASS,
   DETAIL_GRID_CLASS,
-  GHOST_BUTTON_CLASS,
   GROUP_LABEL_CLASS,
   SECTION_TITLE_CLASS,
 } from '@/components/surface';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
 import { transactionCountLabel } from '@/lib/text';
 import type { Tag, TagDates, TagReport } from '@/server/services/tags';
 import type { TransactionListItem } from '@/server/services/transactions';
-import { RecentRow } from '@/app/transactions/recent-row';
-import { deleteTagAction, mergeTagAction, renameTagAction } from './actions';
 import { tagDrillHref } from './drill-links';
-import { LocationFields } from './form-location';
 import { LeftOutNotices } from './left-out-notices';
-import type { TagsPageLocation } from './location';
+import type { TagsPageLocation } from '@/lib/tags/location';
+import { RecentTransactionsCard } from './recent-transactions-card';
 import { TagCategories } from './tag-categories';
+import { TagMenu } from './tag-menu';
 import { TagTrend } from './tag-trend';
 
 interface TagDetailProps {
@@ -47,6 +36,8 @@ interface TagDetailProps {
   recent: TransactionListItem[];
   /** The list's filter and Period, which a merge or delete keeps and a Drill-down returns to. */
   location: TagsPageLocation;
+  /** Whether the URL names the Tag, so a phone, where the pane sits under the list, shows it. */
+  isNamed: boolean;
   fmt: Formatter;
 }
 
@@ -63,62 +54,61 @@ export function TagDetail({
   dates,
   recent,
   location,
+  isNamed,
   fmt,
-}: TagDetailProps) {
-  const { id, name, transactionCount } = tag;
+}: TagDetailProps): ReactElement {
+  const { id, name } = tag;
   const transactionsHref = `/transactions?tagId=${id}`;
   return (
-    <section aria-label={`Tag ${name}`} className="@container min-w-0">
+    <section aria-label={`Tag ${name}`} className="@container min-w-0 scroll-mt-4">
+      <ScrollIntoViewOnPhone isActive={isNamed} />
       <div className={DETAIL_GRID_CLASS}>
         <div className={`${CARD_CLASS} flex min-w-0 flex-col`}>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule p-4">
-            <div className="flex min-w-0 flex-wrap items-center gap-3">
-              <h2 className={`${SECTION_TITLE_CLASS} truncate`}>{name}</h2>
-              <Link href={transactionsHref} className="text-sm text-muted hover:underline">
-                {transactionCountLabel(transactionCount)}
-              </Link>
-              {dates && (
-                <span className="text-sm text-muted tabular-nums">
-                  {dates.firstDate === dates.lastDate
-                    ? fmt.date(dates.firstDate)
-                    : `${fmt.date(dates.firstDate)} – ${fmt.date(dates.lastDate)}`}
-                </span>
-              )}
-              {transactionCount === 0 && <span className={BADGE_CLASS.warning}>Unused</span>}
-            </div>
+            <TagHeading tag={tag} dates={dates} transactionsHref={transactionsHref} fmt={fmt} />
             <TagMenu tag={tag} tags={tags} location={location} />
           </div>
-
           <Total report={report} periodLabel={periodLabel} location={location} fmt={fmt} />
           <LeftOutNotices tagId={id} leftOut={report.leftOut} />
           <TagTrend tagName={name} trend={report.trend} location={location} />
           <TagCategories tagName={name} report={report} location={location} fmt={fmt} />
         </div>
-
-        <div className={`${CARD_CLASS} flex min-w-0 flex-col`}>
-          <h3 className={`${GROUP_LABEL_CLASS} px-4 pt-3`}>Recent Transactions</h3>
-          {recent.length === 0 ? (
-            <p className="px-4 py-6 text-center text-sm text-muted">
-              No Transactions carry this Tag yet. Add it from a Transaction or with a Rule.
-            </p>
-          ) : (
-            <ul aria-label={`Recent Transactions of ${name}`} className="divide-y divide-rule">
-              {recent.map((transaction) => (
-                <RecentRow key={transaction.id} transaction={transaction} fmt={fmt} />
-              ))}
-            </ul>
-          )}
-          {transactionCount > recent.length && (
-            <Link
-              href={transactionsHref}
-              className="border-t border-rule px-4 py-3 text-sm font-medium text-ink-soft hover:bg-paper"
-            >
-              All {transactionCountLabel(transactionCount)} →
-            </Link>
-          )}
-        </div>
+        <RecentTransactionsCard
+          tag={tag}
+          recent={recent}
+          transactionsHref={transactionsHref}
+          fmt={fmt}
+        />
       </div>
     </section>
+  );
+}
+
+interface TagHeadingProps {
+  tag: Tag;
+  dates: TagDates | null;
+  transactionsHref: string;
+  fmt: Formatter;
+}
+
+/** The Tag's name, its Transactions of all time and the dates they run over, or that it is unused. */
+function TagHeading({ tag, dates, transactionsHref, fmt }: TagHeadingProps) {
+  const { name, transactionCount } = tag;
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-3">
+      <h2 className={`${SECTION_TITLE_CLASS} truncate`}>{name}</h2>
+      <Link href={transactionsHref} className="text-sm text-muted hover:underline">
+        {transactionCountLabel(transactionCount)}
+      </Link>
+      {dates && (
+        <span className="text-sm text-muted tabular-nums">
+          {dates.firstDate === dates.lastDate
+            ? fmt.date(dates.firstDate)
+            : `${fmt.date(dates.firstDate)} – ${fmt.date(dates.lastDate)}`}
+        </span>
+      )}
+      {transactionCount === 0 && <span className={BADGE_CLASS.warning}>Unused</span>}
+    </div>
   );
 }
 
@@ -164,75 +154,5 @@ function Total({ report, periodLabel, location, fmt }: TotalProps) {
         </>
       )}
     </dl>
-  );
-}
-
-interface TagMenuProps {
-  tag: Tag;
-  tags: Tag[];
-  location: TagsPageLocation;
-}
-
-/** Rename, merge and delete, behind one menu. */
-function TagMenu({ tag, tags, location }: TagMenuProps) {
-  const { id, name, transactionCount } = tag;
-  const others = tags.filter((other) => other.id !== id);
-  return (
-    <Menu trigger="Edit Tag" triggerClassName={GHOST_BUTTON_CLASS}>
-      <ActionForm action={renameTagAction.bind(null, id)} label={`Rename ${name}`}>
-        <Input
-          name="name"
-          aria-label={`Name of ${name}`}
-          defaultValue={name}
-          required
-          maxLength={100}
-          autoComplete="off"
-          className="min-w-0 flex-1"
-        />
-        <Button type="submit" variant="ghost">
-          Rename
-        </Button>
-      </ActionForm>
-      {others.length > 0 && (
-        <ActionForm
-          action={mergeTagAction.bind(null, id)}
-          label={`Merge ${name}`}
-          confirmMessage={`Give every Transaction of "${name}" the chosen Tag instead, and delete "${name}"?`}
-        >
-          <LocationFields location={location} omit={['tag']} />
-          <Select name="targetId" required>
-            <SelectTrigger aria-label={`Merge ${name} into`} className="min-w-0 flex-1">
-              <SelectValue placeholder="Merge into…" />
-            </SelectTrigger>
-            <SelectContent>
-              {others.map((other) => (
-                <SelectItem key={other.id} value={other.id}>
-                  {other.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button type="submit" variant="ghost">
-            Merge
-          </Button>
-        </ActionForm>
-      )}
-      <div className="border-t border-rule pt-3">
-        <ActionForm
-          action={deleteTagAction.bind(null, id)}
-          label={`Delete ${name}`}
-          confirmMessage={
-            transactionCount === 0
-              ? `Delete "${name}"?`
-              : `Delete "${name}"? It is removed from ${transactionCountLabel(transactionCount)}.`
-          }
-        >
-          <LocationFields location={location} omit={['tag']} />
-          <Button type="submit" variant="destructive">
-            Delete Tag
-          </Button>
-        </ActionForm>
-      </div>
-    </Menu>
   );
 }

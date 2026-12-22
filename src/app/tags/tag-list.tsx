@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { ReactElement } from 'react';
 import { ListOrderControl } from '@/components/list-order-control';
 import { Input } from '@/components/ui/input';
 import {
@@ -12,7 +13,7 @@ import type { Formatter } from '@/lib/format';
 import { transactionCountLabel } from '@/lib/text';
 import type { Tag, TagTotal } from '@/server/services/tags';
 import { LocationFields } from './form-location';
-import { tagsHref, type TagsPageLocation } from './location';
+import { tagsHref, type TagsPageLocation } from '@/lib/tags/location';
 
 interface TagListProps {
   /** The Tags the filter shows, in the list's order. */
@@ -28,7 +29,7 @@ interface TagListProps {
  * across them: one Transaction may carry several Tags. Every link keeps the parts of the location
  * it doesn't change.
  */
-export function TagList({ tags, totals, location, fmt }: TagListProps) {
+export function TagList({ tags, totals, location, fmt }: TagListProps): ReactElement {
   const { query } = location;
   return (
     <nav aria-label="Tags" className={`${CARD_CLASS} flex flex-col gap-3 p-3`}>
@@ -78,7 +79,11 @@ interface TagLinkProps {
   fmt: Formatter;
 }
 
-/** A Tag's row: its name and Tag total, its Transactions in the Period said in its description. */
+/**
+ * A Tag's row: its name and Tag total, the Transactions it counts in the Period said in its
+ * description. A Tag with no total may be idle or have every amount left out: "Nothing counted" is
+ * true of both, and the detail pane tells them apart.
+ */
 function TagLink({ tag, total, location, fmt }: TagLinkProps) {
   const isActive = tag.id === location.tagId;
   const totalMinor = total?.totalMinor ?? null;
@@ -106,12 +111,12 @@ function TagLink({ tag, total, location, fmt }: TagLinkProps) {
           }`}
         >
           {totalMinor === null
-            ? 'No activity'
+            ? 'Nothing counted'
             : fmt.amount(totalMinor, { currency: BASE_CURRENCY })}
         </span>
       </Link>
       <span id={descriptionId} hidden>
-        {`${transactionCountLabel(total?.transactionCount ?? 0)} in the Period`}
+        {`${transactionCountLabel(total?.transactionCount ?? 0)} counted in the Period`}
       </span>
     </>
   );

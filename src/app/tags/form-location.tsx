@@ -1,13 +1,19 @@
-import { tagsHref, tagsLocationOf, tagsSearchParams, type TagsLocation } from './location';
+import type { ReactElement } from 'react';
+import { HiddenParams } from '@/components/hidden-params';
+import { paramsOfForm } from '@/lib/list-location';
+import {
+  tagsHref,
+  tagsLocationOf,
+  tagsSearchParams,
+  type TagsLocation,
+  type TagsLocationField,
+} from '@/lib/tags/location';
 
 /**
  * The Tags page's location carried by its forms: a GET form (the filter, the Period's More) keeps
  * the parts it doesn't set, and a form that opens another Tag once done (Merge, Delete) returns to
  * the page as it was left.
  */
-
-/** A URL parameter of the Tags page's location. */
-export type TagsLocationField = 'tag' | 'q' | 'sort' | 'period';
 
 interface LocationFieldsProps {
   location: TagsLocation;
@@ -19,17 +25,8 @@ interface LocationFieldsProps {
  * The location as hidden fields of the form, but for `omit`: only the parts its href keeps, the
  * defaults left out as there.
  */
-export function LocationFields({ location, omit = [] }: LocationFieldsProps) {
-  const fields = [...tagsSearchParams(location)].filter(
-    ([name]) => !omit.includes(name as TagsLocationField),
-  );
-  return (
-    <>
-      {fields.map(([name, value]) => (
-        <input key={name} type="hidden" name={name} value={value} />
-      ))}
-    </>
-  );
+export function LocationFields({ location, omit = [] }: LocationFieldsProps): ReactElement {
+  return <HiddenParams params={tagsSearchParams(location)} omit={omit} />;
 }
 
 /**
@@ -37,8 +34,5 @@ export function LocationFields({ location, omit = [] }: LocationFieldsProps) {
  * form was sent from.
  */
 export function tagsHrefAfterForm(formData: FormData, tagId: string | undefined): string {
-  const fields = Object.fromEntries(
-    [...formData].filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
-  );
-  return tagsHref({ ...tagsLocationOf(fields), tagId });
+  return tagsHref({ ...tagsLocationOf(paramsOfForm(formData)), tagId });
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import type { ReactElement } from 'react';
 import { CHART_TOOLTIP_CLASS, tooltipSideClass } from '@/app/analytics/card/chart-tooltip';
 import { ROVING_BARS_HINT, ScaleLine, useRovingBars } from '@/components/interval-bars-parts';
 import { axisLabels } from '@/lib/reporting/axis-labels';
@@ -37,7 +38,7 @@ function useMoney(): (minor: number) => string {
   return (minor) => fmt.amount(minor, { currency: BASE_CURRENCY });
 }
 
-export function IntervalBarChart({ name, intervals }: IntervalBarChartProps) {
+export function IntervalBarChart({ name, intervals }: IntervalBarChartProps): ReactElement {
   const money = useMoney();
   const fmt = useFormatter();
   const { zeroTop, topMinor, bars } = intervalBars(intervals);

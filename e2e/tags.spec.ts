@@ -169,7 +169,9 @@ test('manages Tags as master / detail, with each Tag’s totals and latest Trans
   );
   await expect(telecomPane).toContainText('Total · Last 30 days');
   await expect(telecomPane).toContainText('No activity in the Period');
-  await expect(list.getByRole('link', { name: new RegExp(telecom) })).toContainText('No activity');
+  await expect(list.getByRole('link', { name: new RegExp(telecom) })).toContainText(
+    'Nothing counted',
+  );
 
   // Filtering, then picking a Tag, keeps the Period
   await list.getByLabel('Filter Tags').fill(telecom);
@@ -291,6 +293,34 @@ test('orders the Tags by largest spend, keeping the order through Period, Tag an
   await expect(rows).toHaveText(bySpend);
 });
 
+test('on a phone, a tapped Tag brings its pane into view; the one opened by default does not', async ({
+  page,
+}) => {
+  const suffix = Date.now().toString(36);
+  const names = Array.from(
+    { length: 20 },
+    (_, i) => `Phone ${String(i).padStart(2, '0')} ${suffix}`,
+  );
+  await withServices(async (ctx) => {
+    for (const name of names) await createTag(ctx, name);
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const heading = (name: string) =>
+    page.getByRole('region', { name: `Tag ${name}` }).getByRole('heading', { name, level: 2 });
+
+  await page.goto(`/tags?q=${suffix}`);
+  await expect(heading(names[0]!)).toBeAttached();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(heading(names[0]!)).not.toBeInViewport();
+
+  await page
+    .getByRole('navigation', { name: 'Tags' })
+    .getByRole('link', { name: new RegExp(names[1]!) })
+    .click();
+  await expect(page).toHaveURL(/tag=/);
+  await expect(heading(names[1]!)).toBeInViewport();
+});
+
 /**
  * Seeds a Tag on nothing but what its total leaves out: a Transfer side between two EUR Accounts
  * and, on one Split line only, a EUR purchase.
@@ -348,6 +378,11 @@ test('says what a Tag total leaves out, even all of it, and opens the Transactio
     await expect(pane).toContainText('Nothing counted in the Period');
     await expect(pane).toContainText('1 tagged Transfer side is not counted.');
     await expect(pane.getByRole('status')).toContainText('1 Transaction left out: no FX rate yet');
+    const row = page
+      .getByRole('navigation', { name: 'Tags' })
+      .getByRole('link', { name: new RegExp(`Left out ${suffix}`) });
+    await expect(row).toContainText('Nothing counted');
+    await expect(row).toHaveAccessibleDescription('0 Transactions counted in the Period');
 
     await pane.getByRole('link', { name: 'See it in Transactions' }).click();
     const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');
@@ -359,21 +394,21 @@ test('says what a Tag total leaves out, even all of it, and opens the Transactio
 });
 
 /** A Tag on CHF -30 of a split CHF -50 bill and on a CHF 10 refund, both booked today. */
-async function seedProject(suffix: string): Promise<string> {
+async function seedRenovation(suffix: string): Promise<string> {
   return withServices(async (ctx) => {
-    const bank = await createBank(ctx, { name: `Project bank ${suffix}` });
+    const bank = await createBank(ctx, { name: `Renovation bank ${suffix}` });
     const account = await createAccount(ctx, {
       bankId: bank.id,
       kind: 'current',
       importFormat: null,
-      name: `Project account ${suffix}`,
+      name: `Renovation account ${suffix}`,
       currency: 'CHF',
       openingBalanceMinor: 0,
       openingDate: '2021-01-01',
     });
-    const group = await createCategoryGroup(ctx, { name: `Project ${suffix}`, type: 'expense' });
+    const group = await createCategoryGroup(ctx, { name: `Renovation ${suffix}`, type: 'expense' });
     const works = await createCategory(ctx, { groupId: group.id, name: 'Works' });
-    const tag = await createTag(ctx, `Project ${suffix}`);
+    const tag = await createTag(ctx, `Renovation ${suffix}`);
     const book = (amountMinor: number, description: string) =>
       createManualTransaction(ctx, {
         accountId: account.id,
@@ -396,7 +431,7 @@ test('opens the Transactions behind a Tag’s total, out and in, and returns to 
   page,
 }) => {
   const suffix = Date.now().toString(36);
-  const name = await seedProject(suffix);
+  const name = await seedRenovation(suffix);
   await page.goto(`/tags?q=${suffix}&sort=spend&period=rolling-30-days`);
   const pane = page.getByRole('region', { name: `Tag ${name}` });
   const rows = page.locator('tbody tr');
@@ -422,7 +457,7 @@ test('opens the Transactions behind a Tag’s Category and returns to the same T
   page,
 }) => {
   const suffix = Date.now().toString(36);
-  const name = await seedProject(suffix);
+  const name = await seedRenovation(suffix);
   await page.goto(`/tags?q=${suffix}`);
   await page
     .getByRole('navigation', { name: 'Tags' })
@@ -438,7 +473,7 @@ test('opens the Transactions behind a Tag’s Category and returns to the same T
   // Unclassified comes last, though it is money in: the two add up to the total, CHF -20.00.
   const categories = pane.getByRole('list', { name: `Categories of ${name}` });
   await expect(categories.getByRole('listitem')).toHaveText([
-    `Project ${suffix} › Works -30.00`,
+    `Renovation ${suffix} › Works -30.00`,
     'Unclassified 10.00',
   ]);
 

@@ -1,10 +1,12 @@
 import Link from 'next/link';
+import type { ReactElement } from 'react';
+import { FIGURE_UNDERLINE_IN_GROUP_CLASS } from '@/app/analytics/card/figure-link';
 import { GROUP_LABEL_CLASS } from '@/components/surface';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
 import type { TagCategoryTotal, TagReport } from '@/server/services/tags';
 import { tagDrillHref } from './drill-links';
-import type { TagsPageLocation } from './location';
+import type { TagsPageLocation } from '@/lib/tags/location';
 
 interface TagCategoriesProps {
   tagName: string;
@@ -18,7 +20,12 @@ interface TagCategoriesProps {
  * Unclassified under a rule of its own. They add up to the Tag total above; each opens its
  * Drill-down. Nothing when nothing counted.
  */
-export function TagCategories({ tagName, report, location, fmt }: TagCategoriesProps) {
+export function TagCategories({
+  tagName,
+  report,
+  location,
+  fmt,
+}: TagCategoriesProps): ReactElement | null {
   const { categories, queries } = report;
   if (categories.length === 0) return null;
   return (
@@ -59,7 +66,7 @@ function CategoryRow({ category, href, fmt }: CategoryRowProps) {
         <span className={`min-w-0 break-words ${isUnclassified ? 'text-warning' : ''}`}>
           {label}
         </span>{' '}
-        <span className="shrink-0 tabular-nums underline decoration-ink-soft decoration-dotted underline-offset-4 group-hover:decoration-current group-hover:decoration-solid">
+        <span className={`shrink-0 tabular-nums ${FIGURE_UNDERLINE_IN_GROUP_CLASS}`}>
           {fmt.amount(totalMinor)}
         </span>
       </Link>
