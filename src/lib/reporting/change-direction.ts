@@ -10,6 +10,6 @@ export interface ChangeDirectionMarks {
 /** A change's direction by its sign: up, down, or unchanged at zero. */
 export function directionOf(change: number): ChangeDirectionMarks {
   if (change > 0) return { arrow: '↗', sign: '+', tone: 'text-positive', word: 'up' };
-  if (change < 0) return { arrow: '↘', sign: '−', tone: 'text-negative', word: 'down' };
+  if (change < 0) return { arrow: '↘', sign: '-', tone: 'text-negative', word: 'down' };
   return { arrow: '→', sign: '', tone: 'text-muted', word: 'unchanged' };
 }

@@ -351,6 +351,10 @@ _Avoid_: Span preset, quick range, shortcut
 The Period preset one Card of Analytics is pinned to, in place of the page's Period, until set back to the page's. The Card is then read wholly over it: its Intervals, its Drill-downs and its Comparison period. The Key figures, the spending insight, Recent transactions and the Account balances have none.
 _Avoid_: Card Span, override, local period
 
+**Spent**:
+On Analytics, a stretch's Expense, net of its refunds, plus the money out still Unclassified: the total of Spending by Category and of each month of the spending insight. Unclassified money in is no spending and never nets against it. The Profit and loss's Expense leaves Unclassified out.
+_Avoid_: Spending total, outflow
+
 **EUR FX rate Card**:
 The Card of Analytics that draws the FX rate of EUR, in CHF per one EUR, on each day the rate was published over its Period, and states the rate in effect on the Period's first day (or, when none is, the first rate published in the Period, with its date), the newest rate on or before today with its date, and the change between the two as a percentage, neither good nor bad. With no rate in effect anywhere in the Period it draws nothing and says so. It explains part of the FX effect; it does not state the FX effect.
 _Avoid_: Exchange rate chart, currency chart, forex card

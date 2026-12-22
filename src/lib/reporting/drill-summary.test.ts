@@ -144,6 +144,20 @@ describe('drillFilterLine', () => {
     ]);
   });
 
+  it('names the one direction of Unclassified a query keeps', () => {
+    const spent = query({
+      filters: {
+        categoryGroupTypes: ['expense'],
+        includeUnclassified: true,
+        unclassifiedDirection: 'out',
+      },
+    });
+
+    expect(drillFilterLine(spent, CHOICES, 'Q1 2025')[1]).toBe(
+      'Category group types: Expense, Unclassified (money out)',
+    );
+  });
+
   it('names Unclassified among the Category group types, and money in or out', () => {
     const beside = query({
       filters: { categoryGroupTypes: ['expense'], includeUnclassified: true, direction: 'out' },

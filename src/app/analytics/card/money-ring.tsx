@@ -1,5 +1,6 @@
 'use client';
 
+import { useFormatter } from '@/components/formatter-provider';
 import type { LinkedTotal } from '@/lib/analytics/cards';
 import type { RingSlice } from '@/lib/reporting/ring';
 import { useMoney } from './marks';
@@ -21,5 +22,13 @@ interface MoneyRingProps {
 /** The ring with its amounts formatted in the whole Base currency, as every Card's figures are. */
 export function MoneyRing({ isOutflow = false, ...props }: MoneyRingProps) {
   const money = useMoney();
-  return <DonutRing {...props} money={isOutflow ? (minor) => money(-minor) : money} />;
+  const fmt = useFormatter();
+  const signed = (minor: number) => (isOutflow ? 0 - minor : minor);
+  return (
+    <DonutRing
+      {...props}
+      money={(minor) => money(signed(minor))}
+      bareMoney={(minor) => fmt.amount(signed(minor), { isWhole: true })}
+    />
+  );
 }

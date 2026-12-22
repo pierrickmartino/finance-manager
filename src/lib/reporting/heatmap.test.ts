@@ -57,11 +57,11 @@ const spending = source(['Groceries', 'Rent', 'Holidays'], months, [
 ]);
 
 describe('toHeatmap', () => {
-  it('ranks the rows by the size of their total, largest first', () => {
+  it('keeps the rows in their own order, whatever their totals', () => {
     const map = toHeatmap(spending);
 
-    expect(map.rows.map((row) => row.label)).toEqual(['Rent', 'Groceries', 'Holidays']);
-    expect(map.rows[0]).toMatchObject({ key: 'Rent', total: -6450_00, totalHref: 'row:Rent' });
+    expect(map.rows.map((row) => row.label)).toEqual(['Groceries', 'Rent', 'Holidays']);
+    expect(map.rows[1]).toMatchObject({ key: 'Rent', total: -6450_00, totalHref: 'row:Rent' });
   });
 
   it('shortens month labels and marks the partial period', () => {
@@ -99,7 +99,7 @@ describe('toHeatmap', () => {
   });
 
   it('shades each cell by its size against the largest cell, leaving gaps empty', () => {
-    const [rent, groceries, holidays] = toHeatmap(spending).rows;
+    const [groceries, rent, holidays] = toHeatmap(spending).rows;
 
     expect(rent!.cells.map((cell) => cell?.level)).toEqual([5, 5, 5]);
     expect(groceries!.cells[0]).toMatchObject({ value: -600_00, href: 'cell:Groceries/Sep 2026' });

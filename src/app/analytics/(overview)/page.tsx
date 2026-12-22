@@ -8,6 +8,7 @@ import {
   legacyPeriod,
   periodDates,
   periodFromParams,
+  unknownCardPeriods,
   unknownPeriod,
   unpinnedPage,
   type PinnableSection,
@@ -36,11 +37,10 @@ import {
   ASIDE_CLASS,
   BODY_CLASS,
   CARD_GROUPS_CLASS,
-  CARD_HALF_CLASS,
   CARD_PAIR_CLASS,
   PAGE_CLASS,
   PARTS_CLASS,
-  PERIOD_GROUP,
+  BREAKDOWN_GROUP,
   PLACEHOLDER_BLOCK_CLASS,
   SPINE_CLASS,
 } from '../page-grid';
@@ -48,6 +48,15 @@ import { PeriodControl } from '../period-control';
 import { PeriodPendingProvider, PeriodPendingRegion } from '../period-pending';
 import { SpendingInsightsSection } from '../spending-insights';
 import { IncomeVsExpensePlaceholder } from '../card/income-vs-expense-card';
+
+/** Each pinnable section's name, for the header to say whose pin it could not read. */
+const SECTION_NAMES: Record<PinnableSection, string> = {
+  'income-vs-expense': INCOME_VS_EXPENSE,
+  'spending-by-category': SPENDING_BY_CATEGORY,
+  'profit-and-loss': PROFIT_AND_LOSS,
+  'profit-per-interval': PROFIT_PER_INTERVAL,
+  'eur-fx-rate': EUR_FX_RATE,
+};
 
 export const metadata: Metadata = { title: 'Analytics · Finance Manager' };
 
@@ -69,7 +78,7 @@ export const metadata: Metadata = { title: 'Analytics · Finance Manager' };
  * insight under it, and beside them what stands today: Recent transactions, then Account
  * balances. Under both, the page's full width, the Cards read over the Period (GLOSSARY: Card):
  * Spending by Category beside Income vs. expense, then Profit per interval (ADR-0030, ADR-0031),
- * then the EUR FX rate, half width with the half beside it empty (GLOSSARY: EUR FX rate Card).
+ * then the EUR FX rate, its figures beside its line (GLOSSARY: EUR FX rate Card).
  *
  * Its loading: the skeleton (./loading.tsx) draws that grid from the same classes and the
  * sections' own placeholders, until the shell renders at once; then each section streams in on
@@ -121,6 +130,10 @@ export default async function AnalyticsPage({
           today={today}
           cardPeriods={cardPeriods}
           unknownPeriod={unknownPeriod(params)}
+          unknownCardPeriods={unknownCardPeriods(params).map(({ section, slug }) => ({
+            name: SECTION_NAMES[section],
+            slug,
+          }))}
           beside={
             <CritiquePrompt
               page={{ period: chosen, cardPeriods }}
@@ -178,7 +191,7 @@ export default async function AnalyticsPage({
             </aside>
             {/* Under both, the page's full width: the Cards read over the Period. */}
             <div className={CARD_GROUPS_CLASS}>
-              <CardGroup title={PERIOD_GROUP}>
+              <CardGroup title={BREAKDOWN_GROUP}>
                 <div className={CARD_PAIR_CLASS}>
                   <StreamedSection
                     name={SPENDING_BY_CATEGORY}
@@ -208,16 +221,14 @@ export default async function AnalyticsPage({
                 >
                   <CardSection card={sections.profitPerInterval} section="profit-per-interval" />
                 </StreamedSection>
-                <div className={CARD_HALF_CLASS}>
-                  <StreamedSection
-                    name={EUR_FX_RATE}
-                    transactions={pinnableTransactions('eur-fx-rate')}
-                    frame="card"
-                    placeholderBlock={PLACEHOLDER_BLOCK_CLASS.eurFxRate}
-                  >
-                    <CardSection card={sections.eurFxRate} section="eur-fx-rate" />
-                  </StreamedSection>
-                </div>
+                <StreamedSection
+                  name={EUR_FX_RATE}
+                  transactions={pinnableTransactions('eur-fx-rate')}
+                  frame="card"
+                  placeholderBlock={PLACEHOLDER_BLOCK_CLASS.eurFxRate}
+                >
+                  <CardSection card={sections.eurFxRate} section="eur-fx-rate" />
+                </StreamedSection>
               </CardGroup>
             </div>
           </div>

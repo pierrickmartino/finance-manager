@@ -48,7 +48,7 @@ export function IncomeVsExpensePlaceholder({ name }: { name: string }) {
     <section
       aria-label={name}
       aria-busy="true"
-      className={`${CARD_TILE_CLASS} flex h-(--placeholder-height) flex-col gap-4 overflow-hidden lg:h-full`}
+      className={`${CARD_TILE_CLASS} flex h-(--placeholder-height) flex-col gap-4 overflow-hidden xl:h-full`}
       style={{ '--placeholder-height': `${PLACEHOLDER_HEIGHT_PX}px` } as CSSProperties}
     >
       <div>

@@ -125,10 +125,10 @@ describe('insightFlowOf', () => {
   );
 
   it('reads each month in and out, and links the latest full month to that month only', () => {
-    const flow = insightFlowOf(incomeAndExpenseOf(partial));
+    const flow = insightFlowOf(partial);
 
     expect(
-      flow.months.map(({ key, income, expense, isPartial }) => [key, income, expense, isPartial]),
+      flow.months.map(({ key, income, spent, isPartial }) => [key, income, spent, isPartial]),
     ).toEqual([
       ['2025-01', 1000_00, 600_00, false],
       ['2025-02', 1000_00, 900_00, false],
@@ -138,7 +138,7 @@ describe('insightFlowOf', () => {
     expect(flow.latestHref).toBe('row:2025-02');
   });
 
-  it("opens the insight's change on the expense of every full month, subtotalled", () => {
+  it("opens the insight's change on what every full month spent, subtotalled", () => {
     const data: ChartSource = {
       ...partial,
       drill: {
@@ -147,13 +147,18 @@ describe('insightFlowOf', () => {
       },
     };
 
-    const { changeHref } = insightFlowOf(incomeAndExpenseOf(data));
+    const { changeHref } = insightFlowOf(data);
 
     expect(drillOf(changeHref)).toMatchObject({
-      cell: { row: { except: ['2025-03'] }, column: 'expense', withPeriodSubtotals: true, page: 1 },
+      cell: {
+        row: { except: ['2025-03'] },
+        column: { except: ['income'] },
+        withPeriodSubtotals: true,
+        page: 1,
+      },
       origin: 'recurringPayment',
     });
     // Without Drill-downs there is nothing to open.
-    expect(insightFlowOf(incomeAndExpenseOf(partial)).changeHref).toBeNull();
+    expect(insightFlowOf(partial).changeHref).toBeNull();
   });
 });

@@ -6,6 +6,7 @@ import {
   queryFromParams,
   queryToParams,
 } from './report-params';
+import type { ReportQueryInput } from '@/server/services/reporting/query';
 
 const ACCOUNT = '0b6f4c1e-3a52-4d8e-9a7e-1f2d3c4b5a60';
 const TAG = '1c7a5d2f-4b63-4e9f-8b8f-2a3e4d5c6b71';
@@ -105,3 +106,20 @@ function group(params: URLSearchParams): [string, string | string[]][] {
     return [name, values.length === 1 ? values[0]! : values];
   });
 }
+
+describe('unclassifiedDirection', () => {
+  it('survives the URL, so a figure counting Unclassified money out opens what it counts', () => {
+    const query: ReportQueryInput = {
+      filters: {
+        categoryGroupTypes: ['expense'],
+        includeUnclassified: true,
+        unclassifiedDirection: 'out',
+      },
+      dateRange: { kind: 'fixed', from: '2025-01-01', to: '2025-03-31' },
+    };
+
+    const params = Object.fromEntries(queryToParams(query));
+
+    expect(queryFromParams(params).filters).toEqual(query.filters);
+  });
+});

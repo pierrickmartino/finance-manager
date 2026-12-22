@@ -1,7 +1,7 @@
 import { analyticsDrillUrl } from '@/lib/analytics/links';
-import { searchValues, transactionsHref } from '@/lib/transactions/links';
 import type { ServiceContext } from '../context';
 import { runReportQuery, type ReportTable } from '../reporting';
+import { getClassificationProgress } from '../transactions/unclassified';
 import type { AxisSelector, CellRef } from '../reporting/cell-ref';
 import { reportQueryInput } from '../reporting/query';
 import {
@@ -13,8 +13,10 @@ import {
 } from './by-group-type';
 import { cellOf } from './figures';
 import { flowFigures } from './flow-figures';
+import type { FxEffectPart } from './fx-effect';
 import {
   bothStretchesQuery,
+  comparesFlows,
   EVERY_FLOW,
   flowsComparisonNote,
   periodChange,
@@ -29,7 +31,8 @@ import { isIncomplete, type AnalyticsReading } from './reading';
 /**
  * Analytics' Profit and loss (GLOSSARY: Profit and loss; spec #247): a short statement of the
  * whole Period, totals only. Income, Expense (shown positive), Profit (Income − Expense), Capital
- * netted over all its groups, Unclassified (only when the Period has any) and Net cash flow
+ * netted over all its groups (only when the Period, or the Comparison period it is compared with, has
+ * any), Unclassified (only when the Period has any) and Net cash flow
  * (Profit + Capital + Unclassified), then the bridge to Net worth: the FX effect, the Valuation
  * effect, Other balance changes and the change in Net worth (`./profit-and-loss-bridge.ts`). Its flows read the Net cash flow section's query by Category group
  * type (every non-Transfer flow, Capital included), so its Net cash flow is that section's total;
@@ -68,13 +71,14 @@ export interface ProfitAndLossRow {
   /** Over the Period, CHF minor units. Expense is what went out, net of refunds, as a positive amount. */
   value: number;
   /**
-   * What the amount opens: a flow its Drill-down over the Period, or for Unclassified the
-   * Transactions list filtered to Unclassified over the Period's dates; a balance the Accounts,
+   * What the amount opens: a flow its Drill-down over the Period, which adds up to it; a balance the Accounts,
    * the Valuation effect its Real Estate (or the Real Estate section when several have a value).
    */
   href: string;
   /** A flow's Transactions, or a balance's Accounts, left out for want of an FX rate. */
   unconverted: number;
+  /** What makes the amount up, said under it: the FX effect's Accounts; none for any other row. */
+  parts: readonly FxEffectPart[];
   /**
    * Over the Comparison period, CHF minor units, as `value` is read; null when the Account data
    * doesn't reach back to the Comparison period.
@@ -103,6 +107,8 @@ export interface AnalyticsProfitAndLoss {
    * FX rate: what the Unclassified row's way to the Unclassified page says. Zero with none.
    */
   toClassify: number;
+  /** How many are Unclassified in all, whatever their date: what the Unclassified page lists. */
+  toClassifyInAll: number;
 }
 
 /** The Period's totals by Category group type, Expense shown positive, and Profit. */
@@ -128,10 +134,10 @@ interface RowDefinition {
   percentBase?: PercentBase;
   valueOf: (totals: GroupTotals) => number;
   /**
-   * The Unclassified row: it opens the Transactions list filtered to Unclassified rather than a
-   * Drill-down, and shows only when the Period has some Unclassified Transactions.
+   * Shown only when the Period has some Transactions in it: Unclassified; and Capital, unless the
+   * Comparison period it is compared with has some. A row of zeros says nothing.
    */
-  isUnclassified?: true;
+  isOptional?: true;
 }
 
 /** Net cash flow: every non-Transfer flow. */
@@ -168,6 +174,7 @@ const ROWS: readonly RowDefinition[] = [
     selector: 'capital',
     goodDirection: 'neither',
     valueOf: (t) => t.capital,
+    isOptional: true,
   },
   {
     id: 'unclassified',
@@ -175,7 +182,7 @@ const ROWS: readonly RowDefinition[] = [
     selector: null,
     goodDirection: 'neither',
     valueOf: (t) => t.unclassified,
-    isUnclassified: true,
+    isOptional: true,
   },
   {
     id: 'netCashFlow',
@@ -242,22 +249,20 @@ export async function profitAndLoss(
       netCashFlowOf(totals),
     ),
   }));
-  const [report, perInterval, comparison, bridge] = await Promise.all([
+  const [report, perInterval, comparison, bridge, progress] = await Promise.all([
     reportLoad,
     perIntervalLoad,
     loads.comparison,
     bridgeRows(ctx, reading, loads, netCashFlow),
+    getClassificationProgress(ctx),
   ]);
   const intervals = totalsPerInterval(perInterval, reading);
   const counts = await Promise.all(ROWS.map((row) => cellCount(ctx, report, periodCell(row))));
   const totals = totalsOf(report);
   const earlierTotals = totalsOf(comparison.earlier);
   const both = reportQueryInput.parse(bothStretchesQuery(comparison, EVERY_FLOW));
-  const unclassifiedList = transactionsHref(
-    searchValues({ from: reading.from, to: reading.to, unclassified: 'true' }),
-  );
   const rowOf = (definition: RowDefinition, index: number): ProfitAndLossRow => {
-    const { id, label, goodDirection, percentBase, valueOf, isUnclassified } = definition;
+    const { id, label, goodDirection, percentBase, valueOf } = definition;
     const [value, earlier] = [valueOf(totals), valueOf(earlierTotals)];
     const change = periodChange(comparison, [value, earlier], {
       goodDirection,
@@ -269,10 +274,9 @@ export async function profitAndLoss(
       kind: 'flow',
       label,
       value,
-      href: isUnclassified
-        ? unclassifiedList
-        : analyticsDrillUrl(reading.page, report.query, periodCell(definition)),
+      href: analyticsDrillUrl(reading.page, report.query, periodCell(definition)),
       unconverted: counts[index]?.unconverted ?? 0,
+      parts: [],
       earlier: change === null ? null : earlier,
       change,
       sparkline: intervals.map(({ label, isPartial, totals: atInterval }) => ({
@@ -282,16 +286,19 @@ export async function profitAndLoss(
       })),
     };
   };
-  const unclassified = counts[ROWS.findIndex((definition) => definition.isUnclassified)];
+  const unclassified = counts[ROWS.findIndex(({ id }) => id === 'unclassified')];
+  /** Counted or not, even if they net to zero; an amount only the Comparison period has counts too. */
+  const isShown = ({ id, isOptional, valueOf }: RowDefinition, index: number): boolean =>
+    !isOptional ||
+    hasTransactions(counts[index]!) ||
+    (id === 'capital' && comparesFlows(comparison) && valueOf(earlierTotals) !== 0);
   return {
     comparisonNote: flowsComparisonNote(comparison),
     toClassify: unclassified ? unclassified.counted + unclassified.unconverted : 0,
+    toClassifyInAll: progress.unclassified,
     rows: [
       ...ROWS.flatMap((definition, index) =>
-        // Unclassified shows when the Period has any, counted or not, even if they net to zero.
-        definition.isUnclassified && !hasTransactions(counts[index]!)
-          ? []
-          : [rowOf(definition, index)],
+        isShown(definition, index) ? [rowOf(definition, index)] : [],
       ),
       ...bridge,
     ],

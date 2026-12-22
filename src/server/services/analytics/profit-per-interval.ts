@@ -15,9 +15,10 @@ import { cellOf, intervalRow, intervalRowsSource, statusOf, sumOf } from './figu
 import type { AnalyticsReading } from './reading';
 
 /**
- * Analytics' Profit per interval, drawn as a heatmap: Income, Expense and
- * Capital (only when something is booked to it) per interval of the Period, then Profit
- * (Income − Expense), Unclassified (only when the Period has any) and Net cash flow (Profit + Capital + Unclassified), each with its Total.
+ * Analytics' Profit per interval, drawn as a heatmap, in the Profit and loss's order whatever the
+ * Period: Income and Expense per interval, then Profit (Income − Expense), Capital (only when
+ * something is booked to it), Unclassified (only when the Period has any) and Net cash flow
+ * (Profit + Capital + Unclassified), each with its Total.
  * Signed CHF amounts, as booked: expense is negative and a refund nets within it. Figures go
  * by Category group type; Transfers (whole Transactions and Split-line sides) are left out and
  * Split lines count by their own Category (the reporting engine's base rows). Net cash flow is
@@ -42,13 +43,13 @@ interface RowDefinition {
 const ROWS: readonly RowDefinition[] = [
   { key: 'income', label: 'Income', types: ['income'], selector: 'income' },
   { key: 'expense', label: 'Expense', types: ['expense'], selector: 'expense' },
-  { key: 'capital', label: 'Capital', types: ['capital'], selector: 'capital' },
   {
     key: 'profit',
     label: 'Profit',
     types: ['income', 'expense'],
     selector: { except: ['capital', null] },
   },
+  { key: 'capital', label: 'Capital', types: ['capital'], selector: 'capital' },
   { key: 'unclassified', label: 'Unclassified', types: [null], selector: null },
   { key: 'netCashFlow', label: 'Net cash flow', types: ['income', 'expense', 'capital', null] },
 ];
@@ -81,6 +82,6 @@ export async function profitPerInterval(
     name: PROFIT_PER_INTERVAL,
     ...statusOf(report),
     heatmap,
-    facts: intervalFacts(heatmap, 'profit'),
+    facts: intervalFacts(heatmap, 'profit', 'unclassified'),
   };
 }

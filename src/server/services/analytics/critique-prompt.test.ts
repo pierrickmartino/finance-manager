@@ -149,13 +149,12 @@ describe('Critique prompt', () => {
         '',
         '| | Over the Period | Over the Comparison period | Change |',
         '| --- | ---: | ---: | ---: |',
-        "| Income | CHF 1'701 | CHF 1'000 | +CHF 701 (+70.1%) |",
-        '| Expense | CHF 301 | CHF 200 | +CHF 100 (+50.0%) |',
-        "| Profit | CHF 1'400 | CHF 800 | +CHF 600 (+75.1%) |",
-        '| Capital | CHF 0 | CHF 0 | CHF 0 |',
-        "| Net cash flow | CHF 1'400 | CHF 800 | +CHF 600 (+75.1%) |",
+        "| Income | CHF 1'701 | CHF 1'000 | CHF +701 (+70.1%) |",
+        '| Expense | CHF 301 | CHF 200 | CHF +100 (+50.0%) |',
+        "| Profit | CHF 1'400 | CHF 800 | CHF +600 (+75.1%) |",
+        "| Net cash flow | CHF 1'400 | CHF 800 | CHF +600 (+75.1%) |",
         // Every Account is in CHF and opened empty: Net worth moved by the Net cash flow.
-        "| Change in Net worth | CHF 1'400 | CHF 800 | +CHF 600 (+75.1%) |",
+        "| Change in Net worth | CHF 1'400 | CHF 800 | CHF +600 (+75.1%) |",
       ].join('\n'),
     );
   });
@@ -189,9 +188,9 @@ describe('Critique prompt', () => {
     const profitAndLoss = section(text, 'Profit and loss');
     expect(profitAndLoss).toContain(
       [
-        "| Net cash flow | CHF 1'400 | CHF 800 | +CHF 600 (+75.1%) |",
-        '| FX effect | CHF 20 | CHF 50 | -CHF 30 (-60.0%) |',
-        "| Change in Net worth | CHF 1'420 | CHF 850 | +CHF 570 (+67.1%) |",
+        "| Net cash flow | CHF 1'400 | CHF 800 | CHF +600 (+75.1%) |",
+        '| FX effect | CHF 20 | CHF 50 | CHF -30 (-60.0%) |',
+        "| Change in Net worth | CHF 1'420 | CHF 850 | CHF +570 (+67.1%) |",
       ].join('\n'),
     );
     expect(profitAndLoss).not.toContain('Other balance changes');
@@ -212,7 +211,7 @@ describe('Critique prompt', () => {
     const profitAndLoss = section(text, 'Profit and loss');
     expect(profitAndLoss).toContain(
       [
-        '| FX effect | CHF 20 | CHF 50 | -CHF 30 (-60.0%) |',
+        '| FX effect | CHF 20 | CHF 50 | CHF -30 (-60.0%) |',
         "| Valuation effect | CHF 20'000 | CHF 0 |",
       ].join('\n'),
     );
@@ -241,7 +240,7 @@ describe('Critique prompt', () => {
     const profitAndLoss = section(text, 'Profit and loss');
     expect(profitAndLoss).toContain(
       [
-        '| FX effect | CHF 20 | CHF 50 | -CHF 30 (-60.0%) |',
+        '| FX effect | CHF 20 | CHF 50 | CHF -30 (-60.0%) |',
         '| Other balance changes | CHF 300 | CHF 0 |',
       ].join('\n'),
     );
@@ -260,9 +259,9 @@ describe('Critique prompt', () => {
     // Since the end of 2024 the euro went from 0.96 to 0.97 (+10.00), and over the same days of
     // 2024 from 0.92 to 0.95 (+30.00). Net cash flow 199.90 against 799.60.
     const profitAndLoss = section(text, 'Profit and loss');
-    expect(profitAndLoss).toContain('| FX effect | CHF 10 | CHF 30 | -CHF 20 (-66.7%) |');
+    expect(profitAndLoss).toContain('| FX effect | CHF 10 | CHF 30 | CHF -20 (-66.7%) |');
     expect(profitAndLoss).toContain(
-      '| Change in Net worth | CHF 210 | CHF 830 | -CHF 620 (-74.7%) |',
+      '| Change in Net worth | CHF 210 | CHF 830 | CHF -620 (-74.7%) |',
     );
   });
 
@@ -313,9 +312,9 @@ describe('Critique prompt', () => {
       [
         '## Spending insights',
         '',
-        "Month: Apr 2025, the last complete month. This section does not follow the Period: it sets that month's spending against the complete months before it. Spending is shown as a positive amount.",
+        "Month: Apr 2025, the last complete month. This section does not follow the Period: it sets that month's spending against the complete months before it. Spending is Expense plus the money out still Unclassified, shown as a positive amount.",
         '',
-        'Spending is easing. Apr 2025 came in 100% below your monthly average. Over these 11 months you kept 75% of what came in.',
+        'Apr 2025 came in 100% below the average of the 10 months before. Over these 11 months you kept 75% of what came in.',
         '',
         '- Spending in Apr 2025: CHF 0.',
         '- Monthly average of the 10 complete months before it: CHF 30.',
@@ -359,10 +358,11 @@ describe('Critique prompt', () => {
         'Period: Last 12 months, 21 May 2024 – 20 May 2025 (today).',
         '',
         "- Net worth today: CHF 2'200.",
-        '  Change since 30 Apr 2025, the end of the previous Interval: +CHF 501 (+29.5%).',
+        "  Change since the Period's start, 21 May 2024: CHF +1'400 (+175.1%).",
+        '  Change since 30 Apr 2025, the end of the previous Interval: CHF +501 (+29.5%).',
         "- Net cash flow over the Period: CHF 1'400.",
         '  Comparison period: 22 May 2023 – 20 May 2024.',
-        '  Change vs the Comparison period: +CHF 600 (+75.1%).',
+        '  Change vs the Comparison period: CHF +600 (+75.1%).',
       ].join('\n'),
     );
   });
@@ -383,6 +383,7 @@ describe('Critique prompt', () => {
     expect(section(text, 'Key figures')).toContain(
       [
         `- Net worth today: ${chf(netWorth!.value)}.`,
+        `  Change since the Period's start, 21 May 2024: ${changeInWords(netWorth!.periodChange!)}.`,
         `  Change since 30 Apr 2025, the end of the previous Interval: ${changeInWords(netWorth!.change!)}.`,
         `- Net cash flow over the Period: ${chf(netCashFlow!.value)}.`,
         '  Comparison period: 22 May 2023 – 20 May 2024.',
@@ -446,7 +447,7 @@ describe('Critique prompt', () => {
     );
     expect(profitAndLoss).toContain('| Net cash flow | CHF 500 | n/a | n/a |');
     expect(profitAndLoss).toContain(
-      '| Change in Net worth | CHF 500 | CHF 100 | +CHF 400 (+400.0%) |',
+      '| Change in Net worth | CHF 500 | CHF 100 | CHF +400 (+400.0%) |',
     );
   });
 

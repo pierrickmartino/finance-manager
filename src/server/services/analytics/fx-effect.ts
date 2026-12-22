@@ -24,9 +24,21 @@ import { measureTransferSlippage } from './transfer-slippage';
  * rate (./transfer-slippage).
  */
 
+/** One part of the FX effect: an Account's, or what Transfers between Currencies gained or lost. */
+export interface FxEffectPart {
+  label: string;
+  /** CHF minor units. */
+  value: number;
+}
+
+/** The part of the cross-currency Transfers' slippage. */
+export const TRANSFER_PART = 'Transfers between Currencies';
+
 export interface FxEffect {
   /** Per stretch between consecutive dates asked, CHF minor units. */
   steps: number[];
+  /** What makes it up over all the dates, nothing at zero: each Account, then the Transfers. */
+  parts: FxEffectPart[];
   /** Accounts outside the Base currency left out for want of an FX rate. */
   unconverted: number;
   /** Whether any Account outside the Base currency holds or moves money over the dates. */
@@ -169,7 +181,12 @@ export async function measureFxEffect(
   ctx: ServiceContext,
   dates: readonly string[],
 ): Promise<FxEffect> {
-  const none: FxEffect = { steps: dates.slice(1).map(() => 0), unconverted: 0, isExposed: false };
+  const none: FxEffect = {
+    steps: dates.slice(1).map(() => 0),
+    parts: [],
+    unconverted: 0,
+    isExposed: false,
+  };
   const accounts = (await listAccounts(ctx)).filter(({ currency }) => currency !== BASE_CURRENCY);
   if (accounts.length === 0 || dates.length < 2) return none;
   const span: DateSpan = { from: dates[0]!, to: dates.at(-1)! };
@@ -192,7 +209,22 @@ export async function measureFxEffect(
       rates,
     ),
   );
+  const parts: FxEffectPart[] = [
+    ...accounts.map((account, a) => ({
+      label: account.name,
+      value: sum(perAccount[a]!.map((step) => step ?? 0)),
+    })),
+    {
+      label: TRANSFER_PART,
+      value: sum(
+        slippage
+          .filter(({ date }) => date > span.from && date <= span.to)
+          .map(({ amountMinor }) => amountMinor),
+      ),
+    },
+  ];
   return {
+    parts: parts.filter((part) => part.value !== 0),
     steps: none.steps.map(
       (_, index) =>
         sum(perAccount.map((steps) => steps[index] ?? 0)) +

@@ -4,6 +4,8 @@ import { WARNING_NOTICE_CLASS } from './surface';
 interface StaleRatesNoticeProps {
   /** Why the FX rates are Stale, as the FX rate status gives it. */
   reason: string;
+  /** A line of warning text rather than a boxed notice, where another place already warns. */
+  isQuiet?: boolean;
   className?: string;
   /** Said after it: where to go about it (the EUR FX rate Card's link to Accounts). */
   children?: ReactNode;
@@ -14,9 +16,17 @@ interface StaleRatesNoticeProps {
  * EUR FX rate Card). A standing state, not an event: a status, announced when it changes, not on
  * every load.
  */
-export function StaleRatesNotice({ reason, className = '', children }: StaleRatesNoticeProps) {
+export function StaleRatesNotice({
+  reason,
+  isQuiet = false,
+  className = '',
+  children,
+}: StaleRatesNoticeProps) {
   return (
-    <p role="status" className={`${WARNING_NOTICE_CLASS} ${className}`.trim()}>
+    <p
+      role="status"
+      className={`${isQuiet ? 'text-warning' : WARNING_NOTICE_CLASS} ${className}`.trim()}
+    >
       FX rates are stale: {reason}. CHF values may be out of date.
       {children && <> {children}</>}
     </p>

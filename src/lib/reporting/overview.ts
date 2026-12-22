@@ -2,13 +2,14 @@ import type { ReportHeader } from '@/server/services/reporting';
 import type { TimeAxis } from '@/lib/reporting/axes';
 import { periodSumDrill, type ChartSource } from './chart-data';
 import { drillUrl } from './drill-link';
-import type { FlowSlots, FlowSource } from './flow-source';
+import { incomeAndExpenseOf } from './flow-source';
 import { intervalPairsOf } from './bars-flow';
+import { asExpense } from './line-flow';
 import { periodWords } from './period-words';
 
 /**
  * Spending insights on Analytics (GLOSSARY: Analytics): the last complete month's spending against
- * the months before it, worked out from their income and expense. Amounts in minor units.
+ * the months before it, worked out from their income and what they spent. Amounts in minor units.
  */
 
 /** One period's money in and out, both as positive amounts. */
@@ -19,18 +20,22 @@ export interface MonthFlow {
   /** The period is still running (its numbers will still change). */
   isPartial: boolean;
   income: number;
-  expense: number;
-  net: number;
+  /** Expense plus the Unclassified money out: what "Spent" means on Analytics (ADR-0047). */
+  spent: number;
+  /** How much of `spent` is still Unclassified. */
+  unclassified: number;
+  /** The Drill-down of what it spent; null when nothing can drill. */
+  spentHref: string | null;
 }
 
-/** The income and expense the insight reads, and where its figures drill down. */
+/** The income and spending the insight reads, and where its figures drill down. */
 export interface InsightFlow {
   months: MonthFlow[];
   /** The period each of its rows spans (`month`, `quarter` or `year`), read from the row keys. */
   period: TimeAxis;
   /** The latest full month's Transactions (null when every month is still running). */
   latestHref: string | null;
-  /** The expense of every full month, subtotalled per month, for the insight's change. */
+  /** What every full month spent, subtotalled per month, for the insight's change. */
   changeHref: string | null;
 }
 
@@ -39,40 +44,52 @@ export function latestFullIndex(rows: Pick<ReportHeader, 'isPartial'>[]): number
   return rows.findLastIndex((row) => !row.isPartial);
 }
 
+/** Every column but Income: Expense and the Unclassified money out. */
+const SPENDING = { except: ['income'] };
+
 /**
- * The expense of the full months, with a subtotal per month: what the insight's change is
+ * What the full months spent, with a subtotal per month: what the insight's change is
  * worked out from. Only for a sum whose rows are periods, as the subtotals are per period.
  */
-function changeHref(data: ChartSource, expenseSlot: number): string | null {
+function changeHref(data: ChartSource): string | null {
   const byPeriod = periodSumDrill(data);
   if (!byPeriod) return null;
   const partial = data.rows.filter((row) => row.isPartial).map((row) => row.key);
   return drillUrl(byPeriod.drill, {
     row: { except: partial },
-    column: data.columns[expenseSlot]!.key,
+    column: SPENDING,
     withPeriodSubtotals: true,
   });
 }
 
-function monthsOf(data: ChartSource, slots: FlowSlots): MonthFlow[] {
-  return intervalPairsOf(data, slots).map(({ key, label, isPartial, income, expense }) => ({
-    key,
-    label,
-    isPartial,
-    income,
-    expense,
-    net: income - expense,
-  }));
+function monthsOf(data: ChartSource): MonthFlow[] {
+  const flow = incomeAndExpenseOf(data);
+  const slot = data.columns.findIndex((column) => column.key === null);
+  return intervalPairsOf(flow.data, flow.slots).map((pair, r) => {
+    const unclassified = slot === -1 ? 0 : asExpense(data.cells[r]?.[slot]);
+    return {
+      key: pair.key,
+      label: pair.label,
+      isPartial: pair.isPartial,
+      income: pair.income,
+      spent: pair.expense + unclassified,
+      unclassified,
+      spentHref: data.drill ? drillUrl(data.drill, { row: pair.key, column: SPENDING }) : null,
+    };
+  });
 }
 
-/** The insight's flow: each period's income and expense, and the Drill-downs it opens. */
-export function insightFlowOf({ data, slots }: FlowSource): InsightFlow {
+/**
+ * The insight's flow, from a report by Category group type (Income, Expense, and the Unclassified
+ * money out as its `null` column): each period's income and spending, and the Drill-downs it opens.
+ */
+export function insightFlowOf(data: ChartSource): InsightFlow {
   const latest = latestFullIndex(data.rows);
   return {
-    months: monthsOf(data, slots),
+    months: monthsOf(data),
     period: periodWords(data).noun,
     latestHref: latest === -1 ? null : (data.hrefs.rowTotals[latest] ?? null),
-    changeHref: changeHref(data, slots.expenseSlot),
+    changeHref: changeHref(data),
   };
 }
 
@@ -86,24 +103,30 @@ export function changeOverAverage(latest: number, before: number[]): number {
   return average === 0 ? 0 : (latest - average) / average;
 }
 
-const ADJECTIVES = {
-  day: 'daily',
-  month: 'monthly',
-  quarter: 'quarterly',
-  year: 'yearly',
-} as const satisfies Record<TimeAxis, string>;
-
 /** How many periods, in their unit: "3 months", "1 year". */
 export function periodCount(count: number, period: TimeAxis): string {
   return `${count} ${period}${count === 1 ? '' : 's'}`;
 }
 
+/** The full periods the latest is set against, in words: "the 11 months before". */
+export const periodsBefore = (count: number, period: TimeAxis): string =>
+  count === 1 ? `the ${period} before` : `the ${count} ${period}s before`;
+
+/** What came in against what was spent over some periods, as a sentence; none with no income. */
+function keptSentence(income: number, spent: number, over: string): string {
+  if (income <= 0) return '';
+  const kept = (income - spent) / income;
+  return kept < 0
+    ? ` Over these ${over} you spent ${percent(kept)} more than came in.`
+    : ` Over these ${over} you kept ${percent(kept)} of what came in.`;
+}
+
 /**
  * The insight callout: how the latest full month's spending compares with the full months
- * before it, and the share of income kept over them all, named by their count (left out with no
- * income). Null without
- * two full months. Its
- * detail comes in three parts, the change in the middle, so the change can link on its own.
+ * before it, and the share of income kept over them all, or overspent, named by their count (left
+ * out with no income). Its headline names the month and claims no trend: one month against an
+ * average is not one (ADR-0047). Null without two full months. Its detail comes in three parts,
+ * the change in the middle, so the change can link on its own.
  */
 export function spendingInsight(
   months: MonthFlow[],
@@ -114,25 +137,23 @@ export function spendingInsight(
   if (!latest || full.length < 2) return null;
   const before = full.slice(0, -1);
   const change = changeOverAverage(
-    latest.expense,
-    before.map((month) => month.expense),
+    latest.spent,
+    before.map((month) => month.spent),
   );
   const income = sum(full.map((month) => month.income));
-  const isEasing = change <= 0;
-  const average = ` your ${ADJECTIVES[period]} average`;
-  // With nothing come in, no share of it was kept: the comparison stands alone.
+  const spent = sum(full.map((month) => month.spent));
   // The share kept is over every full month drawn, so it names them.
-  const kept = percent((income - sum(full.map((month) => month.expense))) / income);
-  const after =
-    income <= 0
-      ? `${average}.`
-      : `${average}. Over these ${periodCount(full.length, period)} you kept ${kept} of what came in.`;
+  const kept = keptSentence(income, spent, periodCount(full.length, period));
+  const average =
+    before.length === 1
+      ? ` ${periodsBefore(1, period)}`
+      : ` the average of ${periodsBefore(before.length, period)}`;
   return {
-    headline: isEasing ? 'Spending is easing.' : 'Spending is running high.',
+    headline: `Spending in ${latest.label}`,
     detail: [
       `${latest.label} came in `,
-      `${percent(change)} ${isEasing ? 'below' : 'above'}`,
-      after,
+      `${percent(change)} ${change <= 0 ? 'below' : 'above'}`,
+      `${average}.${kept}`,
     ],
   };
 }
@@ -140,7 +161,12 @@ export function spendingInsight(
 /** One full month's spending as the insight card draws it. */
 export interface SpendingBar {
   label: string;
-  expense: number;
+  spent: number;
+  /** How much of it is still Unclassified. */
+  unclassified: number;
+  href: string | null;
+  /** Its amount is written over it: the latest, the highest and the lowest. */
+  isMarked: boolean;
   /** The bar's height, as a share of the tallest bar or the average line, whichever is higher. */
   share: number;
   /** The latest full month: the one the insight speaks of. */
@@ -157,14 +183,20 @@ export function spendingBars(
   const full = months.filter((month) => !month.isPartial);
   if (full.length < 2) return null;
   const before = full.slice(0, -1);
-  const average = sum(before.map((month) => month.expense)) / before.length;
-  const top = Math.max(average, ...full.map((month) => month.expense));
+  const average = sum(before.map((month) => month.spent)) / before.length;
+  const top = Math.max(average, ...full.map((month) => month.spent));
+  const highest = full.findIndex((month) => month.spent === Math.max(...full.map((m) => m.spent)));
+  const lowest = full.findIndex((month) => month.spent === Math.min(...full.map((m) => m.spent)));
+  const marked = new Set([highest, lowest, full.length - 1]);
   const shareOf = (value: number): number => (top === 0 ? 0 : value / top);
   return {
     bars: full.map((month, index) => ({
       label: month.label,
-      expense: month.expense,
-      share: shareOf(month.expense),
+      spent: month.spent,
+      unclassified: month.unclassified,
+      href: month.spentHref,
+      isMarked: marked.has(index),
+      share: shareOf(month.spent),
       isLatest: index === full.length - 1,
     })),
     average,

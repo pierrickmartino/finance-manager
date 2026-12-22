@@ -117,7 +117,7 @@ const OVERVIEW_TILES = ['overview-headline', 'overview-insight', 'overview-recen
 /** Analytics with every Card drawn, the ones with words on their marks among them. */
 async function openAnalytics(page: Page): Promise<void> {
   await page.goto('/analytics');
-  await expect(page.getByRole('table', { name: 'Heatmap' }).first()).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Profit per interval' }).first()).toBeVisible();
   await expect(page.locator(OVERVIEW_TILES[1]!)).toBeVisible();
   await expect(page.locator(`${OVERVIEW_TILES[2]!} li a`).first()).toBeVisible();
 }

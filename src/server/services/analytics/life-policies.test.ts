@@ -26,6 +26,7 @@ describe('Life policies in Net worth', () => {
     const card = await loadSection(t.ctx, MONTHLY, 'accountBalances');
 
     expect(netWorth!.value).toBe(770_000);
+    expect(netWorth).toMatchObject({ hasLifePolicies: true, hasRealEstate: false });
     expect(card.net.total).toBe(770_000);
     const points = new Map(netWorth!.sparkline.map((point) => [point.label, point.value]));
     expect([points.get('Feb 2025'), points.get('Mar 2025')]).toEqual([120_000, 720_000]);

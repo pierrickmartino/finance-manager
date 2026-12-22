@@ -91,6 +91,14 @@ function exceptWords(query: ReportQuery, formatDate: (iso: string) => string): s
   return `, except ${formatDate(range.except.from)} to ${formatDate(range.except.to)}`;
 }
 
+/** Unclassified as a filter names it, with the one direction it keeps, if any. */
+function unclassifiedName({ filters }: ReportQuery): string {
+  const direction = filters.unclassifiedDirection;
+  return direction
+    ? `${UNCLASSIFIED_LABEL} (${MONEY_DIRECTION_LABELS[direction].toLowerCase()})`
+    : UNCLASSIFIED_LABEL;
+}
+
 /**
  * A list of names per filter the query sets, Unclassified named last among the Category group
  * types it asks for (alone, it is their only name).
@@ -103,7 +111,7 @@ function filterNames(query: ReportQuery, choices: FilterChoices): [string, strin
       return option.group ? `${option.group} › ${option.label}` : option.label;
     });
     const withUnclassified = list.name === 'type' && query.filters.includeUnclassified;
-    return [list.label, withUnclassified ? [...names, UNCLASSIFIED_LABEL] : names];
+    return [list.label, withUnclassified ? [...names, unclassifiedName(query)] : names];
   });
   return lists.filter(([, names]) => names.length > 0);
 }

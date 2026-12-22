@@ -33,9 +33,10 @@ export function rate(decimalText: string): string {
   return formatRate(decimalText, PROMPT_NUMBER_FORMAT);
 }
 
-/** A change in CHF with its explicit sign (ADR-0033): "+CHF 500", "-CHF 58", "CHF 0". */
+/** A change in CHF with its explicit sign (ADR-0044): "CHF +500", "CHF -58", "CHF 0". */
 export function signedChf(minor: number): string {
-  return `${signOf(minor)}${chf(Math.abs(minor))}`;
+  const number = formatAmount(Math.abs(minor), PROMPT_NUMBER_FORMAT, { isWhole: true });
+  return `${BASE_CURRENCY} ${signOf(minor)}${number}`;
 }
 
 /** A change as a share with its explicit sign and one decimal: "+25.0%". */
@@ -48,7 +49,7 @@ export function share(part: number): string {
   return formatPercent(part, PROMPT_NUMBER_FORMAT);
 }
 
-/** A change's amount, then its % when there is one: "+CHF 500 (+25.0%)". */
+/** A change's amount, then its % when there is one: "CHF +500 (+25.0%)". */
 export function changeInWords(change: Pick<KeyFigureChange, 'amount' | 'percent'>): string {
   const amount = signedChf(change.amount);
   return change.percent === null ? amount : `${amount} (${signedPercent(change.percent)})`;

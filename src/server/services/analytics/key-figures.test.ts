@@ -134,7 +134,7 @@ describe('Key figures', () => {
 
     const [netWorth, netCashFlow] = await figuresOf(MONTHLY);
 
-    expect(netWorth.href).toBe('/accounts?date=2025-05-20');
+    expect(netWorth.href).toMatch(/^\/accounts\?date=2025-05-20&origin=analytics&/);
     expect(await drilled(netCashFlow)).toBe(58_000);
     expect(originOf(netCashFlow.href)).toEqual({
       kind: 'analytics',
@@ -170,7 +170,7 @@ describe('Key figures', () => {
         kind: 'analytics',
         page: { period, cardPeriods: {} },
       });
-      expect(netWorth.href).toBe('/accounts?date=2025-05-20');
+      expect(netWorth.href).toMatch(/^\/accounts\?date=2025-05-20&origin=analytics&/);
     }
   });
 

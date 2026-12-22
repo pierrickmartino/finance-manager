@@ -22,11 +22,11 @@ function insightLines({ months, period }: InsightFlow): string[] | null {
   if (!insight || !bars || !latest) return null;
   const before = bars.bars.length - 1;
   return [
-    `Month: ${latest.label}, the last complete month. This section does not follow the Period: it sets that month's spending against the complete months before it. Spending is shown as a positive amount.`,
+    `Month: ${latest.label}, the last complete month. This section does not follow the Period: it sets that month's spending against the complete months before it. Spending is Expense plus the money out still Unclassified, shown as a positive amount.`,
     '',
-    `${insight.headline} ${insight.detail.join('')}`,
+    insight.detail.join(''),
     '',
-    `- Spending in ${latest.label}: ${chf(latest.expense)}.`,
+    `- Spending in ${latest.label}: ${chf(latest.spent)}.`,
     `- Monthly average of the ${before} complete month${before === 1 ? '' : 's'} before it: ${chf(Math.round(bars.average))}.`,
   ];
 }

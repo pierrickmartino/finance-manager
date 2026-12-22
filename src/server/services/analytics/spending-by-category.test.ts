@@ -213,12 +213,12 @@ describe('Spending by Category', () => {
   });
 
   describe('with money still Unclassified', () => {
-    it('draws it net as the last part, every share and the total counting it', async () => {
+    it('draws the money out as the last part, every share and the total counting it, the money in left out', async () => {
       fixToday('2025-03-20');
       const { ubs } = await dataset(['Rent', 'Groceries']);
-      // -400.00 spent and a 100.00 refund, neither identified: -300.00 net.
+      // -300.00 spent and 100.00 received, neither identified.
       await seedUnclassified(ubs, [
-        ['2025-02-05', -40_000],
+        ['2025-02-05', -30_000],
         ['2025-02-20', 10_000],
       ]);
 
@@ -249,6 +249,7 @@ describe('Spending by Category', () => {
         },
       ]);
       expect(card.total.value).toBe(-220_000);
+      expect(card.unclassifiedIn).toBe(10_000);
       // The total's Drill-down holds the Unclassified Transactions; Unclassified's adds up to it.
       expect(await opensEachLink(card, {})).toEqual([-220_000, -100_000, -90_000, -30_000]);
     });
@@ -276,37 +277,39 @@ describe('Spending by Category', () => {
       ]);
     });
 
-    it('draws a positive net as a counter part', async () => {
+    it('never nets an Unclassified salary against spending', async () => {
       fixToday('2025-03-20');
       const { ubs } = await dataset(['Rent']);
       await seedUnclassified(ubs, [
         ['2025-02-05', -5_000],
-        ['2025-02-20', 25_000],
+        ['2025-02-20', 865_000],
       ]);
 
       const card = await loadSection(t.ctx, MONTHLY, 'spendingByCategory');
 
-      expect(card.total.value).toBe(-80_000);
+      // Spent = Expense + Unclassified money out, and each share is of that total.
+      expect(card.total.value).toBe(-105_000);
+      expect(card.unclassifiedIn).toBe(865_000);
       expect(marked(card)).toEqual([
         {
           label: 'Living › Rent',
           value: -100_000,
-          share: 100_000 / 120_000,
+          share: 100_000 / 105_000,
           isUnclassified: false,
           isCounter: false,
         },
         {
           label: 'Unclassified',
-          value: 20_000,
-          share: 20_000 / 120_000,
+          value: -5_000,
+          share: 5_000 / 105_000,
           isUnclassified: true,
-          isCounter: true,
+          isCounter: false,
         },
       ]);
-      expect(await opensEachLink(card, {})).toEqual([-80_000, -100_000, 20_000]);
+      expect(await opensEachLink(card, {})).toEqual([-105_000, -100_000, -5_000]);
     });
 
-    it('draws no part when it nets to zero', async () => {
+    it('counts a payment even when a receipt cancels it out', async () => {
       fixToday('2025-03-20');
       const { ubs } = await dataset(['Rent']);
       await seedUnclassified(ubs, [
@@ -316,8 +319,11 @@ describe('Spending by Category', () => {
 
       const card = await loadSection(t.ctx, MONTHLY, 'spendingByCategory');
 
-      expect(parts(card)).toEqual([{ label: 'Living › Rent', value: -100_000, share: 1 }]);
-      expect(card.total.value).toBe(-100_000);
+      expect(parts(card)).toEqual([
+        { label: 'Living › Rent', value: -100_000, share: 100_000 / 105_000 },
+        { label: 'Unclassified', value: -5_000, share: 5_000 / 105_000 },
+      ]);
+      expect(card.total.value).toBe(-105_000);
     });
 
     it('counts a Transaction awaiting confirmation as a Transfer', async () => {

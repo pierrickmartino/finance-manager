@@ -69,8 +69,6 @@ function AccountDots({ count }: { count: number }) {
   );
 }
 
-const toneOfAmount = (value: number | null): string => ((value ?? 0) < 0 ? 'text-negative' : '');
-
 /** What has no logo, in the place of a Bank's: an icon on the monogram's plate. */
 function IconMark({ name }: { name: IconName }) {
   return (
@@ -88,6 +86,15 @@ function ItemMarks({ item }: { item: StripItem }) {
   if ('isLifePolicy' in item) return <IconMark name="shield" />;
   if (!('accountCount' in item)) return <IconMark name="mortgages" />;
   return <Logo name={item.name} logoUrl={item.logoUrl} />;
+}
+
+const wholeUnits = (minor: number): number => Math.round(minor / 100);
+
+/** Whether the amounts as shown, each rounded to whole francs, miss their shown subtotal. */
+function isOffByRounding({ items, total }: BankStripMark | RealEstateStripMark): boolean {
+  if (total === null || items.some((item) => item.value === null)) return false;
+  const shown = items.reduce((sum, item) => sum + wholeUnits(item.value!), 0);
+  return shown !== wholeUnits(total);
 }
 
 interface BankStripProps {
@@ -126,9 +133,8 @@ export function BankStrip({ mark, label }: BankStripProps) {
               <span className="min-w-0 flex-1 truncate">{item.name}</span>
               {'accountCount' in item && <AccountDots count={item.accountCount} />}
               {'isLifePolicy' in item && <span className="sr-only">Life policy</span>}
-              <span
-                className={`shrink-0 text-right whitespace-nowrap tabular-nums ${isNegative(item) ? 'text-negative' : ''}`}
-              >
+              {/* A balance is stated, never coloured (ADR-0044). */}
+              <span className="shrink-0 text-right whitespace-nowrap tabular-nums">
                 {amountText(item.value, money)}
               </span>
             </Link>
@@ -136,8 +142,13 @@ export function BankStrip({ mark, label }: BankStripProps) {
         ))}
       </ul>
       <p className="flex items-baseline justify-between gap-3 border-t border-rule pt-1.5 text-sm font-medium">
-        <span>{label} subtotal</span>
-        <span className={`tabular-nums ${toneOfAmount(mark.total)}`}>
+        <span>
+          {label} subtotal
+          {isOffByRounding(mark) && (
+            <span className="text-xs font-normal text-muted"> · amounts rounded</span>
+          )}
+        </span>
+        <span className="shrink-0 whitespace-nowrap tabular-nums">
           {amountText(mark.total, money)}
         </span>
       </p>
@@ -164,9 +175,7 @@ export function NetRow({ net }: { net: AccountBalancesNet }) {
       <span>
         Net worth <span className="text-xs font-normal text-muted">· {countedText(net)}</span>
       </span>
-      <span className={`whitespace-nowrap tabular-nums ${toneOfAmount(net.total)}`}>
-        {amountText(net.total, money)}
-      </span>
+      <span className="whitespace-nowrap tabular-nums">{amountText(net.total, money)}</span>
     </Link>
   );
 }

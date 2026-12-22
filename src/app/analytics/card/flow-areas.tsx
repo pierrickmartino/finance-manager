@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { gradientFill, RampGradient, useRampGradientIds } from '@/components/ramp-gradient';
+import { useFormatter } from '@/components/formatter-provider';
 import { RAMP_FILLS, type RampFill } from '@/lib/color/ramp-fills';
 import type { FlowPoint } from '@/lib/reporting/line-flow';
 import { intervalLabel } from '@/lib/reporting/interval-label';
 import { flowSeriesAt, type FlowSeries } from '@/lib/reporting/line-flow';
 import { scaleOf, type Scale } from '@/lib/reporting/plot-scale';
-import { flowKnots } from '@/lib/reporting/flow-knots';
+import { valueAxisOf } from '@/lib/reporting/value-axis';
 import { pathThrough, type Spot } from '@/lib/reporting/smooth-path';
 import { CHART_TOOLTIP_CLASS, tooltipSideClass } from './chart-tooltip';
 import { useMoney } from './marks';
@@ -16,9 +17,9 @@ import { PLOT_FIGURES_ATTRIBUTE, usePlotPointer } from './use-plot-pointer';
 
 /**
  * A line flow's mark (docs/design-system.md, "Charts"; GLOSSARY: Card): two overlapping areas,
- * income and expense, each a ramp gradient under its flat line curving smoothly through its
- * points (one a week by day: src/lib/reporting/flow-knots.ts), so the gap between
- * them is the Profit. Each series is one path, whatever the number of points; only the hovered or focused
+ * income and expense, each a ramp gradient under its flat line running straight through every
+ * point, so a salary shows as the step it is (ADR-0047), and the gap between them is the Profit.
+ * Round values are ruled across and written at the left. Each series is one path, whatever the number of points; only the hovered or focused
  * point draws more: a crosshair, its dots and its figures, Income and Expense each a link to
  * its column's Drill-down. A segment reaching a partial point is dashed and that point's dots
  * are hollow. Amounts in minor units, shown in the Base currency.
@@ -81,9 +82,9 @@ function runsOf(points: readonly FlowPoint[]): Run[] {
   }, []);
 }
 
-/** Where a series' knots sit: the points its curve passes through. */
-const spotsOf = (values: readonly number[], knots: readonly number[], scale: Scale): Spot[] =>
-  knots.map((i) => ({ x: scale.x(i), y: scale.y(values[i]!) }));
+/** Where a series' points sit. */
+const spotsOf = (values: readonly number[], scale: Scale): Spot[] =>
+  values.map((value, i) => ({ x: scale.x(i), y: scale.y(value) }));
 
 interface PlotProps {
   points: FlowPoint[];
@@ -95,10 +96,6 @@ function FlowPlot({ points, scale }: PlotProps) {
   const idOf = useRampGradientIds();
   const runs = runsOf(points);
   const last = points.length - 1;
-  const knots = flowKnots(points);
-  /** A stretch of a series' curve, between two points that are both knots. */
-  const curveOf = (spots: readonly Spot[], from: number, to: number) =>
-    pathThrough(spots, knots.indexOf(from), knots.indexOf(to), { isSmooth: true });
   return (
     <svg
       viewBox="0 0 100 100"
@@ -114,7 +111,6 @@ function FlowPlot({ points, scale }: PlotProps) {
       {[...SERIES_ORDER].reverse().map((series) => {
         const spots = spotsOf(
           points.map((point) => point[series]),
-          knots,
           scale,
         );
         const zero = scale.y(0);
@@ -122,14 +118,14 @@ function FlowPlot({ points, scale }: PlotProps) {
           <g key={series}>
             {points.length > 1 && (
               <path
-                d={`${curveOf(spots, 0, last)} L${scale.x(last)},${zero} L${scale.x(0)},${zero} Z`}
+                d={`${pathThrough(spots, 0, last)} L${scale.x(last)},${zero} L${scale.x(0)},${zero} Z`}
                 fill={gradientFill(idOf(series))}
               />
             )}
             {runs.map((run) => (
               <path
                 key={run.from}
-                d={curveOf(spots, run.from, run.to)}
+                d={pathThrough(spots, run.from, run.to)}
                 fill="none"
                 className={SERIES[series].stroke}
                 strokeWidth={2}
@@ -151,6 +147,32 @@ function FlowPlot({ points, scale }: PlotProps) {
         vectorEffect="non-scaling-stroke"
       />
     </svg>
+  );
+}
+
+/** The round values ruled across the plot, zero apart: it has the plot's own line. */
+const ticksOf = (values: readonly number[]): number[] => {
+  const [low, high] = [Math.min(0, ...values), Math.max(0, ...values)];
+  return valueAxisOf(values).ticks.filter((tick) => tick !== 0 && tick >= low && tick <= high);
+};
+
+/** Each tick's hairline, its value written in the gutter at the plot's left. */
+function PlotTicks({ ticks, scale }: { ticks: readonly number[]; scale: Scale }) {
+  const fmt = useFormatter();
+  return (
+    <div className="pointer-events-none absolute inset-0" aria-hidden data-testid="plot-ticks">
+      {[0, ...ticks].map((tick) => (
+        <div
+          key={tick}
+          className={`absolute inset-x-0 ${tick === 0 ? '' : 'border-t border-rule'}`}
+          style={{ top: `${scale.y(tick)}%` }}
+        >
+          <span className="absolute right-full mr-2 -translate-y-1/2 text-xs whitespace-nowrap text-muted tabular-nums">
+            {fmt.amount(tick, { isWhole: true })}
+          </span>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -268,7 +290,7 @@ export function FlowSwatches({ className = '', last }: { className?: string; las
 function FlowLegend({ points, hasSwatches }: { points: FlowPoint[]; hasSwatches: boolean }) {
   return (
     <>
-      <div className="mt-3 flex justify-between text-xs text-muted" aria-hidden>
+      <div className="mt-3 mr-2 ml-14 flex justify-between text-xs text-muted" aria-hidden>
         <span>{intervalLabel(points[0]!)}</span>
         {points.length > 1 && <span>{intervalLabel(points.at(-1)!)}</span>}
       </div>
@@ -295,10 +317,8 @@ interface FlowAreasProps {
  */
 export function FlowAreas({ points, hasLegendElsewhere = false }: FlowAreasProps) {
   const money = useMoney();
-  const scale = scaleOf(
-    points.length,
-    points.flatMap((point) => [point.income, point.expense]),
-  );
+  const values = points.flatMap((point) => [point.income, point.expense]);
+  const scale = scaleOf(points.length, values);
   const pointer = usePlotPointer(points.length, (index, height) => {
     const picked = points[index]!;
     return HREF_OF[flowSeriesAt(height, picked, scale)](picked);
@@ -310,12 +330,13 @@ export function FlowAreas({ points, hasLegendElsewhere = false }: FlowAreasProps
   const last = intervalLabel(points.at(-1)!);
 
   return (
-    // From `lg` up the card's height is set, and the plot takes what its facts leave.
-    <figure className="flex flex-col lg:flex-1">
+    // From `xl` up the card's height is set by the Card beside it, and the plot takes what its facts leave.
+    <figure className="flex flex-col xl:flex-1">
       <div
-        className="relative mx-2 mt-2 h-40 lg:h-auto lg:min-h-24 lg:flex-1"
+        className="relative mt-2 mr-2 ml-14 h-48 xl:h-auto xl:min-h-24 xl:flex-1"
         onBlur={pointer.onBlur}
       >
+        <PlotTicks ticks={ticksOf(values)} scale={scale} />
         <FlowPlot points={points} scale={scale} />
         {point && <ActivePoint point={point} index={active!} scale={scale} />}
         <PlotControl

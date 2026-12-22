@@ -1,5 +1,6 @@
 import { addHref } from '@/lib/add-param';
 import { isPeriodPreset, type PeriodPreset } from '@/lib/analytics/period';
+import { originToParams, type DrillOrigin } from '@/lib/reporting/drill-origin';
 import { searchValues, transactionsHref, withQuery } from '@/lib/transactions/links';
 import type { AccountKind } from '@/lib/accounts/kinds';
 import type { LedgerList } from '@/server/services/accounts/ledger-locate';
@@ -10,17 +11,21 @@ export type { LedgerList };
 
 /**
  * An Accounts page link: the selected Account, the date and the account kind the list is
- * narrowed to.
+ * narrowed to, and where it was opened from when it should link back there (Analytics).
  */
 export function accountsHref(params: {
   account?: string;
   date?: string;
   kind?: AccountKind;
+  origin?: DrillOrigin;
 }): string {
   const search = new URLSearchParams();
   if (params.account) search.set('account', params.account);
   if (params.date) search.set('date', params.date);
   if (params.kind) search.set('kind', params.kind);
+  if (params.origin) {
+    for (const [name, value] of originToParams(params.origin)) search.set(name, value);
+  }
   const query = search.toString();
   return query ? `/accounts?${query}` : '/accounts';
 }

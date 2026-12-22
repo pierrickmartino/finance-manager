@@ -17,11 +17,10 @@ import {
   ASIDE_CLASS,
   BODY_CLASS,
   CARD_GROUPS_CLASS,
-  CARD_HALF_CLASS,
   CARD_PAIR_CLASS,
   PAGE_CLASS,
   PARTS_CLASS,
-  PERIOD_GROUP,
+  BREAKDOWN_GROUP,
   PERIOD_HEADER_CLASS,
   PLACEHOLDER_BLOCK_CLASS,
   SPINE_CLASS,
@@ -75,7 +74,7 @@ export default function Loading(): ReactElement {
             />
           </aside>
           <div className={CARD_GROUPS_CLASS}>
-            <CardGroup title={PERIOD_GROUP}>
+            <CardGroup title={BREAKDOWN_GROUP}>
               <div className={CARD_PAIR_CLASS}>
                 <SectionPlaceholder
                   name={SPENDING_BY_CATEGORY}
@@ -89,13 +88,11 @@ export default function Loading(): ReactElement {
                 frame="card"
                 blockClassName={PLACEHOLDER_BLOCK_CLASS.profitPerInterval}
               />
-              <div className={CARD_HALF_CLASS}>
-                <SectionPlaceholder
-                  name={EUR_FX_RATE}
-                  frame="card"
-                  blockClassName={PLACEHOLDER_BLOCK_CLASS.eurFxRate}
-                />
-              </div>
+              <SectionPlaceholder
+                name={EUR_FX_RATE}
+                frame="card"
+                blockClassName={PLACEHOLDER_BLOCK_CLASS.eurFxRate}
+              />
             </CardGroup>
           </div>
         </div>

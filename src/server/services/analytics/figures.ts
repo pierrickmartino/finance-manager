@@ -1,5 +1,6 @@
 import { averaged, drillUrl } from '@/lib/reporting/drill-link';
 import { analyticsDrillOrigin, type DrillOrigin } from '@/lib/reporting/drill-origin';
+import type { AccountBalancesCard } from '@/lib/analytics/cards';
 import type { ChartSource } from '@/lib/reporting/chart-data';
 import { drillLinks, toChartSource } from '@/lib/reporting/pivot-source';
 import type { ReportTable } from '../reporting';
@@ -40,10 +41,10 @@ export function statusOf(report: ReportTable): SectionStatus {
 
 /**
  * What the Key figures read from elsewhere, sharing their promises rather than run them again:
- * the Account balances' status and Net worth's trend.
+ * the Account balances (their status, and whether any Real Estate or Life policy counts) and Net worth's trend.
  */
 export interface SharedSections {
-  balances: Promise<SectionStatus>;
+  balances: Promise<SectionStatus & Pick<AccountBalancesCard, 'realEstate' | 'net'>>;
   trend: Promise<ReportTable>;
 }
 

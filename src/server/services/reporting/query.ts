@@ -106,6 +106,14 @@ const filtersInput = z
      */
     includeUnclassified: z.boolean(),
     /**
+     * With `includeUnclassified`: keeps only money in, or only money out, of what is still
+     * Unclassified, leaving the Categories' amounts whole. "Spent" reads it (ADR-0047): Expense
+     * net of its refunds, plus the Unclassified money out.
+     */
+    unclassifiedDirection: z.enum(MONEY_DIRECTIONS, {
+      error: 'Unclassified direction must be in or out',
+    }),
+    /**
      * Keeps only money in (positive) or money out (negative), by each reported amount's own
      * sign: a Split line's, not its Transaction's.
      */

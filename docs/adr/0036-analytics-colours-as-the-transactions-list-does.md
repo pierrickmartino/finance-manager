@@ -12,7 +12,7 @@ The Analytics critique found every outflow in Recent transactions in coral with 
 
 ## Considered Options
 
-- **Amounts in every legend row of the large ring.** Not done: the large ring's list names each part by its own name and share by design, its amount shown in the hole on hover or focus, which already links each row to its part.
+- **Amounts in every legend row of the large ring.** Not done: the large ring's list names each part by its own name and share by design, its amount shown in the hole on hover or focus, which already links each row to its part. (Superseded by ADR-0047: the list carries each amount.)
 - **More tones from the chart palette for the ring.** Rejected: the ring draws in the ramp, Analytics' atmosphere (ADR-0017), and categorical hues would turn it into a second legend to learn.
 
 ## Consequences

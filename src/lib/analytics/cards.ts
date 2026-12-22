@@ -37,12 +37,14 @@ export interface LinkedTotal {
 
 /**
  * Spending by Category: a ring of the Expense Categories over the whole Period, the seven largest
- * named and the rest folded into "Other", the total in its hole.
+ * named and the rest folded into "Other", then the Unclassified money out, the total in its hole.
  */
 export interface SpendingByCategoryCard extends CardBase {
   id: 'spending-by-category';
   slices: RingSlice[];
   total: LinkedTotal;
+  /** Unclassified money in over the Period, CHF minor units: said beside the ring, never in it. */
+  unclassifiedIn: number;
 }
 
 /**

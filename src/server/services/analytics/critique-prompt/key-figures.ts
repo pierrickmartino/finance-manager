@@ -5,6 +5,7 @@ import { periodOf } from '../../reporting/periods';
 import { comparisonPeriod } from '../comparison-period';
 import { KEY_FIGURES, type KeyFigure, type KeyFigureId } from '../key-figures';
 import type { AnalyticsReading } from '../reading';
+import type { KeyFigureChange } from '../key-figure-change';
 import { changeInWords, chf, readingInWords } from './format';
 
 /**
@@ -21,13 +22,29 @@ function figure(figures: readonly KeyFigure[], id: KeyFigureId): KeyFigure {
   return found;
 }
 
-/** Net worth against its value at the end of the previous Interval, the day before it began. */
-function netWorthLines({ value, change }: KeyFigure, { to, grain }: AnalyticsReading): string[] {
+/** Net worth's change over the Period, when the data reaches back to its start. */
+const periodChangeLines = (change: KeyFigureChange | null, from: string): string[] =>
+  change
+    ? [`  Change since the Period's start, ${dayInWords(from, true)}: ${changeInWords(change)}.`]
+    : [];
+
+/**
+ * Net worth over the Period, then against its value at the end of the previous Interval, the day
+ * before it began.
+ */
+function netWorthLines(
+  { value, periodChange, change }: KeyFigure,
+  { from, to, grain }: AnalyticsReading,
+): string[] {
   const end = addDays(periodOf(to, grain).from, -1);
   const compared = change
     ? `Change since ${dayInWords(end, true)}, the end of the previous Interval: ${changeInWords(change)}.`
     : 'Not compared: no earlier balance.';
-  return [`- Net worth today: ${chf(value)}.`, `  ${compared}`];
+  return [
+    `- Net worth today: ${chf(value)}.`,
+    ...periodChangeLines(periodChange, from),
+    `  ${compared}`,
+  ];
 }
 
 /** Net cash flow against the Comparison period, or why it is not compared. */

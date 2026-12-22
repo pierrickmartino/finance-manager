@@ -30,6 +30,8 @@ import type { ServiceContext } from '@/server/services/context';
 import { ServiceError } from '@/server/services/errors';
 import { getRateStatus } from '@/server/services/fx';
 import { swissToday } from '@/server/services/fx/dates';
+import { BackTo } from '@/app/drill/drill-table';
+import { backLink, originFromParams } from '@/lib/reporting/drill-origin';
 import { AccountDetail, type EarlierBalance } from './account-detail';
 import { CreateAccountForm } from './account-form';
 import {
@@ -186,6 +188,12 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
     <NavTransition>
       <AccountsPendingProvider>
         <section className="flex flex-col gap-6">
+          {/* Opened from a figure of Analytics: the way back to it, as a Drill-down has. */}
+          {params.origin === 'analytics' && (
+            <div className="-mb-3">
+              <BackTo {...backLink(originFromParams(params))} />
+            </div>
+          )}
           <TitleRow aside={<AddAccountButton />}>
             <h1 className={PAGE_TITLE_CLASS}>Accounts</h1>
           </TitleRow>

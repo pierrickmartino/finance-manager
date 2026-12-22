@@ -1,13 +1,16 @@
-import { accountsHref } from '@/lib/accounts/links';
-import { analyticsDrillUrl } from '@/lib/analytics/links';
+import { analyticsAccountsHref, analyticsDrillUrl } from '@/lib/analytics/links';
 import { periodCaption } from '@/lib/analytics/period';
+import { BASE_CURRENCY } from '@/lib/currency';
+import { listAccounts } from '../accounts';
 import type { ServiceContext } from '../context';
+import { getRateStatus } from '../fx';
 import { runReportQuery, type ReportTable } from '../reporting';
 import type { SharedSections } from './figures';
 import {
   flowsComparisonNote,
   netCashFlowChange,
   netWorthChange,
+  netWorthPeriodChange,
   type Comparison,
   type KeyFigureChange,
 } from './key-figure-change';
@@ -53,10 +56,21 @@ export interface KeyFigure {
   /** Where the amount opens: its Drill-down, or the Accounts as of today for Net worth. */
   href: string;
   unconverted: KeyFigureUnconverted;
+  /**
+   * Net worth's change over the Period, the Profit and loss's foot: what its sparkline draws. Null
+   * for Net cash flow, itself read over the Period, and when the data doesn't reach back.
+   */
+  periodChange: KeyFigureChange | null;
   /** Against the figure's earlier value; null when there is none to compare with. */
   change: KeyFigureChange | null;
   /** Why there is no change, where the reader should be told (`flowsComparisonNote`); else null. */
   changeNote: string | null;
+  /** Net worth also counts Real Estate, whose Valuations move it. */
+  hasRealEstate: boolean;
+  /** Net worth also counts Life policies, whose entered values move it. */
+  hasLifePolicies: boolean;
+  /** Why the FX rates it is converted at are Stale; null when they are not, or it needs none. */
+  staleReason: string | null;
   /** Its recent trend, a point per interval of the Period; the current one partial. */
   sparkline: SparklinePoint[];
 }
@@ -84,6 +98,12 @@ function runNetCashFlow(ctx: ServiceContext, reading: AnalyticsReading): Promise
   });
 }
 
+/** Why the FX rates are Stale, when some Account needs one: CHF alone is never out of date. */
+async function staleReasonOf(ctx: ServiceContext): Promise<string | null> {
+  const [accounts, status] = await Promise.all([listAccounts(ctx), getRateStatus(ctx)]);
+  return accounts.some(({ currency }) => currency !== BASE_CURRENCY) ? status.staleReason : null;
+}
+
 export async function keyFigures(
   ctx: ServiceContext,
   reading: AnalyticsReading,
@@ -91,11 +111,12 @@ export async function keyFigures(
   comparisonLoad: Promise<Comparison>,
 ): Promise<AnalyticsKeyFigures> {
   const { from, to: today } = reading;
-  const [flow, comparison, balances, trend] = await Promise.all([
+  const [flow, comparison, balances, trend, staleReason] = await Promise.all([
     runNetCashFlow(ctx, reading),
     comparisonLoad,
     sections.balances,
     sections.trend,
+    staleReasonOf(ctx),
   ]);
   const netWorthValue = netWorthToday(trend);
   const netCashFlowValue = flow.total ?? 0;
@@ -108,10 +129,14 @@ export async function keyFigures(
         value: netWorthValue,
         // Real Estate counts in Net worth even with no Account (ADR-0045).
         isEmpty: balances.isEmpty && trend.rows.length === 0,
-        href: accountsHref({ date: today }),
+        href: analyticsAccountsHref(reading.page, today),
         unconverted: { count: balances.unconvertedCount, counted: 'Account' },
+        periodChange: netWorthPeriodChange(comparison, trend, netWorthValue),
         change: netWorthChange(comparison, trend, netWorthValue),
         changeNote: null,
+        hasRealEstate: balances.realEstate.items.length > 0,
+        hasLifePolicies: balances.net.lifePolicyCount > 0,
+        staleReason,
         sparkline: netWorthSparkline(trend),
       },
       {
@@ -122,8 +147,12 @@ export async function keyFigures(
         isEmpty: false,
         href: analyticsDrillUrl(reading.page, flow.query, {}),
         unconverted: { count: flow.unconvertedCount, counted: 'Transaction' },
+        periodChange: null,
         change: netCashFlowChange(comparison, netCashFlowValue),
         changeNote: flowsComparisonNote(comparison),
+        hasRealEstate: false,
+        hasLifePolicies: false,
+        staleReason: null,
         sparkline: netCashFlowSparkline(flow, reading),
       },
     ],
