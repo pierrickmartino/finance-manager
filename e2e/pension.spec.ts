@@ -1,7 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
-import { createHolder } from '../src/server/services/pension';
+import {
+  createHolder,
+  createPensionAsset,
+  deletePensionAsset,
+  recordPensionAssetValue,
+} from '../src/server/services/pension';
 import { chooseOption, openAccountSettings } from './support/accounts';
 import { addDrawer, openAddFromMenu } from './support/add-drawer';
 import { textContrastFailures } from './support/contrast';
@@ -332,4 +337,39 @@ test('adds a Life policy, enters its surrender values and closes it with a final
   await page.getByRole('button', { name: 'Delete Life policy' }).click();
   await expect(page).toHaveURL(/\/accounts\/pension$/);
   await expect(row).toHaveCount(0);
+});
+
+test('the bell says a Pension asset was last valued long ago and opens its page', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  const name = `Dated fund ${suffix}`;
+  const assetId = await withServices(async (ctx) => {
+    const holder = await createHolder(ctx, { name: `Nora ${suffix}` });
+    const asset = await createPensionAsset(ctx, {
+      name,
+      holderId: holder.id,
+      type: 'pension_fund',
+    });
+    await recordPensionAssetValue(ctx, asset.id, { date: '2024-01-31', amountMinor: 90_000_00 });
+    return asset.id;
+  });
+
+  try {
+    await page.goto('/accounts/pension');
+    await page.getByRole('button', { name: 'Notifications' }).click();
+    const item = page
+      .getByRole('dialog', { name: /Needs attention/ })
+      .getByRole('link', { name: new RegExp(name) });
+    await expect(item).toContainText('Old value');
+    await expect(item).toContainText(
+      `${name} was last valued 31.01.2024: enter its new certificate`,
+    );
+    await item.click();
+    await expect(page).toHaveURL(new RegExp(`/accounts/pension/assets/${assetId}$`));
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+  } finally {
+    // The bell is every later test's too.
+    await withServices((ctx) => deletePensionAsset(ctx, assetId));
+  }
 });
