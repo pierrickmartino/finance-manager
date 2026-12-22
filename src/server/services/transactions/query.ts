@@ -34,7 +34,8 @@ export const UNCLASSIFIED_CONDITION = `t.category_id IS NULL AND t.transfer_id I
 /**
  * `only`: Transactions with a Transfer side, themselves or through a Split line (ADR-0005).
  * `exclude`: Transactions that are not themselves a Transfer side; a split Transaction with a
- * Transfer line stays, since its other lines are income or expense.
+ * Transfer line stays, since its other lines are income or expense. The Tag filter then matches
+ * only the parts that are not Transfer sides, the ones a Tag total counts.
  */
 export const TRANSFER_FILTERS = ['only', 'exclude'] as const;
 export type TransferFilter = (typeof TRANSFER_FILTERS)[number];
@@ -213,6 +214,20 @@ function splitLineHasTag(p: string): string {
   return `EXISTS (SELECT 1 FROM split_line_tag slt WHERE slt.split_line_id = sl.id AND slt.tag_id = ${p}::uuid)`;
 }
 
+/**
+ * The list's Tag filter: a Transaction carrying the Tag in placeholder `p` itself or through any
+ * Split line. With Transfers excluded, a part that is a Transfer side matches nothing: neither a
+ * Transfer line's own Tag, nor its Transaction's when every line is a Transfer side.
+ */
+function tagCondition(p: string, excludesTransfers: boolean): string {
+  if (!excludesTransfers) {
+    return `(${transactionHasTag(p)} OR ${splitLineExists(splitLineHasTag(p))})`;
+  }
+  const counted = 'sl.transfer_id IS NULL';
+  return `((${transactionHasTag(p)} AND (NOT ${IS_SPLIT} OR ${splitLineExists(counted)}))
+    OR ${splitLineExists(`${counted} AND ${splitLineHasTag(p)}`)})`;
+}
+
 /** The filters the export applies to each Split line: the Category filters, the Payee and the Tag. */
 export type SplitLineFilter = Pick<
   ParsedQuery,
@@ -270,7 +285,7 @@ export function matchingAmountSql(
  * export. The Category filters match a Transaction by its own Category or, for a split
  * Transaction, by any one Split line meeting all of them (ADR-0004). The Payee filter matches a
  * Transaction by its own Payee or by any Split line naming that Payee itself (ADR-0006), and
- * the Tag filter by its own Tags or those of any Split line.
+ * the Tag filter by its own Tags or those of any Split line (see `tagCondition`).
  */
 export function filterConditions(input: ParsedQuery): SqlCondition {
   return buildConditions(input, true);
@@ -329,10 +344,7 @@ function buildConditions(input: ParsedQuery, matchSplitLines: boolean): SqlCondi
     conditions.push(own);
   }
   where(
-    (p) =>
-      matchSplitLines
-        ? `(${transactionHasTag(p)} OR ${splitLineExists(splitLineHasTag(p))})`
-        : transactionHasTag(p),
+    (p) => (matchSplitLines ? tagCondition(p, input.transfer === 'exclude') : transactionHasTag(p)),
     input.tagId,
   );
   where((p) => `(${UNCLASSIFIED_CONDITION}) = ${p}`, input.unclassified);
