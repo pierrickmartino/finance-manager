@@ -34,7 +34,7 @@ export async function renameTagAction(
 
 /**
  * Merges a Tag into another and opens that one (the merged Tag no longer exists), keeping the
- * list's filter and Period.
+ * list's filter, order and Period.
  */
 export async function mergeTagAction(
   id: string,
@@ -47,7 +47,7 @@ export async function mergeTagAction(
   redirect(tagsHrefAfterForm(formData, targetId));
 }
 
-/** Deletes a Tag, then opens the list without it, keeping its filter and Period. */
+/** Deletes a Tag, then opens the list without it, keeping its filter, order and Period. */
 export async function deleteTagAction(
   id: string,
   _previous: ActionResult<unknown> | null,

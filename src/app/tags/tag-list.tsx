@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ListOrderControl } from '@/components/list-order-control';
 import { Input } from '@/components/ui/input';
 import {
   CARD_CLASS,
@@ -14,7 +15,7 @@ import { LocationFields } from './form-location';
 import { tagsHref, type TagsPageLocation } from './location';
 
 interface TagListProps {
-  /** The Tags the filter shows. */
+  /** The Tags the filter shows, in the list's order. */
   tags: Tag[];
   /** Every Tag's total (GLOSSARY: Tag total), by Tag id. */
   totals: ReadonlyMap<string, TagTotal>;
@@ -23,9 +24,9 @@ interface TagListProps {
 }
 
 /**
- * The master list: a filter and the Tags A-Z with their Tag totals over the Period. No sum across
- * them: one Transaction may carry several Tags. Every link keeps the parts of the location it
- * doesn't change.
+ * The master list: a filter, the order, and the Tags with their Tag totals over the Period. No sum
+ * across them: one Transaction may carry several Tags. Every link keeps the parts of the location
+ * it doesn't change.
  */
 export function TagList({ tags, totals, location, fmt }: TagListProps) {
   const { query } = location;
@@ -48,6 +49,11 @@ export function TagList({ tags, totals, location, fmt }: TagListProps) {
           </Link>
         )}
       </form>
+      <ListOrderControl
+        label="Order Tags"
+        order={location.sort}
+        href={(sort) => tagsHref({ ...location, sort })}
+      />
 
       <ul className="flex max-h-[65vh] flex-col gap-0.5 overflow-y-auto">
         {tags.map((tag) => (

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PERIOD, presetPeriod, unpinnedPage } from '@/lib/analytics/period';
-import { tagsHref, tagsLocationOf } from '@/app/tags/location';
 import { DEFAULT_REPORT_QUERY, queryToParams } from './report-params';
 import {
   backLink,
@@ -204,35 +203,27 @@ describe('Drill-down origin', () => {
     ).toEqual({ kind: 'categoriesPerInterval', period: presetPeriod('all-time') });
   });
 
-  it('round-trips the Tags page with its Tag, filter and Period, and links back to it', () => {
-    const origin = tagsDrillOrigin(
-      tagsLocationOf({ tag: OLD_ID, q: 'été & co', period: 'year-to-date' }),
-    );
+  it('round-trips the Tags page with its Tag, filter, order and Period, and links back to it', () => {
+    const origin = tagsDrillOrigin({
+      tagId: OLD_ID,
+      query: 'été & co',
+      sort: 'spend',
+      period: 'year-to-date',
+    });
     const params = Object.fromEntries(originToParams(origin));
 
     expect(params).toEqual({
       origin: 'tags',
       originTag: OLD_ID,
       originQ: 'été & co',
+      originSort: 'spend',
       originPeriod: 'year-to-date',
     });
     expect(originFromParams(params)).toEqual(origin);
     expect(backLink(originFromParams(params))).toEqual({
-      href: `/tags?tag=${OLD_ID}&q=%C3%A9t%C3%A9+%26+co&period=year-to-date`,
+      href: `/tags?tag=${OLD_ID}&q=%C3%A9t%C3%A9+%26+co&sort=spend&period=year-to-date`,
       label: 'Back to Tags',
     });
-  });
-
-  it('carries every part the Tags page puts in its URL, its order included', () => {
-    const location = tagsLocationOf({
-      tag: OLD_ID,
-      q: 'trip',
-      period: 'quarter-to-date',
-      sort: 'spend',
-    });
-    const params = Object.fromEntries(originToParams(tagsDrillOrigin(location)));
-
-    expect(backLink(originFromParams(params)).href).toBe(tagsHref(location));
   });
 
   it('reads the Tags page with missing or unknown parts as its defaults', () => {

@@ -1,16 +1,17 @@
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { accountDetail, chooseOption, openAccountManage, openAddAccount } from './support/accounts';
-import { addExpenseCategory } from './support/categories';
-import { addTag, addTagDrawer } from './support/tags';
-import { swissToday } from '../src/server/services/fx/dates';
+import { addDays } from '../src/lib/dates';
 import { createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
 import { createCategory, createCategoryGroup } from '../src/server/services/categories';
+import { swissToday } from '../src/server/services/fx/dates';
 import { createTag } from '../src/server/services/tags';
 import { editClassification, splitTransaction } from '../src/server/services/transactions';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
+import { accountDetail, chooseOption, openAccountManage, openAddAccount } from './support/accounts';
+import { addExpenseCategory } from './support/categories';
 import { withServices } from './support/services';
+import { addTag, addTagDrawer } from './support/tags';
 import { chooseCategory, openMoreFilters, openTransaction } from './support/transactions';
 
 const UBS_OCTOBER = path.join(
@@ -220,6 +221,74 @@ test('manages Tags as master / detail, with each Tag’s totals and latest Trans
   await expect(page).toHaveURL(new RegExp(`/tags\\?q=${suffix}&period=year-to-date$`));
 });
 
+test('orders the Tags by largest spend, keeping the order through Period, Tag and filter', async ({
+  page,
+}) => {
+  const suffix = Date.now().toString(36);
+  const names = {
+    idle: `Aaa idle ${suffix}`,
+    refunded: `Bbb refunded ${suffix}`,
+    small: `Ccc small ${suffix}`,
+    large: `Zzz large ${suffix}`,
+  };
+  await withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Tag order bank ${suffix}` });
+    const account = await createAccount(ctx, {
+      bankId: bank.id,
+      kind: 'current',
+      importFormat: null,
+      name: `Tag order account ${suffix}`,
+      currency: 'CHF',
+      openingBalanceMinor: 0,
+      openingDate: '2021-01-01',
+    });
+    await createTag(ctx, names.idle);
+    for (const [name, amountMinor] of [
+      [names.refunded, 5000],
+      [names.small, -1000],
+      [names.large, -90000],
+    ] as const) {
+      const tag = await createTag(ctx, name);
+      const transaction = await createManualTransaction(ctx, {
+        accountId: account.id,
+        bookingDate: addDays(swissToday(), -10),
+        amountMinor,
+        description: `${name} charge`,
+      });
+      await editClassification(ctx, transaction.id, { tagIds: [tag.id] });
+    }
+  });
+  const inOrder = (...expected: string[]) => expected.map((name) => new RegExp(name));
+
+  await page.goto(`/tags?q=${suffix}`);
+  const list = page.getByRole('navigation', { name: 'Tags' });
+  const rows = list.getByRole('listitem');
+  await expect(rows).toHaveText(inOrder(names.idle, names.refunded, names.small, names.large));
+
+  // The largest spend first, then the smaller one, the one in credit, and the one with nothing.
+  const bySpend = inOrder(names.large, names.small, names.refunded, names.idle);
+  await list.getByRole('link', { name: 'Largest spend' }).click();
+  await expect(page).toHaveURL(new RegExp(`q=${suffix}&sort=spend$`));
+  await expect(rows).toHaveText(bySpend);
+
+  // Another Tag, another Period and another filter each keep the order.
+  await list.getByRole('link', { name: new RegExp(names.small) }).click();
+  await expect(page.getByRole('region', { name: `Tag ${names.small}` })).toBeVisible();
+  await expect(page).toHaveURL(/sort=spend/);
+  await page
+    .getByRole('form', { name: 'Tags Period' })
+    .getByRole('link', { name: 'Last 30 days' })
+    .click();
+  await expect(page).toHaveURL(/sort=spend&period=rolling-30-days$/);
+  await expect(rows).toHaveText(bySpend);
+  await list.getByRole('link', { name: 'Clear' }).click();
+  await expect(page).not.toHaveURL(/q=/);
+  await list.getByLabel('Filter Tags').fill(suffix);
+  await list.getByLabel('Filter Tags').press('Enter');
+  await expect(page).toHaveURL(new RegExp(`sort=spend&period=rolling-30-days&q=${suffix}$`));
+  await expect(rows).toHaveText(bySpend);
+});
+
 /** A Tag on CHF -30 of a split CHF -50 bill and on a CHF 10 refund, both booked today. */
 async function seedProject(suffix: string): Promise<string> {
   return withServices(async (ctx) => {
@@ -259,7 +328,7 @@ test('opens the Transactions behind a Tag’s total, out and in, and returns to 
 }) => {
   const suffix = Date.now().toString(36);
   const name = await seedProject(suffix);
-  await page.goto(`/tags?q=${suffix}&period=rolling-30-days`);
+  await page.goto(`/tags?q=${suffix}&sort=spend&period=rolling-30-days`);
   const pane = page.getByRole('region', { name: `Tag ${name}` });
   const rows = page.locator('tbody tr');
 
@@ -274,7 +343,7 @@ test('opens the Transactions behind a Tag’s total, out and in, and returns to 
 
     await page.getByRole('link', { name: 'Back to Tags' }).click();
     await expect(page).toHaveURL(
-      new RegExp(`/tags\\?tag=[0-9a-f-]+&q=${suffix}&period=rolling-30-days$`),
+      new RegExp(`/tags\\?tag=[0-9a-f-]+&q=${suffix}&sort=spend&period=rolling-30-days$`),
     );
     await expect(pane).toContainText('Total · Last 30 days');
   }

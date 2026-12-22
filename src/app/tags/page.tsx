@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { PeriodPendingProvider, PeriodPendingRegion } from '@/app/analytics/period-pending';
 import { presetLabel } from '@/lib/analytics/period';
+import { orderBySpend } from '@/lib/spend-order';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { swissToday } from '@/server/services/fx/dates';
@@ -28,8 +29,8 @@ interface TagsPageProps {
 
 /**
  * The managed list of Tags (spec 58-59), as master / detail, read over the page's own Period
- * (`?period=`, All time by default): the Tags A-Z on the left (filtered by `?q=`), each with its
- * Tag total; the selected one (`?tag=`, else the first shown) on the right with its report over the
+ * (`?period=`, All time by default): the Tags on the left, A-Z or by largest spend in the Period
+ * (`?sort=spend`) and filtered by `?q=`, each with its Tag total; the selected one (`?tag=`, else the first shown) on the right with its report over the
  * Period and its latest Transactions. A Tag is added from the Add button, in the Add drawer
  * (`?add=tag`, ADR-0046), or typed on a Transaction.
  */
@@ -43,7 +44,8 @@ export default async function TagsPage({ searchParams }: TagsPageProps) {
     getFormatter(),
   ]);
   const totals = new Map(tagTotals.map((tagTotal) => [tagTotal.tagId, tagTotal]));
-  const visible = filterTags(tags, asked.query);
+  const filtered = filterTags(tags, asked.query);
+  const visible = asked.sort === 'spend' ? orderBySpend(filtered, totals) : filtered;
   const selected = selectTag(tags, visible, asked.tagId);
   const location = { ...asked, tagId: selected?.id };
   const [report, activity, recent] = selected
