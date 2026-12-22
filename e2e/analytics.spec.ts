@@ -19,14 +19,13 @@ import { backfillRates, type EcbRateSource } from '../src/server/services/fx';
 import { addDays, swissToday } from '../src/server/services/fx/dates';
 import { editClassification } from '../src/server/services/transactions';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
-import { createDb } from '../src/server/db/client';
-import { databaseUrl } from '../test/support/postgres';
 import { keepFxRates, type RestoreFxRates } from './support/attention';
 import { card, cardPlaceholder } from './support/card-layout';
 import { setAsideEurRates } from './support/eur-rates';
 import { expectDirections, seedDirections } from './support/recent-transactions';
 import { hydrated } from './support/hydration';
 import { withServices } from './support/services';
+import { whileTableLocked } from './support/table-lock';
 import {
   columns,
   CURRENT_MONTH,
@@ -1320,17 +1319,7 @@ test.describe('on a touch screen', () => {
  * which draws each section's own placeholder.
  */
 async function whileRatesLocked(run: () => Promise<void>): Promise<void> {
-  const db = createDb(databaseUrl(process.env.E2E_DATABASE_NAME!));
-  const lock = await db.connect();
-  try {
-    await lock.query('BEGIN');
-    await lock.query('LOCK TABLE fx_rate IN ACCESS EXCLUSIVE MODE');
-    await run();
-  } finally {
-    await lock.query('ROLLBACK');
-    lock.release();
-    await db.end();
-  }
+  await whileTableLocked('fx_rate', run);
 }
 
 for (const width of [1440, 390]) {
