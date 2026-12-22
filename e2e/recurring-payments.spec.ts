@@ -79,6 +79,12 @@ test('the Recurring payments page lists a monthly charge with its yearly cost, w
   await expect(row).toContainText(/Next around \d{1,2} [A-Z][a-z]+/);
   await expect(row.getByRole('list', { name: 'Flags' })).toHaveText('New');
 
+  await row.getByRole('button', { expanded: false }).click();
+  await expect(row.getByRole('list', { name: 'Latest charges' }).getByRole('listitem')).toHaveText([
+    /CHF 21\.90$/,
+    /CHF 21\.90$/,
+    /CHF 21\.90$/,
+  ]);
   await row.getByRole('button', { name: 'Dismiss' }).click();
 
   await expect(row).toHaveCount(0);
@@ -108,4 +114,30 @@ test('an Ended Recurring payment waits in a collapsed section', async ({ page })
   const row = ended.getByRole('listitem').filter({ hasText: payeeName });
   await expect(row).toContainText('CHF 262.80');
   await expect(row).toContainText(/Last charged \d{2}\.\d{2}\.\d{4}/);
+});
+
+test('leaving a Recurring payment out shows the yearly cost without it, and saves nothing', async ({
+  page,
+}) => {
+  const payeeName = await seedSeries('What if', [65, 35, 5]);
+  await page.goto('/recurring-payments');
+  const total = page.getByRole('region', { name: 'Yearly cost' });
+  const count = page.getByRole('switch', { name: `Count ${payeeName}` });
+  await expect(count).toBeChecked();
+
+  await count.click();
+
+  await expect(count).not.toBeChecked();
+  await expect(total).toContainText(/Yearly cost without 1 of \d+/);
+  await expect(total).toContainText('CHF -262.80 a year. Nothing is cancelled or saved.');
+  await expect(total.getByRole('status')).toHaveText(/^CHF .+ a year without 1 of \d+$/);
+
+  await total.getByRole('button', { name: 'Put all back' }).click();
+
+  await expect(count).toBeChecked();
+  await expect(total).not.toContainText('without');
+
+  await count.click();
+  await page.reload();
+  await expect(count).toBeChecked();
 });

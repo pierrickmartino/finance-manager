@@ -49,13 +49,13 @@ test("a Recurring payment's row opens a Drill-down of exactly its charges", asyn
   await seedTwoSeries(payeeName, suffix);
 
   await page.goto('/recurring-payments');
-  await page
+  const row = page
     .getByRole('list', { name: 'Recurring payments' })
     .getByRole('listitem')
     .filter({ hasText: payeeName })
-    .filter({ hasText: 'CHF 49.00' })
-    .getByRole('link', { name: payeeName })
-    .click();
+    .filter({ hasText: 'CHF 49.00' });
+  await row.getByRole('button', { expanded: false }).click();
+  await row.getByRole('link', { name: 'See all 3 charges' }).click();
 
   await expect(
     page.getByRole('heading', { level: 1, name: `Charges of ${payeeName}` }),
