@@ -3,7 +3,7 @@
 import type { ReactElement } from 'react';
 import { usePeriodPending } from '@/app/analytics/period-pending';
 import { PeriodSegments } from '@/components/period-segments';
-import { accountHref } from '@/lib/accounts/links';
+import { accountHref, TILE_PARAM, type AccountTile } from '@/lib/accounts/links';
 import type { PeriodPreset } from '@/lib/analytics/period';
 
 interface LedgerPeriodControlProps {
@@ -14,6 +14,8 @@ interface LedgerPeriodControlProps {
   presets: readonly PeriodPreset[];
   /** Today, which names the presets ("Since 2025"). */
   today: string;
+  /** The open tile the control stands in, kept open over the new Period; none on the page. */
+  tile?: AccountTile;
 }
 
 /**
@@ -26,6 +28,7 @@ export function LedgerPeriodControl({
   preset,
   presets,
   today,
+  tile,
 }: LedgerPeriodControlProps): ReactElement {
   const pending = usePeriodPending();
   return (
@@ -35,9 +38,11 @@ export function LedgerPeriodControl({
       preset={preset}
       presets={presets}
       today={today}
-      href={(value) => accountHref(accountId, { period: value })}
+      href={(value) => accountHref(accountId, { period: value, tile })}
       onNavigate={pending?.go}
       pendingPreset={pending?.pendingPreset}
-    />
+    >
+      {tile && <input type="hidden" name={TILE_PARAM} value={tile} />}
+    </PeriodSegments>
   );
 }

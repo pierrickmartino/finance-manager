@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { getAccount } from '@/server/services/accounts';
+import { readLedger } from '@/server/services/accounts/ledger';
 import { latestTransactionDate } from '@/server/services/accounts/latest-transaction';
 import { checkCompleteness } from '@/server/services/completeness';
 import { swissToday } from '@/lib/dates';
@@ -27,10 +28,6 @@ import {
 } from '@/components/surface';
 import { TitleRow } from '@/components/title-row';
 import { NAV_BACK, NavTransition } from '@/components/nav-transition';
-import { PrototypeSwitcher } from '@/components/prototype-switcher';
-import { readLedger } from '@/server/services/accounts/ledger';
-import { PrototypeVariant } from './prototype';
-import { VARIANTS, variantOf } from './prototype/model';
 
 interface AccountPageProps {
   params: Promise<{ id: string }>;
@@ -60,8 +57,10 @@ async function orNotFound<T>(read: Promise<T>): Promise<T> {
 }
 
 /**
- * An Account's page: its name over its balance and how far its data goes, the notices of what its Completeness check found,
- * then two tabs kept in the URL, its Ledger (the default) and Manage, with its History beside them.
+ * An Account's page: its name over how far its data goes, the notice of what its Completeness check
+ * found, then two tabs kept in the URL, its Ledger (the default), read as tiles (ADR-0050), and
+ * Manage, with its History beside them. The balance heads the page wherever no tile says it, and so
+ * does the mismatch notice, which the Statement balances tile holds otherwise.
  * Its Add button adds a Manual transaction or a Balance snapshot to it, in the Add drawer
  * (`?add=manual-transaction`, `?add=balance-snapshot`, ADR-0046); beside it, an Account with an
  * Import format links to its Import form.
@@ -83,37 +82,9 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
       latestTransactionDate(ctx, id),
     ]),
   );
+  const ledger = tab === 'ledger' ? await readLedger(ctx, { accountId: id, preset, today }) : null;
+  const hasTiles = ledger !== null && ledger.mode !== 'empty';
   const canImport = account.importFormat !== null && account.archivedAt === null;
-
-  // PROTOTYPE: `?variant=A|B|C` draws the Ledger tab another way (./prototype); never in production.
-  const variant = tab === 'ledger' ? variantOf(query.variant) : null;
-  const variantLedger = variant && (await readLedger(ctx, { accountId: id, preset }));
-  const switcher = <PrototypeSwitcher variants={VARIANTS} current={variant ?? ''} />;
-  if (variant && variantLedger && variantLedger.mode !== 'empty') {
-    return (
-      <NavTransition>
-        <section>
-          <PrototypeVariant
-            variant={variant}
-            ledger={variantLedger}
-            notices={
-              <>
-                <MismatchNotice account={account} snapshots={snapshots} fmt={fmt} />
-                <CompletenessNotice
-                  accountId={account.id}
-                  entry={completeness.find((entry) => entry.account.id === account.id)}
-                  fmt={fmt}
-                />
-              </>
-            }
-          />
-          <AddDrawers account={account} today={today} />
-          {switcher}
-        </section>
-      </NavTransition>
-    );
-  }
-
   const historyHref = `/history?entityType=account&entityId=${encodeURIComponent(account.id)}`;
 
   return (
@@ -149,12 +120,14 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
           >
             <h1 className={PAGE_TITLE_CLASS}>{account.name}</h1>
           </TitleRow>
-          <p className="mt-1">
-            <span className="sr-only">Balance </span>
-            <span className={HEADLINE_AMOUNT_CLASS}>
-              {fmt.amount(account.balanceMinor, { currency: account.currency })}
-            </span>
-          </p>
+          {!hasTiles && (
+            <p className="mt-1">
+              <span className="sr-only">Balance </span>
+              <span className={HEADLINE_AMOUNT_CLASS}>
+                {fmt.amount(account.balanceMinor, { currency: account.currency })}
+              </span>
+            </p>
+          )}
           <p className="text-sm text-muted">
             {account.bankName}
             {account.balanceSnapshotDate && (
@@ -174,7 +147,10 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
           </p>
         </div>
 
-        <MismatchNotice account={account} snapshots={snapshots} fmt={fmt} />
+        {/* A Ledger of Balance snapshots alone has no Statement balances tile. */}
+        {ledger?.mode !== 'transactions' && (
+          <MismatchNotice account={account} snapshots={snapshots} fmt={fmt} />
+        )}
         <CompletenessNotice
           accountId={account.id}
           entry={completeness.find((entry) => entry.account.id === account.id)}
@@ -196,11 +172,13 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
           }
         />
 
-        {tab === 'ledger' ? (
+        {ledger ? (
           <LedgerTab
             account={account}
-            preset={preset}
+            ledger={ledger}
+            snapshots={snapshots}
             selected={typeof query.selected === 'string' ? query.selected.trim() : ''}
+            tile={typeof query.tile === 'string' ? query.tile : ''}
             fmt={fmt}
           />
         ) : (
@@ -213,7 +191,6 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
           />
         )}
         <AddDrawers account={account} today={today} />
-        {switcher}
       </section>
     </NavTransition>
   );
