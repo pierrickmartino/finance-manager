@@ -125,12 +125,13 @@ test('picking a Period reads it by year, averaging each row over the complete ye
   const average = flat.getByRole('link', { name: /average per complete year: / });
   await expect(average).toHaveAccessibleName(/300\.00/);
   // Each complete year is shaded against that average and says so; the running one is not compared.
+  // Its thousands follow once any figure in the table, whichever test seeded it, reaches 100'000.
   await expect(
     flat.getByRole('link', { name: new RegExp(`, ${Number(YEAR) - 2}: `) }),
   ).toHaveAccessibleName(/1'200\.00, far above usual( \(1\.2k\))?$/);
   await expect(
     flat.getByRole('link', { name: new RegExp(`, ${YEAR} to date: `) }),
-  ).toHaveAccessibleName(/800\.00$/);
+  ).toHaveAccessibleName(/800\.00( \(0\.8k\))?$/);
   // The salary falls only in the running year: nothing to average.
   await expect(
     heatmapRow(page, NAME, `Pay ${suffix} › Salary`).getByTitle(
