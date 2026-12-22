@@ -27,6 +27,7 @@ export interface ValuedLine {
 
 import { LIST_ITEM_CLASS } from '@/components/surface';
 import { accountsHref } from '@/lib/accounts/links';
+import { listed } from '@/lib/text';
 
 export { accountsHref };
 
@@ -146,9 +147,7 @@ export function netWorthNote(
     ...(realEstate.length > 0 ? ['Real Estate'] : []),
     ...(lifePolicies.length > 0 ? ['Life policy'] : []),
   ];
-  const last = counted.at(-1)!;
-  const listed = counted.length === 1 ? last : `${counted.slice(0, -1).join(', ')} and ${last}`;
-  return `Every ${listed} in CHF; a loan counts against it.`;
+  return `Every ${listed(counted)} in CHF; a loan counts against it.`;
 }
 
 const MAX_QUOTED_LENGTH = 20;

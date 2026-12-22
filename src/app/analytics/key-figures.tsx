@@ -3,6 +3,7 @@ import { KEY_FIGURE_AMOUNT_CLASS, PLACEHOLDER_CLASS, TITLE_ROW_CLASS } from '@/c
 import type { Formatter } from '@/lib/format';
 import { KEY_FIGURES, type AnalyticsKeyFigures, type KeyFigure } from '@/server/services/analytics';
 import { BASE_CURRENCY } from '@/lib/currency';
+import { listed } from '@/lib/text';
 import { FIGURE_LINK_CLASS } from './card/figure-link';
 import { FigureSparklineMark } from './figure-sparkline-mark';
 import { ChangeLine } from './key-figure-change';
@@ -40,11 +41,12 @@ export function KeyFiguresPlaceholder() {
 
 /** What moves Net worth besides money moving: FX rates, and the entered values it counts. */
 function netWorthMoves({ hasRealEstate, hasLifePolicies }: KeyFigure): string {
-  if (hasRealEstate && hasLifePolicies)
-    return 'Includes currency moves, Real Estate Valuations and Life policy values.';
-  if (hasRealEstate) return 'Includes currency moves and Real Estate Valuations.';
-  if (hasLifePolicies) return 'Includes currency moves and Life policy values.';
-  return 'Includes currency moves.';
+  const moves = [
+    'currency moves',
+    ...(hasRealEstate ? ['Real Estate Valuations'] : []),
+    ...(hasLifePolicies ? ['Life policy values'] : []),
+  ];
+  return `Includes ${listed(moves)}.`;
 }
 
 interface FigureCellProps {
