@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
+import { IntervalBarChart } from '@/components/interval-bar-chart';
 import { Logo } from '@/components/logo';
 import { Menu } from '@/components/menu';
 import { ChoiceField } from '@/components/choice-field';
@@ -29,8 +30,7 @@ import { ScrollIntoViewOnPhone } from '@/components/scroll-into-view-on-phone';
 import { mergeConfirmations } from './edits';
 import { LocationFields } from './form-location';
 import type { PayeesPageLocation } from './location';
-import { payeeTransactionsHref } from './interval-bars';
-import { PayeeIntervalChart } from './payee-interval-chart';
+import { payeeTransactionsHref } from './payee-links';
 import { payeeTotalText } from './view';
 
 interface PayeeDetailProps {
@@ -83,7 +83,13 @@ export function PayeeDetail({
           <TotalLine payeeId={id} payeeTotal={payeeTotal} periodLabel={periodLabel} fmt={fmt} />
           {payeeTotal && payeeTotal.totalMinor !== null && (
             <div data-pane-part="chart">
-              <PayeeIntervalChart payeeId={id} payeeName={name} intervals={payeeTotal.intervals} />
+              <IntervalBarChart
+                name={name}
+                intervals={payeeTotal.intervals.map((interval) => ({
+                  ...interval,
+                  href: payeeTransactionsHref(id, interval),
+                }))}
+              />
             </div>
           )}
         </div>

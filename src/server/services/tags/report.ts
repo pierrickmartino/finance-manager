@@ -10,6 +10,7 @@ import {
 import { rankTagCategories, type TagCategoryTotal } from './categories';
 import { countTaggedTransferSides, type TagLeftOut } from './left-out';
 import { findTag } from './model';
+import { readTagTrend, type TagTrend } from './trend';
 
 /** One Tag's report over the Tags page's Period, in CHF minor units, for its detail pane. */
 export interface TagReport {
@@ -25,6 +26,8 @@ export interface TagReport {
   categories: TagCategoryTotal[];
   /** The query each figure was read with: what its Drill-down lists; a Category's is its row. */
   queries: Record<'total' | 'out' | 'in' | 'byCategory', ReportQuery>;
+  /** Its net by Interval, from its first counted amount in the Period to its last. */
+  trend: TagTrend;
   /** What the Tag total leaves out. */
   leftOut: TagLeftOut;
 }
@@ -42,18 +45,20 @@ export async function getTagReport(
   tagId: string,
 ): Promise<TagReport> {
   await findTag(ctx.db, tagId);
-  const { dates } = await readPresetPeriod(ctx, today, preset);
+  const period = await readPresetPeriod(ctx, today, preset);
+  const { dates } = period;
   const queryOf = (direction?: MoneyDirection): ReportQueryInput => ({
     dateRange: { kind: 'fixed', ...dates },
     filters: { tagIds: [tagId], direction },
     measure: 'sum',
     includeCapital: true,
   });
-  const [net, out, into, byCategory, transferSideCount] = await Promise.all([
+  const [net, out, into, byCategory, trend, transferSideCount] = await Promise.all([
     runReportQuery(ctx, queryOf()),
     runReportQuery(ctx, queryOf('out')),
     runReportQuery(ctx, queryOf('in')),
     runReportQuery(ctx, { ...queryOf(), rows: 'category' }),
+    readTagTrend(ctx, period, queryOf()),
     countTaggedTransferSides(ctx, tagId, dates),
   ]);
   return {
@@ -68,6 +73,7 @@ export async function getTagReport(
       in: into.query,
       byCategory: byCategory.query,
     },
+    trend,
     leftOut: { dates, transferSideCount, unconvertedCount: net.unconvertedCount },
   };
 }

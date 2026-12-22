@@ -1,14 +1,19 @@
-import { searchValues, transactionsHref } from '@/lib/transactions/links';
-import type { PayeeTotalInterval } from '@/server/services/payees';
+import type { TotalInterval } from '@/server/services/analytics/interval-totals';
 import { moneyOutScale, intervalName } from './interval-scale';
 
 /**
- * The Payee detail pane's bars (docs/design-system.md, "Charts"): one per Interval of the Payee
- * total's Period, its net in neutral ink over a zero line, money out drawn up and an Interval with a
- * positive net below. Positions are % of the plot's height, from its top. Amounts in minor units.
+ * The Payee and Tag detail panes' bars (docs/design-system.md, "Charts"): one per Interval, its net
+ * in neutral ink over a zero line, money out drawn up and an Interval with a positive net below.
+ * Positions are % of the plot's height, from its top. Amounts in minor units.
  */
 
-export interface PayeeIntervalBar {
+/** An Interval to draw, with where its bar leads. */
+export interface LinkedInterval extends TotalInterval {
+  /** The Transactions behind the Interval's net. */
+  href: string;
+}
+
+export interface IntervalBar {
   key: string;
   /** The Interval's name, a partial one set apart: "Mar 2026", "Dec 2025 (partial)", "Dec 2026 to date". */
   name: string;
@@ -20,32 +25,20 @@ export interface PayeeIntervalBar {
   isAboveZero: boolean;
   /** Cut short by the Period, or still running ("to date"): hatched, as a partial Interval. */
   isPartial: boolean;
-  /** The Transactions list filtered to the Payee and the Interval. */
+  /** The Transactions behind the Interval's net. */
   href: string;
 }
 
-export interface PayeeIntervalBarsPlot {
+export interface IntervalBarsPlot {
   /** Where the zero line sits, in % of the plot from its top. */
   zeroTop: number;
   /** The largest Interval of money out, in minor units: what the plot's top stands for. */
   topMinor: number;
-  bars: PayeeIntervalBar[];
+  bars: IntervalBar[];
 }
 
-/** The Transactions list filtered to a Payee, and to some days if given (inclusive). */
-export function payeeTransactionsHref(
-  payeeId: string,
-  days?: { from: string; to: string },
-): string {
-  const dates = days ? { from: days.from, to: days.to } : {};
-  return transactionsHref(searchValues({ ...dates, payeeId }));
-}
-
-/** The bars of a Payee's Intervals, oldest first, on one scale spanning every Interval and zero. */
-export function payeeIntervalBars(
-  payeeId: string,
-  intervals: readonly PayeeTotalInterval[],
-): PayeeIntervalBarsPlot {
+/** The bars of some Intervals, oldest first, on one scale spanning every Interval and zero. */
+export function intervalBars(intervals: readonly LinkedInterval[]): IntervalBarsPlot {
   // Money out goes up: a bar's height is the Interval's net, sign flipped.
   const plotted = intervals.map((interval) => -interval.valueMinor);
   const { out, span } = moneyOutScale(intervals.map((interval) => interval.valueMinor));
@@ -53,7 +46,7 @@ export function payeeIntervalBars(
   // With nothing either side, the zero line sits at the foot, as under money out.
   const zeroTop = span === 0 ? 100 : (out / range) * 100;
 
-  const bars = intervals.map((interval, i): PayeeIntervalBar => {
+  const bars = intervals.map((interval, i): IntervalBar => {
     const value = plotted[i]!;
     const height = (Math.abs(value) / range) * 100;
     const isAboveZero = value >= 0;
@@ -65,7 +58,7 @@ export function payeeIntervalBars(
       height,
       isAboveZero,
       isPartial: interval.isPartial,
-      href: payeeTransactionsHref(payeeId, interval),
+      href: interval.href,
     };
   });
   return { zeroTop, topMinor: out, bars };

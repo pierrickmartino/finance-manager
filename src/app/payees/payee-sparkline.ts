@@ -1,7 +1,12 @@
 import type { Formatter } from '@/lib/format';
 import { pathThrough } from '@/lib/reporting/smooth-path';
 import { BASE_CURRENCY } from '@/lib/currency';
-import { intervalName, intervalNoun, moneyOutScale, type NamedInterval } from './interval-scale';
+import {
+  intervalName,
+  intervalNoun,
+  moneyOutScale,
+  type NamedInterval,
+} from '@/lib/reporting/interval-scale';
 
 /**
  * A Payee's sparkline (spec #352, ticket #355): its net per Interval over the Payee total's Period,
