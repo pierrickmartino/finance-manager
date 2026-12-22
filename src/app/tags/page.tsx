@@ -5,7 +5,7 @@ import { orderBySpend } from '@/lib/spend-order';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { swissToday } from '@/server/services/fx/dates';
-import { getTagActivity, getTagReport, listTags, listTagTotals } from '@/server/services/tags';
+import { getTagDates, getTagReport, listTags, listTagTotals } from '@/server/services/tags';
 import { listTransactions } from '@/server/services/transactions';
 import { CreateTagForm } from './create-tag-form';
 import { tagsHref, tagsLocationOf } from './location';
@@ -48,10 +48,10 @@ export default async function TagsPage({ searchParams }: TagsPageProps) {
   const visible = asked.sort === 'spend' ? orderBySpend(filtered, totals) : filtered;
   const selected = selectTag(tags, visible, asked.tagId);
   const location = { ...asked, tagId: selected?.id };
-  const [report, activity, recent] = selected
+  const [report, dates, recent] = selected
     ? await Promise.all([
         getTagReport(ctx, today, asked.period, selected.id),
-        getTagActivity(ctx, selected.id),
+        getTagDates(ctx, selected.id),
         listTransactions(ctx, { tagId: selected.id, pageSize: RECENT_COUNT }),
       ])
     : [null, null, null];
@@ -73,7 +73,7 @@ export default async function TagsPage({ searchParams }: TagsPageProps) {
         </header>
         <PeriodPendingRegion className="grid items-start gap-6 md:grid-cols-[18rem_1fr] lg:grid-cols-[20rem_1fr]">
           <TagList tags={visible} totals={totals} location={location} fmt={fmt} />
-          {selected && report && activity && recent ? (
+          {selected && report && recent ? (
             // Keyed by Tag, so opening another one (a merge's target) starts with its menu closed.
             <TagDetail
               key={selected.id}
@@ -81,7 +81,7 @@ export default async function TagsPage({ searchParams }: TagsPageProps) {
               tags={tags}
               report={report}
               periodLabel={presetLabel(asked.period, today)}
-              activity={activity}
+              dates={dates}
               recent={recent.transactions}
               location={location}
               fmt={fmt}

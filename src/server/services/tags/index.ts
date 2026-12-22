@@ -5,7 +5,8 @@ import { recordClassificationChanges } from '../transactions/classification';
 import { findTag, insertTag, SELECT_TAG, tagName, uniqueTagName, type Tag } from './model';
 
 export type { Tag } from './model';
-export { getTagActivity, type TagActivity } from './activity';
+export type { TagCategoryTotal } from './categories';
+export { getTagDates, type TagDates } from './dates';
 export type { TagLeftOut } from './left-out';
 export { getTagReport, type TagReport } from './report';
 export { listTagTotals, type TagTotal } from './totals';

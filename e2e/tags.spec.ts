@@ -151,8 +151,8 @@ test('manages Tags as master / detail, with each Tag’s totals and latest Trans
     await total.innerText(),
   );
   await expect(
-    telecomPane.getByRole('list', { name: `Top Categories of ${telecom}` }),
-  ).toContainText(`${categoryName} · 1`);
+    telecomPane.getByRole('list', { name: `Categories of ${telecom}` }).getByRole('listitem'),
+  ).toHaveText(new RegExp(`^${groupName} › ${categoryName} -[\\d'’.]+$`));
   await expect(
     telecomPane
       .getByRole('list', { name: `Recent Transactions of ${telecom}` })
@@ -413,6 +413,46 @@ test('opens the Transactions behind a Tag’s total, out and in, and returns to 
     await page.getByRole('link', { name: 'Back to Tags' }).click();
     await expect(page).toHaveURL(
       new RegExp(`/tags\\?tag=[0-9a-f-]+&q=${suffix}&sort=spend&period=rolling-30-days$`),
+    );
+    await expect(pane).toContainText('Total · Last 30 days');
+  }
+});
+
+test('opens the Transactions behind a Tag’s Category and returns to the same Tag and Period', async ({
+  page,
+}) => {
+  const suffix = Date.now().toString(36);
+  const name = await seedProject(suffix);
+  await page.goto(`/tags?q=${suffix}`);
+  await page
+    .getByRole('navigation', { name: 'Tags' })
+    .getByRole('link', { name: new RegExp(name) })
+    .click();
+  await page
+    .getByRole('form', { name: 'Tags Period' })
+    .getByRole('link', { name: 'Last 30 days' })
+    .click();
+  const pane = page.getByRole('region', { name: `Tag ${name}` });
+  await expect(pane).toContainText('Total · Last 30 days');
+
+  // Unclassified comes last, though it is money in: the two add up to the total, CHF -20.00.
+  const categories = pane.getByRole('list', { name: `Categories of ${name}` });
+  await expect(categories.getByRole('listitem')).toHaveText([
+    `Project ${suffix} › Works -30.00`,
+    'Unclassified 10.00',
+  ]);
+
+  for (const { row, headline } of [
+    { row: /Works/, headline: /^1 Transaction, total CHF\s*-30\.00$/ },
+    { row: /^Unclassified/, headline: /^1 Transaction, total CHF\s*10\.00$/ },
+  ]) {
+    await categories.getByRole('link', { name: row }).click();
+    await expect(page.getByRole('status').filter({ hasText: headline })).toBeVisible();
+    await expect(page.locator('tbody tr')).toHaveCount(1);
+
+    await page.getByRole('link', { name: 'Back to Tags' }).click();
+    await expect(page).toHaveURL(
+      new RegExp(`/tags\\?tag=[0-9a-f-]+&q=${suffix}&period=rolling-30-days$`),
     );
     await expect(pane).toContainText('Total · Last 30 days');
   }

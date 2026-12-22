@@ -7,6 +7,7 @@ import {
   type ReportQuery,
   type ReportQueryInput,
 } from '../reporting';
+import { rankTagCategories, type TagCategoryTotal } from './categories';
 import { countTaggedTransferSides, type TagLeftOut } from './left-out';
 import { findTag } from './model';
 
@@ -20,8 +21,10 @@ export interface TagReport {
   inMinor: number;
   /** Its Transactions in the Period, a split one counted once. */
   transactionCount: number;
-  /** The query each figure was read with: what its Drill-down lists. */
-  queries: Record<'total' | 'out' | 'in', ReportQuery>;
+  /** Every Category with a counted amount, largest cost first, Unclassified last. */
+  categories: TagCategoryTotal[];
+  /** The query each figure was read with: what its Drill-down lists; a Category's is its row. */
+  queries: Record<'total' | 'out' | 'in' | 'byCategory', ReportQuery>;
   /** What the Tag total leaves out. */
   leftOut: TagLeftOut;
 }
@@ -46,10 +49,11 @@ export async function getTagReport(
     measure: 'sum',
     includeCapital: true,
   });
-  const [net, out, into, transferSideCount] = await Promise.all([
+  const [net, out, into, byCategory, transferSideCount] = await Promise.all([
     runReportQuery(ctx, queryOf()),
     runReportQuery(ctx, queryOf('out')),
     runReportQuery(ctx, queryOf('in')),
+    runReportQuery(ctx, { ...queryOf(), rows: 'category' }),
     countTaggedTransferSides(ctx, tagId, dates),
   ]);
   return {
@@ -57,7 +61,13 @@ export async function getTagReport(
     outMinor: out.total ?? 0,
     inMinor: into.total ?? 0,
     transactionCount: net.rowCounts[0] ?? 0,
-    queries: { total: net.query, out: out.query, in: into.query },
+    categories: rankTagCategories(byCategory),
+    queries: {
+      total: net.query,
+      out: out.query,
+      in: into.query,
+      byCategory: byCategory.query,
+    },
     leftOut: { dates, transferSideCount, unconvertedCount: net.unconvertedCount },
   };
 }

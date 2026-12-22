@@ -22,7 +22,7 @@ import {
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
 import { transactionCountLabel } from '@/lib/text';
-import type { Tag, TagActivity, TagReport } from '@/server/services/tags';
+import type { Tag, TagDates, TagReport } from '@/server/services/tags';
 import type { TransactionListItem } from '@/server/services/transactions';
 import { RecentRow } from '@/app/transactions/recent-row';
 import { deleteTagAction, mergeTagAction, renameTagAction } from './actions';
@@ -30,17 +30,18 @@ import { tagDrillHref } from './drill-links';
 import { LocationFields } from './form-location';
 import { LeftOutNotices } from './left-out-notices';
 import type { TagsPageLocation } from './location';
+import { TagCategories } from './tag-categories';
 
 interface TagDetailProps {
   tag: Tag;
   /** Every Tag, to merge into. */
   tags: Tag[];
-  /** Its report over the page's Period: its Tag total, with the money out and in behind it. */
+  /** Its report over the page's Period: its Tag total, with the money out, the money in and the Categories behind it. */
   report: TagReport;
   /** The Period's name, which the total states: "All time", "Year to date". */
   periodLabel: string;
-  /** Its dates and Categories, of all time. */
-  activity: TagActivity;
+  /** Its first and last booking dates, of all time; null when unused. */
+  dates: TagDates | null;
   /** Its latest Transactions, newest first. */
   recent: TransactionListItem[];
   /** The list's filter and Period, which a merge or delete keeps and a Drill-down returns to. */
@@ -58,13 +59,12 @@ export function TagDetail({
   tags,
   report,
   periodLabel,
-  activity,
+  dates,
   recent,
   location,
   fmt,
 }: TagDetailProps) {
   const { id, name, transactionCount } = tag;
-  const { firstDate, lastDate } = activity;
   const transactionsHref = `/transactions?tagId=${id}`;
   return (
     <section aria-label={`Tag ${name}`} className="@container min-w-0">
@@ -76,11 +76,11 @@ export function TagDetail({
               <Link href={transactionsHref} className="text-sm text-muted hover:underline">
                 {transactionCountLabel(transactionCount)}
               </Link>
-              {firstDate && lastDate && (
+              {dates && (
                 <span className="text-sm text-muted tabular-nums">
-                  {firstDate === lastDate
-                    ? fmt.date(firstDate)
-                    : `${fmt.date(firstDate)} – ${fmt.date(lastDate)}`}
+                  {dates.firstDate === dates.lastDate
+                    ? fmt.date(dates.firstDate)
+                    : `${fmt.date(dates.firstDate)} – ${fmt.date(dates.lastDate)}`}
                 </span>
               )}
               {transactionCount === 0 && <span className={BADGE_CLASS.warning}>Unused</span>}
@@ -90,19 +90,7 @@ export function TagDetail({
 
           <Total report={report} periodLabel={periodLabel} location={location} fmt={fmt} />
           <LeftOutNotices tagId={id} leftOut={report.leftOut} />
-
-          {activity.topCategories.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 border-t border-rule px-4 py-3">
-              <h3 className={GROUP_LABEL_CLASS}>Mostly</h3>
-              <ul aria-label={`Top Categories of ${name}`} className="flex flex-wrap gap-2">
-                {activity.topCategories.map((category) => (
-                  <li key={category.name} className="rounded-md bg-sunken px-2 py-0.5 text-xs">
-                    {category.name} · {category.transactionCount}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          <TagCategories tagName={name} report={report} location={location} fmt={fmt} />
         </div>
 
         <div className={`${CARD_CLASS} flex min-w-0 flex-col`}>
