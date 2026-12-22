@@ -131,7 +131,14 @@ test('manages Tags as master / detail, with each Tag’s totals and latest Trans
   );
   const telecomPane = page.getByRole('region', { name: `Tag ${telecom}` });
   await expect(telecomPane.getByRole('link', { name: '1 Transaction' })).toBeVisible();
-  await expect(telecomPane.getByText('Net CHF')).toBeVisible();
+  await expect(telecomPane.getByRole('term')).toHaveText('Total · All time');
+  const total = telecomPane.getByRole('definition').first();
+  await expect(total).toHaveText(/^CHF\s*-[\d'’.]+$/);
+  await expect(telecomPane.getByRole('definition').nth(1)).toHaveText(/^out -.+ · in 0\.00/);
+  // The list gives the same total beside the name
+  await expect(list.getByRole('link', { name: new RegExp(telecom) })).toContainText(
+    await total.innerText(),
+  );
   await expect(
     telecomPane.getByRole('list', { name: `Top Categories of ${telecom}` }),
   ).toContainText(`${categoryName} · 1`);
@@ -141,13 +148,33 @@ test('manages Tags as master / detail, with each Tag’s totals and latest Trans
       .getByRole('listitem'),
   ).toHaveCount(1);
 
+  // The Period changes in the URL, the Tag and filter kept; a Tag with nothing in it says so
+  await page
+    .getByRole('form', { name: 'Tags Period' })
+    .getByRole('link', { name: 'Last 30 days' })
+    .click();
+  await expect(page).toHaveURL(
+    new RegExp(`/tags\\?tag=[0-9a-f-]+&q=${suffix}&period=rolling-30-days$`),
+  );
+  await expect(telecomPane).toContainText('Total · Last 30 days');
+  await expect(telecomPane).toContainText('No activity in the Period');
+  await expect(list.getByRole('link', { name: new RegExp(telecom) })).toContainText('No activity');
+
+  // Filtering, then picking a Tag, keeps the Period
+  await list.getByLabel('Filter Tags').fill(telecom);
+  await list.getByLabel('Filter Tags').press('Enter');
+  await expect(page).toHaveURL(/q=Telco/);
+  await expect(page).toHaveURL(/period=rolling-30-days/);
+  await list.getByRole('link', { name: new RegExp(telecom) }).click();
+  await expect(page).toHaveURL(/period=rolling-30-days/);
+
   // A new Tag opens straight away; it has no Transactions yet
   await addTag(page, work);
   await expect(page).toHaveURL(/\?tag=/);
   await expect(page.getByRole('region', { name: `Tag ${work}` })).toContainText('Unused');
 
   // Merging moves the Transactions and opens the Tag merged into
-  await page.goto('/tags?q=' + suffix);
+  await page.goto(`/tags?q=${suffix}&period=year-to-date`);
   await list.getByRole('link', { name: new RegExp(telecom) }).click();
   await telecomPane.getByText('Edit Tag', { exact: true }).click();
   await telecomPane.getByRole('combobox', { name: `Merge ${telecom} into` }).click();
@@ -159,19 +186,28 @@ test('manages Tags as master / detail, with each Tag’s totals and latest Trans
   const workPane = page.getByRole('region', { name: `Tag ${work}` });
   await expect(workPane.getByRole('link', { name: '1 Transaction' })).toBeVisible();
   await expect(list.getByRole('link', { name: new RegExp(telecom) })).toHaveCount(0);
+  await expect(page).toHaveURL(
+    new RegExp(`/tags\\?tag=[0-9a-f-]+&q=${suffix}&period=year-to-date$`),
+  );
 
   // Rename from the menu
   await workPane.getByText('Edit Tag', { exact: true }).click();
   await workPane.getByLabel(`Name of ${work}`).fill(`${work} trips`);
   await workPane.getByRole('button', { name: 'Rename' }).click();
   await expect(page.getByRole('region', { name: `Tag ${work} trips` })).toBeVisible();
+  await expect(page).toHaveURL(/period=year-to-date$/);
   await page.keyboard.press('Escape');
 
-  // Delete from the menu
-  await addTag(page, unused);
+  // Add, then delete from the menu: both keep the filter and the Period
+  await addTagButton(page).click();
+  await addTagDrawer(page).getByLabel('Tag name').fill(unused);
+  await addTagDrawer(page).getByRole('button', { name: 'Add Tag' }).click();
   const unusedPane = page.getByRole('region', { name: `Tag ${unused}` });
+  await expect(unusedPane).toBeVisible();
+  await expect(page).toHaveURL(/period=year-to-date/);
   await unusedPane.getByText('Edit Tag', { exact: true }).click();
   await unusedPane.getByRole('button', { name: 'Delete Tag' }).click();
   await expect(page.getByRole('region', { name: `Tag ${unused}` })).toHaveCount(0);
   await expect(list.getByRole('link', { name: new RegExp(unused) })).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/tags\\?q=${suffix}&period=year-to-date$`));
 });

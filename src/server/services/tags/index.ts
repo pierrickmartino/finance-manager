@@ -5,7 +5,9 @@ import { recordClassificationChanges } from '../transactions/classification';
 import { findTag, insertTag, SELECT_TAG, tagName, uniqueTagName, type Tag } from './model';
 
 export type { Tag } from './model';
-export { getTagActivity, type TagActivity, type TagCurrencyTotal } from './activity';
+export { getTagActivity, type TagActivity } from './activity';
+export { getTagReport, type TagReport } from './report';
+export { listTagTotals, type TagTotal } from './totals';
 
 /** What a merge or delete did: how many Transactions it touched, and its Batch. */
 export interface TagChangeResult {

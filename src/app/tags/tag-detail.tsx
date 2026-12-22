@@ -4,6 +4,7 @@ import { Menu } from '@/components/menu';
 import {
   BADGE_CLASS,
   CARD_CLASS,
+  DETAIL_GRID_CLASS,
   GHOST_BUTTON_CLASS,
   GROUP_LABEL_CLASS,
   SECTION_TITLE_CLASS,
@@ -17,134 +18,153 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
 import { transactionCountLabel } from '@/lib/text';
-import type { Tag, TagActivity } from '@/server/services/tags';
+import type { Tag, TagActivity, TagReport } from '@/server/services/tags';
 import type { TransactionListItem } from '@/server/services/transactions';
-import { categoryText } from '@/app/transactions/transaction-display';
+import { RecentRow } from '@/app/transactions/recent-row';
 import { deleteTagAction, mergeTagAction, renameTagAction } from './actions';
+import { LocationFields } from './form-location';
+import type { TagsPageLocation } from './location';
 
 interface TagDetailProps {
   tag: Tag;
   /** Every Tag, to merge into. */
   tags: Tag[];
+  /** Its report over the page's Period: its Tag total, with the money out and in behind it. */
+  report: TagReport;
+  /** The Period's name, which the total states: "All time", "Year to date". */
+  periodLabel: string;
+  /** Its dates and Categories, of all time. */
   activity: TagActivity;
   /** Its latest Transactions, newest first. */
   recent: TransactionListItem[];
+  /** The list's filter and Period, which a merge or delete keeps. */
+  location: TagsPageLocation;
   fmt: Formatter;
 }
 
-/** The detail pane: one Tag's header and edits, its totals, Categories and latest Transactions. */
-export function TagDetail({ tag, tags, activity, recent, fmt }: TagDetailProps) {
+/**
+ * The detail pane, in two cards side by side on a wide screen: one Tag's header and edits, its Tag
+ * total over the Period and its Categories; then its latest Transactions and a link to all of them
+ * (of all time, whatever the Period).
+ */
+export function TagDetail({
+  tag,
+  tags,
+  report,
+  periodLabel,
+  activity,
+  recent,
+  location,
+  fmt,
+}: TagDetailProps) {
   const { id, name, transactionCount } = tag;
   const { firstDate, lastDate } = activity;
   const transactionsHref = `/transactions?tagId=${id}`;
   return (
-    <section aria-label={`Tag ${name}`} className={`${CARD_CLASS} flex min-w-0 flex-col`}>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule p-4">
-        <div className="flex min-w-0 flex-wrap items-center gap-3">
-          <h2 className={`${SECTION_TITLE_CLASS} truncate`}>{name}</h2>
-          <Link href={transactionsHref} className="text-sm text-muted hover:underline">
-            {transactionCountLabel(transactionCount)}
-          </Link>
-          {firstDate && lastDate && (
-            <span className="text-sm text-muted tabular-nums">
-              {firstDate === lastDate
-                ? fmt.date(firstDate)
-                : `${fmt.date(firstDate)} – ${fmt.date(lastDate)}`}
-            </span>
+    <section aria-label={`Tag ${name}`} className="@container min-w-0">
+      <div className={DETAIL_GRID_CLASS}>
+        <div className={`${CARD_CLASS} flex min-w-0 flex-col`}>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule p-4">
+            <div className="flex min-w-0 flex-wrap items-center gap-3">
+              <h2 className={`${SECTION_TITLE_CLASS} truncate`}>{name}</h2>
+              <Link href={transactionsHref} className="text-sm text-muted hover:underline">
+                {transactionCountLabel(transactionCount)}
+              </Link>
+              {firstDate && lastDate && (
+                <span className="text-sm text-muted tabular-nums">
+                  {firstDate === lastDate
+                    ? fmt.date(firstDate)
+                    : `${fmt.date(firstDate)} – ${fmt.date(lastDate)}`}
+                </span>
+              )}
+              {transactionCount === 0 && <span className={BADGE_CLASS.warning}>Unused</span>}
+            </div>
+            <TagMenu tag={tag} tags={tags} location={location} />
+          </div>
+
+          <Total report={report} periodLabel={periodLabel} fmt={fmt} />
+
+          {activity.topCategories.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 border-t border-rule px-4 py-3">
+              <h3 className={GROUP_LABEL_CLASS}>Mostly</h3>
+              <ul aria-label={`Top Categories of ${name}`} className="flex flex-wrap gap-2">
+                {activity.topCategories.map((category) => (
+                  <li key={category.name} className="rounded-md bg-sunken px-2 py-0.5 text-xs">
+                    {category.name} · {category.transactionCount}
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
-          {transactionCount === 0 && <span className={BADGE_CLASS.warning}>Unused</span>}
         </div>
-        <TagMenu tag={tag} tags={tags} />
+
+        <div className={`${CARD_CLASS} flex min-w-0 flex-col`}>
+          <h3 className={`${GROUP_LABEL_CLASS} px-4 pt-3`}>Recent Transactions</h3>
+          {recent.length === 0 ? (
+            <p className="px-4 py-6 text-center text-sm text-muted">
+              No Transactions carry this Tag yet. Add it from a Transaction or with a Rule.
+            </p>
+          ) : (
+            <ul aria-label={`Recent Transactions of ${name}`} className="divide-y divide-rule">
+              {recent.map((transaction) => (
+                <RecentRow key={transaction.id} transaction={transaction} fmt={fmt} />
+              ))}
+            </ul>
+          )}
+          {transactionCount > recent.length && (
+            <Link
+              href={transactionsHref}
+              className="border-t border-rule px-4 py-3 text-sm font-medium text-ink-soft hover:bg-paper"
+            >
+              All {transactionCountLabel(transactionCount)} →
+            </Link>
+          )}
+        </div>
       </div>
-
-      <Totals activity={activity} fmt={fmt} />
-
-      {activity.topCategories.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-rule px-4 py-3">
-          <h3 className={GROUP_LABEL_CLASS}>Mostly</h3>
-          <ul aria-label={`Top Categories of ${name}`} className="flex flex-wrap gap-2">
-            {activity.topCategories.map((category) => (
-              <li key={category.name} className="rounded-md bg-sunken px-2 py-0.5 text-xs">
-                {category.name} · {category.transactionCount}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <h3 className={`${GROUP_LABEL_CLASS} px-4 pt-3`}>Recent Transactions</h3>
-      {recent.length === 0 ? (
-        <p className="px-4 py-6 text-center text-sm text-muted">
-          No Transactions carry this Tag yet. Add it from a Transaction or with a Rule.
-        </p>
-      ) : (
-        <ul aria-label={`Recent Transactions of ${name}`} className="divide-y divide-rule">
-          {recent.map((transaction) => (
-            <RecentRow key={transaction.id} transaction={transaction} fmt={fmt} />
-          ))}
-        </ul>
-      )}
-      {transactionCount > recent.length && (
-        <Link
-          href={transactionsHref}
-          className="border-t border-rule px-4 py-3 text-sm font-medium text-ink-soft hover:bg-paper"
-        >
-          All {transactionCountLabel(transactionCount)} →
-        </Link>
-      )}
     </section>
   );
 }
 
-/** Net, out and in, one column per Currency (no conversion: a Tag can span Currencies). */
-function Totals({ activity, fmt }: { activity: TagActivity; fmt: Formatter }) {
-  if (activity.totals.length === 0) return null;
+interface TotalProps {
+  report: TagReport;
+  periodLabel: string;
+  fmt: Formatter;
+}
+
+/** The Tag total over the Period, the money out and in under it, or that there is nothing. */
+function Total({ report, periodLabel, fmt }: TotalProps) {
+  const { totalMinor, outMinor, inMinor, transactionCount } = report;
   return (
-    <dl className="flex flex-wrap gap-x-10 gap-y-4 border-b border-rule p-4">
-      {activity.totals.map(({ currency, outMinor, inMinor }) => (
-        <div key={currency} className="flex flex-col gap-1">
-          <dt className={GROUP_LABEL_CLASS}>Net {currency}</dt>
+    <dl className="flex flex-col gap-1 p-4">
+      <dt className={GROUP_LABEL_CLASS}>Total · {periodLabel}</dt>
+      {totalMinor === null ? (
+        <dd className="text-sm text-muted">No activity in the Period</dd>
+      ) : (
+        <>
           <dd className="font-display text-2xl tracking-tight tabular-nums">
-            {fmt.amount(outMinor + inMinor, { currency })}
+            {fmt.amount(totalMinor, { currency: BASE_CURRENCY })}
           </dd>
           <dd className="text-xs text-muted tabular-nums">
-            out {fmt.amount(outMinor)} · in {fmt.amount(inMinor)}
+            out {fmt.amount(outMinor)} · in {fmt.amount(inMinor)} ·{' '}
+            {transactionCountLabel(transactionCount)}
           </dd>
-        </div>
-      ))}
+        </>
+      )}
     </dl>
   );
 }
 
-function RecentRow({ transaction, fmt }: { transaction: TransactionListItem; fmt: Formatter }) {
-  const classification = categoryText(transaction);
-  return (
-    <li className="flex items-center gap-4 px-4 py-2.5 text-sm">
-      <span className="w-24 shrink-0 text-muted tabular-nums">
-        {fmt.date(transaction.bookingDate)}
-      </span>
-      <Link
-        href={`/transactions/${transaction.id}`}
-        className="min-w-0 flex-1 truncate hover:underline"
-      >
-        {transaction.rawDescription || '(no description)'}
-        <span className="block truncate text-xs text-muted">
-          {transaction.accountName} · {classification}
-        </span>
-      </Link>
-      <span
-        className={`shrink-0 tabular-nums ${transaction.amountMinor > 0 ? 'text-positive' : ''}`}
-      >
-        {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
-      </span>
-    </li>
-  );
+interface TagMenuProps {
+  tag: Tag;
+  tags: Tag[];
+  location: TagsPageLocation;
 }
 
 /** Rename, merge and delete, behind one menu. */
-function TagMenu({ tag, tags }: { tag: Tag; tags: Tag[] }) {
+function TagMenu({ tag, tags, location }: TagMenuProps) {
   const { id, name, transactionCount } = tag;
   const others = tags.filter((other) => other.id !== id);
   return (
@@ -169,6 +189,7 @@ function TagMenu({ tag, tags }: { tag: Tag; tags: Tag[] }) {
           label={`Merge ${name}`}
           confirmMessage={`Give every Transaction of "${name}" the chosen Tag instead, and delete "${name}"?`}
         >
+          <LocationFields location={location} omit={['tag']} />
           <Select name="targetId" required>
             <SelectTrigger aria-label={`Merge ${name} into`} className="min-w-0 flex-1">
               <SelectValue placeholder="Merge into…" />
@@ -196,6 +217,7 @@ function TagMenu({ tag, tags }: { tag: Tag; tags: Tag[] }) {
               : `Delete "${name}"? It is removed from ${transactionCountLabel(transactionCount)}.`
           }
         >
+          <LocationFields location={location} omit={['tag']} />
           <Button type="submit" variant="destructive">
             Delete Tag
           </Button>

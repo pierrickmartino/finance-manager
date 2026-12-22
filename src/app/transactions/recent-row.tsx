@@ -4,7 +4,7 @@ import type { TransactionListItem } from '@/server/services/transactions';
 import { categoryText } from './transaction-display';
 
 /**
- * One of a detail pane's latest Transactions (the Payees and Categories pages): its date, its
+ * One of a detail pane's latest Transactions (the Payees, Categories and Tags pages): its date, its
  * description over its Account and Category, and its amount, opening the Transaction.
  */
 export function RecentRow({

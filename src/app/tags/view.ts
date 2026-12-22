@@ -17,10 +17,3 @@ export function filterTags(tags: Tag[], query: string): Tag[] {
 export function selectTag(tags: Tag[], visible: Tag[], tagId: string | undefined): Tag | undefined {
   return tags.find((tag) => tag.id === tagId) ?? visible[0];
 }
-
-/** The Tags page with this Tag open, keeping the list's filter. */
-export function tagHref(tagId: string, query: string): string {
-  const params = new URLSearchParams({ tag: tagId });
-  if (query) params.set('q', query);
-  return `/tags?${params.toString()}`;
-}

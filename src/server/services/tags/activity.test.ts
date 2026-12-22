@@ -24,7 +24,7 @@ async function account(currency: string) {
 }
 
 describe('getTagActivity', () => {
-  it('sums money out and in per Currency, with the period and the top Categories', async () => {
+  it('gives the first and last dates and the top Categories, across Currencies', async () => {
     const chf = await account('CHF');
     const eur = await account('EUR');
     const [hotel, train, refund, untagged] = await seedTransactions(t.ctx.db, chf, [
@@ -52,10 +52,6 @@ describe('getTagActivity', () => {
     const activity = await getTagActivity(t.ctx, vacation.id);
 
     expect(activity).toEqual({
-      totals: [
-        { currency: 'CHF', outMinor: -48_000, inMinor: 5_000 },
-        { currency: 'EUR', outMinor: -8_500, inMinor: 0 },
-      ],
       firstDate: '2025-07-01',
       lastDate: '2025-07-20',
       topCategories: [
@@ -82,7 +78,6 @@ describe('getTagActivity', () => {
     ]);
 
     expect(await getTagActivity(t.ctx, renovation.id)).toEqual({
-      totals: [{ currency: 'CHF', outMinor: -35_000, inMinor: 5_000 }],
       firstDate: '2025-07-02',
       lastDate: '2025-07-02',
       topCategories: [{ name: 'Works', transactionCount: 1 }],
@@ -106,7 +101,6 @@ describe('getTagActivity', () => {
 
     const activity = await getTagActivity(t.ctx, vacation.id);
 
-    expect(activity.totals).toEqual([{ currency: 'CHF', outMinor: -40_000, inMinor: 0 }]);
     expect(activity.topCategories).toEqual([
       { name: 'Dining', transactionCount: 1 },
       { name: 'Lodging', transactionCount: 1 },
@@ -117,7 +111,6 @@ describe('getTagActivity', () => {
     const tag = await createTag(t.ctx, 'Unused');
 
     expect(await getTagActivity(t.ctx, tag.id)).toEqual({
-      totals: [],
       firstDate: null,
       lastDate: null,
       topCategories: [],
