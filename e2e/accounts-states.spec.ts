@@ -15,7 +15,6 @@ import {
   recordValuation,
 } from '../src/server/services/real-estate';
 import {
-  accountDetail,
   accountListEntry,
   addAccountButton,
   addAccountDrawer,
@@ -26,7 +25,7 @@ import {
 } from './support/accounts';
 import { withServices } from './support/services';
 
-/** The Accounts page's states: the Add drawer, its errors, the filters, the pending pane. */
+/** The Accounts page's states: the Add drawer, its errors, the filters, the pending page. */
 
 /**
  * Sets a table's rows aside (the E2E database is shared by the whole run), as
@@ -134,7 +133,7 @@ test("Add Account opens the drawer keeping the date and kind, its kind starting 
   await expect(addAccountButton(page)).toBeFocused();
 });
 
-test('creates an Account from the Add drawer, announces it, selects it and focuses its pane', async ({
+test('creates an Account from the Add drawer, announces it, marks it and focuses its row', async ({
   page,
 }) => {
   const { bankName } = await seed(Date.now());
@@ -155,7 +154,7 @@ test('creates an Account from the Add drawer, announces it, selects it and focus
   );
   await expect(page).toHaveURL(/\/accounts\?date=2025-06-30&account=[0-9a-f-]{36}$/);
   await expect(accountListEntry(page, name)).toHaveAttribute('aria-current', 'true');
-  await expect(accountDetail(page, name).getByRole('heading', { name, level: 2 })).toBeFocused();
+  await expect(accountListEntry(page, name)).toBeFocused();
 });
 
 test('a link opens the Add drawer directly; a started form asks before it closes', async ({
@@ -326,26 +325,22 @@ test('Show leaves today out of the URL', async ({ page }) => {
   await expect(page).toHaveURL(/\/accounts$/);
 });
 
-test('a picked Account shows as selected at once, the pane held as pending until it arrives', async ({
-  page,
-}) => {
-  const { current, loan } = await seed(Date.now());
+test('the page is held as pending while another kind is read', async ({ page }) => {
+  const { loan } = await seed(Date.now());
   await page.goto('/accounts');
-  await accountListEntry(page, current).click();
-  await expect(accountDetail(page, current)).toBeVisible();
-
+  const held = page.getByTestId('accounts-pending');
   let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route(/\/accounts\?account=/, async (route) => {
-    await held;
+  const answer = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/accounts\?kind=/, async (route) => {
+    await answer;
     await route.continue();
   });
-  await accountListEntry(page, loan).click();
-  await expect(accountListEntry(page, loan)).toHaveAttribute('aria-current', 'true');
-  await expect(page.getByTestId('accounts-pending')).toHaveAttribute('aria-busy', 'true');
+  await chooseOption(page.getByRole('form', { name: 'Balance date' }).getByLabel('Kind'), 'Loan');
+  await expect(held).toHaveAttribute('aria-busy', 'true');
   release();
-  await expect(accountDetail(page, loan)).toBeVisible();
-  await expect(page.getByTestId('accounts-pending')).not.toHaveAttribute('aria-busy', 'true');
+  await expect(page).toHaveURL(/kind=loan$/);
+  await expect(accountListEntry(page, loan)).toBeVisible();
+  await expect(held).not.toHaveAttribute('aria-busy', 'true');
 });
 
 test('the warnings already on the page are status, not alerts', async ({ page }) => {
@@ -355,7 +350,7 @@ test('the warnings already on the page are status, not alerts', async ({ page })
   await expect(page.getByRole('status').filter({ hasText: 'FX rates are stale' })).toBeVisible();
 });
 
-test('an importing Account offers its file import from the pane; a manual one does not', async ({
+test('an importing Account offers its file import from its row; a manual one does not', async ({
   page,
 }) => {
   const suffix = Date.now();
@@ -378,13 +373,11 @@ test('an importing Account offers its file import from the pane; a manual one do
   });
   await page.goto('/accounts');
 
-  await accountListEntry(page, names.manual).click();
-  await expect(
-    accountDetail(page, names.manual).getByRole('link', { name: 'Import a file' }),
-  ).toHaveCount(0);
-
-  await accountListEntry(page, names.camt).click();
-  await accountDetail(page, names.camt).getByRole('link', { name: 'Import a file' }).click();
+  const importInto = (name: string) =>
+    page.getByRole('link', { name: `Import a file into ${name}` });
+  await expect(accountListEntry(page, names.manual)).toBeVisible();
+  await expect(importInto(names.manual)).toHaveCount(0);
+  await importInto(names.camt).click();
   await expect(page).toHaveURL(/\/accounts\/[0-9a-f-]{36}\?tab=manage#import-file$/);
   await expect(page.getByRole('heading', { name: 'Import a file' })).toBeVisible();
 });

@@ -10,18 +10,18 @@ import type { LedgerPlace } from '@/server/services/transactions/locate';
 export type { LedgerList };
 
 /**
- * An Accounts page link: the selected Account, the date and the account kind the list is
+ * An Accounts page link: the date, the date it is compared with and the account kind the page is
  * narrowed to, and where it was opened from when it should link back there (Analytics).
  */
 export function accountsHref(params: {
-  account?: string;
   date?: string;
+  since?: string;
   kind?: AccountKind;
   origin?: DrillOrigin;
 }): string {
   const search = new URLSearchParams();
-  if (params.account) search.set('account', params.account);
   if (params.date) search.set('date', params.date);
+  if (params.since) search.set('since', params.since);
   if (params.kind) search.set('kind', params.kind);
   if (params.origin) {
     for (const [name, value] of originToParams(params.origin)) search.set(name, value);
