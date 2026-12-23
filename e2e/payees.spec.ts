@@ -8,6 +8,7 @@ import { swissToday } from '../src/server/services/fx/dates';
 import { createPayee } from '../src/server/services/payees';
 import { editClassification, splitTransaction } from '../src/server/services/transactions';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
+import { hydrated } from './support/hydration';
 import { seedLogo } from './support/logos';
 import { withServices } from './support/services';
 import { addPayee, addPayeeDrawer } from './support/payees';
@@ -475,7 +476,10 @@ test('zooms into the Payees too small to read on the first map', async ({ page }
   await list.getByRole('link', { name: /^Tiny 0/ }).click();
   await expect(page.getByRole('region', { name: /^Payee Tiny 0/ })).toBeVisible();
   await page.reload();
-  await page.getByRole('link', { name: 'Back to the map' }).click();
+  // Before that it is a plain link, to the first map.
+  const back = page.getByRole('link', { name: 'Back to the map' });
+  await hydrated(back);
+  await back.click();
   await expect(list.getByRole('link', { name: /^Tiny/ })).toHaveCount(4);
 });
 
