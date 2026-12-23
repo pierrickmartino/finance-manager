@@ -60,6 +60,9 @@ import {
   totalLabel,
 } from './view';
 import { NavTransition } from '@/components/nav-transition';
+import { PrototypeSwitcher } from '@/components/prototype-switcher';
+import { Variant, VARIANTS, variantOf } from './prototype';
+import { loadPrototype } from './prototype/load';
 
 export const metadata: Metadata = { title: 'Accounts · Finance Manager' };
 
@@ -195,6 +198,30 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
   const earlier = selected ? await loadEarlier(ctx, selected, shownDate) : [];
   const listParams = { date: requestedDate, kind: kind ?? undefined };
 
+  // PROTOTYPE: throwaway, see ./prototype/README.md. Never in a production build.
+  const variant = variantOf(param(params.variant));
+  if (variant) {
+    const data = await loadPrototype(ctx, {
+      balances,
+      banks,
+      mismatched: new Set(mismatches.map((check) => check.accountId)),
+      date: shownDate,
+      kind,
+    });
+    return (
+      <AccountsPendingProvider>
+        <section className="flex flex-col gap-6 pb-16">
+          <TitleRow aside={<AddAccountButton />}>
+            <h1 className={PAGE_TITLE_CLASS}>Accounts</h1>
+          </TitleRow>
+          <Variant variant={variant} data={data} />
+          <AddAccountDrawer banks={banks} holders={holders} kind={kind} />
+        </section>
+        <PrototypeSwitcher variants={VARIANTS} current={variant} />
+      </AccountsPendingProvider>
+    );
+  }
+
   return (
     <NavTransition>
       <AccountsPendingProvider>
@@ -299,6 +326,9 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
             )}
           </div>
           <AddAccountDrawer banks={banks} holders={holders} kind={kind} />
+          {process.env.NODE_ENV !== 'production' && (
+            <PrototypeSwitcher variants={VARIANTS} current="" />
+          )}
         </section>
       </AccountsPendingProvider>
     </NavTransition>
