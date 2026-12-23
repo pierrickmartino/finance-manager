@@ -1,6 +1,9 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { addManualTransaction } from './support/manual-transactions';
+import { createAccount as seedAccount } from '../src/server/services/accounts';
+import { createBank } from '../src/server/services/banks';
+import { createManualTransaction } from '../src/server/services/transactions/manual';
+import { withServices } from './support/services';
 import { pickCategory, openFullPage, openTransaction } from './support/transactions';
 import {
   chooseOption,
@@ -106,32 +109,34 @@ test('confirms a Transfer candidate in the Import preview', async ({ page }) => 
   await expect(stepper.getByText('1 of 1', { exact: true })).toBeVisible();
 });
 
-/** Creates a Bank and a manual Account, and adds one Manual transaction to it; returns its id. */
+/**
+ * A Bank and a manual Account holding one Manual transaction; returns the Account's id. Seeded, as
+ * only what is done with them is under test (creating them is `banks.spec.ts`',
+ * `account-page.spec.ts`' and `manual-transactions.spec.ts`' to check).
+ */
 async function manualAccountWith(
-  page: Page,
   name: string,
-  amount: string,
+  amountMinor: number,
   description: string,
 ): Promise<string> {
-  await page.goto('/banks?add=bank');
-  await page.getByLabel('Bank name').fill(`${name} bank`);
-  await page.getByRole('button', { name: 'Add Bank' }).click();
-  await expect(page.getByRole('listitem').filter({ hasText: `${name} bank` })).toBeVisible();
-  const form = await openAddAccount(page);
-  await chooseOption(form.getByLabel('Bank'), `${name} bank`);
-  await form.getByLabel('Account name').fill(name);
-  await form.getByLabel('Opening balance').fill('0');
-  await form.getByLabel('Opening date (optional)', { exact: true }).fill('2025-01-01');
-  await form.getByRole('button', { name: 'Add Account' }).click();
-  await openAccountManage(page, name);
-
-  await addManualTransaction(page, { date: '2025-10-10', amount, description });
-  await expect(
-    page
-      .getByRole('region', { name: 'Manual transactions' })
-      .getByRole('table', { name: 'Manual transactions' }),
-  ).toContainText(description);
-  return new URL(page.url()).pathname.split('/').at(-1)!;
+  return withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `${name} bank` });
+    const account = await seedAccount(ctx, {
+      bankId: bank.id,
+      name,
+      currency: 'CHF',
+      kind: 'current',
+      openingBalanceMinor: 0,
+      openingDate: '2025-01-01',
+    });
+    await createManualTransaction(ctx, {
+      accountId: account.id,
+      bookingDate: '2025-10-10',
+      amountMinor,
+      description,
+    });
+    return account.id;
+  });
 }
 
 /** Opens the one Transaction whose description is `description` from the list. */
@@ -161,8 +166,8 @@ test('links one Split line of a Transaction with a Transaction on another Accoun
   await addCategoryGroup(page, group, 'Expense');
   await addCategory(page, group, rent);
   await addCategory(page, group, savings);
-  const bcgeId = await manualAccountWith(page, bcge, "-1'500", debit);
-  const ubsId = await manualAccountWith(page, ubs, "1'000", credit);
+  const bcgeId = await manualAccountWith(bcge, -150_000, debit);
+  const ubsId = await manualAccountWith(ubs, 100_000, credit);
 
   // Split the debit into -1,000 and -500
   await openTransaction(page, await openByDescription(page, debit));
@@ -273,8 +278,8 @@ test('links a Split line with a Split line of a Transaction on another Account',
   await addCategoryGroup(page, group, 'Expense');
   await addCategory(page, group, rent);
   await addCategory(page, group, salary);
-  await manualAccountWith(page, bcge, "-1'500", debit);
-  await manualAccountWith(page, ubs, "1'200", credit);
+  await manualAccountWith(bcge, -150_000, debit);
+  await manualAccountWith(ubs, 120_000, credit);
 
   await openTransaction(page, await openByDescription(page, credit));
   await splitInTwo(page, [
@@ -334,8 +339,8 @@ test('unlinks a Split line Transfer: the line and its Transaction are left Uncla
   await page.goto('/categories');
   await addCategoryGroup(page, group, 'Expense');
   await addCategory(page, group, rent);
-  await manualAccountWith(page, bcge, "-1'500", debit);
-  await manualAccountWith(page, ubs, "1'000", `Versement ${suffix}`);
+  await manualAccountWith(bcge, -150_000, debit);
+  await manualAccountWith(ubs, 100_000, `Versement ${suffix}`);
 
   await openTransaction(page, await openByDescription(page, debit));
   await page.getByText('Split Transaction').click();
