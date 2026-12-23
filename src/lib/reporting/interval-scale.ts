@@ -2,7 +2,7 @@ import { intervalLabel } from './interval-label';
 import { periodWords } from './period-words';
 
 /**
- * What the charts of a net by Interval share (the Payee and Tag panes' bars, the Payees list's
+ * What the charts of a net by Interval share (the Payee and Tag panes' bars, the Payees map's bars, the Categories'
  * sparkline): one scale
  * with money out drawn up, and the Interval's name with a partial one set apart.
  */

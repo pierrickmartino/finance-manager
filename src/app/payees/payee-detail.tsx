@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
   BADGE_CLASS,
-  CARD_CLASS,
   DETAIL_GRID_CLASS,
   GHOST_BUTTON_CLASS,
   GROUP_LABEL_CLASS,
@@ -26,10 +25,10 @@ import {
   renamePayeeAction,
   updatePayeeWebsiteAction,
 } from './actions';
-import { ScrollIntoViewOnPhone } from '@/components/scroll-into-view-on-phone';
 import { mergeConfirmations } from './edits';
 import { LocationFields } from './form-location';
-import type { PayeesPageLocation } from './location';
+import { payeesHref, type PayeesPageLocation } from './location';
+import { GrownBars } from './open-payee';
 import { payeeTransactionsHref } from './payee-links';
 import { payeeTotalText } from './view';
 
@@ -48,17 +47,15 @@ interface PayeeDetailProps {
    * using it when a split Transaction's lines all name other Payees (ADR-0006).
    */
   listedCount: number;
-  /** The list's filter, order and Period, which a merge keeps as it opens the Payee merged into. */
+  /** The map's filter and Period, which a merge keeps as it opens the Payee merged into. */
   location: PayeesPageLocation;
-  /** Whether the URL names the Payee, so a phone, where the pane sits under the list, shows it. */
-  isNamed: boolean;
   fmt: Formatter;
 }
 
 /**
- * The detail pane, in two cards side by side on a wide screen: one Payee's header and edits, its
- * Payee total and Transactions in the Period and a bar per Interval of it; then its latest
- * Transactions and a link to all of them (of all time, whatever the Period).
+ * What a Payee's tile grows into: its name and edits, then side by side on a wide screen its Payee
+ * total with a bar per Interval of the Period, and its latest Transactions with a link to all of
+ * them (of all time, whatever the Period).
  */
 export function PayeeDetail({
   payee,
@@ -68,27 +65,33 @@ export function PayeeDetail({
   recent,
   listedCount,
   location,
-  isNamed,
   fmt,
 }: PayeeDetailProps) {
   const { id, name, website, transactionCount } = payee;
   return (
     <section aria-label={`Payee ${name}`} className="@container min-w-0 scroll-mt-4">
-      <ScrollIntoViewOnPhone isActive={isNamed} />
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-rule p-4">
+        <Logo name={name} logoUrl={logoUrl(website)} />
+        <h2 className={`${SECTION_TITLE_CLASS} min-w-0 truncate`}>{name}</h2>
+        {transactionCount === 0 && <span className={BADGE_CLASS.warning}>Unused</span>}
+        <div className="ml-auto flex items-center gap-1">
+          <Link
+            href={payeesHref({ ...location, payeeId: undefined })}
+            scroll={false}
+            data-back-to-map
+            className={GHOST_BUTTON_CLASS}
+          >
+            Back to the map
+          </Link>
+          {/* Last, at the right edge: its panel hangs to the left, and would leave a phone's screen. */}
+          <PayeeMenu payee={payee} payees={payees} location={location} />
+        </div>
+      </header>
       <div className={DETAIL_GRID_CLASS}>
-        <div className={`${CARD_CLASS} flex min-w-0 flex-col pb-4`}>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule p-4">
-            <div className="flex min-w-0 flex-wrap items-center gap-3">
-              <Logo name={name} logoUrl={logoUrl(website)} />
-              <h2 className={`${SECTION_TITLE_CLASS} truncate`}>{name}</h2>
-              {transactionCount === 0 && <span className={BADGE_CLASS.warning}>Unused</span>}
-            </div>
-            <PayeeMenu payee={payee} payees={payees} location={location} />
-          </div>
-
+        <div className="flex min-w-0 flex-col pb-4">
           <TotalLine payeeId={id} payeeTotal={payeeTotal} periodLabel={periodLabel} fmt={fmt} />
           {payeeTotal && payeeTotal.totalMinor !== null && (
-            <div data-pane-part="chart">
+            <GrownBars payeeId={id}>
               <IntervalBarChart
                 name={name}
                 intervals={payeeTotal.intervals.map((interval) => ({
@@ -96,11 +99,11 @@ export function PayeeDetail({
                   href: payeeTransactionsHref(id, interval),
                 }))}
               />
-            </div>
+            </GrownBars>
           )}
         </div>
 
-        <div className={`${CARD_CLASS} flex min-w-0 flex-col`}>
+        <div className="flex min-w-0 flex-col">
           <h3 data-pane-part="recent" className={`px-4 pt-3 ${GROUP_LABEL_CLASS}`}>
             Recent Transactions
           </h3>
@@ -120,7 +123,7 @@ export function PayeeDetail({
           {listedCount > 0 && (
             <Link
               href={payeeTransactionsHref(id)}
-              className="border-t border-rule px-4 py-3 text-sm font-medium text-ink-soft hover:bg-paper"
+              className="border-t border-rule px-4 py-3 text-sm font-medium text-ink-soft hover:underline"
             >
               All {transactionCountLabel(listedCount)} →
             </Link>
