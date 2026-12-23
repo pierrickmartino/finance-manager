@@ -13,6 +13,9 @@ import { listMortgagesOverview, type MortgagesTotals } from '@/server/services/m
 import { KeyFigure } from './key-figure';
 import { CreateMortgageForm } from './mortgage-forms';
 import { LOAN_TO_VALUE_TONE_CLASS, MortgagesLedger } from './mortgages-ledger';
+import { MortgagesPrototype } from './prototype';
+import { variantOf } from './prototype/data';
+import { PrototypeSwitcher } from './prototype/switcher';
 import { CreateRealEstateForm } from './real-estate/real-estate-forms';
 import { NavTransition } from '@/components/nav-transition';
 
@@ -75,7 +78,10 @@ function TotalsRow({ totals, mortgageCount, fmt }: TotalsProps) {
  * totals in a ruled row, then each Real Estate with the Mortgages secured on it. Either is added
  * from the Add button's menu, in its Add drawer (`?add=mortgage`, `?add=real-estate`, ADR-0046).
  */
-export default async function MortgagesPage() {
+export default async function MortgagesPage({ searchParams }: PageProps<'/mortgages'>) {
+  // PROTOTYPE: `?variant=`, in development only (see prototype/data.ts).
+  const isPrototyping = process.env.NODE_ENV !== 'production';
+  const variant = isPrototyping ? variantOf((await searchParams).variant) : 'current';
   const ctx = await getServiceContext();
   const [overview, fmt] = await Promise.all([
     listMortgagesOverview(ctx, { date: swissToday() }),
@@ -108,17 +114,26 @@ export default async function MortgagesPage() {
           </p>
         </header>
 
-        {!isEmpty && <TotalsRow totals={overview.totals} mortgageCount={mortgageCount} fmt={fmt} />}
+        {variant !== 'current' && !isEmpty ? (
+          <MortgagesPrototype ctx={ctx} overview={overview} variant={variant} />
+        ) : (
+          <>
+            {!isEmpty && (
+              <TotalsRow totals={overview.totals} mortgageCount={mortgageCount} fmt={fmt} />
+            )}
 
-        <section id="real-estate" aria-label="Real Estate" className="scroll-mt-4">
-          {isEmpty ? (
-            <p className="text-sm text-muted">
-              No Real Estate yet. Add the Real Estate a Mortgage is secured on.
-            </p>
-          ) : (
-            <MortgagesLedger overview={overview} fmt={fmt} />
-          )}
-        </section>
+            <section id="real-estate" aria-label="Real Estate" className="scroll-mt-4">
+              {isEmpty ? (
+                <p className="text-sm text-muted">
+                  No Real Estate yet. Add the Real Estate a Mortgage is secured on.
+                </p>
+              ) : (
+                <MortgagesLedger overview={overview} fmt={fmt} />
+              )}
+            </section>
+          </>
+        )}
+        {isPrototyping && <PrototypeSwitcher current={variant} />}
 
         <AddDrawer
           kind="mortgage"
