@@ -13,6 +13,10 @@ import { PayeesPeriodControl } from './payees-period-control';
 import { payeesHref, payeesLocationOf } from './location';
 import { filterPayees, selectPayee } from './view';
 import { CreatePayeeForm } from './create-payee-form';
+import { PayeesPrototype } from './prototype';
+import { ProtoPeriodControl } from './prototype/shared';
+import { PAYEES_VARIANTS, payeesVariantOf } from './prototype/variants';
+import { PrototypeSwitcher } from '@/components/prototype-switcher';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
@@ -37,7 +41,9 @@ interface PayeesPageProps {
 export default async function PayeesPage({ searchParams }: PayeesPageProps) {
   const ctx = await getServiceContext();
   const today = swissToday();
-  const asked = payeesLocationOf(await searchParams);
+  const params = await searchParams;
+  const asked = payeesLocationOf(params);
+  const variant = payeesVariantOf(params.variant); // PROTOTYPE
   const [payees, total, payeeTotals, fmt] = await Promise.all([
     listPayees(ctx),
     countTransactionsWithPayee(ctx),
@@ -66,33 +72,56 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
               {total === 1 ? '' : 's'}
             </p>
             {/* Keyed by location, so More shows the Period read once a pick arrives. */}
-            <PayeesPeriodControl key={payeesHref(location)} location={location} today={today} />
+            {variant ? (
+              <ProtoPeriodControl key={location.period} period={location.period} today={today} />
+            ) : (
+              <PayeesPeriodControl key={payeesHref(location)} location={location} today={today} />
+            )}
           </div>
         </header>
-        <PeriodPendingRegion className="grid items-start gap-6 md:grid-cols-[18rem_1fr] lg:grid-cols-[20rem_1fr]">
-          <PayeeList payees={visible} totals={totals} location={location} fmt={fmt} />
-          {selected ? (
-            // Keyed by Payee, so opening another one (a merge's target) starts with its menu closed.
-            <PayeeDetail
-              key={selected.id}
-              payee={selected}
-              payeeTotal={totals.get(selected.id)}
+        {variant ? (
+          <PeriodPendingRegion>
+            <PayeesPrototype
+              key={variant}
+              variant={variant}
               periodLabel={presetLabel(location.period, today)}
-              payees={payees}
-              recent={listed?.transactions ?? []}
-              listedCount={listed?.total ?? 0}
-              location={location}
-              isNamed={asked.payeeId === selected.id}
-              fmt={fmt}
+              payees={payees.map(({ id, name, website, transactionCount }) => ({
+                id,
+                name,
+                website,
+                totalMinor: totals.get(id)?.totalMinor ?? null,
+                count: totals.get(id)?.transactionCount ?? 0,
+                allTimeCount: transactionCount,
+                intervals: totals.get(id)?.intervals ?? [],
+              }))}
             />
-          ) : (
-            <p className="text-sm text-muted">
-              {payees.length === 0
-                ? 'No Payees yet. Add one, or type a new one on a Transaction.'
-                : 'Pick a Payee.'}
-            </p>
-          )}
-        </PeriodPendingRegion>
+          </PeriodPendingRegion>
+        ) : (
+          <PeriodPendingRegion className="grid items-start gap-6 md:grid-cols-[18rem_1fr] lg:grid-cols-[20rem_1fr]">
+            <PayeeList payees={visible} totals={totals} location={location} fmt={fmt} />
+            {selected ? (
+              // Keyed by Payee, so opening another one (a merge's target) starts with its menu closed.
+              <PayeeDetail
+                key={selected.id}
+                payee={selected}
+                payeeTotal={totals.get(selected.id)}
+                periodLabel={presetLabel(location.period, today)}
+                payees={payees}
+                recent={listed?.transactions ?? []}
+                listedCount={listed?.total ?? 0}
+                location={location}
+                isNamed={asked.payeeId === selected.id}
+                fmt={fmt}
+              />
+            ) : (
+              <p className="text-sm text-muted">
+                {payees.length === 0
+                  ? 'No Payees yet. Add one, or type a new one on a Transaction.'
+                  : 'Pick a Payee.'}
+              </p>
+            )}
+          </PeriodPendingRegion>
+        )}
         <AddDrawer
           kind="payee"
           title="Add Payee"
@@ -100,6 +129,7 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
         >
           <CreatePayeeForm />
         </AddDrawer>
+        {process.env.NODE_ENV !== 'production' && <PrototypeSwitcher variants={PAYEES_VARIANTS} />}
       </section>
     </PeriodPendingProvider>
   );
