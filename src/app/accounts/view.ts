@@ -81,9 +81,9 @@ export function shownDate(requested: string, today: string): string {
   return isPastDate(requested, today) ? requested : today;
 }
 
-/** The compared date `?since=` names; null for none, or for one not before the date shown. */
+/** The compared date `?since=` names; null for none, or for one after the date shown. */
 export function pickedSince(requested: string | undefined, date: string): string | null {
-  return requested && requested !== date && isPastDate(requested, date) ? requested : null;
+  return requested && isPastDate(requested, date) ? requested : null;
 }
 
 /**

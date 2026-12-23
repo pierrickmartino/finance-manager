@@ -87,6 +87,24 @@ test('a day typed is on the timeline, whatever day of the month', async ({ page 
   await expect(accountListEntry(page, account)).toContainText("CHF 1'500.00");
 });
 
+test('a picked comparison is kept by a day typed that was not on the timeline', async ({
+  page,
+}) => {
+  await page.goto('/accounts?date=2025-06-30&since=2024-01-31');
+  await page.getByLabel('Balances on', { exact: true }).fill('2025-06-12');
+  await page.getByRole('button', { name: 'Show balances' }).click();
+  await expect(playhead(page)).toHaveAttribute('aria-valuetext', '12.06.2025');
+  await expect(comparedHandle(page)).toHaveAttribute('aria-valuetext', '31.01.2024');
+});
+
+test('both handles on one day stand there again after a reload', async ({ page }) => {
+  await page.goto('/accounts?date=2025-06-30');
+  await comparedHandle(page).press('End');
+  await expect(page).toHaveURL(/\/accounts\?date=2025-06-30&since=2025-06-30$/);
+  await page.reload();
+  await expect(comparedHandle(page)).toHaveAttribute('aria-valuetext', '30.06.2025');
+});
+
 test('dragging moves the nearer handle, and the two never cross', async ({ page }) => {
   await page.goto('/accounts');
   const plot = (await page.getByTestId('accounts-timeline').boundingBox())!;

@@ -136,12 +136,13 @@ describe('shownDate', () => {
 });
 
 describe('pickedSince', () => {
-  test('is the date asked for, when it is before the one shown', () => {
+  test('is the date asked for, up to the one shown, where both handles may stand', () => {
     expect(pickedSince('2025-01-31', '2025-06-30')).toBe('2025-01-31');
+    expect(pickedSince('2025-06-30', '2025-06-30')).toBe('2025-06-30');
   });
 
   test('is none otherwise', () => {
-    for (const requested of [undefined, '', 'garbage', '2025-06-30', '2025-07-01']) {
+    for (const requested of [undefined, '', 'garbage', '2025-07-01']) {
       expect(pickedSince(requested, '2025-06-30')).toBeNull();
     }
   });

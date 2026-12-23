@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { listAccounts, type Account } from '../accounts';
-import { nativeBalancesAt } from '../accounts/balances';
+import { readBalancesAt, type NativeBalance } from '../accounts/balances';
 import type { ServiceContext } from '../context';
 import type { AssetValues } from '../dated-values';
 import { parseInput } from '../errors';
@@ -51,7 +51,7 @@ export async function listNetWorthLines(
     realEstateValuesOn(ctx.db, dates),
     lifePolicyValuesOn(ctx.db, dates),
   ]);
-  const natives = await nativeBalancesAt(
+  const natives = await readBalancesAt(
     ctx.db,
     accounts.flatMap((account) => dates.map((date) => ({ account, date }))),
   );
@@ -59,8 +59,9 @@ export async function listNetWorthLines(
     accounts: accounts.map((account, a) => ({
       account,
       balances: dates.map((date, d) => {
-        const balanceMinor = natives[a * dates.length + d]!;
-        if (!wasOpen(account, date, balanceMinor)) return null;
+        const native = natives[a * dates.length + d]!;
+        if (!wasOpen(account, date, native)) return null;
+        const { balanceMinor } = native;
         return { balanceMinor, chf: rates.toChf(balanceMinor, account.currency, date) };
       }),
     })),
@@ -71,10 +72,8 @@ export async function listNetWorthLines(
 
 /**
  * Whether the Account existed on the date: from its opening date on, or earlier when a Balance
- * snapshot already gives it a balance. Before then it is not zero but nothing at all.
+ * snapshot already gives its balance, zero included. Before then it is not zero but nothing at all.
  */
-function wasOpen(account: Account, date: string, balanceMinor: number): boolean {
-  const { openingDate, balanceSnapshotDate } = account;
-  if (openingDate === null || openingDate <= date) return true;
-  return balanceSnapshotDate !== null && balanceMinor !== 0;
+function wasOpen({ openingDate }: Account, date: string, { snapshotDate }: NativeBalance): boolean {
+  return snapshotDate !== null || openingDate === null || openingDate <= date;
 }

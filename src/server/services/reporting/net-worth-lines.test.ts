@@ -63,6 +63,28 @@ describe('listNetWorthLines', () => {
     ]);
   });
 
+  it('is open from a Balance snapshot of zero before the opening date', async () => {
+    const bank = await createBank(t.ctx, { name: 'Bank' });
+    const loan = await createAccount(t.ctx, {
+      bankId: bank.id,
+      name: 'Loan',
+      kind: 'loan',
+      currency: 'CHF',
+      importFormat: null,
+      openingBalanceMinor: 0,
+      openingDate: '2025-02-01',
+    });
+    await recordBalanceSnapshot(t.ctx, {
+      accountId: loan.id,
+      date: '2025-01-15',
+      balanceMinor: 0,
+    });
+
+    const { accounts } = await listNetWorthLines(t.ctx, { dates: DATES });
+
+    expect(accounts[0]!.balances.map((b) => b?.balanceMinor ?? null)).toEqual([null, 0, 0]);
+  });
+
   it('values Real Estate and Life policies by name, null before the first value', async () => {
     const house = await createRealEstate(t.ctx, { name: 'House' });
     await recordValuation(t.ctx, house.id, { date: '2025-01-15', amountMinor: 700_000 });

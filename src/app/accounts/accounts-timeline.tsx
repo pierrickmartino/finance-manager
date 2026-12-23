@@ -91,11 +91,12 @@ export function AccountsTimeline(props: AccountsTimelineProps) {
    */
   const showDate = (date: string) => {
     replay.stop();
+    const isPicked = sinceParam(dates, from, to) !== '';
     if (!dates.includes(date)) {
-      go?.(filtersHref({ date, since: '', kind: kind ?? '' }, today));
+      const kept = isPicked && from < date ? from : '';
+      go?.(filtersHref({ date, since: kept, kind: kind ?? '' }, today));
       return;
     }
-    const isPicked = sinceParam(dates, from, to) !== '';
     setTo(date);
     if (!isPicked || date === today || date <= from) {
       setFrom(dates[indexOfDate(dates, yearBefore(date))]!);
