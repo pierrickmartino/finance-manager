@@ -108,8 +108,8 @@ export const BACKDROP_CLASS = 'bg-paper/60';
  */
 export const SHEET_CLASS = `rounded-t-lg ${FLOATING_CLASS} text-ink shadow-2xl`;
 /**
- * A tile grown over the page into its detail (an Account's tiles, ADR-0050): opaque like the tile it
- * grows from, in a floating layer's firmer edge and deep shadow. Its corners are the tile's, set
+ * A tile grown over the page into its detail (an Account's tiles, ADR-0050): opaque,
+ * unlike the bare tile it grows from, in a floating layer's firmer edge and deep shadow. Its corners are the tile's, set
  * inline (`TILE_RADIUS`) so they hold their shape while it grows.
  */
 export const OPEN_TILE_CLASS =
