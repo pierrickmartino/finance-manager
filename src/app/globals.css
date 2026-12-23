@@ -298,7 +298,7 @@ html:not(:active-view-transition-type(nav-forward, nav-back, transaction-morph))
   }
 }
 
-html:has(dialog.drawer-enter[open]) {
+html:has(dialog.drawer-enter[open], dialog[data-open-tile][open]) {
   overflow: hidden;
 }
 

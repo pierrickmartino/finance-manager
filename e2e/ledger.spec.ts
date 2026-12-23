@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openTile } from './support/accounts';
 import { addManualTransaction } from './support/manual-transactions';
 import { importUbsAccount, transactionDrawer } from './support/transactions';
 
@@ -11,8 +12,9 @@ import { importUbsAccount, transactionDrawer } from './support/transactions';
 /** The Account page's tabs. */
 const accountTabs = (page: Page) => page.getByRole('navigation', { name: 'Account', exact: true });
 
-/** The Ledger's Period control. */
-const ledgerPeriod = (page: Page) => page.getByRole('form', { name: 'Ledger Period' });
+/** The Ledger's Period control, in the open Ledger tile. */
+const ledgerPeriod = (page: Page) =>
+  page.getByRole('dialog', { name: 'Ledger' }).getByRole('form', { name: 'Ledger Period' });
 
 test("reads an Account's Ledger over its Period, opens a row and keeps the Period across tabs", async ({
   page,
@@ -21,6 +23,7 @@ test("reads an Account's Ledger over its Period, opens a row and keeps the Perio
   const accountName = await importUbsAccount(page, 'Ledger');
   await accountTabs(page).getByRole('link', { name: 'Ledger' }).click();
   await expect(page.getByRole('heading', { name: accountName, level: 1 })).toBeVisible();
+  const tile = await openTile(page, 'Ledger');
   const ledger = page.getByRole('table', { name: 'Ledger' });
   const rows = ledger.locator('[data-transaction-row]');
 
@@ -69,9 +72,12 @@ test("reads an Account's Ledger over its Period, opens a row and keeps the Perio
   await expect(drawer).toHaveCount(0);
 
   // Manage and back: the Ledger keeps its Period
+  await tile.getByRole('button', { name: 'Close' }).click();
+  await expect(tile).toHaveCount(0);
   await accountTabs(page).getByRole('link', { name: 'Manage' }).click();
   await expect(page.getByRole('heading', { name: 'Imports' })).toBeVisible();
   await accountTabs(page).getByRole('link', { name: 'Ledger' }).click();
+  await openTile(page, 'Ledger');
   await expect(ledgerPeriod(page).getByRole('link', { name: /^All,/ })).toHaveAttribute(
     'aria-current',
     'true',
@@ -85,12 +91,13 @@ test('adds a Manual transaction from the Ledger, which shows it in its Period', 
   await importUbsAccount(page, 'Ledger add');
   await accountTabs(page).getByRole('link', { name: 'Ledger' }).click();
   const rows = page.getByRole('table', { name: 'Ledger' }).locator('[data-transaction-row]');
-  await expect(rows).toHaveCount(14);
+  await expect(page.getByText('Latest 6 of 14 Transactions')).toBeVisible();
 
   const description = `Cash top-up ${Date.now()}`;
   await addManualTransaction(page, { date: '2025-10-15', amount: '-20', description });
   // Still on the Ledger, the drawer's parameter gone
   await expect(page).not.toHaveURL(/[?&](add|tab)=/);
+  await openTile(page, 'Ledger');
   await expect(rows).toHaveCount(15);
   await expect(rows.filter({ hasText: description })).toHaveCount(1);
 });

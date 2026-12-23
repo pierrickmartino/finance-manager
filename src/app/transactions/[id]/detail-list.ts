@@ -87,7 +87,7 @@ export function transactionsDetailList(
  */
 export function ledgerDetailList(ledger: LedgerList): DetailList<LedgerPlace> {
   const ledgerHref = (selected?: string) =>
-    accountHref(ledger.accountId, { period: ledger.preset, selected });
+    accountHref(ledger.accountId, { period: ledger.preset, selected, tile: 'ledger' });
   return {
     ref: { kind: 'ledger', ledger },
     name: 'Ledger',

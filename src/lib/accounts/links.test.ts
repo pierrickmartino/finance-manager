@@ -8,6 +8,7 @@ import {
   ledgerDetailHref,
   ledgerPresetOf,
   ledgerTransactionsHref,
+  openTileOf,
   readLedgerList,
 } from './links';
 
@@ -74,6 +75,34 @@ describe('accountHref with a selected Transaction', () => {
   });
 });
 
+describe('accountHref with a tile', () => {
+  test('names the open tile on the Ledger tab only', () => {
+    expect(accountHref('a1', { tile: 'categories' })).toBe('/accounts/a1?tile=categories');
+    expect(accountHref('a1', { tab: 'manage', tile: 'ledger' })).toBe('/accounts/a1?tab=manage');
+  });
+
+  test("leaves the Ledger's unsaid under a selected Transaction, which implies it", () => {
+    expect(accountHref('a1', { tile: 'ledger', selected: 't1' })).toBe('/accounts/a1?selected=t1');
+    expect(accountHref('a1', { tile: 'payees', selected: 't1' })).toBe(
+      '/accounts/a1?tile=payees&selected=t1',
+    );
+  });
+});
+
+describe('openTileOf', () => {
+  const read = (query: string) => openTileOf(new URLSearchParams(query));
+
+  test('reads the named tile, none for a missing or unknown one', () => {
+    expect(read('tile=payees&selected=t1')).toBe('payees');
+    expect(read('')).toBeNull();
+    expect(read('tile=weather')).toBeNull();
+  });
+
+  test('is the Ledger under a selected Transaction', () => {
+    expect(read('selected=t1')).toBe('ledger');
+  });
+});
+
 describe('ledgerDetailHref', () => {
   test('opens the Transaction detail carrying the Ledger as its list: the Account and the Period', () => {
     expect(ledgerDetailHref('t1', { accountId: 'a1', preset: 'year-to-date' })).toBe(
@@ -128,9 +157,9 @@ describe('ledgerAfterDeleteHref', () => {
       '/accounts/a1?period=all-time&selected=t1',
     );
     expect(ledgerAfterDeleteHref(list, { ...place, previousId: null, nextId: null })).toBe(
-      '/accounts/a1?period=all-time',
+      '/accounts/a1?period=all-time&tile=ledger',
     );
-    expect(ledgerAfterDeleteHref(list, null)).toBe('/accounts/a1?period=all-time');
+    expect(ledgerAfterDeleteHref(list, null)).toBe('/accounts/a1?period=all-time&tile=ledger');
   });
 });
 
