@@ -4,29 +4,30 @@ import { layoutTimeline, MIN_COLUMNS, monthAt, orderByLatest } from './timeline'
 
 const tag = (name: string): Tag => ({ id: name, name, transactionCount: 1 });
 
-/** A Tag's total over the months from `from` ("2024-11") on, one net each. */
-function total(tagId: string, from: string, nets: number[]): [string, TagTotal] {
+/** A Tag's total over the months from `from` ("2024-11") on: a net each, null when not booked. */
+function total(tagId: string, from: string, nets: (number | null)[]): [string, TagTotal] {
   const [year, month] = from.split('-').map(Number) as [number, number];
-  const intervals = nets.map((valueMinor, i) => {
+  const intervals = nets.map((net, i) => {
     const key = new Date(Date.UTC(year, month - 1 + i, 1)).toISOString().slice(0, 7);
     return {
       key,
       label: key,
       from: `${key}-01`,
       to: `${key}-28`,
-      valueMinor,
+      valueMinor: net ?? 0,
       isPartial: false,
       isToDate: false,
     };
   });
-  const isIdle = nets.every((net) => net === 0);
+  const isIdle = nets.every((net) => net === null);
   return [
     tagId,
     {
       tagId,
-      totalMinor: isIdle ? null : nets.reduce((sum, net) => sum + net, 0),
+      totalMinor: isIdle ? null : nets.reduce<number>((sum, net) => sum + (net ?? 0), 0),
       transactionCount: isIdle ? 0 : 1,
       intervals,
+      bookedKeys: intervals.filter((_, i) => nets[i] !== null).map(({ key }) => key),
     },
   ];
 }
@@ -34,8 +35,8 @@ function total(tagId: string, from: string, nets: number[]): [string, TagTotal] 
 describe('layoutTimeline', () => {
   test('runs from the first counted month of any Tag to the last', () => {
     const totals = new Map([
-      total('Trip', '2024-10', [0, 0, -500, 0, 0]),
-      total('Works', '2024-10', [0, -100, 0, 0, 0]),
+      total('Trip', '2024-10', [null, null, -500, null, null]),
+      total('Works', '2024-10', [null, -100, null, null, null]),
     ]);
     const { months } = layoutTimeline([tag('Trip')], totals);
     expect(months.map(({ key }) => key)).toEqual(['2024-11', '2024-12']);
@@ -43,8 +44,8 @@ describe('layoutTimeline', () => {
 
   test('places a lane’s bars by month, money out above zero and money in below, on its own scale', () => {
     const totals = new Map([
-      total('Trip', '2024-11', [-300, 0, 100]),
-      total('Works', '2024-11', [-90000, 0, 0]),
+      total('Trip', '2024-11', [-300, null, 100]),
+      total('Works', '2024-11', [-90000, null, null]),
     ]);
     const [trip] = layoutTimeline([tag('Trip'), tag('Works')], totals).lanes;
     expect(trip).toMatchObject({ id: 'Trip', totalMinor: -200, zero: 75 });
@@ -56,7 +57,7 @@ describe('layoutTimeline', () => {
 
   test('keeps a Tag with nothing counted as an empty lane', () => {
     const totals = new Map([
-      total('Idle', '2024-11', [0, 0]),
+      total('Idle', '2024-11', [null, null]),
       total('Trip', '2024-11', [-300, -10]),
     ]);
     const [idle] = layoutTimeline([tag('Idle')], totals).lanes;
@@ -64,7 +65,7 @@ describe('layoutTimeline', () => {
   });
 
   test('has no months when no Tag has anything counted', () => {
-    const totals = new Map([total('Idle', '2024-11', [0, 0])]);
+    const totals = new Map([total('Idle', '2024-11', [null, null])]);
     expect(layoutTimeline([tag('Idle')], totals)).toMatchObject({ months: [], ticks: [] });
   });
 
@@ -96,13 +97,31 @@ describe('layoutTimeline', () => {
   });
 });
 
+describe('a month whose amounts cancel out', () => {
+  const totals = new Map([
+    total('Refunded', '2025-01', [-100, null, 0]),
+    total('Trip', '2025-01', [null, -100, null]),
+  ]);
+
+  test('stays on the axis and in its lane, at zero', () => {
+    const { months, lanes } = layoutTimeline([tag('Refunded')], totals);
+    expect(months.map(({ key }) => key)).toEqual(['2025-01', '2025-02', '2025-03']);
+    expect(lanes[0]!.bars.at(-1)).toEqual({ key: '2025-03', column: 2, valueMinor: 0, height: 0 });
+  });
+
+  test('counts as the Tag’s latest', () => {
+    const tags = [tag('Trip'), tag('Refunded')];
+    expect(orderByLatest(tags, totals).map(({ name }) => name)).toEqual(['Refunded', 'Trip']);
+  });
+});
+
 describe('orderByLatest', () => {
   test('puts the Tag last booked first, ties A-Z, the ones with nothing at the end', () => {
     const totals = new Map([
-      total('Aaa idle', '2025-01', [0, 0, 0]),
-      total('Bbb old', '2025-01', [-1, 0, 0]),
-      total('Ccc new', '2025-01', [0, 0, -1]),
-      total('Ddd new', '2025-01', [-5, 0, 3]),
+      total('Aaa idle', '2025-01', [null, null, null]),
+      total('Bbb old', '2025-01', [-1, null, null]),
+      total('Ccc new', '2025-01', [null, null, -1]),
+      total('Ddd new', '2025-01', [-5, null, 3]),
     ]);
     const tags = [...totals.keys()].map(tag);
     expect(orderByLatest(tags, totals).map(({ name }) => name)).toEqual([

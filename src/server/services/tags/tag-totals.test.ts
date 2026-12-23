@@ -251,6 +251,21 @@ describe('Tag totals', () => {
     ]);
   });
 
+  it('says which months are booked, one whose amounts cancel out included', async () => {
+    const ubs = await seedAccount(t.ctx, 'UBS');
+    const trip = await createTag(t.ctx, 'Trip');
+    const tagged = { tagIds: [trip.id] };
+    await seedClassified(t.ctx, ubs, [
+      { bookingDate: '2024-01-02', amountMinor: -4000, classify: tagged },
+      { bookingDate: '2024-02-02', amountMinor: -100 },
+      { bookingDate: '2024-03-02', amountMinor: -500, classify: tagged },
+      { bookingDate: '2024-03-20', amountMinor: 500, classify: tagged },
+    ]);
+
+    const [total] = await listTagTotals(t.ctx, TODAY, 'all-time');
+    expect(total!.bookedKeys).toEqual(['2024-01', '2024-03']);
+  });
+
   it('has no total before any Transaction exists', async () => {
     const tag = await createTag(t.ctx, 'First');
 

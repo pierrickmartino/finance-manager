@@ -30,7 +30,12 @@ function flowOf(...specs: ReturnType<typeof group>[]): CategoryFlow {
       transactionCount: 1,
     })),
   }));
-  const total = (totalMinor: number | null) => ({ totalMinor, intervals: [], transactionCount: 1 });
+  const total = (totalMinor: number | null) => ({
+    totalMinor,
+    intervals: [],
+    bookedKeys: [],
+    transactionCount: 1,
+  });
   const byCategory = new Map<string, CategoryTotal>(
     specs.flatMap(({ booked }) =>
       Object.entries(booked).map(([id, value]) => [id, { categoryId: id, ...total(value) }]),

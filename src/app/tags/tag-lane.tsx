@@ -122,7 +122,7 @@ function LaneTrack({ lane, timeline, month }: LaneTrackProps) {
           style={{
             left: `${percent(bar.column)}%`,
             width: `max(2px, calc(${percent(1)}% - 1px))`,
-            ...(bar.valueMinor < 0 ? { bottom: `${100 - lane.zero}%` } : { top: `${lane.zero}%` }),
+            ...(bar.valueMinor <= 0 ? { bottom: `${100 - lane.zero}%` } : { top: `${lane.zero}%` }),
           }}
           initial={{ height: '0%' }}
           animate={{ height: `${bar.height}%` }}
@@ -133,7 +133,7 @@ function LaneTrack({ lane, timeline, month }: LaneTrackProps) {
 }
 
 function barClassOf({ key, valueMinor }: LaneBar, month: TimelineMonth | undefined): string {
-  const shape = `min-h-0.5 ${valueMinor < 0 ? 'rounded-t-sm' : 'rounded-b-sm'}`;
+  const shape = `min-h-0.5 ${valueMinor <= 0 ? 'rounded-t-sm' : 'rounded-b-sm'}`;
   if (key === month?.key) return `${shape} bg-accent`;
   return `${shape} bg-ink-soft ${month ? 'opacity-30' : ''}`;
 }

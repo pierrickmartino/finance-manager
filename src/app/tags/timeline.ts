@@ -27,7 +27,7 @@ export interface Lane {
   totalMinor: number | null;
   /** The Transactions its total counts. */
   transactionCount: number;
-  /** Its months with a net, oldest first, on the lane's own scale. */
+  /** Its booked months, one that nets to zero included, oldest first, on the lane's own scale. */
   bars: LaneBar[];
   /** Where its zero line stands, in % from its top. */
   zero: number;
@@ -61,7 +61,8 @@ type Totals = ReadonlyMap<string, TagTotal>;
 export function layoutTimeline(tags: readonly Tag[], totals: Totals): Timeline {
   const all = [...totals.values()];
   const every = all[0]?.intervals ?? [];
-  const isCounted = every.map((_, i) => all.some(({ intervals }) => intervals[i]!.valueMinor));
+  const booked = new Set(all.flatMap(({ bookedKeys }) => bookedKeys));
+  const isCounted = every.map(({ key }) => booked.has(key));
   const first = isCounted.indexOf(true);
   const months = first < 0 ? [] : every.slice(first, isCounted.lastIndexOf(true) + 1);
   return {
@@ -74,6 +75,7 @@ export function layoutTimeline(tags: readonly Tag[], totals: Totals): Timeline {
 
 function laneOf({ id, name }: Tag, total: TagTotal | undefined, first: number): Lane {
   const intervals = total?.intervals ?? [];
+  const booked = new Set(total?.bookedKeys);
   const { out, span } = moneyOutScale(intervals.map(({ valueMinor }) => valueMinor));
   const percent = (minor: number) => (span === 0 ? 0 : (Math.abs(minor) / span) * 100);
   return {
@@ -82,7 +84,7 @@ function laneOf({ id, name }: Tag, total: TagTotal | undefined, first: number): 
     totalMinor: total?.totalMinor ?? null,
     transactionCount: total?.transactionCount ?? 0,
     bars: intervals.flatMap(({ key, valueMinor }, i) =>
-      valueMinor === 0 ? [] : [{ key, column: i - first, valueMinor, height: percent(valueMinor) }],
+      booked.has(key) ? [{ key, column: i - first, valueMinor, height: percent(valueMinor) }] : [],
     ),
     zero: span === 0 ? 100 : percent(out),
   };
@@ -101,13 +103,13 @@ function ticksOf(months: readonly TimelineMonth[]): AxisTick[] {
 }
 
 /**
- * The Tags by the last month they have a net in, the latest first; the ones with none last. Tags
+ * The Tags by the last month they are booked in, the latest first; the ones with none last. Tags
  * alike keep their order.
  */
 export function orderByLatest(tags: readonly Tag[], totals: Totals): Tag[] {
-  const latest = (tag: Tag) =>
-    totals.get(tag.id)?.intervals.findLastIndex(({ valueMinor }) => valueMinor !== 0) ?? -1;
-  return [...tags].sort((a, b) => latest(b) - latest(a));
+  // Months' keys sort as text; nothing sorts before them.
+  const latest = (tag: Tag) => totals.get(tag.id)?.bookedKeys.toSorted().at(-1) ?? '';
+  return [...tags].sort((a, b) => latest(b).localeCompare(latest(a)));
 }
 
 /** The month at `share` (0 to 1) of an axis `columns` months wide; undefined past either end. */

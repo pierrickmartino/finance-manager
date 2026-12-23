@@ -40,6 +40,8 @@ export interface IntervalTotal {
   totalMinor: number | null;
   /** Every Interval of the Period, oldest first, the same for every row. */
   intervals: TotalInterval[];
+  /** The keys of the Intervals with a counted amount, one whose amounts net to zero included. */
+  bookedKeys: string[];
   /** Its Transactions in the Period, a split one counted once. */
   transactionCount: number;
 }
@@ -129,6 +131,9 @@ export async function readIntervalTotals(
     return {
       totalMinor: r === undefined ? null : report.rowTotals[r]!,
       intervals,
+      bookedKeys: report.columns.flatMap(({ key }, c) =>
+        key !== null && (cells[c] ?? null) !== null ? [key] : [],
+      ),
       transactionCount: r === undefined ? 0 : report.rowCounts[r]!,
     };
   });
