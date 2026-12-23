@@ -146,7 +146,7 @@ The page of one Mortgage: each Tranche with its balance, rate type, rate, Maturi
 _Avoid_: Loan page, debt dashboard
 
 **Mortgages page**:
-The page of every Real Estate and Mortgage together, on today: their totals (the Real Estate's value, the Mortgages' Outstanding balance and Net debt, and the Loan-to-value of the Mortgages secured on Real Estate against that value); then each Real Estate with its value, Outstanding balance, Equity and Loan-to-value, the Mortgages secured on it under it, each with its Outstanding balance, Net debt, open Tranches and next Maturity date.
+The page of every Real Estate and Mortgage together, on today: their totals (the Real Estate's value, the Mortgages' Outstanding balance and Net debt, and the Loan-to-value of the Mortgages secured on Real Estate against that value) and their Equity; then each Real Estate drawn to one scale, the debt secured on it stacked by Tranche under its Equity. One opens in place into its own figures and the Mortgages secured on it, each with its Outstanding balance, Net debt, open Tranches and next Maturity date.
 _Avoid_: Mortgage list, debt overview, portfolio
 
 ### Transactions

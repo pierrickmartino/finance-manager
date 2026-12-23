@@ -13,3 +13,11 @@ export function loanToValueTone(loanToValue: number | null): LoanToValueTone {
   if (loanToValue > FIRST_RANK_LOAN_TO_VALUE) return 'above-first-rank';
   return 'within';
 }
+
+/** Amber past first-rank lending, coral past the usual maximum: attention, never decoration. */
+export const LOAN_TO_VALUE_TONE_CLASS: Record<LoanToValueTone, string> = {
+  missing: '',
+  within: '',
+  'above-first-rank': 'text-warning',
+  'above-maximum': 'text-negative',
+};
