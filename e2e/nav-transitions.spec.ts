@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  accountDetail,
   accountListEntry,
   addAccountDrawer,
   chooseOption,
+  openAccountPage,
   openAddAccount,
 } from './support/accounts';
 import { WIDE } from './support/transactions';
@@ -38,16 +38,10 @@ async function addAccount(page: Page, label: string): Promise<string> {
   return accountName;
 }
 
-/** Selects the Account on /accounts, so its pane shows "Open Account". */
-async function selectAccount(page: Page, name: string): Promise<void> {
+/** Shows the Account in the list on /accounts. */
+async function showAccounts(page: Page, name: string): Promise<void> {
   await page.goto('/accounts');
-  await accountListEntry(page, name).click();
-  await expect(accountDetail(page, name)).toBeVisible();
-}
-
-async function openAccount(page: Page, name: string): Promise<void> {
-  await accountDetail(page, name).getByRole('link', { name: 'Open Account' }).click();
-  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+  await expect(accountListEntry(page, name)).toBeVisible();
 }
 
 async function backToAccounts(page: Page): Promise<void> {
@@ -67,9 +61,9 @@ test('opening an Account slides its page in, going back slides the list in, the 
 }) => {
   await page.setViewportSize(WIDE);
   const name = await addAccount(page, 'Slide');
-  await selectAccount(page, name);
+  await showAccounts(page, name);
 
-  const opening = await viewTransitionMotionDuring(page, () => openAccount(page, name));
+  const opening = await viewTransitionMotionDuring(page, () => openAccountPage(page, name));
   expect(slides(opening).length).toBeGreaterThanOrEqual(2);
   for (const animation of opening) {
     expect(animation.duration, animation.pseudoElement).toBe(250);
@@ -86,12 +80,12 @@ test('opening an Account slides its page in, going back slides the list in, the 
 test('the browser back button and the sidebar swap pages instantly', async ({ page }) => {
   await page.setViewportSize(WIDE);
   const name = await addAccount(page, 'Slide instant');
-  await selectAccount(page, name);
-  await openAccount(page, name);
+  await showAccounts(page, name);
+  await openAccountPage(page, name);
 
   const browserBack = await viewTransitionMotionDuring(page, async () => {
     await page.goBack();
-    await expect(accountDetail(page, name)).toBeVisible();
+    await expect(accountListEntry(page, name)).toBeVisible();
   });
   expect(browserBack).toEqual([]);
 
@@ -109,10 +103,10 @@ test('under reduced motion, opening an Account and going back swap instantly', a
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize(WIDE);
   const name = await addAccount(page, 'Slide reduced');
-  await selectAccount(page, name);
+  await showAccounts(page, name);
 
   const motion = await viewTransitionMotionDuring(page, async () => {
-    await openAccount(page, name);
+    await openAccountPage(page, name);
     await backToAccounts(page);
   });
   expect(motion).toEqual([]);

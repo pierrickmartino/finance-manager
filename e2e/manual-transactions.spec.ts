@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  accountDetail,
   accountListEntry,
   chooseOption,
   openAccountManage,
@@ -123,20 +122,11 @@ test('enters several Manual transactions in a row from the Add drawer, then chec
     "On 31.03.2025 the Balance snapshot says CHF 2'900.00, but the computed balance is CHF 2'942.10",
   );
   await page.goto('/accounts');
-  // The overview names the Account in one line; its figures are in its own pane.
+  // The overview names the Account in one line; its figures are on its own page.
   await expect(
     page.getByRole('status').filter({ hasText: 'differ' }).getByRole('link', { name: accountName }),
   ).toBeVisible();
   await expect(accountListEntry(page, accountName)).toContainText('Mismatch');
-
-  // The Account's own pane says so too, with the way to its Ledger around the snapshot's date
-  await accountListEntry(page, accountName).click();
-  const detail = accountDetail(page, accountName);
-  await expect(detail).toContainText("the Balance snapshot says CHF 2'900.00");
-  await detail.getByRole('link', { name: 'See the Ledger around 31.03.2025' }).click();
-  await expect(page).toHaveURL(/\/accounts\/[^?]+\?period=/);
-  await expect(page.getByRole('heading', { name: accountName, level: 1 })).toBeVisible();
-  await page.goto('/accounts');
 
   // Enter the missing Transaction: the warning clears
   await openAccountManage(page, accountName);
@@ -181,7 +171,7 @@ test('adds a Manual transaction from the Transactions list, choosing its Account
   await chooseOption(form.getByLabel('Bank'), `Raiffeisen ${suffix}`);
   await form.getByLabel('Account name').fill(accountName);
   await form.getByRole('button', { name: 'Add Account' }).click();
-  await expect(accountDetail(page, accountName)).toBeVisible();
+  await expect(accountListEntry(page, accountName)).toBeVisible();
 
   await page.goto(`/transactions?text=${encodeURIComponent(`Bakery ${suffix}`)}`);
   await page.getByRole('link', { name: 'Add Manual transaction' }).click();

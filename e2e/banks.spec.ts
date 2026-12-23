@@ -300,5 +300,5 @@ test("lists a Bank's Accounts with their balances and its CHF total", async ({ p
   await expect(detail.getByRole('definition')).toContainText("CHF 1'250.50");
 
   await savings.getByRole('link', { name: 'Savings' }).click();
-  await expect(page).toHaveURL(/\/accounts\?account=/);
+  await expect(page).toHaveURL(/\/accounts\/[0-9a-f-]{36}$/);
 });

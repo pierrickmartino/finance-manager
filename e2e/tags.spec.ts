@@ -9,7 +9,12 @@ import { createTag } from '../src/server/services/tags';
 import { editClassification, splitTransaction } from '../src/server/services/transactions';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
 import { linkTransfer, transactionSide } from '../src/server/services/transfers';
-import { accountDetail, chooseOption, openAccountManage, openAddAccount } from './support/accounts';
+import {
+  accountListEntry,
+  chooseOption,
+  openAccountManage,
+  openAddAccount,
+} from './support/accounts';
 import { addExpenseCategory } from './support/categories';
 import { setAsideEurRates } from './support/eur-rates';
 import { withServices } from './support/services';
@@ -102,7 +107,7 @@ test('manages Tags on their timeline, with each Tag’s totals and latest Transa
   await accountForm.getByLabel('Account name').fill(accountName);
   await chooseOption(accountForm.getByLabel('Import format'), 'UBS CSV');
   await accountForm.getByRole('button', { name: 'Add Account' }).click();
-  await expect(accountDetail(page, accountName)).toBeVisible();
+  await expect(accountListEntry(page, accountName)).toBeVisible();
   await openAccountManage(page, accountName);
   await page.getByLabel('Bank file (UBS CSV)').setInputFiles(UBS_OCTOBER);
   await page.getByRole('button', { name: 'Preview import' }).click();

@@ -54,6 +54,14 @@ interface DatedValueKind<AssetField extends string> {
   };
 }
 
+/** An asset with its value on several dates. */
+export interface AssetValues {
+  id: string;
+  name: string;
+  /** One per date asked, in CHF minor units; null before its first value. */
+  values: (number | null)[];
+}
+
 /** One kind of dated value: writes with their History, and reads. */
 export interface DatedValues<V> {
   record(ctx: ServiceContext, assetId: string, input: DatedValueInput): Promise<V>;
@@ -75,6 +83,11 @@ export interface DatedValues<V> {
    * Net worth on each date (ADR-0045, ADR-0048).
    */
   totalsOn(db: Queryable, dates: readonly string[]): Promise<number[]>;
+  /**
+   * Every asset, by name, with its value on each of `dates` in the order asked: its latest value
+   * on or before the date in CHF minor units, null before its first.
+   */
+  valuesOn(db: Queryable, dates: readonly string[]): Promise<AssetValues[]>;
   /**
    * The ids of every asset with a value above zero at some time from `from` to `to`, both
    * included: above zero on `from`, or by a value dated after it up to `to`. Sorted.
@@ -235,6 +248,19 @@ export function datedValues<AssetField extends string>(
       );
       const byIndex = new Map(result.rows.map((row) => [row.n - 1, row.totalMinor]));
       return dates.map((_, index) => byIndex.get(index) ?? 0);
+    },
+
+    async valuesOn(db, dates) {
+      const result = await db.query<AssetValues>(
+        `SELECT a.id, a.name,
+                ARRAY(
+                  SELECT ${latestOn('a.id', 'd.date')}::float8
+                  FROM unnest($1::date[]) WITH ORDINALITY AS d(date, n) ORDER BY d.n
+                ) AS values
+         FROM ${asset.table} a ORDER BY lower(a.name), a.name, a.id`,
+        [dates],
+      );
+      return result.rows;
     },
 
     async valuedBetween(db, from, to) {

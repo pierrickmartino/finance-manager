@@ -88,15 +88,27 @@ export interface DatedAccount {
   date: string;
 }
 
+/** A native balance, and the date of the Balance snapshot giving it, when one does. */
+export type NativeBalance = Pick<AccountBalance, 'balanceMinor' | 'snapshotDate'>;
+
+/** The native balance of each given Account at the end of its date, as `readBalancesAt` reads it. */
+export async function nativeBalancesAt(
+  db: Queryable,
+  datedAccounts: readonly DatedAccount[],
+): Promise<number[]> {
+  const balances = await readBalancesAt(db, datedAccounts);
+  return balances.map(({ balanceMinor }) => balanceMinor);
+}
+
 /**
  * The native balance of each given Account at the end of its date, in the order given, in one
  * query for all of them; an Account may be asked for at many dates. As `listAccountBalances`
  * computes it: from Transactions, or a snapshot-only Account's latest Balance snapshot by then.
  */
-export async function nativeBalancesAt(
+export async function readBalancesAt(
   db: Queryable,
   datedAccounts: readonly DatedAccount[],
-): Promise<number[]> {
+): Promise<NativeBalance[]> {
   if (datedAccounts.length === 0) return [];
   const result = await db.query<{
     n: number;
@@ -119,12 +131,14 @@ export async function nativeBalancesAt(
   const byIndex = new Map(result.rows.map((row) => [row.n - 1, row]));
   return datedAccounts.map(({ account, date }, index) => {
     const row = byIndex.get(index);
-    if (!account.balanceSnapshotDate) return balanceOn(account, date, row?.laterMinor ?? 0);
+    if (!account.balanceSnapshotDate) {
+      return { balanceMinor: balanceOn(account, date, row?.laterMinor ?? 0), snapshotDate: null };
+    }
     const snapshot =
       row?.snapshotDate != null && row.snapshotMinor != null
         ? { date: row.snapshotDate, balanceMinor: row.snapshotMinor }
         : undefined;
-    return snapshotBalanceOn(account, date, snapshot).balanceMinor;
+    return snapshotBalanceOn(account, date, snapshot);
   });
 }
 

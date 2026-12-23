@@ -294,9 +294,8 @@ interface CreateAccountFormProps {
 }
 
 /**
- * The Add drawer's Account form. Once created, the drawer closes on the new Account, selected
- * right away with focus on its pane's heading (the page held as pending meanwhile), and the page
- * announces it.
+ * The Add drawer's Account form. Once created, the drawer closes on the new Account, marked in the
+ * list with focus on its row (the page held as pending meanwhile), and the page announces it.
  */
 export function CreateAccountForm({ banks, holders, defaultKind }: CreateAccountFormProps) {
   const { finish } = useAddDrawer();
@@ -312,9 +311,7 @@ export function CreateAccountForm({ banks, holders, defaultKind }: CreateAccount
         finish({
           announce: `Account ${name} added.`,
           params: { account: id },
-          navigate:
-            go &&
-            ((href) => go(href, { type: 'account', id }, { focusDetail: true, replace: true })),
+          navigate: go && ((href) => go(href, { focusAccount: id, replace: true })),
         });
       }
       return result;

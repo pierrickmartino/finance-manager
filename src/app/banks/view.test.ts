@@ -38,6 +38,23 @@ describe('banksHref', () => {
 });
 
 describe('summarizeBanks', () => {
+  test('totals only the Accounts open on the date, a Balance snapshot opening one early', () => {
+    const later = { openingDate: '2027-01-01' };
+    const rows = [
+      row('a1', 'ubs', { openingDate: '2026-06-30' }, { chf: 1_000 }),
+      row('a2', 'ubs', later, { chf: 500 }),
+      row('a3', 'ubs', later, { chf: null }),
+      { ...row('a4', 'ubs', later, { chf: 30 }), snapshotDate: '2026-05-31' },
+    ];
+    const [summary] = summarizeBanks([ubs], rows);
+    expect(summary).toMatchObject({ chfMinor: 1_030, missingRates: 0 });
+  });
+
+  test('needs no FX rate for a zero balance', () => {
+    const [summary] = summarizeBanks([ubs], [row('a1', 'ubs', {}, { balanceMinor: 0, chf: null })]);
+    expect(summary).toMatchObject({ chfMinor: 0, missingRates: 0 });
+  });
+
   test('keeps every Bank in order, with no Accounts when it has none', () => {
     const [first, second] = summarizeBanks([cler, ubs], []);
 

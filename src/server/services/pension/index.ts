@@ -21,6 +21,7 @@ export {
   deleteLifePolicyValue,
   lifePoliciesValuedBetween,
   lifePolicyTotalsOn,
+  lifePolicyValuesOn,
   recordLifePolicyValue,
   updateLifePolicyValue,
   type LifePolicyValue,

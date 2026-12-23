@@ -12,7 +12,7 @@ import type { Formatter } from '@/lib/format';
 import type { AccountBalance } from '@/server/services/accounts/balances';
 import { ACCOUNT_KIND_LABELS } from '@/lib/accounts/kinds';
 import { addAccountHref } from '@/lib/accounts/links';
-import { accountsHref } from '../accounts/view';
+import { accountHref } from '@/lib/accounts/links';
 import { BankWebsiteForm } from './bank-website-form';
 import type { BankSummary } from './view';
 
@@ -87,7 +87,7 @@ function AccountTable({ accounts, fmt }: { accounts: AccountBalance[]; fmt: Form
           {accounts.map(({ account, balanceMinor }) => (
             <tr key={account.id} className={account.archivedAt ? 'text-muted' : ''}>
               <td className="py-2 pr-4">
-                <Link href={accountsHref({ account: account.id })} className="underline">
+                <Link href={accountHref(account.id)} className="underline">
                   {account.name}
                 </Link>
                 {account.archivedAt && <span className="ml-1 text-xs">(archived)</span>}

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Queryable } from '@/server/db/client';
 import { mutate, type ServiceContext } from '../context';
-import { onDateInput, type OnDateInput } from '../dated-values';
+import { onDateInput, type AssetValues, type OnDateInput } from '../dated-values';
 import {
   ConflictError,
   isForeignKeyViolation,
@@ -143,6 +143,14 @@ const SELECT_VALUES = `
  */
 export function realEstateTotalsOn(db: Queryable, dates: readonly string[]): Promise<number[]> {
   return VALUATIONS.totalsOn(db, dates);
+}
+
+/** Every Real Estate, by name, with its value on each of `dates`; null before its first Valuation. */
+export function realEstateValuesOn(
+  db: Queryable,
+  dates: readonly string[],
+): Promise<AssetValues[]> {
+  return VALUATIONS.valuesOn(db, dates);
 }
 
 /**

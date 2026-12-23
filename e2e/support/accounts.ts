@@ -1,4 +1,4 @@
-/** Helpers for the Accounts page, a master / detail: the Account list and the detail pane. */
+/** Helpers for the Accounts page: its timeline and the Account list under it. */
 import { expect, type Locator, type Page } from '@playwright/test';
 
 /** The Accounts page's Add button. */
@@ -33,20 +33,28 @@ export async function chooseOptionContaining(field: Locator, text: string): Prom
   await expect(field).toContainText(text);
 }
 
-/** The Account's entry in the list on /accounts (its name, then its balance). */
+/** The Account's entry in the list on /accounts, opening it: its name, its balance, its change. */
 export function accountListEntry(page: Page, name: string): Locator {
-  return page.getByRole('navigation', { name: 'Account list' }).getByRole('link', { name });
+  // Not the link beside it that imports a file into it.
+  return page
+    .getByRole('navigation', { name: 'Account list' })
+    .locator('a[data-account-row]')
+    .filter({ hasText: name });
 }
 
-/** The detail pane on /accounts while it shows this Account. */
-export function accountDetail(page: Page, name: string): Locator {
-  return page.getByRole('region', { name, exact: true });
+/** The handle of the timeline on /accounts holding the date shown. */
+export function playhead(page: Page): Locator {
+  return page.getByRole('slider', { name: 'Balances at' });
 }
 
-/** On /accounts: selects the Account in the list, then opens its own page. */
+/** The handle holding the date it is compared with. */
+export function comparedHandle(page: Page): Locator {
+  return page.getByRole('slider', { name: 'Compare from' });
+}
+
+/** On /accounts: opens the Account's own page from the list. */
 export async function openAccountPage(page: Page, name: string): Promise<void> {
   await accountListEntry(page, name).click();
-  await accountDetail(page, name).getByRole('link', { name: 'Open Account' }).click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 }
 

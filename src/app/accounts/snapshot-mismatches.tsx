@@ -37,7 +37,7 @@ interface SnapshotMismatchesProps {
 /**
  * The overview's warning that computed balances disagree with Balance snapshots (spec 43), a sign
  * of missing or wrong Transactions, in one line: how many differ and in which Accounts, each linked
- * to its Ledger at its (first) mismatched snapshot. The figures are in the Account's own pane.
+ * to its Ledger at its (first) mismatched snapshot. The figures are on the Account's own page.
  * Renders nothing when everything agrees. A `status`, not an alert: it is the page's standing
  * state, so it is announced when it changes, not on each load.
  */
@@ -67,32 +67,5 @@ export function SnapshotMismatches({ mismatches, accounts }: SnapshotMismatchesP
       ))}
       .
     </p>
-  );
-}
-
-interface AccountMismatchNoticeProps {
-  /** The selected Account's mismatches. */
-  mismatches: SnapshotCheck[];
-  currency: string;
-  fmt: Formatter;
-}
-
-/**
- * In an Account's detail pane: its own Balance snapshot mismatches, each with the way to look into
- * it, its Ledger around the snapshot's date. Renders nothing when its snapshots agree.
- */
-export function AccountMismatchNotice({ mismatches, currency, fmt }: AccountMismatchNoticeProps) {
-  if (mismatches.length === 0) return null;
-  return (
-    <div className={`flex flex-col gap-2 text-sm ${WARNING_NOTICE_CLASS}`}>
-      {mismatches.map((check) => (
-        <p key={check.id}>
-          {describeMismatch(check, currency, fmt)}{' '}
-          <Link href={mismatchLedgerHref(check)} className="font-medium underline">
-            See the Ledger around {fmt.date(check.date)}
-          </Link>
-        </p>
-      ))}
-    </div>
   );
 }
