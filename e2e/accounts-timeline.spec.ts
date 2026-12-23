@@ -7,7 +7,7 @@ import { accountListEntry, comparedHandle, playhead } from './support/accounts';
 import { textContrastFailures } from './support/contrast';
 import { withServices } from './support/services';
 
-/** The Accounts page's timeline (ADR-0052): the playhead, the compared date, one Bank alone. */
+/** The Accounts page's timeline (ADR-0053): the playhead, the compared date, one Bank alone. */
 
 interface Seeded {
   bankName: string;

@@ -60,7 +60,7 @@ interface AccountsTimelineProps {
 }
 
 /**
- * The Accounts page read by time (ADR-0052): the total, its history with the date on a playhead
+ * The Accounts page read by time (ADR-0053): the total, its history with the date on a playhead
  * and the date it is compared with, and every line's balance on that date. Moving either handle
  * needs no request; the URL follows once it rests, so a reload or the way back finds the same days.
  */

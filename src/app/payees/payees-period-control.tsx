@@ -17,7 +17,7 @@ interface PayeesPeriodControlProps {
 /**
  * The Payees page's Period control (ADR-0021, ADR-0025), offering every preset as Analytics does.
  * The choice is kept in the page's own `period` parameter, apart from Analytics' Period; picking
- * one keeps the selected Payee, the filter and the order, and shows the page pending until the
+ * one keeps the open Payee and the filter, and shows the page pending until the
  * new Period's figures arrive (ADR-0035).
  */
 export function PayeesPeriodControl({ location, today }: PayeesPeriodControlProps): ReactElement {

@@ -24,7 +24,7 @@ async function run<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
   return result;
 }
 
-/** Creates a Payee; the Add drawer then opens it, keeping the list's filter and order. */
+/** Creates a Payee; the Add drawer then opens it, keeping the map's filter. */
 export async function createPayeeAction(
   _previous: ActionResult<Payee> | null,
   formData: FormData,
@@ -53,7 +53,7 @@ export async function updatePayeeWebsiteAction(
 
 /**
  * Merges a Payee into another and opens that one (the merged Payee no longer exists), keeping
- * the list's filter and order.
+ * the map's filter.
  */
 export async function mergePayeeAction(
   id: string,
@@ -66,7 +66,7 @@ export async function mergePayeeAction(
   redirect(payeesHrefAfterForm(formData, targetId));
 }
 
-/** Deletes a Payee, then opens the list without it, keeping its filter, order and Period. */
+/** Deletes a Payee, then shows the map without it, keeping its filter and Period. */
 export async function deletePayeeAction(
   id: string,
   _previous: ActionResult<unknown> | null,

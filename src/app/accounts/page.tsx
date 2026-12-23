@@ -66,7 +66,7 @@ function dateNotice(requested: string, date: string, today: string, fmt: Formatt
 }
 
 /**
- * Accounts (story 95, spec 43) read by time (ADR-0052): the total and its history, with the date
+ * Accounts (story 95, spec 43) read by time (ADR-0053): the total and its history, with the date
  * shown (`?date=`, today by default) on a playhead beside the date it is compared with (`?since=`,
  * a year before by default), and under it every Account by Bank, then each Real Estate and Life
  * policy Net worth counts too (ADR-0045, ADR-0048). `?kind=` narrows it all to one account kind,
