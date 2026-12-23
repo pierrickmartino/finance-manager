@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
@@ -153,4 +153,16 @@ test('with reduced motion there is nothing to replay', async ({ page }) => {
   await page.goto('/accounts');
   await expect(playhead(page)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Replay' })).toBeHidden();
+});
+
+test("a Bank's total ends where its Accounts' balances end", async ({ page }) => {
+  const { bankName, account } = seeded;
+  await page.goto('/accounts?date=2025-06-30');
+  const total = page.getByRole('region', { name: bankName, exact: true }).locator('h2 + span');
+  const balance = accountListEntry(page, account).locator('> span').nth(1);
+  const rightOf = async (locator: Locator) => {
+    const box = await locator.boundingBox();
+    return box!.x + box!.width;
+  };
+  expect(await rightOf(total)).toBeCloseTo(await rightOf(balance), 0);
 });
