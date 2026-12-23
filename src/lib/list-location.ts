@@ -3,7 +3,7 @@ import { parseListOrder, type ListOrder } from '@/lib/spend-order';
 
 /**
  * What the Tags and Payees pages' URLs keep alike, beside the Tag or Payee opened: the list's
- * filter and order, and the page's own Period.
+ * filter and order, and the page's own Period. The Payees page, a map, leaves the order out.
  */
 export interface ListLocation {
   /** The list's filter (`?q=`). */

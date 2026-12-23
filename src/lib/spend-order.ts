@@ -1,5 +1,5 @@
 /**
- * The order of a list whose rows carry a total over the Period (the Payees and Tags lists): A-Z
+ * The order of a list whose rows carry a total over the Period (the Tags list): A-Z
  * (the default), or largest spend first.
  */
 export type ListOrder = 'name' | 'spend';

@@ -19,9 +19,36 @@ const UBS_OCTOBER = path.join(
   '../test/fixtures/import/ubs/ubs-chf-2025-10.csv',
 );
 
-test('manages Payees as master / detail, with each Payee’s latest Transactions', async ({
-  page,
-}) => {
+/** Payees of their own Account, each with one Transaction ten days ago. */
+async function seedPayees(
+  suffix: string,
+  charges: readonly (readonly [name: string, amountMinor: number])[],
+): Promise<void> {
+  await withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Map bank ${suffix}` });
+    const account = await createAccount(ctx, {
+      bankId: bank.id,
+      kind: 'current',
+      importFormat: null,
+      name: `Map account ${suffix}`,
+      currency: 'CHF',
+      openingBalanceMinor: 0,
+      openingDate: '2021-01-01',
+    });
+    for (const [name, amountMinor] of charges) {
+      const payee = await createPayee(ctx, name);
+      const transaction = await createManualTransaction(ctx, {
+        accountId: account.id,
+        bookingDate: addDays(swissToday(), -10),
+        amountMinor,
+        description: `${name} charge`,
+      });
+      await editClassification(ctx, transaction.id, { payeeId: payee.id });
+    }
+  });
+}
+
+test('manages Payees from the map, with each Payee’s latest Transactions', async ({ page }) => {
   // The E2E database is shared by the whole run: every name below is unique to this test.
   const suffix = Date.now().toString(36);
   const bankName = `Payees bank ${suffix}`;
@@ -61,18 +88,12 @@ test('manages Payees as master / detail, with each Payee’s latest Transactions
   await classification.getByRole('button', { name: 'Save classification' }).click();
   await expect(page.getByRole('list', { name: 'Locked fields' })).toBeVisible();
 
-  // The filter narrows the list; picking a Payee shows its latest Transactions
+  // The filter narrows the map as it is typed; picking a Payee shows its latest Transactions
   await page.goto('/payees');
   const list = page.getByRole('navigation', { name: 'Payees' });
   await list.getByLabel('Filter Payees').fill(suffix);
-  await list.getByLabel('Filter Payees').press('Enter');
   await expect(page).toHaveURL(/q=/);
-  await expect(list.getByRole('link', { name: new RegExp(telecom) })).toBeVisible();
   await list.getByRole('link', { name: new RegExp(telecom) }).click();
-  await expect(list.getByRole('link', { name: new RegExp(telecom) })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
   const telecomPane = page.getByRole('region', { name: `Payee ${telecom}` });
   await expect(
     telecomPane
@@ -97,14 +118,17 @@ test('manages Payees as master / detail, with each Payee’s latest Transactions
       .getByRole('list', { name: `Recent Transactions of ${swisscom}` })
       .getByRole('listitem'),
   ).toHaveCount(1);
-  await expect(list.getByRole('link', { name: new RegExp(telecom) })).toHaveCount(0);
 
   // Rename from the menu
   await swisscomPane.getByText('Edit Payee', { exact: true }).click();
   await swisscomPane.getByLabel(`Name of ${swisscom}`).fill(`${swisscom} AG`);
   await swisscomPane.getByRole('button', { name: 'Rename' }).click();
   await expect(page.getByRole('region', { name: `Payee ${swisscom} AG` })).toBeVisible();
-  await page.keyboard.press('Escape');
+
+  // The merged Payee is gone from the map
+  await page.goto('/payees?q=' + suffix);
+  await expect(list.getByRole('link', { name: new RegExp(swisscom) })).toBeVisible();
+  await expect(list.getByRole('link', { name: new RegExp(telecom) })).toHaveCount(0);
 
   // Only an unused Payee can be deleted
   await addPayee(page, unused);
@@ -113,7 +137,7 @@ test('manages Payees as master / detail, with each Payee’s latest Transactions
   await unusedPane.getByRole('button', { name: 'Delete Payee' }).click();
   await expect(page.getByRole('region', { name: `Payee ${unused}` })).toHaveCount(0);
   await expect(list.getByRole('link', { name: new RegExp(unused) })).toHaveCount(0);
-  // The list stays as it was, without the deleted Payee in the URL
+  // The map shows again, without the deleted Payee in the URL
   await expect(page).toHaveURL(/\/payees$/);
 });
 
@@ -147,9 +171,6 @@ test('creates a Payee from the Add drawer, announces it and opens it', async ({ 
   await expect(drawer).toBeHidden();
   await expect(page.getByRole('status').filter({ hasText: `Payee ${name} added.` })).toHaveCount(1);
   await expect(page).toHaveURL(/\/payees\?payee=[0-9a-f-]+$/);
-  await expect(
-    page.getByRole('navigation', { name: 'Payees' }).getByRole('link', { name: new RegExp(name) }),
-  ).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('region', { name: `Payee ${name}` })).toBeVisible();
 });
 
@@ -167,24 +188,24 @@ test('keeps the drawer open with the reason a Payee could not be created', async
   await expect(drawer.getByLabel('Payee name')).toHaveValue(name);
 });
 
-test('a link opens the drawer directly; Esc and Cancel close it, keeping the list as it stands', async ({
+test('a link opens the drawer directly; Esc and Cancel close it, keeping the map as it stands', async ({
   page,
 }) => {
   const suffix = Date.now().toString(36);
-  await page.goto(`/payees?q=${suffix}&sort=spend&add=payee`);
+  await page.goto(`/payees?q=${suffix}&add=payee`);
   const drawer = addPayeeDrawer(page);
   await expect(drawer).toBeVisible();
 
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();
-  await expect(page).toHaveURL(new RegExp(`/payees\\?q=${suffix}&sort=spend$`));
+  await expect(page).toHaveURL(new RegExp(`/payees\\?q=${suffix}$`));
   await expect(page.getByRole('link', { name: 'Add Payee' })).toBeFocused();
 
   await page.getByRole('link', { name: 'Add Payee' }).click();
-  await expect(page).toHaveURL(new RegExp(`/payees\\?q=${suffix}&sort=spend&add=payee$`));
+  await expect(page).toHaveURL(new RegExp(`/payees\\?q=${suffix}&add=payee$`));
   await drawer.getByRole('button', { name: 'Cancel' }).click();
   await expect(drawer).toBeHidden();
-  await expect(page).toHaveURL(new RegExp(`/payees\\?q=${suffix}&sort=spend$`));
+  await expect(page).toHaveURL(new RegExp(`/payees\\?q=${suffix}$`));
 });
 
 test('shows each Payee’s total over the last 12 months, and its Transaction count in the detail pane', async ({
@@ -228,21 +249,16 @@ test('shows each Payee’s total over the last 12 months, and its Transaction co
   const list = page.getByRole('navigation', { name: 'Payees' });
   // -20.99 - 18.99 + 5.00: the charge before the window is left out.
   const netflixRow = list.getByRole('link', { name: new RegExp(netflix) });
-  // The row: its name, then its total. An idle one shows a dash.
+  // The tile: its name, then its total. An idle one has no tile, and is named under the map.
   await expect(netflixRow).toHaveText(new RegExp(`${netflix}\\s*CHF -34\\.98$`));
-  await expect(list.getByRole('link', { name: new RegExp(idle) })).toHaveText(
-    new RegExp(`${idle}\\s*—$`),
-  );
+  await expect(list.locator('section', { hasText: 'Nothing in the Period' })).toContainText(idle);
 
-  // An active Payee's row draws its months as a sparkline; a screen reader hears its
-  // Transactions in the window (3: the charge before it is left out) and the months as text. An inactive one has none.
-  await expect(netflixRow.locator('[data-sparkline]')).toBeVisible();
+  // The tile draws its months as bars; a screen reader hears its Transactions in the window
+  // (3: the charge before it is left out) and the months as text.
+  await expect(list.locator('[data-tile-bars]')).toBeVisible();
   await expect(netflixRow).toHaveAccessibleDescription(
     /^3 Transactions in the Period\. By month: .* to date CHF -20\.99$/,
   );
-  await expect(
-    list.getByRole('link', { name: new RegExp(idle) }).locator('[data-sparkline]'),
-  ).toHaveCount(0);
 
   await netflixRow.click();
   const pane = page.getByRole('region', { name: `Payee ${netflix}` });
@@ -333,6 +349,7 @@ test('counts a split Transaction under the Payees its Split lines report, not th
   await expect(twintPane.getByRole('link', { name: 'All 2 Transactions →' })).toBeVisible();
 
   // In use without a listed Transaction: neither unused nor offered for deletion.
+  await page.getByRole('link', { name: 'Back to the map' }).click();
   await list.getByRole('link', { name: new RegExp(bundler) }).click();
   const bundlerPane = page.getByRole('region', { name: `Payee ${bundler}` });
   await expect(bundlerPane.getByText(/^No Transactions listed under it/)).toBeVisible();
@@ -340,6 +357,7 @@ test('counts a split Transaction under the Payees its Split lines report, not th
   await expect(bundlerPane.getByText('Unused')).toHaveCount(0);
 
   // The list states the matching part of a row only where it isn't the whole row.
+  await page.getByRole('link', { name: 'Back to the map' }).click();
   await list.getByRole('link', { name: new RegExp(coop) }).click();
   const coopPane = page.getByRole('region', { name: `Payee ${coop}` });
   await coopPane.getByRole('link', { name: 'All 3 Transactions →' }).click();
@@ -349,7 +367,7 @@ test('counts a split Transaction under the Payees its Split lines report, not th
   await expect(page.getByText(/of which/)).toHaveCount(1);
 });
 
-test('orders the Payees by largest spend, keeping the order through filter and selection', async ({
+test('draws the Payees by what they cost, and grows a tile into its Payee and back', async ({
   page,
 }) => {
   const suffix = Date.now().toString(36);
@@ -358,73 +376,61 @@ test('orders the Payees by largest spend, keeping the order through filter and s
     large: `Zzz large ${suffix}`,
     earner: `Bbb employer ${suffix}`,
   };
-  const today = swissToday();
-  await withServices(async (ctx) => {
-    const bank = await createBank(ctx, { name: `Spend bank ${suffix}` });
-    const account = await createAccount(ctx, {
-      bankId: bank.id,
-      kind: 'current',
-      importFormat: null,
-      name: `Spend account ${suffix}`,
-      currency: 'CHF',
-      openingBalanceMinor: 0,
-      openingDate: '2021-01-01',
-    });
-    for (const [name, amountMinor] of [
-      [names.small, -1000],
-      [names.large, -90000],
-      [names.earner, 500000],
-    ] as const) {
-      const payee = await createPayee(ctx, name);
-      const transaction = await createManualTransaction(ctx, {
-        accountId: account.id,
-        bookingDate: addDays(today, -10),
-        amountMinor,
-        description: `${name} charge`,
-      });
-      await editClassification(ctx, transaction.id, { payeeId: payee.id });
-    }
-  });
+  await seedPayees(suffix, [
+    [names.small, -1000],
+    [names.large, -9000],
+    [names.earner, 500000],
+  ]);
 
   await page.goto(`/payees?q=${suffix}`);
   const list = page.getByRole('navigation', { name: 'Payees' });
-  const rows = list.getByRole('listitem');
-  // A-Z by default, under initial headings.
-  await expect(rows).toHaveText([
-    new RegExp(names.small),
-    new RegExp(names.earner),
-    new RegExp(names.large),
-  ]);
+  const tileOf = (name: string) => list.getByRole('link', { name: new RegExp(name) });
+  await expect(list.getByText('CHF -100.00', { exact: true })).toBeAttached();
 
-  await list.getByRole('link', { name: 'Largest spend' }).click();
-  await expect(page).toHaveURL(/sort=spend/);
-  await expect(page).toHaveURL(/q=/);
-  // The largest spender first, then the smaller one, then the earner; no initial headings.
-  await expect(rows).toHaveText([
-    new RegExp(names.large),
-    new RegExp(names.small),
-    new RegExp(names.earner),
-  ]);
-  await expect(list.getByRole('heading')).toHaveCount(0);
+  // Nine times the cost, nine times the area (less the air between tiles). Money in has no tile.
+  const areaOf = async (name: string) => {
+    const { width, height } = (await tileOf(name).boundingBox())!;
+    return width * height;
+  };
+  const ratio = (await areaOf(names.large)) / (await areaOf(names.small));
+  expect(ratio).toBeGreaterThan(8.5);
+  expect(ratio).toBeLessThan(9.8);
+  await expect(list.locator('section', { hasText: 'Money in' })).toContainText(names.earner);
 
-  // Selecting a Payee keeps the order and the filter.
-  await list.getByRole('link', { name: new RegExp(names.small) }).click();
-  await expect(page).toHaveURL(/payee=.*sort=spend/);
-  await expect(page).toHaveURL(/q=/);
+  // A tile opens its Payee in the map's place, focus on the way back.
+  await tileOf(names.small).click();
+  const smallPane = page.getByRole('region', { name: `Payee ${names.small}` });
+  await expect(smallPane).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`payee=[^&]+&q=${suffix}$`));
+  await expect(page.getByRole('link', { name: 'Back to the map' })).toBeFocused();
+  await expect(tileOf(names.large)).toHaveCount(0);
 
-  // Clearing the filter keeps the order and the Payee.
-  await list.getByRole('link', { name: 'Clear' }).click();
-  await expect(page).not.toHaveURL(/q=/);
-  await expect(page).toHaveURL(/payee=.*sort=spend/);
+  // Escape closes an open menu first, then the Payee; focus returns to its tile.
+  await smallPane.getByText('Edit Payee', { exact: true }).click();
+  await expect(smallPane.getByLabel(`Name of ${names.small}`)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(smallPane.getByLabel(`Name of ${names.small}`)).toBeHidden();
+  await expect(smallPane).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(smallPane).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/payees\\?q=${suffix}$`));
+  await expect(tileOf(names.small)).toBeFocused();
 
-  // Filtering keeps the order.
+  // The back button opens it again.
+  await page.goBack();
+  await expect(smallPane).toBeVisible();
+  await page.getByRole('link', { name: 'Back to the map' }).click();
+
+  // Filtering acts as it is typed; clearing it leaves the URL bare.
+  await list.getByLabel('Filter Payees').fill(names.large);
+  await expect(tileOf(names.small)).toHaveCount(0);
+  await expect(tileOf(names.large)).toBeVisible();
+  await list.getByRole('button', { name: 'Clear' }).click();
+  await expect(page).toHaveURL(/\/payees$/);
   await list.getByLabel('Filter Payees').fill(suffix);
-  await list.getByLabel('Filter Payees').press('Enter');
-  await expect(page).toHaveURL(/q=/);
-  await expect(page).toHaveURL(/sort=spend/);
-  await expect(rows.first()).toHaveText(new RegExp(names.large));
+  await expect(page).toHaveURL(new RegExp(`q=${suffix}$`));
 
-  // A new Payee opens in the list as it stands: filtered and by spend.
+  // A new Payee opens over the map as it stands, and so does the Payee a merge opens.
   const added = `Ccc added ${suffix}`;
   await page.getByRole('link', { name: 'Add Payee' }).click();
   const drawer = addPayeeDrawer(page);
@@ -433,24 +439,55 @@ test('orders the Payees by largest spend, keeping the order through filter and s
   await expect(drawer).toBeHidden();
   const addedPane = page.getByRole('region', { name: `Payee ${added}` });
   await expect(addedPane).toBeVisible();
-  await expect(page).toHaveURL(/[?&]payee=/);
   await expect(page).toHaveURL(new RegExp(`[?&]q=${suffix}(&|$)`));
-  await expect(page).toHaveURL(/[?&]sort=spend(&|$)/);
   await expect(page).not.toHaveURL(/add=/);
-
-  // So does the Payee a merge opens.
   page.on('dialog', (dialog) => dialog.accept());
   await addedPane.getByText('Edit Payee', { exact: true }).click();
   await chooseOption(addedPane.getByLabel(`Merge ${added} into`), names.small);
   await addedPane.getByRole('button', { name: 'Merge' }).click();
-  await expect(page.getByRole('region', { name: `Payee ${names.small}` })).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`payee=.*&q=${suffix}&sort=spend`));
-  await expect(rows.first()).toHaveText(new RegExp(names.large));
+  await expect(smallPane).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`payee=[^&]+&q=${suffix}$`));
+});
 
-  // Back to A-Z.
-  await list.getByRole('link', { name: 'A–Z' }).click();
-  await expect(page).not.toHaveURL(/sort=/);
-  await expect(rows.first()).toHaveText(new RegExp(names.small));
+test('zooms into the Payees too small to read on the first map', async ({ page }) => {
+  const suffix = Date.now().toString(36);
+  const large = Array.from({ length: 6 }, (_, i) => `Large ${i} ${suffix}`);
+  const tiny = Array.from({ length: 4 }, (_, i) => `Tiny ${i} ${suffix}`);
+  await seedPayees(suffix, [
+    ...large.map((name): [string, number] => [name, -100_000]),
+    ...tiny.map((name): [string, number] => [name, -100]),
+  ]);
+
+  await page.goto(`/payees?q=${suffix}`);
+  const list = page.getByRole('navigation', { name: 'Payees' });
+  await expect(list.getByRole('link', { name: /^Large/ })).toHaveCount(6);
+  await expect(list.getByRole('link', { name: /^Tiny/ })).toHaveCount(0);
+
+  await list.getByRole('button', { name: /^4 smaller Payees/ }).click();
+  await expect(list.getByRole('link', { name: /^Tiny/ })).toHaveCount(4);
+  await expect(list.getByRole('link', { name: /^Large/ })).toHaveCount(0);
+
+  await list.getByRole('button', { name: /Larger Payees/ }).click();
+  await expect(list.getByRole('link', { name: /^Large/ })).toHaveCount(6);
+
+  // Linked to directly, a small Payee closes onto the map it is drawn on.
+  await list.getByRole('button', { name: /^4 smaller Payees/ }).click();
+  await list.getByRole('link', { name: /^Tiny 0/ }).click();
+  await expect(page.getByRole('region', { name: /^Payee Tiny 0/ })).toBeVisible();
+  await page.reload();
+  await page.getByRole('link', { name: 'Back to the map' }).click();
+  await expect(list.getByRole('link', { name: /^Tiny/ })).toHaveCount(4);
+});
+
+test('the Edit Payee menu stays on a phone’s screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const name = `Phone ${Date.now().toString(36)}`;
+  await addPayee(page, name);
+  const pane = page.getByRole('region', { name: `Payee ${name}` });
+  await pane.getByText('Edit Payee', { exact: true }).click();
+  const field = (await pane.getByLabel(`Name of ${name}`).boundingBox())!;
+  expect(field.x).toBeGreaterThanOrEqual(0);
+  expect(field.x + field.width).toBeLessThanOrEqual(390);
 });
 
 test('reads the Payees page over the Period picked in its header, keeping it as the page moves', async ({
@@ -497,21 +534,19 @@ test('reads the Payees page over the Period picked in its header, keeping it as 
     }
   });
 
-  await page.goto(`/payees?q=${suffix}&sort=spend`);
+  await page.goto(`/payees?q=${suffix}`);
   const list = page.getByRole('navigation', { name: 'Payees' });
-  const rows = list.getByRole('listitem');
   const recentRow = list.getByRole('link', { name: new RegExp(recent) });
   const formerRow = list.getByRole('link', { name: new RegExp(former) });
   const periodControl = page.getByRole('form', { name: 'Payees Period' });
 
-  // Without a Period, Last 12 months: Former has nothing in it, so no total, and sorts last.
+  // Without a Period, Last 12 months: Former has nothing in it, so no total and no tile.
   await expect(periodControl.getByRole('link', { name: /^12M,/ })).toHaveAttribute(
     'aria-current',
     'true',
   );
   await expect(recentRow).toHaveText(/CHF -60\.00$/);
   await expect(formerRow).toHaveText(/—$/);
-  await expect(rows).toHaveText([new RegExp(recent), new RegExp(former)]);
 
   // Selecting Former shows no total and no chart.
   await formerRow.click();
@@ -520,14 +555,10 @@ test('reads the Payees page over the Period picked in its header, keeping it as 
   await expect(formerPane.getByText('— · 0 Transactions · Last 12 months')).toBeVisible();
   await expect(formerPane.getByRole('figure')).toHaveCount(0);
 
-  // Picking All time reads the whole page over it, keeping the Payee, the filter and the order.
+  // Picking All time reads the whole page over it, keeping the Payee and the filter.
   await periodControl.getByRole('link', { name: /^All,/ }).click();
   await expect(page).toHaveURL(/period=all-time/);
-  await expect(page).toHaveURL(new RegExp(`payee=[^&]+&q=${suffix}&sort=spend`));
-  await expect(recentRow).toHaveText(/CHF -130\.00$/);
-  await expect(formerRow).toHaveText(/CHF -200\.00$/);
-  // Former now spent the most.
-  await expect(rows).toHaveText([new RegExp(former), new RegExp(recent)]);
+  await expect(page).toHaveURL(new RegExp(`payee=[^&]+&q=${suffix}`));
   await expect(formerPane.getByText('CHF -200.00 · 1 Transaction · All time')).toBeVisible();
   // The count opens Former's Transactions up to today.
   await expect(
@@ -552,7 +583,10 @@ test('reads the Payees page over the Period picked in its header, keeping it as 
     new RegExp(`^/transactions\\?from=${formerYear}-\\d\\d-\\d\\d&to=${formerYear}-12-31&payeeId=`),
   );
 
-  // Selecting another Payee keeps the Period.
+  // Back on the map, Former now has a tile. Selecting another Payee keeps the Period.
+  await page.getByRole('link', { name: 'Back to the map' }).click();
+  await expect(formerRow).toHaveText(/CHF -200\.00$/);
+  await expect(recentRow).toHaveText(/CHF -130\.00$/);
   await recentRow.click();
   const recentPane = page.getByRole('region', { name: `Payee ${recent}` });
   await expect(recentPane.getByText('CHF -130.00 · 3 Transactions · All time')).toBeVisible();
@@ -563,27 +597,26 @@ test('reads the Payees page over the Period picked in its header, keeping it as 
     /^\/transactions\?payeeId=[^&]+$/,
   );
 
-  // A Period under More keeps the Payee, the filter and the order too.
+  // A Period under More keeps the Payee and the filter too.
   await periodControl.getByLabel('More Periods').selectOption('rolling-6-months');
   await expect(page).toHaveURL(/period=rolling-6-months/);
   await expect(page).toHaveURL(/payee=/);
   await expect(page).toHaveURL(new RegExp(`q=${suffix}`));
-  await expect(page).toHaveURL(/sort=spend/);
   await expect(recentPane.getByText('CHF -60.00 · 2 Transactions · Last 6 months')).toBeVisible();
 
   // A short Period goes by month.
   await periodControl.getByRole('link', { name: /^30D,/ }).click();
   await expect(page).toHaveURL(/period=rolling-30-days/);
-  await expect(recentRow).toHaveText(/CHF -10\.00$/);
   await expect(recentPane.getByRole('figure', { name: `${recent} by month` })).toBeVisible();
 
-  // Searching and sorting keep the Period.
+  // Filtering keeps the Period.
+  await page.getByRole('link', { name: 'Back to the map' }).click();
+  await list.getByLabel('Filter Payees').fill(recent);
+  await expect(page).toHaveURL(/q=Recent.*&period=rolling-30-days$/);
   await list.getByLabel('Filter Payees').fill(suffix);
-  await list.getByLabel('Filter Payees').press('Enter');
-  await expect(page).toHaveURL(/period=rolling-30-days/);
-  await list.getByRole('link', { name: 'A–Z' }).click();
-  await expect(page).not.toHaveURL(/sort=/);
-  await expect(page).toHaveURL(/period=rolling-30-days/);
+  await expect(page).toHaveURL(new RegExp(`q=${suffix}&period=rolling-30-days$`));
+  await expect(recentRow).toHaveText(/CHF -10\.00$/);
+  await recentRow.click();
 
   // Renaming keeps the Period.
   const renamed = `Renamed ${suffix}`;

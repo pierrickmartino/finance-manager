@@ -36,7 +36,7 @@ interface TagsPageProps {
 }
 
 /**
- * The Tags (spec 58-59) on a timeline (ADR-0052), read over the page's own Period (`?period=`, All
+ * The Tags (spec 58-59) on a timeline (ADR-0053), read over the page's own Period (`?period=`, All
  * time by default): a lane each, the last booked first (or `?sort=spend`, `?sort=name`), filtered
  * by `?q=`, with its Tag total. The one the URL names (`?tag=`) is open, its report over the Period
  * and its latest Transactions unfolded under its lane. A Tag is added from the Add button, in the

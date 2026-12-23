@@ -16,7 +16,7 @@ const INSURANCE_PAYEE = 'Assurance Menage Exemple SA';
 
 /** Adds a Payee unless the shared E2E database already has it (e.g. on a retry). */
 async function ensurePayee(page: Page, name: string): Promise<void> {
-  await page.goto('/payees');
+  await page.goto(`/payees?q=${encodeURIComponent(name)}`);
   const listed = page.getByRole('navigation', { name: 'Payees' }).getByRole('listitem');
   if ((await listed.filter({ hasText: new RegExp(`^${name}`, 'i') }).count()) > 0) return;
   await addPayee(page, name);

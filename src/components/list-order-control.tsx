@@ -19,7 +19,7 @@ interface ListOrderControlProps<Order extends string> {
   href: (order: Order) => string;
 }
 
-/** Switches a list's order, such as A-Z or largest spend in the Period (the Payees and Tags pages). */
+/** Switches a list's order, such as A-Z or largest spend in the Period (the Tags page). */
 export function ListOrderControl<Order extends string>({
   label,
   labels,

@@ -1,17 +1,16 @@
 import type { Metadata } from 'next';
 import { presetLabel } from '@/lib/analytics/period';
-import { orderBySpend } from '@/lib/spend-order';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { swissToday } from '@/server/services/fx/dates';
 import { countTransactionsWithPayee, listPayees, listPayeeTotals } from '@/server/services/payees';
 import { listTransactions } from '@/server/services/transactions';
 import { PayeeDetail } from './payee-detail';
-import { PayeeList } from './payee-list';
+import { PayeeMap } from './payee-map';
+import { mapPayeeOf } from './map-model';
 import { PeriodPendingProvider, PeriodPendingRegion } from '@/app/analytics/period-pending';
 import { PayeesPeriodControl } from './payees-period-control';
 import { payeesHref, payeesLocationOf } from './location';
-import { filterPayees, selectPayee } from './view';
 import { CreatePayeeForm } from './create-payee-form';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
@@ -20,7 +19,7 @@ import { TitleRow } from '@/components/title-row';
 
 export const metadata: Metadata = { title: 'Payees · Finance Manager' };
 
-/** How many of the selected Payee's Transactions the detail pane lists. */
+/** How many of the selected Payee's Transactions its detail lists. */
 const RECENT_COUNT = 10;
 
 interface PayeesPageProps {
@@ -28,11 +27,10 @@ interface PayeesPageProps {
 }
 
 /**
- * The managed list of Payees (spec 45-47), as master / detail, read over the page's own Period
- * (`?period=`, Last 12 months by default): the Payees on the left, A-Z or by largest spend in the
- * Period (`?sort=spend`) and filtered by `?q=`, each with its Payee total; the selected one
- * (`?payee=`, else the first shown) and its latest Transactions on the right. A Payee is added
- * from the Add button, in the Add drawer (`?add=payee`, ADR-0046).
+ * The managed Payees (spec 45-47) as a map of the Period's money out (`?period=`, Last 12 months by
+ * default; ADR-0052), filtered by `?q=`. The one the URL names (`?payee=`) is open in the map's
+ * place, with its edits and latest Transactions. A Payee is added from the Add button, in the Add
+ * drawer (`?add=payee`, ADR-0046).
  */
 export default async function PayeesPage({ searchParams }: PayeesPageProps) {
   const ctx = await getServiceContext();
@@ -45,9 +43,7 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
     getFormatter(),
   ]);
   const totals = new Map(payeeTotals.map((payeeTotal) => [payeeTotal.payeeId, payeeTotal]));
-  const filtered = filterPayees(payees, asked.query);
-  const visible = asked.sort === 'spend' ? orderBySpend(filtered, totals) : filtered;
-  const selected = selectPayee(payees, visible, asked.payeeId);
+  const selected = payees.find(({ id }) => id === asked.payeeId);
   const location = { ...asked, payeeId: selected?.id };
   const listed = selected
     ? await listTransactions(ctx, { payeeId: selected.id, pageSize: RECENT_COUNT })
@@ -69,29 +65,28 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
             <PayeesPeriodControl key={payeesHref(location)} location={location} today={today} />
           </div>
         </header>
-        <PeriodPendingRegion className="grid items-start gap-6 md:grid-cols-[18rem_1fr] lg:grid-cols-[20rem_1fr]">
-          <PayeeList payees={visible} totals={totals} location={location} fmt={fmt} />
-          {selected ? (
-            // Keyed by Payee, so opening another one (a merge's target) starts with its menu closed.
-            <PayeeDetail
-              key={selected.id}
-              payee={selected}
-              payeeTotal={totals.get(selected.id)}
-              periodLabel={presetLabel(location.period, today)}
-              payees={payees}
-              recent={listed?.transactions ?? []}
-              listedCount={listed?.total ?? 0}
-              location={location}
-              isNamed={asked.payeeId === selected.id}
-              fmt={fmt}
-            />
-          ) : (
-            <p className="text-sm text-muted">
-              {payees.length === 0
-                ? 'No Payees yet. Add one, or type a new one on a Transaction.'
-                : 'Pick a Payee.'}
-            </p>
-          )}
+        <PeriodPendingRegion>
+          <PayeeMap
+            payees={payees.map((payee) => mapPayeeOf(payee, totals.get(payee.id)))}
+            location={location}
+            periodLabel={presetLabel(location.period, today)}
+            detail={
+              selected && (
+                // Keyed by Payee, so opening another one (a merge's target) starts with its menu closed.
+                <PayeeDetail
+                  key={selected.id}
+                  payee={selected}
+                  payeeTotal={totals.get(selected.id)}
+                  periodLabel={presetLabel(location.period, today)}
+                  payees={payees}
+                  recent={listed?.transactions ?? []}
+                  listedCount={listed?.total ?? 0}
+                  location={location}
+                  fmt={fmt}
+                />
+              )
+            }
+          />
         </PeriodPendingRegion>
         <AddDrawer
           kind="payee"
