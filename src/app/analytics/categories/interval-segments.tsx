@@ -20,6 +20,8 @@ interface IntervalSegmentsProps {
   grain: IntervalGrain;
   /** The Intervals the Period may be split by, each giving two or more (ADR-0039). */
   offered: readonly IntervalGrain[];
+  /** PROTOTYPE: the redesign shown, kept as the Interval changes. */
+  variant?: string | null;
 }
 
 /**
@@ -29,13 +31,16 @@ interface IntervalSegmentsProps {
  * URL (`interval`), so it holds across a Period change and a Drill-down's way back; the table is
  * read again as a Period change is, the old figures dimmed meanwhile (ADR-0035).
  */
-export function IntervalSegments({ period, grain, offered }: IntervalSegmentsProps) {
+export function IntervalSegments({ period, grain, offered, variant }: IntervalSegmentsProps) {
   const pending = usePeriodPending();
   if (offered.length < 2) return null;
   return (
     <nav aria-label="Interval" className={SEGMENTED_CONTROL_CLASS}>
       {INTERVAL_GRAINS.filter((value) => offered.includes(value)).map((value) => {
-        const href = categoriesPerIntervalHref(period, value);
+        const plainHref = categoriesPerIntervalHref(period, value);
+        const href = variant
+          ? `${plainHref}${plainHref.includes('?') ? '&' : '?'}variant=${variant}`
+          : plainHref;
         const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
           if (!pending || !isPlainClick(event)) return;
           event.preventDefault();
