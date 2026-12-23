@@ -78,6 +78,7 @@ Next.js App Router, React, TypeScript, Tailwind CSS, and PostgreSQL. Domain logi
 | `pnpm test:coverage` | Test coverage, including the service and database code |
 | `pnpm exec playwright install chromium` | Install Chromium for local end-to-end tests |
 | `pnpm test:e2e` | Playwright against a production build |
+| `E2E_SHARD=1/4 pnpm test:e2e` | One of four balanced parts of the end-to-end tests, as CI runs them |
 | `pnpm test:e2e:dev` | Playwright against the development server |
 
 The test harnesses create temporary PostgreSQL databases. Set `TEST_DATABASE_ADMIN_URL` if your local server differs from `.env.example`; use a local or dedicated test server with a role that can create databases, not production. The backup tests also need `age` and PostgreSQL client tools.

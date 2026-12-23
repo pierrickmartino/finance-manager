@@ -7,7 +7,7 @@ import { withServices } from './support/services';
 import {
   backToList,
   detailShown,
-  importUbsAccount,
+  seedUbsAccount,
   listAccount,
   NARROW,
   openMoreFilters,
@@ -27,7 +27,7 @@ import { slowViewTransitions, viewTransitionMotionDuring } from './support/view-
 test('steps through the Transactions list it was opened from with Previous and Next', async ({
   page,
 }) => {
-  const accountName = await importUbsAccount(page, 'Stepping');
+  const { name: accountName } = await seedUbsAccount('Stepping');
   await page.setViewportSize(WIDE);
   const rows = await listAccount(page, accountName);
   const newest = await rows.nth(0).getByRole('link').innerText();
@@ -85,7 +85,7 @@ test('a Transaction classified out of an Unclassified list stays open and Next c
   const groupName = `Stepping group ${suffix}`;
   const categoryName = `Stepping category ${suffix}`;
   await addExpenseCategory(page, groupName, categoryName);
-  const accountName = await importUbsAccount(page, 'Unclassified stepping');
+  const { name: accountName } = await seedUbsAccount('Unclassified stepping');
   await page.setViewportSize(NARROW);
   await listAccount(page, accountName);
   const search = await openMoreFilters(page);
@@ -139,7 +139,7 @@ test('a Transaction classified out of an Unclassified list stays open and Next c
 test('j and k step through the Transactions list, but never while typing in a field', async ({
   page,
 }) => {
-  const accountName = await importUbsAccount(page, 'Keys');
+  const { name: accountName } = await seedUbsAccount('Keys');
   await page.setViewportSize(NARROW);
   const rows = await listAccount(page, accountName);
   const newest = await rows.nth(0).getByRole('link').innerText();
@@ -234,7 +234,7 @@ test('j steps on as soon as the Transaction detail shows, while its morph still 
 test('unsaved classification edits are never lost or saved by stepping through the list', async ({
   page,
 }) => {
-  const accountName = await importUbsAccount(page, 'Unsaved');
+  const { name: accountName } = await seedUbsAccount('Unsaved');
   await page.setViewportSize(NARROW);
   const rows = await listAccount(page, accountName);
   const title = page.getByRole('heading', { level: 1 });
@@ -268,7 +268,7 @@ test('unsaved classification edits are never lost or saved by stepping through t
 });
 
 test('a note typed while the detail is still morphing in counts as unsaved', async ({ page }) => {
-  const accountName = await importUbsAccount(page, 'Morphing');
+  const { name: accountName } = await seedUbsAccount('Morphing');
   await page.setViewportSize(NARROW);
   const rows = await listAccount(page, accountName);
   const stepper = listStepper(page);
@@ -287,7 +287,7 @@ test('a note typed while the detail is still morphing in counts as unsaved', asy
 });
 
 test('a saved note on several lines is not an unsaved edit once changed back', async ({ page }) => {
-  const accountName = await importUbsAccount(page, 'Multiline');
+  const { name: accountName } = await seedUbsAccount('Multiline');
   await page.setViewportSize(NARROW);
   const rows = await listAccount(page, accountName);
   const classification = page.getByRole('form', { name: 'Classification' });
@@ -311,7 +311,7 @@ test('a saved note on several lines is not an unsaved edit once changed back', a
 test('j, k, "← Transactions" and the browser ask before discarding a changed Category or Split, until it is saved', async ({
   page,
 }) => {
-  const accountName = await importUbsAccount(page, 'Guarded');
+  const { name: accountName } = await seedUbsAccount('Guarded');
   const groceries = `Groceries ${Date.now()}`;
   await addExpenseCategory(page, `Food ${Date.now()}`, groceries);
   await page.setViewportSize(NARROW);

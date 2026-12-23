@@ -53,8 +53,13 @@ jobs:
       - run: pnpm test:coverage
 
   e2e:
-    name: E2E tests
+    name: E2E tests (${{ matrix.shard }})
     runs-on: ubuntu-latest
+    # Each part has its own database and server. The split: e2e/support/shards.ts.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/4, 2/4, 3/4, 4/4]
     services:
       postgres:
         image: postgres:16
@@ -71,12 +76,16 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+      # No --with-deps: the runner image has Chromium's libraries, so it would only add fonts, and
+      # apt took up to 3 minutes for them. Headless runs use the headless shell alone.
+      - run: pnpm exec playwright install --only-shell chromium
       - run: pnpm test:e2e
+        env:
+          E2E_SHARD: ${{ matrix.shard }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ strategy.job-index }}
           path: playwright-report/
           retention-days: 7
 
