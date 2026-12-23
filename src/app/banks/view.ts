@@ -32,7 +32,7 @@ export interface BankSummary<T extends BankBalanceRow = BankBalanceRow> {
   byCurrency: { currency: string; amountMinor: number }[];
 }
 
-/** A Banks page link, naming the selected Bank. */
+/** A Banks page link, with the given Bank open. */
 export function banksHref(bank?: string): string {
   return bank ? `/banks?${new URLSearchParams({ bank }).toString()}` : '/banks';
 }
@@ -50,7 +50,7 @@ function totalsByCurrency(rows: readonly BankBalanceRow[]): BankSummary['byCurre
  * or earlier when a Balance snapshot already gives its balance. Before then its balance is not
  * zero but nothing at all: it is shown as not open, never as an amount or a change.
  */
-function isOpenOn(row: BankBalanceRow): boolean {
+export function isOpenOn(row: BankBalanceRow): boolean {
   const { openingDate } = row.account;
   return row.snapshotDate !== null || !openingDate || openingDate <= row.date;
 }
@@ -94,13 +94,10 @@ export function summarizeBanks<T extends BankBalanceRow>(
   });
 }
 
-/**
- * What the detail pane shows: the Bank the URL names, else the first one listed; nothing when
- * there is no Bank yet (a new one is added in the Add drawer, ADR-0046).
- */
+/** The open Bank: the one the URL names; none for a missing or unknown id. */
 export function selectBank<T extends BankBalanceRow>(
   summaries: readonly BankSummary<T>[],
   bankParam: string | undefined,
 ): BankSummary<T> | null {
-  return summaries.find((s) => s.bank.id === bankParam) ?? summaries[0] ?? null;
+  return summaries.find((s) => s.bank.id === bankParam) ?? null;
 }
