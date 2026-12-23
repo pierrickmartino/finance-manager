@@ -4,7 +4,7 @@ import {
   backToList,
   chooseCategory,
   detailShown,
-  importUbsAccount,
+  seedUbsAccount,
   listAccount,
   listShown,
   openMoreFilters,
@@ -22,7 +22,8 @@ test('searches imported Transactions and opens one with its bank fields and Hist
 }) => {
   // The E2E database is shared by the whole run (other tests import the same file), so every
   // search below is narrowed to this test's own Account.
-  const accountName = await importUbsAccount(page, 'Transactions');
+  const { name: accountName } = await seedUbsAccount('Transactions');
+  await page.goto('/accounts');
 
   // The Account's Transactions, newest first
   await page
@@ -98,7 +99,7 @@ test.describe('the Transaction drawer', () => {
   test('opens a row over the list, steps through it, and closes back to the row', async ({
     page,
   }) => {
-    const accountName = await importUbsAccount(page, 'Drawer');
+    const { name: accountName } = await seedUbsAccount('Drawer');
     await page.setViewportSize(WIDE);
     const rows = await listAccount(page, accountName);
     const second = await rows.nth(1).getByRole('link').innerText();
@@ -138,7 +139,7 @@ test.describe('the Transaction drawer', () => {
   });
 
   test('saves in place, and asks before discarding unsaved edits', async ({ page }) => {
-    const accountName = await importUbsAccount(page, 'Drawer edits');
+    const { name: accountName } = await seedUbsAccount('Drawer edits');
     await page.setViewportSize(WIDE);
     const rows = await listAccount(page, accountName);
     const drawer = await openTransaction(page, rows.first());
@@ -171,7 +172,7 @@ test.describe('the Transaction drawer', () => {
   });
 
   test('takes the whole width of a phone', async ({ page }) => {
-    const accountName = await importUbsAccount(page, 'Drawer phone');
+    const { name: accountName } = await seedUbsAccount('Drawer phone');
     await page.setViewportSize(PHONE);
     const rows = await listAccount(page, accountName);
     const drawer = await openTransaction(page, rows.first());
@@ -186,7 +187,7 @@ test.describe('the Transaction drawer morphs into its Transaction detail', () =>
   test('opening the drawer is instant; "Full page" expands its header into the detail and back', async ({
     page,
   }) => {
-    const accountName = await importUbsAccount(page, 'Morph');
+    const { name: accountName } = await seedUbsAccount('Morph');
     await page.setViewportSize(WIDE);
     const rows = await listAccount(page, accountName);
 
@@ -219,7 +220,7 @@ test.describe('the Transaction drawer morphs into its Transaction detail', () =>
 
   test('under reduced motion, "Full page" and going back swap instantly', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    const accountName = await importUbsAccount(page, 'Morph reduced');
+    const { name: accountName } = await seedUbsAccount('Morph reduced');
     await page.setViewportSize(WIDE);
     const rows = await listAccount(page, accountName);
     const drawer = await openTransaction(page, rows.first());
@@ -239,7 +240,7 @@ test.describe('the Transaction drawer morphs into its Transaction detail', () =>
       'React reports two mounted <ViewTransition>s sharing a name only in development builds: run with `pnpm test:e2e:dev`',
     );
     const warnings = duplicateNameWarnings(page);
-    const accountName = await importUbsAccount(page, 'Morph names');
+    const { name: accountName } = await seedUbsAccount('Morph names');
     await page.setViewportSize(WIDE);
     const rows = await listAccount(page, accountName);
 
@@ -272,7 +273,7 @@ function duplicateNameWarnings(page: Page): string[] {
 test('narrows the list with a date preset and widens it again by a filter chip', async ({
   page,
 }) => {
-  const accountName = await importUbsAccount(page, 'Toolbar');
+  const { name: accountName } = await seedUbsAccount('Toolbar');
   const rows = await listAccount(page, accountName);
   const search = page.getByRole('form', { name: 'Search Transactions' });
 
@@ -307,7 +308,7 @@ test('narrows the list with a date preset and widens it again by a filter chip',
 test('an amount it cannot read keeps the list and is marked on its field; Escape returns to the toggle', async ({
   page,
 }) => {
-  const accountName = await importUbsAccount(page, 'Bad amount');
+  const { name: accountName } = await seedUbsAccount('Bad amount');
   const rows = await listAccount(page, accountName);
   const accountId = new URL(page.url()).searchParams.get('accountId')!;
 
@@ -345,7 +346,7 @@ test.describe('on a phone', () => {
   test('rows give the name room, every checkbox takes a thumb, and More filters stays on screen', async ({
     page,
   }) => {
-    const accountName = await importUbsAccount(page, 'Phone list');
+    const { name: accountName } = await seedUbsAccount('Phone list');
     await page.setViewportSize(PHONE);
     const rows = await listAccount(page, accountName);
 
@@ -437,7 +438,7 @@ async function listAccountRows(page: Page, accountName: string, count: number): 
 test('walks the list from the keyboard, past a skip link, and filters dates as the app writes them', async ({
   page,
 }) => {
-  const accountName = await importUbsAccount(page, 'Keys');
+  const { name: accountName } = await seedUbsAccount('Keys');
   const rows = await listAccount(page, accountName);
   const links = rows.locator('[data-transaction-row]');
 
@@ -525,7 +526,7 @@ test('suggests a Payee, picks a Category by searching, and saves and goes to the
   await page.goto('/categories');
   await addExpenseCategory(page, groupName, categoryName);
   await addCategory(page, groupName, otherName);
-  const accountName = await importUbsAccount(page, 'Suggest');
+  const { name: accountName } = await seedUbsAccount('Suggest');
   const rows = await listAccount(page, accountName);
   const drawer = await openTransaction(page, rows.first());
   const form = drawer.getByRole('form', { name: 'Classification' });

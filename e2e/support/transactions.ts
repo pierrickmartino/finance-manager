@@ -1,8 +1,13 @@
 /** Transactions list steps shared by the specs that open a Transaction from the list. */
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { breakpointPx } from '../../src/lib/breakpoints';
-import { chooseOption, openAccountManage, openAddAccount } from './accounts';
+import { createAccount } from '../../src/server/services/accounts';
+import { createBank } from '../../src/server/services/banks';
+import { commitImport, previewImport } from '../../src/server/services/imports';
+import { chooseOption } from './accounts';
+import { withServices } from './services';
 
 const UBS_OCTOBER = path.join(
   import.meta.dirname,
@@ -54,28 +59,33 @@ export async function slowTransactionDetails(page: Page, ms: number): Promise<vo
   });
 }
 
-/** Adds a Bank and an Account named after `label`, imports the UBS file into it, returns its name. */
-export async function importUbsAccount(page: Page, label: string): Promise<string> {
+/**
+ * A Bank and an Account named after `label`, with the UBS file's 14 Transactions imported into
+ * it. Seeded, as only what is done with them is under test (`import.spec.ts` imports the same
+ * file through the pages). Leaves the page where it is.
+ */
+export async function seedUbsAccount(label: string): Promise<{ id: string; name: string }> {
   const suffix = Date.now();
-  const bankName = `${label} bank ${suffix}`;
-  const accountName = `${label} account ${suffix}`;
-
-  await page.goto('/banks?add=bank');
-  await page.getByLabel('Bank name').fill(bankName);
-  await page.getByRole('button', { name: 'Add Bank' }).click();
-  await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();
-
-  const form = await openAddAccount(page);
-  await chooseOption(form.getByLabel('Bank'), bankName);
-  await form.getByLabel('Account name').fill(accountName);
-  await chooseOption(form.getByLabel('Import format'), 'UBS CSV');
-  await form.getByRole('button', { name: 'Add Account' }).click();
-  await openAccountManage(page, accountName);
-  await page.getByLabel('Bank file (UBS CSV)').setInputFiles(UBS_OCTOBER);
-  await page.getByRole('button', { name: 'Preview import' }).click();
-  await page.getByRole('button', { name: 'Commit import (14 new)' }).click();
-  await expect(page.getByRole('heading', { name: accountName })).toBeVisible();
-  return accountName;
+  const name = `${label} account ${suffix}`;
+  const content = await readFile(UBS_OCTOBER);
+  return withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `${label} bank ${suffix}` });
+    const account = await createAccount(ctx, {
+      bankId: bank.id,
+      name,
+      currency: 'CHF',
+      kind: 'current',
+      importFormat: 'ubs_csv',
+      openingBalanceMinor: 0,
+    });
+    const preview = await previewImport(ctx, {
+      accountId: account.id,
+      fileName: path.basename(UBS_OCTOBER),
+      content,
+    });
+    await commitImport(ctx, { previewId: preview.id });
+    return { id: account.id, name };
+  });
 }
 
 /**

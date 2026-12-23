@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
+import { shardFiles } from './e2e/support/shards';
 import { OWNER_STORAGE_STATE } from './e2e/support/auth';
 import { uniqueDatabaseName } from './test/support/postgres';
 
@@ -30,7 +31,8 @@ export default defineConfig({
   globalTeardown: './e2e/support/global-teardown.ts',
   use: {
     baseURL,
-    trace: 'retain-on-failure',
+    // Recording every test costs about 10% of the run: only a retry is traced (CI retries once).
+    trace: 'on-first-retry',
     launchOptions: { executablePath },
   },
   projects: [
@@ -39,6 +41,8 @@ export default defineConfig({
     {
       name: 'chromium',
       dependencies: ['auth'],
+      // E2E_SHARD=1/4 runs one balanced part of the specs; unset runs them all.
+      testMatch: process.env.E2E_SHARD ? shardFiles(process.env.E2E_SHARD) : undefined,
       // Every test starts signed in as the owner (see e2e/support/auth.ts).
       use: { ...devices['Desktop Chrome'], storageState: OWNER_STORAGE_STATE },
     },

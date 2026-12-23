@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openTile } from './support/accounts';
 import { addManualTransaction } from './support/manual-transactions';
-import { importUbsAccount, transactionDrawer } from './support/transactions';
+import { seedUbsAccount, transactionDrawer } from './support/transactions';
 
 /*
  * An Account's Ledger (spec #374): its imported Transactions oldest first with the balance after
@@ -20,7 +20,8 @@ test("reads an Account's Ledger over its Period, opens a row and keeps the Perio
   page,
 }) => {
   // The UBS file is October 2025's: an import lands on the Account page's Manage tab
-  const accountName = await importUbsAccount(page, 'Ledger');
+  const { id, name: accountName } = await seedUbsAccount('Ledger');
+  await page.goto(`/accounts/${id}?tab=manage`);
   await accountTabs(page).getByRole('link', { name: 'Ledger' }).click();
   await expect(page.getByRole('heading', { name: accountName, level: 1 })).toBeVisible();
   const tile = await openTile(page, 'Ledger');
@@ -88,7 +89,8 @@ test("reads an Account's Ledger over its Period, opens a row and keeps the Perio
 test('adds a Manual transaction from the Ledger, which shows it in its Period', async ({
   page,
 }) => {
-  await importUbsAccount(page, 'Ledger add');
+  const { id } = await seedUbsAccount('Ledger add');
+  await page.goto(`/accounts/${id}?tab=manage`);
   await accountTabs(page).getByRole('link', { name: 'Ledger' }).click();
   const rows = page.getByRole('table', { name: 'Ledger' }).locator('[data-transaction-row]');
   await expect(page.getByText('Latest 6 of 14 Transactions')).toBeVisible();
