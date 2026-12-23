@@ -34,10 +34,19 @@ interface AccountGroupsProps {
   to: number;
   /** The Account just created. */
   markedAccount: string | undefined;
+  /** Whether a handle is about to move, or has: the amounts are then ready to roll. */
+  isLive: boolean;
+}
+
+const MAX_ROLLING_LINES = 60;
+
+/** An amount as plain text, its digits rolling once the page is live. */
+function Amount({ text, isLive }: { text: string; isLive: boolean }) {
+  return isLive ? <RollingAmount text={text} /> : text;
 }
 
 /** What every row reads. */
-type RowContext = Pick<AccountGroupsProps, 'dates' | 'from' | 'to' | 'markedAccount'>;
+type RowContext = Pick<AccountGroupsProps, 'dates' | 'from' | 'to' | 'markedAccount' | 'isLive'>;
 
 /**
  * Every line on the playhead's date under its Bank, each opening its own page: its balance in its
@@ -46,7 +55,9 @@ type RowContext = Pick<AccountGroupsProps, 'dates' | 'from' | 'to' | 'markedAcco
  */
 export function AccountGroups(props: AccountGroupsProps) {
   const { groups, colorOf, solo, onSolo, dates, from, to, markedAccount } = props;
-  const row = { dates, from, to, markedAccount };
+  // A rolling digit is a column of ten: past this many lines they would weigh the page down.
+  const isLive = props.isLive && groups.flatMap((group) => group.lines).length <= MAX_ROLLING_LINES;
+  const row = { dates, from, to, markedAccount, isLive };
   const folded = groups.flatMap((group) => group.lines.filter((line) => isFolded(line, to)));
   return (
     <AccountListNav className="gap-x-10 md:columns-2 xl:columns-3">
@@ -117,7 +128,8 @@ function Group({ group, color, isQuiet, isSolo, onSolo, row }: GroupProps) {
         </h2>
         {total.counted > 0 ? (
           <span className="shrink-0 tabular-nums">
-            <RollingAmount
+            <Amount
+              isLive={row.isLive}
               text={
                 isRealEstate
                   ? wholeChf(total.amountMinor, fmt)
@@ -158,7 +170,14 @@ const amountOf = (line: TimelineLine, minor: number, fmt: Formatter) =>
     : fmt.amount(minor, { currency: line.currency });
 
 /** A line's row: the link covers it whole, the import's own link above it. */
-function Row({ line, dates, from, to, markedAccount }: RowContext & { line: TimelineLine }) {
+function Row({
+  line,
+  dates,
+  from,
+  to,
+  markedAccount,
+  isLive,
+}: RowContext & { line: TimelineLine }) {
   const fmt = useFormatter();
   const point = line.points[to];
   const then = line.points[from];
@@ -184,7 +203,7 @@ function Row({ line, dates, from, to, markedAccount }: RowContext & { line: Time
         </span>
         <span className="text-right tabular-nums">
           {point ? (
-            <RollingAmount text={amountOf(line, point.minor, fmt)} />
+            <Amount text={amountOf(line, point.minor, fmt)} isLive={isLive} />
           ) : (
             <span className="text-muted">{emptyText(line)}</span>
           )}

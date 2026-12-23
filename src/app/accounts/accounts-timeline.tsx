@@ -72,6 +72,8 @@ export function AccountsTimeline(props: AccountsTimelineProps) {
   const go = usePendingGo();
   const { to, from, setTo, setFrom } = usePickedDates(props);
   const [solo, setSolo] = useState<string | null>(null);
+  const [isLive, setIsLive] = useState(false);
+  const onReach = () => setIsLive(true);
   const toIndex = indexOfDate(dates, to);
   const fromIndex = Math.min(indexOfDate(dates, from), toIndex);
 
@@ -143,6 +145,8 @@ export function AccountsTimeline(props: AccountsTimelineProps) {
             <button
               type="button"
               onClick={replay.toggle}
+              onPointerEnter={onReach}
+              onFocus={onReach}
               className={`touch-target motion-reduce:hidden ${SECONDARY_BUTTON_CLASS}`}
             >
               {replay.isPlaying ? 'Stop' : 'Replay'}
@@ -157,6 +161,7 @@ export function AccountsTimeline(props: AccountsTimelineProps) {
           from={fromIndex}
           to={toIndex}
           onMove={onMove}
+          onReach={onReach}
         />
         <AccountGroups
           groups={groups}
@@ -167,6 +172,7 @@ export function AccountsTimeline(props: AccountsTimelineProps) {
           from={fromIndex}
           to={toIndex}
           markedAccount={markedAccount}
+          isLive={isLive}
         />
       </div>
     </MotionConfig>

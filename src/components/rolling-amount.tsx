@@ -5,10 +5,13 @@ import { motion } from 'motion/react';
 const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 const DIGIT_SHARE = 100 / DIGITS.length;
 
-/** One digit: a column of ten moved to the right one behind a one-digit window. */
+/**
+ * One digit: a column of ten moved to the right one behind a one-digit window, a line high so the
+ * amount stands where its plain text would.
+ */
 function RollingDigit({ digit }: { digit: string }) {
   return (
-    <span className="relative inline-block h-[1.15em] overflow-hidden align-bottom leading-[1.15]">
+    <span className="relative inline-block h-[1lh] overflow-hidden align-bottom">
       <span className="invisible">{digit}</span>
       <motion.span
         className="absolute inset-x-0 top-0 flex flex-col"
@@ -40,7 +43,7 @@ export function RollingAmount({ text }: { text: string }) {
           return /\d/.test(char) ? (
             <RollingDigit key={`digit-${place}`} digit={char} />
           ) : (
-            <span key={`mark-${place}`} className="inline-block align-bottom leading-[1.15]">
+            <span key={`mark-${place}`} className="inline-block align-bottom">
               {char}
             </span>
           );

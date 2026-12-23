@@ -73,6 +73,22 @@ test('stepping the playhead shows the balances of that day, kept in the URL and 
   await expect(page).toHaveURL(/\/accounts$/);
 });
 
+test('the rows are plain text until a handle may move, so a long list stays light', async ({
+  page,
+}) => {
+  const { account } = seeded;
+  await page.goto('/accounts');
+  const digits = accountListEntry(page, account).locator('[aria-hidden]');
+  await expect(playhead(page)).toBeVisible();
+  await expect(digits).toHaveCount(0);
+
+  await playhead(page).focus();
+  // Rolling, unless the run's shared database holds more lines than the page rolls.
+  const lines = await page.locator('a[data-account-row]').count();
+  if (lines <= 60) await expect(digits).not.toHaveCount(0);
+  await expect(accountListEntry(page, account)).toContainText("CHF 1'500.00");
+});
+
 test('a day typed is on the timeline, whatever day of the month', async ({ page }) => {
   const { account } = seeded;
   await page.goto('/accounts');

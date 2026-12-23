@@ -24,6 +24,8 @@ interface TimelineChartProps {
   from: number;
   to: number;
   onMove: (handle: Handle, index: number) => void;
+  /** The pointer or the focus is on it: a handle may move next. */
+  onReach: () => void;
 }
 
 /**
@@ -33,7 +35,7 @@ interface TimelineChartProps {
  * handles say their dates, and the total and the list say the amounts.
  */
 export function TimelineChart(props: TimelineChartProps) {
-  const { dates, groups, colorOf, solo, from, to, onMove } = props;
+  const { dates, groups, colorOf, solo, from, to, onMove, onReach } = props;
   const fmt = useFormatter();
   const plot = useRef<HTMLDivElement>(null);
   const dragged = useRef<Handle | null>(null);
@@ -71,6 +73,8 @@ export function TimelineChart(props: TimelineChartProps) {
       <div
         ref={plot}
         data-testid="accounts-timeline"
+        onPointerEnter={onReach}
+        onFocus={onReach}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onRelease}
