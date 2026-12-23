@@ -81,7 +81,6 @@ test('creates a Rule from an Unclassified Transaction and applies it to existing
   }
 
   // The Rule's match count, then clean up: Rules are global
-  // Filtered, so the Rule's group is open
   await page.goto(`/rules?q=${encodeURIComponent(groupKey)}`);
   const row = page
     .getByRole('navigation', { name: 'Rules list' })

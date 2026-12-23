@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { addExpenseCategory } from './support/categories';
 import { addPayee } from './support/payees';
 import { addTag } from './support/tags';
@@ -94,14 +94,6 @@ test('creates and orders Rules, and the import preview shows what each Rule sets
   const migrosRow = rules.getByRole('listitem').filter({ hasText: migrosRule });
   const cardRow = rules.getByRole('listitem').filter({ hasText: cardRule });
   const detail = (name: string) => page.getByRole('article', { name });
-  const groupOf = (label: string) => rules.getByRole('list', { name: `Rules: ${label}` });
-  // Groups start closed (but for the selected Rule's): open the one holding the row if need be.
-  const reveal = async (row: Locator, groupLabel: string) => {
-    if (await row.isVisible()) return;
-    await rules.locator('summary').filter({ hasText: groupLabel }).first().click();
-    await expect(row).toBeVisible();
-  };
-  // By DOM, not role: a Rule in a closed group is out of the accessibility tree.
   const runNumber = async (name: string) =>
     Number(
       (
@@ -112,21 +104,24 @@ test('creates and orders Rules, and the import preview shows what each Rule sets
       )?.replace('#', ''),
     );
 
-  // The list groups the Rules by the Payee they set, the ones that set none last
+  // Each Rule flows into the Category it sets, named with its Category Group, ...
   await page.goto(`/rules?q=${suffix}`);
-  await expect(groupOf(payeeName).getByRole('listitem')).toHaveText([new RegExp(migrosRule)]);
-  await expect(groupOf('No Payee').getByRole('listitem')).toHaveText([new RegExp(cardRule)]);
-  // ... or by the Category, named with its Category Group
-  await rules.getByRole('link', { name: 'Category', exact: true }).click();
-  await expect(page).toHaveURL(/[?&]group=category/);
-  await expect(groupOf(`${groupName} › ${categoryName}`)).toContainText(migrosRule);
-  await expect(groupOf('No Category')).toContainText(cardRule);
+  await expect(migrosRow).toContainText(`sets ${groupName} › ${categoryName}`);
+  await expect(cardRow).toContainText('sets No Category');
+  await expect(rules.getByRole('list', { name: 'Categories' }).getByRole('listitem')).toHaveText([
+    new RegExp(`${groupName}${categoryName}Matches: \\d+`),
+    /No Category/,
+  ]);
+  // ... or into the Payee
   await rules.getByRole('link', { name: 'Payee', exact: true }).click();
+  await expect(page).toHaveURL(/[?&]group=payee/);
+  await expect(migrosRow).toContainText(`sets ${payeeName}`);
+  await expect(cardRow).toContainText('sets No Payee');
+  await rules.getByRole('link', { name: 'Category', exact: true }).click();
   await expect(page).not.toHaveURL(/[?&]group=/);
 
   // Picking a Rule in the list spells it out in the detail pane
   await page.goto('/rules');
-  await reveal(migrosRow, payeeName);
   await migrosRow.getByRole('link').click();
   await expect(page).toHaveURL(/[?&]rule=/);
   await expect(detail(migrosRule)).toContainText(`Description contains "MIGROS exemple"`);
@@ -134,10 +129,14 @@ test('creates and orders Rules, and the import preview shows what each Rule sets
   await expect(detail(migrosRule).getByRole('list', { name: 'Sets' })).toContainText(
     `Payee: ${payeeName}Category: ${groupName} › ${categoryName}`,
   );
-  await reveal(cardRow, 'No Payee');
   await cardRow.getByRole('link').click();
   await expect(detail(cardRule)).toContainText('Amount between -100.00 and -10.00');
   await expect(detail(cardRule)).toContainText(`Tag: ${tagName}`);
+
+  // Picking it again puts it away
+  await cardRow.getByRole('link').click();
+  await expect(detail(cardRule)).toHaveCount(0);
+  await expect(page).not.toHaveURL(/[?&]rule=/);
 
   // The filter narrows the list to Rules whose name, conditions or actions match
   await page.getByLabel('Filter Rules').fill('MIGROS exemple');
@@ -147,15 +146,13 @@ test('creates and orders Rules, and the import preview shows what each Rule sets
   await page.getByRole('link', { name: 'Clear' }).click();
   await expect(cardRow).toBeVisible();
 
-  // Drag the card Rule above the Migros Rule, across groups; the new order is saved
-  await reveal(migrosRow, payeeName);
+  // Drag the card Rule above the Migros Rule, from one Category to another; the new order is saved
   await cardRow.getByRole('img', { name: `Drag ${cardRule}` }).dragTo(migrosRow);
   await expect(rules).toHaveAttribute('aria-busy', 'false');
   await page.reload();
   expect(await runNumber(cardRule)).toBeLessThan(await runNumber(migrosRule));
 
   // The detail pane's move buttons change the order too
-  await reveal(cardRow, 'No Payee');
   await cardRow.getByRole('link').click();
   await detail(cardRule)
     .getByRole('button', { name: `Move ${cardRule} down` })
@@ -277,6 +274,10 @@ test('edits a Rule with the same fields as the Add drawer', async ({ page }) => 
   await expect(page).toHaveURL(/\/rules$/);
 
   await page.goto(`/rules?q=${suffix}`);
+  await page
+    .getByRole('navigation', { name: 'Rules list' })
+    .getByRole('link', { name: renamed })
+    .click();
   const edited = page.getByRole('article', { name: renamed });
   await expect(edited.getByRole('switch', { name: 'Enabled' })).toBeVisible();
   await edited.getByRole('button', { name: 'Delete' }).click();

@@ -5,7 +5,6 @@ import {
   moved,
   parseGroupBy,
   ruleHref,
-  selectRule,
   type RuleGrouping,
   type RuleSummary,
   ruleFromTransactionHref,
@@ -69,24 +68,6 @@ describe('filterRules', () => {
   });
 });
 
-describe('selectRule', () => {
-  const rules = [rule('A'), rule('B'), rule('C')];
-  const visible = [rules[1]!, rules[2]!];
-
-  test('returns the Rule the URL names, even when the filter hides it', () => {
-    expect(selectRule(rules, visible, 'r-A')?.name).toBe('A');
-  });
-
-  test('falls back to the first shown Rule', () => {
-    expect(selectRule(rules, visible, undefined)?.name).toBe('B');
-    expect(selectRule(rules, visible, 'r-gone')?.name).toBe('B');
-  });
-
-  test('returns nothing when no Rule is shown', () => {
-    expect(selectRule(rules, [], undefined)).toBeUndefined();
-  });
-});
-
 describe('ruleHref', () => {
   test('opens the Rule', () => {
     expect(ruleHref('r1', '')).toBe('/rules?rule=r1');
@@ -96,18 +77,18 @@ describe('ruleHref', () => {
     expect(ruleHref('r1', 'coop shop')).toBe('/rules?rule=r1&q=coop+shop');
   });
 
-  test('keeps grouping by Category, and leaves the default Payee grouping out', () => {
-    expect(ruleHref('r1', '', 'category')).toBe('/rules?rule=r1&group=category');
-    expect(ruleHref('r1', '', 'payee')).toBe('/rules?rule=r1');
+  test('keeps grouping by Payee, and leaves the default Category grouping out', () => {
+    expect(ruleHref('r1', '', 'payee')).toBe('/rules?rule=r1&group=payee');
+    expect(ruleHref('r1', '', 'category')).toBe('/rules?rule=r1');
   });
 });
 
 describe('parseGroupBy', () => {
-  test('reads category, and falls back to payee for anything else', () => {
+  test('reads payee, and falls back to category for anything else', () => {
     expect(parseGroupBy('category')).toBe('category');
     expect(parseGroupBy('payee')).toBe('payee');
-    expect(parseGroupBy(undefined)).toBe('payee');
-    expect(parseGroupBy('tag')).toBe('payee');
+    expect(parseGroupBy(undefined)).toBe('category');
+    expect(parseGroupBy('tag')).toBe('category');
   });
 });
 

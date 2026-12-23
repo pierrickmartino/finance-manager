@@ -49,9 +49,9 @@ async function suggestFrom(
 }
 
 /**
- * Classification Rules (spec 69-82) as master / detail: the Rules grouped by Payee or Category
- * on the left (`?group=`), filtered by `?q=`, and the selected one (`?rule=`, else the first
- * shown) on the right. A Rule is added from the Add button, in the Add drawer (`?add=rule`,
+ * Classification Rules (spec 69-82) as a flow (ADR-0051): every Rule on the left flows into the
+ * Category or the Payee it sets (`?group=`), filtered by `?q=`, and the picked one (`?rule=`) is
+ * spelled out beside it. A Rule is added from the Add button, in the Add drawer (`?add=rule`,
  * ADR-0046); `&fromTransaction=<id>` prefills it from that Transaction, and its apply preview
  * opens once it is created.
  */
@@ -104,8 +104,6 @@ export default async function RulesPage({ searchParams }: RulesPageProps) {
           </p>
         </header>
         <RulesWorkbench
-          // A new list from the server (added, removed or toggled Rules) resets the run order.
-          key={rows.map((row) => `${row.id}:${row.enabled}`).join()}
           rules={rows}
           query={param(params.q) ?? ''}
           groupBy={parseGroupBy(param(params.group))}

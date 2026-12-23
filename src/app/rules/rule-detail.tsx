@@ -167,7 +167,7 @@ function EnabledSwitch({ rule }: { rule: RuleDetailRule }) {
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-lg bg-paper p-3">
+    <div className="rounded-lg bg-paper px-2 py-3">
       <dt className="text-xs text-muted">{label}</dt>
       <dd className="text-lg font-semibold tabular-nums">{value}</dd>
     </div>
