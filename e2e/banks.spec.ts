@@ -39,6 +39,9 @@ async function settledBox(drawer: Locator) {
 
 const PHONE = { width: 390, height: 844 };
 
+/** How long after it opens vaul ignores a drag on the drawer: longer than it takes to rise. */
+const VAUL_DRAG_DELAY_MS = 500;
+
 for (const [width, viewport] of [
   ['a desktop', { width: 1280, height: 800 }],
   ['a phone', PHONE],
@@ -169,6 +172,8 @@ test('on a phone, swiping the drawer down closes it', async ({ page }) => {
   await page.goto('/banks');
   const drawer = await openAddBank(page);
   const sheet = await settledBox(drawer);
+  // Nothing on the page says when a drag counts, so wait the delay out.
+  await page.waitForTimeout(VAUL_DRAG_DELAY_MS);
 
   // Drag the sheet down by its title, as a finger would.
   const start = { x: sheet.x + sheet.width / 2, y: sheet.y + 30 };
