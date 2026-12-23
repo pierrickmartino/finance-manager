@@ -17,6 +17,12 @@ export interface ListLocation {
 /** The same with every part read. */
 export type ListPageLocation = Required<ListLocation>;
 
+/** What a page's URL leaves out: its own order and Period. */
+export interface ListDefaults {
+  sort: string;
+  period: PeriodPreset;
+}
+
 /** A page's search parameters, as Next gives them. */
 export type PageParams = Readonly<Record<string, string | string[] | undefined>>;
 
@@ -28,14 +34,14 @@ export function singleParam(value: string | string[] | undefined): string | unde
 /** The URL parameters of the entry opened (by its parameter's name) and the list; defaults are left out. */
 export function listSearchParams(
   [selectedName, selectedId]: readonly [name: string, id: string | undefined],
-  { query, sort, period }: ListLocation,
-  defaultPeriod: PeriodPreset,
+  { query, sort, period }: Omit<ListLocation, 'sort'> & { sort?: string },
+  defaults: ListDefaults,
 ): URLSearchParams {
   return new URLSearchParams([
     ...(selectedId ? [[selectedName, selectedId]] : []),
     ...(query ? [['q', query]] : []),
-    ...(sort === 'spend' ? [['sort', sort]] : []),
-    ...(period && period !== defaultPeriod ? [['period', period]] : []),
+    ...(sort && sort !== defaults.sort ? [['sort', sort]] : []),
+    ...(period && period !== defaults.period ? [['period', period]] : []),
   ]);
 }
 

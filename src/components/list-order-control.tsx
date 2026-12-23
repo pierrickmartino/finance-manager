@@ -3,24 +3,32 @@ import type { ReactElement } from 'react';
 import { SEGMENT_CLASS, SEGMENTED_CONTROL_CLASS } from '@/components/surface';
 import type { ListOrder } from '@/lib/spend-order';
 
-const ORDER_LABELS: Record<ListOrder, string> = {
+/** A list's two orders, as the control names them. */
+export const LIST_ORDER_LABELS: Record<ListOrder, string> = {
   name: 'A–Z',
   spend: 'Largest spend',
 };
 
-interface ListOrderControlProps {
+interface ListOrderControlProps<Order extends string> {
   /** The control's accessible name, such as "Order Payees". */
   label: string;
-  order: ListOrder;
+  /** The orders to choose from, as they are named, in turn. */
+  labels: Record<Order, string>;
+  order: Order;
   /** The page with this order, the rest of its location kept. */
-  href: (order: ListOrder) => string;
+  href: (order: Order) => string;
 }
 
-/** Switches a list between A-Z and largest spend in the Period (the Payees and Tags lists). */
-export function ListOrderControl({ label, order, href }: ListOrderControlProps): ReactElement {
+/** Switches a list's order, such as A-Z or largest spend in the Period (the Tags page). */
+export function ListOrderControl<Order extends string>({
+  label,
+  labels,
+  order,
+  href,
+}: ListOrderControlProps<Order>): ReactElement {
   return (
     <div role="group" aria-label={label} className={`${SEGMENTED_CONTROL_CLASS} self-start`}>
-      {(Object.keys(ORDER_LABELS) as ListOrder[]).map((option) => (
+      {(Object.keys(labels) as Order[]).map((option) => (
         <Link
           key={option}
           href={href(option)}
@@ -28,7 +36,7 @@ export function ListOrderControl({ label, order, href }: ListOrderControlProps):
           aria-current={option === order ? 'true' : undefined}
           className={SEGMENT_CLASS[option === order ? 'on' : 'off']}
         >
-          {ORDER_LABELS[option]}
+          {labels[option]}
         </Link>
       ))}
     </div>

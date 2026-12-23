@@ -231,6 +231,41 @@ describe('Tag totals', () => {
     expect((await listedTotalOf(evened.id, 'year-to-date')).totalMinor).toBe(0);
   });
 
+  it('gives each Tag its net by month, however long the Period', async () => {
+    const ubs = await seedAccount(t.ctx, 'UBS');
+    const trip = await createTag(t.ctx, 'Trip');
+    const tagged = { tagIds: [trip.id] };
+    await seedClassified(t.ctx, ubs, [
+      { bookingDate: '2021-05-01', amountMinor: -100 },
+      { bookingDate: '2023-07-02', amountMinor: -4000, classify: tagged },
+      { bookingDate: '2023-07-20', amountMinor: 1000, classify: tagged },
+      { bookingDate: '2024-02-01', amountMinor: -700, classify: tagged },
+    ]);
+
+    const [total] = await listTagTotals(t.ctx, TODAY, 'all-time');
+    const booked = total!.intervals.filter(({ valueMinor }) => valueMinor !== 0);
+    expect(total!.intervals[0]!.key).toBe('2021-05');
+    expect(booked.map(({ key, valueMinor }) => [key, valueMinor])).toEqual([
+      ['2023-07', -3000],
+      ['2024-02', -700],
+    ]);
+  });
+
+  it('says which months are booked, one whose amounts cancel out included', async () => {
+    const ubs = await seedAccount(t.ctx, 'UBS');
+    const trip = await createTag(t.ctx, 'Trip');
+    const tagged = { tagIds: [trip.id] };
+    await seedClassified(t.ctx, ubs, [
+      { bookingDate: '2024-01-02', amountMinor: -4000, classify: tagged },
+      { bookingDate: '2024-02-02', amountMinor: -100 },
+      { bookingDate: '2024-03-02', amountMinor: -500, classify: tagged },
+      { bookingDate: '2024-03-20', amountMinor: 500, classify: tagged },
+    ]);
+
+    const [total] = await listTagTotals(t.ctx, TODAY, 'all-time');
+    expect(total!.bookedKeys).toEqual(['2024-01', '2024-03']);
+  });
+
   it('has no total before any Transaction exists', async () => {
     const tag = await createTag(t.ctx, 'First');
 

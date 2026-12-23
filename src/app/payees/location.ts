@@ -31,7 +31,10 @@ export const DEFAULT_PAYEES_PERIOD: PeriodPreset = DEFAULT_PERIOD.preset;
 
 /** The URL parameters of this Payee, filter and Period; the defaults are left out. */
 export function payeesSearchParams({ payeeId, ...list }: PayeesLocation): URLSearchParams {
-  return listSearchParams(['payee', payeeId], list, DEFAULT_PAYEES_PERIOD);
+  return listSearchParams(['payee', payeeId], list, {
+    sort: 'name',
+    period: DEFAULT_PAYEES_PERIOD,
+  });
 }
 
 /** The Payees page with this Payee, filter and Period; the defaults stay out of the URL. */

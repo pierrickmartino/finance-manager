@@ -4,7 +4,8 @@ import { tagsHref, tagsLocationOf } from './location';
 describe('tagsHref', () => {
   test('links to the bare page by default', () => {
     expect(tagsHref({})).toBe('/tags');
-    expect(tagsHref({ query: '', sort: 'name', period: 'all-time' })).toBe('/tags');
+    expect(tagsHref({ query: '', sort: 'latest', period: 'all-time' })).toBe('/tags');
+    expect(tagsHref({ sort: 'name' })).toBe('/tags?sort=name');
   });
 
   test('keeps the Tag, the filter, the order and the Period together', () => {
@@ -26,11 +27,11 @@ describe('tagsLocationOf', () => {
     });
   });
 
-  test('reads a bare page as unfiltered, A-Z, over All time', () => {
+  test('reads a bare page as unfiltered, latest first, over All time', () => {
     expect(tagsLocationOf({})).toEqual({
       tagId: undefined,
       query: '',
-      sort: 'name',
+      sort: 'latest',
       period: 'all-time',
     });
   });
@@ -41,7 +42,7 @@ describe('tagsLocationOf', () => {
     ).toEqual({
       tagId: undefined,
       query: '',
-      sort: 'name',
+      sort: 'latest',
       period: 'all-time',
     });
   });

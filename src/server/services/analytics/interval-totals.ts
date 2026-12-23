@@ -40,6 +40,8 @@ export interface IntervalTotal {
   totalMinor: number | null;
   /** Every Interval of the Period, oldest first, the same for every row. */
   intervals: TotalInterval[];
+  /** The keys of the Intervals with a counted amount, one whose amounts net to zero included. */
+  bookedKeys: string[];
   /** Its Transactions in the Period, a split one counted once. */
   transactionCount: number;
 }
@@ -95,7 +97,8 @@ export function totalInterval(
 /**
  * The total of each of `ids` (Payees, Categories, Category groups or Tags, by `axis`) over `preset`
  * on `today`, in their order, the Period read by `readPresetPeriod`. One with nothing
- * in the Period comes back with a null total, every Interval at 0 and no Transactions.
+ * in the Period comes back with a null total, every Interval at 0 and no Transactions. `grain`
+ * splits the Period other than its length would.
  */
 export async function readIntervalTotals(
   ctx: ServiceContext,
@@ -103,8 +106,10 @@ export async function readIntervalTotals(
   preset: PeriodPreset,
   axis: TotalAxis,
   ids: readonly string[],
+  grain?: TimeAxis,
 ): Promise<IntervalTotal[]> {
-  const period = await readPresetPeriod(ctx, today, preset);
+  const asPreset = await readPresetPeriod(ctx, today, preset);
+  const period = grain ? regrained(asPreset, grain) : asPreset;
   const { reading, dates } = period;
   const report = await runReportQuery(ctx, {
     dateRange: { kind: 'fixed', ...dates },
@@ -126,6 +131,9 @@ export async function readIntervalTotals(
     return {
       totalMinor: r === undefined ? null : report.rowTotals[r]!,
       intervals,
+      bookedKeys: report.columns.flatMap(({ key }, c) =>
+        key !== null && (cells[c] ?? null) !== null ? [key] : [],
+      ),
       transactionCount: r === undefined ? 0 : report.rowCounts[r]!,
     };
   });
