@@ -355,7 +355,8 @@ test('counts a split Transaction under the Payees its Split lines report, not th
   const bundlerPane = page.getByRole('region', { name: `Payee ${bundler}` });
   await expect(bundlerPane.getByText(/^No Transactions listed under it/)).toBeVisible();
   await expect(bundlerPane.getByRole('link', { name: /^All .* →$/ })).toHaveCount(0);
-  await expect(bundlerPane.getByText('Unused')).toHaveCount(0);
+  // Its badge exactly: the pane's merge list holds other Payees, whatever their names.
+  await expect(bundlerPane.getByText('Unused', { exact: true })).toHaveCount(0);
 
   // The list states the matching part of a row only where it isn't the whole row.
   await page.getByRole('link', { name: 'Back to the map' }).click();
