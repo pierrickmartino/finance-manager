@@ -17,10 +17,6 @@ import {
 } from '@/server/services/rules';
 import { deleteRuleAction, reorderRulesAction, setRuleEnabledAction } from './actions';
 import { CreateRuleForm } from './create-rule-form';
-import { VARIANT_KEYS } from './prototype/model';
-import { PrototypeSwitcher } from './prototype/prototype-switcher';
-import { RulesPrototype } from './prototype/rules-prototype';
-import { toPrototype } from './prototype/to-prototype';
 import { describeActions, describeCondition, describeGrouping } from './describe';
 import { loadRuleOptions } from './load';
 import { ruleToDraft } from './rule-draft';
@@ -53,9 +49,9 @@ async function suggestFrom(
 }
 
 /**
- * Classification Rules (spec 69-82) as master / detail: the Rules grouped by Payee or Category
- * on the left (`?group=`), filtered by `?q=`, and the selected one (`?rule=`, else the first
- * shown) on the right. A Rule is added from the Add button, in the Add drawer (`?add=rule`,
+ * Classification Rules (spec 69-82) as a flow (ADR-0051): every Rule on the left flows into the
+ * Category or the Payee it sets (`?group=`), filtered by `?q=`, and the picked one (`?rule=`) is
+ * spelled out beside it. A Rule is added from the Add button, in the Add drawer (`?add=rule`,
  * ADR-0046); `&fromTransaction=<id>` prefills it from that Transaction, and its apply preview
  * opens once it is created.
  */
@@ -81,11 +77,6 @@ export default async function RulesPage({ searchParams }: RulesPageProps) {
     toggle: setRuleEnabledAction.bind(null, rule.id, !rule.enabled),
     remove: deleteRuleAction.bind(null, rule.id),
   }));
-  // PROTOTYPE (see ./prototype/model.ts): `?variant=A|B|C` swaps the rendering, never in production.
-  const isPrototyping = process.env.NODE_ENV !== 'production' && rows.length > 0;
-  const variant = isPrototyping
-    ? (VARIANT_KEYS.find((key) => key === param(params.variant)) ?? null)
-    : null;
   const enabled = rows.filter((row) => row.enabled).length;
 
   return (
@@ -112,19 +103,13 @@ export default async function RulesPage({ searchParams }: RulesPageProps) {
             and fields you edited by hand are never changed.
           </p>
         </header>
-        {variant ? (
-          <RulesPrototype variant={variant} data={await toPrototype(ctx, rules, rows, names)} />
-        ) : (
-          <RulesWorkbench
-            // A new list from the server (added, removed or toggled Rules) resets the run order.
-            key={rows.map((row) => `${row.id}:${row.enabled}`).join()}
-            rules={rows}
-            query={param(params.q) ?? ''}
-            groupBy={parseGroupBy(param(params.group))}
-            ruleId={param(params.rule)}
-            reorder={reorderRulesAction}
-          />
-        )}
+        <RulesWorkbench
+          rules={rows}
+          query={param(params.q) ?? ''}
+          groupBy={parseGroupBy(param(params.group))}
+          ruleId={param(params.rule)}
+          reorder={reorderRulesAction}
+        />
         <AddDrawer
           kind="rule"
           title="Add Rule"
@@ -143,7 +128,6 @@ export default async function RulesPage({ searchParams }: RulesPageProps) {
             isFromTransaction={suggestion !== null}
           />
         </AddDrawer>
-        {isPrototyping && <PrototypeSwitcher current={variant} />}
       </section>
     </NavTransition>
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import { addTransitionType, startTransition, useState, type DragEvent } from 'react';
+import { useState, type DragEvent } from 'react';
 import type { ActionResult } from '@/server/actions';
 import { moved } from './view';
 
@@ -27,44 +27,37 @@ export interface RuleOrder {
   };
 }
 
-/** The transition type of a change to the run order: the moved Rules glide (`RuleRow`). */
-export const RULE_REORDER = 'rule-reorder';
-
-/** Shows `next` as the run order in a transition of its own, so the list's Rules glide there. */
-function showOrder(setOrder: (order: string[]) => void, next: string[]): void {
-  startTransition(() => {
-    addTransitionType(RULE_REORDER);
-    setOrder(next);
-  });
-}
-
 /**
  * The run order (spec 75), with drag-and-drop and move buttons. Each move shows at once and
- * saves the whole order; a failed save puts the previous order back and shows the error.
- *
- * A move is a transition of its own, so the Rules glide to their new places. The save is not
- * one: React holds a transition's updates back while an async one is running, so a second move
- * made during a save would wait for it. It counts its saves in flight itself.
+ * saves the whole order; a failed save puts the previous order back and shows the error. An order
+ * the server brings later (after a save, or with Rules added or removed) replaces the shown one
+ * once no save is running.
  */
 export function useRuleOrder(initial: readonly string[], reorder: ReorderAction): RuleOrder {
   const [order, setOrder] = useState(() => [...initial]);
   const [dragged, setDragged] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [savesInFlight, setSavesInFlight] = useState(0);
+  const serverKey = initial.join();
+  const [seenServerKey, setSeenServerKey] = useState(serverKey);
+  if (serverKey !== seenServerKey && savesInFlight === 0) {
+    setSeenServerKey(serverKey);
+    setOrder([...initial]);
+  }
 
   const save = async (next: string[]) => {
     const previous = order;
-    showOrder(setOrder, next);
+    setOrder(next);
     setError(null);
     setSavesInFlight((count) => count + 1);
     try {
       const result = await reorder(next);
       if (!result.ok) {
-        showOrder(setOrder, previous);
+        setOrder(previous);
         setError(result.error);
       }
     } catch {
-      showOrder(setOrder, previous);
+      setOrder(previous);
       setError('The new order could not be saved.');
     } finally {
       setSavesInFlight((count) => count - 1);

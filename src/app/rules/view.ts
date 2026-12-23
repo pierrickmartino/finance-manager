@@ -2,7 +2,7 @@ import { addHref } from '@/lib/add-param';
 
 /**
  * Pure helpers for the Rules page: run-order moves, the list filter, the Payee / Category
- * grouping and the selection.
+ * grouping and the links.
  */
 
 /** One thing a Rule sets, in words, e.g. `{ kind: 'payee', label: 'Payee: Migros' }`. */
@@ -45,11 +45,11 @@ export interface RuleGroup<T> {
   rules: T[];
 }
 
-const DEFAULT_GROUP_BY: RuleGroupBy = 'payee';
+const DEFAULT_GROUP_BY: RuleGroupBy = 'category';
 
-/** The `?group=` value: `category`, else the default Payee grouping. */
+/** The `?group=` value: `payee`, else the default Category grouping. */
 export function parseGroupBy(value: string | undefined): RuleGroupBy {
-  return value === 'category' ? 'category' : DEFAULT_GROUP_BY;
+  return value === 'payee' ? 'payee' : DEFAULT_GROUP_BY;
 }
 
 const compareText = (a: string, b: string) =>
@@ -100,18 +100,6 @@ export function filterRules<T extends RuleSummary>(rules: readonly T[], query: s
       needle,
     ),
   );
-}
-
-/**
- * The Rule shown in the detail pane: the one the URL names (even when the filter hides it),
- * else the first one the list shows.
- */
-export function selectRule<T extends RuleSummary>(
-  rules: readonly T[],
-  visible: readonly T[],
-  ruleId: string | undefined,
-): T | undefined {
-  return rules.find((rule) => rule.id === ruleId) ?? visible[0];
 }
 
 /** The Rules page's Add drawer, the new Rule prefilled from this Transaction. */
