@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Tag } from '@/server/services/tags';
-import { filterTags, selectTag } from './view';
+import { filterTags, selectTag, shownTags } from './view';
 
 function tag(name: string, transactionCount = 0): Tag {
   return { id: `g-${name}`, name, transactionCount };
@@ -28,18 +28,26 @@ describe('filterTags', () => {
 
 describe('selectTag', () => {
   const tags = [tag('Business'), tag('Kids'), tag('Vacation')];
-  const visible = [tags[1]!, tags[2]!];
 
-  test('returns the Tag the URL names, even when the filter hides it', () => {
-    expect(selectTag(tags, visible, 'g-Business')?.name).toBe('Business');
+  test('returns the Tag the URL names', () => {
+    expect(selectTag(tags, 'g-Business')?.name).toBe('Business');
   });
 
-  test('falls back to the first shown Tag', () => {
-    expect(selectTag(tags, visible, undefined)?.name).toBe('Kids');
-    expect(selectTag(tags, visible, 'g-gone')?.name).toBe('Kids');
+  test('opens none when the URL names none, or one that is gone', () => {
+    expect(selectTag(tags, undefined)).toBeUndefined();
+    expect(selectTag(tags, 'g-gone')).toBeUndefined();
   });
+});
 
-  test('returns nothing when no Tag is shown', () => {
-    expect(selectTag(tags, [], undefined)).toBeUndefined();
+describe('shownTags', () => {
+  const tags = [tag('Business'), tag('Kids'), tag('Kitchen')];
+
+  test('shows what the filter keeps, and the open Tag even when the filter hides it', () => {
+    expect(shownTags(tags, 'ki', undefined).map((g) => g.name)).toEqual(['Kids', 'Kitchen']);
+    expect(shownTags(tags, 'ki', 'g-Business').map((g) => g.name)).toEqual([
+      'Business',
+      'Kids',
+      'Kitchen',
+    ]);
   });
 });

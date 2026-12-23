@@ -13,24 +13,22 @@ import {
   listTags,
   listTagTotals,
   type Tag,
+  type TagTotal,
 } from '@/server/services/tags';
 import { listTransactions } from '@/server/services/transactions';
 import { CreateTagForm } from './create-tag-form';
-import { tagsLocationOf } from '@/lib/tags/location';
+import { tagsLocationOf, type TagOrder } from '@/lib/tags/location';
 import { TagDetail } from './tag-detail';
-import { TagList } from './tag-list';
+import { TagTimeline } from './tag-timeline';
 import { TagsHeader } from './tags-header';
-import { filterTags, selectTag } from './view';
+import { TagsToolbar } from './tags-toolbar';
+import { layoutTimeline, orderByLatest } from './timeline';
+import { selectTag, shownTags } from './view';
 import { AddDrawer } from '@/components/add-drawer';
-import { VARIANTS, type VariantKey } from './prototype/model';
-import { ProtoPeriodControl } from './prototype/proto-period-control';
-import { PrototypeSwitcher } from './prototype/prototype-switcher';
-import { TagsPrototype } from './prototype/tags-prototype';
-import { toPrototype } from './prototype/to-prototype';
 
 export const metadata: Metadata = { title: 'Tags · Finance Manager' };
 
-/** How many of the selected Tag's Transactions the detail pane lists. */
+/** How many of the open Tag's Transactions its detail lists. */
 const RECENT_COUNT = 10;
 
 interface TagsPageProps {
@@ -38,89 +36,73 @@ interface TagsPageProps {
 }
 
 /**
- * The managed list of Tags (spec 58-59), as master / detail, read over the page's own Period
- * (`?period=`, All time by default): the Tags on the left, A-Z or by largest spend in the Period
- * (`?sort=spend`) and filtered by `?q=`, each with its Tag total; the selected one (`?tag=`, else the first shown) on the right with its report over the
- * Period and its latest Transactions. A Tag is added from the Add button, in the Add drawer
- * (`?add=tag`, ADR-0046), or typed on a Transaction.
+ * The Tags (spec 58-59) on a timeline (ADR-0052), read over the page's own Period (`?period=`, All
+ * time by default): a lane each, the last booked first (or `?sort=spend`, `?sort=name`), filtered
+ * by `?q=`, with its Tag total. The one the URL names (`?tag=`) is open, its report over the Period
+ * and its latest Transactions unfolded under its lane. A Tag is added from the Add button, in the
+ * Add drawer (`?add=tag`, ADR-0046), or typed on a Transaction.
  */
 export default async function TagsPage({ searchParams }: TagsPageProps): Promise<ReactElement> {
   const ctx = await getServiceContext();
   const today = swissToday();
-  const params = await searchParams;
-  const asked = tagsLocationOf(params);
+  const asked = tagsLocationOf(await searchParams);
   const [tags, tagTotals, fmt] = await Promise.all([
     listTags(ctx),
     listTagTotals(ctx, today, asked.period),
     getFormatter(),
   ]);
   const totals = new Map(tagTotals.map((tagTotal) => [tagTotal.tagId, tagTotal]));
-  const filtered = filterTags(tags, asked.query);
-  const visible = asked.sort === 'spend' ? orderBySpend(filtered, totals) : filtered;
-  const selected = selectTag(tags, visible, asked.tagId);
+  const selected = selectTag(tags, asked.tagId);
   const location = { ...asked, tagId: selected?.id };
+  const lanes = inOrder(shownTags(tags, asked.query, selected?.id), totals, asked.sort);
   const detail = selected && (await readDetail(ctx, today, asked.period, selected));
-
-  // PROTOTYPE (see ./prototype/model.ts): `?variant=A|B|C` swaps the body, never in production.
-  const isPrototyping = process.env.NODE_ENV !== 'production';
-  const variant = isPrototyping
-    ? VARIANTS.map(({ key }) => key).find(
-        (key): key is VariantKey => key !== 'current' && key === params.variant,
-      )
-    : undefined;
-  if (variant) {
-    return (
-      <PeriodPendingProvider>
-        <section className="flex flex-col gap-6">
-          <TagsHeader
-            tagCount={tags.length}
-            location={location}
-            today={today}
-            control={<ProtoPeriodControl variant={variant} period={asked.period} today={today} />}
-          />
-          <PeriodPendingRegion>
-            <TagsPrototype
-              variant={variant}
-              tags={await toPrototype(ctx, today, tags, asked)}
-              periodLabel={presetLabel(asked.period, today)}
-              isAllTime={asked.period === 'all-time'}
-            />
-          </PeriodPendingRegion>
-          <AddTagDrawer />
-          <PrototypeSwitcher current={variant} />
-        </section>
-      </PeriodPendingProvider>
-    );
-  }
 
   return (
     <PeriodPendingProvider>
       <section className="flex flex-col gap-6">
         <TagsHeader tagCount={tags.length} location={location} today={today} />
-        <PeriodPendingRegion className="grid items-start gap-6 md:grid-cols-[18rem_1fr] lg:grid-cols-[20rem_1fr]">
-          <TagList tags={visible} totals={totals} location={location} fmt={fmt} />
-          {detail ? (
-            // Keyed by Tag, so opening another one (a merge's target) starts with its menu closed.
-            <TagDetail
-              key={detail.tag.id}
-              {...detail}
-              tags={tags}
-              location={location}
-              isNamed={asked.tagId === detail.tag.id}
-              fmt={fmt}
-            />
+        <PeriodPendingRegion className="flex flex-col gap-3">
+          <TagsToolbar location={location} />
+          {lanes.length > 0 ? (
+            <>
+              <TagTimeline
+                timeline={layoutTimeline(lanes, totals)}
+                location={location}
+                periodLabel={presetLabel(asked.period, today)}
+                detail={
+                  detail && (
+                    // Keyed by Tag, so opening another one (a merge's target) starts with its menu closed.
+                    <TagDetail
+                      key={detail.tag.id}
+                      {...detail}
+                      tags={tags}
+                      location={location}
+                      fmt={fmt}
+                    />
+                  )
+                }
+              />
+              <p className="text-xs text-muted">
+                Net by month, each Tag on its own scale: money out above the line, money in below.
+              </p>
+            </>
           ) : (
-            <NoTag hasTags={tags.length > 0} />
+            <NoTag query={asked.query} hasTags={tags.length > 0} />
           )}
         </PeriodPendingRegion>
         <AddTagDrawer />
-        {isPrototyping && <PrototypeSwitcher current="current" />}
       </section>
     </PeriodPendingProvider>
   );
 }
 
-/** What the detail pane shows of the selected Tag: its report over the Period, its dates and latest Transactions. */
+/** The Tags, which come A-Z, in the order asked for. */
+function inOrder(tags: Tag[], totals: ReadonlyMap<string, TagTotal>, order: TagOrder): Tag[] {
+  if (order === 'spend') return orderBySpend(tags, totals);
+  return order === 'latest' ? orderByLatest(tags, totals) : tags;
+}
+
+/** What unfolds of the open Tag: its report over the Period, its dates and latest Transactions. */
 async function readDetail(ctx: ServiceContext, today: string, period: PeriodPreset, tag: Tag) {
   const [report, dates, recent] = await Promise.all([
     getTagReport(ctx, today, period, tag.id),
@@ -136,11 +118,13 @@ async function readDetail(ctx: ServiceContext, today: string, period: PeriodPres
   };
 }
 
-/** In the pane's place when no Tag is selected. */
-function NoTag({ hasTags }: { hasTags: boolean }) {
+/** In the timeline's place when it has no lane. */
+function NoTag({ query, hasTags }: { query: string; hasTags: boolean }) {
   return (
     <p className="text-sm text-muted">
-      {hasTags ? 'Pick a Tag.' : 'No Tags yet. Add one, or type a new one on a Transaction.'}
+      {hasTags
+        ? `No Tag matches "${query}".`
+        : 'No Tags yet. Add one, or type a new one on a Transaction.'}
     </p>
   );
 }

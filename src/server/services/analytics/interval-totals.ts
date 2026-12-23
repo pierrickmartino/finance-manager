@@ -95,7 +95,8 @@ export function totalInterval(
 /**
  * The total of each of `ids` (Payees, Categories, Category groups or Tags, by `axis`) over `preset`
  * on `today`, in their order, the Period read by `readPresetPeriod`. One with nothing
- * in the Period comes back with a null total, every Interval at 0 and no Transactions.
+ * in the Period comes back with a null total, every Interval at 0 and no Transactions. `grain`
+ * splits the Period other than its length would.
  */
 export async function readIntervalTotals(
   ctx: ServiceContext,
@@ -103,8 +104,10 @@ export async function readIntervalTotals(
   preset: PeriodPreset,
   axis: TotalAxis,
   ids: readonly string[],
+  grain?: TimeAxis,
 ): Promise<IntervalTotal[]> {
-  const period = await readPresetPeriod(ctx, today, preset);
+  const asPreset = await readPresetPeriod(ctx, today, preset);
+  const period = grain ? regrained(asPreset, grain) : asPreset;
   const { reading, dates } = period;
   const report = await runReportQuery(ctx, {
     dateRange: { kind: 'fixed', ...dates },

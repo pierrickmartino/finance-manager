@@ -13,7 +13,7 @@ import { accountDetail, chooseOption, openAccountManage, openAddAccount } from '
 import { addExpenseCategory } from './support/categories';
 import { setAsideEurRates } from './support/eur-rates';
 import { withServices } from './support/services';
-import { addTag, addTagDrawer } from './support/tags';
+import { addTag, addTagDrawer, tagLane, tagLaneRow, tagLanes } from './support/tags';
 import { chooseCategory, openMoreFilters, openTransaction } from './support/transactions';
 
 const UBS_OCTOBER = path.join(
@@ -60,11 +60,7 @@ test('creates a Tag from the Add drawer, announces it and shows it, the filter k
   await expect(drawer).toBeHidden();
   await expect(page.getByRole('status').filter({ hasText: `Tag ${name} added.` })).toHaveCount(1);
   await expect(page).toHaveURL(new RegExp(`/tags\\?q=${suffix}&tag=[0-9a-f-]+$`));
-  const list = page.getByRole('navigation', { name: 'Tags' });
-  await expect(list.getByRole('link', { name: new RegExp(name) })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
+  await expect(tagLane(page, name)).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('region', { name: `Tag ${name}` })).toContainText('Unused');
 });
 
@@ -82,7 +78,7 @@ test('keeps the drawer open with the reason a Tag could not be created', async (
   await expect(drawer.getByLabel('Tag name')).toHaveValue(name);
 });
 
-test('manages Tags as master / detail, with each Tag’s totals and latest Transactions', async ({
+test('manages Tags on their timeline, with each Tag’s totals and latest Transactions', async ({
   page,
 }) => {
   // The E2E database is shared by the whole run: every name below is unique to this test.
@@ -131,25 +127,21 @@ test('manages Tags as master / detail, with each Tag’s totals and latest Trans
 
   // The filter narrows the list; picking a Tag shows its totals, Categories and Transactions
   await page.goto('/tags');
-  const list = page.getByRole('navigation', { name: 'Tags' });
-  await list.getByLabel('Filter Tags').fill(suffix);
-  await list.getByLabel('Filter Tags').press('Enter');
+  const filter = page.getByLabel('Filter Tags');
+  await filter.fill(suffix);
+  await filter.press('Enter');
   await expect(page).toHaveURL(/q=/);
-  await list.getByRole('link', { name: new RegExp(telecom) }).click();
-  await expect(list.getByRole('link', { name: new RegExp(telecom) })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
   const telecomPane = page.getByRole('region', { name: `Tag ${telecom}` });
+  await expect(telecomPane).toHaveCount(0);
+  await tagLane(page, telecom).click();
+  await expect(tagLane(page, telecom)).toHaveAttribute('aria-expanded', 'true');
   await expect(telecomPane.getByRole('link', { name: '1 Transaction' })).toBeVisible();
   await expect(telecomPane.getByRole('term')).toHaveText('Total · All time');
   const total = telecomPane.getByRole('definition').first();
   await expect(total).toHaveText(/^CHF\s*-[\d'’.]+$/);
   await expect(telecomPane.getByRole('definition').nth(1)).toHaveText(/^out -.+ · in 0\.00/);
-  // The list gives the same total beside the name
-  await expect(list.getByRole('link', { name: new RegExp(telecom) })).toContainText(
-    await total.innerText(),
-  );
+  // The lane gives the same total beside the name
+  await expect(tagLaneRow(page, telecom)).toContainText(await total.innerText());
   await expect(
     telecomPane.getByRole('list', { name: `Categories of ${telecom}` }).getByRole('listitem'),
   ).toHaveText(new RegExp(`^${groupName} › ${categoryName} -[\\d'’.]+$`));
@@ -169,16 +161,15 @@ test('manages Tags as master / detail, with each Tag’s totals and latest Trans
   );
   await expect(telecomPane).toContainText('Total · Last 30 days');
   await expect(telecomPane).toContainText('No activity in the Period');
-  await expect(list.getByRole('link', { name: new RegExp(telecom) })).toContainText(
-    'Nothing counted',
-  );
+  await expect(tagLaneRow(page, telecom)).toContainText('Nothing counted');
 
-  // Filtering, then picking a Tag, keeps the Period
-  await list.getByLabel('Filter Tags').fill(telecom);
-  await list.getByLabel('Filter Tags').press('Enter');
+  // Filtering closes the open Tag; filtering, then picking a Tag, keeps the Period
+  await filter.fill(telecom);
+  await filter.press('Enter');
   await expect(page).toHaveURL(/q=Telco/);
   await expect(page).toHaveURL(/period=rolling-30-days/);
-  await list.getByRole('link', { name: new RegExp(telecom) }).click();
+  await expect(page).not.toHaveURL(/tag=/);
+  await tagLane(page, telecom).click();
   await expect(page).toHaveURL(/period=rolling-30-days/);
 
   // A new Tag opens straight away; it has no Transactions yet
@@ -188,7 +179,7 @@ test('manages Tags as master / detail, with each Tag’s totals and latest Trans
 
   // Merging moves the Transactions and opens the Tag merged into
   await page.goto(`/tags?q=${suffix}&period=year-to-date`);
-  await list.getByRole('link', { name: new RegExp(telecom) }).click();
+  await tagLane(page, telecom).click();
   await telecomPane.getByText('Edit Tag', { exact: true }).click();
   await telecomPane.getByRole('combobox', { name: `Merge ${telecom} into` }).click();
   await page.getByRole('option', { name: work }).click();
@@ -198,7 +189,7 @@ test('manages Tags as master / detail, with each Tag’s totals and latest Trans
   await telecomPane.getByRole('button', { name: 'Merge' }).click();
   const workPane = page.getByRole('region', { name: `Tag ${work}` });
   await expect(workPane.getByRole('link', { name: '1 Transaction' })).toBeVisible();
-  await expect(list.getByRole('link', { name: new RegExp(telecom) })).toHaveCount(0);
+  await expect(tagLane(page, telecom)).toHaveCount(0);
   await expect(page).toHaveURL(
     new RegExp(`/tags\\?tag=[0-9a-f-]+&q=${suffix}&period=year-to-date$`),
   );
@@ -221,11 +212,11 @@ test('manages Tags as master / detail, with each Tag’s totals and latest Trans
   await unusedPane.getByText('Edit Tag', { exact: true }).click();
   await unusedPane.getByRole('button', { name: 'Delete Tag' }).click();
   await expect(page.getByRole('region', { name: `Tag ${unused}` })).toHaveCount(0);
-  await expect(list.getByRole('link', { name: new RegExp(unused) })).toHaveCount(0);
+  await expect(tagLane(page, unused)).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`/tags\\?q=${suffix}&period=year-to-date$`));
 });
 
-test('orders the Tags by largest spend, keeping the order through Period, Tag and filter', async ({
+test('orders the Tags latest first, A-Z or by largest spend, keeping the order through Period, Tag and filter', async ({
   page,
 }) => {
   const suffix = Date.now().toString(36);
@@ -247,15 +238,15 @@ test('orders the Tags by largest spend, keeping the order through Period, Tag an
       openingDate: '2021-01-01',
     });
     await createTag(ctx, names.idle);
-    for (const [name, amountMinor] of [
-      [names.refunded, 5000],
-      [names.small, -1000],
-      [names.large, -90000],
+    for (const [name, amountMinor, monthsAgo] of [
+      [names.refunded, 5000, 2],
+      [names.small, -1000, 0],
+      [names.large, -90000, 1],
     ] as const) {
       const tag = await createTag(ctx, name);
       const transaction = await createManualTransaction(ctx, {
         accountId: account.id,
-        bookingDate: addDays(swissToday(), -10),
+        bookingDate: monthsEarlier(swissToday(), monthsAgo),
         amountMinor,
         description: `${name} charge`,
       });
@@ -265,35 +256,38 @@ test('orders the Tags by largest spend, keeping the order through Period, Tag an
   const inOrder = (...expected: string[]) => expected.map((name) => new RegExp(name));
 
   await page.goto(`/tags?q=${suffix}`);
-  const list = page.getByRole('navigation', { name: 'Tags' });
-  const rows = list.getByRole('listitem');
+  const rows = tagLanes(page).getByRole('heading', { level: 2 });
+  await expect(rows).toHaveText(inOrder(names.small, names.large, names.refunded, names.idle));
+  await page.getByRole('link', { name: 'A–Z' }).click();
+  await expect(page).toHaveURL(new RegExp(`q=${suffix}&sort=name$`));
   await expect(rows).toHaveText(inOrder(names.idle, names.refunded, names.small, names.large));
 
   // The largest spend first, then the smaller one, the one in credit, and the one with nothing.
   const bySpend = inOrder(names.large, names.small, names.refunded, names.idle);
-  await list.getByRole('link', { name: 'Largest spend' }).click();
+  await page.getByRole('link', { name: 'Largest spend' }).click();
   await expect(page).toHaveURL(new RegExp(`q=${suffix}&sort=spend$`));
   await expect(rows).toHaveText(bySpend);
 
   // Another Tag, another Period and another filter each keep the order.
-  await list.getByRole('link', { name: new RegExp(names.small) }).click();
+  await tagLane(page, names.small).click();
   await expect(page.getByRole('region', { name: `Tag ${names.small}` })).toBeVisible();
   await expect(page).toHaveURL(/sort=spend/);
   await page
     .getByRole('form', { name: 'Tags Period' })
-    .getByRole('link', { name: 'Last 30 days' })
+    .getByRole('link', { name: 'Last 12 months' })
     .click();
-  await expect(page).toHaveURL(/sort=spend&period=rolling-30-days$/);
+  await expect(page).toHaveURL(/sort=spend&period=rolling-12-months$/);
   await expect(rows).toHaveText(bySpend);
-  await list.getByRole('link', { name: 'Clear' }).click();
+  await page.getByRole('search').getByRole('link', { name: 'Clear' }).click();
   await expect(page).not.toHaveURL(/q=/);
-  await list.getByLabel('Filter Tags').fill(suffix);
-  await list.getByLabel('Filter Tags').press('Enter');
-  await expect(page).toHaveURL(new RegExp(`sort=spend&period=rolling-30-days&q=${suffix}$`));
+  await expect(page.getByLabel('Filter Tags')).toHaveValue('');
+  await page.getByLabel('Filter Tags').fill(suffix);
+  await page.getByLabel('Filter Tags').press('Enter');
+  await expect(page).toHaveURL(new RegExp(`sort=spend&period=rolling-12-months&q=${suffix}$`));
   await expect(rows).toHaveText(bySpend);
 });
 
-test('on a phone, a tapped Tag brings its pane into view; the one opened by default does not', async ({
+test('a Tag opens under its lane, brought into view, and closes on a second click', async ({
   page,
 }) => {
   const suffix = Date.now().toString(36);
@@ -305,20 +299,25 @@ test('on a phone, a tapped Tag brings its pane into view; the one opened by defa
     for (const name of names) await createTag(ctx, name);
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  const heading = (name: string) =>
-    page.getByRole('region', { name: `Tag ${name}` }).getByRole('heading', { name, level: 2 });
+  const paneOf = (name: string) => page.getByRole('region', { name: `Tag ${name}` });
 
   await page.goto(`/tags?q=${suffix}`);
-  await expect(heading(names[0]!)).toBeAttached();
+  await expect(tagLane(page, names[0]!)).toBeVisible();
+  await expect(page.getByRole('region', { name: /^Tag / })).toHaveCount(0);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
-  await expect(heading(names[0]!)).not.toBeInViewport();
 
-  await page
-    .getByRole('navigation', { name: 'Tags' })
-    .getByRole('link', { name: new RegExp(names[1]!) })
-    .click();
+  await tagLane(page, names[19]!).click();
   await expect(page).toHaveURL(/tag=/);
-  await expect(heading(names[1]!)).toBeInViewport();
+  await expect(paneOf(names[19]!)).toBeInViewport({ ratio: 0.9 });
+
+  // A way back to an open Tag shows it too.
+  await page.reload();
+  await expect(paneOf(names[19]!)).toBeInViewport();
+
+  await tagLane(page, names[19]!).click();
+  await expect(paneOf(names[19]!)).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/tags\\?q=${suffix}$`));
+  await expect(tagLane(page, names[19]!)).toHaveAttribute('aria-expanded', 'false');
 });
 
 /**
@@ -378,11 +377,11 @@ test('says what a Tag total leaves out, even all of it, and opens the Transactio
     await expect(pane).toContainText('Nothing counted in the Period');
     await expect(pane).toContainText('1 tagged Transfer side is not counted.');
     await expect(pane.getByRole('status')).toContainText('1 Transaction left out: no FX rate yet');
-    const row = page
-      .getByRole('navigation', { name: 'Tags' })
-      .getByRole('link', { name: new RegExp(`Left out ${suffix}`) });
-    await expect(row).toContainText('Nothing counted');
-    await expect(row).toHaveAccessibleDescription('0 Transactions counted in the Period');
+    const name = `Left out ${suffix}`;
+    await expect(tagLaneRow(page, name)).toContainText('Nothing counted');
+    await expect(tagLane(page, name)).toHaveAccessibleDescription(
+      '0 Transactions counted in the Period',
+    );
 
     await pane.getByRole('link', { name: 'See it in Transactions' }).click();
     const rows = page.getByRole('table', { name: 'Transactions' }).locator('tbody tr');
@@ -433,6 +432,7 @@ test('opens the Transactions behind a Tag’s total, out and in, and returns to 
   const suffix = Date.now().toString(36);
   const name = await seedRenovation(suffix);
   await page.goto(`/tags?q=${suffix}&sort=spend&period=rolling-30-days`);
+  await tagLane(page, name).click();
   const pane = page.getByRole('region', { name: `Tag ${name}` });
   const rows = page.locator('tbody tr');
 
@@ -459,15 +459,13 @@ test('opens the Transactions behind a Tag’s Category and returns to the same T
   const suffix = Date.now().toString(36);
   const name = await seedRenovation(suffix);
   await page.goto(`/tags?q=${suffix}`);
-  await page
-    .getByRole('navigation', { name: 'Tags' })
-    .getByRole('link', { name: new RegExp(name) })
-    .click();
+  await tagLane(page, name).click();
+  const pane = page.getByRole('region', { name: `Tag ${name}` });
+  await expect(pane).toBeVisible();
   await page
     .getByRole('form', { name: 'Tags Period' })
     .getByRole('link', { name: 'Last 30 days' })
     .click();
-  const pane = page.getByRole('region', { name: `Tag ${name}` });
   await expect(pane).toContainText('Total · Last 30 days');
 
   // Unclassified comes last, though it is money in: the two add up to the total, CHF -20.00.
@@ -534,6 +532,7 @@ test('draws a Tag’s own months under All time, each bar opening its Transactio
   const suffix = Date.now().toString(36);
   const name = await seedTrendTag(suffix);
   await page.goto(`/tags?q=${suffix}`);
+  await tagLane(page, name).click();
   const pane = page.getByRole('region', { name: `Tag ${name}` });
   const bars = pane.getByRole('figure', { name: `${name} by month` }).getByRole('link');
 
@@ -578,6 +577,7 @@ test('draws a Tag’s own months under All time, each bar opening its Transactio
     await createTag(ctx, `Idle ${suffix}`);
   });
   await page.goto(`/tags?q=${encodeURIComponent(`Idle ${suffix}`)}`);
+  await tagLane(page, `Idle ${suffix}`).click();
   await expect(page.getByRole('region', { name: `Tag Idle ${suffix}` })).toContainText(
     'No activity in the Period',
   );
@@ -590,6 +590,7 @@ test('keeps the only bar of a Tag within one month slim, its whole width still a
   const suffix = Date.now().toString(36);
   const name = await seedTrendTag(suffix);
   await page.goto(`/tags?q=${suffix}&period=rolling-30-days`);
+  await tagLane(page, name).click();
   const bars = page.getByRole('figure', { name: `${name} by month` }).getByRole('link');
   await expect(bars).toHaveCount(1);
 
@@ -599,4 +600,35 @@ test('keeps the only bar of a Tag within one month slim, its whole width still a
   expect(link.width).toBeGreaterThan(MAX_BAR_WIDTH_PX * 2);
   // Centred, over its label and under its plate.
   expect(Math.abs(mark.x + mark.width / 2 - (link.x + link.width / 2))).toBeLessThanOrEqual(1);
+});
+
+test('reads one month across the Tags, by keyboard and by pointer', async ({ page }) => {
+  const suffix = Date.now().toString(36);
+  const name = await seedTrendTag(suffix);
+  const idle = `Idle ${suffix}`;
+  await withServices(async (ctx) => {
+    await createTag(ctx, idle);
+  });
+  await page.goto(`/tags?q=${suffix}&period=rolling-12-months`);
+  const row = tagLaneRow(page, name);
+  await expect(row).toContainText(/CHF\s*-110\.00/);
+
+  // The slider stands at the last month; two back is the refund's.
+  const slider = page.getByRole('slider', { name: 'Read one month across the Tags' });
+  await expect(slider).toHaveAttribute('aria-valuetext', 'The whole Period');
+  await slider.focus();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await expect(row).toContainText(/CHF\s*20\.00/);
+  await expect(tagLaneRow(page, idle)).toContainText('—');
+  await page.keyboard.press('Escape');
+  await expect(row).toContainText(/CHF\s*-110\.00/);
+  await expect(slider).toHaveAttribute('aria-valuetext', 'The whole Period');
+
+  // Pointing at the lane's last bar reads its month; leaving the lanes, the whole Period again.
+  const box = (await slider.boundingBox())!;
+  await page.mouse.move(box.x + box.width - 3, (await row.boundingBox())!.y + 10);
+  await expect(row).toContainText(/CHF\s*-40\.00/);
+  await page.mouse.move(0, 0);
+  await expect(row).toContainText(/CHF\s*-110\.00/);
 });

@@ -1,14 +1,7 @@
 import Link from 'next/link';
 import type { ReactElement } from 'react';
 import { FigureLink } from '@/app/analytics/card/figure-link';
-import { ScrollIntoViewOnPhone } from '@/components/scroll-into-view-on-phone';
-import {
-  BADGE_CLASS,
-  CARD_CLASS,
-  DETAIL_GRID_CLASS,
-  GROUP_LABEL_CLASS,
-  SECTION_TITLE_CLASS,
-} from '@/components/surface';
+import { BADGE_CLASS, GROUP_LABEL_CLASS, HEADLINE_AMOUNT_CLASS } from '@/components/surface';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
 import { transactionCountLabel } from '@/lib/text';
@@ -17,7 +10,7 @@ import type { TransactionListItem } from '@/server/services/transactions';
 import { tagDrillHref } from './drill-links';
 import { LeftOutNotices } from './left-out-notices';
 import type { TagsPageLocation } from '@/lib/tags/location';
-import { RecentTransactionsCard } from './recent-transactions-card';
+import { RecentTransactions } from './recent-transactions';
 import { TagCategories } from './tag-categories';
 import { TagMenu } from './tag-menu';
 import { TagTrend } from './tag-trend';
@@ -36,15 +29,13 @@ interface TagDetailProps {
   recent: TransactionListItem[];
   /** The list's filter and Period, which a merge or delete keeps and a Drill-down returns to. */
   location: TagsPageLocation;
-  /** Whether the URL names the Tag, so a phone, where the pane sits under the list, shows it. */
-  isNamed: boolean;
   fmt: Formatter;
 }
 
 /**
- * The detail pane, in two cards side by side on a wide screen: one Tag's header and edits, its Tag
- * total over the Period, its trend and its Categories; then its latest Transactions and a link to all of them
- * (of all time, whatever the Period).
+ * What unfolds under a Tag's lane, in two columns on a wide screen: its Transactions, dates and
+ * edits, its Tag total over the Period, its trend and its Categories; then its latest Transactions
+ * and a link to all of them (of all time, whatever the Period).
  */
 export function TagDetail({
   tag,
@@ -54,26 +45,27 @@ export function TagDetail({
   dates,
   recent,
   location,
-  isNamed,
   fmt,
 }: TagDetailProps): ReactElement {
   const { id, name } = tag;
   const transactionsHref = `/transactions?tagId=${id}`;
   return (
-    <section aria-label={`Tag ${name}`} className="@container min-w-0 scroll-mt-4">
-      <ScrollIntoViewOnPhone isActive={isNamed} />
-      <div className={DETAIL_GRID_CLASS}>
-        <div className={`${CARD_CLASS} flex min-w-0 flex-col`}>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule p-4">
-            <TagHeading tag={tag} dates={dates} transactionsHref={transactionsHref} fmt={fmt} />
-            <TagMenu tag={tag} tags={tags} location={location} />
+    <section aria-label={`Tag ${name}`} className="@container border-t border-rule bg-paper">
+      <div className="grid @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @4xl:divide-x @4xl:divide-rule">
+        <div className="flex min-w-0 flex-col">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-3">
+            <TagFacts tag={tag} dates={dates} transactionsHref={transactionsHref} fmt={fmt} />
+            {/* At the right even on a line of its own: its panel hangs from its right edge. */}
+            <div className="ml-auto">
+              <TagMenu tag={tag} tags={tags} location={location} />
+            </div>
           </div>
           <Total report={report} periodLabel={periodLabel} location={location} fmt={fmt} />
           <LeftOutNotices tagId={id} leftOut={report.leftOut} />
           <TagTrend tagName={name} trend={report.trend} location={location} />
           <TagCategories tagName={name} report={report} location={location} fmt={fmt} />
         </div>
-        <RecentTransactionsCard
+        <RecentTransactions
           tag={tag}
           recent={recent}
           transactionsHref={transactionsHref}
@@ -84,19 +76,18 @@ export function TagDetail({
   );
 }
 
-interface TagHeadingProps {
+interface TagFactsProps {
   tag: Tag;
   dates: TagDates | null;
   transactionsHref: string;
   fmt: Formatter;
 }
 
-/** The Tag's name, its Transactions of all time and the dates they run over, or that it is unused. */
-function TagHeading({ tag, dates, transactionsHref, fmt }: TagHeadingProps) {
-  const { name, transactionCount } = tag;
+/** The Tag's Transactions of all time and the dates they run over, or that it is unused. */
+function TagFacts({ tag, dates, transactionsHref, fmt }: TagFactsProps) {
+  const { transactionCount } = tag;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-3">
-      <h2 className={`${SECTION_TITLE_CLASS} truncate`}>{name}</h2>
       <Link href={transactionsHref} className="text-sm text-muted hover:underline">
         {transactionCountLabel(transactionCount)}
       </Link>
@@ -136,7 +127,7 @@ function Total({ report, periodLabel, location, fmt }: TotalProps) {
         </dd>
       ) : (
         <>
-          <dd className="font-display text-2xl tracking-tight tabular-nums">
+          <dd className={HEADLINE_AMOUNT_CLASS}>
             <FigureLink href={tagDrillHref(location, queries.total)}>
               {fmt.amount(totalMinor, { currency: BASE_CURRENCY })}
             </FigureLink>

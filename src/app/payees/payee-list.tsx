@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ListOrderControl } from '@/components/list-order-control';
+import { LIST_ORDER_LABELS, ListOrderControl } from '@/components/list-order-control';
 import { Input } from '@/components/ui/input';
 import {
   CARD_CLASS,
@@ -54,6 +54,7 @@ export function PayeeList({ payees, totals, location, fmt }: PayeeListProps) {
       <PayeeFilter location={location} />
       <ListOrderControl
         label="Order Payees"
+        labels={LIST_ORDER_LABELS}
         order={location.sort}
         href={(sort) => payeesHref({ ...location, sort })}
       />
