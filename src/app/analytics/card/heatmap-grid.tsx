@@ -558,7 +558,7 @@ export function TreeHeatmapGrid({ map, label, isSticky, controls }: TreeHeatmapG
         isSticky
           ? // As tall as the window leaves under the page's header (measured per layout), the key
             // included, so the page itself never scrolls.
-            'max-h-[calc(100dvh-14.5rem)] min-h-64 md:max-h-[calc(100dvh-12rem)] lg:max-h-[calc(100dvh-9rem)]'
+            'max-h-[calc(100dvh-14.5rem)] min-h-64 md:max-h-[calc(100dvh-12rem)]'
           : 'min-h-0'
       }`}
     >

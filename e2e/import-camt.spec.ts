@@ -18,7 +18,9 @@ test('imports a BCGE CAMT.053 file with a bundled entry shown as one Transaction
   await page.goto('/banks?add=bank');
   await page.getByLabel('Bank name').fill(bankName);
   await page.getByRole('button', { name: 'Add Bank' }).click();
-  await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('listitem').filter({ hasText: bankName }),
+  ).toBeVisible();
 
   const form = await openAddAccount(page);
   await chooseOption(form.getByLabel('Bank'), bankName);

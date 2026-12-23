@@ -2,8 +2,7 @@ import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
 import { AppShell } from '@/components/app-shell/app-shell';
-import { loadSearchIndex } from '@/components/app-shell/prototype/load-search-index';
-import { ShellPrototype } from '@/components/app-shell/prototype/shell-prototype';
+import { streamSearchItems } from '@/components/app-shell/stream-search-items';
 import { streamAttentionItems } from '@/components/app-shell/stream-attention-items';
 import { FormatterProvider } from '@/components/formatter-provider';
 import { getCurrentSession } from '@/server/app-context';
@@ -31,27 +30,19 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const [settings, session] = await Promise.all([getRequestDisplaySettings(), getCurrentSession()]);
   // Login and setup render in this layout too: show the app shell only when signed in.
   const isSignedIn = session !== null;
-  // PROTOTYPE: the shell's variants (`?variant=A|B|C|current`), in development only.
-  const isPrototype = process.env.NODE_ENV !== 'production';
   return (
     <html lang="en" className={archivo.variable}>
       <body>
         <FormatterProvider settings={settings}>
-          {isPrototype ? (
-            <ShellPrototype
-              index={isSignedIn ? loadSearchIndex() : undefined}
-              attentionItems={isSignedIn ? streamAttentionItems() : undefined}
-            >
-              {children}
-            </ShellPrototype>
-          ) : (
-            <AppShell
-              showNavigation={isSignedIn}
-              attentionItems={isSignedIn ? streamAttentionItems() : undefined}
-            >
-              {children}
-            </AppShell>
-          )}
+          <AppShell
+            bar={
+              isSignedIn
+                ? { attentionItems: streamAttentionItems(), searchItems: streamSearchItems() }
+                : null
+            }
+          >
+            {children}
+          </AppShell>
         </FormatterProvider>
       </body>
     </html>

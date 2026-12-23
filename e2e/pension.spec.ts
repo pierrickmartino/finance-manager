@@ -32,9 +32,11 @@ test('adds a Holder, names it on a 3a Account and sees that Account in its total
   await page.getByRole('link', { name: 'Pension' }).click();
   await expect(page).toHaveURL(/\/accounts\/pension$/);
   await expect(page.getByRole('heading', { name: 'Pension', level: 1 })).toBeVisible();
-  await expect(
-    page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Pension' }),
-  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Switch page' }).click();
+  const pages = page.getByRole('navigation', { name: 'Main' });
+  await expect(pages.getByRole('link', { name: 'Accounts' })).toBeVisible();
+  await expect(pages.getByRole('link', { name: 'Pension' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
 
   // The first Holder, from the Add button
   const drawer = await openAddFromMenu(page, 'Holder');

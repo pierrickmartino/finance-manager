@@ -20,7 +20,7 @@ describe('isActive', () => {
     expect(isActive('/analytics', '/analytics')).toBe(true);
   });
 
-  test('marks a page of the sidebar foot as its own', () => {
+  test('marks a page of the bar as its own', () => {
     expect(isActive('/settings', '/settings')).toBe(true);
     expect(isActive('/history', '/history')).toBe(true);
   });

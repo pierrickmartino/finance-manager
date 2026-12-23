@@ -325,7 +325,10 @@ test('on a phone the Period control stays at the top and the heatmap scrolls ins
   const top = (await control.boundingBox())!.y;
   await page.evaluate((by) => window.scrollTo(0, by), top + 20);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(top);
-  await expect.poll(async () => (await control.boundingBox())?.y).toBe(0);
+  // Right under the app bar, which stays in view too
+  const bar = (await page.getByRole('banner').boundingBox())!;
+  expect(bar.y).toBe(0);
+  await expect.poll(async () => (await control.boundingBox())?.y).toBe(bar.height);
 
   // The page never scrolls sideways: the heatmap does, inside its card.
   const pageOverflows = await page.evaluate(

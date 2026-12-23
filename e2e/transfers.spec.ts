@@ -22,7 +22,12 @@ async function createAccount(page: Page, name: string, format: string): Promise<
   await page.goto('/banks?add=bank');
   await page.getByLabel('Bank name').fill(`${name} bank`);
   await page.getByRole('button', { name: 'Add Bank' }).click();
-  await expect(page.getByRole('listitem').filter({ hasText: `${name} bank` })).toBeVisible();
+  await expect(
+    page
+      .getByRole('main')
+      .getByRole('listitem')
+      .filter({ hasText: `${name} bank` }),
+  ).toBeVisible();
 
   const form = await openAddAccount(page);
   await chooseOption(form.getByLabel('Bank'), `${name} bank`);

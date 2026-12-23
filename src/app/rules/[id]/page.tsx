@@ -12,7 +12,7 @@ import { loadRuleOptions } from '../load';
 import { ruleToDraft } from '../rule-draft';
 import { EditRuleForm } from '../rule-form';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
-import { NAV_BACK, NavTransition } from '@/components/nav-transition';
+import { NavTransition } from '@/components/nav-transition';
 
 export const metadata: Metadata = { title: 'Edit Rule · Finance Manager' };
 
@@ -36,13 +36,6 @@ export default async function EditRulePage({ params }: { params: Promise<{ id: s
   return (
     <NavTransition>
       <section className="flex flex-col gap-6">
-        <Link
-          transitionTypes={NAV_BACK}
-          href="/rules"
-          className="text-sm text-muted hover:underline"
-        >
-          ← Rules
-        </Link>
         <h1 className={PAGE_TITLE_CLASS}>{rule.name}</h1>
         <p className="text-sm text-ink-soft">
           Saving changes this Rule for future imports and Manual transactions only.{' '}

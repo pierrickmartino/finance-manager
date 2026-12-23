@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openPage } from './support/app-bar';
 import { whileTableLocked } from './support/table-lock';
 import { WIDE } from './support/transactions';
 import {
@@ -12,12 +13,9 @@ import {
  * streams the sections after the page, so it is where the fade shows here.
  */
 
-/** From another page, opens Analytics through the sidebar: a client-side navigation. */
+/** From another page, opens Analytics through the Pages menu: a client-side navigation. */
 async function openAnalytics(page: Page): Promise<void> {
-  await page
-    .getByRole('complementary', { name: 'Sidebar' })
-    .getByRole('link', { name: 'Analytics', exact: true })
-    .click();
+  await openPage(page, 'Analytics');
   await expect(page.getByRole('heading', { level: 1, name: 'Analytics' })).toBeVisible();
   // Every section has arrived: no placeholder is left.
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);

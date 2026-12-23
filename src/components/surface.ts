@@ -11,7 +11,7 @@ export const PAGE_TITLE_CLASS = 'font-display text-2xl leading-tight tracking-ti
 /** A section within a page (h2), and the title of a detail panel: the display face, one step down. */
 export const SECTION_TITLE_CLASS = 'font-display text-lg leading-snug tracking-tight';
 /**
- * A label heading a group inside a list, pane or table: the sidebar's groups, a Bank in the
+ * A label heading a group inside a list, pane or table: the Pages menu's groups, a Bank in the
  * Accounts list, a Category type, a Payee initial, a detail pane's "Recent Transactions", a
  * table's column heads. Small and `muted`, in sentence case: never letter-spaced capitals,
  * never `faint` (too light for words).
@@ -97,6 +97,12 @@ export const DRAWER_CLASS =
  * within the 16px gutters.
  */
 export const DIALOG_CLASS = `fixed inset-0 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto overscroll-contain rounded-lg ${FLOATING_CLASS} p-5 text-ink shadow-2xl backdrop:bg-paper/60`;
+/**
+ * The search over everything (ADR-0055): a modal `<dialog>` near the top of the screen, a floating
+ * layer as `DIALOG_CLASS` is, but of one height, so it doesn't jump as results come and go; its
+ * list and its preview scroll inside it.
+ */
+export const SEARCH_DIALOG_CLASS = `fixed inset-x-0 top-[10dvh] mx-auto my-0 h-[min(34rem,80dvh)] w-[calc(100%-2rem)] max-w-4xl overflow-hidden rounded-lg ${FLOATING_CLASS} p-0 text-ink shadow-2xl backdrop:bg-paper/60`;
 /**
  * The dim behind a modal floating layer (a dialog, the Add drawer): the page shows through, darker,
  * and is not blurred. Drawn by `DIALOG_CLASS`'s `::backdrop` and the Add drawer's overlay.
@@ -223,7 +229,7 @@ export const PRIMARY_BUTTON_CLASS =
   'rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-paper hover:bg-ink-hover disabled:opacity-50';
 /**
  * A master list's row (Categories, Rules, Tags, Payees, Accounts): the selected one in the
- * accent, as the sidebar's current link is (an `accent-tint` fill under `ink` text, ADR-0044), the
+ * accent, as the Pages menu's current link is (an `accent-tint` fill under `ink` text, ADR-0044), the
  * others `sunken` on hover. Quiet text in a row is `muted`, which reads on `accent-tint` too.
  */
 export const LIST_ITEM_CLASS = {

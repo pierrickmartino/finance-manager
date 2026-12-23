@@ -12,7 +12,7 @@ export const PAGE_CLASS = 'flex flex-col gap-5';
  * the left, the Period control on the right; sticky, on the page's own fill.
  */
 export const PERIOD_HEADER_CLASS =
-  'sticky top-0 z-10 -mx-1 flex flex-wrap items-end justify-between gap-x-3 gap-y-2 bg-paper px-1 py-2';
+  'sticky top-(--bar-height) z-10 -mx-1 flex flex-wrap items-end justify-between gap-x-3 gap-y-2 bg-paper px-1 py-2';
 
 /** Under the header: the Key figures, then the body, generous between them. */
 export const PARTS_CLASS = 'flex min-w-0 flex-col gap-10';

@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { accountHref } from '@/lib/accounts/links';
 import { notFound } from 'next/navigation';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
@@ -11,7 +10,7 @@ import { deleteManualTransactionAction, updateManualTransactionAction } from '..
 import { ConfirmActionButton } from '@/app/imports/confirm-action-button';
 import { ManualTransactionForm } from '../../manual-transaction-form';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
-import { NAV_BACK, NavTransition } from '@/components/nav-transition';
+import { NavTransition } from '@/components/nav-transition';
 
 export const metadata: Metadata = { title: 'Manual transaction · Finance Manager' };
 
@@ -38,13 +37,6 @@ export default async function ManualTransactionPage({ params }: ManualTransactio
     <NavTransition>
       <section className="flex flex-col gap-6">
         <div className="flex flex-col gap-1">
-          <Link
-            transitionTypes={NAV_BACK}
-            href={accountHref(account.id, { tab: 'manage' })}
-            className="text-sm text-muted hover:underline"
-          >
-            ← {account.name}
-          </Link>
           <h1 className={PAGE_TITLE_CLASS}>Manual transaction</h1>
           <p className="text-sm text-ink-soft">
             {transaction.rawDescription} · {fmt.date(transaction.bookingDate)} ·{' '}

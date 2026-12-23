@@ -101,7 +101,9 @@ test('manages Tags on their timeline, with each Tag’s totals and latest Transa
   await page.goto('/banks?add=bank');
   await page.getByLabel('Bank name').fill(bankName);
   await page.getByRole('button', { name: 'Add Bank' }).click();
-  await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('listitem').filter({ hasText: bankName }),
+  ).toBeVisible();
   const accountForm = await openAddAccount(page);
   await chooseOption(accountForm.getByLabel('Bank'), bankName);
   await accountForm.getByLabel('Account name').fill(accountName);
