@@ -107,6 +107,15 @@ export const BACKDROP_CLASS = 'bg-paper/60';
  * width, its top corners rounded, with a deep shadow, as `DIALOG_CLASS` is.
  */
 export const SHEET_CLASS = `rounded-t-lg ${FLOATING_CLASS} text-ink shadow-2xl`;
+/**
+ * A tile grown over the page into its detail (an Account's tiles, ADR-0050): opaque like the tile it
+ * grows from, in a floating layer's firmer edge and deep shadow. Its corners are the tile's, set
+ * inline (`TILE_RADIUS`) so they hold their shape while it grows.
+ */
+export const OPEN_TILE_CLASS =
+  'flex max-h-full w-full max-w-5xl flex-col overflow-hidden border border-rule-strong bg-surface shadow-2xl';
+/** `rounded-xl` in px, for an element whose growth is animated. */
+export const TILE_RADIUS = 10;
 /** A popover over the page: a menu or picker opened from a toolbar or the dock. */
 export const POPOVER_CLASS = `rounded-lg ${FLOATING_CLASS} p-2 text-ink shadow-xl`;
 /**

@@ -24,7 +24,7 @@ export function describeMismatch(check: SnapshotCheck, currency: string, fmt: Fo
  * time: a shorter Period may start before the Account's data, which its Ledger then doesn't offer.
  */
 export function mismatchLedgerHref(check: SnapshotCheck): string {
-  const ledger = accountHref(check.accountId, { period: 'all-time' });
+  const ledger = accountHref(check.accountId, { period: 'all-time', tile: 'ledger' });
   return `${ledger}#${snapshotRowId(check.date)}`;
 }
 
