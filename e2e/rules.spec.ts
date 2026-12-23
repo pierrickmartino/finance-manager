@@ -3,7 +3,12 @@ import { expect, test } from '@playwright/test';
 import { addExpenseCategory } from './support/categories';
 import { addPayee } from './support/payees';
 import { addTag } from './support/tags';
-import { accountDetail, chooseOption, openAccountManage, openAddAccount } from './support/accounts';
+import {
+  accountListEntry,
+  chooseOption,
+  openAccountManage,
+  openAddAccount,
+} from './support/accounts';
 
 const UBS_OCTOBER = path.join(
   import.meta.dirname,
@@ -40,7 +45,7 @@ test('creates and orders Rules, and the import preview shows what each Rule sets
   await accountForm.getByLabel('Account name').fill(accountName);
   await chooseOption(accountForm.getByLabel('Import format'), 'UBS CSV');
   await accountForm.getByRole('button', { name: 'Add Account' }).click();
-  await expect(accountDetail(page, accountName)).toBeVisible();
+  await expect(accountListEntry(page, accountName)).toBeVisible();
 
   // "Add Rule" opens the Add drawer with the whole Rule form; the New Rule page is gone
   expect((await page.goto('/rules/new'))?.status()).toBe(404);

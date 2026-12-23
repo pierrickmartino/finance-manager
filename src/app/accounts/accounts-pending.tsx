@@ -8,7 +8,6 @@ import {
   useEffect,
   useId,
   useRef,
-  useState,
   useTransition,
   type FormEvent,
   type KeyboardEvent,
@@ -20,46 +19,39 @@ import { DateField } from '@/components/date-field';
 import { LINK_BUTTON_CLASS } from '@/components/surface';
 import { Button } from '@/components/ui/button';
 import { ACCOUNT_KIND_LABELS, ACCOUNT_KINDS, type AccountKind } from '@/lib/accounts/kinds';
-import { DETAIL_HEADING_ID } from './detail-heading';
-import { accountsHref, filtersHref, rowClass, SELECTED_ACCOUNT_COOKIE } from './view';
-
-/** What the Accounts page is waiting for: another Account, or other filters. */
-type Target = { type: 'account'; id: string } | { type: 'filters' };
+import { accountRowId, accountsHref, filtersHref } from './view';
 
 /** What to say, and where focus goes, once the page asked for has arrived. */
 interface Arrival {
   /** Announced in the page's status region (a created Account, say). */
   announce?: string;
-  /** Moves focus to the detail pane's heading. */
-  focusDetail?: boolean;
+  /** The Account whose row takes focus. */
+  focusAccount?: string;
   /** Replaces the current history entry rather than adding one (closing the Add drawer). */
   replace?: boolean;
 }
 
 interface AccountsPending {
-  /** What was asked for, while its page is on its way; null once it has arrived. */
-  target: Target | null;
+  /** Whether a page asked for is on its way. */
+  isPending: boolean;
   /** Opens `href` in a transition: the old page stays up, shown as pending, until it arrives. */
-  go: (href: string, target: Target, arrival?: Arrival) => void;
+  go: (href: string, arrival?: Arrival) => void;
 }
 
 const AccountsPendingContext = createContext<AccountsPending | null>(null);
 
 /**
- * Holds the Accounts page while another Account or other filters are read, as ADR-0035 holds
- * Analytics over a Period change: the navigation runs in a transition, the picked row shows as
- * selected at once, and what will change (`AccountsPendingRegion`) is dimmed and `aria-busy`.
- * Without script the rows and the filters are plain links and a plain form.
+ * Holds the Accounts page while other filters are read, as ADR-0035 holds Analytics over a Period
+ * change: the navigation runs in a transition, and what will change (`AccountsPendingRegion`) is
+ * dimmed and `aria-busy`. Without script the filters are a plain form.
  */
 export function AccountsPendingProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [target, setTarget] = useState<Target | null>(null);
   // Written to the DOM, not to state: what to do once the page arrives is no part of the render.
   const arrival = useRef<Arrival | null>(null);
   const status = useRef<HTMLParagraphElement>(null);
-  const go = (href: string, next: Target, nextArrival?: Arrival) => {
-    setTarget(next);
+  const go = (href: string, nextArrival?: Arrival) => {
     arrival.current = nextArrival ?? null;
     startTransition(() =>
       nextArrival?.replace
@@ -72,11 +64,11 @@ export function AccountsPendingProvider({ children }: { children: ReactNode }) {
     const done = arrival.current;
     if (isPending || !done) return;
     if (done.announce && status.current) status.current.textContent = done.announce;
-    if (done.focusDetail) document.getElementById(DETAIL_HEADING_ID)?.focus();
+    if (done.focusAccount) document.getElementById(accountRowId(done.focusAccount))?.focus();
     arrival.current = null;
   }, [isPending]);
   return (
-    <AccountsPendingContext value={{ target: isPending ? target : null, go }}>
+    <AccountsPendingContext value={{ isPending, go }}>
       {children}
       <p ref={status} role="status" className="sr-only" />
     </AccountsPendingContext>
@@ -88,20 +80,9 @@ export function usePendingGo(): AccountsPending['go'] | null {
   return useContext(AccountsPendingContext)?.go ?? null;
 }
 
-/**
- * Keeps the Account the page shows as the default selection of the next visit (`selectAccount`):
- * the page itself is a server render, so the browser writes the cookie.
- */
-export function RememberSelection({ accountId }: { accountId: string }) {
-  useEffect(() => {
-    document.cookie = `${SELECTED_ACCOUNT_COOKIE}=${encodeURIComponent(accountId)}; path=/accounts; max-age=31536000; samesite=lax`;
-  }, [accountId]);
-  return null;
-}
-
 const ROW_SELECTOR = 'a[data-account-row]';
 
-/** The list's rows a key can move to: those laid out at this width (one link per row is hidden). */
+/** The list's rows a key can move to: those laid out at this width (a folded Account's is not). */
 function visibleRows(nav: HTMLElement): HTMLAnchorElement[] {
   return [...nav.querySelectorAll<HTMLAnchorElement>(ROW_SELECTOR)].filter(
     (row) => row.offsetParent !== null,
@@ -116,8 +97,8 @@ const KEY_STEPS: Record<string, (index: number, count: number) => number> = {
 };
 
 /**
- * The Account list's frame: Arrow keys, Home and End move focus from row to row and Enter selects
- * the focused one; the detail pane's heading then opens it. Tab still walks the rows.
+ * The Account list's frame: Arrow keys, Home and End move focus from row to row and Enter opens
+ * the focused one. Tab still walks the rows.
  */
 export function AccountListNav({
   className,
@@ -146,26 +127,14 @@ function usePending(): AccountsPending | null {
   return useContext(AccountsPendingContext);
 }
 
-/**
- * A part of the page that a pending navigation will change, dimmed and `aria-busy` meanwhile: the
- * detail pane on any, the list and the total only when the filters change.
- */
-export function AccountsPendingRegion({
-  part,
-  className = '',
-  children,
-}: {
-  part: 'detail' | 'list';
-  className?: string;
-  children: ReactNode;
-}) {
-  const target = usePending()?.target;
-  const isPending = target != null && (part === 'detail' || target.type === 'filters');
+/** The part of the page a pending navigation will change, dimmed and `aria-busy` meanwhile. */
+export function AccountsPendingRegion({ children }: { children: ReactNode }) {
+  const isPending = usePending()?.isPending ?? false;
   return (
     <div
       aria-busy={isPending || undefined}
-      data-testid={part === 'detail' ? 'accounts-pending' : undefined}
-      className={`${className} transition-opacity duration-200 ease-out ${isPending ? 'opacity-50' : ''}`}
+      data-testid="accounts-pending"
+      className={`transition-opacity duration-200 ease-out ${isPending ? 'opacity-50' : ''}`}
     >
       {children}
     </div>
@@ -177,47 +146,6 @@ function isPlainClick(event: MouseEvent): boolean {
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 }
 
-/**
- * An Account row selecting the Account into the detail pane: while its pane is on the way it
- * already shows as selected (and the row selected before no longer does).
- */
-export function AccountRowLink({
-  href,
-  accountId,
-  isSelected,
-  isArchived,
-  className,
-  children,
-}: {
-  href: string;
-  accountId: string;
-  isSelected: boolean;
-  isArchived: boolean;
-  className: string;
-  children: ReactNode;
-}) {
-  const pending = usePending();
-  const target = pending?.target;
-  const isShownSelected = target?.type === 'account' ? target.id === accountId : isSelected;
-  const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (!pending || !isPlainClick(event)) return;
-    event.preventDefault();
-    pending.go(href, { type: 'account', id: accountId });
-  };
-  return (
-    <Link
-      href={href}
-      scroll={false}
-      onClick={onClick}
-      data-account-row=""
-      aria-current={isShownSelected ? 'true' : undefined}
-      className={`${className} ${rowClass(isShownSelected, isArchived)}`}
-    >
-      {children}
-    </Link>
-  );
-}
-
 // The fields and the button share a height; on a touch screen they grow to 44px tall (ADR-0034).
 const TOUCH_HEIGHT = 'pointer-coarse:min-h-11';
 /** A filter's field beside its quiet label, on one line. */
@@ -225,55 +153,40 @@ const INLINE_FIELD = 'flex-row items-center gap-2';
 const INLINE_LABEL = 'font-normal text-muted';
 
 interface BalanceFiltersProps {
-  shownDate: string;
-  requestedDate: string;
-  /** The selected Account's id: kept by the filters. */
-  selected: string | undefined;
+  /** The date on the playhead. */
+  date: string;
+  /** The compared date, when it is not the usual one: kept by the kind filter. */
+  since: string;
   kind: AccountKind | null;
-  /** Today in Switzerland: the latest date balances can be asked for, and left out of the URL. */
+  /** Today in Switzerland: left out of the URL. */
   today: string;
+  /** Moves the playhead to a date, asking the server for one the timeline does not hold. */
+  onShowDate: (date: string) => void;
 }
 
 /**
- * The `?date=` picker and the `?kind=` filter. The kind applies as soon as it is picked; the date,
- * which a picker changes a part at a time, applies on Show balances (or Enter). Both keep the selected Account and
- * leave today out of the URL. Without script it is a plain GET form.
+ * The date on the playhead, to type a day exactly, and the `?kind=` filter. The kind applies as
+ * soon as it is picked; the date, which a picker changes a part at a time, applies on Show
+ * balances (or Enter). Without script it is a plain GET form.
  */
-export function BalanceFilters({
-  shownDate,
-  requestedDate,
-  selected,
-  kind,
-  today,
-}: BalanceFiltersProps) {
+export function BalanceFilters({ date, since, kind, today, onShowDate }: BalanceFiltersProps) {
   const pending = usePending();
   const dateId = useId();
 
-  // A row picked a moment ago, its page still on the way, is the selection the filters keep.
-  const target = pending?.target;
-  const account = target?.type === 'account' ? target.id : selected;
-  const apply = (form: HTMLFormElement) => {
-    const data = new FormData(form);
-    const href = filtersHref(
-      {
-        account,
-        date: String(data.get('date') ?? ''),
-        kind: String(data.get('kind') ?? ''),
-      },
-      today,
-    );
-    pending?.go(href, { type: 'filters' });
+  const applyKind = (form: HTMLFormElement) => {
+    // The date on the playhead, not one half typed.
+    const picked = String(new FormData(form).get('kind') ?? '');
+    pending?.go(filtersHref({ date, since, kind: picked }, today));
   };
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     if (!pending) return;
     event.preventDefault();
-    apply(event.currentTarget);
+    onShowDate(String(new FormData(event.currentTarget).get('date') || today));
   };
-  const todayHref = accountsHref({ account, kind: kind ?? undefined });
   const onToday = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (!pending || !isPlainClick(event)) return;
+    if (!isPlainClick(event)) return;
     event.preventDefault();
-    pending.go(todayHref, { type: 'filters' });
+    onShowDate(today);
   };
 
   return (
@@ -283,19 +196,21 @@ export function BalanceFilters({
       // The kind applies as soon as it is picked (its field reports the pick as a change).
       onChange={(event) => {
         const field = event.target;
-        if (field instanceof HTMLSelectElement && field.name === 'kind') apply(event.currentTarget);
+        if (field instanceof HTMLSelectElement && field.name === 'kind')
+          applyKind(event.currentTarget);
       }}
       className="flex flex-wrap items-center gap-2 text-sm"
     >
-      {selected && <input type="hidden" name="account" value={selected} />}
       <label htmlFor={dateId} className={INLINE_LABEL}>
         Balances on
       </label>
       <DateField
+        // Remounted as the playhead moves, so it always reads its date.
+        key={date}
         id={dateId}
         label="Balances on"
         name="date"
-        value={shownDate}
+        value={date}
         className={TOUCH_HEIGHT}
       />
       <ChoiceField
@@ -313,8 +228,12 @@ export function BalanceFilters({
       <Button type="submit" variant="secondary" className={TOUCH_HEIGHT}>
         Show balances
       </Button>
-      {requestedDate && (
-        <Link href={todayHref} onClick={onToday} className={`touch-target ${LINK_BUTTON_CLASS}`}>
+      {date !== today && (
+        <Link
+          href={accountsHref({ kind: kind ?? undefined })}
+          onClick={onToday}
+          className={`touch-target ${LINK_BUTTON_CLASS}`}
+        >
           Today
         </Link>
       )}

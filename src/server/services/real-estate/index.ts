@@ -5,6 +5,7 @@ export {
   findRealEstate,
   listRealEstate,
   realEstateTotalsOn,
+  realEstateValuesOn,
   realEstateValuedBetween,
   renameRealEstate,
   type RealEstate,

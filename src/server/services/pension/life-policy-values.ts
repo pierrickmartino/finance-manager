@@ -1,4 +1,9 @@
-import { datedValues, type DatedValue, type DatedValueInput } from '../dated-values';
+import {
+  datedValues,
+  type AssetValues,
+  type DatedValue,
+  type DatedValueInput,
+} from '../dated-values';
 import type { Queryable } from '@/server/db/client';
 import type { ServiceContext } from '../context';
 
@@ -49,6 +54,14 @@ export function deleteLifePolicyValue(ctx: ServiceContext, id: string): Promise<
  */
 export function lifePolicyTotalsOn(db: Queryable, dates: readonly string[]): Promise<number[]> {
   return LIFE_POLICY_VALUES.totalsOn(db, dates);
+}
+
+/** Every Life policy, by name, with its surrender value on each of `dates`; null before its first. */
+export function lifePolicyValuesOn(
+  db: Queryable,
+  dates: readonly string[],
+): Promise<AssetValues[]> {
+  return LIFE_POLICY_VALUES.valuesOn(db, dates);
 }
 
 /** The ids of every Life policy with a surrender value above zero at some time from `from` to `to`. */

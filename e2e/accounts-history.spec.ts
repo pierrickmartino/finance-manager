@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  accountDetail,
   accountListEntry,
   chooseOption,
   openAccountManage,
@@ -42,11 +41,10 @@ test('creates, edits and archives an Account, then finds each change in History'
   await form.getByLabel('Opening date (optional)', { exact: true }).fill('2021-01-01');
   await form.getByRole('button', { name: 'Add Account' }).click();
 
-  // The new Account is selected right away
-  const detail = accountDetail(page, accountName);
-  await expect(detail).toContainText("CHF 1'234.50");
-  await expect(detail).toContainText('Active');
-  await expect(accountListEntry(page, accountName)).toHaveAttribute('aria-current', 'true');
+  // The new Account is marked right away
+  const entry = accountListEntry(page, accountName);
+  await expect(entry).toContainText("CHF 1'234.50");
+  await expect(entry).toHaveAttribute('aria-current', 'true');
 
   // A rejected edit keeps what was typed and explains why
   await openAccountManage(page, accountName);
