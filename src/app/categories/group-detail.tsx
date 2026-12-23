@@ -51,8 +51,6 @@ interface GroupDetailProps {
   /** The latest Transactions of the group, or of the Category in focus, in the Period. */
   recent: TransactionListItem[];
   location: CategoriesPageLocation;
-  /** Whether the URL names the group, so a phone, where the pane sits under the list, shows it. */
-  isNamed: boolean;
   fmt: Formatter;
 }
 
@@ -74,7 +72,6 @@ export function GroupDetail({
   periodLabel,
   recent,
   location,
-  isNamed,
   fmt,
 }: GroupDetailProps) {
   const shown = focus ? totals.get(focus.id) : groupTotal;
@@ -102,7 +99,7 @@ export function GroupDetail({
     (focus ? categoryTransactionsHref(focus.id, days) : groupTransactionsHref(group.id, days));
   return (
     <section aria-label={`Group ${group.name}`} className="@container min-w-0 scroll-mt-4">
-      <ScrollIntoViewOnPhone isActive={isNamed} />
+      <ScrollIntoViewOnPhone isActive />
       <div className={DETAIL_GRID_CLASS}>
         <div className={`${CARD_CLASS} flex min-w-0 flex-col`}>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule p-4">
@@ -195,7 +192,7 @@ export function GroupDetail({
               (Esc)
             </p>
           )}
-          {focus && <EscapeTo href={groupHref} />}
+          <EscapeTo href={focus ? groupHref : categoriesHref({ period: location.period })} />
           {groupTotal && groupTotal.totalMinor !== null && series.length > 0 && (
             <CategoryIntervalChart
               groupId={group.id}

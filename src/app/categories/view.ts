@@ -17,12 +17,12 @@ export interface TypeSection {
   groups: CategoryGroup[];
 }
 
-/** The group shown in the detail pane: the one the URL names, else the first. */
+/** The group shown under the flow: the one the URL names, if it still exists. */
 export function selectGroup(
   groups: CategoryGroup[],
   groupId: string | undefined,
 ): CategoryGroup | undefined {
-  return groups.find((group) => group.id === groupId) ?? groups[0];
+  return groups.find((group) => group.id === groupId);
 }
 
 /** Groups sectioned by type, each section keeping the groups' order; empty sections left out. */

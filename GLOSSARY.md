@@ -249,6 +249,10 @@ _Avoid_: Subcategory, class
 A Category's net signed amount in the Base currency over the Categories page's Period (by default Last 12 months), with its trend per Interval of that Period. It counts every Transaction and Split line classified under the Category, and no Transfer side; a refund reduces it. A Category group's total is the sum of its Categories' totals. The Categories page draws them in the group's own direction: money out up for Expense and Capital, money in up for Income.
 _Avoid_: Category spend, budget, category balance
 
+**Category flow**:
+On the Categories page, the Period's classified money drawn from where it came from to where it went: money in by Income Category, money out by Expense or Capital group, each group unfolding into its Categories, every one as wide as its Category total. One whose net runs the other way (a group refunded more than it spent) stands on the other side. It ends in what is **Left over**, money in less money out, or in the **Shortfall** when more went out. Unlike Profit it counts Capital, and unlike Net cash flow it leaves out what is Unclassified; Transfers are in none of them.
+_Avoid_: Sankey, savings, surplus
+
 **Split**:
 The division of one Transaction's amount into Split lines that sum exactly to it, so it can be classified under several Categories while staying one Transaction.
 _Avoid_: Breakdown, allocation, child transaction
