@@ -122,10 +122,9 @@ describe('selectBank', () => {
     expect(selectBank(summaries, 'ubs')).toBe(summaries[1]);
   });
 
-  test('falls back to the first Bank on a missing or unknown id', () => {
-    expect(selectBank(summaries, undefined)).toBe(summaries[0]);
-    expect(selectBank(summaries, 'gone')).toBe(summaries[0]);
-    expect(selectBank(summaries, 'new')).toBe(summaries[0]);
+  test('opens none on a missing or unknown id', () => {
+    expect(selectBank(summaries, undefined)).toBeNull();
+    expect(selectBank(summaries, 'gone')).toBeNull();
   });
 
   test('selects nothing when there is no Bank yet', () => {

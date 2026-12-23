@@ -222,17 +222,14 @@ export const INPUT_CLASS =
 export const PRIMARY_BUTTON_CLASS =
   'rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-paper hover:bg-ink-hover disabled:opacity-50';
 /**
- * A master list's row (Categories, Rules, Tags, Payees, Accounts, Banks): the selected one in the
+ * A master list's row (Categories, Rules, Tags, Payees, Accounts): the selected one in the
  * accent, as the sidebar's current link is (an `accent-tint` fill under `ink` text, ADR-0044), the
- * others `sunken` on hover. Quiet text in a row takes `LIST_ITEM_QUIET_CLASS`: `muted` in both
- * states, which reads on `accent-tint` too.
+ * others `sunken` on hover. Quiet text in a row is `muted`, which reads on `accent-tint` too.
  */
 export const LIST_ITEM_CLASS = {
   selected: 'bg-accent-tint text-ink',
   idle: 'hover:bg-sunken',
 } as const;
-/** Quiet text in a list row, by the row's state (`LIST_ITEM_CLASS`). */
-export const LIST_ITEM_QUIET_CLASS = { selected: 'text-muted', idle: 'text-muted' } as const;
 /** Any other action; also links styled as buttons. */
 export const SECONDARY_BUTTON_CLASS =
   'rounded-md border border-rule-strong bg-surface px-3 py-1.5 text-sm font-medium text-ink hover:bg-sunken disabled:opacity-40';

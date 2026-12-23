@@ -1,10 +1,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { chooseOption, openAddAccount } from './support/accounts';
 import { addDrawer, addInDrawer } from './support/add-drawer';
+import { createAccount } from '../src/server/services/accounts';
+import { createBank } from '../src/server/services/banks';
 import { withServices } from './support/services';
 
 function bankListEntry(page: Page, name: string) {
-  return page.getByRole('navigation', { name: 'Bank list' }).getByRole('link', { name });
+  return page.getByRole('list', { name: 'Banks' }).getByRole('link', { name });
 }
 
 function addBankButton(page: Page): Locator {
@@ -270,7 +272,10 @@ test("saves a Bank's website from its detail", async ({ page }) => {
   const detail = page.getByRole('article', { name });
   await detail.getByLabel('Website').fill('postfinance.ch');
   await detail.getByRole('button', { name: 'Save website' }).click();
-  await expect(detail.locator('img')).toHaveAttribute('src', '/api/logos/postfinance.ch');
+  await expect(bankListEntry(page, name).locator('img')).toHaveAttribute(
+    'src',
+    '/api/logos/postfinance.ch',
+  );
 
   await page.reload();
   await expect(page.getByRole('article', { name }).getByLabel('Website')).toHaveValue(
@@ -293,12 +298,99 @@ test("lists a Bank's Accounts with their balances and its CHF total", async ({ p
   await page.goto('/banks');
   await bankListEntry(page, name).click();
   const detail = page.getByRole('article', { name });
-  const savings = detail.getByRole('row', { name: /Savings/ });
+  const savings = detail.getByRole('listitem').filter({ hasText: 'Savings' });
   await expect(savings).toContainText("CHF 1'250.50");
   await expect(bankListEntry(page, name)).toContainText('1 Account');
   await expect(bankListEntry(page, name)).toContainText("CHF 1'250.50");
-  await expect(detail.getByRole('definition')).toContainText("CHF 1'250.50");
 
   await savings.getByRole('link', { name: 'Savings' }).click();
   await expect(page).toHaveURL(/\/accounts\/[0-9a-f-]{36}$/);
+});
+
+/** A Bank holding CHF 900 and owing a CHF 5'000 loan, opened on no page yet. */
+async function seedBankWithLoan(name: string) {
+  return withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name });
+    const account = (input: { name: string; kind: string; openingBalanceMinor: number }) =>
+      createAccount(ctx, { bankId: bank.id, currency: 'CHF', ...input } as Parameters<
+        typeof createAccount
+      >[1]);
+    const current = await account({
+      name: 'Private',
+      kind: 'current',
+      openingBalanceMinor: 90_000,
+    });
+    const loan = await account({ name: 'House', kind: 'loan', openingBalanceMinor: -500_000 });
+    return { bank, current, loan };
+  });
+}
+
+test('no Bank is open at first; one opens in place, and Back, a second click and Escape close it', async ({
+  page,
+}) => {
+  const name = `Skyline ${Date.now()}`;
+  const { bank } = await seedBankWithLoan(name);
+  const entry = bankListEntry(page, name);
+  const detail = page.getByRole('article', { name });
+
+  await page.goto('/banks');
+  await expect(entry).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(0);
+
+  await entry.click();
+  await expect(detail).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/banks\\?bank=${bank.id}$`));
+  await page.goBack();
+  await expect(detail).toHaveCount(0);
+
+  await entry.click();
+  await expect(detail).toBeVisible();
+  await entry.click();
+  await expect(detail).toHaveCount(0);
+  await expect(page).toHaveURL(/\/banks$/);
+
+  await entry.press('Enter');
+  await expect(detail).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(detail).toHaveCount(0);
+  await expect(entry).toBeFocused();
+});
+
+test('a loan is drawn only once asked for', async ({ page }) => {
+  const name = `Lender ${Date.now()}`;
+  const { bank, current, loan } = await seedBankWithLoan(name);
+  await page.goto(`/banks?bank=${bank.id}`);
+  const block = (accountId: string) => page.locator(`[data-block="${accountId}"]`);
+
+  await expect(block(current.id)).toHaveCount(1);
+  await expect(block(loan.id)).toHaveCount(0);
+  await expect(page.getByText(', not drawn')).toBeVisible();
+
+  const toggle = page.getByRole('button', { name: 'Draw loans' });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(block(loan.id)).toHaveCount(1);
+});
+
+test('on a phone, the open Bank reads under the skyline and the page never scrolls sideways', async ({
+  page,
+}) => {
+  const name = `Pocket ${Date.now()}`;
+  const { bank } = await seedBankWithLoan(name);
+  await page.setViewportSize(PHONE);
+  await page.goto(`/banks?bank=${bank.id}`);
+
+  const detail = page.getByRole('article', { name });
+  await expect(detail).toHaveCount(1);
+  await expect(bankListEntry(page, name)).toBeInViewport();
+  await expect
+    .poll(async () => {
+      const list = (await page.getByRole('list', { name: 'Banks' }).boundingBox())!;
+      return (await detail.boundingBox())!.y >= list.y + list.height;
+    })
+    .toBe(true);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
 });
