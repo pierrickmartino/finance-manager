@@ -97,7 +97,8 @@ function Group({ group, color, isQuiet, isSolo, onSolo, row }: GroupProps) {
       aria-label={group.name}
       className={`break-inside-avoid pb-6 ${isQuiet ? 'text-muted' : ''}`}
     >
-      <div className="flex items-center gap-2 border-b border-rule py-2 text-sm">
+      {/* Its right inset is a row's, so the total stands over the balances. */}
+      <div className="flex items-center gap-2 border-b border-rule py-2 pr-2 text-sm">
         <span
           aria-hidden
           className={`h-6 w-1 shrink-0 rounded-full transition-opacity ${isQuiet ? 'opacity-30' : ''}`}
@@ -117,6 +118,7 @@ function Group({ group, color, isQuiet, isSolo, onSolo, row }: GroupProps) {
         </h2>
         {total.counted > 0 ? (
           <span className="shrink-0 tabular-nums">
+            {total.isPartial && <span className="text-muted">(partial) </span>}
             <RollingAmount
               text={
                 isRealEstate
@@ -124,7 +126,6 @@ function Group({ group, color, isQuiet, isSolo, onSolo, row }: GroupProps) {
                   : fmt.amount(total.amountMinor, { currency: BASE_CURRENCY })
               }
             />
-            {total.isPartial && ' (partial)'}
           </span>
         ) : (
           <span className="shrink-0">

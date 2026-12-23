@@ -101,7 +101,7 @@ function balanceTile(ledger: Ledger, fmt: Formatter, columns: string): TileConte
         <p className="mt-1 text-sm text-muted tabular-nums">
           {signedAmount(change, currency, fmt)} since {fmt.date(opening.date)}
         </p>
-        <BalanceChart {...drawn} className="-mx-4 mt-3 -mb-4 h-32 w-[calc(100%+2rem)] flex-1" />
+        <BalanceChart {...drawn} className="mt-3 h-32 w-full flex-1" />
       </>
     ),
     detail: (

@@ -1,5 +1,6 @@
+import { Icon } from '@/components/app-shell/icon';
 import { SignedChange } from '@/components/signed-change';
-import { CARD_CLASS, SECTION_TITLE_CLASS, SMALL_BUTTON_CLASS } from '@/components/surface';
+import { CARD_CLASS, ICON_BUTTON_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import { HEAD_CELL, NUMBER_CELL, NUMBER_HEAD_CELL } from '@/components/table-cells';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
@@ -88,12 +89,14 @@ function DatedValueRow({ noun, value, update, remove, isWhole = false, fmt }: Da
         )}
       </td>
       <td className="px-3 py-2">
-        <div className="flex flex-wrap items-start justify-end gap-3">
+        <div className="-mt-1 flex flex-wrap items-start justify-end gap-1 pointer-coarse:gap-4">
           <details className="group">
             <summary
-              className={`touch-target ${SMALL_BUTTON_CLASS} inline-block cursor-pointer list-none group-open:bg-sunken`}
+              aria-label={`Edit the ${noun} of ${fmt.date(date)}`}
+              title="Edit"
+              className={`${ICON_BUTTON_CLASS.quiet} list-none group-open:bg-sunken`}
             >
-              Edit
+              <Icon name="pencil" />
             </summary>
             <div className="mt-3">
               <EditDatedValueForm noun={noun} value={amount} action={update.bind(null, id)} />
