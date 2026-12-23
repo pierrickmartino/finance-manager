@@ -91,7 +91,25 @@ describe('listMortgagesOverview', () => {
           {
             id: mortgage.id,
             name: 'Home loan',
-            openTranches: 3,
+            tranches: [
+              {
+                id: expect.any(String),
+                name: 'Fixed 2034',
+                rateType: 'fixed',
+                rateBasisPoints: 110,
+                maturityDate: '2034-01-01',
+                monthsLeft: 90,
+                chfBalanceMinor: -40_000_000,
+              },
+              expect.objectContaining({ name: 'Fixed 2029', chfBalanceMinor: -20_000_000 }),
+              expect.objectContaining({
+                name: 'SARON',
+                rateType: 'saron',
+                maturityDate: null,
+                monthsLeft: null,
+              }),
+            ],
+            notInTrancheMinor: 0,
             outstandingBalanceMinor: -70_000_000,
             netDebtMinor: -65_000_000,
             nextMaturity: { trancheName: 'Fixed 2029', maturityDate: '2029-03-31', monthsLeft: 33 },
@@ -134,7 +152,13 @@ describe('listMortgagesOverview', () => {
     expect(overview.realEstate[0]!.mortgages).toEqual([]);
     expect(overview.realEstate[0]!.loanToValue).toBe(0);
     expect(overview.realEstate[1]!.mortgages).toMatchObject([
-      { name: 'A first', openTranches: 0, outstandingBalanceMinor: 0, nextMaturity: null },
+      {
+        name: 'A first',
+        tranches: [],
+        notInTrancheMinor: 0,
+        outstandingBalanceMinor: 0,
+        nextMaturity: null,
+      },
       { name: 'b second' },
     ]);
   });
@@ -189,6 +213,53 @@ describe('listMortgagesOverview', () => {
       netDebtMinor: null,
       loanToValue: null,
     });
+  });
+
+  it('says what of a loan Account no Tranche accounts for', async () => {
+    const homeId = await seedRealEstate('Home', 100_000_000);
+    const mortgage = await createMortgage(t.ctx, { name: 'Home loan', realEstateId: homeId });
+    const loan = await seedAccount('Loan', 'loan', -50_000_000);
+    await addTranche(t.ctx, mortgage.id, {
+      accountId: loan,
+      rateType: 'fixed',
+      rateBasisPoints: 110,
+      startDate: '2024-01-01',
+      maturityDate: '2030-01-01',
+      amountBorrowedMinor: 40_000_000,
+    });
+
+    const overview = await listMortgagesOverview(t.ctx, { date: DATE });
+
+    expect(overview.realEstate[0]!.mortgages[0]).toMatchObject({
+      outstandingBalanceMinor: -50_000_000,
+      notInTrancheMinor: -10_000_000,
+      tranches: [{ chfBalanceMinor: -40_000_000 }],
+    });
+  });
+
+  it('leaves out a Tranche repaid to zero', async () => {
+    const homeId = await seedRealEstate('Home', 100_000_000);
+    const mortgage = await createMortgage(t.ctx, { name: 'Home loan', realEstateId: homeId });
+    const { id } = await seedTranche(mortgage.id, 'Old', 10_000_000, '2027-01-01');
+    const old = await t.ctx.db.query<{ accountId: string }>(
+      `SELECT account_id AS "accountId" FROM tranche WHERE id = $1`,
+      [id],
+    );
+    await addTranche(t.ctx, mortgage.id, {
+      accountId: old.rows[0]!.accountId,
+      rateType: 'fixed',
+      rateBasisPoints: 90,
+      startDate: '2025-01-01',
+      maturityDate: '2035-01-01',
+      amountBorrowedMinor: null,
+      replacesTrancheId: id,
+    });
+
+    const overview = await listMortgagesOverview(t.ctx, { date: DATE });
+
+    expect(overview.realEstate[0]!.mortgages[0]!.tranches).toMatchObject([
+      { maturityDate: '2035-01-01', chfBalanceMinor: -10_000_000 },
+    ]);
   });
 
   it('rejects a date that is not a date', async () => {

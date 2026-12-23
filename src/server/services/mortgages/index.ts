@@ -67,4 +67,5 @@ export {
   type MortgagesTotals,
   type NextMaturity,
   type RealEstateOverview,
+  type TrancheOverview,
 } from './overview';

@@ -11,7 +11,7 @@ import {
   listTrancheCandidates,
   listTrancheChoices,
 } from '../src/server/services/mortgages';
-import { createRealEstate } from '../src/server/services/real-estate';
+import { createRealEstate, recordValuation } from '../src/server/services/real-estate';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
 import { splitTransaction } from '../src/server/services/transactions/split';
 import { linkTransfer, splitLineSide, transactionSide } from '../src/server/services/transfers';
@@ -153,9 +153,16 @@ async function addTranche(page: Page, fields: TrancheFields): Promise<void> {
   ).toBeVisible();
 }
 
-/** The figure shown under `label` on the Mortgage page. */
+/** The figure shown under `label` on the Mortgages page or a Mortgage page. */
 function figure(scope: Page | Locator, label: string): Locator {
   return scope.getByRole('group', { name: label, exact: true });
+}
+
+/** Opens a Real Estate in place on the Mortgages page. */
+async function openSection(page: Page, name: string): Promise<void> {
+  const button = page.getByRole('button', { name, exact: true });
+  await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
 }
 
 test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest and Debt reduction', async ({
@@ -183,10 +190,8 @@ test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest
   await expect(
     page.getByRole('status').filter({ hasText: `Mortgage ${mortgageName} added.` }),
   ).toHaveCount(1);
-  await page
-    .getByRole('table', { name: 'Real Estate and Mortgages' })
-    .getByRole('link', { name: mortgageName })
-    .click();
+  await openSection(page, realEstateName);
+  await page.getByRole('link', { name: mortgageName, exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: mortgageName })).toBeVisible();
   await expect(page.getByRole('link', { name: realEstateName })).toHaveAttribute(
     'href',
@@ -459,9 +464,91 @@ test('the Mortgages page adds Real Estate from its Add menu; the inline forms ar
   await expect(
     page.getByRole('status').filter({ hasText: `Real Estate ${name} added.` }),
   ).toHaveCount(1);
-  await expect(
-    page.getByRole('table', { name: 'Real Estate and Mortgages' }).getByRole('link', { name }),
-  ).toBeVisible();
+  await openSection(page, name);
+  const detail = page.getByRole('region', { name, exact: true });
+  await expect(detail.getByText('No Mortgage secured on it.')).toBeVisible();
+  await expect(detail.getByRole('link', { name: 'Open Real Estate' })).toHaveAttribute(
+    'href',
+    /^\/mortgages\/real-estate\/[0-9a-f-]{36}$/,
+  );
+});
+
+/** A Real Estate worth CHF 1'000'000 under one Mortgage of CHF 700'000: 500'000 in a Tranche. */
+async function seedSection(suffix: number): Promise<{ realEstate: string; mortgage: string }> {
+  return withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Section bank ${suffix}` });
+    const account = await createAccount(ctx, {
+      bankId: bank.id,
+      kind: 'loan',
+      importFormat: null,
+      name: `Section loan ${suffix}`,
+      currency: 'CHF',
+      openingBalanceMinor: -700_000_00,
+      openingDate: OPENING_DATE,
+    });
+    const realEstate = await createRealEstate(ctx, { name: `Manor ${suffix}` });
+    await recordValuation(ctx, realEstate.id, { date: OPENING_DATE, amountMinor: 1_000_000_00 });
+    const mortgage = await createMortgage(ctx, {
+      name: `Manor loan ${suffix}`,
+      realEstateId: realEstate.id,
+    });
+    await addTrancheService(ctx, mortgage.id, {
+      accountId: account.id,
+      rateType: 'fixed',
+      rateBasisPoints: 125,
+      startDate: SARON_START,
+      maturityDate: '2040-01-01',
+      amountBorrowedMinor: 500_000_00,
+    });
+    return { realEstate: realEstate.name, mortgage: mortgage.name };
+  });
+}
+
+test('a Real Estate opens in place into its Mortgages, and the figures turn to its own', async ({
+  page,
+}) => {
+  const seeded = await seedSection(Date.now());
+  await page.goto('/mortgages');
+  const button = page.getByRole('button', { name: seeded.realEstate, exact: true });
+  await expect(button).toHaveAccessibleDescription(
+    "Value CHF 1'000'000, Outstanding balance CHF 700'000, Loan-to-value 70.0%",
+  );
+  await openSection(page, seeded.realEstate);
+
+  await expect(figure(page, 'Equity')).toContainText("CHF 300'000");
+  await expect(figure(page, 'Outstanding balance')).toContainText("CHF 700'000");
+  await expect(figure(page, 'Loan-to-value')).toContainText('70.0%');
+  const detail = page.getByRole('region', { name: seeded.realEstate, exact: true });
+  await expect(detail.getByRole('listitem')).toHaveCount(2);
+  await expect(detail.getByRole('listitem').first()).toContainText("CHF 500'000");
+  await expect(detail.getByRole('listitem').last()).toHaveText(/Not in any Tranche.*CHF 200'000/);
+
+  // The way back from the Mortgage finds it open; Escape and the back button close it.
+  await detail.getByRole('link', { name: seeded.mortgage, exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: seeded.mortgage })).toBeVisible();
+  await page.goBack();
+  await expect(detail).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(detail).toHaveCount(0);
+  await expect(page).toHaveURL(/\/mortgages$/);
+  await openSection(page, seeded.realEstate);
+  await page.goBack();
+  await expect(detail).toHaveCount(0);
+});
+
+test('on a phone the open Real Estate has the width to itself, with no sideways scroll', async ({
+  page,
+}) => {
+  const seeded = await seedSection(Date.now());
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/mortgages');
+  await openSection(page, seeded.realEstate);
+
+  const detail = page.getByRole('region', { name: seeded.realEstate, exact: true });
+  await expect
+    .poll(async () => (await detail.boundingBox())!.width, { message: 'the detail is readable' })
+    .toBeGreaterThan(240);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
 test('the Add Mortgage drawer keeps the reason a Mortgage could not be created; Esc closes it', async ({
