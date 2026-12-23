@@ -704,3 +704,25 @@ test('adds a Valuation to the Real Estate from its Add drawer, the Real Estate f
   await expect(page.getByRole('table', { name: 'Valuations' })).toContainText("1'500'000");
   await expect(page.getByRole('group', { name: 'Value on' })).toContainText("1'500'000");
 });
+
+test('edits and deletes a Valuation from the icon buttons on its line', async ({ page }) => {
+  const realEstate = await withServices(async (ctx) => {
+    const created = await createRealEstate(ctx, { name: `Barn ${Date.now()}` });
+    await recordValuation(ctx, created.id, { date: '2024-06-30', amountMinor: 900_000_00 });
+    return created;
+  });
+  await page.goto(`/mortgages/real-estate/${realEstate.id}`);
+  const valuations = page.getByRole('table', { name: 'Valuations' });
+
+  await valuations
+    .getByLabel(/^Edit the Valuation of /)
+    .and(page.locator('summary'))
+    .click();
+  await valuations.getByLabel('Valuation (CHF)').fill('950000');
+  await valuations.getByRole('button', { name: 'Save Valuation' }).click();
+  await expect(valuations).toContainText("950'000");
+
+  page.once('dialog', (dialog) => void dialog.accept());
+  await valuations.getByRole('button', { name: /^Delete the Valuation of / }).click();
+  await expect(valuations).toHaveCount(0);
+});

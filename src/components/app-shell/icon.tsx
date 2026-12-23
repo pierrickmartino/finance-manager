@@ -30,6 +30,8 @@ const PATHS = {
   chevronUp: 'M6 15l6-6 6 6',
   check: 'M5 12l5 5 9-10',
   plus: 'M12 5v14M5 12h14',
+  pencil: 'M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19zM14.5 6.5l3 3',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4.5-4.5',
 } as const;
 

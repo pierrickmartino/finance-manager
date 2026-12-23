@@ -260,3 +260,13 @@ export const KEY_HINT_CLASS =
 export const LINK_BUTTON_CLASS = 'font-medium text-ink underline hover:no-underline';
 /** Destructive actions: delete, remove. Text only, so they never look like the main action. */
 export const DANGER_BUTTON_CLASS = 'text-sm font-medium text-negative hover:underline';
+const ICON_BUTTON_BASE =
+  'touch-target inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md';
+/**
+ * An icon-only button of a dense row, 28px square, named by its `aria-label`: `quiet` for Edit,
+ * `danger` for Delete, in the negative colour.
+ */
+export const ICON_BUTTON_CLASS = {
+  quiet: `${ICON_BUTTON_BASE} text-ink-soft hover:bg-sunken hover:text-ink`,
+  danger: `${ICON_BUTTON_BASE} text-negative hover:bg-negative-tint`,
+} as const;

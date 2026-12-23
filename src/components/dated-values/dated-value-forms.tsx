@@ -2,10 +2,11 @@
 
 import { ActionForm } from '@/components/action-form';
 import { AddDrawerForm, useCreateAction } from '@/components/add-drawer';
+import { Icon } from '@/components/app-shell/icon';
 import { DateInputField } from '@/components/date-field';
 import { FieldError, SubmitButton, TextField } from '@/components/form';
 import { useFormatter } from '@/components/formatter-provider';
-import { DANGER_BUTTON_CLASS } from '@/components/surface';
+import { ICON_BUTTON_CLASS } from '@/components/surface';
 import { BASE_CURRENCY } from '@/lib/currency';
 import { capitalized } from '@/lib/text';
 import type { ActionResult } from '@/server/actions';
@@ -111,8 +112,13 @@ export function DeleteDatedValueButton({ noun, value, action }: DeleteDatedValue
       label={`Delete the ${noun} of ${date}`}
       confirmMessage={`Delete the ${noun} of ${date}?`}
     >
-      <button type="submit" className={`touch-target ${DANGER_BUTTON_CLASS}`}>
-        Delete
+      <button
+        type="submit"
+        aria-label={`Delete the ${noun} of ${date}`}
+        title="Delete"
+        className={ICON_BUTTON_CLASS.danger}
+      >
+        <Icon name="trash" />
       </button>
     </ActionForm>
   );
