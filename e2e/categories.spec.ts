@@ -153,7 +153,7 @@ test('Esc and Cancel close the drawer, keeping the group, focus back on Add', as
   await expect(add).toBeFocused();
 });
 
-test('manages Category groups and Categories as master / detail', async ({ page }) => {
+test('manages Category groups and Categories under the flow', async ({ page }) => {
   // The E2E database is shared by the whole run: every name below is unique to this test.
   const suffix = Date.now().toString(36);
   const travel = `Travel ${suffix}`;
@@ -162,14 +162,16 @@ test('manages Category groups and Categories as master / detail', async ({ page 
   const hotels = `Hotels ${suffix}`;
   page.on('dialog', (dialog) => dialog.accept());
 
-  // The first group is open by default; the list shows every group by type
+  // No group is open by default; the flow names every group, the Income ones apart
   await page.goto('/categories');
   const groupList = page.getByRole('navigation', { name: 'Category groups' });
-  await expect(groupList.getByRole('heading', { name: 'Income' })).toBeVisible();
-  await expect(groupList.getByRole('link', { name: 'Income' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
+  await expect(
+    groupList
+      .getByRole('list', { name: 'Income groups' })
+      .getByRole('link', { name: 'Income', exact: true }),
+  ).toBeVisible();
+  await expect(groupList.locator('[aria-current]')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: /^Group / })).toHaveCount(0);
 
   // A new group opens straight away, ready for its Categories
   await addCategoryGroup(page, travel, 'Expense');
@@ -213,16 +215,12 @@ test('manages Category groups and Categories as master / detail', async ({ page 
   await leisureGroup.getByRole('button', { name: 'Merge' }).click();
   await expect(leisureGroup.getByText('No Categories yet.')).toBeVisible();
 
-  // An empty group can be deleted; the page falls back to the first group
+  // An empty group can be deleted; the page goes back to the flow alone
   await leisureGroup.getByText('Edit group', { exact: true }).click();
   await leisureGroup.getByRole('button', { name: 'Delete group' }).click();
   await expect(groupList.getByRole('link', { name: leisure })).toHaveCount(0);
   await expect(page).toHaveURL(/\/categories$/);
-  await expect(page.getByRole('region', { name: 'Group Income' })).toBeVisible();
-  // Its Edit group panel went with it: nothing of the deleted group is left open.
-  await expect(
-    page.getByRole('region', { name: 'Group Income' }).getByLabel('Group name'),
-  ).toBeHidden();
+  await expect(page.getByRole('region', { name: /^Group / })).toHaveCount(0);
 
   // Delete the remaining Category
   await groupList.getByRole('link', { name: travel }).click();
@@ -276,9 +274,17 @@ test('reads a group over its Period: its total, its bars by Category and its lat
 
   await page.goto(`/categories?group=${groupId}`);
   const groupList = page.getByRole('navigation', { name: 'Category groups' });
-  const tile = groupList.getByRole('link', { name: new RegExp(groupName) });
-  await expect(tile).toContainText("CHF -1'620.00");
-  await expect(tile.locator('[data-sparkline]')).toBeVisible();
+  // Among the money out, unsigned; unfolded into its Categories
+  const node = groupList
+    .getByRole('list', { name: 'Money out' })
+    .getByRole('link', { name: new RegExp(groupName) });
+  await expect(node).toContainText("CHF 1'620.00");
+  await expect(node).toHaveAttribute('aria-current', 'page');
+  const unfolded = groupList.getByRole('list', { name: 'Categories of the open group' });
+  await expect(unfolded.getByRole('link')).toHaveText([
+    new RegExp(`${rent}.*1'600\\.00`),
+    new RegExp(`${power}.*20\\.00`),
+  ]);
 
   const pane = page.getByRole('region', { name: `Group ${groupName}` });
   await expect(pane.getByText("CHF -1'620.00 · 2 Transactions · Last 12 months")).toBeVisible();
@@ -318,6 +324,30 @@ test('reads a group over its Period: its total, its bars by Category and its lat
   await expect(pane.getByRole('link', { name: `Show all of ${groupName}` })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page).not.toHaveURL(/category=/);
+  await expect(pane.getByText(/^Narrowed to/)).toHaveCount(0);
+
+  // The flow opens a Category too, and folds back: the Category, then the group
+  await unfolded.getByRole('link', { name: new RegExp(power) }).click();
+  await expect(page).toHaveURL(/category=/);
+  await expect(pane.getByText(/^Narrowed to/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(pane.getByText(/^Narrowed to/)).toHaveCount(0);
+  await node.click();
+  await expect(page).not.toHaveURL(/group=/);
+  await expect(pane).toHaveCount(0);
+  await expect(unfolded.getByRole('link')).toHaveCount(0);
+
+  // On a phone the open group is drawn alone, within the screen
+  await page.setViewportSize({ width: 390, height: 850 });
+  await node.click();
+  await expect(unfolded.getByRole('link')).toHaveCount(2);
+  await expect(groupList.getByRole('list', { name: 'Money out' }).getByRole('link')).toHaveCount(1);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(0);
+  await expect(pane).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(pane).toHaveCount(0);
 });
 
 test('Edit group starts from the group it is on, not the one read before it', async ({ page }) => {

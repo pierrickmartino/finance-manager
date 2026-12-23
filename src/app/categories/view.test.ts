@@ -33,12 +33,12 @@ describe('selectGroup', () => {
     expect(selectGroup(groups, 'b')?.id).toBe('b');
   });
 
-  test('falls back to the first group when none is named', () => {
-    expect(selectGroup(groups, undefined)?.id).toBe('a');
+  test('returns nothing when none is named', () => {
+    expect(selectGroup(groups, undefined)).toBeUndefined();
   });
 
-  test('falls back to the first group when the named one no longer exists', () => {
-    expect(selectGroup(groups, 'deleted')?.id).toBe('a');
+  test('returns nothing when the named one no longer exists', () => {
+    expect(selectGroup(groups, 'deleted')).toBeUndefined();
   });
 
   test('returns nothing when there are no groups', () => {

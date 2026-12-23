@@ -15,7 +15,8 @@ import { listTransactions } from '@/server/services/transactions';
 import { PeriodPendingProvider, PeriodPendingRegion } from '@/app/analytics/period-pending';
 import { CategoriesPeriodControl } from './categories-period-control';
 import { GroupDetail } from './group-detail';
-import { GroupList } from './group-list';
+import { CategoryFlow } from './category-flow';
+import { categoryFlow } from './flow';
 import { categoriesHref, categoriesLocationOf, categoriesSearchParams } from './location';
 import { CreateCategoryForm, CreateCategoryGroupForm } from './add-forms';
 import { TYPE_OPTIONS } from './styles';
@@ -35,10 +36,10 @@ interface CategoriesPageProps {
 }
 
 /**
- * Category groups and Categories (spec 49-57), as master / detail, read over the page's own Period
- * (`?period=`, Last 12 months by default): the groups by type on the left, each with its total; the
- * selected group (`?group=`, else the first) on the right, with its bars by Interval stacked by
- * Category, its Categories and its latest Transactions, narrowed to one Category by `?category=`.
+ * Category groups and Categories (spec 49-57), read over the page's own Period (`?period=`, Last 12
+ * months by default): a flow from the money in to the groups it went to (ADR-0051); under it the
+ * open group (`?group=`, none by default), with its bars by Interval stacked by Category, its
+ * Categories and its latest Transactions, narrowed to one Category by `?category=`.
  * The Add button's menu adds a Category (`?add=category`) or a Category group
  * (`?add=category-group`), each in its Add drawer (ADR-0046).
  */
@@ -60,6 +61,8 @@ export default async function CategoriesPage({ searchParams }: CategoriesPagePro
   const selected = selectGroup(groups, asked.groupId);
   const focus = selected && selectCategory(selected, asked.categoryId);
   const location = { period: asked.period, groupId: selected?.id, categoryId: focus?.id };
+  /** The group the Add drawer starts with: the open one, else the first. */
+  const addTo = selected ?? groups[0];
   const sameType = groups.filter((group) => group.type === selected?.type);
   const dates = selected && byGroup.get(selected.id)?.intervals;
   const recent =
@@ -103,9 +106,13 @@ export default async function CategoriesPage({ searchParams }: CategoriesPagePro
             />
           </div>
         </header>
-        <PeriodPendingRegion className="grid items-start gap-6 md:grid-cols-[16rem_1fr] lg:grid-cols-[18rem_1fr]">
-          <GroupList groups={groups} totals={byGroup} location={location} fmt={fmt} />
-          {selected ? (
+        <PeriodPendingRegion className="flex flex-col gap-6">
+          {groups.length > 0 ? (
+            <CategoryFlow flow={categoryFlow(groups, byGroup, totals)} location={location} />
+          ) : (
+            <p className="text-sm text-muted">No Category groups yet.</p>
+          )}
+          {selected && (
             // Keyed by group: its forms' fields (the Edit group menu's name and Type) start from
             // this group's values, never the group read before it.
             <GroupDetail
@@ -121,11 +128,8 @@ export default async function CategoriesPage({ searchParams }: CategoriesPagePro
               periodLabel={presetLabel(location.period, today)}
               recent={recent}
               location={location}
-              isNamed={asked.groupId === selected.id}
               fmt={fmt}
             />
-          ) : (
-            <p className="text-sm text-muted">No Category groups yet.</p>
           )}
         </PeriodPendingRegion>
         <AddDrawer
@@ -133,12 +137,12 @@ export default async function CategoriesPage({ searchParams }: CategoriesPagePro
           title="Add Category"
           description="What a Transaction is classified as, within a Category group."
         >
-          {selected ? (
+          {addTo ? (
             <CreateCategoryForm
               groups={groupsByType(groups).flatMap((section) =>
                 section.groups.map((group) => ({ value: group.id, label: group.name })),
               )}
-              defaultGroupId={selected.id}
+              defaultGroupId={addTo.id}
             />
           ) : (
             <MissingPrerequisite
