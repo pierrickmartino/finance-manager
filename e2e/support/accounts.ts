@@ -68,3 +68,15 @@ export async function openAccountSettings(page: Page): Promise<void> {
   await page.getByRole('heading', { name: 'Settings', level: 2 }).click();
   await expect(page.getByRole('button', { name: 'Save' })).toBeVisible();
 }
+
+/** Opens a tile of the Account page's Ledger tab (ADR-0050) and returns its dialog. */
+export async function openTile(page: Page, title: string): Promise<Locator> {
+  await page
+    .getByRole('main')
+    .getByRole('region', { name: title, exact: true })
+    .getByRole('link')
+    .click();
+  const tile = page.getByRole('dialog', { name: title, exact: true });
+  await expect(tile).toBeVisible();
+  return tile;
+}

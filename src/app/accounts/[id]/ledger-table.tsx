@@ -176,7 +176,7 @@ function EmptyRow({ ledger, fmt }: { ledger: Ledger; fmt: Formatter }) {
             The latest {isSnapshots ? 'Balance snapshot' : 'Transaction'} is on{' '}
             <span className="tabular-nums">{fmt.date(latestDate)}</span>.{' '}
             <Link
-              href={accountHref(ledger.account.id, { period: 'all-time' })}
+              href={accountHref(ledger.account.id, { period: 'all-time', tile: 'ledger' })}
               scroll={false}
               className="font-medium text-accent-ink hover:underline"
             >

@@ -4,6 +4,7 @@ import { recordBalanceSnapshot } from '../src/server/services/balance-snapshots'
 import { createBank } from '../src/server/services/banks';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
 import { swissToday } from '../src/lib/dates';
+import { openTile } from './support/accounts';
 import { openAccountAdd } from './support/manual-transactions';
 import { withServices } from './support/services';
 import { PHONE, transactionDrawer } from './support/transactions';
@@ -101,6 +102,7 @@ test('an unsigned amount is money out, a typed plus money in', async ({ page }) 
   await drawer.getByLabel('Description').fill('Groceries');
   await drawer.getByRole('button', { name: 'Add Manual transaction' }).click();
   await expect(drawer).toHaveCount(0);
+  await openTile(page, 'Ledger');
   await expect(ledger(page).getByRole('row', { name: /Groceries/ })).toContainText('-45.20');
 });
 
@@ -125,12 +127,18 @@ test('a mismatch leads to its row, and to the snapshot to correct', async ({ pag
     await recordBalanceSnapshot(ctx, { accountId: id, date: '2025-03-31', balanceMinor: 900_00 });
   });
   await page.goto(path);
+  // It opens on a Period after the mismatch: the tile tells of it all the same
+  const checks = page.getByRole('region', { name: 'Statement balances' });
+  await expect(checks).toContainText('1 Balance snapshot differs outside this Period.');
+  await openTile(page, 'Statement balances');
   const notice = page.getByRole('status').filter({ hasText: 'differs from the computed balance' });
   await expect(notice).toContainText('The balances last agreed on 28.02.2025');
   await notice.getByRole('link', { name: 'See the Ledger around 31.03.2025' }).click();
   await expect(page).toHaveURL(/#snapshot-2025-03-31$/);
   await expect(ledger(page).getByRole('row', { name: /Differs by CHF 100\.00/ })).toBeInViewport();
 
+  await page.keyboard.press('Escape');
+  await openTile(page, 'Statement balances');
   await notice.getByRole('link', { name: 'Balance snapshots' }).click();
   const snapshots = page.getByRole('region', { name: 'Balance snapshots' });
   const dialog = page.waitForEvent('dialog');
@@ -149,6 +157,7 @@ test('a long Ledger keeps its heads in view, jumps to the latest and opens a row
 }) => {
   const { path } = await seedAccount('Long', { transactions: 30 });
   await page.goto(path);
+  await openTile(page, 'Ledger');
   await page.getByRole('link', { name: 'Go to latest' }).click();
   await expect(ledger(page).getByRole('row', { name: /Closing balance/ })).toBeInViewport();
   await expect(ledger(page).getByRole('columnheader', { name: 'Money out' })).toBeInViewport();

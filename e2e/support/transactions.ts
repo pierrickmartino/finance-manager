@@ -16,9 +16,9 @@ export const NARROW = { width: breakpointPx('lg'), height: 768 };
 /** A phone: the Transaction drawer takes the whole width. */
 export const PHONE = { width: 390, height: 844 };
 
-/** The Transaction drawer over the Transactions list (ADR-0024). */
+/** The Transaction drawer (ADR-0024), over the Transactions list or an Account's open tile. */
 export function transactionDrawer(page: Page): Locator {
-  return page.locator('dialog[open]');
+  return page.locator('dialog[open]:not([data-open-tile])');
 }
 
 /**

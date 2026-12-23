@@ -49,6 +49,27 @@ export function accountTabOf(param: string | string[] | undefined): AccountTab {
   return param === 'manage' ? 'manage' : 'ledger';
 }
 
+/** The Ledger tab's tiles (ADR-0050), as `?tile=` names the open one. */
+export const ACCOUNT_TILES = [
+  'balance',
+  'money',
+  'categories',
+  'payees',
+  'statement-balances',
+  'ledger',
+] as const;
+export type AccountTile = (typeof ACCOUNT_TILES)[number];
+export const TILE_PARAM = 'tile';
+
+/**
+ * The open tile: the one `?tile=` names, else the Ledger's when a Transaction is open over it
+ * (`?selected=`), so links to a Transaction in its Ledger need not name the tile. Null for none.
+ */
+export function openTileOf(params: Pick<URLSearchParams, 'get'>): AccountTile | null {
+  const named = ACCOUNT_TILES.find((tile) => tile === params.get(TILE_PARAM));
+  return named ?? (params.get('selected') ? 'ledger' : null);
+}
+
 /**
  * An Account page link, on the given tab (bare for the Ledger, the default). The Ledger keeps its
  * own Period preset in `period`, apart from Analytics' (none: the one it opens on), and the
@@ -61,6 +82,8 @@ export function accountHref(
     tab?: AccountTab;
     period?: PeriodPreset;
     selected?: string;
+    /** The Ledger tab's open tile; the Ledger's goes unsaid with a Transaction selected. */
+    tile?: AccountTile;
     /** Every Manual transaction on the Manage tab, not only the latest ones. */
     showsAllManual?: boolean;
   } = {},
@@ -69,6 +92,9 @@ export function accountHref(
   const query = new URLSearchParams();
   if (params.tab === 'manage') query.set('tab', 'manage');
   if (params.period) query.set('period', params.period);
+  if (params.tile && params.tab !== 'manage' && !(params.selected && params.tile === 'ledger')) {
+    query.set(TILE_PARAM, params.tile);
+  }
   if (params.selected && params.tab !== 'manage') query.set('selected', params.selected);
   if (params.showsAllManual && params.tab === 'manage') query.set('manual', 'all');
   return withQuery(path, query);
@@ -109,7 +135,7 @@ export function ledgerAfterDeleteHref(
   place: Pick<LedgerPlace, 'previousId' | 'nextId'> | null,
 ): string {
   const selected = place?.nextId ?? place?.previousId ?? undefined;
-  return accountHref(list.accountId, { period: list.preset, selected });
+  return accountHref(list.accountId, { period: list.preset, selected, tile: 'ledger' });
 }
 
 /** The Ledger a Transaction detail was opened from, read from its URL; null for none. */
