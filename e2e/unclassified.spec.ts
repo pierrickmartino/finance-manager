@@ -1,5 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
-import { addManualTransaction } from './support/manual-transactions';
+import { expect, test } from '@playwright/test';
 import { createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
 import { createCategory, createCategoryGroup } from '../src/server/services/categories';
@@ -14,25 +13,29 @@ import {
 import { addExpenseCategory } from './support/categories';
 import { withServices } from './support/services';
 import { openTransaction, pickCategory } from './support/transactions';
-import { chooseOption, openAccountManage, openAddAccount } from './support/accounts';
 
-/** Creates a Bank and a manual Account (no Import format) and opens the Account page. */
-async function openNewManualAccount(page: Page, accountName: string, bankName: string) {
-  await page.goto('/banks?add=bank');
-  await page.getByLabel('Bank name').fill(bankName);
-  await page.getByRole('button', { name: 'Add Bank' }).click();
-  await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();
-
-  const form = await openAddAccount(page);
-  await chooseOption(form.getByLabel('Bank'), bankName);
-  await form.getByLabel('Account name').fill(accountName);
-  await form.getByRole('button', { name: 'Add Account' }).click();
-  await openAccountManage(page, accountName);
-  await expect(page.getByRole('heading', { name: accountName })).toBeVisible();
-}
-
-async function addManualTransactionOn(page: Page, amount: string, description: string) {
-  await addManualTransaction(page, { date: '2025-04-02', amount, description });
+/** A Bank and a manual Account holding these Manual transactions, seeded: only the view is under test. */
+async function seedManualAccount(
+  suffix: number,
+  transactions: { amountMinor: number; description: string }[],
+): Promise<void> {
+  await withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Unclassified bank ${suffix}` });
+    const account = await createAccount(ctx, {
+      bankId: bank.id,
+      name: `Unclassified account ${suffix}`,
+      currency: 'CHF',
+      kind: 'current',
+      openingBalanceMinor: 0,
+    });
+    for (const transaction of transactions) {
+      await createManualTransaction(ctx, {
+        accountId: account.id,
+        bookingDate: '2025-04-02',
+        ...transaction,
+      });
+    }
+  });
 }
 
 test('classifies a whole group and selected Transactions from the Unclassified view', async ({
@@ -48,12 +51,13 @@ test('classifies a whole group and selected Transactions from the Unclassified v
   await addExpenseCategory(page, groupName, categoryName);
 
   // Two spellings of one description, and a group of three others
-  await openNewManualAccount(page, `Unclassified account ${suffix}`, `Unclassified bank ${suffix}`);
-  await addManualTransactionOn(page, '-4.50', `CAFÉ ROSE ${suffix}`);
-  await addManualTransactionOn(page, '-5.20', `Cafe  Rose ${suffix}`);
-  await addManualTransactionOn(page, '-2.00', `Kiosk ${suffix}`);
-  await addManualTransactionOn(page, '-3.00', `Kiosk ${suffix}`);
-  await addManualTransactionOn(page, '-4.00', `Kiosk ${suffix}`);
+  await seedManualAccount(suffix, [
+    { amountMinor: -450, description: `CAFÉ ROSE ${suffix}` },
+    { amountMinor: -520, description: `Cafe  Rose ${suffix}` },
+    { amountMinor: -200, description: `Kiosk ${suffix}` },
+    { amountMinor: -300, description: `Kiosk ${suffix}` },
+    { amountMinor: -400, description: `Kiosk ${suffix}` },
+  ]);
 
   // The progress figure
   await page.goto('/unclassified');
