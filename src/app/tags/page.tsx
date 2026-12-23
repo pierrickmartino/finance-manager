@@ -22,6 +22,11 @@ import { TagList } from './tag-list';
 import { TagsHeader } from './tags-header';
 import { filterTags, selectTag } from './view';
 import { AddDrawer } from '@/components/add-drawer';
+import { VARIANTS, type VariantKey } from './prototype/model';
+import { ProtoPeriodControl } from './prototype/proto-period-control';
+import { PrototypeSwitcher } from './prototype/prototype-switcher';
+import { TagsPrototype } from './prototype/tags-prototype';
+import { toPrototype } from './prototype/to-prototype';
 
 export const metadata: Metadata = { title: 'Tags · Finance Manager' };
 
@@ -42,7 +47,8 @@ interface TagsPageProps {
 export default async function TagsPage({ searchParams }: TagsPageProps): Promise<ReactElement> {
   const ctx = await getServiceContext();
   const today = swissToday();
-  const asked = tagsLocationOf(await searchParams);
+  const params = await searchParams;
+  const asked = tagsLocationOf(params);
   const [tags, tagTotals, fmt] = await Promise.all([
     listTags(ctx),
     listTagTotals(ctx, today, asked.period),
@@ -54,6 +60,38 @@ export default async function TagsPage({ searchParams }: TagsPageProps): Promise
   const selected = selectTag(tags, visible, asked.tagId);
   const location = { ...asked, tagId: selected?.id };
   const detail = selected && (await readDetail(ctx, today, asked.period, selected));
+
+  // PROTOTYPE (see ./prototype/model.ts): `?variant=A|B|C` swaps the body, never in production.
+  const isPrototyping = process.env.NODE_ENV !== 'production';
+  const variant = isPrototyping
+    ? VARIANTS.map(({ key }) => key).find(
+        (key): key is VariantKey => key !== 'current' && key === params.variant,
+      )
+    : undefined;
+  if (variant) {
+    return (
+      <PeriodPendingProvider>
+        <section className="flex flex-col gap-6">
+          <TagsHeader
+            tagCount={tags.length}
+            location={location}
+            today={today}
+            control={<ProtoPeriodControl variant={variant} period={asked.period} today={today} />}
+          />
+          <PeriodPendingRegion>
+            <TagsPrototype
+              variant={variant}
+              tags={await toPrototype(ctx, today, tags, asked)}
+              periodLabel={presetLabel(asked.period, today)}
+              isAllTime={asked.period === 'all-time'}
+            />
+          </PeriodPendingRegion>
+          <AddTagDrawer />
+          <PrototypeSwitcher current={variant} />
+        </section>
+      </PeriodPendingProvider>
+    );
+  }
 
   return (
     <PeriodPendingProvider>
@@ -76,6 +114,7 @@ export default async function TagsPage({ searchParams }: TagsPageProps): Promise
           )}
         </PeriodPendingRegion>
         <AddTagDrawer />
+        {isPrototyping && <PrototypeSwitcher current="current" />}
       </section>
     </PeriodPendingProvider>
   );
