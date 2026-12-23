@@ -7,6 +7,10 @@ import { BankDetail } from './bank-detail';
 import { BankList } from './bank-list';
 import { CreateBankForm } from './create-bank-form';
 import { selectBank, summarizeBanks } from './view';
+import { BanksPrototype } from './prototype';
+import { readPrototype } from './prototype/data';
+import { BANKS_VARIANTS, banksVariantOf } from './prototype/variants';
+import { PrototypeSwitcher } from '@/components/prototype-switcher';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
@@ -37,13 +41,18 @@ export default async function BanksPage({ searchParams }: BanksPageProps) {
   ]);
   const summaries = summarizeBanks(banks, balances);
   const selected = selectBank(summaries, param(params.bank));
+  // PROTOTYPE
+  const variant = banksVariantOf(params.variant);
+  const prototype = variant && selected ? await readPrototype(ctx, summaries) : null;
 
   return (
     <section className="flex flex-col gap-6">
       <TitleRow aside={<AddButton choices={[{ kind: 'bank', item: 'Bank' }]} />}>
         <h1 className={PAGE_TITLE_CLASS}>Banks</h1>
       </TitleRow>
-      {selected ? (
+      {variant && prototype ? (
+        <BanksPrototype key={variant} variant={variant} {...prototype} />
+      ) : selected ? (
         <div className="grid items-start gap-6 md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)]">
           <BankList summaries={summaries} selected={selected.bank.id} fmt={fmt} />
           <BankDetail key={selected.bank.id} summary={selected} fmt={fmt} />
@@ -60,6 +69,7 @@ export default async function BanksPage({ searchParams }: BanksPageProps) {
       >
         <CreateBankForm />
       </AddDrawer>
+      {process.env.NODE_ENV !== 'production' && <PrototypeSwitcher variants={BANKS_VARIANTS} />}
     </section>
   );
 }
