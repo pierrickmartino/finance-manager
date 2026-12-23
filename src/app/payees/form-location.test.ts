@@ -8,17 +8,15 @@ function form(fields: Record<string, string>): FormData {
 }
 
 describe('payeesHrefAfterForm', () => {
-  test('opens the Payee, keeping the filter and order the form was sent from', () => {
-    expect(payeesHrefAfterForm(form({ q: 'swiss', sort: 'spend' }), 'p1')).toBe(
-      '/payees?payee=p1&q=swiss&sort=spend',
-    );
+  test('opens the Payee, keeping the filter the form was sent from', () => {
+    expect(payeesHrefAfterForm(form({ q: 'swiss' }), 'p1')).toBe('/payees?payee=p1&q=swiss');
   });
 
-  test('opens the Payee alone from an unfiltered A-Z list', () => {
-    expect(payeesHrefAfterForm(form({ q: '', sort: 'name' }), 'p1')).toBe('/payees?payee=p1');
+  test('opens the Payee alone from an unfiltered map', () => {
+    expect(payeesHrefAfterForm(form({ q: '' }), 'p1')).toBe('/payees?payee=p1');
   });
 
-  test('opens no Payee, keeping the list, after one is deleted', () => {
+  test('opens no Payee, keeping the map as it stands, after one is deleted', () => {
     expect(payeesHrefAfterForm(form({ q: 'swiss', period: 'all-time' }), undefined)).toBe(
       '/payees?q=swiss&period=all-time',
     );
@@ -29,8 +27,8 @@ describe('payeesHrefAfterForm', () => {
   });
 
   test('opens the Payee over the Period the form was sent from', () => {
-    expect(payeesHrefAfterForm(form({ q: 'swiss', sort: 'spend', period: 'all-time' }), 'p1')).toBe(
-      '/payees?payee=p1&q=swiss&sort=spend&period=all-time',
+    expect(payeesHrefAfterForm(form({ q: 'swiss', period: 'all-time' }), 'p1')).toBe(
+      '/payees?payee=p1&q=swiss&period=all-time',
     );
   });
 
@@ -38,8 +36,8 @@ describe('payeesHrefAfterForm', () => {
     expect(payeesHrefAfterForm(form({ period: 'fortnight' }), 'p1')).toBe('/payees?payee=p1');
   });
 
-  test('ignores an order it does not know', () => {
-    expect(payeesHrefAfterForm(form({ q: 'a b', sort: 'bogus' }), 'p1')).toBe(
+  test('ignores the order an old form may carry', () => {
+    expect(payeesHrefAfterForm(form({ q: 'a b', sort: 'spend' }), 'p1')).toBe(
       '/payees?payee=p1&q=a+b',
     );
   });

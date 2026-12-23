@@ -25,7 +25,7 @@ interface PayeeSparklineMarkProps {
 }
 
 /**
- * A Payee's sparkline across the foot of its row in the Payees list (ticket #355): its net per Interval,
+ * A sparkline across a row of the Categories page, first drawn for Payees (ticket #355): its net per Interval,
  * money out upward, scaled to its own largest Interval, over a faint `rule` zero line. Neutral ink: it
  * takes the row's text colour, never `negative`, so it reads on a selected row too. The Interval
  * to date is a dashed last segment ending in a hollow point. Hidden from assistive technology:

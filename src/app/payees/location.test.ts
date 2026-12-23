@@ -6,20 +6,18 @@ describe('payeesHref', () => {
     expect(payeesHref({})).toBe('/payees');
   });
 
-  test('keeps the Payee, the filter and the spend order together', () => {
-    expect(payeesHref({ payeeId: 'p1', query: 'café', sort: 'spend' })).toBe(
-      '/payees?payee=p1&q=caf%C3%A9&sort=spend',
+  test('keeps the Payee, and the filter together', () => {
+    expect(payeesHref({ payeeId: 'p1', query: 'café' })).toBe('/payees?payee=p1&q=caf%C3%A9');
+  });
+
+  test('leaves an empty filter out of the URL', () => {
+    expect(payeesHref({ payeeId: 'p1', query: '' })).toBe('/payees?payee=p1');
+  });
+
+  test('keeps the Period with the Payee, and the filter', () => {
+    expect(payeesHref({ payeeId: 'p1', query: 'coop', period: 'year-to-date' })).toBe(
+      '/payees?payee=p1&q=coop&period=year-to-date',
     );
-  });
-
-  test('leaves the default A-Z order and an empty filter out of the URL', () => {
-    expect(payeesHref({ payeeId: 'p1', query: '', sort: 'name' })).toBe('/payees?payee=p1');
-  });
-
-  test('keeps the Period with the Payee, the filter and the order', () => {
-    expect(
-      payeesHref({ payeeId: 'p1', query: 'coop', sort: 'spend', period: 'year-to-date' }),
-    ).toBe('/payees?payee=p1&q=coop&sort=spend&period=year-to-date');
   });
 
   test('leaves the default Period, Last 12 months, out of the URL', () => {
@@ -33,19 +31,24 @@ describe('payeesLocationOf', () => {
     return Object.fromEntries(new URL(href, 'http://localhost').searchParams);
   }
 
-  test('reads the Payee, the filter, the order and the Period from the URL', () => {
-    expect(payeesLocationOf({ payee: 'p1', q: 'coop', sort: 'spend', period: 'all-time' })).toEqual(
-      { payeeId: 'p1', query: 'coop', sort: 'spend', period: 'all-time' },
-    );
+  test('reads the Payee, the filter and the Period from the URL', () => {
+    expect(payeesLocationOf({ payee: 'p1', q: 'coop', period: 'all-time' })).toEqual({
+      payeeId: 'p1',
+      query: 'coop',
+      period: 'all-time',
+    });
   });
 
-  test('reads a bare page as A-Z, unfiltered, over Last 12 months', () => {
+  test('reads a bare page as the map, unfiltered, over Last 12 months', () => {
     expect(payeesLocationOf({})).toEqual({
       payeeId: undefined,
       query: '',
-      sort: 'name',
       period: 'rolling-12-months',
     });
+  });
+
+  test('ignores the order an old link may carry', () => {
+    expect(payeesHref(payeesLocationOf({ q: 'coop', sort: 'spend' }))).toBe('/payees?q=coop');
   });
 
   test('falls back to Last 12 months on an unknown or repeated Period', () => {
@@ -59,7 +62,6 @@ describe('payeesLocationOf', () => {
     const location = {
       payeeId: 'p1',
       query: 'café & co',
-      sort: 'spend',
       period: 'quarter-to-date',
     } as const;
     expect(payeesLocationOf(paramsOf(payeesHref(location)))).toEqual(location);
