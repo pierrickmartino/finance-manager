@@ -1,7 +1,7 @@
 'use client';
 
 import { animate, MotionConfig, useReducedMotion } from 'motion/react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { CHART_PALETTE } from '@/components/chart-palette';
 import { useFormatter } from '@/components/formatter-provider';
 import { RollingAmount } from '@/components/rolling-amount';
@@ -15,7 +15,7 @@ import type { AccountKind } from '@/lib/accounts/kinds';
 import { BASE_CURRENCY } from '@/lib/currency';
 import Link from 'next/link';
 import { AccountGroups } from './account-groups';
-import { BalanceFilters, usePendingGo } from './accounts-pending';
+import { BalanceFilters, useIsPagePending, usePendingGo } from './accounts-pending';
 import {
   groupLines,
   indexOfDate,
@@ -203,8 +203,11 @@ function usePickedDates({ timeline, date, since, requestedDate }: AccountsTimeli
   const picked = `${dateValue}|${sinceValue}`;
   // The URL already says what the page loaded with, even a date it could not read.
   const written = useRef(picked);
-  useEffect(() => {
-    if (written.current === picked) return;
+  const isPagePending = useIsPagePending();
+  // A layout effect, and none while a page is on its way: a write left waiting is called off in
+  // the commit that brings the new page, or it would put the old days back over it.
+  useLayoutEffect(() => {
+    if (written.current === picked || isPagePending) return;
     const timer = setTimeout(() => {
       const url = new URL(window.location.href);
       if (url.pathname !== '/accounts') return;
@@ -219,7 +222,7 @@ function usePickedDates({ timeline, date, since, requestedDate }: AccountsTimeli
       if (url.href !== window.location.href) window.history.replaceState(null, '', url);
     }, URL_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [picked, dateValue, sinceValue]);
+  }, [picked, dateValue, sinceValue, isPagePending]);
 
   return { to, from, setTo, setFrom };
 }

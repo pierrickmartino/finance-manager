@@ -80,6 +80,11 @@ export function usePendingGo(): AccountsPending['go'] | null {
   return useContext(AccountsPendingContext)?.go ?? null;
 }
 
+/** Whether a page asked for is on its way. */
+export function useIsPagePending(): boolean {
+  return useContext(AccountsPendingContext)?.isPending ?? false;
+}
+
 const ROW_SELECTOR = 'a[data-account-row]';
 
 /** The list's rows a key can move to: those laid out at this width (a folded Account's is not). */
@@ -129,7 +134,7 @@ function usePending(): AccountsPending | null {
 
 /** The part of the page a pending navigation will change, dimmed and `aria-busy` meanwhile. */
 export function AccountsPendingRegion({ children }: { children: ReactNode }) {
-  const isPending = usePending()?.isPending ?? false;
+  const isPending = useIsPagePending();
   return (
     <div
       aria-busy={isPending || undefined}
