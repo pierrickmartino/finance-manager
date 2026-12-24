@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { LIST_ITEM_CLASS, SEGMENTED_CONTROL_CLASS, SEGMENT_CLASS } from '@/components/surface';
 import { Toolbar } from '@/components/toolbar';
-import { UrlFilterBox } from '@/components/filter-box';
+import { FilterBox } from '@/components/filter-box';
+import { useTypedFilter } from '@/components/use-typed-filter';
 import {
   layOutFlow,
   ribbonPath,
@@ -50,20 +51,20 @@ const targetKeyOf = (rule: FlowRule, by: RuleGroupBy) => rule.grouping[by]?.id ?
  * under reduced motion, comes from the `MotionConfig` around it.
  */
 export function RuleFlow({ rules, groupBy, total, selectedId, query, drag }: RuleFlowProps) {
+  const filter = useTypedFilter(query, (next) => ruleHref(selectedId, next, groupBy));
   return (
     <nav aria-label="Rules list" aria-busy={drag.isPending} className="flex min-w-0 flex-col gap-4">
       <Toolbar>
-        <UrlFilterBox
+        <FilterBox
           label="Filter Rules"
           placeholder="Filter Rules, conditions, Categories"
           action="/rules"
-          query={query}
-          hrefOf={(next) => ruleHref(selectedId, next, groupBy)}
+          filter={filter}
         >
           {selectedId && <input type="hidden" name="rule" value={selectedId} />}
           {groupBy !== 'category' && <input type="hidden" name="group" value={groupBy} />}
-        </UrlFilterBox>
-        <GroupByToggle groupBy={groupBy} selectedId={selectedId} query={query} />
+        </FilterBox>
+        <GroupByToggle groupBy={groupBy} selectedId={selectedId} query={filter.query} />
       </Toolbar>
       {rules.length === 0 ? (
         <p className="text-sm text-muted">
@@ -77,7 +78,13 @@ export function RuleFlow({ rules, groupBy, total, selectedId, query, drag }: Rul
             A ribbon is as thick as the Transactions its Rule matches now, dashed while the Rule is
             disabled. #1 runs first.
           </p>
-          <Flow rules={rules} groupBy={groupBy} selectedId={selectedId} query={query} drag={drag} />
+          <Flow
+            rules={rules}
+            groupBy={groupBy}
+            selectedId={selectedId}
+            query={filter.query}
+            drag={drag}
+          />
         </>
       )}
     </nav>

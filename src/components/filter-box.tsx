@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { GHOST_BUTTON_CLASS } from './surface';
 import { FILTER_BOX_CLASS } from './toolbar';
 import { Input } from './ui/input';
-import { useTypedFilter, type TypedFilter } from './use-typed-filter';
+import type { TypedFilter } from './use-typed-filter';
 
 interface FilterBoxProps {
   /** What it filters, as its accessible name says it: "Filter Tags". */
@@ -48,15 +48,4 @@ export function FilterBox({ label, placeholder, action, filter, children }: Filt
       )}
     </form>
   );
-}
-
-interface UrlFilterBoxProps extends Omit<FilterBoxProps, 'filter'> {
-  /** The filter in the URL. */
-  query: string;
-  hrefOf: (query: string) => string;
-}
-
-/** A filter box over a list the server filters: the list follows the URL as typing rests. */
-export function UrlFilterBox({ query, hrefOf, ...box }: UrlFilterBoxProps) {
-  return <FilterBox {...box} filter={useTypedFilter(query, hrefOf)} />;
 }

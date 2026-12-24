@@ -146,7 +146,7 @@ Other tables keep a layout of their own: the Transactions list and the Ledger (t
 
 One row over a list or a drawing (`Toolbar`, `src/components/toolbar.tsx`), with no card of its own: the filter box at the left, the choices beside it, and at the right the order or what is done with the whole list (Export CSV).
 
-- **The filter box** (`FilterBox`, `src/components/filter-box.tsx`) is 288px on every page, the full width on a phone. It filters as you type and keeps the filter in the URL once typing rests (`useTypedFilter`); `UrlFilterBox` is the same over a list the server filters. Payees, Tags and Rules use it.
+- **The filter box** (`FilterBox`, `src/components/filter-box.tsx`) is 288px on every page, the full width on a phone. It filters as you type and keeps the filter in the URL once typing rests (`useTypedFilter`). A link beside it carries what is typed, not yet in the URL. Payees, Tags and Rules use it.
 - **A search the server answers** over everything (Transactions, History, Apply all Rules) waits for its button, always Secondary: the page's main action is not a search.
 - **Choices** of a few exclusive values are the segmented control: the Period, an order, the Rules' grouping, the Transactions' dates.
 

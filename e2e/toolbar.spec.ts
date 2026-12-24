@@ -48,6 +48,20 @@ test('filters each list as it is typed, keeping the filter in the URL', async ({
   }
 });
 
+test('keeps a filter typed just before another choice of the toolbar', async ({ page }) => {
+  await page.goto('/tags');
+  await page.getByLabel('Filter Tags').fill('zzz-none');
+  await page.getByRole('group', { name: 'Order Tags' }).getByRole('link', { name: 'A–Z' }).click();
+  await expect(page).toHaveURL(/sort=name/);
+  await expect(page).toHaveURL(/q=zzz-none/);
+
+  await page.goto('/rules');
+  await page.getByLabel('Filter Rules').fill('zzz-none');
+  await page.getByRole('group', { name: 'Flow into' }).getByRole('link', { name: 'Payee' }).click();
+  await expect(page).toHaveURL(/group=payee/);
+  await expect(page).toHaveURL(/q=zzz-none/);
+});
+
 test('names a page in its skeleton the moment it is opened', async ({ page }) => {
   await page.goto('/settings');
   // Holds the page's data back, not what is prefetched with the link: the skeleton.
