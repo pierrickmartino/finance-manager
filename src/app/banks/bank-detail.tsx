@@ -1,5 +1,6 @@
 'use client';
 
+import { TotalAmount } from '@/components/total-amount';
 import Link from 'next/link';
 import { useFormatter } from '@/components/formatter-provider';
 import { SECTION_TITLE_CLASS, SMALL_BUTTON_CLASS, ROW_LINK_CLASS } from '@/components/surface';
@@ -33,7 +34,9 @@ export function BankDetail({ summary, blocks, pointedAccount, onPointAccount }: 
           {byCurrency.map(({ currency, amountMinor }) => (
             <div key={currency}>
               <dt className="text-xs text-muted">In {currency}</dt>
-              <dd className="font-medium tabular-nums">{fmt.amount(amountMinor, { currency })}</dd>
+              <dd className="font-medium tabular-nums">
+                <TotalAmount minor={amountMinor} currency={currency} fmt={fmt} />
+              </dd>
             </div>
           ))}
         </dl>

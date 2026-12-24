@@ -1,12 +1,12 @@
 'use client';
 
+import { TotalAmount } from '@/components/total-amount';
 import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
-import { RollingAmount } from '@/components/rolling-amount';
 import { LIST_ITEM_CLASS } from '@/components/surface';
-import { BASE_CURRENCY } from '@/lib/currency';
+
 import { transactionCountLabel } from '@/lib/text';
 import { LANE_GRID_CLASS, LANE_ROW_ATTRIBUTE, TRACK_CELL_CLASS } from './lane-grid';
 import type { Lane, LaneBar, Timeline, TimelineMonth } from './timeline';
@@ -158,7 +158,7 @@ function LaneAmount({ lane, month, readBar }: LaneAmountProps) {
           'Nothing counted'
         )
       ) : (
-        <RollingAmount text={fmt.amount(minor, { currency: BASE_CURRENCY })} />
+        <TotalAmount minor={minor} fmt={fmt} isRolling />
       )}
     </span>
   );

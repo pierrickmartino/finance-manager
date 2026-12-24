@@ -43,7 +43,11 @@ export function LedgerSummary({ ledger, fmt }: LedgerSummaryProps) {
           minor: ledger.moneyInMinor,
           tone: amountTone(ledger.moneyInMinor, 'text-positive'),
         },
-        { label: 'Money out', minor: ledger.moneyOutMinor, tone: amountTone(ledger.moneyOutMinor) },
+        {
+          label: 'Money out',
+          minor: -ledger.moneyOutMinor || 0,
+          tone: amountTone(ledger.moneyOutMinor),
+        },
       ]
     : [];
   const figures: Figure[] = [

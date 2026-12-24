@@ -58,7 +58,7 @@ export default async function CategoriesPage({ searchParams }: CategoriesPagePro
     getFormatter(),
   ]);
   const categories = groups.flatMap((group) => group.categories);
-  const datesOf = presetDates(today, dataStart.firstTransaction);
+  const datesOf = presetDates(today, dataStart.firstTransaction, fmt.date);
   const totals = new Map(categoryTotals.map((total) => [total.categoryId, total]));
   const byGroup = new Map(groupTotals.map((total) => [total.groupId, total]));
   const selected = selectGroup(groups, asked.groupId);

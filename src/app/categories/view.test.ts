@@ -1,8 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Category, CategoryGroup, CategoryGroupType } from '@/server/services/categories';
-import { createFormatter, DEFAULT_DISPLAY_SETTINGS } from '@/lib/format';
 import {
-  categoryTotalText,
   groupsByType,
   selectCategory,
   selectGroup,
@@ -75,18 +73,6 @@ describe('usagePercent', () => {
 
   test('is zero when no Category has Transactions', () => {
     expect(usagePercent(0, 0)).toBe(0);
-  });
-});
-
-describe('categoryTotalText', () => {
-  const fmt = createFormatter(DEFAULT_DISPLAY_SETTINGS);
-
-  test('shows a Category total in CHF, signed as booked', () => {
-    expect(categoryTotalText(-123456, fmt)).toBe(fmt.amount(-123456, { currency: 'CHF' }));
-  });
-
-  test('shows a dash when nothing was booked in the Period', () => {
-    expect(categoryTotalText(null, fmt)).toBe('—');
   });
 });
 

@@ -66,7 +66,7 @@ export default async function TagsPage({ searchParams }: TagsPageProps): Promise
           tagCount={tags.length}
           location={location}
           today={today}
-          dates={presetDates(today, dataStart.firstTransaction)}
+          dates={presetDates(today, dataStart.firstTransaction, fmt.date)}
         />
         <PeriodPendingRegion className="flex flex-col gap-3">
           <TagsToolbar location={location} />

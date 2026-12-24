@@ -16,12 +16,10 @@ import {
 const fmt = createFormatter(DEFAULT_DISPLAY_SETTINGS);
 
 describe('aroundDate', () => {
-  it('names the day and month in the current year', () => {
-    expect(aroundDate('2025-04-05', '2025-03-20')).toBe('around 5 April');
-  });
-
-  it('adds the year when it is not the current one', () => {
-    expect(aroundDate('2026-01-02', '2025-12-20')).toBe('around 2 January 2026');
+  it("writes the estimate in the user's date format", () => {
+    expect(aroundDate('2025-04-05', fmt)).toBe('around 05.04.2025');
+    const iso = createFormatter({ ...DEFAULT_DISPLAY_SETTINGS, dateFormat: 'yyyy-mm-dd' });
+    expect(aroundDate('2025-04-05', iso)).toBe('around 2025-04-05');
   });
 });
 
@@ -212,18 +210,18 @@ describe('paymentRowData', () => {
   };
 
   it('lists the latest six charges, newest first, and keeps every charge for Dismiss', () => {
-    const row = paymentRowData(payment, '2025-08-20', fmt);
+    const row = paymentRowData(payment, fmt);
     expect(row.latestCharges).toHaveLength(6);
     expect(row.latestCharges[0]).toMatchObject({
       dateText: '05.08.2025',
       amountText: 'CHF 21.90',
     });
     expect(row.charges).toHaveLength(8);
-    expect(row.nextText).toBe('Next around 5 September');
+    expect(row.nextText).toBe('Next around 05.09.2025');
   });
 
   it('has no yearly cost, as a figure or as text, without an FX rate', () => {
-    const row = paymentRowData(payment, '2025-08-20', fmt);
+    const row = paymentRowData(payment, fmt);
     expect(row.yearlyMinor).toBeNull();
     expect(row.yearlyText).toBeNull();
   });

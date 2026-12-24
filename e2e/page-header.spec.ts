@@ -79,9 +79,7 @@ test('the Period stands in the header, left of the main action, its dates beside
     const add = (await header.locator('a, button').filter({ hasText: /^Add/ }).boundingBox())!;
     expect(period.x + period.width, path).toBeLessThanOrEqual(add.x);
     expect(Math.abs(period.y - add.y), `${path}: one row`).toBeLessThan(8);
-    await expect(header, path).toContainText(
-      /\d{1,2} [A-Z][a-z]{2}.* – \d{1,2} [A-Z][a-z]{2} \d{4}/,
-    );
+    await expect(header, path).toContainText(/\d{2}\.\d{2}\.\d{4} – \d{2}\.\d{2}\.\d{4}/);
   }
 
   // Only the Ledger is read over a Period.

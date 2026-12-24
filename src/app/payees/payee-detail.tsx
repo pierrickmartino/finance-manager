@@ -1,3 +1,4 @@
+import { TotalAmount } from '@/components/total-amount';
 import { GoLink } from '@/components/links';
 import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
@@ -32,7 +33,6 @@ import { LocationFields } from './form-location';
 import { payeesHref, type PayeesPageLocation } from './location';
 import { GrownBars } from './open-payee';
 import { payeeTransactionsHref } from './payee-links';
-import { payeeTotalText } from './view';
 
 interface PayeeDetailProps {
   payee: Payee;
@@ -155,7 +155,7 @@ function TotalLine({ payeeId, payeeTotal, periodLabel, fmt }: TotalLineProps) {
   return (
     <p data-pane-part="total" className="px-4 pt-3 text-sm text-muted">
       <span className="font-medium text-ink tabular-nums">
-        {payeeTotalText(payeeTotal?.totalMinor ?? null, fmt)}
+        <TotalAmount minor={payeeTotal?.totalMinor ?? null} fmt={fmt} />
       </span>
       {' · '}
       <Link href={href} className={TEXT_LINK_CLASS}>

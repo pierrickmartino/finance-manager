@@ -44,7 +44,7 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
     loadDataStart(ctx),
     getFormatter(),
   ]);
-  const dates = presetDates(today, dataStart.firstTransaction);
+  const dates = presetDates(today, dataStart.firstTransaction, fmt.date);
   const totals = new Map(payeeTotals.map((payeeTotal) => [payeeTotal.payeeId, payeeTotal]));
   const selected = payees.find(({ id }) => id === asked.payeeId);
   const location = { ...asked, payeeId: selected?.id };

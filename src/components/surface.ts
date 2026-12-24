@@ -8,27 +8,29 @@
 
 /** The page's one h1: the display face, kept compact so the page's content comes first. */
 export const PAGE_TITLE_CLASS = 'font-display text-2xl leading-tight tracking-tight text-pretty';
-/** A section within a page (h2), and the title of a detail panel: the display face, one step down. */
+/**
+ * A section within a page (h2): a Bank in the Accounts list, a tile, the title of a detail panel.
+ * The display face, one step down.
+ */
 export const SECTION_TITLE_CLASS = 'font-display text-lg leading-snug tracking-tight';
 /**
- * A label heading a group inside a list, pane or table: the Pages menu's groups, a Bank in the
- * Accounts list, a Category type, a Payee initial, a detail pane's "Recent Transactions", a
+ * A label heading a group inside a list, pane or table: the Pages menu's groups,
+ * a Category type, a Payee initial, a detail pane's "Recent Transactions", a
  * table's column heads. Small and `muted`, in sentence case: never letter-spaced capitals,
  * never `faint` (too light for words).
  */
 export const GROUP_LABEL_CLASS = 'text-xs font-medium text-muted';
-/** A number that is the point of its page (a balance, a total), in the display face. */
-export const HEADLINE_AMOUNT_CLASS = 'font-display text-3xl tracking-tight tabular-nums';
 /**
- * A Key figure's amount, one of Analytics' ruled row of figures: the headline amount from `sm`
- * up, a step smaller on phones where two figures share the width. It wraps after its Currency only
- * on a phone, never cut.
+ * A number that is the point of its page, or one of its key figures, in the display face: one size
+ * on every page, a step smaller on a phone. It wraps after its Currency only there, never cut.
  */
-export const KEY_FIGURE_AMOUNT_CLASS =
+export const HEADLINE_AMOUNT_CLASS =
   'font-display text-xl leading-tight tracking-tight tabular-nums sm:text-3xl sm:whitespace-nowrap';
+/** The label over such a number. */
+export const FIGURE_LABEL_CLASS = 'text-sm text-ink-soft';
 /**
- * The figure a statement is about, set above it (Profit and loss's Profit): a step under the Key
- * figures, which lead the page (ADR-0047). Narrowed display face, tight leading.
+ * A figure within a part of the page: the one a statement is about (Profit and loss's Profit) or a
+ * tile's. A step under the headline amount, which leads the page (ADR-0047).
  */
 export const STATEMENT_HEADLINE_CLASS =
   'font-display text-xl leading-tight tracking-tight tabular-nums sm:text-2xl';

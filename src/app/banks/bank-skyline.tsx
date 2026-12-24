@@ -1,13 +1,18 @@
 'use client';
 
+import { owedOf } from '@/lib/mortgages/owed';
+import { TotalAmount } from '@/components/total-amount';
 import { MotionConfig, useReducedMotion } from 'motion/react';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
-import { RollingAmount } from '@/components/rolling-amount';
-import { HEADLINE_AMOUNT_CLASS, SMALL_BUTTON_CLASS } from '@/components/surface';
+import {
+  HEADLINE_AMOUNT_CLASS,
+  SMALL_BUTTON_CLASS,
+  FIGURE_LABEL_CLASS,
+} from '@/components/surface';
 import { minWidthQuery } from '@/lib/breakpoints';
-import { BASE_CURRENCY } from '@/lib/currency';
+
 import { createSharedSubscription } from '@/lib/shared-subscription';
 import type { AccountBalance } from '@/server/services/accounts/balances';
 import { BankColumn } from './bank-column';
@@ -145,14 +150,14 @@ function Readout({ summaries, shown }: ReadoutProps) {
   const missingRates = read.reduce((total, summary) => total + summary.missingRates, 0);
   return (
     <div className="min-w-0">
-      <p className="truncate text-sm text-muted">
+      <p className={`truncate ${FIGURE_LABEL_CLASS}`}>
         {shown
           ? shown.bank.name
           : `${summaries.length} Bank${summaries.length === 1 ? '' : 's'} together`}
         {held > 0 && ` · ${fmt.percent(held / heldByAll)} of what your Banks hold`}
       </p>
       <p className={HEADLINE_AMOUNT_CLASS}>
-        <RollingAmount text={fmt.amount(totalMinor, { currency: BASE_CURRENCY })} />
+        <TotalAmount minor={totalMinor} fmt={fmt} isRolling />
       </p>
       {missingRates > 0 && (
         <p className="text-xs text-warning">
@@ -177,7 +182,7 @@ function LoansToggle({ summaries, hasLoans, onChange }: LoansToggleProps) {
   return (
     <div className="flex items-center gap-3 text-xs text-muted">
       <span className="tabular-nums">
-        Loans {fmt.amount(totalMinor, { currency: BASE_CURRENCY })}
+        Loans <TotalAmount minor={owedOf(totalMinor)} fmt={fmt} />
         {!hasLoans && ', not drawn'}
       </span>
       <button

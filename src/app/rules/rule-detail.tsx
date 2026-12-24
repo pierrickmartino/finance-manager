@@ -8,6 +8,7 @@ import {
   GHOST_BUTTON_CLASS,
   SECTION_TITLE_CLASS,
   TEXT_LINK_CLASS,
+  GROUP_LABEL_CLASS,
 } from '@/components/surface';
 import type { ActionResult } from '@/server/actions';
 import type { RuleActionPart, RuleSummary } from './view';
@@ -61,7 +62,7 @@ export function RuleDetail({ rule, position, total, isPending, moveBy }: RuleDet
       </dl>
 
       <div className="flex flex-col gap-3">
-        <h3 className="text-sm font-semibold">When a Transaction matches all of</h3>
+        <h3 className={GROUP_LABEL_CLASS}>When a Transaction matches all of</h3>
         <ul aria-label="Conditions" className="flex flex-col items-start gap-1.5">
           {rule.conditions.map((condition, i) => (
             <li key={i} className={`${CHIP} bg-sunken text-ink-soft`}>
@@ -69,7 +70,7 @@ export function RuleDetail({ rule, position, total, isPending, moveBy }: RuleDet
             </li>
           ))}
         </ul>
-        <h3 className="text-sm font-semibold">Then set</h3>
+        <h3 className={GROUP_LABEL_CLASS}>Then set</h3>
         {rule.actions.length === 0 ? (
           <p className="text-sm text-muted">Nothing</p>
         ) : (

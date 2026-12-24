@@ -299,8 +299,8 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
     await profitAndLoss;
   const hasComparison = rows.some((row) => row.change !== null);
   const dates = { from: reading.from, to: reading.to };
-  const periodWords = periodDates(dates);
-  const comparisonWords = `vs ${periodDates(comparisonPeriod(reading.period, dates))}`;
+  const periodWords = periodDates(dates, fmt.date);
+  const comparisonWords = `vs ${periodDates(comparisonPeriod(reading.period, dates), fmt.date)}`;
   const headline = rows.find((row) => row.id === 'profit');
   const notes = notesOf(rows);
   return (

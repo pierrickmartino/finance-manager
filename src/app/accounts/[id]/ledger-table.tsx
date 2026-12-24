@@ -57,7 +57,7 @@ export function LedgerTable({ ledger, selected, fmt }: LedgerTableProps) {
         <span className="font-medium text-ink-soft">
           {presetLabel(ledger.preset, ledger.period.to)}
         </span>{' '}
-        · {periodDates(ledger.period)}
+        · {periodDates(ledger.period, fmt.date)}
       </p>
       <LedgerSummary ledger={ledger} fmt={fmt} />
       <MissingRateNote ledger={ledger} fmt={fmt} />
@@ -314,7 +314,7 @@ function MonthRow({ month, showsMoney, fmt, amount }: MonthRowProps) {
         {note && <span className="font-normal text-muted"> · {note}</span>}
         {showsMoney && (
           <div className={`${PHONE} text-xs font-normal text-muted tabular-nums`}>
-            In {amount(month.moneyInMinor)} · Out {amount(month.moneyOutMinor)}
+            In {amount(month.moneyInMinor)} · Out {amount(-month.moneyOutMinor || 0)}
           </div>
         )}
       </SpanningCell>
@@ -322,7 +322,7 @@ function MonthRow({ month, showsMoney, fmt, amount }: MonthRowProps) {
         {showsMoney ? amount(month.moneyInMinor) : ''}
       </td>
       <td className={`${WIDE} ${AMOUNT_CELL} ${amountTone(month.moneyOutMinor)}`}>
-        {showsMoney ? amount(month.moneyOutMinor) : ''}
+        {showsMoney ? amount(-month.moneyOutMinor || 0) : ''}
       </td>
       <td className={AMOUNT_CELL}>
         <span className="text-xs font-normal text-muted">

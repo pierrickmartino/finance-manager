@@ -1,8 +1,9 @@
+import { TotalAmount } from '@/components/total-amount';
 import { Icon } from '@/components/app-shell/icon';
 import Link from 'next/link';
 import { NAV_FORWARD } from '@/components/nav-transition';
 import { GO_LINK_CLASS } from '@/components/surface';
-import { BASE_CURRENCY } from '@/lib/currency';
+
 import type { Formatter } from '@/lib/format';
 import { NET_WORTH_INCLUDING_PENSION, PENSION_PATH } from '@/lib/pension/links';
 import type { NetWorthIncludingPension } from '@/server/services/reporting/net-worth-including-pension';
@@ -31,7 +32,7 @@ export function PensionLine({ figure, isToday, fmt }: PensionLineProps) {
               {NET_WORTH_INCLUDING_PENSION}
               {!isToday && ' today'}{' '}
               <span className="whitespace-nowrap tabular-nums">
-                {fmt.amount(figure.totalMinor, { currency: BASE_CURRENCY })}
+                <TotalAmount minor={figure.totalMinor} fmt={fmt} />
               </span>
               {figure.isPartial && ' (partial)'}
             </>

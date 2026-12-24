@@ -76,7 +76,7 @@ test('the Recurring payments page lists a monthly charge with its yearly cost, w
   await expect(row).toContainText('Monthly');
   await expect(row).toContainText('CHF 262.80');
   await expect(row).toContainText('CHF 21.90 × 12');
-  await expect(row).toContainText(/Next around \d{1,2} [A-Z][a-z]+/);
+  await expect(row).toContainText(/Next around \d{2}\.\d{2}\.\d{4}/);
   await expect(row.getByRole('list', { name: 'Flags' })).toHaveText('New');
 
   await row.getByRole('button', { expanded: false }).click();
@@ -129,7 +129,7 @@ test('leaving a Recurring payment out shows the yearly cost without it, and save
 
   await expect(count).not.toBeChecked();
   await expect(total).toContainText(/Yearly cost without 1 of \d+/);
-  await expect(total).toContainText('CHF -262.80 a year. Nothing is cancelled or saved.');
+  await expect(total).toContainText('CHF -263 a year. Nothing is cancelled or saved.');
   await expect(total.getByRole('status')).toHaveText(/^CHF .+ a year without 1 of \d+$/);
 
   await total.getByRole('button', { name: 'Put all back' }).click();

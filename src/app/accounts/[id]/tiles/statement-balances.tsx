@@ -1,4 +1,4 @@
-import { BADGE_CLASS } from '@/components/surface';
+import { BADGE_CLASS, STATEMENT_HEADLINE_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import type { LedgerStatementBalanceRow } from '@/server/services/accounts/ledger';
 
@@ -32,7 +32,7 @@ export function StatementBalancesGlance({
         <p className="text-muted">No Statement balances in this Period.</p>
       ) : (
         <p>
-          <span className="font-display text-2xl tracking-tight tabular-nums">
+          <span className={STATEMENT_HEADLINE_CLASS}>
             {agreeing} of {checks.length}
           </span>{' '}
           <span className="text-muted">agree</span>

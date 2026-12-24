@@ -1,5 +1,6 @@
 'use client';
 
+import { TotalAmount } from '@/components/total-amount';
 import { motion } from 'motion/react';
 import Link, { useLinkStatus } from 'next/link';
 import { useFormatter } from '@/components/formatter-provider';
@@ -10,7 +11,8 @@ import type { MapPayee } from './map-model';
 import { barsLayoutId, tileLayoutId } from './motion';
 import { payeeSparklineText } from './payee-sparkline';
 import type { MapSize } from './use-map-size';
-import { payeeCountText, payeeTotalText } from './view';
+import { moneyOutOf } from './map-model';
+import { payeeCountText } from './view';
 
 /** The air between two tiles. */
 const GAP_PX = 4;
@@ -84,11 +86,11 @@ export function PayeeTile({ payee, rect, size, href, onPoint }: PayeeTileProps) 
               !hasTotal
                 ? 'sr-only'
                 : isHeadline
-                  ? 'font-display text-2xl tracking-tight tabular-nums'
+                  ? 'font-display text-lg tracking-tight sm:text-2xl tabular-nums'
                   : 'text-xs text-muted tabular-nums'
             }
           >
-            {payeeTotalText(payee.totalMinor, fmt)}
+            <TotalAmount minor={moneyOutOf(payee)} fmt={fmt} />
           </span>
         </motion.span>
       </Link>
@@ -161,7 +163,9 @@ export function SmallerTile({ count, totalMinor, layoutId, rect, size, onZoom }:
           <span className="text-sm leading-tight font-medium">
             {count} smaller Payee{count === 1 ? '' : 's'}
           </span>{' '}
-          <span className="text-xs text-muted tabular-nums">{payeeTotalText(totalMinor, fmt)}</span>
+          <span className="text-xs text-muted tabular-nums">
+            <TotalAmount minor={moneyOutOf({ totalMinor })} fmt={fmt} />
+          </span>
         </motion.span>
       </button>
     </motion.li>

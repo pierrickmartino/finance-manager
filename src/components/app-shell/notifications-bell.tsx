@@ -64,7 +64,7 @@ function bellLabel(unreadCount: number): string {
 
 /** Under the bar: spanning a phone's screen within its gutters, from `sm` hung on the bell. */
 const POPOVER_PLACEMENT =
-  'fixed inset-x-4 top-(--bar-height) sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-1 sm:w-[24rem]';
+  'fixed inset-x-4 top-(--bar-height) sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-1 sm:w-[24rem] max-h-[calc(100dvh-var(--bar-height)-1rem)] overflow-y-auto';
 
 interface NotificationsBellProps {
   /** The current Attention items, in display order, as the server works them out. */

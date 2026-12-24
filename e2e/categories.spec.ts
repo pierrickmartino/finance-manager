@@ -278,16 +278,16 @@ test('reads a group over its Period: its total, its bars by Category and its lat
   const node = groupList
     .getByRole('list', { name: 'Money out' })
     .getByRole('link', { name: new RegExp(groupName) });
-  await expect(node).toContainText("CHF 1'620.00");
+  await expect(node).toContainText("CHF 1'620");
   await expect(node).toHaveAttribute('aria-current', 'page');
   const unfolded = groupList.getByRole('list', { name: 'Categories of the open group' });
   await expect(unfolded.getByRole('link')).toHaveText([
-    new RegExp(`${rent}.*1'600\\.00`),
-    new RegExp(`${power}.*20\\.00`),
+    new RegExp(`${rent}.*1'600`),
+    new RegExp(`${power}.*20`),
   ]);
 
   const pane = page.getByRole('region', { name: `Group ${groupName}` });
-  await expect(pane.getByText("CHF -1'620.00 · 2 Transactions · Last 12 months")).toBeVisible();
+  await expect(pane.getByText("CHF -1'620 · 2 Transactions · Last 12 months")).toBeVisible();
   const chart = pane.getByRole('figure', { name: `${groupName} by month` });
   // Every bar opens the group's Transactions in its Interval, and the bars take Tab once.
   const bars = chart.getByRole('link');
@@ -301,7 +301,7 @@ test('reads a group over its Period: its total, its bars by Category and its lat
   // A Category narrows the total, the bars (now links to its Transactions) and the list
   await pane.getByRole('link', { name: power, exact: true }).click();
   await expect(page).toHaveURL(/category=/);
-  await expect(pane.getByText('CHF -20.00 · 1 Transaction · Last 12 months')).toBeVisible();
+  await expect(pane.getByText('CHF -20 · 1 Transaction · Last 12 months')).toBeVisible();
   await expect(
     pane.getByRole('figure', { name: `${power} by month` }).getByRole('link'),
   ).toHaveCount(13);
@@ -318,7 +318,7 @@ test('reads a group over its Period: its total, its bars by Category and its lat
     .click();
   await expect(page).toHaveURL(/period=all-time/);
   await expect(page).toHaveURL(/category=/);
-  await expect(pane.getByText(/^CHF -1'019\.00 · 2 Transactions · /)).toBeVisible();
+  await expect(pane.getByText(/^CHF -1'019 · 2 Transactions · /)).toBeVisible();
 
   // Escape, or the link beside the total, clears the Category
   await expect(pane.getByRole('link', { name: `Show all of ${groupName}` })).toBeVisible();

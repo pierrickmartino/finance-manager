@@ -102,9 +102,9 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
               <>
                 {hasTiles && (
                   <PeriodDates
-                    dates={periodDates(ledger.period)}
+                    dates={periodDates(ledger.period, fmt.date)}
                     // "All" starts where this Account's data does, which only its own page reads.
-                    presetDates={{ ...presetDates(today), 'all-time': undefined }}
+                    presetDates={{ ...presetDates(today, null, fmt.date), 'all-time': undefined }}
                   />
                 )}
                 <p>

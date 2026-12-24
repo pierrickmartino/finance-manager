@@ -1,3 +1,4 @@
+import type { PercentBase } from '@/lib/reporting/percent-of';
 import { analyticsDrillUrl } from '@/lib/analytics/links';
 import type { ServiceContext } from '../context';
 import { runReportQuery, type ReportTable } from '../reporting';
@@ -21,7 +22,6 @@ import {
   periodChange,
   type GoodDirection,
   type KeyFigureChange,
-  type PercentBase,
 } from './key-figure-change';
 import type { SparklinePoint } from './key-figure-sparklines';
 import { bridgeRows, type BridgeLoads, type BridgeFigures } from './profit-and-loss-bridge';

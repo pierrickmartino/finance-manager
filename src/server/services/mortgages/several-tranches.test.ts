@@ -201,7 +201,7 @@ describe('Naming the Tranche a repayment is for', () => {
 
     expect(classified.tranche).toEqual({
       id: a.id,
-      name: 'Mortgage account · 2020-01-01',
+      name: 'Mortgage account · 01.01.2020',
       accountId: account.id,
     });
   });

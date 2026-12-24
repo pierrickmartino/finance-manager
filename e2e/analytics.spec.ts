@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { periodDates } from '../src/lib/analytics/period';
-import { formatPeriod } from '../src/lib/format';
+import { createFormatter, DEFAULT_DISPLAY_SETTINGS, formatPeriod } from '../src/lib/format';
 import { createAccount, listAccounts } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
 import {
@@ -53,6 +53,8 @@ import {
 } from './support/analytics';
 import { withoutSectionReveal } from './support/view-transitions';
 
+const writeDate = createFormatter(DEFAULT_DISPLAY_SETTINGS).date;
+
 // The sections' fade-in has its own spec (analytics-reveal.spec.ts); these measure and point.
 test.beforeEach(({ page }) => withoutSectionReveal(page));
 
@@ -75,7 +77,9 @@ test('/ lands on Analytics over Last 12 months, its dates in words', async ({ pa
   await expect(control.getByLabel('From', { exact: true })).toHaveCount(0);
   await expect(control.getByRole('button')).toHaveCount(0);
   await expect(
-    page.getByTestId('page-header').getByText(periodDates({ from: ROLLING_START, to: TODAY })),
+    page
+      .getByTestId('page-header')
+      .getByText(periodDates({ from: ROLLING_START, to: TODAY }, writeDate)),
   ).toBeVisible();
 });
 
@@ -496,12 +500,12 @@ test("a Key figure's change line opens both stretches of days, and Net worth's t
     await expect(changeOf(name)).toHaveAccessibleName(/CHF/);
   }
   // Net worth's caption says "Today", so its line shows the day it is compared with.
-  await expect(changeOf('Net worth')).toContainText(/vs \d{1,2} [A-Z][a-z]{2}/);
+  await expect(changeOf('Net worth')).toContainText(/vs \d{2}\.\d{2}\.\d{4}/);
   await expect(changeOf('Net cash flow')).not.toContainText(' vs ');
   // The 365 days before the Period, which end last year.
   await expect(changeOf('Net cash flow')).toHaveAccessibleName(
     new RegExp(
-      `^(Up|Down|Unchanged) .*vs \\d+ \\w+( \\d{4})? – \\d+ \\w+ ${beforePeriod.slice(0, 4)}`,
+      `^(Up|Down|Unchanged) .*vs [\\d.]{10} – \\d{2}\\.\\d{2}\\.${beforePeriod.slice(0, 4)}`,
     ),
   );
 

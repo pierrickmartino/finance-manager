@@ -33,7 +33,7 @@ import {
 import { listRealEstate } from '@/server/services/real-estate';
 import { AddTrancheForm, UnpledgeButton } from '../mortgage-forms';
 import { mortgagePeriodOf, type MortgageParams } from '../view';
-import { KeyFigures } from './key-figures';
+import { MortgageFigures } from './key-figures';
 import { ManageMortgage } from './manage-mortgage';
 import { MortgagePeriodControl } from './mortgage-period-control';
 import { PeriodBreakdown, PeriodSection } from './period-section';
@@ -91,7 +91,7 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
       ]),
     );
 
-  const dates = presetDates(today, dataStart.firstTransaction);
+  const dates = presetDates(today, dataStart.firstTransaction, fmt.date);
 
   return (
     <NavTransition>
@@ -118,7 +118,7 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
           />
           <PeriodPendingRegion>
             <div className="flex flex-col gap-8">
-              <KeyFigures summary={summary} period={period} fmt={fmt} />
+              <MortgageFigures summary={summary} period={period} fmt={fmt} />
               <TrancheTimeline summary={summary} fmt={fmt} />
               <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-2">
                 <PeriodSection period={period} fmt={fmt} />

@@ -43,7 +43,7 @@ test('adds a Holder, names it on a 3a Account and sees that Account in its total
   await drawer.getByLabel('Holder name').fill(holder);
   await drawer.getByRole('button', { name: 'Add Holder' }).click();
   await expect(drawer).toBeHidden();
-  await expect(page.getByRole('region', { name: holder })).toContainText('CHF 0.00');
+  await expect(page.getByRole('region', { name: holder })).toContainText('Total CHF 0');
 
   const account = await withServices(async (ctx) => {
     const bank = await createBank(ctx, { name: `VIAC ${suffix}` });
@@ -70,7 +70,7 @@ test('adds a Holder, names it on a 3a Account and sees that Account in its total
   await page.goto('/accounts/pension');
   const section = page.getByRole('region', { name: holder });
   await expect(section.getByRole('link', { name: accountName })).toContainText("CHF 12'345.67");
-  await expect(section).toContainText("Total CHF 12'345.67");
+  await expect(section).toContainText("Total CHF 12'346");
   expect((await textContrastFailures(page)).failures).toEqual([]);
 
   // Kept while the Account names it, saying why
@@ -94,7 +94,7 @@ test('adds a Holder, names it on a 3a Account and sees that Account in its total
   await saveSettings(page);
   await expect(page.getByLabel('Kind')).toHaveText('Savings');
   await page.goto('/accounts/pension');
-  await expect(section).toContainText('CHF 0.00');
+  await expect(section).toContainText('Total CHF 0');
 
   // Then it can go
   await section.getByLabel(`Edit ${holder}`).click();
@@ -140,9 +140,9 @@ test('adds a Holder and a Pension asset with a value, then sees Net worth includ
 
   // On the Pension page: the asset under its Holder, and the figure it counts in
   await page.goto('/accounts/pension');
-  await expect(section).toContainText("Total CHF 250'000.00");
+  await expect(section).toContainText("Total CHF 250'000");
   const figure = page.getByRole('group', { name: 'Net worth including pension' });
-  const amount = /CHF -?[\d']+\.\d{2}/;
+  const amount = /CHF -?[\d']+/;
   await expect(figure).toContainText(amount);
   const stated = (await figure.textContent())!.match(amount)![0];
   expect((await textContrastFailures(page)).failures).toEqual([]);
@@ -209,7 +209,7 @@ test('adds a Pension asset, enters its values and closes it with a final zero', 
 
   await page.goto('/accounts/pension');
   await expect(section.getByRole('link', { name })).toContainText('Before tax');
-  await expect(section).toContainText("Total CHF 120'000.00");
+  await expect(section).toContainText("Total CHF 120'000");
   expect((await textContrastFailures(page)).failures).toEqual([]);
 
   // Its Holder is kept while it names it, saying why
@@ -224,7 +224,7 @@ test('adds a Pension asset, enters its values and closes it with a final zero', 
   await page.goto('/accounts/pension');
   await expect(section.getByRole('heading', { name: 'Closed Pension assets' })).toBeVisible();
   await expect(section.getByRole('link', { name })).toContainText('Closed');
-  await expect(section).toContainText('Total CHF 0.00');
+  await expect(section).toContainText('Total CHF 0');
 
   // Deleted, it is gone, and the Pension page opens
   await section.getByRole('link', { name }).click();
@@ -300,7 +300,7 @@ test('adds a Life policy, enters its surrender values and closes it with a final
 
   await page.goto('/accounts/pension');
   await expect(row).toContainText('Surrender value');
-  await expect(section).toContainText("Total CHF 21'500.00");
+  await expect(section).toContainText("Total CHF 21'500");
   expect((await textContrastFailures(page)).failures).toEqual([]);
 
   // Net worth counts it: the Accounts page lists it with its value on the date
@@ -329,7 +329,7 @@ test('adds a Life policy, enters its surrender values and closes it with a final
   await expect(today).toContainText('Closed');
   await page.goto('/accounts/pension');
   await expect(section.getByRole('heading', { name: 'Closed Life policies' })).toBeVisible();
-  await expect(section).toContainText('Total CHF 0.00');
+  await expect(section).toContainText('Total CHF 0');
 
   // Edited, then deleted, it is gone and the Pension page opens
   await row.click();

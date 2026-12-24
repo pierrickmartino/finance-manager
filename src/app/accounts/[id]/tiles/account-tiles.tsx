@@ -1,5 +1,6 @@
+import { FigureChange } from '@/components/signed-change';
 import type { ReactNode } from 'react';
-import { HEADLINE_AMOUNT_CLASS } from '@/components/surface';
+import { HEADLINE_AMOUNT_CLASS, STATEMENT_HEADLINE_CLASS } from '@/components/surface';
 import type { AccountTile, LedgerList } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
 import type { Ledger, LedgerStatementBalanceRow } from '@/server/services/accounts/ledger';
@@ -99,7 +100,13 @@ function balanceTile(ledger: Ledger, fmt: Formatter, columns: string): TileConte
         </p>
         {chf && <ChfLine chf={chf.closing} fmt={fmt} />}
         <p className="mt-1 text-sm text-muted tabular-nums">
-          {signedAmount(change, currency, fmt)} since {fmt.date(opening.date)}
+          <FigureChange
+            minor={change}
+            earlierMinor={opening.balanceMinor}
+            currency={currency}
+            fmt={fmt}
+          />{' '}
+          since {fmt.date(opening.date)}
         </p>
         <BalanceChart {...drawn} className="mt-3 h-32 w-full flex-1" />
       </>
@@ -138,11 +145,11 @@ function moneyTile(ledger: Ledger, fmt: Formatter): TileContent {
     span: 'md:col-span-6 xl:col-span-5 xl:row-span-2',
     glance: (
       <>
-        <p className="font-display text-2xl tracking-tight">
+        <p className={STATEMENT_HEADLINE_CLASS}>
           <RollingAmount text={signedAmount(moneyInMinor + moneyOutMinor, currency, fmt)} />
         </p>
         <p className="mt-1 text-sm text-muted tabular-nums">
-          In {amount(moneyInMinor)} · Out {amount(moneyOutMinor)}
+          In {amount(moneyInMinor)} · Out {amount(-moneyOutMinor || 0)}
         </p>
         <MoneyChart months={months} className="mt-4 min-h-28 flex-1" />
       </>
@@ -160,7 +167,7 @@ function moneyTile(ledger: Ledger, fmt: Formatter): TileContent {
                 <span className={minor > 0 ? 'text-positive' : 'text-muted'}>{amount(minor)}</span>
               ),
             },
-            { label: 'Money out', cell: (month) => amount(month.moneyOutMinor) },
+            { label: 'Money out', cell: (month) => amount(-month.moneyOutMinor || 0) },
             {
               label: `Net (${currency})`,
               cell: (month) => amount(month.moneyInMinor + month.moneyOutMinor),

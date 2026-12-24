@@ -1,11 +1,11 @@
 'use client';
 
+import { TotalAmount } from '@/components/total-amount';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
 import { GROUP_LABEL_CLASS, LINK_BUTTON_CLASS } from '@/components/surface';
 import type { MapPayee } from './map-model';
-import { payeeTotalText } from './view';
 
 /** How many Payees a strip names before the rest wait behind "All N". */
 const SHOWN_COUNT = 24;
@@ -37,7 +37,7 @@ export function PayeeStrip({ label, payees, hrefOf }: PayeeStripProps) {
             >
               <span className="truncate">{name}</span>
               <span className={totalMinor === null ? 'sr-only' : 'text-muted tabular-nums'}>
-                {payeeTotalText(totalMinor, fmt)}
+                <TotalAmount minor={totalMinor} fmt={fmt} />
               </span>
             </Link>
           </li>

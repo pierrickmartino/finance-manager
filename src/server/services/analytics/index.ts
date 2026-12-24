@@ -9,6 +9,7 @@ import {
   readStart,
   type IntervalGrain,
   type PeriodPreset,
+  type DateWriter,
 } from '@/lib/analytics/period';
 import { categoriesPerIntervalDrillOrigin } from '@/lib/reporting/drill-origin';
 import type { ServiceContext } from '../context';
@@ -145,6 +146,7 @@ function loadPinnableSections(
   readingFor: (section: PinnableSection) => SectionReading,
   shared: BridgeLoads,
   dataStart: DataStart,
+  writeDate?: DateWriter,
 ): PinnableSections {
   return {
     incomeVsExpense: pinnable(readingFor('income-vs-expense'), ({ reading }) =>
@@ -159,8 +161,8 @@ function loadPinnableSections(
         reading,
         isPinned
           ? {
-              comparison: loadComparison(ctx, reading, dataStart),
-              trend: netWorthTrend(ctx, reading),
+              comparison: loadComparison(ctx, reading, dataStart, writeDate),
+              trend: netWorthTrend(ctx, reading, writeDate),
             }
           : shared,
       ),
@@ -192,6 +194,7 @@ export async function loadAnalytics(
   ctx: ServiceContext,
   period: Period,
   cardPeriods: CardPeriods = NO_PINS,
+  writeDate?: DateWriter,
 ): Promise<AnalyticsView> {
   const today = swissToday();
   const dataStart = await loadDataStart(ctx);
@@ -203,13 +206,13 @@ export async function loadAnalytics(
   const balances = accountBalances(ctx, today);
   const sections: SharedSections = {
     balances,
-    trend: netWorthTrend(ctx, reading),
+    trend: netWorthTrend(ctx, reading, writeDate),
   };
-  const comparison = loadComparison(ctx, reading, dataStart);
+  const comparison = loadComparison(ctx, reading, dataStart, writeDate);
   const readingFor = sectionReadings(reading, dataStart.firstTransaction);
   return {
     today,
-    presetDates: presetDates(today, dataStart.firstTransaction),
+    presetDates: presetDates(today, dataStart.firstTransaction, writeDate),
     hasTransactions: dataStart.firstTransaction !== null,
     reading,
     readingFor,
@@ -218,7 +221,13 @@ export async function loadAnalytics(
       spendingInsights: lastCompleteMonthInsights(ctx, reading),
       recentTransactions: recentTransactions(ctx),
       accountBalances: balances,
-      ...loadPinnableSections(ctx, readingFor, { comparison, trend: sections.trend }, dataStart),
+      ...loadPinnableSections(
+        ctx,
+        readingFor,
+        { comparison, trend: sections.trend },
+        dataStart,
+        writeDate,
+      ),
     },
   };
 }
@@ -246,6 +255,7 @@ export async function loadCategoriesPerInterval(
   ctx: ServiceContext,
   period: PresetPeriod,
   interval?: IntervalGrain,
+  writeDate?: DateWriter,
 ): Promise<CategoriesPerIntervalView> {
   const today = swissToday();
   const dataStart = await loadDataStart(ctx);
@@ -256,7 +266,7 @@ export async function loadCategoriesPerInterval(
   const reading = readingOf(period, today, dataStart.firstTransaction, applied);
   return {
     today,
-    presetDates: presetDates(today, dataStart.firstTransaction),
+    presetDates: presetDates(today, dataStart.firstTransaction, writeDate),
     reading,
     offeredIntervals: offered,
     table: categoriesPerInterval(ctx, reading, categoriesPerIntervalDrillOrigin(period, applied)),

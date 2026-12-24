@@ -1,11 +1,16 @@
 'use client';
 
+import { TotalAmount } from '@/components/total-amount';
 import { Icon } from '@/components/app-shell/icon';
 import { AnimatePresence, motion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
-import { RollingAmount } from '@/components/rolling-amount';
-import { GHOST_BUTTON_CLASS, HEADLINE_AMOUNT_CLASS, TILE_RADIUS } from '@/components/surface';
+import {
+  GHOST_BUTTON_CLASS,
+  HEADLINE_AMOUNT_CLASS,
+  TILE_RADIUS,
+  FIGURE_LABEL_CLASS,
+} from '@/components/surface';
 import { squarify } from '@/lib/reporting/treemap';
 import {
   levelOfPayee,
@@ -19,7 +24,6 @@ import { levelLayoutId } from './motion';
 import { PayeeStrip } from './payee-strip';
 import { PayeeTile, SmallerTile } from './payee-tile';
 import type { MapSize } from './use-map-size';
-import { payeeTotalText } from './view';
 
 /** The smaller Payees' tile, at its least, against the smallest Payee's: its name is longer. */
 const SMALLER_TILE_ROOM = 2;
@@ -110,15 +114,13 @@ function Readout({ pointed, outMinor, allOutMinor, periodLabel }: ReadoutProps) 
   const share = pointed && allOutMinor > 0 ? moneyOutOf(pointed) / allOutMinor : null;
   return (
     <p className="flex min-w-0 flex-col">
-      <span className="truncate text-sm text-muted">
+      <span className={`truncate ${FIGURE_LABEL_CLASS}`}>
         {pointed?.name ?? 'Money out'}
         {share !== null && ` · ${fmt.percent(share)} of money out`}
         {` · ${periodLabel}`}
       </span>
       <span className={HEADLINE_AMOUNT_CLASS}>
-        <RollingAmount
-          text={payeeTotalText(pointed ? pointed.totalMinor : outMinor === 0 ? 0 : -outMinor, fmt)}
-        />
+        <TotalAmount minor={pointed ? moneyOutOf(pointed) : outMinor} fmt={fmt} isRolling />
       </span>
     </p>
   );

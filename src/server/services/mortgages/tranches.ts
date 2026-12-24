@@ -39,11 +39,12 @@ export const TRANCHE_COLUMNS = `tr.id, tr.account_id AS "accountId", tr.mortgage
 
 /**
  * SQL: a Tranche's name, for a Tranche aliased `tr` in an Account aliased `a`: the Account's name,
- * and its start date when the Account holds several Tranches.
+ * and its start date, in the user's format (Settings), when the Account holds several Tranches.
  */
 export const TRANCHE_NAME = `CASE
     WHEN EXISTS (SELECT 1 FROM tranche sib WHERE sib.account_id = tr.account_id AND sib.id <> tr.id)
-    THEN a.name || ' · ' || to_char(tr.start_date, 'YYYY-MM-DD')
+    THEN a.name || ' · ' ||
+      to_char(tr.start_date, COALESCE((SELECT date_format FROM settings), 'dd.mm.yyyy'))
     ELSE a.name END`;
 
 function snapshot(terms: TrancheTerms): HistorySnapshot {

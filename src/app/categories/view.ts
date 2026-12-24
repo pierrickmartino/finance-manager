@@ -1,11 +1,10 @@
-import type { Formatter } from '@/lib/format';
 import type {
   Category,
   CategoryGroup,
   CategoryGroupType,
   CategoryTotalInterval,
 } from '@/server/services/categories';
-import { BASE_CURRENCY } from '@/lib/currency';
+
 import type { PayeeSparklineInterval } from '@/app/payees/payee-sparkline';
 import { upward } from './stacked-bars';
 
@@ -48,13 +47,6 @@ export function selectCategory(
 
 /** What the page shows for a group or Category with nothing in the Period. */
 export const NO_CATEGORY_TOTAL = '—';
-
-/** A Category total (GLOSSARY) in CHF, signed as booked, or a dash when nothing was booked. */
-export function categoryTotalText(totalMinor: number | null, fmt: Formatter): string {
-  return totalMinor === null
-    ? NO_CATEGORY_TOTAL
-    : fmt.amount(totalMinor, { currency: BASE_CURRENCY });
-}
 
 /**
  * A group's Intervals for its sparkline, which draws money out up (`PayeeSparklineMark`): an

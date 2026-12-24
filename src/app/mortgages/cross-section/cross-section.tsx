@@ -48,7 +48,7 @@ export function CrossSection({ sections, totals, date }: CrossSectionProps) {
     // Every movement below takes this transition, so reduced motion stills them all, sizes included.
     <MotionConfig reducedMotion="user" transition={isReduced ? STILL : SPRING}>
       <div className="flex flex-col gap-6">
-        <PageFigures figures={open ?? totals} subject={open?.name ?? 'every Real Estate'} />
+        <PageFigures figures={open ?? totals} subject={open?.name ?? 'Every Real Estate'} />
         <div className="flex h-[32rem] items-stretch gap-2 overflow-x-auto overflow-y-hidden border-b border-rule-strong sm:gap-4">
           {sections.map((section) => (
             <SectionColumn

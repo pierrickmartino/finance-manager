@@ -1,9 +1,10 @@
 import Link from 'next/link';
 import {
-  KEY_FIGURE_AMOUNT_CLASS,
+  HEADLINE_AMOUNT_CLASS,
   PLACEHOLDER_CLASS,
   TITLE_ROW_CLASS,
   TEXT_LINK_CLASS,
+  FIGURE_LABEL_CLASS,
 } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { KEY_FIGURES, type AnalyticsKeyFigures, type KeyFigure } from '@/server/services/analytics';
@@ -36,7 +37,7 @@ export function KeyFiguresPlaceholder() {
       <span className="sr-only">Loading</span>
       {PLACEHOLDER_LABELS.map((label) => (
         <div key={label} className={FIGURE_CLASS}>
-          <h3 className="font-medium">{label}</h3>
+          <h3 className={FIGURE_LABEL_CLASS}>{label}</h3>
           <div className={`${PLACEHOLDER_CLASS} mt-2 h-9 w-2/3`} />
         </div>
       ))}
@@ -73,7 +74,7 @@ function FigureCell({ figure, fmt }: FigureCellProps) {
     // A group, not a landmark: the Net cash flow Card below is the region of that name.
     <div role="group" aria-label={figure.label} className={FIGURE_CLASS}>
       <div className={`${TITLE_ROW_CLASS} items-baseline`}>
-        <h3 className="font-medium">{figure.label}</h3>
+        <h3 className={FIGURE_LABEL_CLASS}>{figure.label}</h3>
         {!figure.isEmpty && <p className="text-sm text-muted">{figure.caption}</p>}
       </div>
       {figure.isEmpty ? (
@@ -83,7 +84,7 @@ function FigureCell({ figure, fmt }: FigureCellProps) {
           {/* A flow below zero is `negative`; Net worth is a balance, stated in ink (ADR-0044). */}
           <Link
             href={figure.href}
-            className={`${KEY_FIGURE_AMOUNT_CLASS} ${FIGURE_LINK_CLASS} mt-2 self-start ${figure.id !== 'netWorth' && figure.value < 0 ? 'text-negative' : ''}`}
+            className={`${HEADLINE_AMOUNT_CLASS} ${FIGURE_LINK_CLASS} mt-2 self-start ${figure.id !== 'netWorth' && figure.value < 0 ? 'text-negative' : ''}`}
           >
             {fmt.amount(figure.value, { currency: BASE_CURRENCY, isWhole: true })}
           </Link>

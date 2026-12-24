@@ -66,8 +66,11 @@ function CategoryRow({ category, href, fmt }: CategoryRowProps) {
         <span className={`min-w-0 break-words ${isUnclassified ? 'text-warning' : ''}`}>
           {label}
         </span>{' '}
-        <span className={`shrink-0 tabular-nums ${FIGURE_UNDERLINE_IN_GROUP_CLASS}`}>
-          {fmt.amount(totalMinor)}
+        <span
+          title={fmt.amount(totalMinor)}
+          className={`shrink-0 tabular-nums ${FIGURE_UNDERLINE_IN_GROUP_CLASS}`}
+        >
+          {fmt.amount(totalMinor, { isWhole: true })}
         </span>
       </Link>
     </li>

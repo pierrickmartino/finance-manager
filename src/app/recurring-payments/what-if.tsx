@@ -1,10 +1,15 @@
 'use client';
 
+import { TotalAmount } from '@/components/total-amount';
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
-import { RollingAmount } from '@/components/rolling-amount';
-import { SEGMENTED_CONTROL_CLASS, SMALL_BUTTON_CLASS } from '@/components/surface';
+import {
+  SEGMENTED_CONTROL_CLASS,
+  SMALL_BUTTON_CLASS,
+  HEADLINE_AMOUNT_CLASS,
+  FIGURE_LABEL_CLASS,
+} from '@/components/surface';
 import { BASE_CURRENCY } from '@/lib/currency';
 import {
   inOrder,
@@ -96,7 +101,8 @@ interface YearlyCostProps {
 /** The total, held in view beside the list, or above it below `xl`. */
 function YearlyCost({ whatIf, count, onPutBack, children }: YearlyCostProps) {
   const fmt = useFormatter();
-  const chf = (minor: number) => fmt.amount(Math.round(minor), { currency: BASE_CURRENCY });
+  const chf = (minor: number) =>
+    fmt.amount(Math.round(minor), { currency: BASE_CURRENCY, isWhole: true });
   const { totalMinor, leftOut, leftOutMinor } = whatIf;
   const isWhatIf = leftOut > 0;
   return (
@@ -105,11 +111,11 @@ function YearlyCost({ whatIf, count, onPutBack, children }: YearlyCostProps) {
       className="sticky top-(--bar-height) z-10 flex h-fit flex-col gap-2 border-b border-rule bg-paper py-3 xl:top-[calc(var(--bar-height)+1.5rem)] xl:gap-4 xl:border-0 xl:py-0"
     >
       <div>
-        <p className="text-sm text-muted">
+        <p className={FIGURE_LABEL_CLASS}>
           {isWhatIf ? `Yearly cost without ${leftOut} of ${count}` : 'Yearly cost'}
         </p>
-        <p className="font-display text-4xl tracking-tight xl:text-5xl 2xl:text-6xl">
-          <RollingAmount text={chf(totalMinor)} />
+        <p className={HEADLINE_AMOUNT_CLASS}>
+          <TotalAmount minor={Math.round(totalMinor)} fmt={fmt} isRolling />
         </p>
         <p className="text-sm text-muted tabular-nums">
           {plural(count, 'Recurring payment')}

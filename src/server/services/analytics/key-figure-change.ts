@@ -1,6 +1,7 @@
 import { analyticsAccountsHref, analyticsDrillUrl } from '@/lib/analytics/links';
-import { dayInWords, periodDates } from '@/lib/analytics/period';
+import { dayInWords, periodDates, type DateWriter } from '@/lib/analytics/period';
 import { daysBetween } from '@/lib/dates';
+import { percentOf, type PercentBase } from '@/lib/reporting/percent-of';
 import type { ServiceContext } from '../context';
 import { addDays } from '../fx/dates';
 import { runReportQuery, type ReportTable } from '../reporting';
@@ -36,12 +37,6 @@ export type ChangeDirection = 'up' | 'down' | 'flat';
  * Unclassified).
  */
 export type GoodDirection = 'up' | 'down' | 'neither';
-
-/**
- * What a change's % is a share of: the earlier value when it is above zero (`positive`), or its
- * size whatever its sign (`size`), for Profit, so that a loss shrinking reads as a % up.
- */
-export type PercentBase = 'positive' | 'size';
 
 export interface KeyFigureChange {
   /** The figure less its earlier value, in CHF minor units. */
@@ -84,21 +79,12 @@ export interface Comparison {
    * them for Net cash flow, each one for the Profit and loss's rows.
    */
   earlier: ReportTable;
+  /** How the page writes its dates; in words without one. */
+  writeDate?: DateWriter;
 }
 
 const directionOf = (amount: number): ChangeDirection =>
   amount > 0 ? 'up' : amount < 0 ? 'down' : 'flat';
-
-/** Past ten times the earlier value (1000%), the base is too small for a % to say anything. */
-const MAX_PERCENT = 10;
-
-function percentOf(amount: number, earlier: number, base: PercentBase): number | null {
-  if (earlier === 0 || (base === 'positive' && earlier < 0)) return null;
-  // From a gain to a loss, or back: no share of the one is the other.
-  if (Math.sign(earlier + amount) === -Math.sign(earlier)) return null;
-  const percent = amount / Math.abs(earlier);
-  return Math.abs(percent) > MAX_PERCENT ? null : percent;
-}
 
 function changeOf(
   [value, earlier]: readonly [value: number, earlier: number],
@@ -108,12 +94,14 @@ function changeOf(
     goodDirection,
     percentBase = 'positive',
     href,
+    writeDate,
   }: {
     period: DateSpan;
     today: string;
     goodDirection: GoodDirection;
     percentBase?: PercentBase;
     href: string;
+    writeDate?: DateWriter;
   },
 ): KeyFigureChange {
   const amount = value - earlier;
@@ -124,13 +112,16 @@ function changeOf(
     direction,
     isGood:
       direction === 'flat' || goodDirection === 'neither' ? null : direction === goodDirection,
-    label: comparisonLabel(period, today),
+    label: comparisonLabel(period, today, writeDate),
     href,
   };
 }
 
 /** What any change against the Comparison period is read over. */
-export type ComparisonWindow = Pick<Comparison, 'reading' | 'period' | 'dataStart' | 'flowsStart'>;
+export type ComparisonWindow = Pick<
+  Comparison,
+  'reading' | 'period' | 'dataStart' | 'flowsStart' | 'writeDate'
+>;
 
 /** Which flows a both-stretches query reads: a Category group type filter, Capital or not. */
 export type BothStretchesFlows = Pick<ReportQueryInput, 'filters' | 'includeCapital'>;
@@ -167,6 +158,7 @@ export async function loadComparison(
   ctx: ServiceContext,
   reading: AnalyticsReading,
   dataStart: DataStart,
+  writeDate?: DateWriter,
 ): Promise<Comparison> {
   const period = comparisonPeriod(reading.period, { from: reading.from, to: reading.to });
   const earlier = await runReportQuery(
@@ -179,6 +171,7 @@ export async function loadComparison(
     dataStart: dataStart.accountData,
     flowsStart: dataStart.firstTransaction,
     earlier,
+    writeDate,
   };
 }
 
@@ -201,7 +194,7 @@ function flowsCover({ period, flowsStart }: Pick<Comparison, 'period' | 'flowsSt
 export function flowsComparisonNote(comparison: ComparisonWindow): string | null {
   const { flowsStart } = comparison;
   if (flowsStart === null || flowsCover(comparison)) return null;
-  return `Not compared: Transactions start ${periodDates({ from: flowsStart, to: flowsStart })}`;
+  return `Not compared: Transactions start ${periodDates({ from: flowsStart, to: flowsStart }, comparison.writeDate)}`;
 }
 
 /**
@@ -218,7 +211,7 @@ export function periodChange(
 ): KeyFigureChange | null {
   const { reading, period } = window;
   if (!flowsCover(window)) return null;
-  return changeOf(values, { ...options, period, today: reading.to });
+  return changeOf(values, { ...options, period, today: reading.to, writeDate: window.writeDate });
 }
 
 /** Whether the Account data reaches back to the Comparison period's start: balances compare. */
@@ -241,7 +234,7 @@ export function balanceChange(
 ): KeyFigureChange | null {
   const { reading, period } = window;
   if (!comparesBalances(window)) return null;
-  return changeOf(values, { ...options, period, today: reading.to });
+  return changeOf(values, { ...options, period, today: reading.to, writeDate: window.writeDate });
 }
 
 /**
@@ -273,6 +266,7 @@ export function netWorthChange(
   return changeOf([value, trend.rowTotals[row] ?? 0], {
     period: { from: end, to: end },
     today,
+    writeDate: comparison.writeDate,
     goodDirection: 'up',
     href: analyticsAccountsHref(comparison.reading.page, end),
   });
@@ -297,5 +291,5 @@ export function netWorthPeriodChange(
     goodDirection: 'up',
     href: analyticsAccountsHref(comparison.reading.page, start),
   });
-  return { ...change, label: `since ${dayInWords(from, true)}` };
+  return { ...change, label: `since ${comparison.writeDate?.(from) ?? dayInWords(from, true)}` };
 }

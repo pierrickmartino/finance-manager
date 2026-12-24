@@ -1,4 +1,4 @@
-import { periodDates } from '@/lib/analytics/period';
+import { periodDates, type DateWriter } from '@/lib/analytics/period';
 import type { ServiceContext } from '../context';
 import { addDays } from '../fx/dates';
 import {
@@ -21,10 +21,18 @@ import type { AnalyticsReading } from './reading';
  * labelled with the Period's first day but reads the end of the day before it, so the change
  * counts every day of the Period. A Period of a single interval still has two.
  */
-function trendPoints({ from, to: today, grain, intervals }: AnalyticsReading): NetWorthPoint[] {
+function trendPoints(
+  { from, to: today, grain, intervals }: AnalyticsReading,
+  writeDate?: DateWriter,
+): NetWorthPoint[] {
   const start = addDays(from, -1);
   return [
-    { key: start, label: periodDates({ from, to: from }), date: start, isPartial: false },
+    {
+      key: start,
+      label: periodDates({ from, to: from }, writeDate),
+      date: start,
+      isPartial: false,
+    },
     ...intervals.map((interval) => ({
       key: interval.key,
       label: interval.label,
@@ -42,6 +50,7 @@ export const netWorthTrendDates = (reading: AnalyticsReading): string[] =>
 export function netWorthTrend(
   ctx: ServiceContext,
   reading: AnalyticsReading,
+  writeDate?: DateWriter,
 ): Promise<ReportTable> {
-  return runNetWorthPoints(ctx, reading.grain, trendPoints(reading));
+  return runNetWorthPoints(ctx, reading.grain, trendPoints(reading, writeDate));
 }

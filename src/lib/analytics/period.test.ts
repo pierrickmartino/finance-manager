@@ -331,6 +331,14 @@ describe('the Card Periods in the URL', () => {
 });
 
 describe("the Period's dates in words", () => {
+  it("writes both ends in full as the user's format says, one date for a day", () => {
+    const write = (iso: string) => iso.split('-').reverse().join('.');
+    expect(periodDates({ from: '2026-08-25', to: '2026-11-22' }, write)).toBe(
+      '25.08.2026 – 22.11.2026',
+    );
+    expect(periodDates({ from: '2026-11-22', to: '2026-11-22' }, write)).toBe('22.11.2026');
+  });
+
   it('gives both ends, the year once when both share it', () => {
     expect(periodDates({ from: '2026-08-25', to: '2026-11-22' })).toBe('25 Aug – 22 Nov 2026');
     expect(periodDates({ from: '2025-11-23', to: '2026-11-22' })).toBe('23 Nov 2025 – 22 Nov 2026');

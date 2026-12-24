@@ -1,4 +1,4 @@
-import { TEXT_LINK_CLASS } from '@/components/surface';
+import { TEXT_LINK_CLASS, HEADLINE_AMOUNT_CLASS } from '@/components/surface';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { Formatter } from '@/lib/format';
@@ -74,7 +74,7 @@ export function TransactionHeader({
           </div>
         </div>
         <p
-          className={`font-display text-3xl tracking-tight whitespace-nowrap tabular-nums ${amountClass(transaction.amountMinor)}`}
+          className={`${HEADLINE_AMOUNT_CLASS} whitespace-nowrap ${amountClass(transaction.amountMinor)}`}
         >
           {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
         </p>

@@ -1,26 +1,25 @@
 'use client';
 
+import { TotalAmount } from '@/components/total-amount';
 import Link from 'next/link';
 import { useFormatter } from '@/components/formatter-provider';
 import { Logo } from '@/components/logo';
 import { NAV_FORWARD } from '@/components/nav-transition';
 import { RollingAmount } from '@/components/rolling-amount';
 import { SignedChange } from '@/components/signed-change';
-import { BADGE_CLASS, ROW_LINK_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
+import {
+  BADGE_CLASS,
+  ROW_LINK_CLASS,
+  TEXT_LINK_CLASS,
+  SECTION_TITLE_CLASS,
+} from '@/components/surface';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
 import { wholeChf } from '@/lib/real-estate/format';
 import { realEstateHref } from '@/lib/real-estate/links';
 import type { GroupColor } from './accounts-timeline';
 import { AccountListNav } from './accounts-pending';
-import {
-  isFolded,
-  isLeftOut,
-  REAL_ESTATE_GROUP,
-  totalOn,
-  type LineGroup,
-  type TimelineLine,
-} from './timeline';
+import { isFolded, isLeftOut, totalOn, type LineGroup, type TimelineLine } from './timeline';
 import { accountRowId } from './view';
 
 interface AccountGroupsProps {
@@ -91,7 +90,6 @@ function Group({ group, color, isQuiet, isSolo, onSolo, row }: GroupProps) {
   const fmt = useFormatter();
   const total = totalOn(group.lines, row.to);
   if (group.lines.length === 0) return null;
-  const isRealEstate = group.name === REAL_ESTATE_GROUP;
   return (
     <section
       aria-label={group.name}
@@ -105,7 +103,7 @@ function Group({ group, color, isQuiet, isSolo, onSolo, row }: GroupProps) {
           style={{ background: color }}
         />
         <Logo name={group.name} logoUrl={group.lines[0]!.logoUrl} size="sm" />
-        <h2 className="min-w-0 flex-1 truncate font-semibold">
+        <h2 className={`min-w-0 flex-1 truncate ${SECTION_TITLE_CLASS}`}>
           <button
             type="button"
             aria-pressed={isSolo}
@@ -119,13 +117,7 @@ function Group({ group, color, isQuiet, isSolo, onSolo, row }: GroupProps) {
         {total.counted > 0 ? (
           <span className="shrink-0 tabular-nums">
             {total.isPartial && <span className="text-muted">(partial) </span>}
-            <RollingAmount
-              text={
-                isRealEstate
-                  ? wholeChf(total.amountMinor, fmt)
-                  : fmt.amount(total.amountMinor, { currency: BASE_CURRENCY })
-              }
-            />
+            <TotalAmount minor={total.amountMinor} fmt={fmt} isRolling />
           </span>
         ) : (
           <span className="shrink-0">
