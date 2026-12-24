@@ -87,7 +87,7 @@ export function SecuredMortgagesSection({
           Mortgage&rsquo;s page.
         </p>
       ) : (
-        <div className={`${CARD_CLASS} overflow-x-auto`}>
+        <div className={`${CARD_CLASS} relative overflow-x-auto`}>
           <table aria-label="Mortgages" className="w-full text-sm">
             <thead className="border-b border-rule">
               <tr>

@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { accountHref } from '@/lib/accounts/links';
@@ -20,7 +21,7 @@ import { ManualMatches } from './manual-matches';
 import { NearDuplicates } from './near-duplicates';
 import { RuleClassificationCell } from './rule-classification';
 import { TransferCandidates } from './transfer-candidates';
-import { PAGE_TITLE_CLASS, SECONDARY_BUTTON_CLASS } from '@/components/surface';
+import { SECONDARY_BUTTON_CLASS } from '@/components/surface';
 
 export const metadata: Metadata = { title: 'Import preview · Finance Manager' };
 
@@ -59,7 +60,7 @@ async function loadPreview(previewId: string): Promise<ImportPreview | StalePrev
 function StalePreview({ message, accountId }: { message: string; accountId: string }) {
   return (
     <section className="flex flex-col gap-4">
-      <h1 className={PAGE_TITLE_CLASS}>Import preview</h1>
+      <PageHeader title="Import preview" />
       <p role="alert" className="text-sm text-negative">
         {message}
       </p>
@@ -130,24 +131,28 @@ export default async function ImportPreviewPage({ params }: PreviewPageProps) {
       }}
     >
       <section className="flex flex-col gap-6">
-        <div className="flex flex-col gap-1">
-          <Link
-            href={accountHref(account.id, { tab: 'manage' })}
-            className="text-sm text-muted hover:underline"
-          >
-            ← {account.name}
-          </Link>
-          <h1 className={PAGE_TITLE_CLASS}>Import preview</h1>
-          <p className="text-sm text-ink-soft">
-            {preview.fileName} into {account.name}
-            {statement.from && statement.to && (
-              <>
-                {' '}
-                · {fmt.date(statement.from)} – {fmt.date(statement.to)}
-              </>
-            )}
-          </p>
-        </div>
+        <PageHeader
+          title="Import preview"
+          back={
+            <Link
+              href={accountHref(account.id, { tab: 'manage' })}
+              className="text-sm text-muted hover:underline"
+            >
+              ← {account.name}
+            </Link>
+          }
+          context={
+            <p>
+              {preview.fileName} into {account.name}
+              {statement.from && statement.to && (
+                <>
+                  {' '}
+                  · {fmt.date(statement.from)} – {fmt.date(statement.to)}
+                </>
+              )}
+            </p>
+          }
+        />
 
         <PreviewSummary preview={preview} money={money} />
 
@@ -156,7 +161,7 @@ export default async function ImportPreviewPage({ params }: PreviewPageProps) {
           isOpeningBalanceDerived={preview.isOpeningBalanceDerived}
         />
 
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table aria-label="Entries" className="w-full text-sm">
             <thead className="border-b border-rule">
               <tr>

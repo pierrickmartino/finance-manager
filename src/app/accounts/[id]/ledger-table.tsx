@@ -65,7 +65,7 @@ export function LedgerTable({ ledger, selected, fmt }: LedgerTableProps) {
         tabIndex={0}
         role="region"
         aria-label="Ledger rows"
-        className={`${CARD_CLASS} max-sm:overflow-x-auto sm:overflow-clip`}
+        className={`${CARD_CLASS} relative max-sm:overflow-x-auto sm:overflow-clip`}
       >
         <table aria-label="Ledger" className="w-full text-sm">
           <thead className={`${STICKY_HEAD_CLASS} border-b border-rule text-xs text-muted`}>

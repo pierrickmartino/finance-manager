@@ -1,9 +1,8 @@
+import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
 import { NavTransition } from '@/components/nav-transition';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
-import { TitleRow } from '@/components/title-row';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { swissToday } from '@/server/services/fx/dates';
@@ -38,26 +37,19 @@ export default async function PensionPage() {
   return (
     <NavTransition>
       <section className="flex flex-col gap-6">
-        <header className="flex flex-col gap-1">
-          <TitleRow
-            aside={
-              <AddButton
-                choices={[
-                  { kind: 'pension-asset', item: 'Pension asset' },
-                  { kind: 'life-policy', item: 'Life policy' },
-                  { kind: 'holder', item: 'Holder' },
-                ]}
-              />
-            }
-          >
-            <h1 className={PAGE_TITLE_CLASS}>Pension</h1>
-          </TitleRow>
-          <p className="text-sm text-muted">
-            Each Holder&apos;s 3a Accounts, Pension assets and Life policies, on{' '}
-            {fmt.date(summary.date)}. Pension assets are valued before tax and do not count in Net
-            worth. Life policies are valued at their surrender value, which counts in Net worth.
-          </p>
-        </header>
+        <PageHeader
+          title="Pension"
+          context={<p>On {fmt.date(summary.date)}</p>}
+          primary={
+            <AddButton
+              choices={[
+                { kind: 'pension-asset', item: 'Pension asset' },
+                { kind: 'life-policy', item: 'Life policy' },
+                { kind: 'holder', item: 'Holder' },
+              ]}
+            />
+          }
+        />
 
         {includingPension && <NetWorthFigure figure={includingPension} fmt={fmt} />}
 
@@ -73,6 +65,10 @@ export default async function PensionPage() {
           ))}
           {summary.withoutHolder && <NoHolderSection group={summary.withoutHolder} fmt={fmt} />}
         </div>
+        <p className="max-w-3xl text-xs text-muted">
+          Pension assets are valued before tax and do not count in Net worth. Life policies are
+          valued at their surrender value, which counts in Net worth.
+        </p>
 
         <AddDrawer
           kind="holder"

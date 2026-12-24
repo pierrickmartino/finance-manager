@@ -1,7 +1,10 @@
+import { loadDataStart } from '@/server/services/analytics/data-start';
+import { PeriodDates } from '@/components/period-dates';
+import { PageHeader } from '@/components/page-header';
 import { MissingPrerequisite } from '@/components/missing-prerequisite';
 import type { Metadata } from 'next';
 import { addHref } from '@/lib/add-param';
-import { presetLabel } from '@/lib/analytics/period';
+import { presetDates, presetLabel } from '@/lib/analytics/period';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import {
@@ -23,8 +26,6 @@ import { TYPE_OPTIONS } from './styles';
 import { groupsByType, selectCategory, selectGroup } from './view';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
-import { TitleRow } from '@/components/title-row';
 
 export const metadata: Metadata = { title: 'Categories · Finance Manager' };
 
@@ -49,13 +50,15 @@ export default async function CategoriesPage({ searchParams }: CategoriesPagePro
   await seedStarterCategories(ctx);
   const today = swissToday();
   const asked = categoriesLocationOf(await searchParams);
-  const [groups, categoryTotals, groupTotals, fmt] = await Promise.all([
+  const [groups, categoryTotals, groupTotals, dataStart, fmt] = await Promise.all([
     listCategoryGroups(ctx),
     listCategoryTotals(ctx, today, asked.period),
     listCategoryGroupTotals(ctx, today, asked.period),
+    loadDataStart(ctx),
     getFormatter(),
   ]);
   const categories = groups.flatMap((group) => group.categories);
+  const datesOf = presetDates(today, dataStart.firstTransaction);
   const totals = new Map(categoryTotals.map((total) => [total.categoryId, total]));
   const byGroup = new Map(groupTotals.map((total) => [total.groupId, total]));
   const selected = selectGroup(groups, asked.groupId);
@@ -80,32 +83,34 @@ export default async function CategoriesPage({ searchParams }: CategoriesPagePro
   return (
     <PeriodPendingProvider>
       <section className="flex flex-col gap-6">
-        <header className="flex flex-col gap-1">
-          <TitleRow
-            aside={
-              <AddButton
-                choices={[
-                  { kind: 'category', item: 'Category' },
-                  { kind: 'category-group', item: 'Category group' },
-                ]}
-              />
-            }
-          >
-            <h1 className={PAGE_TITLE_CLASS}>Categories</h1>
-          </TitleRow>
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <p className="text-sm text-muted">
-              {groups.length} group{groups.length === 1 ? '' : 's'} · {categories.length}{' '}
-              {categories.length === 1 ? 'Category' : 'Categories'}
-            </p>
-            {/* Keyed by location, so More shows the Period read once a pick arrives. */}
+        <PageHeader
+          title="Categories"
+          context={
+            <>
+              <PeriodDates dates={datesOf[location.period]} presetDates={datesOf} />
+              <p>
+                {groups.length} group{groups.length === 1 ? '' : 's'} · {categories.length}{' '}
+                {categories.length === 1 ? 'Category' : 'Categories'}
+              </p>
+            </>
+          }
+          // Keyed by location, so More shows the Period read once a pick arrives.
+          period={
             <CategoriesPeriodControl
               key={categoriesHref(location)}
               location={location}
               today={today}
             />
-          </div>
-        </header>
+          }
+          primary={
+            <AddButton
+              choices={[
+                { kind: 'category', item: 'Category' },
+                { kind: 'category-group', item: 'Category group' },
+              ]}
+            />
+          }
+        />
         <PeriodPendingRegion className="flex flex-col gap-6">
           {groups.length > 0 ? (
             <CategoryFlow flow={categoryFlow(groups, byGroup, totals)} location={location} />

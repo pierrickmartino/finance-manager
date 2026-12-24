@@ -1,8 +1,7 @@
+import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
-import { TitleRow } from '@/components/title-row';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { swissToday } from '@/server/services/fx/dates';
@@ -31,24 +30,18 @@ export default async function MortgagesPage() {
   return (
     <NavTransition>
       <section className="flex flex-col gap-6">
-        <header className="flex flex-col gap-1">
-          <TitleRow
-            aside={
-              <AddButton
-                choices={[
-                  { kind: 'mortgage', item: 'Mortgage' },
-                  { kind: 'real-estate', item: 'Real Estate' },
-                ]}
-              />
-            }
-          >
-            <h1 className={PAGE_TITLE_CLASS}>Mortgages</h1>
-          </TitleRow>
-          <p className="text-sm text-muted">
-            Each Mortgage is secured on one Real Estate and groups its Tranches. On{' '}
-            {fmt.date(overview.date)}.
-          </p>
-        </header>
+        <PageHeader
+          title="Mortgages"
+          context={<p>On {fmt.date(overview.date)}</p>}
+          primary={
+            <AddButton
+              choices={[
+                { kind: 'mortgage', item: 'Mortgage' },
+                { kind: 'real-estate', item: 'Real Estate' },
+              ]}
+            />
+          }
+        />
 
         <section id="real-estate" aria-label="Real Estate" className="scroll-mt-4">
           {sections.length === 0 ? (
@@ -63,6 +56,9 @@ export default async function MortgagesPage() {
             />
           )}
         </section>
+        <p className="text-xs text-muted">
+          Each Mortgage is secured on one Real Estate and groups its Tranches.
+        </p>
 
         <AddDrawer
           kind="mortgage"

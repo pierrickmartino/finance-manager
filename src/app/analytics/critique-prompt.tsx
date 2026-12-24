@@ -36,11 +36,9 @@ const NOTHING_TO_CRITIQUE = 'Nothing to critique yet';
 const OPEN_HINT = 'Copy a prompt asking an AI assistant to critique these figures';
 
 /**
- * The button: its words framed like the Period control beside it (SEGMENTED_CONTROL_CLASS), at the
- * control's height (30px). On a phone it drops its second word, so the header keeps one row.
+ * The header's secondary action. On a phone it drops its second word, so the header keeps one row.
  */
-const OPEN_BUTTON_CLASS =
-  'inline-flex shrink-0 items-center justify-center rounded-lg border border-rule px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-ink-soft hover:bg-sunken hover:text-ink disabled:opacity-40';
+const OPEN_BUTTON_CLASS = `shrink-0 whitespace-nowrap ${SECONDARY_BUTTON_CLASS}`;
 
 /** Why the button waits while a Period change is pending, for a screen reader. */
 const WAITING_FOR_PERIOD = 'Waiting for the new Period to load.';

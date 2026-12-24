@@ -75,14 +75,14 @@ test('/ lands on Analytics over Last 12 months, its dates in words', async ({ pa
   await expect(control.getByLabel('From', { exact: true })).toHaveCount(0);
   await expect(control.getByRole('button')).toHaveCount(0);
   await expect(
-    page.getByTestId('period-control').getByText(periodDates({ from: ROLLING_START, to: TODAY })),
+    page.getByTestId('page-header').getByText(periodDates({ from: ROLLING_START, to: TODAY })),
   ).toBeVisible();
 });
 
 test('a `period` that names no preset reads as Last 12 months, and the header says so', async ({
   page,
 }) => {
-  const header = page.getByTestId('period-control');
+  const header = page.getByTestId('page-header');
   const notice = 'Unknown Period “30d”: showing Last 12 months.';
 
   await page.goto('/analytics?period=30d');
@@ -321,7 +321,7 @@ test('on a phone the Period control stays at the top and the heatmap scrolls ins
   await page.goto('/analytics');
   await expect(heatmap(page, 'Profit per interval')).toBeVisible();
 
-  const control = page.getByTestId('period-control');
+  const control = page.getByTestId('page-header');
   const top = (await control.boundingBox())!.y;
   await page.evaluate((by) => window.scrollTo(0, by), top + 20);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(top);

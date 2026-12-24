@@ -122,7 +122,7 @@ export function TransactionList({
         tags={lists.tags}
         onClear={() => tickAll(false)}
       />
-      <div className={`${CARD_CLASS} overflow-x-auto`}>
+      <div className={`${CARD_CLASS} relative overflow-x-auto`}>
         <table aria-label="Transactions" className="w-full text-sm">
           <thead className="border-b border-rule text-xs text-muted">
             <tr>

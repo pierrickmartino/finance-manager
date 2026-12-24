@@ -24,7 +24,7 @@ interface DataTableProps {
  */
 export function DataTable({ label, head, children }: DataTableProps) {
   return (
-    <div className={`${CARD_CLASS} overflow-x-auto`}>
+    <div className={`${CARD_CLASS} relative overflow-x-auto`}>
       <table aria-label={label} className="w-full text-sm">
         <thead className="border-b border-rule text-xs text-muted">
           <tr>{head}</tr>

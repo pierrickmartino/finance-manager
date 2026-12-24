@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/page-header';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -33,7 +34,7 @@ import {
 } from '@/server/services/reporting';
 import { loadFilterLists, loadReport, type FilterLists } from './load';
 import { BackTo, DrillTable, type DrillTableColumn } from './drill-table';
-import { PAGE_TITLE_CLASS, WARNING_NOTICE_CLASS } from '@/components/surface';
+import { WARNING_NOTICE_CLASS } from '@/components/surface';
 
 export const metadata: Metadata = { title: 'Drill-down · Finance Manager' };
 
@@ -123,13 +124,11 @@ export default async function DrillPage({ searchParams }: { searchParams: Promis
 
   return (
     <section className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h1 className={PAGE_TITLE_CLASS}>Transactions in {describeCell(report, cell)}</h1>
-          <BackTo {...backLink(origin)} />
-        </div>
-        {report && <FilterLine report={report} lists={lists} fmt={fmt} />}
-      </div>
+      <PageHeader
+        title={`Transactions in ${describeCell(report, cell)}`}
+        back={<BackTo {...backLink(origin)} />}
+        context={report && <FilterLine report={report} lists={lists} fmt={fmt} />}
+      />
       {error && <FieldError message={error} />}
       {page && (
         <DrillBody
@@ -153,11 +152,9 @@ interface FilterLineProps {
 /** The period and the filters the number was counted under. */
 function FilterLine({ report, lists, fmt }: FilterLineProps) {
   const { from, to } = report.range;
-  const period = from <= to ? `${fmt.date(from)} to ${fmt.date(to)}` : 'No complete period yet';
+  const period = from <= to ? `${fmt.date(from)} – ${fmt.date(to)}` : 'No complete period yet';
   return (
-    <p aria-label="Filters" className="text-sm text-muted">
-      {drillFilterLine(report.query, lists, period, fmt.date).join(' · ')}
-    </p>
+    <p aria-label="Filters">{drillFilterLine(report.query, lists, period, fmt.date).join(' · ')}</p>
   );
 }
 

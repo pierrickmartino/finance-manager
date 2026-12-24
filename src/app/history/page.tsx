@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ChoiceField } from '@/components/choice-field';
@@ -17,7 +18,6 @@ import {
   type HistoryFilter,
 } from '@/server/services/history';
 import { HistoryTable } from './history-table';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
 
 export const metadata: Metadata = { title: 'History · Finance Manager' };
 
@@ -64,7 +64,7 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
 
   return (
     <section className="flex flex-col gap-6">
-      <h1 className={PAGE_TITLE_CLASS}>History</h1>
+      <PageHeader title="History" />
 
       {/* Keyed on the filter so the fields follow client-side navigation between filters. */}
       <form

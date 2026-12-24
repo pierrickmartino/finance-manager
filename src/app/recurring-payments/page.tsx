@@ -1,14 +1,10 @@
+import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ActionForm } from '@/components/action-form';
 import { Logo } from '@/components/logo';
-import {
-  BADGE_CLASS,
-  CARD_CLASS,
-  PAGE_TITLE_CLASS,
-  SMALL_BUTTON_CLASS,
-} from '@/components/surface';
+import { BADGE_CLASS, CARD_CLASS, SMALL_BUTTON_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { logoUrl } from '@/lib/website';
 import { getServiceContext } from '@/server/app-context';
@@ -55,12 +51,12 @@ export default async function RecurringPaymentsPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className={PAGE_TITLE_CLASS}>Recurring payments</h1>
-        <p className="text-sm text-muted">
-          Recognised from your recorded expenses. Nothing is scheduled or entered in advance.
-        </p>
-      </header>
+      <PageHeader
+        title="Recurring payments"
+        context={
+          <p>Recognised from your recorded expenses. Nothing is scheduled or entered in advance.</p>
+        }
+      />
       {isEmpty ? <EmptyState /> : <PaymentSections list={list} today={today} fmt={fmt} />}
     </section>
   );

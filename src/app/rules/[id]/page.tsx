@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -11,7 +12,6 @@ import { updateRuleAction } from '../actions';
 import { loadRuleOptions } from '../load';
 import { ruleToDraft } from '../rule-draft';
 import { EditRuleForm } from '../rule-form';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
 import { NavTransition } from '@/components/nav-transition';
 
 export const metadata: Metadata = { title: 'Edit Rule · Finance Manager' };
@@ -36,17 +36,27 @@ export default async function EditRulePage({ params }: { params: Promise<{ id: s
   return (
     <NavTransition>
       <section className="flex flex-col gap-6">
-        <h1 className={PAGE_TITLE_CLASS}>{rule.name}</h1>
-        <p className="text-sm text-ink-soft">
-          Saving changes this Rule for future imports and Manual transactions only.{' '}
-          <Link href={historyHref({ entityType: 'rule', entityId: rule.id })} className="underline">
-            Rule History
-          </Link>
-          {' · '}
-          <Link href={historyHref({ actorType: 'rule', actorId: rule.id })} className="underline">
-            Changes made by this Rule
-          </Link>
-        </p>
+        <PageHeader
+          title={rule.name}
+          context={
+            <p>
+              Saving changes this Rule for future imports and Manual transactions only.{' '}
+              <Link
+                href={historyHref({ entityType: 'rule', entityId: rule.id })}
+                className="underline"
+              >
+                Rule History
+              </Link>
+              {' · '}
+              <Link
+                href={historyHref({ actorType: 'rule', actorId: rule.id })}
+                className="underline"
+              >
+                Changes made by this Rule
+              </Link>
+            </p>
+          }
+        />
         <EditRuleForm
           initial={ruleToDraft(rule, fmt)}
           options={options}

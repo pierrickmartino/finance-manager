@@ -53,7 +53,7 @@ export default async function CategoriesPerIntervalPage({
 
   return (
     <PeriodPendingProvider>
-      <section className="flex flex-col gap-5">
+      <section className="flex flex-col gap-6">
         <PeriodControl
           key={categoriesPerIntervalHref(period, interval)}
           title={CATEGORIES_PER_INTERVAL}

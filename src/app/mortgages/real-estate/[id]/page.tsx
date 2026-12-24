@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -7,13 +8,11 @@ import { RecordDatedValueForm } from '@/components/dated-values/dated-value-form
 import { DatedValuesSection } from '@/components/dated-values/dated-values-section';
 import { DateField } from '@/components/date-field';
 import { Button } from '@/components/ui/button';
-import { TitleRow } from '@/components/title-row';
 import {
   BADGE_CLASS,
   GROUP_LABEL_CLASS,
   HEADLINE_AMOUNT_CLASS,
   LINK_BUTTON_CLASS,
-  PAGE_TITLE_CLASS,
   SECTION_TITLE_CLASS,
 } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
@@ -62,12 +61,11 @@ export default async function RealEstatePage({ params, searchParams }: RealEstat
   return (
     <NavTransition>
       <section className="flex flex-col gap-6">
-        <header className="flex flex-col gap-1">
-          <TitleRow aside={<AddButton choices={[{ kind: 'valuation', item: 'Valuation' }]} />}>
-            <h1 className={PAGE_TITLE_CLASS}>{summary.name}</h1>
-          </TitleRow>
-          <DateControl id={summary.id} date={date} today={today} />
-        </header>
+        <PageHeader
+          title={summary.name}
+          period={<DateControl id={summary.id} date={date} today={today} />}
+          primary={<AddButton choices={[{ kind: 'valuation', item: 'Valuation' }]} />}
+        />
         <div className="flex flex-wrap gap-x-10 gap-y-4">
           <Value summary={summary} today={today} fmt={fmt} />
           <EquityFigures summary={summary} fmt={fmt} />

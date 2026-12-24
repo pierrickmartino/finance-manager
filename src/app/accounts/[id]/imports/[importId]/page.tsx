@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -8,7 +9,6 @@ import { NotFoundError } from '@/server/services/errors';
 import { getImport, listImportTransactions } from '@/server/services/imports';
 import { deleteImportedTransactionAction, undoImportAction } from '../../../../imports/actions';
 import { ConfirmActionButton } from '../../../../imports/confirm-action-button';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
 import { NavTransition } from '@/components/nav-transition';
 
 export const metadata: Metadata = { title: 'Import · Finance Manager' };
@@ -59,33 +59,38 @@ export default async function ImportPage({ params }: ImportPageProps) {
   return (
     <NavTransition>
       <section className="flex flex-col gap-6">
-        <div className="flex flex-col gap-1">
-          <h1 className={PAGE_TITLE_CLASS}>Import {found.fileName}</h1>
-          <p className="text-sm text-ink-soft">
-            Imported on {fmt.date(found.importedAt)} · {found.addedCount} added ·{' '}
-            {found.linkedCount > 0 && <>{found.linkedCount} linked · </>}
-            {found.duplicateCount} skipped
-            {found.undoneAt && <> · Undone on {fmt.date(found.undoneAt)}</>}
-          </p>
-          <Link href={historyHref} className="text-sm underline">
-            History of this Import
-          </Link>
-        </div>
-
-        {!found.undoneAt && (
-          <ConfirmActionButton
-            label="Undo import"
-            confirmMessage={undoQuestion(transactions.length, found.linkedCount)}
-            action={undoImportAction.bind(null, found.id)}
-          />
-        )}
+        <PageHeader
+          title={`Import ${found.fileName}`}
+          context={
+            <>
+              <p>
+                Imported on {fmt.date(found.importedAt)} · {found.addedCount} added ·{' '}
+                {found.linkedCount > 0 && <>{found.linkedCount} linked · </>}
+                {found.duplicateCount} skipped
+                {found.undoneAt && <> · Undone on {fmt.date(found.undoneAt)}</>}
+              </p>
+              <Link href={historyHref} className="underline">
+                History of this Import
+              </Link>
+            </>
+          }
+          secondary={
+            !found.undoneAt && (
+              <ConfirmActionButton
+                label="Undo import"
+                confirmMessage={undoQuestion(transactions.length, found.linkedCount)}
+                action={undoImportAction.bind(null, found.id)}
+              />
+            )
+          }
+        />
 
         {transactions.length === 0 ? (
           <p className="text-sm text-muted">
             {found.undoneAt ? 'This Import was undone.' : 'No Transactions left from this Import.'}
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table aria-label="Transactions" className="w-full text-sm">
               <thead className="border-b border-rule">
                 <tr>

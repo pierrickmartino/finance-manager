@@ -1,3 +1,7 @@
+import { presetDates } from '@/lib/analytics/period';
+import { loadDataStart } from '@/server/services/analytics/data-start';
+import { PeriodDates } from '@/components/period-dates';
+import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -5,8 +9,7 @@ import { PeriodPendingProvider, PeriodPendingRegion } from '@/app/analytics/peri
 import { FigureLink } from '@/app/analytics/card/figure-link';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
-import { BADGE_CLASS, PAGE_TITLE_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
-import { TitleRow } from '@/components/title-row';
+import { BADGE_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import { accountHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
 import { realEstatePath } from '@/lib/real-estate/links';
@@ -66,36 +69,44 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
   const today = swissToday();
   const ctx = await getServiceContext();
   // All read at once, keyed by the id: a missing Mortgage turns into the 404 page.
-  const [summary, period, trancheCandidates, pledgeCandidates, realEstate, fmt] = await orNotFound(
-    Promise.all([
-      getMortgageSummary(ctx, id, { date: today }),
-      readMortgageOverPeriod(ctx, id, { preset, today }),
-      listTrancheCandidates(ctx, id),
-      listPledgeCandidates(ctx),
-      listRealEstate(ctx, { date: today }),
-      getFormatter(),
-    ]),
-  );
+  const [summary, period, trancheCandidates, pledgeCandidates, realEstate, dataStart, fmt] =
+    await orNotFound(
+      Promise.all([
+        getMortgageSummary(ctx, id, { date: today }),
+        readMortgageOverPeriod(ctx, id, { preset, today }),
+        listTrancheCandidates(ctx, id),
+        listPledgeCandidates(ctx),
+        listRealEstate(ctx, { date: today }),
+        loadDataStart(ctx),
+        getFormatter(),
+      ]),
+    );
+
+  const dates = presetDates(today, dataStart.firstTransaction);
 
   return (
     <NavTransition>
       <PeriodPendingProvider>
-        <section className="flex flex-col gap-8">
-          <header className="flex flex-col gap-1">
-            <TitleRow aside={<AddButton choices={[{ kind: 'tranche', item: 'Tranche' }]} />}>
-              <h1 className={PAGE_TITLE_CLASS}>{summary.name}</h1>
-            </TitleRow>
-            <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
-              <SecuredOn realEstate={summary.realEstate} />
-              {/* Keyed by Period, so More shows the Period read once a pick arrives. */}
+        <section className="flex flex-col gap-6">
+          <PageHeader
+            title={summary.name}
+            context={
+              <>
+                <PeriodDates dates={dates[preset]} presetDates={dates} />
+                <SecuredOn realEstate={summary.realEstate} />
+              </>
+            }
+            // Keyed by Period, so More shows the Period read once a pick arrives.
+            period={
               <MortgagePeriodControl
                 key={preset}
                 mortgageId={summary.id}
                 period={preset}
                 today={today}
               />
-            </div>
-          </header>
+            }
+            primary={<AddButton choices={[{ kind: 'tranche', item: 'Tranche' }]} />}
+          />
           <PeriodPendingRegion>
             <div className="flex flex-col gap-8">
               <KeyFigures summary={summary} period={period} fmt={fmt} />
@@ -133,7 +144,7 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
 function SecuredOn({ realEstate }: { realEstate: MortgageSummary['realEstate'] }) {
   if (realEstate === null) {
     return (
-      <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
+      <p className="flex flex-wrap items-center gap-2">
         <span className={BADGE_CLASS.warning}>No Real Estate</span>
         <a href="#real-estate-of-mortgage" className="text-ink-soft hover:underline">
           Choose the Real Estate it is secured on
@@ -142,9 +153,12 @@ function SecuredOn({ realEstate }: { realEstate: MortgageSummary['realEstate'] }
     );
   }
   return (
-    <p className="text-sm text-muted">
+    <p>
       Secured on{' '}
-      <Link href={realEstatePath(realEstate.id)} className="font-medium text-ink hover:underline">
+      <Link
+        href={realEstatePath(realEstate.id)}
+        className="font-medium text-ink underline hover:no-underline"
+      >
         {realEstate.name}
       </Link>
     </p>

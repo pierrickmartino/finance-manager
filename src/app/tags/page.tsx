@@ -1,7 +1,8 @@
+import { loadDataStart } from '@/server/services/analytics/data-start';
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
 import { PeriodPendingProvider, PeriodPendingRegion } from '@/app/analytics/period-pending';
-import { presetLabel, type PeriodPreset } from '@/lib/analytics/period';
+import { presetDates, presetLabel, type PeriodPreset } from '@/lib/analytics/period';
 import { orderBySpend } from '@/lib/spend-order';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
@@ -46,9 +47,10 @@ export default async function TagsPage({ searchParams }: TagsPageProps): Promise
   const ctx = await getServiceContext();
   const today = swissToday();
   const asked = tagsLocationOf(await searchParams);
-  const [tags, tagTotals, fmt] = await Promise.all([
+  const [tags, tagTotals, dataStart, fmt] = await Promise.all([
     listTags(ctx),
     listTagTotals(ctx, today, asked.period),
+    loadDataStart(ctx),
     getFormatter(),
   ]);
   const totals = new Map(tagTotals.map((tagTotal) => [tagTotal.tagId, tagTotal]));
@@ -60,7 +62,12 @@ export default async function TagsPage({ searchParams }: TagsPageProps): Promise
   return (
     <PeriodPendingProvider>
       <section className="flex flex-col gap-6">
-        <TagsHeader tagCount={tags.length} location={location} today={today} />
+        <TagsHeader
+          tagCount={tags.length}
+          location={location}
+          today={today}
+          dates={presetDates(today, dataStart.firstTransaction)}
+        />
         <PeriodPendingRegion className="flex flex-col gap-3">
           <TagsToolbar location={location} />
           {lanes.length > 0 ? (

@@ -1,7 +1,7 @@
+import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import { getRequestDisplaySettings } from '@/server/formatter';
 import { DisplaySection } from './display-section';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
 
 export const metadata: Metadata = { title: 'Settings · Finance Manager' };
 
@@ -13,7 +13,7 @@ export default async function SettingsPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <h1 className={PAGE_TITLE_CLASS}>Settings</h1>
+      <PageHeader title="Settings" />
       <div className="grid gap-6 md:grid-cols-[12rem_minmax(0,1fr)]">
         <nav aria-label="Settings sections" className="flex gap-1 md:flex-col">
           {SECTIONS.map((section, index) => (

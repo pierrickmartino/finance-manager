@@ -5,14 +5,7 @@
  */
 
 /** The page: its header, then its parts. */
-export const PAGE_CLASS = 'flex flex-col gap-5';
-
-/**
- * The header of a page read over a Period (./period-control): the title and the Period's dates on
- * the left, the Period control on the right; sticky, on the page's own fill.
- */
-export const PERIOD_HEADER_CLASS =
-  'sticky top-(--bar-height) z-10 -mx-1 flex flex-wrap items-end justify-between gap-x-3 gap-y-2 bg-paper px-1 py-2';
+export const PAGE_CLASS = 'flex flex-col gap-6';
 
 /** Under the header: the Key figures, then the body, generous between them. */
 export const PARTS_CLASS = 'flex min-w-0 flex-col gap-10';

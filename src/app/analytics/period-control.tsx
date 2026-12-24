@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { PeriodSegments } from '@/components/period-segments';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
+import { PageHeader } from '@/components/page-header';
+import { PeriodDates } from '@/components/period-dates';
 import {
   cardPeriodsToParams,
   DEFAULT_PERIOD,
@@ -16,7 +17,6 @@ import {
 } from '@/lib/analytics/period';
 import { HiddenFields } from './hidden-fields';
 import { usePeriodPending } from './period-pending';
-import { PERIOD_HEADER_CLASS } from './page-grid';
 
 /** No other parameter to keep. */
 const NO_PARAMS: Record<string, string> = {};
@@ -87,28 +87,27 @@ export function PeriodControl({
     `${periodPageHref(action, { period: presetPeriod(value), cardPeriods: pins })}${kept}`;
 
   return (
-    <header data-testid="period-control" data-sticky-header className={PERIOD_HEADER_CLASS}>
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-        <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
-        {/* The picked preset's dates at once, never the old Period's beside the new choice. */}
-        <p className="text-xs text-muted tabular-nums" aria-live="polite">
-          {pending?.pendingPreset ? presetDates[pending.pendingPreset] : dates}
-        </p>
-        <PinnedCount cardPeriods={cardPeriods} unpinnedHref={href(preset, NO_PINS)} />
-        {unknownPeriod && (
-          <p role="status" className="max-w-full truncate text-xs text-warning">
-            Unknown Period “{unknownPeriod}”: showing {presetLabel(DEFAULT_PERIOD.preset, today)}.
-          </p>
-        )}
-        {unknownCardPeriods.map(({ name, slug }) => (
-          <p key={name} role="status" className="max-w-full truncate text-xs text-warning">
-            Unknown Period “{slug}” for {name}: it follows the page&apos;s.
-          </p>
-        ))}
-      </div>
-      {/* On a phone what sits beside goes up next to the title, so the header keeps two rows. */}
-      <div className="flex max-w-full flex-wrap items-center justify-end gap-2 max-sm:contents">
-        {beside}
+    <PageHeader
+      isSticky
+      title={title}
+      context={<PeriodDates dates={dates} presetDates={presetDates} />}
+      notes={
+        <>
+          <PinnedCount cardPeriods={cardPeriods} unpinnedHref={href(preset, NO_PINS)} />
+          {unknownPeriod && (
+            <p role="status" className="max-w-full truncate text-warning">
+              Unknown Period “{unknownPeriod}”: showing {presetLabel(DEFAULT_PERIOD.preset, today)}.
+            </p>
+          )}
+          {unknownCardPeriods.map(({ name, slug }) => (
+            <p key={name} role="status" className="max-w-full truncate text-warning">
+              Unknown Period “{slug}” for {name}: it follows the page&apos;s.
+            </p>
+          ))}
+        </>
+      }
+      secondary={beside}
+      period={
         <PeriodSegments
           action={action}
           label="Period"
@@ -122,8 +121,8 @@ export function PeriodControl({
             params={new URLSearchParams([...cardPeriodsToParams(cardPeriods), ...keptSearch])}
           />
         </PeriodSegments>
-      </div>
-    </header>
+      }
+    />
   );
 }
 

@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { FieldError } from '@/components/form';
@@ -23,9 +24,8 @@ import { TransactionList } from './transaction-list';
 import { TransactionToolbar } from './transaction-toolbar';
 import { pageNumbers } from './toolbar';
 import { totalsLabel } from './totals';
-import { GHOST_BUTTON_CLASS, PAGE_TITLE_CLASS } from '@/components/surface';
+import { GHOST_BUTTON_CLASS } from '@/components/surface';
 import { AddButton } from '@/components/add-button';
-import { TitleRow } from '@/components/title-row';
 import { swissToday } from '@/lib/dates';
 import { ManualTransactionDrawer } from '../accounts/[id]/add-drawers';
 
@@ -98,11 +98,12 @@ export default async function TransactionsPage({ searchParams }: TransactionsPag
 
   return (
     <section className="flex flex-col gap-6">
-      <TitleRow
-        aside={<AddButton choices={[{ kind: 'manual-transaction', item: 'Manual transaction' }]} />}
-      >
-        <h1 className={PAGE_TITLE_CLASS}>Transactions</h1>
-      </TitleRow>
+      <PageHeader
+        title="Transactions"
+        primary={
+          <AddButton choices={[{ kind: 'manual-transaction', item: 'Manual transaction' }]} />
+        }
+      />
       <TransactionToolbar
         values={search.values}
         amountErrors={search.amountErrors}

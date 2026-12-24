@@ -1,7 +1,7 @@
+import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { BackTo, DrillTable } from '@/app/drill/drill-table';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
 import { presetLabel } from '@/lib/analytics/period';
 import { plural } from '@/lib/reporting/drill-summary';
 import { getServiceContext } from '@/server/app-context';
@@ -70,12 +70,12 @@ export default async function MortgageDrillPage({ params, searchParams }: Mortga
 
   return (
     <section className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h1 className={PAGE_TITLE_CLASS}>
-          {FIGURE_LABELS[drill.figure]} · {subject}
-        </h1>
-        <BackTo href={mortgagePeriodHref(id, period.preset)} label={`Back to ${period.name}`} />
-      </div>
+      <PageHeader
+        title={`${FIGURE_LABELS[drill.figure]} · ${subject}`}
+        back={
+          <BackTo href={mortgagePeriodHref(id, period.preset)} label={`Back to ${period.name}`} />
+        }
+      />
       <p role="status" className="text-lg text-ink tabular-nums">
         {plural(transactions.length, 'Transaction')}
         {chfAmountMinor !== null && ` · ${fmt.amount(chfAmountMinor, { currency: BASE_CURRENCY })}`}
