@@ -1,6 +1,7 @@
+import { Icon } from '@/components/app-shell/icon';
 import Link from 'next/link';
 import { NAV_FORWARD } from '@/components/nav-transition';
-import { STEP_LINK_CLASS } from '@/components/surface';
+import { GO_LINK_CLASS } from '@/components/surface';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
 import { NET_WORTH_INCLUDING_PENSION, PENSION_PATH } from '@/lib/pension/links';
@@ -23,7 +24,7 @@ interface PensionLineProps {
 export function PensionLine({ figure, isToday, fmt }: PensionLineProps) {
   return (
     <p>
-      <Link href={PENSION_PATH} transitionTypes={NAV_FORWARD} className={STEP_LINK_CLASS}>
+      <Link href={PENSION_PATH} transitionTypes={NAV_FORWARD} className={GO_LINK_CLASS}>
         <span>
           {figure ? (
             <>
@@ -38,7 +39,7 @@ export function PensionLine({ figure, isToday, fmt }: PensionLineProps) {
             'Pension'
           )}
         </span>{' '}
-        <span aria-hidden="true">→</span>
+        <Icon name="arrowRight" className="size-4 shrink-0 text-muted" />
       </Link>
     </p>
   );

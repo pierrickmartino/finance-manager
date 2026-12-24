@@ -1,5 +1,6 @@
 'use client';
 
+import { TEXT_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { PeriodSegments } from '@/components/period-segments';
@@ -143,7 +144,7 @@ function PinnedCount({
     <p className="text-xs text-muted" data-testid="pinned-count">
       {count === 1 ? '1 Card keeps its' : `${count} Cards keep their`} own Period when this one
       changes.{' '}
-      <Link href={unpinnedHref} scroll={false} className="touch-target text-ink-soft underline">
+      <Link href={unpinnedHref} scroll={false} className={`touch-target ${TEXT_LINK_CLASS}`}>
         Unpin {count === 1 ? 'it' : 'all'}
       </Link>
     </p>

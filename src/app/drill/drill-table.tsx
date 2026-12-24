@@ -1,9 +1,9 @@
+import { ROW_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { splitLabel } from '@/app/transactions/transaction-display';
 import { categoryLabel } from '@/lib/classification';
 import type { Formatter } from '@/lib/format';
-import type { BackLink } from '@/lib/reporting/drill-origin';
 import type { TransactionListItem } from '@/server/services/transactions';
 
 const CELL = 'px-3 py-2 text-left align-top';
@@ -52,7 +52,7 @@ export function DrillTable<T extends TransactionListItem>({
               </td>
               <td className={CELL}>{transaction.accountName}</td>
               <td className={CELL}>
-                <Link href={`/transactions/${transaction.id}`} className="hover:underline">
+                <Link href={`/transactions/${transaction.id}`} className={ROW_LINK_CLASS}>
                   {transaction.rawDescription || '(no description)'}
                 </Link>
               </td>
@@ -71,14 +71,5 @@ export function DrillTable<T extends TransactionListItem>({
         </tbody>
       </table>
     </div>
-  );
-}
-
-/** The way back to where a Drill-down was opened. */
-export function BackTo({ href, label }: BackLink) {
-  return (
-    <Link href={href} className="text-sm underline">
-      {label}
-    </Link>
   );
 }

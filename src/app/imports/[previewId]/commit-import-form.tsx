@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@/components/ui/button';
 import { useActionState, type ReactNode } from 'react';
 import { undecidedLabel, useImportChoices } from './import-choices';
 import { FieldError, SubmitButton } from '@/components/form';
@@ -52,15 +53,15 @@ export function CommitImportForm({
             Commit import ({outcome.addedCount} new
             {outcome.linkedCount > 0 && `, ${outcome.linkedCount} linked`})
           </SubmitButton>
-          <button
+          <Button
             type="submit"
+            variant="secondary"
             formAction={discardAction}
             formNoValidate
             disabled={isCommitting || isDiscarding}
-            className="rounded-md border border-rule-strong px-3 py-1.5 text-sm font-medium hover:bg-sunken disabled:opacity-50"
           >
             Discard
-          </button>
+          </Button>
         </div>
       </form>
       {error && <FieldError message={error} />}

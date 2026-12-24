@@ -11,7 +11,7 @@ import {
   useRowSelection,
 } from '@/components/bulk-edit/row-selection';
 import { useFormatter } from '@/components/formatter-provider';
-import { CARD_CLASS, KEY_HINT_CLASS } from '@/components/surface';
+import { CARD_CLASS, KEY_HINT_CLASS, ROW_LINK_CLASS } from '@/components/surface';
 import { keyPressOf } from '@/lib/list-step-keys';
 import { rowKeyAction } from '@/lib/transactions/row-keys';
 import type { BulkFilter } from '@/server/services/transactions/bulk-edit';
@@ -216,7 +216,7 @@ function Row({
           aria-keyshortcuts="ArrowDown ArrowUp j k x"
           tabIndex={isTabbable ? 0 : -1}
           {...{ [ROW_LINK_ATTRIBUTE]: transaction.id }}
-          className="flex items-center gap-2 font-medium hover:underline"
+          className={`flex items-center gap-2 font-medium ${ROW_LINK_CLASS}`}
         >
           {/* Two lines on a phone, where one would cut a name to a few letters. */}
           <span

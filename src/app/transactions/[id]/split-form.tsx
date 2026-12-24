@@ -1,5 +1,7 @@
 'use client';
 
+import { ICON_BUTTON_CLASS } from '@/components/surface';
+import { Icon } from '@/components/app-shell/icon';
 import { startTransition, useActionState, useId, useRef, useState, type ReactNode } from 'react';
 import { FieldError, SubmitButton } from '@/components/form';
 import { useUnsavedDraft } from '@/components/unsaved-changes';
@@ -319,9 +321,9 @@ function SplitLineFields({
             aria-label={`Remove line ${number}`}
             title="Remove this line"
             onClick={onRemove}
-            className="rounded-md px-2 py-1 text-muted hover:bg-negative-tint hover:text-negative"
+            className={ICON_BUTTON_CLASS.danger}
           >
-            ✕
+            <Icon name="trash" />
           </button>
         )}
       </span>

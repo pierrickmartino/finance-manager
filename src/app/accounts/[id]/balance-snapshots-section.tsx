@@ -81,6 +81,7 @@ export function BalanceSnapshotsSection({ account, snapshots, fmt }: BalanceSnap
               <td className={`${CELL} text-right`}>
                 <ConfirmActionButton
                   label="Delete"
+                  look="row"
                   ariaLabel={`Delete Balance snapshot of ${fmt.date(check.date)}`}
                   confirmMessage={`Delete the Balance snapshot of ${fmt.date(check.date)}, ${fmt.amount(check.balanceMinor, { currency })}?`}
                   action={deleteBalanceSnapshotAction.bind(null, account.id, check.id)}

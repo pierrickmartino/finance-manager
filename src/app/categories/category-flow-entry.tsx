@@ -1,5 +1,6 @@
 'use client';
 
+import { ROW_LINK_CLASS } from '@/components/surface';
 import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
 import type { MouseEvent, ReactNode } from 'react';
@@ -108,7 +109,7 @@ export function FlowEntry({
           onPointerLeave={() => link.onPoint(null)}
           onFocus={() => link.onPoint(item.node!.id)}
           onBlur={() => link.onPoint(null)}
-          className={`pointer-events-auto rounded-md -outline-offset-2 hover:underline ${wordsClass} ${tone}`}
+          className={`pointer-events-auto rounded-md -outline-offset-2 ${ROW_LINK_CLASS} ${wordsClass} ${tone}`}
           style={{ width: `${room}%` }}
         >
           <Words side={side} hasGround={hasGround}>

@@ -10,6 +10,7 @@ import {
   KEY_FIGURE_AMOUNT_CLASS,
   LINK_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
+  TEXT_LINK_CLASS,
 } from '@/components/surface';
 import type { AccountKind } from '@/lib/accounts/kinds';
 import { BASE_CURRENCY } from '@/lib/currency';
@@ -305,7 +306,7 @@ function Total({ label, lines, dates, from, to, note }: TotalProps) {
           {leftOut.map((line, index) => (
             <span key={line.id}>
               {index > 0 && ', '}
-              <Link href={line.href} className="underline">
+              <Link href={line.href} className={TEXT_LINK_CLASS}>
                 {line.name}
               </Link>
             </span>

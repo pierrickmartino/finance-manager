@@ -4,7 +4,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ActionForm } from '@/components/action-form';
 import { Logo } from '@/components/logo';
-import { BADGE_CLASS, CARD_CLASS, SMALL_BUTTON_CLASS } from '@/components/surface';
+import { BADGE_CLASS, CARD_CLASS, SMALL_BUTTON_CLASS, ROW_LINK_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { logoUrl } from '@/lib/website';
 import { getServiceContext } from '@/server/app-context';
@@ -192,7 +192,7 @@ function PaymentSummary({ payment, fmt }: PaymentProps) {
       <Logo name={payment.payee.name} logoUrl={logoUrl(payment.payee.website)} />
       <div className="min-w-0">
         <p className="truncate font-medium">
-          <Link href={drillHref(payment)} className="hover:underline">
+          <Link href={drillHref(payment)} className={ROW_LINK_CLASS}>
             {payment.payee.name}
           </Link>
         </p>

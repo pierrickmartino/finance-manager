@@ -1,3 +1,4 @@
+import { Icon, type IconName } from '@/components/app-shell/icon';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -24,7 +25,7 @@ import { TransactionList } from './transaction-list';
 import { TransactionToolbar } from './transaction-toolbar';
 import { pageNumbers } from './toolbar';
 import { totalsLabel } from './totals';
-import { GHOST_BUTTON_CLASS } from '@/components/surface';
+import { GHOST_BUTTON_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
 import { AddButton } from '@/components/add-button';
 import { swissToday } from '@/lib/dates';
 import { ManualTransactionDrawer } from '../accounts/[id]/add-drawers';
@@ -135,7 +136,7 @@ export default async function TransactionsPage({ searchParams }: TransactionsPag
             <>
               <p className="text-ink-soft">{empty.message}</p>
               {empty.action && (
-                <Link href={empty.action.href} className="font-medium underline">
+                <Link href={empty.action.href} className={`font-medium ${TEXT_LINK_CLASS}`}>
                   {empty.action.label}
                 </Link>
               )}
@@ -192,7 +193,11 @@ function Pagination({ values, page }: PaginationProps) {
   const href = (number: number) => transactionsHref(values, number);
   return (
     <nav aria-label="Pages" className="flex flex-wrap items-center justify-center gap-1 text-sm">
-      <PageStep href={page.page > 1 ? href(page.page - 1) : null} label="Previous" symbol="‹" />
+      <PageStep
+        href={page.page > 1 ? href(page.page - 1) : null}
+        label="Previous"
+        icon="collapse"
+      />
       {pageNumbers(page.page, page.pageCount).map((number, index) =>
         number === 'gap' ? (
           <span key={`gap-${index}`} aria-hidden="true" className="px-1 text-faint">
@@ -217,21 +222,21 @@ function Pagination({ values, page }: PaginationProps) {
       <PageStep
         href={page.page < page.pageCount ? href(page.page + 1) : null}
         label="Next"
-        symbol="›"
+        icon="expand"
       />
     </nav>
   );
 }
 
 /** Previous or Next: a link while there is a page that way, faint at an end. */
-function PageStep({ href, label, symbol }: { href: string | null; label: string; symbol: string }) {
+function PageStep({ href, label, icon }: { href: string | null; label: string; icon: IconName }) {
   return href ? (
     <Link href={href} aria-label={label} className={GHOST_BUTTON_CLASS}>
-      {symbol}
+      <Icon name={icon} className="size-4" />
     </Link>
   ) : (
     <span aria-hidden="true" className={`${GHOST_BUTTON_CLASS} text-faint`}>
-      {symbol}
+      <Icon name={icon} className="size-4" />
     </span>
   );
 }

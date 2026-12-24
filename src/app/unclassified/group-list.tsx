@@ -1,5 +1,6 @@
+import { Icon } from '@/components/app-shell/icon';
 import Link from 'next/link';
-import { CARD_CLASS, KEY_HINT_CLASS } from '@/components/surface';
+import { CARD_CLASS, KEY_HINT_CLASS, GHOST_BUTTON_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import type { UnclassifiedGroupPage } from '@/server/services/transactions/unclassified';
 import { unclassifiedHref } from './view';
@@ -59,7 +60,10 @@ export function GroupList({ groupPage, selectedKey, fmt }: GroupListProps) {
           className="flex items-center justify-between border-t border-rule px-4 py-2 text-xs"
         >
           {page > 1 ? (
-            <Link href={unclassifiedHref({ page: page - 1 })}>← Previous</Link>
+            <Link href={unclassifiedHref({ page: page - 1 })} className={GHOST_BUTTON_CLASS}>
+              <Icon name="collapse" />
+              Previous
+            </Link>
           ) : (
             <span />
           )}
@@ -67,7 +71,10 @@ export function GroupList({ groupPage, selectedKey, fmt }: GroupListProps) {
             Page {page} of {pageCount}
           </span>
           {page < pageCount ? (
-            <Link href={unclassifiedHref({ page: page + 1 })}>Next →</Link>
+            <Link href={unclassifiedHref({ page: page + 1 })} className={GHOST_BUTTON_CLASS}>
+              Next
+              <Icon name="expand" />
+            </Link>
           ) : (
             <span />
           )}

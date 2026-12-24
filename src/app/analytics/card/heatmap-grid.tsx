@@ -1,5 +1,6 @@
 'use client';
 
+import { ROW_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
 import { useCallback, useId, type CSSProperties, type ReactNode } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
@@ -323,7 +324,7 @@ function RowTotal({ row, text, className }: { row: HeatmapRow; text: Text; class
           aria-label={`${row.label}, Total: ${text.full(row.total)}`}
           title={text.full(row.total)}
           // Rows stand close: on a touch screen it grows to clear 24px without reaching the next.
-          className="hover:underline pointer-coarse:inline-block pointer-coarse:py-2"
+          className={`pointer-coarse:inline-block pointer-coarse:py-2 ${ROW_LINK_CLASS}`}
         >
           {text.whole(row.total)}
         </Link>
@@ -359,7 +360,7 @@ function RowAverage({
           href={row.averageHref}
           aria-label={`${row.label}, average per complete ${per}: ${text.full(row.average)}`}
           title={text.full(row.average)}
-          className="hover:underline pointer-coarse:inline-block pointer-coarse:py-2"
+          className={`pointer-coarse:inline-block pointer-coarse:py-2 ${ROW_LINK_CLASS}`}
         >
           {text.whole(row.average)}
         </Link>
@@ -728,7 +729,7 @@ function GroupRows({ group, scale, ...rest }: GroupRowsProps) {
                   aria-label={`${subtotal.label}, ${column.fullLabel}: ${text.full(cell.value)}`}
                   title={text.full(cell.value)}
                   // Rows stand close: on a touch screen it grows to clear 24px, as a Total does.
-                  className="hover:underline pointer-coarse:inline-block pointer-coarse:py-2"
+                  className={`pointer-coarse:inline-block pointer-coarse:py-2 ${ROW_LINK_CLASS}`}
                 >
                   {text.compact(cell.value)}
                 </Link>

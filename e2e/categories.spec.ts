@@ -309,7 +309,7 @@ test('reads a group over its Period: its total, its bars by Category and its lat
     pane.getByRole('list', { name: `Recent Transactions of ${power}` }).getByRole('listitem'),
   ).toHaveCount(1);
   // Of all time, the one before the Period included
-  await expect(pane.getByRole('link', { name: 'All 2 Transactions →' })).toBeVisible();
+  await expect(pane.getByRole('link', { name: 'All 2 Transactions' })).toBeVisible();
 
   // Another Period keeps the group and the Category
   await page

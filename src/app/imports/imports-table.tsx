@@ -1,3 +1,4 @@
+import { ROW_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
 import {
   DATA_CELL_CLASS as CELL,
@@ -46,7 +47,7 @@ export function ImportsTable({ imports, fmt }: ImportsTableProps) {
               <Link
                 transitionTypes={NAV_FORWARD}
                 href={`/accounts/${row.accountId}/imports/${row.id}`}
-                className="font-medium underline hover:no-underline"
+                className={`font-medium ${ROW_LINK_CLASS}`}
               >
                 {row.fileName}
               </Link>

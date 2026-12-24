@@ -268,7 +268,7 @@ test('shows each Payee’s total over the last 12 months, and its Transaction co
   await expect(pane.getByText('CHF -34.98 · 3 Transactions · Last 12 months')).toBeVisible();
   // All its Transactions stay one link away, the one before the window included, though the
   // pane already lists every one of them
-  await expect(pane.getByRole('link', { name: 'All 4 Transactions →' })).toHaveAttribute(
+  await expect(pane.getByRole('link', { name: 'All 4 Transactions' })).toHaveAttribute(
     'href',
     /^\/transactions\?payeeId=[^&]+$/,
   );
@@ -349,14 +349,14 @@ test('counts a split Transaction under the Payees its Split lines report, not th
   const list = page.getByRole('navigation', { name: 'Payees' });
   await list.getByRole('link', { name: new RegExp(twint) }).click();
   const twintPane = page.getByRole('region', { name: `Payee ${twint}` });
-  await expect(twintPane.getByRole('link', { name: 'All 2 Transactions →' })).toBeVisible();
+  await expect(twintPane.getByRole('link', { name: 'All 2 Transactions' })).toBeVisible();
 
   // In use without a listed Transaction: neither unused nor offered for deletion.
   await page.getByRole('link', { name: 'Back to the map' }).click();
   await list.getByRole('link', { name: new RegExp(bundler) }).click();
   const bundlerPane = page.getByRole('region', { name: `Payee ${bundler}` });
   await expect(bundlerPane.getByText(/^No Transactions listed under it/)).toBeVisible();
-  await expect(bundlerPane.getByRole('link', { name: /^All .* →$/ })).toHaveCount(0);
+  await expect(bundlerPane.getByRole('link', { name: /^All .* Transactions?$/ })).toHaveCount(0);
   // Its badge exactly: the pane's merge list holds other Payees, whatever their names.
   await expect(bundlerPane.getByText('Unused', { exact: true })).toHaveCount(0);
 
@@ -364,7 +364,7 @@ test('counts a split Transaction under the Payees its Split lines report, not th
   await page.getByRole('link', { name: 'Back to the map' }).click();
   await list.getByRole('link', { name: new RegExp(coop) }).click();
   const coopPane = page.getByRole('region', { name: `Payee ${coop}` });
-  await coopPane.getByRole('link', { name: 'All 3 Transactions →' }).click();
+  await coopPane.getByRole('link', { name: 'All 3 Transactions' }).click();
   await expect(page).toHaveURL(/\/transactions\?payeeId=/);
   await expect(page.locator('tr[data-row-id]')).toHaveCount(3);
   await expect(page.getByText('of which CHF -300.00 matches the filter')).toHaveCount(1);
@@ -599,7 +599,7 @@ test('reads the Payees page over the Period picked in its header, keeping it as 
   await expect(recentPane.getByText('CHF -130.00 · 3 Transactions · All time')).toBeVisible();
   await expect(page).toHaveURL(/period=all-time/);
   // Recent Transactions and "All N Transactions" ignore the Period.
-  await expect(recentPane.getByRole('link', { name: 'All 3 Transactions →' })).toHaveAttribute(
+  await expect(recentPane.getByRole('link', { name: 'All 3 Transactions' })).toHaveAttribute(
     'href',
     /^\/transactions\?payeeId=[^&]+$/,
   );

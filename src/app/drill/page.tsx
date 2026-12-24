@@ -1,3 +1,4 @@
+import { BackLink } from '@/components/links';
 import { PageHeader } from '@/components/page-header';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Metadata } from 'next';
@@ -33,8 +34,8 @@ import {
   type ReportQueryInput,
 } from '@/server/services/reporting';
 import { loadFilterLists, loadReport, type FilterLists } from './load';
-import { BackTo, DrillTable, type DrillTableColumn } from './drill-table';
-import { WARNING_NOTICE_CLASS } from '@/components/surface';
+import { DrillTable, type DrillTableColumn } from './drill-table';
+import { WARNING_NOTICE_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
 
 export const metadata: Metadata = { title: 'Drill-down · Finance Manager' };
 
@@ -126,7 +127,7 @@ export default async function DrillPage({ searchParams }: { searchParams: Promis
     <section className="flex flex-col gap-6">
       <PageHeader
         title={`Transactions in ${describeCell(report, cell)}`}
-        back={<BackTo {...backLink(origin)} />}
+        back={<BackLink {...backLink(origin)} />}
         context={report && <FilterLine report={report} lists={lists} fmt={fmt} />}
       />
       {error && <FieldError message={error} />}
@@ -198,7 +199,7 @@ function UnconvertedNotice({ count, href }: { count: number; href: string }) {
   return (
     <p role="alert" className={`${WARNING_NOTICE_CLASS} text-sm`}>
       {leftOutForFx(count, 'Transaction')}{' '}
-      <Link href={href} className="underline">
+      <Link href={href} className={TEXT_LINK_CLASS}>
         See {count === 1 ? 'it' : 'them'} in Transactions
       </Link>
     </p>

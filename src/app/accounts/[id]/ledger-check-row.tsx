@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { BADGE_CLASS } from '@/components/surface';
+import { BADGE_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { accountAddHref, snapshotRowId } from '@/lib/accounts/links';
 import type {
@@ -108,7 +108,7 @@ function GapRow({ row, ledger, fmt }: { row: LedgerGapRow; ledger: Ledger; fmt: 
           <span className="text-ink-soft">No Import covers {days}.</span>
           <Link
             href={manageSectionHref(accountId, 'import-file')}
-            className="font-medium text-accent-ink hover:underline"
+            className={`font-medium ${TEXT_LINK_CLASS}`}
           >
             Import a file
           </Link>
@@ -116,7 +116,7 @@ function GapRow({ row, ledger, fmt }: { row: LedgerGapRow; ledger: Ledger; fmt: 
           <Link
             href={accountAddHref(accountId, 'manual-transaction', { period: ledger.preset })}
             scroll={false}
-            className="font-medium text-accent-ink hover:underline"
+            className={`font-medium ${TEXT_LINK_CLASS}`}
           >
             add a Manual transaction
           </Link>

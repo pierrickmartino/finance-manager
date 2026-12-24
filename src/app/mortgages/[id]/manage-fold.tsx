@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState, type ReactNode } from 'react';
-import { SMALL_BUTTON_CLASS } from '@/components/surface';
+import { GHOST_BUTTON_CLASS } from '@/components/surface';
 
 interface ManageFoldProps {
   /** Open on arrival: a Mortgage naming no Real Estate yet needs one chosen here. */
@@ -39,9 +39,7 @@ export function ManageFold({ isOpenAtFirst, children }: ManageFoldProps) {
       onToggle={onToggle}
       className="group scroll-mt-4 border-t border-rule pt-4"
     >
-      <summary
-        className={`${SMALL_BUTTON_CLASS} inline-block cursor-pointer list-none group-open:bg-sunken`}
-      >
+      <summary className={`-ml-2 ${GHOST_BUTTON_CLASS} list-none group-open:bg-sunken`}>
         Manage this Mortgage
       </summary>
       {children}

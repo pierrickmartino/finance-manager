@@ -56,7 +56,7 @@ describe('Drill-down origin', () => {
   it('links back to the Recurring payments page', () => {
     expect(backLink({ kind: 'recurringPayment' })).toEqual({
       href: '/recurring-payments',
-      label: 'Back to Recurring payments',
+      place: 'Recurring payments',
     });
   });
 
@@ -72,7 +72,7 @@ describe('Drill-down origin', () => {
       backLink({ kind: 'analytics', page: unpinnedPage(presetPeriod('quarter-to-date')) }),
     ).toEqual({
       href: '/analytics?period=quarter-to-date',
-      label: 'Back to Analytics',
+      place: 'Analytics',
     });
   });
 
@@ -114,7 +114,7 @@ describe('Drill-down origin', () => {
     expect(originFromParams(params)).toEqual(origin);
     expect(backLink(originFromParams(params))).toEqual({
       href: '/analytics?period=rolling-90-days&income-vs-expense=year-to-date&spending-by-category=this-year-and-last-2',
-      label: 'Back to Analytics',
+      place: 'Analytics',
     });
   });
 
@@ -163,7 +163,7 @@ describe('Drill-down origin', () => {
     expect(originFromParams(params)).toEqual(origin);
     expect(backLink(origin)).toEqual({
       href: '/analytics/categories?period=this-year-and-last-2',
-      label: 'Back to Categories per interval',
+      place: 'Categories per interval',
     });
   });
 
@@ -222,7 +222,7 @@ describe('Drill-down origin', () => {
     expect(originFromParams(params)).toEqual(origin);
     expect(backLink(originFromParams(params))).toEqual({
       href: `/tags?tag=${OLD_ID}&q=%C3%A9t%C3%A9+%26+co&sort=spend&period=year-to-date`,
-      label: 'Back to Tags',
+      place: 'Tags',
     });
   });
 

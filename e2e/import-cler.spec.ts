@@ -114,7 +114,7 @@ test('a preview made before the Import format changed says to upload the file ag
   await previewClerExport(page);
   const preview = page.url();
 
-  await page.getByRole('link', { name: `← ${name}` }).click();
+  await page.getByRole('link', { name: `Back to ${name}` }).click();
   await openAccountSettings(page);
   await chooseOption(page.getByLabel('Import format'), 'UBS CSV');
   await page.getByRole('button', { name: 'Save' }).click();

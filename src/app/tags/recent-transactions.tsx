@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { GoLink } from '@/components/links';
 import type { ReactElement } from 'react';
 import { RecentRow } from '@/app/transactions/recent-row';
 import { GROUP_LABEL_CLASS } from '@/components/surface';
@@ -38,12 +38,9 @@ export function RecentTransactions({
         </ul>
       )}
       {transactionCount > recent.length && (
-        <Link
-          href={transactionsHref}
-          className="border-t border-rule px-4 py-3 text-sm font-medium text-ink-soft hover:bg-sunken"
-        >
-          All {transactionCountLabel(transactionCount)} →
-        </Link>
+        <GoLink href={transactionsHref} className="border-t border-rule px-4 py-3">
+          All {transactionCountLabel(transactionCount)}
+        </GoLink>
       )}
     </div>
   );

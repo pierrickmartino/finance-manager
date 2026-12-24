@@ -74,7 +74,7 @@ test('steps through the Transactions list it was opened from with Previous and N
   bare.search = '';
   await page.goto(bare.toString());
   await expect(page.getByRole('heading', { name: 'From the bank' })).toBeVisible();
-  await expect(page.getByRole('link', { name: '← Transactions' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Back to Transactions' })).toBeVisible();
   await expect(stepper).toHaveCount(0);
 });
 
@@ -341,7 +341,7 @@ test('j, k, "← Transactions" and the browser ask before discarding a changed C
   for (const leave of [
     () => page.keyboard.press('j'),
     () => page.keyboard.press('k'),
-    () => page.getByRole('link', { name: '← Transactions' }).click(),
+    () => page.getByRole('link', { name: 'Back to Transactions' }).click(),
     // Staying cancels the back, so it never navigates: not waited for
     () => void page.goBack().catch(() => null),
   ]) {
@@ -390,7 +390,7 @@ test('j, k, "← Transactions" and the browser ask before discarding a changed C
   await expect(position('2 of 14')).toBeVisible();
   await changeSplit();
   const confirmed = nextDialog(page, 'accept');
-  await page.getByRole('link', { name: '← Transactions' }).click();
+  await page.getByRole('link', { name: 'Back to Transactions' }).click();
   expect(await confirmed).toBe('Discard unsaved changes?');
   await expect(page).toHaveURL(/\/transactions\?/);
 
@@ -452,7 +452,7 @@ test('"← Transactions" returns to the list page holding the Transaction, open 
   // A bare detail URL knows no list: back to the bare Transactions list
   await page.goto(detailPath);
   await expect(title).toHaveText(item(2));
-  await expect(page.getByRole('link', { name: '← Transactions' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'Back to Transactions' })).toHaveAttribute(
     'href',
     '/transactions',
   );

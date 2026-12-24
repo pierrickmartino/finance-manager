@@ -32,7 +32,9 @@ export function BankWebsiteForm({ bankId, website }: BankWebsiteFormProps) {
           placeholder="ubs.com"
           defaultValue={website ?? ''}
         />
-        <SubmitButton isPending={isPending}>Save website</SubmitButton>
+        <SubmitButton isPending={isPending} tone="secondary">
+          Save website
+        </SubmitButton>
       </div>
       <p className="text-xs text-muted">
         Its logo is the site&apos;s own icon, fetched from the site by this app. Leave blank to show

@@ -1,3 +1,4 @@
+import { ROW_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
 import type { Formatter } from '@/lib/format';
 import type { TransactionListItem } from '@/server/services/transactions';
@@ -22,7 +23,7 @@ export function RecentRow({
       </span>
       <Link
         href={`/transactions/${transaction.id}`}
-        className="min-w-0 flex-1 truncate hover:underline"
+        className={`min-w-0 flex-1 truncate ${ROW_LINK_CLASS}`}
       >
         {transaction.rawDescription || '(no description)'}
         <span className="block truncate text-xs text-muted">

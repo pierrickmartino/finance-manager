@@ -2,6 +2,21 @@ import nextVitals from 'eslint-config-next/core-web-vitals';
 import nextTs from 'eslint-config-next/typescript';
 import prettier from 'eslint-config-prettier/flat';
 
+/** Class names a page may not write by hand: the design system's own primitives hold them. */
+const HAND_WRITTEN_LOOKS = [
+  {
+    selector:
+      ':matches(JSXAttribute[name.name=/lassName$/] Literal[value=/(^|\\s|:)(no-)?underline(\\s|$)/], JSXAttribute[name.name=/lassName$/] TemplateElement[value.raw=/(^|\\s|:)(no-)?underline(\\s|$)/])',
+    message:
+      'Take a link from the design system: TEXT_LINK_CLASS, ROW_LINK_CLASS, GoLink, BackLink or FigureLink (docs/design-system.md, Buttons and links).',
+  },
+  {
+    selector:
+      'JSXElement[openingElement.name.name=/^(Link|GuardedLink|GoLink|a|button|Button|summary)$/] > JSXText[value=/[←→↑↓↗✕]\\s*$|^\\s*[←→↑↓↗✕]/]',
+    message: 'Draw an arrow or a cross with Icon, never as a typed character.',
+  },
+];
+
 const config = [
   ...nextVitals,
   ...nextTs,
@@ -35,6 +50,10 @@ const config = [
       // does not. One such import from a client component pulled zod into the browser bundle.
       '@typescript-eslint/no-import-type-side-effects': 'error',
     },
+  },
+  {
+    files: ['src/app/**/*.tsx', 'src/components/**/*.tsx'],
+    rules: { 'no-restricted-syntax': ['error', ...HAND_WRITTEN_LOOKS] },
   },
   {
     // CLI scripts and test harness report progress on stdout.

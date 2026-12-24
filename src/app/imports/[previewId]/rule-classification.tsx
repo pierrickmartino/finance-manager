@@ -1,3 +1,4 @@
+import { TEXT_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
 import type { RuleClassification } from '@/server/services/rules';
 
@@ -10,7 +11,7 @@ function ByRule({ ruleId, ruleName }: { ruleId: string; ruleName: string }) {
     <span className="text-xs text-muted">
       {' '}
       (Rule{' '}
-      <Link href={`/rules/${ruleId}`} className="hover:underline">
+      <Link href={`/rules/${ruleId}`} className={TEXT_LINK_CLASS}>
         {ruleName}
       </Link>
       )

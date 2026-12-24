@@ -5,6 +5,7 @@ import {
   GROUP_LABEL_CLASS,
   HEADLINE_AMOUNT_CLASS,
   SECTION_TITLE_CLASS,
+  ROW_LINK_CLASS,
 } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { mortgagePath } from '@/lib/mortgages/links';
@@ -99,7 +100,10 @@ export function SecuredMortgagesSection({
               {summary.mortgages.map((mortgage) => (
                 <tr key={mortgage.id}>
                   <td className="px-3 py-2">
-                    <Link href={mortgagePath(mortgage.id)} className="font-medium hover:underline">
+                    <Link
+                      href={mortgagePath(mortgage.id)}
+                      className={`font-medium ${ROW_LINK_CLASS}`}
+                    >
                       {mortgage.name}
                     </Link>
                   </td>

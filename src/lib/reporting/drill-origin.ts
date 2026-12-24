@@ -124,22 +124,23 @@ export function originFromParams(params: UrlParams): DrillOrigin {
 
 export interface BackLink {
   href: string;
-  label: string;
+  /** Where it returns to, by name: "Analytics". */
+  place: string;
 }
 
 /** The Drill-down's way back to where it was opened from. */
 export function backLink(origin: DrillOrigin): BackLink {
   switch (origin.kind) {
     case 'recurringPayment':
-      return { href: '/recurring-payments', label: 'Back to Recurring payments' };
+      return { href: '/recurring-payments', place: 'Recurring payments' };
     case 'analytics':
-      return { href: analyticsHref(origin.page), label: 'Back to Analytics' };
+      return { href: analyticsHref(origin.page), place: 'Analytics' };
     case 'categoriesPerInterval':
       return {
         href: categoriesPerIntervalHref(origin.period, origin.interval),
-        label: 'Back to Categories per interval',
+        place: 'Categories per interval',
       };
     case 'tags':
-      return { href: tagsHref(origin.location), label: 'Back to Tags' };
+      return { href: tagsHref(origin.location), place: 'Tags' };
   }
 }

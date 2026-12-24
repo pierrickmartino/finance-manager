@@ -183,7 +183,7 @@ export const CHOICE_PILL_CLASS = {
  * hovered. A segment that lays a native dropdown invisibly over itself shows its focus ring.
  */
 export const SEGMENTED_CONTROL_CLASS =
-  'flex items-center gap-0.5 rounded-lg border border-rule p-0.5';
+  'flex min-h-8 items-center gap-0.5 rounded-lg border border-rule p-0.5';
 const SEGMENT_BASE =
   'relative inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap tabular-nums has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-ink';
 export const SEGMENT_CLASS = {
@@ -217,16 +217,24 @@ export const TITLE_ROW_CLASS = 'flex flex-wrap items-center justify-between gap-
 /**
  * A form control's look (`Input`, `Textarea`, `SelectTrigger` in `src/components/ui/`): solid
  * `surface` in a control border, `negative` while it is invalid. Every control takes one height
- * (`min-h-8.5`, a text input's own), so a select or a date input beside a text input lines up.
+ * (`min-h-8`, a button's own), so a select or a date input beside a text input lines up.
  */
 export const INPUT_CLASS =
-  'min-h-8.5 rounded-md border border-rule-strong bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-muted aria-invalid:border-negative disabled:cursor-not-allowed disabled:text-faint disabled:placeholder:text-faint';
+  'min-h-8 rounded-md border border-rule-strong bg-surface px-3 py-1 text-sm text-ink placeholder:text-muted aria-invalid:border-negative disabled:cursor-not-allowed disabled:text-faint disabled:placeholder:text-faint';
 
 // Buttons --------------------------------------------------------------------------------------
 
+/*
+ * What an action does decides its look, never the page it is on (docs/design-system.md, Buttons
+ * and links). Two heights, borders included: 32px on the page, 28px inside a card, row or toolbar.
+ */
+const BUTTON_BASE =
+  'inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border font-medium';
+const PAGE_BUTTON = `${BUTTON_BASE} min-h-8 px-3 py-1 text-sm`;
+const ROW_BUTTON = `${BUTTON_BASE} min-h-7 px-2 py-0.5`;
+
 /** The page's main action, one per view where possible: a near-white ink fill under dark `paper` text. */
-export const PRIMARY_BUTTON_CLASS =
-  'rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-paper hover:bg-ink-hover disabled:opacity-50';
+export const PRIMARY_BUTTON_CLASS = `${PAGE_BUTTON} border-transparent bg-ink text-paper hover:bg-ink-hover disabled:opacity-50`;
 /**
  * A master list's row (Categories, Rules, Tags, Payees, Accounts): the selected one in the
  * accent, as the Pages menu's current link is (an `accent-tint` fill under `ink` text, ADR-0044), the
@@ -237,19 +245,17 @@ export const LIST_ITEM_CLASS = {
   idle: 'hover:bg-sunken',
 } as const;
 /** Any other action; also links styled as buttons. */
-export const SECONDARY_BUTTON_CLASS =
-  'rounded-md border border-rule-strong bg-surface px-3 py-1.5 text-sm font-medium text-ink hover:bg-sunken disabled:opacity-40';
+export const SECONDARY_BUTTON_CLASS = `${PAGE_BUTTON} border-rule-strong bg-surface text-ink hover:bg-sunken disabled:opacity-40`;
 /** The compact secondary button of dense lists and rows. */
-export const SMALL_BUTTON_CLASS =
-  'rounded-md border border-rule-strong bg-surface px-2 py-1 text-xs font-medium text-ink hover:bg-sunken disabled:opacity-40';
-/** A quiet action that sits inside a row or toolbar. */
-export const GHOST_BUTTON_CLASS =
-  'rounded-md px-2 py-1 text-sm font-medium text-ink-soft hover:bg-sunken hover:text-ink disabled:opacity-30';
+export const SMALL_BUTTON_CLASS = `${ROW_BUTTON} border-rule-strong bg-surface text-xs text-ink hover:bg-sunken disabled:opacity-40`;
+/** A quiet action inside a card's head, a row or a toolbar: Edit, Close, Move, Clear. */
+export const GHOST_BUTTON_CLASS = `${ROW_BUTTON} border-transparent text-sm text-ink-soft hover:bg-sunken hover:text-ink disabled:opacity-30`;
 /**
- * A quiet step link of a toolbar, such as Previous / Next on a Transaction detail: soft ink,
- * underlined on hover. Its `_DISABLED` twin is the same step at an end, not a link: faint.
+ * A link that stands alone: going deeper or back (`GoLink` and `BackLink` in `links.tsx` draw its
+ * arrow), a jump within the page, a step (Previous / Next on a Transaction detail). Soft ink,
+ * underlined on hover. `STEP_LINK_DISABLED_CLASS` is a step at an end, not a link: faint.
  */
-export const STEP_LINK_CLASS =
+export const GO_LINK_CLASS =
   'touch-target inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft hover:underline';
 export const STEP_LINK_DISABLED_CLASS =
   'inline-flex items-center gap-1.5 text-sm font-medium text-faint';
@@ -262,10 +268,25 @@ export const CHOICE_LABEL_CLASS =
 /** A keyboard shortcut's hint beside the control it triggers (`j`, `k`): a small key cap. */
 export const KEY_HINT_CLASS =
   'rounded-md border border-rule bg-sunken px-1 font-mono text-xs leading-4 font-normal text-muted';
-/** A button that reads as a link within a sentence or notice (Select all N matching). */
-export const LINK_BUTTON_CLASS = 'font-medium text-ink underline hover:no-underline';
-/** Destructive actions: delete, remove. Text only, so they never look like the main action. */
-export const DANGER_BUTTON_CLASS = 'text-sm font-medium text-negative hover:underline';
+/**
+ * A link within a sentence, a notice or a line of facts: always underlined, in the colour and size
+ * of the words around it.
+ */
+export const TEXT_LINK_CLASS = 'cursor-pointer underline hover:no-underline';
+/** A button that reads as such a link (Select all N matching). */
+export const LINK_BUTTON_CLASS = `font-medium text-ink ${TEXT_LINK_CLASS}`;
+/**
+ * The name in a row that opens it: a row of its own look, so the underline shows on hover only.
+ * Not for a link among words, which would not look like one.
+ */
+export const ROW_LINK_CLASS = 'hover:underline';
+/** The same for a name inside the row or tile that is the link, which wears `group`. */
+export const ROW_LINK_IN_GROUP_CLASS = 'group-hover:underline';
+/**
+ * Destructive actions: delete, remove. A quiet button in `negative`, never a fill or an edge, so it
+ * reads neither as the main action nor as a safe one.
+ */
+export const DANGER_BUTTON_CLASS = `${ROW_BUTTON} border-transparent text-sm text-negative hover:bg-negative-tint disabled:opacity-40`;
 const ICON_BUTTON_BASE =
   'touch-target inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md';
 /**

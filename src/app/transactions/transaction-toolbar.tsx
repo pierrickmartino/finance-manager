@@ -7,7 +7,6 @@ import {
   CHOICE_PILL_CLASS,
   FILTER_CHIP_CLASS,
   GHOST_BUTTON_CLASS,
-  PRIMARY_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
 } from '@/components/surface';
 import { Button } from '@/components/ui/button';
@@ -92,7 +91,7 @@ export function TransactionToolbar({ values, amountErrors, lists, fmt }: Transac
             className="w-full"
           />
         </label>
-        <button type="submit" className={PRIMARY_BUTTON_CLASS}>
+        <button type="submit" className={SECONDARY_BUTTON_CLASS}>
           Search
         </button>
         <Menu
@@ -107,7 +106,7 @@ export function TransactionToolbar({ values, amountErrors, lists, fmt }: Transac
         <a
           href={transactionsExportHref(values)}
           download
-          className={GHOST_BUTTON_CLASS}
+          className={SECONDARY_BUTTON_CLASS}
           title="Every Transaction matching the filters, for Excel"
         >
           Export CSV
@@ -128,7 +127,7 @@ export function TransactionToolbar({ values, amountErrors, lists, fmt }: Transac
               <span aria-hidden="true">×</span>
             </Link>
           ))}
-          <Link href="/transactions" className="ml-1 text-xs text-ink-soft underline">
+          <Link href="/transactions" className={GHOST_BUTTON_CLASS}>
             Clear all
           </Link>
         </div>

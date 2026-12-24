@@ -1,5 +1,6 @@
+import { Icon } from '@/components/app-shell/icon';
 import type { ReactElement, ReactNode } from 'react';
-import { KEY_HINT_CLASS, STEP_LINK_CLASS, STEP_LINK_DISABLED_CLASS } from '@/components/surface';
+import { KEY_HINT_CLASS, GO_LINK_CLASS, STEP_LINK_DISABLED_CLASS } from '@/components/surface';
 import { GuardedLink } from '@/components/unsaved-changes';
 import { LIST_STEP_KEYS } from '@/lib/list-step-keys';
 import type { ListPlace } from './detail-list';
@@ -19,7 +20,9 @@ interface ListStepperProps {
 }
 
 /**
- * "‹ Previous · 12 of 48 · Next ›" on a Transaction detail opened from the Transactions list,
+ * "<Icon name="collapse" className="size-4 shrink-0" />
+        Previous · 12 of 48 · Next
+        <Icon name="expand" className="size-4 shrink-0" />" on a Transaction detail opened from the Transactions list,
  * and in the Transaction drawer
  * ("12/48" on narrow screens), with `k` / `j` as their keys. A Transaction that no longer
  * matches the list (just classified out of it, or a Transfer counterpart outside it) shows
@@ -38,7 +41,8 @@ export function ListStepper({
     <nav aria-label={listName} className="flex flex-wrap items-center gap-3 text-sm">
       <ListStepKeys previousHref={previousHref} nextHref={nextHref} />
       <Step href={previousHref} label="Previous Transaction" shortcut={LIST_STEP_KEYS.previous}>
-        ‹ Previous
+        <Icon name="collapse" className="size-4 shrink-0" />
+        Previous
       </Step>
       <p role="status" className="flex flex-wrap items-center gap-x-3 text-muted">
         <span className="tabular-nums">
@@ -52,7 +56,8 @@ export function ListStepper({
         {!place.matches && <span>No longer matches this list</span>}
       </p>
       <Step href={nextHref} label="Next Transaction" shortcut={LIST_STEP_KEYS.next}>
-        Next ›
+        Next
+        <Icon name="expand" className="size-4 shrink-0" />
       </Step>
     </nav>
   );
@@ -85,7 +90,7 @@ function Step({ href, label, shortcut, children }: StepProps): ReactElement {
       href={href}
       aria-label={label}
       aria-keyshortcuts={shortcut}
-      className={STEP_LINK_CLASS}
+      className={GO_LINK_CLASS}
     >
       {children}
       {hint}

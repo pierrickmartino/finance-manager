@@ -1,7 +1,12 @@
 import Link from 'next/link';
 import type { ReactElement } from 'react';
 import { FigureLink } from '@/app/analytics/card/figure-link';
-import { BADGE_CLASS, GROUP_LABEL_CLASS, HEADLINE_AMOUNT_CLASS } from '@/components/surface';
+import {
+  BADGE_CLASS,
+  GROUP_LABEL_CLASS,
+  HEADLINE_AMOUNT_CLASS,
+  TEXT_LINK_CLASS,
+} from '@/components/surface';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
 import { transactionCountLabel } from '@/lib/text';
@@ -88,7 +93,7 @@ function TagFacts({ tag, dates, transactionsHref, fmt }: TagFactsProps) {
   const { transactionCount } = tag;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-3">
-      <Link href={transactionsHref} className="text-sm text-muted hover:underline">
+      <Link href={transactionsHref} className={`text-sm text-muted ${TEXT_LINK_CLASS}`}>
         {transactionCountLabel(transactionCount)}
       </Link>
       {dates && (

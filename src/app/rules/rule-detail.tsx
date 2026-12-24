@@ -1,3 +1,4 @@
+import { Icon } from '@/components/app-shell/icon';
 import Link from 'next/link';
 import { historyHref } from '@/app/history/history-table';
 import { ActionForm } from '@/components/action-form';
@@ -5,8 +6,8 @@ import {
   CARD_CLASS,
   DANGER_BUTTON_CLASS,
   GHOST_BUTTON_CLASS,
-  PRIMARY_BUTTON_CLASS,
   SECTION_TITLE_CLASS,
+  TEXT_LINK_CLASS,
 } from '@/components/surface';
 import type { ActionResult } from '@/server/actions';
 import type { RuleActionPart, RuleSummary } from './view';
@@ -86,7 +87,7 @@ export function RuleDetail({ rule, position, total, isPending, moveBy }: RuleDet
         <Link
           transitionTypes={NAV_FORWARD}
           href={`/rules/${rule.id}`}
-          className={PRIMARY_BUTTON_CLASS}
+          className={GHOST_BUTTON_CLASS}
         >
           Edit Rule
         </Link>
@@ -104,7 +105,8 @@ export function RuleDetail({ rule, position, total, isPending, moveBy }: RuleDet
           disabled={position === 0 || isPending}
           onClick={() => moveBy(rule.id, -1)}
         >
-          Run earlier ↑
+          Run earlier
+          <Icon name="arrowUp" />
         </button>
         <button
           type="button"
@@ -113,7 +115,8 @@ export function RuleDetail({ rule, position, total, isPending, moveBy }: RuleDet
           disabled={position === total - 1 || isPending}
           onClick={() => moveBy(rule.id, 1)}
         >
-          Run later ↓
+          Run later
+          <Icon name="arrowDown" />
         </button>
         <span className="flex-1" />
         <ActionForm
@@ -130,11 +133,17 @@ export function RuleDetail({ rule, position, total, isPending, moveBy }: RuleDet
       <p className="text-xs text-muted">
         Editing changes future imports and Manual transactions only; use Apply to reclassify past
         ones.{' '}
-        <Link href={historyHref({ entityType: 'rule', entityId: rule.id })} className="underline">
+        <Link
+          href={historyHref({ entityType: 'rule', entityId: rule.id })}
+          className={TEXT_LINK_CLASS}
+        >
           Rule History
         </Link>
         {' · '}
-        <Link href={historyHref({ actorType: 'rule', actorId: rule.id })} className="underline">
+        <Link
+          href={historyHref({ actorType: 'rule', actorId: rule.id })}
+          className={TEXT_LINK_CLASS}
+        >
           Changes made by this Rule
         </Link>
       </p>

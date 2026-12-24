@@ -92,7 +92,9 @@ export function EditDatedValueForm({ noun, value, action }: EditDatedValueFormPr
           hasCurrencyCode: false,
         })}
       />
-      <SubmitButton isPending={false}>Save {noun}</SubmitButton>
+      <SubmitButton isPending={false} tone="secondary">
+        Save {noun}
+      </SubmitButton>
     </ActionForm>
   );
 }

@@ -1,3 +1,4 @@
+import { ROW_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
 import type { Formatter } from '@/lib/format';
 import { directionOf } from '@/lib/reporting/change-direction';
@@ -31,8 +32,7 @@ function wordsOf(change: KeyFigureChange, fmt: Formatter): ChangeWords {
   return { arrow, amount, percent, spoken };
 }
 
-const CHANGE_LINK_CLASS =
-  'touch-target inline-flex flex-wrap items-baseline gap-x-1 text-sm tabular-nums hover:underline';
+const CHANGE_LINK_CLASS = `touch-target inline-flex flex-wrap items-baseline gap-x-1 text-sm tabular-nums ${ROW_LINK_CLASS}`;
 
 interface ChangeLinkProps {
   change: KeyFigureChange;

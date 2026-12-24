@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/app-shell/icon';
 import { useActionState, useState } from 'react';
 import { FieldError, TextField } from '@/components/form';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
@@ -110,7 +111,8 @@ export function LoginForm() {
                 setCode('');
               }}
             >
-              ← Back
+              <Icon name="arrowLeft" />
+              Back
             </Button>
             <Button
               type="button"

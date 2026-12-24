@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { NAV_FORWARD } from '@/components/nav-transition';
-import { CARD_CLASS, SECTION_TITLE_CLASS, SMALL_BUTTON_CLASS } from '@/components/surface';
+import { CARD_CLASS, SECTION_TITLE_CLASS, GHOST_BUTTON_CLASS } from '@/components/surface';
 import { accountHref } from '@/lib/accounts/links';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
@@ -134,7 +134,7 @@ export function HolderSection({ holder, fmt }: { holder: HolderPension; fmt: For
       <details className="group">
         <summary
           aria-label={`Edit ${holder.name}`}
-          className={`touch-target ${SMALL_BUTTON_CLASS} inline-block cursor-pointer list-none group-open:bg-sunken`}
+          className={`touch-target -ml-2 ${GHOST_BUTTON_CLASS} list-none group-open:bg-sunken`}
         >
           Edit
         </summary>

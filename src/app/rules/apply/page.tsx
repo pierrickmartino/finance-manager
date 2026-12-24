@@ -1,3 +1,4 @@
+import { ROW_LINK_CLASS } from '@/components/surface';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -186,10 +187,7 @@ function PreviewSection({ preview, fmt, apply }: PreviewSectionProps) {
                   </td>
                   <td className={CELL}>{change.accountName}</td>
                   <td className={CELL}>
-                    <Link
-                      href={`/transactions/${change.transactionId}`}
-                      className="hover:underline"
-                    >
+                    <Link href={`/transactions/${change.transactionId}`} className={ROW_LINK_CLASS}>
                       {change.rawDescription || '(no description)'}
                     </Link>
                   </td>

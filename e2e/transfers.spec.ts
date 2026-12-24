@@ -103,7 +103,7 @@ test('confirms a Transfer candidate in the Import preview', async ({ page }) => 
   // Same booking date, entered before the UBS side: it sits just after it in the list's order
   await expect(stepper.getByRole('link', { name: 'Next Transaction' })).toHaveCount(0);
   // "← Transactions" goes back to that list, not the counterpart's Account
-  await page.getByRole('link', { name: '← Transactions' }).click();
+  await page.getByRole('link', { name: 'Back to Transactions' }).click();
   await expect(page).toHaveURL(new RegExp(`accountId=${ubsId}`));
   await expect(page).toHaveURL(/transfer=only/);
   await expect(rows).toHaveCount(1);

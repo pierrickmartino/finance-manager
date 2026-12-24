@@ -170,7 +170,7 @@ function ConditionRow({ index, condition, accounts, onChange, onRemove }: Condit
       )}
       <Button
         type="button"
-        variant="secondary"
+        variant="destructive"
         size="sm"
         onClick={onRemove}
         aria-label={`Remove ${label.toLowerCase()}`}

@@ -1,9 +1,10 @@
 'use client';
 
+import { GoLink } from '@/components/links';
 import Link from 'next/link';
 import { useFormatter } from '@/components/formatter-provider';
 import { NAV_FORWARD } from '@/components/nav-transition';
-import { SECTION_TITLE_CLASS } from '@/components/surface';
+import { SECTION_TITLE_CLASS, ROW_LINK_CLASS } from '@/components/surface';
 import { wholeChf } from '@/lib/real-estate/format';
 import { realEstatePath } from '@/lib/real-estate/links';
 import type { MortgageOverview, TrancheOverview } from '@/server/services/mortgages';
@@ -32,13 +33,9 @@ export function SectionDetail({ section, date, pointedId, onPoint }: SectionDeta
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className={SECTION_TITLE_CLASS}>{name}</h2>
         {isRealEstate && (
-          <Link
-            href={realEstatePath(id)}
-            transitionTypes={NAV_FORWARD}
-            className="text-sm text-accent-ink hover:underline"
-          >
+          <GoLink href={realEstatePath(id)} transitionTypes={NAV_FORWARD}>
             Open Real Estate
-          </Link>
+          </GoLink>
         )}
       </div>
       {mortgages.length === 0 && <p className="text-sm text-muted">No Mortgage secured on it.</p>}
@@ -73,7 +70,7 @@ function MortgageBlock({ mortgage, date, orderOf, pointedId, onPoint }: Mortgage
           <Link
             href={mortgagePath(id)}
             transitionTypes={NAV_FORWARD}
-            className="min-w-0 truncate hover:underline"
+            className={`min-w-0 truncate ${ROW_LINK_CLASS}`}
           >
             {name}
           </Link>

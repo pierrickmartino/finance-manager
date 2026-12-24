@@ -1,5 +1,6 @@
 'use client';
 
+import { ROW_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import type { LinkedTotal } from '@/lib/analytics/cards';
@@ -182,7 +183,7 @@ export function DonutRing({
             // The total opens the Card's grand total: every Transaction in the ring.
             <Link
               href={total.href}
-              className="pointer-events-auto flex flex-col items-center rounded-md px-2 hover:underline"
+              className={`pointer-events-auto flex flex-col items-center rounded-md px-2 ${ROW_LINK_CLASS}`}
             >
               <span className="text-xs text-muted">{totalLabel}</span>
               <span

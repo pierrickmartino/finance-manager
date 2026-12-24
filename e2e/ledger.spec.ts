@@ -42,7 +42,7 @@ test("reads an Account's Ledger over its Period, opens a row and keeps the Perio
     ledger.getByRole('cell', { name: /^No Transactions in this Period\./ }),
   ).toBeVisible();
   await expect(ledger.getByRole('row', { name: /Opening balance/ })).toBeVisible();
-  await ledger.getByRole('link', { name: 'See All time →' }).click();
+  await ledger.getByRole('link', { name: 'See All time' }).click();
   await expect(page).toHaveURL(/[?&]period=all-time/);
   await expect(rows).toHaveCount(14);
   // The months since the file hold no rows: folded into one quiet row, the running one "to date"

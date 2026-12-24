@@ -117,7 +117,9 @@ export function ChangeRealEstateForm({
         placeholder="Choose the Real Estate"
         options={realEstateOptions(realEstate)}
       />
-      <SubmitButton isPending={false}>{currentId === null ? 'Link' : 'Change'}</SubmitButton>
+      <SubmitButton isPending={false} tone="secondary">
+        {currentId === null ? 'Link' : 'Change'}
+      </SubmitButton>
     </ActionForm>
   );
 }
@@ -136,7 +138,9 @@ export function RenameMortgageForm({ mortgage }: { mortgage: Mortgage }) {
         maxLength={NAME_MAX_LENGTH}
         defaultValue={mortgage.name}
       />
-      <SubmitButton isPending={false}>Rename</SubmitButton>
+      <SubmitButton isPending={false} tone="secondary">
+        Rename
+      </SubmitButton>
     </ActionForm>
   );
 }
@@ -312,7 +316,9 @@ export function EditTrancheTermsForm({ mortgageId, tranche }: EditTrancheTermsFo
         hint="Optional for SARON."
       />
       <div className="self-end">
-        <SubmitButton isPending={false}>Save terms</SubmitButton>
+        <SubmitButton isPending={false} tone="secondary">
+          Save terms
+        </SubmitButton>
       </div>
     </ActionForm>
   );
@@ -346,7 +352,9 @@ export function PledgeForm({ mortgageId, candidates }: PledgeFormProps) {
         defaultValue={accountOptions[0]?.value}
         options={accountOptions}
       />
-      <SubmitButton isPending={false}>Pledge</SubmitButton>
+      <SubmitButton isPending={false} tone="secondary">
+        Pledge
+      </SubmitButton>
     </ActionForm>
   );
 }

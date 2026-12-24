@@ -1,3 +1,5 @@
+import { Icon } from '@/components/app-shell/icon';
+import { GoLink } from '@/components/links';
 import { ActionForm } from '@/components/action-form';
 import { TextField } from '@/components/form';
 import { Button } from '@/components/ui/button';
@@ -25,6 +27,8 @@ import {
   GHOST_BUTTON_CLASS,
   GROUP_LABEL_CLASS,
   SECTION_TITLE_CLASS,
+  TEXT_LINK_CLASS,
+  ICON_BUTTON_CLASS,
 } from '@/components/surface';
 import { CategoryIntervalChart } from './category-interval-chart';
 import { categoryTransactionsHref, groupTransactionsHref } from './category-links';
@@ -116,9 +120,9 @@ export function GroupDetail({
                   type="submit"
                   aria-label={`Move ${group.name} up`}
                   disabled={isFirstOfType}
-                  className={GHOST_BUTTON_CLASS}
+                  className={`${ICON_BUTTON_CLASS.quiet} disabled:opacity-30`}
                 >
-                  ↑
+                  <Icon name="arrowUp" />
                 </button>
               </ActionForm>
               <ActionForm
@@ -129,9 +133,9 @@ export function GroupDetail({
                   type="submit"
                   aria-label={`Move ${group.name} down`}
                   disabled={isLastOfType}
-                  className={GHOST_BUTTON_CLASS}
+                  className={`${ICON_BUTTON_CLASS.quiet} disabled:opacity-30`}
                 >
-                  ↓
+                  <Icon name="arrowDown" />
                 </button>
               </ActionForm>
               <Menu trigger="Edit group" triggerClassName={GHOST_BUTTON_CLASS}>
@@ -185,7 +189,7 @@ export function GroupDetail({
                 scroll={false}
                 aria-label={`Show all of ${group.name}`}
                 aria-keyshortcuts="Escape"
-                className="font-medium text-accent-ink hover:underline"
+                className={`font-medium ${TEXT_LINK_CLASS}`}
               >
                 Show all of {group.name}
               </Link>{' '}
@@ -274,20 +278,17 @@ function RecentCard({ group, focus, recent, fmt }: RecentCardProps) {
       )}
       {focus ? (
         focus.transactionCount > 0 && (
-          <Link
+          <GoLink
             href={categoryTransactionsHref(focus.id)}
-            className="border-t border-rule px-4 py-3 text-sm font-medium text-ink-soft hover:bg-paper"
+            className="border-t border-rule px-4 py-3"
           >
-            All {transactionCountLabel(focus.transactionCount)} →
-          </Link>
+            All {transactionCountLabel(focus.transactionCount)}
+          </GoLink>
         )
       ) : (
-        <Link
-          href={groupTransactionsHref(group.id)}
-          className="border-t border-rule px-4 py-3 text-sm font-medium text-ink-soft hover:bg-paper"
-        >
-          All Transactions of {group.name} →
-        </Link>
+        <GoLink href={groupTransactionsHref(group.id)} className="border-t border-rule px-4 py-3">
+          All Transactions of {group.name}
+        </GoLink>
       )}
     </div>
   );
@@ -315,7 +316,7 @@ function TotalLine({ totalMinor, transactionCount, periodLabel, href, fmt }: Tot
       </span>
       {' · '}
       {href && transactionCount > 0 ? (
-        <Link href={href} className="hover:text-ink hover:underline">
+        <Link href={href} className={TEXT_LINK_CLASS}>
           {count}
         </Link>
       ) : (

@@ -1,6 +1,7 @@
+import { GoLink } from '@/components/links';
 import Link from 'next/link';
 import { Fragment } from 'react';
-import { CARD_CLASS } from '@/components/surface';
+import { CARD_CLASS, ROW_LINK_CLASS } from '@/components/surface';
 import { accountHref } from '@/lib/accounts/links';
 import { periodDates, presetLabel } from '@/lib/analytics/period';
 import type { Formatter } from '@/lib/format';
@@ -175,13 +176,12 @@ function EmptyRow({ ledger, fmt }: { ledger: Ledger; fmt: Formatter }) {
             {' '}
             The latest {isSnapshots ? 'Balance snapshot' : 'Transaction'} is on{' '}
             <span className="tabular-nums">{fmt.date(latestDate)}</span>.{' '}
-            <Link
+            <GoLink
               href={accountHref(ledger.account.id, { period: 'all-time', tile: 'ledger' })}
               scroll={false}
-              className="font-medium text-accent-ink hover:underline"
             >
-              See All time →
-            </Link>
+              See All time
+            </GoLink>
           </>
         )}
       </SpanningCell>
@@ -275,7 +275,7 @@ function TransactionCell({
         // The drawer's ROW_LINK_ATTRIBUTE: focus returns here once it closes.
         data-transaction-row={row.id}
         title={name}
-        className="block truncate font-medium after:absolute after:inset-0 hover:underline"
+        className={`block truncate font-medium after:absolute after:inset-0 ${ROW_LINK_CLASS}`}
       >
         {name}
       </Link>

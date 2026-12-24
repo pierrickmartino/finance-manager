@@ -1,10 +1,8 @@
 import Link from 'next/link';
-import { INFO_NOTICE_CLASS } from '@/components/surface';
+import { INFO_NOTICE_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
 import { accountAddHref } from '@/lib/accounts/links';
 import type { Account } from '@/server/services/accounts';
 import { manageSectionHref } from './ledger-cells';
-
-const LINK_CLASS = 'underline hover:text-ink';
 
 /**
  * The Ledger of an Account with neither Transactions nor Balance snapshots: says it is empty, and
@@ -19,7 +17,7 @@ export function LedgerEmpty({ account }: { account: Account }) {
         <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 pointer-coarse:gap-y-3">
           {account.importFormat && (
             <li>
-              <Link href={manageSectionHref(account.id, 'import-file')} className={LINK_CLASS}>
+              <Link href={manageSectionHref(account.id, 'import-file')} className={TEXT_LINK_CLASS}>
                 Import a file
               </Link>
             </li>
@@ -28,7 +26,7 @@ export function LedgerEmpty({ account }: { account: Account }) {
             <Link
               href={accountAddHref(account.id, 'manual-transaction')}
               scroll={false}
-              className={LINK_CLASS}
+              className={TEXT_LINK_CLASS}
             >
               Add a Manual transaction
             </Link>
@@ -37,7 +35,7 @@ export function LedgerEmpty({ account }: { account: Account }) {
             <Link
               href={accountAddHref(account.id, 'balance-snapshot')}
               scroll={false}
-              className={LINK_CLASS}
+              className={TEXT_LINK_CLASS}
             >
               Add a Balance snapshot
             </Link>

@@ -1,3 +1,4 @@
+import { TEXT_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
 import type { Formatter } from '@/lib/format';
 import type { HistoryEntry, JsonValue } from '@/server/services/history';
@@ -19,7 +20,7 @@ export function HistoryActor({ actorType, actorId }: Pick<HistoryEntry, 'actorTy
       {actorType}
       {actorId &&
         (actorType === 'rule' ? (
-          <Link href={`/rules/${actorId}`} className="text-muted hover:underline">
+          <Link href={`/rules/${actorId}`} className={`text-muted ${TEXT_LINK_CLASS}`}>
             {' '}
             {actorId}
           </Link>
@@ -78,7 +79,7 @@ export function HistoryTable({
               <td className={CELL}>
                 <Link
                   href={historyHref({ entityType: entry.entityType, entityId: entry.entityId })}
-                  className="hover:underline"
+                  className={TEXT_LINK_CLASS}
                 >
                   {entry.entityType}
                 </Link>
@@ -90,7 +91,7 @@ export function HistoryTable({
               <td className={CELL}>
                 <Link
                   href={historyHref({ batchId: entry.batchId })}
-                  className="font-mono text-xs hover:underline"
+                  className={`font-mono text-xs ${TEXT_LINK_CLASS}`}
                   title={entry.batchId}
                 >
                   {entry.batchId.slice(0, 8)}
