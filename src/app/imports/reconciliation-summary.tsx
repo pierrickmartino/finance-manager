@@ -1,3 +1,4 @@
+import { WARNING_NOTICE_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import type { BalanceCheck, Reconciliation } from '@/server/services/imports';
 
@@ -49,7 +50,7 @@ export function ReconciliationSummary({
   ].filter((warning): warning is string => warning !== null);
 
   return (
-    <div role="alert" className="flex flex-col gap-1 text-sm text-warning">
+    <div role="alert" className={`flex flex-col gap-1 ${WARNING_NOTICE_CLASS}`}>
       <p className="font-medium">Reconciliation failed: the balances don&apos;t add up.</p>
       <ul className="list-disc pl-5">
         {warnings.map((warning) => (

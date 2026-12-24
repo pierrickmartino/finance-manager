@@ -38,6 +38,7 @@ export default function Loading(): ReactElement {
   return (
     <section aria-label="Loading Analytics" aria-busy="true" className={PAGE_CLASS}>
       <PageHeader
+        isLoading
         title="Analytics"
         context={<div className={`${PLACEHOLDER_CLASS} h-3 w-36`} />}
         period={<div className={`${PLACEHOLDER_CLASS} h-8 w-72 max-w-full`} />}

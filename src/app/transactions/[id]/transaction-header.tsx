@@ -1,23 +1,13 @@
-import { TEXT_LINK_CLASS, HEADLINE_AMOUNT_CLASS } from '@/components/surface';
+import { Logo } from '@/components/logo';
+import { BADGE_CLASS, TEXT_LINK_CLASS, HEADLINE_AMOUNT_CLASS } from '@/components/surface';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { Formatter } from '@/lib/format';
 import type { TransactionDetail } from '@/server/services/transactions';
 import { amountClass, transactionName } from '../transaction-display';
 import { TransactionMorph } from '../transaction-morph';
-import {
-  DETAIL_HEADER_CLASS,
-  DETAIL_HEADER_INITIAL_CLASS,
-  DETAIL_HEADER_TITLE_CLASS,
-} from './detail-layout';
-import type { BadgeTone, StatusBadge } from './transaction-badges';
-
-const TONE_CLASS: Record<BadgeTone, string> = {
-  warning: 'bg-warning-tint text-warning',
-  info: 'bg-info-tint text-info',
-  positive: 'bg-positive-tint text-positive',
-  neutral: 'bg-sunken text-ink-soft',
-};
+import { DETAIL_HEADER_CLASS, DETAIL_HEADER_TITLE_CLASS } from './detail-layout';
+import type { StatusBadge } from './transaction-badges';
 
 interface TransactionHeaderProps {
   transaction: TransactionDetail;
@@ -44,12 +34,7 @@ export function TransactionHeader({
   return (
     <TransactionMorph transactionId={transaction.id} part={morphPart}>
       <header aria-label="Transaction" className={DETAIL_HEADER_CLASS}>
-        <span
-          aria-hidden="true"
-          className={`${DETAIL_HEADER_INITIAL_CLASS} grid place-items-center bg-sunken text-lg font-semibold text-ink-soft`}
-        >
-          {name.slice(0, 1).toUpperCase()}
-        </span>
+        <Logo name={name} logoUrl={null} />
         <div className={DETAIL_HEADER_TITLE_CLASS}>
           <h1 className="line-clamp-2 text-lg font-semibold break-words" title={name}>
             {name}
@@ -63,10 +48,7 @@ export function TransactionHeader({
             </span>
             <ul aria-label="Status" className="flex flex-wrap gap-1.5">
               {badges.map((badge) => (
-                <li
-                  key={badge.label}
-                  className={`rounded-md px-2.5 py-0.5 text-xs font-medium ${TONE_CLASS[badge.tone]}`}
-                >
+                <li key={badge.label} className={BADGE_CLASS[badge.tone]}>
                   {badge.label}
                 </li>
               ))}

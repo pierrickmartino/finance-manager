@@ -285,12 +285,12 @@ test('orders the Tags latest first, A-Z or by largest spend, keeping the order t
     .click();
   await expect(page).toHaveURL(/sort=spend&period=rolling-12-months$/);
   await expect(rows).toHaveText(bySpend);
-  await page.getByRole('search').getByRole('link', { name: 'Clear' }).click();
+  await page.getByRole('search').getByRole('button', { name: 'Clear' }).click();
   await expect(page).not.toHaveURL(/q=/);
   await expect(page.getByLabel('Filter Tags')).toHaveValue('');
   await page.getByLabel('Filter Tags').fill(suffix);
   await page.getByLabel('Filter Tags').press('Enter');
-  await expect(page).toHaveURL(new RegExp(`sort=spend&period=rolling-12-months&q=${suffix}$`));
+  await expect(page).toHaveURL(new RegExp(`q=${suffix}&sort=spend&period=rolling-12-months$`));
   await expect(rows).toHaveText(bySpend);
 });
 

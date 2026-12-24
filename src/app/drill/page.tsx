@@ -198,7 +198,7 @@ function DrillBody({ page, report, drill, cell, fmt }: DrillBodyProps) {
 /** How many Transactions the number leaves out for want of an FX rate, and where to see them. */
 function UnconvertedNotice({ count, href }: { count: number; href: string }) {
   return (
-    <p role="alert" className={`${WARNING_NOTICE_CLASS} text-sm`}>
+    <p role="alert" className={WARNING_NOTICE_CLASS}>
       {leftOutForFx(count, 'Transaction')}{' '}
       <Link href={href} className={TEXT_LINK_CLASS}>
         See {count === 1 ? 'it' : 'them'} in Transactions

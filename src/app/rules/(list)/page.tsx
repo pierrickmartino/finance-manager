@@ -15,14 +15,14 @@ import {
   suggestRuleFromTransaction,
   type RuleSuggestion,
 } from '@/server/services/rules';
-import { deleteRuleAction, reorderRulesAction, setRuleEnabledAction } from './actions';
-import { CreateRuleForm } from './create-rule-form';
-import { describeActions, describeCondition, describeGrouping } from './describe';
-import { loadRuleOptions } from './load';
-import { ruleToDraft } from './rule-draft';
-import type { RuleDetailRule } from './rule-detail';
-import { RulesWorkbench } from './rules-workbench';
-import { parseGroupBy } from './view';
+import { deleteRuleAction, reorderRulesAction, setRuleEnabledAction } from '../actions';
+import { CreateRuleForm } from '../create-rule-form';
+import { describeActions, describeCondition, describeGrouping } from '../describe';
+import { loadRuleOptions } from '../load';
+import { ruleToDraft } from '../rule-draft';
+import type { RuleDetailRule } from '../rule-detail';
+import { RulesWorkbench } from '../rules-workbench';
+import { parseGroupBy } from '../view';
 import { NavTransition } from '@/components/nav-transition';
 
 export const metadata: Metadata = { title: 'Rules · Finance Manager' };

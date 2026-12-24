@@ -26,7 +26,7 @@ export function MismatchNotice({ account, snapshots, fmt }: MismatchNoticeProps)
   if (mismatches.length === 0) return null;
   const lastMatch = lastMatchBeforeMismatch(snapshots);
   return (
-    <div role="status" className={`flex flex-col gap-1 text-sm ${WARNING_NOTICE_CLASS}`}>
+    <div role="status" className={`flex flex-col gap-1 ${WARNING_NOTICE_CLASS}`}>
       <p className="font-medium text-balance">
         {mismatches.length === 1
           ? 'A Balance snapshot differs from the computed balance.'

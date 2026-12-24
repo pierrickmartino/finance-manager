@@ -1,3 +1,4 @@
+import { StaleRatesNotice } from '@/components/stale-rates-notice';
 import Link from 'next/link';
 import {
   HEADLINE_AMOUNT_CLASS,
@@ -64,7 +65,7 @@ interface FigureCellProps {
  * One figure in the row: its label with when it stands top right, then its amount opening what is
  * behind it, its change in the Base currency and as a % (Net worth's over the Period first, as its
  * sparkline and the Profit and loss's foot read it, then since the last Interval ended), and its
- * smooth sparkline at the foot. Net worth says when the FX rates it is converted at are Stale.
+ * smooth sparkline at the foot.
  */
 function FigureCell({ figure, fmt }: FigureCellProps) {
   // A Period starting where the last Interval ended has one change, not the same one twice.
@@ -102,15 +103,6 @@ function FigureCell({ figure, fmt }: FigureCellProps) {
             // worth).
             <p className="text-sm text-muted">{netWorthMoves(figure)}</p>
           )}
-          {/* Where the converted figures are read first, not only on the rate's own Card. */}
-          {figure.staleReason && (
-            <p role="status" className="text-sm text-warning">
-              CHF values may be out of date: the FX rates are stale.{' '}
-              <Link href="/accounts" className={`touch-target font-medium ${TEXT_LINK_CLASS}`}>
-                Check them in Accounts
-              </Link>
-            </p>
-          )}
         </>
       )}
       {!figure.isEmpty && (
@@ -141,14 +133,25 @@ interface KeyFiguresSectionProps {
  */
 export async function KeyFiguresSection({ keyFigures, fmt }: KeyFiguresSectionProps) {
   const { figures } = await keyFigures;
+  const staleReason = figures.find((figure) => figure.staleReason)?.staleReason;
   return (
-    <section aria-labelledby="key-figures-title" className={ROW_CLASS}>
-      <h2 id="key-figures-title" className="sr-only">
-        {KEY_FIGURES}
-      </h2>
-      {figures.map((figure) => (
-        <FigureCell key={figure.id} figure={figure} fmt={fmt} />
-      ))}
-    </section>
+    <div className="flex min-w-0 flex-col gap-4">
+      <section aria-labelledby="key-figures-title" className={ROW_CLASS}>
+        <h2 id="key-figures-title" className="sr-only">
+          {KEY_FIGURES}
+        </h2>
+        {figures.map((figure) => (
+          <FigureCell key={figure.id} figure={figure} fmt={fmt} />
+        ))}
+      </section>
+      {/* Where the converted figures are read first, not only on the rate's own Card. */}
+      {staleReason && (
+        <StaleRatesNotice reason={staleReason}>
+          <Link href="/accounts" className={`touch-target ${TEXT_LINK_CLASS}`}>
+            Check them in Accounts
+          </Link>
+        </StaleRatesNotice>
+      )}
+    </div>
   );
 }

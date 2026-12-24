@@ -1,3 +1,4 @@
+import { BADGE_CLASS } from '@/components/surface';
 import { bankNameSource, readableBankName } from '@/lib/transactions/bank-name';
 import type { TransactionListItem } from '@/server/services/transactions';
 
@@ -132,10 +133,7 @@ export function CategoryLabel({ transaction }: { transaction: TransactionListIte
   if (!isPartlyTransfer(transaction)) return label;
   return (
     <>
-      {label}{' '}
-      <span className="rounded-md bg-info-tint px-2 py-0.5 text-xs whitespace-nowrap text-info">
-        {PARTLY_TRANSFER}
-      </span>
+      {label} <span className={`${BADGE_CLASS.info} whitespace-nowrap`}>{PARTLY_TRANSFER}</span>
     </>
   );
 }

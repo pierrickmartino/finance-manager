@@ -19,8 +19,8 @@ export const DETAIL_COLUMNS_CLASS =
 /** The header strip (`TransactionHeader`). */
 export const DETAIL_HEADER_CLASS = `${CARD_CLASS} flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4`;
 
-/** The header's initial: its box, which the page fills with a letter. */
-export const DETAIL_HEADER_INITIAL_CLASS = 'h-11 w-11 shrink-0 rounded-lg';
+/** The header's initial: its box, the page's `Logo`. */
+export const DETAIL_HEADER_INITIAL_CLASS = 'size-8 shrink-0 rounded-lg';
 
 /** The header's name and its date, Account and status beneath. */
 export const DETAIL_HEADER_TITLE_CLASS = 'flex min-w-0 flex-1 basis-60 flex-col gap-1.5';

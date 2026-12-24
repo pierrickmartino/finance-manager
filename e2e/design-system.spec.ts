@@ -196,10 +196,7 @@ const PAGES: DesignPage[] = [
   {
     name: 'the Transactions list with the Bulk edit dock open',
     open: openListWithDock,
-    containers: (page) => [
-      page.getByRole('table', { name: 'Transactions' }),
-      page.getByRole('form', { name: 'Search Transactions' }),
-    ],
+    containers: (page) => [page.getByRole('table', { name: 'Transactions' })],
     floating: (page) => [page.getByRole('button', { name: 'Clear selection' })],
     solid: (page) => [
       page.getByRole('table', { name: 'Transactions' }).locator('tbody tr').first(),

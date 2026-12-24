@@ -1,5 +1,6 @@
 'use client';
 
+import { WARNING_NOTICE_CLASS } from '@/components/surface';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { useActionState, type ReactNode } from 'react';
@@ -47,7 +48,7 @@ export function CommitImportForm({
           </label>
         )}
         {undecidedCount > 0 && (
-          <p className="text-sm text-warning">{undecidedLabel(undecidedCount)}</p>
+          <p className={WARNING_NOTICE_CLASS}>{undecidedLabel(undecidedCount)}</p>
         )}
         <div className="flex gap-3">
           <SubmitButton isPending={isCommitting || isDiscarding}>

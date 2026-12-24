@@ -8,10 +8,11 @@ import {
   GHOST_BUTTON_CLASS,
   SECTION_TITLE_CLASS,
   TEXT_LINK_CLASS,
+  BADGE_CLASS,
   GROUP_LABEL_CLASS,
 } from '@/components/surface';
 import type { ActionResult } from '@/server/actions';
-import type { RuleActionPart, RuleSummary } from './view';
+import type { RuleSummary } from './view';
 import { NAV_FORWARD } from '@/components/nav-transition';
 
 export type BoundAction = (
@@ -34,12 +35,7 @@ interface RuleDetailProps {
   moveBy: (id: string, delta: -1 | 1) => void;
 }
 
-const CHIP = 'inline-flex rounded-md px-2 py-0.5 text-xs font-medium break-words';
-const ACTION_TONES: Record<RuleActionPart['kind'], string> = {
-  payee: 'bg-info-tint text-info',
-  category: 'bg-positive-tint text-positive',
-  tag: 'bg-sunken text-ink-soft',
-};
+const CHIP_CLASS = `${BADGE_CLASS.neutral} break-words`;
 
 /** The selected Rule spelled out: when it matches, what it sets, and everything to do with it. */
 export function RuleDetail({ rule, position, total, isPending, moveBy }: RuleDetailProps) {
@@ -65,7 +61,7 @@ export function RuleDetail({ rule, position, total, isPending, moveBy }: RuleDet
         <h3 className={GROUP_LABEL_CLASS}>When a Transaction matches all of</h3>
         <ul aria-label="Conditions" className="flex flex-col items-start gap-1.5">
           {rule.conditions.map((condition, i) => (
-            <li key={i} className={`${CHIP} bg-sunken text-ink-soft`}>
+            <li key={i} className={CHIP_CLASS}>
               {condition}
             </li>
           ))}
@@ -76,7 +72,7 @@ export function RuleDetail({ rule, position, total, isPending, moveBy }: RuleDet
         ) : (
           <ul aria-label="Sets" className="flex flex-wrap gap-1">
             {rule.actions.map((part, i) => (
-              <li key={i} className={`${CHIP} ${ACTION_TONES[part.kind]}`}>
+              <li key={i} className={CHIP_CLASS}>
                 {part.label}
               </li>
             ))}

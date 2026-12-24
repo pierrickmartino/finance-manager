@@ -1,5 +1,6 @@
 'use client';
 
+import { FORM_WIDTH_CLASS } from '@/components/surface';
 import { useActionState, useId, useState, type ReactNode } from 'react';
 import { FieldError, TextField } from '@/components/form';
 import { ChoiceField } from '@/components/choice-field';
@@ -300,7 +301,11 @@ export function EditRuleForm({ initial, options, action }: EditRuleFormProps) {
   const [state, formAction, isPending] = useActionState(action, null);
 
   return (
-    <form action={formAction} aria-label="Rule" className="flex flex-col gap-5">
+    <form
+      action={formAction}
+      aria-label="Rule"
+      className={`flex flex-col gap-5 ${FORM_WIDTH_CLASS}`}
+    >
       <RuleFields draft={draft} onDraftChange={setDraft} options={options} />
       {state && !state.ok && <FieldError message={state.error} />}
       <div>

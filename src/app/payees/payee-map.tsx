@@ -3,13 +3,14 @@
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { FilterBox } from '@/components/filter-box';
+import { useTypedFilter } from '@/components/use-typed-filter';
+import { LocationFields } from './form-location';
 import { payeesHref, type PayeesPageLocation } from './location';
 import { totalMoneyOut, type MapPayee } from './map-model';
 import { GROW, STILL } from './motion';
 import { OpenPayee } from './open-payee';
-import { PayeeFilter } from './payee-filter';
 import { PayeesOnMap } from './payees-on-map';
-import { useMapFilter } from './use-map-filter';
 import { useMapSize } from './use-map-size';
 import { filterPayees, payeeHref } from './view';
 
@@ -66,7 +67,7 @@ export function PayeeMap({ payees, location, periodLabel, detail }: PayeeMapProp
   const router = useRouter();
   const isReduced = useReducedMotion();
   const { ref, size, isSettled } = useMapSize();
-  const filter = useMapFilter(location);
+  const filter = useTypedFilter(location.query, (query) => payeesHref({ ...location, query }));
   const openId = detail ? location.payeeId : undefined;
   const drawn = useDrawnPayees(payees, openId !== undefined);
   const mapHref = payeesHref({ ...location, payeeId: undefined });
@@ -99,7 +100,11 @@ export function PayeeMap({ payees, location, periodLabel, detail }: PayeeMapProp
             openId={openId}
             query={filter.query}
             hrefOf={(id) => payeeHref(id, { ...location, query: filter.query })}
-            filter={<PayeeFilter location={location} filter={filter} />}
+            filter={
+              <FilterBox label="Filter Payees" action="/payees" filter={filter}>
+                <LocationFields location={location} omit={['q', 'payee']} />
+              </FilterBox>
+            }
           />
         </motion.nav>
         <AnimatePresence initial={false}>

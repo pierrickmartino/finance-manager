@@ -1,13 +1,14 @@
+import { FILTER_BOX_CLASS, Toolbar } from '@/components/toolbar';
 import Link from 'next/link';
 import { ChoiceField } from '@/components/choice-field';
 import { DateField } from '@/components/date-field';
 import { Menu } from '@/components/menu';
 import {
-  CARD_CLASS,
-  CHOICE_PILL_CLASS,
   FILTER_CHIP_CLASS,
   GHOST_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
+  SEGMENT_CLASS,
+  SEGMENTED_CONTROL_CLASS,
 } from '@/components/surface';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -62,8 +63,8 @@ interface TransactionToolbarProps {
 
 /**
  * The search form as a toolbar above the list: a GET form, so every search is a URL. The text
- * search leads; every other filter waits under "More filters" and still submits with it. The
- * date presets and the active filters' chips below are links to the list they make.
+ * search leads; every other filter waits under "More filters" and still submits with it. It waits
+ * for Search, as the server reads every Transaction. The date presets and the active filters' chips below are links to the list they make.
  */
 export function TransactionToolbar({ values, amountErrors, lists, fmt }: TransactionToolbarProps) {
   const presets = datePresets(swissToday());
@@ -79,10 +80,22 @@ export function TransactionToolbar({ values, amountErrors, lists, fmt }: Transac
       aria-label="Search Transactions"
       // Above the list, so the "More filters" panel opens over it: the toolbar is a stacking
       // context of its own, which the panel's z-index can't leave.
-      className={`${CARD_CLASS} relative z-20 flex flex-col gap-3 p-3`}
+      className="relative z-20 flex flex-col gap-2"
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="min-w-48 flex-1">
+      <Toolbar
+        end={
+          // A plain link: the route streams a file download, there is nothing to prefetch.
+          <a
+            href={transactionsExportHref(values)}
+            download
+            className={SECONDARY_BUTTON_CLASS}
+            title="Every Transaction matching the filters, for Excel"
+          >
+            Export CSV
+          </a>
+        }
+      >
+        <label className={FILTER_BOX_CLASS}>
           <span className="sr-only">Search</span>
           <Input
             name="text"
@@ -102,19 +115,10 @@ export function TransactionToolbar({ values, amountErrors, lists, fmt }: Transac
         >
           <MoreFilters values={values} amountErrors={amountErrors} lists={lists} />
         </Menu>
-        {/* A plain link: the route streams a file download, there is nothing to prefetch. */}
-        <a
-          href={transactionsExportHref(values)}
-          download
-          className={SECONDARY_BUTTON_CLASS}
-          title="Every Transaction matching the filters, for Excel"
-        >
-          Export CSV
-        </a>
-      </div>
-      <DatePresets values={values} presets={presets} />
+        <DatePresets values={values} presets={presets} />
+      </Toolbar>
       {chips.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 border-t border-rule pt-3">
+        <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs text-muted">Filtered by</span>
           {chips.map((chip) => (
             <Link
@@ -138,7 +142,12 @@ export function TransactionToolbar({ values, amountErrors, lists, fmt }: Transac
 
 function DatePresets({ values, presets }: { values: SearchValues; presets: DatePreset[] }) {
   return (
-    <div role="group" aria-label="Dates" className="flex flex-wrap items-center gap-1.5">
+    <div
+      role="group"
+      aria-label="Dates"
+      // A row of its own on a phone, under the buttons, folding where it is too narrow for it.
+      className={`${SEGMENTED_CONTROL_CLASS} max-sm:order-last max-sm:flex-wrap max-sm:[&>a]:px-1.5`}
+    >
       {presets.map((preset) => {
         const isOn = values.from === preset.from && values.to === preset.to;
         return (
@@ -146,7 +155,7 @@ function DatePresets({ values, presets }: { values: SearchValues; presets: DateP
             key={preset.label}
             href={transactionsHref({ ...values, from: preset.from, to: preset.to })}
             aria-current={isOn ? 'true' : undefined}
-            className={CHOICE_PILL_CLASS[isOn ? 'on' : 'off']}
+            className={`touch-target ${SEGMENT_CLASS[isOn ? 'on' : 'off']}`}
           >
             {preset.label}
           </Link>
