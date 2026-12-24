@@ -60,7 +60,7 @@ export const CARD_CLASS = `rounded-lg ${SURFACE_CLASS}`;
 export const DETAIL_GRID_CLASS =
   'grid items-start gap-6 @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]';
 /** Every notice's shape, whatever its tone: one corner, one edge, one inset. */
-const NOTICE_BASE = 'rounded-lg border px-3 py-2';
+const NOTICE_BASE = 'rounded-lg border px-3 py-2 text-sm';
 /**
  * A notice that asks for attention (stale FX rates, a Balance snapshot mismatch): warning text
  * on the warning tint, inside a warning rule. Give the element `role="alert"`.
@@ -71,7 +71,7 @@ export const WARNING_NOTICE_CLASS = `${NOTICE_BASE} border-warning-rule bg-warni
  * selected): soft ink on `sunken`, in a hairline rule. Not an alert: attention takes
  * WARNING_NOTICE_CLASS.
  */
-export const INFO_NOTICE_CLASS = `${NOTICE_BASE} border-rule bg-sunken text-sm text-ink-soft`;
+export const INFO_NOTICE_CLASS = `${NOTICE_BASE} border-rule bg-sunken text-ink-soft`;
 /**
  * A floating toolbar over the page's bottom edge while something is selected (the Transactions
  * list's Bulk edit dock): ringed in the accent above a deep shadow, so it reads as a tool above the
@@ -148,7 +148,7 @@ const BADGE_BASE = 'rounded-md px-2 py-0.5 text-xs font-medium';
 /**
  * A short label beside a row's name (Missed, New), by tone: `warning` asks for attention,
  * `positive` says a goal is met (Target met), `info` is neutral status, `neutral` is a plain
- * fact. Tones carry meaning, never decoration.
+ * fact: a Category, a Payee, a Tag, where a Transaction came from. Tones carry meaning, never decoration.
  */
 export const BADGE_CLASS = {
   positive: `${BADGE_BASE} bg-positive-tint text-positive`,
@@ -168,15 +168,6 @@ const CARD_PERIOD_PICKER_BASE =
 export const CARD_PERIOD_PICKER_CLASS = {
   pinned: `${CARD_PERIOD_PICKER_BASE} ${BADGE_BASE} gap-1 bg-accent-tint text-accent-ink`,
   following: `${CARD_PERIOD_PICKER_BASE} size-7 shrink-0 justify-center rounded-md text-muted hover:bg-sunken hover:text-ink`,
-} as const;
-/**
- * A quick choice among several in a row of pills (the Transactions toolbar's date presets), by
- * state: `on` in the accent, as the chosen one, `off` quiet until hovered. Links, not buttons.
- */
-const PILL_BASE = 'rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap';
-export const CHOICE_PILL_CLASS = {
-  on: `${PILL_BASE} bg-accent-tint text-accent-ink`,
-  off: `${PILL_BASE} bg-sunken text-ink-soft hover:text-ink`,
 } as const;
 /**
  * A segmented control: a few exclusive choices side by side in one thin `rule` frame (the Period
@@ -207,7 +198,7 @@ export const TAB_CLASS = {
  * An active filter as a chip that removes it (the Transactions toolbar): its label and a ×, in
  * the accent since it marks a choice, turning quiet on hover as the hint it goes on a click.
  */
-export const FILTER_CHIP_CLASS = `${PILL_BASE} inline-flex items-center gap-1.5 bg-accent-tint text-accent-ink hover:bg-sunken hover:text-ink`;
+export const FILTER_CHIP_CLASS = `rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap inline-flex items-center gap-1.5 bg-accent-tint text-accent-ink hover:bg-sunken hover:text-ink`;
 /**
  * A title with something beside it (an Analytics Card's Period mark and dropdown): the title on
  * the left, the aside on the right, wrapping onto two lines when narrow. `TitleRow` draws it.
@@ -306,3 +297,6 @@ export const ICON_BUTTON_CLASS = {
   quiet: `${ICON_BUTTON_BASE} text-ink-soft hover:bg-sunken hover:text-ink`,
   danger: `${ICON_BUTTON_BASE} text-negative hover:bg-negative-tint`,
 } as const;
+
+/** A form on a page: as wide as in the Add drawer, 576px. Data takes the full width. */
+export const FORM_WIDTH_CLASS = 'max-w-xl';

@@ -6,10 +6,10 @@ import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { swissToday } from '@/server/services/fx/dates';
 import { listMortgagesOverview } from '@/server/services/mortgages';
-import { CrossSection } from './cross-section/cross-section';
-import { sectionsOf, totalFigures } from './cross-section/sections';
-import { CreateMortgageForm } from './mortgage-forms';
-import { CreateRealEstateForm } from './real-estate/real-estate-forms';
+import { CrossSection } from '../cross-section/cross-section';
+import { sectionsOf, totalFigures } from '../cross-section/sections';
+import { CreateMortgageForm } from '../mortgage-forms';
+import { CreateRealEstateForm } from '../real-estate/real-estate-forms';
 import { NavTransition } from '@/components/nav-transition';
 
 export const metadata: Metadata = { title: 'Mortgages · Finance Manager' };

@@ -59,7 +59,7 @@ export default async function PensionPage() {
             belongs to: add one to see what is whose.
           </p>
         )}
-        <div className="flex max-w-3xl flex-col gap-4">
+        <div className="grid items-start gap-4 lg:grid-cols-2">
           {summary.holders.map((holder) => (
             <HolderSection key={holder.id} holder={holder} fmt={fmt} />
           ))}

@@ -31,7 +31,7 @@ describe('the status badges of a Transaction', () => {
   });
 
   it('names the Category of a classified Transaction', () => {
-    expect(badges({ category: groceries })[0]).toEqual({ label: 'Groceries', tone: 'positive' });
+    expect(badges({ category: groceries })[0]).toEqual({ label: 'Groceries', tone: 'neutral' });
   });
 
   it('counts the Split lines of a split Transaction', () => {

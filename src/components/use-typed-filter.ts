@@ -1,26 +1,24 @@
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
-import { payeesHref, type PayeesPageLocation } from './location';
+import { useEffect, useEffectEvent, useState } from 'react';
 
 /** How long typing rests before the URL takes the filter. */
 const REST_MS = 300;
 
-export interface MapFilter {
+export interface TypedFilter {
   query: string;
-  /** Filters the map at once; the URL follows when typing rests. */
+  /** Filters at once what is on screen; the URL follows when typing rests. */
   type: (query: string) => void;
   /** Puts the filter in the URL now. */
   commit: () => void;
 }
 
 /**
- * The map's filter: it acts as it is typed, and is kept in the URL (`?q=`), so the Period, the Add
+ * A list's filter: it acts as it is typed, and is kept in the URL (`?q=`), so the Period, the Add
  * drawer and the edits keep it. A filter the URL takes from elsewhere (a link, the back button)
- * replaces what was typed.
+ * replaces what was typed. `hrefOf` is the page under a filter, the rest of its location kept.
  */
-export function useMapFilter(location: PayeesPageLocation): MapFilter {
+export function useTypedFilter(inUrl: string, hrefOf: (query: string) => string): TypedFilter {
   const router = useRouter();
-  const { payeeId, query: inUrl, period } = location;
   const [query, setQuery] = useState(inUrl);
   /** The last filter this put in the URL: its arrival says nothing new. */
   const [sent, setSent] = useState(inUrl);
@@ -33,16 +31,17 @@ export function useMapFilter(location: PayeesPageLocation): MapFilter {
     }
   }
 
-  const commit = useCallback(() => {
+  const commit = () => {
     if (query === sent) return;
     setSent(query);
-    router.replace(payeesHref({ payeeId, query, period }), { scroll: false });
-  }, [payeeId, period, query, router, sent]);
+    router.replace(hrefOf(query), { scroll: false });
+  };
+  const onRest = useEffectEvent(commit);
 
   useEffect(() => {
-    const timer = setTimeout(commit, REST_MS);
+    const timer = setTimeout(() => onRest(), REST_MS);
     return () => clearTimeout(timer);
-  }, [commit]);
+  }, [query]);
 
   return { query, type: setQuery, commit };
 }

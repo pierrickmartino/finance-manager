@@ -1,5 +1,6 @@
 'use client';
 
+import { Toolbar } from '@/components/toolbar';
 import { TotalAmount } from '@/components/total-amount';
 import { Icon } from '@/components/app-shell/icon';
 import { AnimatePresence, motion } from 'motion/react';
@@ -41,7 +42,7 @@ interface PayeesOnMapProps {
   filter: ReactNode;
 }
 
-/** The figure over the map, the map itself, and the Payees it has no tile for. */
+/** The filter, the figure over the map, the map itself, and the Payees it has no tile for. */
 export function PayeesOnMap(props: PayeesOnMapProps) {
   const { payees, allOutMinor, size, periodLabel, openId, query, hrefOf, filter } = props;
   const [pointedId, setPointedId] = useState<string | null>(null);
@@ -59,6 +60,7 @@ export function PayeesOnMap(props: PayeesOnMapProps) {
 
   return (
     <>
+      <Toolbar>{filter}</Toolbar>
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <Readout
           pointed={out.find(({ id }) => id === pointedId)}
@@ -66,15 +68,12 @@ export function PayeesOnMap(props: PayeesOnMapProps) {
           allOutMinor={allOutMinor}
           periodLabel={periodLabel}
         />
-        <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
-          {level > 0 && (
-            <button type="button" onClick={() => goTo(level - 1)} className={GHOST_BUTTON_CLASS}>
-              <Icon name="arrowLeft" />
-              Larger Payees
-            </button>
-          )}
-          {filter}
-        </div>
+        {level > 0 && (
+          <button type="button" onClick={() => goTo(level - 1)} className={GHOST_BUTTON_CLASS}>
+            <Icon name="arrowLeft" />
+            Larger Payees
+          </button>
+        )}
       </div>
       {payees.length === 0 && (
         <p className="text-sm text-muted">

@@ -1,7 +1,6 @@
+import type { BadgeTone } from '@/components/surface';
 import type { Classification, Transaction } from '@/server/services/transactions';
 import { isPartlyTransfer, PARTLY_TRANSFER, type WithSplitLines } from '../transaction-display';
-
-export type BadgeTone = 'warning' | 'info' | 'positive' | 'neutral';
 
 export interface StatusBadge {
   label: string;
@@ -21,7 +20,7 @@ function classificationBadge(
 ): StatusBadge {
   if (transferId) return { label: 'Transfer', tone: 'info' };
   if (splitLines.length > 0) return { label: `Split (${splitLines.length})`, tone: 'neutral' };
-  if (category) return { label: category.name, tone: 'positive' };
+  if (category) return { label: category.name, tone: 'neutral' };
   return { label: 'Unclassified', tone: 'warning' };
 }
 

@@ -1,4 +1,4 @@
-import { SECTION_TITLE_CLASS } from '@/components/surface';
+import { SECTION_TITLE_CLASS, FORM_WIDTH_CLASS } from '@/components/surface';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import { getRequestDisplaySettings } from '@/server/formatter';
@@ -32,7 +32,7 @@ export default async function SettingsPage() {
         <section
           id="display"
           aria-labelledby="display-heading"
-          className="flex max-w-2xl flex-col gap-3"
+          className={`flex flex-col gap-3 ${FORM_WIDTH_CLASS}`}
         >
           <h2 id="display-heading" className={SECTION_TITLE_CLASS}>
             Display

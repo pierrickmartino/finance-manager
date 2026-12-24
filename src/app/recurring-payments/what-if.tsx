@@ -1,5 +1,6 @@
 'use client';
 
+import { Toolbar } from '@/components/toolbar';
 import { TotalAmount } from '@/components/total-amount';
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
@@ -65,7 +66,7 @@ export function WhatIfPayments({ payments }: { payments: readonly PaymentRowData
         </YearlyCost>
         {payments.length > 0 && (
           <div className="flex min-w-0 flex-col gap-1">
-            <OrderControl order={order} onChange={setOrder} />
+            <Toolbar end={<OrderControl order={order} onChange={setOrder} />} />
             <ul aria-label="Recurring payments">
               <AnimatePresence initial={false}>
                 {inOrder(payments, order).map((payment) => (

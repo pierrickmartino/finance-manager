@@ -23,19 +23,19 @@ import {
   type NetWorthIncludingPension,
 } from '@/server/services/reporting/net-worth-including-pension';
 import { listNetWorthLines } from '@/server/services/reporting/net-worth-lines';
-import { CreateAccountForm } from './account-form';
-import { AccountsPendingProvider, AccountsPendingRegion } from './accounts-pending';
-import { AccountsTimeline } from './accounts-timeline';
-import { PensionLine } from './pension-line';
-import { RateStatusLine, RateStatusNotice } from './rate-status';
-import { SnapshotMismatches } from './snapshot-mismatches';
+import { CreateAccountForm } from '../account-form';
+import { AccountsPendingProvider, AccountsPendingRegion } from '../accounts-pending';
+import { AccountsTimeline } from '../accounts-timeline';
+import { PensionLine } from '../pension-line';
+import { RateStatusLine, RateStatusNotice } from '../rate-status';
+import { SnapshotMismatches } from '../snapshot-mismatches';
 import {
   indexOfDate,
   timelineDates,
   timelineLines,
   withoutEmptyStart,
   yearBefore,
-} from './timeline';
+} from '../timeline';
 import {
   accountKindOf,
   accountsHref,
@@ -46,7 +46,7 @@ import {
   pickedSince,
   shownDate,
   totalLabel,
-} from './view';
+} from '../view';
 
 export const metadata: Metadata = { title: 'Accounts · Finance Manager' };
 

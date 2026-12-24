@@ -20,7 +20,7 @@ export function CompletenessNotice({ accountId, entry, fmt }: CompletenessNotice
   const sentences = entry ? problemSentences(entry, fmt) : [];
   if (sentences.length === 0) return null;
   return (
-    <p role="status" className={`${WARNING_NOTICE_CLASS} text-sm`}>
+    <p role="status" className={WARNING_NOTICE_CLASS}>
       {sentences.join(' ')}{' '}
       <Link
         href={manageSectionHref(accountId, 'import-file')}

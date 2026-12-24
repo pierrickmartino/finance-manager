@@ -17,6 +17,7 @@ export default function Loading(): ReactElement {
       className="flex flex-col gap-6"
     >
       <PageHeader
+        isLoading
         title={CATEGORIES_PER_INTERVAL}
         context={<div className={`${PLACEHOLDER_CLASS} h-3 w-36`} />}
         period={<div className={`${PLACEHOLDER_CLASS} h-8 w-72 max-w-full`} />}

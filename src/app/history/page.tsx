@@ -92,7 +92,9 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
         />
         {filter.actorId && <input type="hidden" name="actorId" value={filter.actorId} />}
         <TextField label="Batch" name="batchId" defaultValue={filter.batchId} />
-        <Button type="submit">Filter</Button>
+        <Button type="submit" variant="secondary">
+          Filter
+        </Button>
         <Link href="/history" className={GHOST_BUTTON_CLASS}>
           Clear
         </Link>

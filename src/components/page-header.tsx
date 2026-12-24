@@ -18,6 +18,8 @@ interface PageHeaderProps {
   primary?: ReactNode;
   /** Kept under the app bar as the page scrolls, so its Period can change from anywhere. */
   isSticky?: boolean;
+  /** Drawn while the page loads: the page's own header takes its place. */
+  isLoading?: boolean;
 }
 
 const HEADER_CLASS = 'flex flex-col gap-1 pt-2';
@@ -43,13 +45,14 @@ export function PageHeader({
   period,
   primary,
   isSticky = false,
+  isLoading = false,
 }: PageHeaderProps) {
   // Beside a main action a phone has no room for the context: it takes a row of its own.
   const hasOwnContextRow = Boolean(primary);
   const wide = primary && secondary ? '' : 'max-sm:col-span-2';
   return (
     <header
-      data-testid="page-header"
+      data-testid={isLoading ? 'page-header-loading' : 'page-header'}
       data-sticky-header={isSticky || undefined}
       className={`${HEADER_CLASS} ${isSticky ? STICKY_CLASS : ''}`}
     >

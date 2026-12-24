@@ -20,7 +20,7 @@ export function LeftOutNotices({ tagId, leftOut }: LeftOutNoticesProps): ReactEl
   return (
     <div className="flex flex-col gap-2 px-4 pb-4">
       {unconvertedCount > 0 && (
-        <p role="status" className={`${WARNING_NOTICE_CLASS} text-sm`}>
+        <p role="status" className={WARNING_NOTICE_CLASS}>
           {leftOutForFx(unconvertedCount, 'Transaction')}{' '}
           <Link href={unconvertedTagHref(tagId, dates)} className={TEXT_LINK_CLASS}>
             See {unconvertedCount === 1 ? 'it' : 'them'} in Transactions

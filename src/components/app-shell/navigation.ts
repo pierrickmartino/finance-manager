@@ -48,9 +48,13 @@ export const FOOTER_LINKS: NavLink[] = [
   { href: '/settings', label: 'Settings', icon: 'settings' },
 ];
 
-const ALL_HREFS = [...NAV_GROUPS.flatMap((group) => group.links), ...FOOTER_LINKS].map(
-  (link) => link.href,
-);
+/** Every page the app's navigation names. */
+export const NAV_LINKS: readonly NavLink[] = [
+  ...NAV_GROUPS.flatMap((group) => group.links),
+  ...FOOTER_LINKS,
+];
+
+const ALL_HREFS = NAV_LINKS.map((link) => link.href);
 
 /** True when `pathname` is `href`'s page or a page nested under it. */
 const isUnder = (pathname: string, href: string): boolean =>

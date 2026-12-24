@@ -150,7 +150,7 @@ test('creates and orders Rules, and the import preview shows what each Rule sets
   await page.getByLabel('Filter Rules').press('Enter');
   await expect(migrosRow).toBeVisible();
   await expect(cardRow).toHaveCount(0);
-  await page.getByRole('link', { name: 'Clear' }).click();
+  await page.getByRole('button', { name: 'Clear' }).click();
   await expect(cardRow).toBeVisible();
 
   // Drag the card Rule above the Migros Rule, from one Category to another; the new order is saved

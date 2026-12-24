@@ -53,7 +53,7 @@ export function SnapshotMismatches({ mismatches, accounts }: SnapshotMismatchesP
     return account ? [{ check, account }] : [];
   });
   return (
-    <p role="status" className={`text-sm ${WARNING_NOTICE_CLASS}`}>
+    <p role="status" className={WARNING_NOTICE_CLASS}>
       {mismatches.length === 1
         ? 'A Balance snapshot differs from the computed balance: '
         : `${mismatches.length} Balance snapshots differ from the computed balance: `}

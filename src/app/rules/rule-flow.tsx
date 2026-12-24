@@ -3,13 +3,9 @@
 import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
 import { useState } from 'react';
-import {
-  GHOST_BUTTON_CLASS,
-  LIST_ITEM_CLASS,
-  SEGMENTED_CONTROL_CLASS,
-  SEGMENT_CLASS,
-} from '@/components/surface';
-import { Input } from '@/components/ui/input';
+import { LIST_ITEM_CLASS, SEGMENTED_CONTROL_CLASS, SEGMENT_CLASS } from '@/components/surface';
+import { Toolbar } from '@/components/toolbar';
+import { UrlFilterBox } from '@/components/filter-box';
 import {
   layOutFlow,
   ribbonPath,
@@ -56,10 +52,19 @@ const targetKeyOf = (rule: FlowRule, by: RuleGroupBy) => rule.grouping[by]?.id ?
 export function RuleFlow({ rules, groupBy, total, selectedId, query, drag }: RuleFlowProps) {
   return (
     <nav aria-label="Rules list" aria-busy={drag.isPending} className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
+      <Toolbar>
+        <UrlFilterBox
+          label="Filter Rules"
+          placeholder="Filter Rules, conditions, Categories"
+          action="/rules"
+          query={query}
+          hrefOf={(next) => ruleHref(selectedId, next, groupBy)}
+        >
+          {selectedId && <input type="hidden" name="rule" value={selectedId} />}
+          {groupBy !== 'category' && <input type="hidden" name="group" value={groupBy} />}
+        </UrlFilterBox>
         <GroupByToggle groupBy={groupBy} selectedId={selectedId} query={query} />
-        <FilterForm groupBy={groupBy} selectedId={selectedId} query={query} />
-      </div>
+      </Toolbar>
       {rules.length === 0 ? (
         <p className="text-sm text-muted">
           {total === 0
@@ -281,31 +286,6 @@ function Target({ placed, unset, onPoint }: TargetProps) {
 }
 
 type ViewState = Pick<RuleFlowProps, 'groupBy' | 'selectedId' | 'query'>;
-
-/** A GET form: the filter lives in the URL (`?q=`), like the grouping and the picked Rule. */
-function FilterForm({ groupBy, selectedId, query }: ViewState) {
-  return (
-    <form role="search" action="/rules" className="flex min-w-0 flex-1 items-center gap-1">
-      {selectedId && <input type="hidden" name="rule" value={selectedId} />}
-      {groupBy !== 'category' && <input type="hidden" name="group" value={groupBy} />}
-      <Input
-        // Cleared or changed in the URL, the field follows.
-        key={query}
-        type="search"
-        name="q"
-        defaultValue={query}
-        placeholder="Filter Rules, conditions, Categories…"
-        aria-label="Filter Rules"
-        className="min-w-0 flex-1 sm:max-w-80"
-      />
-      {query && (
-        <Link href={ruleHref(selectedId, '', groupBy)} className={GHOST_BUTTON_CLASS}>
-          Clear
-        </Link>
-      )}
-    </form>
-  );
-}
 
 function GroupByToggle({ groupBy, selectedId, query }: ViewState) {
   return (

@@ -21,7 +21,7 @@ import {
   type RecurringPayment,
   type RecurringPaymentList,
 } from '@/server/services/recurring-payments';
-import { dismissRecurringPaymentAction, restoreRecurringPaymentAction } from './actions';
+import { dismissRecurringPaymentAction, restoreRecurringPaymentAction } from '../actions';
 import {
   aroundDate,
   badgesOf,
@@ -31,8 +31,8 @@ import {
   paymentRowData,
   sectionsOf,
   yearlyCostWorking,
-} from './view';
-import { WhatIfPayments } from './what-if';
+} from '../view';
+import { WhatIfPayments } from '../what-if';
 
 export const metadata: Metadata = { title: 'Recurring payments · Finance Manager' };
 
