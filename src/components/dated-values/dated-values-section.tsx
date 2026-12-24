@@ -74,8 +74,10 @@ interface DatedValueRowProps extends Omit<DatedValuesSectionProps, 'values'> {
 function DatedValueRow({ noun, value, update, remove, isWhole = false, fmt }: DatedValueRowProps) {
   const { id, date, amountMinor, changeMinor } = value;
   const amount = { id, date, amountMinor };
+  // The buttons centre on the figures, wrapped or not. An open edit form makes the row tall: its
+  // cells then line up at the top, where the 28px buttons' smaller padding centres them on the text.
   return (
-    <tr className="align-top">
+    <tr className="align-middle has-[details[open]]:align-top pointer-coarse:h-11">
       <td className="px-3 py-2 tabular-nums">{fmt.date(date)}</td>
       <td className={NUMBER_CELL}>
         {fmt.amount(amountMinor, { currency: BASE_CURRENCY, isWhole })}
@@ -88,8 +90,8 @@ function DatedValueRow({ noun, value, update, remove, isWhole = false, fmt }: Da
           <SignedChange minor={changeMinor} currency={BASE_CURRENCY} fmt={fmt} isWhole={isWhole} />
         )}
       </td>
-      <td className="px-3 py-2">
-        <div className="-mt-1 flex flex-wrap items-start justify-end gap-1 pointer-coarse:gap-4">
+      <td className="py-1 pr-3">
+        <div className="flex items-start justify-end gap-1 pointer-coarse:gap-4">
           <details className="group">
             <summary
               aria-label={`Edit the ${noun} of ${fmt.date(date)}`}
