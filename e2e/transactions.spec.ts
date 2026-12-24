@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openPage } from './support/app-bar';
 import { addManualTransaction } from './support/manual-transactions';
 import {
   backToList,
@@ -26,10 +27,7 @@ test('searches imported Transactions and opens one with its bank fields and Hist
   await page.goto('/accounts');
 
   // The Account's Transactions, newest first
-  await page
-    .getByRole('navigation')
-    .getByRole('link', { name: 'Transactions', exact: true })
-    .click();
+  await openPage(page, 'Transactions');
   await expect(page.getByRole('heading', { name: 'Transactions', exact: true })).toBeVisible();
   const search = await openMoreFilters(page);
   await chooseOption(search.getByLabel('Account', { exact: true }), accountName);
@@ -386,7 +384,9 @@ test('a one-Account list names no Account and no "Manual", and shows a Payee row
   await page.goto('/banks?add=bank');
   await page.getByLabel('Bank name').fill(bankName);
   await page.getByRole('button', { name: 'Add Bank' }).click();
-  await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('listitem').filter({ hasText: bankName }),
+  ).toBeVisible();
   const form = await openAddAccount(page);
   await chooseOption(form.getByLabel('Bank'), bankName);
   await form.getByLabel('Account name').fill(accountName);

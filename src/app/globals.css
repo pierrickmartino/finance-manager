@@ -51,7 +51,7 @@
      own average (the teal is above). Neither a state nor the accent (ΔE ≥ 15 from each), and
      apart from the teal under every simulated colour-vision deficiency. */
   --color-ramp-below: oklch(0.64 0.05 50);
-  --color-on-ramp: #ffffff; /* the bar's text and translucent fills; text on the dark ramp shades */
+  --color-on-ramp: #ffffff; /* text on the dark ramp shades */
   --color-on-ink: var(--color-paper); /* text on an ink fill: the segmented control's on segment */
 
   /* Meaning, kept apart from the accent: never use these for decoration. Readable, not
@@ -124,6 +124,12 @@
    */
   --motion-duration-nav: 250ms;
   --motion-ease-nav: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /*
+   * The app bar's height (ADR-0055): what sticks to the top of a page sticks under it
+   * (`top-(--bar-height)`), and what fills the window leaves it out.
+   */
+  --bar-height: 3rem;
 
   /*
    * Floating layers (ADR-0027): how much of a floating layer's fill shows (the rest is the
@@ -213,16 +219,16 @@ html:not(:active-view-transition-type(nav-forward, nav-back, transaction-morph))
 }
 
 /*
- * The sidebar stays where it is while a page slides: its own group, not animated, drawn above
+ * The app bar stays where it is while a page slides: its own group, not animated, drawn above
  * the page's groups so a sliding page passes under it.
  */
-::view-transition-group(app-sidebar) {
+::view-transition-group(app-bar) {
   z-index: 100;
   animation: none;
 }
 
-::view-transition-old(app-sidebar),
-::view-transition-new(app-sidebar) {
+::view-transition-old(app-bar),
+::view-transition-new(app-bar) {
   animation: none;
 }
 
@@ -322,15 +328,19 @@ html:has(dialog.drawer-enter[open], dialog[data-open-tile][open]) {
 }
 
 /*
- * A page whose header sticks (the Period header, `data-sticky-header`): what the browser scrolls to
- * for keyboard focus stops clear of it, never hidden under it (WCAG 2.2, 2.4.11). On a phone the
- * header takes two rows.
+ * What the browser scrolls to for keyboard focus stops clear of the app bar, and of the page's own
+ * header where one sticks under it (the Period header, `data-sticky-header`; two rows on a phone),
+ * never hidden under them (WCAG 2.2, 2.4.11).
  */
+html {
+  scroll-padding-top: calc(var(--bar-height) + 0.5rem);
+}
+
 html:has([data-sticky-header]) {
-  scroll-padding-top: 6.5rem;
+  scroll-padding-top: calc(var(--bar-height) + 6.5rem);
 
   @media (width >= 40rem) {
-    scroll-padding-top: 4.5rem;
+    scroll-padding-top: calc(var(--bar-height) + 4.5rem);
   }
 }
 

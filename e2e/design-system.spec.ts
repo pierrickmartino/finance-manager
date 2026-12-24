@@ -394,63 +394,47 @@ test('the focus outline passes AA on the page, on a card and on the Bulk edit do
   expect(outlines.size).toBe(1);
 });
 
-test("the sidebar marks the current page's link in the accent, as the drawer does", async ({
-  page,
-}) => {
-  await page.goto('/settings');
-  const link = page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Analytics' });
+/** Opens the menu of every page from the app bar's trail, on Analytics. */
+async function openPagesMenu(page: Page): Promise<Locator> {
   await page.goto('/analytics');
-  await expect(link).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('button', { name: 'Analytics, switch page' }).click();
+  const menu = page.getByRole('dialog', { name: 'Pages' });
+  await expect(menu).toBeVisible();
+  return menu;
+}
 
+test("the Pages menu and the bar mark the current page's link in the accent", async ({ page }) => {
+  const inMenu = (await openPagesMenu(page)).locator('[aria-current="page"]');
+  await expect(inMenu).toHaveText('Analytics');
   const accent = await tokenColour(page, 'accent-ink');
-  expect(await textColour(link)).toBe(accent);
-  expect((await fillOf(link, { isOwn: true })).alpha, 'a solid tint behind it').toBe(1);
+  expect(await textColour(inMenu)).toBe(accent);
+  expect((await fillOf(inMenu, { isOwn: true })).alpha, 'a solid tint behind it').toBe(1);
 
-  await page.setViewportSize(NARROW);
-  await page.getByRole('button', { name: 'Open menu' }).click();
-  const current = page.getByRole('dialog', { name: 'Menu' }).locator('[aria-current="page"]');
-  expect(await textColour(current)).toBe(accent);
+  await page.goto('/settings');
+  const inBar = page.getByRole('banner').getByRole('link', { name: 'Settings' });
+  expect(await textColour(inBar)).toBe(accent);
 });
 
-/** A phone's viewport, where the sidebar gives way to the drawer. */
-const NARROW = { width: 390, height: 844 };
+test('the app bar is opaque, and its menu lets the blurred page through', async ({ page }) => {
+  const menu = await fillOf(await openPagesMenu(page), { isOwn: true });
+  const bar = await fillOf(page.getByRole('banner'), { isOwn: true });
 
-/** Opens the drawer on a phone and reads its fill. */
-async function openDrawer(page: Page): Promise<Locator> {
-  await page.setViewportSize(NARROW);
-  await page.goto('/settings');
-  await page.getByRole('button', { name: 'Open menu' }).click();
-  const drawer = page.getByRole('dialog', { name: 'Menu' });
-  await expect(drawer).toBeVisible();
-  return drawer;
-}
-
-/** The drawer's backdrop, which dims the page behind it. */
-function drawerBackdrop(page: Page): Locator {
-  return page.getByRole('button', { name: 'Close menu' });
-}
-
-test('the mobile drawer is opaque over a dimmed, blurred page', async ({ page }) => {
-  const drawer = await openDrawer(page);
-  const panel = await fillOf(drawer, { isOwn: true });
-  const backdrop = await fillOf(drawerBackdrop(page), { isOwn: true });
-
-  expect(panel.alpha, 'the panel is opaque').toBe(1);
-  expect(panel.isBlurred).toBe(false);
-  expect(backdrop.alpha, 'the backdrop dims the page').toBeLessThan(1);
-  expect(backdrop.isBlurred, 'the backdrop blurs the page').toBe(true);
+  expect(bar.alpha, 'the bar is opaque').toBe(1);
+  expect(menu.alpha, 'the menu is a floating layer').toBeLessThan(1);
+  expect(menu.isBlurred).toBe(true);
   expect((await textContrastFailures(page)).failures).toEqual([]);
 });
 
-test('under reduced transparency, the mobile drawer is opaque and nothing blurs', async ({
+test('under reduced transparency, the Pages menu and the search are opaque and nothing blurs', async ({
   page,
 }) => {
   await emulateReducedTransparency(page);
-  const fill = await fillOf(await openDrawer(page), { isOwn: true });
+  expect((await fillOf(await openPagesMenu(page), { isOwn: true })).alpha, 'opaque').toBe(1);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Search everything' }).click();
+  const search = page.getByRole('dialog', { name: 'Search' });
 
-  expect(fill.alpha, 'opaque').toBe(1);
+  expect((await fillOf(search, { isOwn: true })).alpha, 'opaque').toBe(1);
   expect(await blurringCount(page), 'nothing blurs the page').toBe(0);
   expect((await textContrastFailures(page)).failures).toEqual([]);
 });

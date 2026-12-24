@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { accountHref } from '@/lib/accounts/links';
 import { notFound } from 'next/navigation';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
@@ -10,7 +9,7 @@ import { getImport, listImportTransactions } from '@/server/services/imports';
 import { deleteImportedTransactionAction, undoImportAction } from '../../../../imports/actions';
 import { ConfirmActionButton } from '../../../../imports/confirm-action-button';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
-import { NAV_BACK, NavTransition } from '@/components/nav-transition';
+import { NavTransition } from '@/components/nav-transition';
 
 export const metadata: Metadata = { title: 'Import · Finance Manager' };
 
@@ -61,13 +60,6 @@ export default async function ImportPage({ params }: ImportPageProps) {
     <NavTransition>
       <section className="flex flex-col gap-6">
         <div className="flex flex-col gap-1">
-          <Link
-            transitionTypes={NAV_BACK}
-            href={accountHref(account.id, { tab: 'manage' })}
-            className="text-sm text-muted hover:underline"
-          >
-            ← {account.name}
-          </Link>
           <h1 className={PAGE_TITLE_CLASS}>Import {found.fileName}</h1>
           <p className="text-sm text-ink-soft">
             Imported on {fmt.date(found.importedAt)} · {found.addedCount} added ·{' '}

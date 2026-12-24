@@ -6,6 +6,16 @@ import { FLOATING_CLASS } from './surface';
 /** Where Radix draws a floating layer (a Select's list) outside the menu, in a portal. */
 const FLOATING_LAYER_SELECTOR = '[data-radix-popper-content-wrapper]';
 
+/**
+ * True for the submit button of the form the menu sits in ("More filters" and Search). Closing the
+ * menu as it is pressed can shorten the page, which then moves the button from under the pointer
+ * before the click lands; the submit leaves the page anyway.
+ */
+function isSubmitOf(target: Element, menu: HTMLElement): boolean {
+  const button = target.closest?.<HTMLButtonElement>('button[type="submit"]');
+  return button?.form?.contains(menu) ?? false;
+}
+
 interface MenuProps {
   /** What the toggle shows. */
   trigger: ReactNode;
@@ -49,7 +59,8 @@ export function Menu({
       const isOutside =
         event.type === 'pointerdown' &&
         !details.contains(target) &&
-        !target.closest?.(FLOATING_LAYER_SELECTOR);
+        !target.closest?.(FLOATING_LAYER_SELECTOR) &&
+        !isSubmitOf(target, details);
       if (!isEscape && !isOutside) return;
       // Escape from inside the panel hands focus back to the toggle rather than to the page.
       const hadFocus = details.contains(document.activeElement);

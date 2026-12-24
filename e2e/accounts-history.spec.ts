@@ -12,7 +12,9 @@ async function createBank(page: Page, name: string): Promise<void> {
   await page.goto('/banks?add=bank');
   await page.getByLabel('Bank name').fill(name);
   await page.getByRole('button', { name: 'Add Bank' }).click();
-  await expect(page.getByRole('listitem').filter({ hasText: name })).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('listitem').filter({ hasText: name }),
+  ).toBeVisible();
 }
 
 function zurichDate(offsetDays: number): string {

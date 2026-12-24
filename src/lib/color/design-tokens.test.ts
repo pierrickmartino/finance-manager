@@ -114,7 +114,7 @@ describe('text passes AA on the backgrounds it sits on', () => {
     it(`${tone} on its tint (badges, notices)`, () => expectPair(tone, `${tone}-tint`));
   }
 
-  it('the bar text on the page', () => expectPair('on-ramp', 'paper'));
+  it("the app bar's quiet controls on the page", () => expectPair('ink-soft', 'paper'));
 });
 
 describe('buttons', () => {

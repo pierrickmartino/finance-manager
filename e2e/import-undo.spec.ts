@@ -28,7 +28,9 @@ test('reviews a near-duplicate side by side, deletes one imported Transaction, a
   await page.goto('/banks?add=bank');
   await page.getByLabel('Bank name').fill(bankName);
   await page.getByRole('button', { name: 'Add Bank' }).click();
-  await expect(page.getByRole('listitem').filter({ hasText: bankName })).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('listitem').filter({ hasText: bankName }),
+  ).toBeVisible();
   const form = await openAddAccount(page);
   await chooseOption(form.getByLabel('Bank'), bankName);
   await form.getByLabel('Account name').fill(accountName);
@@ -69,7 +71,10 @@ test('reviews a near-duplicate side by side, deletes one imported Transaction, a
   await expect(page.getByText('No Transactions left from this Import.')).toBeVisible();
 
   // Undo October: its Transactions go, and the Account is as before its first Import
-  await page.getByRole('link', { name: `← ${accountName}` }).click();
+  await page
+    .getByRole('navigation', { name: 'Breadcrumb' })
+    .getByRole('link', { name: accountName })
+    .click();
   await expect(page.getByText("Balance CHF 12'903.05")).toBeVisible();
   await page.getByRole('link', { name: 'ubs-chf-2025-10.csv' }).click();
   await expect(page.getByRole('table', { name: 'Transactions' }).locator('tbody tr')).toHaveCount(
@@ -77,7 +82,10 @@ test('reviews a near-duplicate side by side, deletes one imported Transaction, a
   );
   await page.getByRole('button', { name: 'Undo import' }).click();
   await expect(page.getByText('This Import was undone.')).toBeVisible();
-  await page.getByRole('link', { name: `← ${accountName}` }).click();
+  await page
+    .getByRole('navigation', { name: 'Breadcrumb' })
+    .getByRole('link', { name: accountName })
+    .click();
   await expect(page.getByText('Balance CHF 0.00')).toBeVisible();
   const octoberRow = page
     .getByRole('table', { name: 'Imports' })

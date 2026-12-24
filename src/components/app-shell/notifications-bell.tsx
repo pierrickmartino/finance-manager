@@ -62,25 +62,17 @@ function bellLabel(unreadCount: number): string {
   return unreadCount === 0 ? 'Notifications' : `Notifications, ${unreadCount} unread`;
 }
 
-/**
- * Where the popover hangs: `below` the bell on the phone's bar (spanning the screen within its
- * gutters), or `above` it, opening rightwards, at the sidebar's foot.
- */
-export type BellPlacement = 'below' | 'above';
-
-const POPOVER_PLACEMENT: Record<BellPlacement, string> = {
-  below: 'fixed inset-x-4 top-12 sm:absolute sm:inset-x-auto sm:top-9 sm:right-0 sm:w-[24rem]',
-  above: 'absolute bottom-10 left-0 w-[24rem]',
-};
+/** Under the bar: spanning a phone's screen within its gutters, from `sm` hung on the bell. */
+const POPOVER_PLACEMENT =
+  'fixed inset-x-4 top-(--bar-height) sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-1 sm:w-[24rem]';
 
 interface NotificationsBellProps {
   /** The current Attention items, in display order, as the server works them out. */
   items: ServedAttentionItems;
-  placement?: BellPlacement;
 }
 
 /**
- * The top bar's bell: opens a popover listing the current Attention items (GLOSSARY), each a
+ * The app bar's bell: opens a popover listing the current Attention items (GLOSSARY), each a
  * link to where it is fixed. A dot on it shows that some are unread; opening it marks them all
  * read and marks, in the list, the ones that were. Closes on Escape (focus back on the bell), a
  * click outside it or following a link, as the More menu does.
@@ -88,7 +80,7 @@ interface NotificationsBellProps {
  * The button renders at once, with the shell, so it works as soon as the page does; only the
  * dot and the list wait for the items (ADR-0019: streamed, the page never waits on them).
  */
-export function NotificationsBell({ items: served, placement = 'below' }: NotificationsBellProps) {
+export function NotificationsBell({ items: served }: NotificationsBellProps) {
   const { source, markSeen } = useAttentionItems(served);
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -115,14 +107,14 @@ export function NotificationsBell({ items: served, placement = 'below' }: Notifi
   }, [isOpen]);
 
   return (
-    <div ref={rootRef} className={placement === 'above' ? 'relative' : 'sm:relative'}>
+    <div ref={rootRef} className="sm:relative">
       <button
         ref={buttonRef}
         type="button"
         aria-expanded={isOpen}
         aria-controls={panelId}
         onClick={() => setIsOpen(!isOpen)}
-        className={`touch-target relative ${BAR_ICON_BUTTON_CLASS}`}
+        className={`relative ${BAR_ICON_BUTTON_CLASS.off}`}
       >
         <Icon name="bell" />
         <Suspense fallback={<span className="sr-only">{bellLabel(0)}</span>}>
@@ -134,7 +126,7 @@ export function NotificationsBell({ items: served, placement = 'below' }: Notifi
           id={panelId}
           role="dialog"
           aria-labelledby={titleId}
-          className={`z-40 ${POPOVER_PLACEMENT[placement]} ${POPOVER_CLASS}`}
+          className={`z-40 ${POPOVER_PLACEMENT} ${POPOVER_CLASS}`}
         >
           <Suspense fallback={<LoadingList titleId={titleId} />}>
             <BellList
@@ -160,7 +152,7 @@ function UnreadMark({ source }: { source: AttentionItemsSource }) {
         <span
           data-testid="unread-dot"
           aria-hidden="true"
-          className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-accent ring-2 ring-paper"
+          className="absolute top-1.5 right-1.5 h-2 w-2 pointer-coarse:top-3 pointer-coarse:right-3 rounded-full bg-accent ring-2 ring-paper"
         />
       )}
     </>

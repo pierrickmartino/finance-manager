@@ -24,14 +24,14 @@ import {
 } from '@/server/services/mortgages';
 import { listRealEstate } from '@/server/services/real-estate';
 import { AddTrancheForm, UnpledgeButton } from '../mortgage-forms';
-import { MORTGAGES_PATH, mortgagePeriodOf, type MortgageParams } from '../view';
+import { mortgagePeriodOf, type MortgageParams } from '../view';
 import { KeyFigures } from './key-figures';
 import { ManageMortgage } from './manage-mortgage';
 import { MortgagePeriodControl } from './mortgage-period-control';
 import { PeriodBreakdown, PeriodSection } from './period-section';
 import { HEAD_CELL, NUMBER_CELL, NUMBER_HEAD_CELL } from '@/components/table-cells';
 import { TrancheTimeline } from './tranche-timeline';
-import { NAV_BACK, NavTransition } from '@/components/nav-transition';
+import { NavTransition } from '@/components/nav-transition';
 
 export const metadata: Metadata = { title: 'Mortgage · Finance Manager' };
 
@@ -82,13 +82,6 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
       <PeriodPendingProvider>
         <section className="flex flex-col gap-8">
           <header className="flex flex-col gap-1">
-            <Link
-              transitionTypes={NAV_BACK}
-              href={MORTGAGES_PATH}
-              className="self-start text-sm text-muted hover:underline"
-            >
-              ← Mortgages
-            </Link>
             <TitleRow aside={<AddButton choices={[{ kind: 'tranche', item: 'Tranche' }]} />}>
               <h1 className={PAGE_TITLE_CLASS}>{summary.name}</h1>
             </TitleRow>

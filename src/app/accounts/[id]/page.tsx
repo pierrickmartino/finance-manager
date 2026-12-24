@@ -27,7 +27,7 @@ import {
   SECONDARY_BUTTON_CLASS,
 } from '@/components/surface';
 import { TitleRow } from '@/components/title-row';
-import { NAV_BACK, NavTransition } from '@/components/nav-transition';
+import { NavTransition } from '@/components/nav-transition';
 
 interface AccountPageProps {
   params: Promise<{ id: string }>;
@@ -91,13 +91,6 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
     <NavTransition>
       <section className="flex flex-col gap-6">
         <div className="flex flex-col gap-1">
-          <Link
-            transitionTypes={NAV_BACK}
-            href="/accounts"
-            className="touch-target self-start text-sm text-muted hover:underline"
-          >
-            ← Accounts
-          </Link>
           <TitleRow
             aside={
               <div className="flex items-center gap-2">

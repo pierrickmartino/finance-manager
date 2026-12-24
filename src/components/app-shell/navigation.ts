@@ -11,7 +11,7 @@ export interface NavGroup {
   links: NavLink[];
 }
 
-/** The sidebar's pages, in their groups. History and Settings sit at its foot instead. */
+/** The Pages menu's pages, in their groups. History and Settings are icons in the bar instead. */
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Overview',
@@ -42,7 +42,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-/** The pages the sidebar's foot gives as icons, beside the notifications bell. */
+/** The pages the app bar gives as icons, beside the notifications bell. */
 export const FOOTER_LINKS: NavLink[] = [
   { href: '/history', label: 'History', icon: 'history' },
   { href: '/settings', label: 'Settings', icon: 'settings' },

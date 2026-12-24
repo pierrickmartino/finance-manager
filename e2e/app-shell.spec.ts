@@ -19,79 +19,195 @@ import {
   restoreAccounts,
   setAsideCheckedAccounts,
 } from './support/attention';
+import { openPage } from './support/app-bar';
+import { hydrated } from './support/hydration';
 import { withServices } from './support/services';
 
-test('the sidebar lists every page in its group and marks the current one', async ({ page }) => {
-  await page.goto('/transactions');
+/** The trail in the app bar, and the menu of every page its first crumb opens. */
+function trail(page: Page) {
+  return page.getByRole('navigation', { name: 'Breadcrumb' });
+}
+function pagesMenu(page: Page) {
+  return page.getByRole('navigation', { name: 'Main' });
+}
 
-  const nav = page.getByRole('navigation', { name: 'Main' });
+test('the first crumb opens every page in its group and marks the current one', async ({
+  page,
+}) => {
+  await page.goto('/transactions');
+  await trail(page).getByRole('button', { name: 'Transactions, switch page' }).click();
+
   const groups = {
     Overview: ['Analytics', 'Categories per interval'],
-    Money: ['Transactions', 'Recurring payments', 'Unclassified', 'Accounts'],
+    Money: ['Transactions', 'Recurring payments', 'Unclassified', 'Accounts', 'Mortgages'],
     Organize: ['Categories', 'Payees', 'Tags', 'Rules', 'Banks'],
   };
   for (const [group, links] of Object.entries(groups)) {
-    const list = nav.getByRole('list', { name: group });
+    const list = pagesMenu(page).getByRole('list', { name: group });
     for (const name of links) {
       await expect(list.getByRole('link', { name, exact: true })).toBeVisible();
     }
   }
-  await expect(nav.getByRole('link', { name: 'Transactions' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
+  await expect(pagesMenu(page).locator('[aria-current="page"]')).toHaveText('Transactions');
 
-  await nav.getByRole('link', { name: 'Accounts' }).click();
+  await pagesMenu(page).getByRole('link', { name: 'Accounts' }).click();
 
   await expect(page).toHaveURL(/\/accounts$/);
-  await expect(nav.getByRole('link', { name: 'Accounts' })).toHaveAttribute('aria-current', 'page');
-  await expect(nav.getByRole('link', { name: 'Transactions' })).not.toHaveAttribute('aria-current');
+  await expect(pagesMenu(page)).toBeHidden();
+  await expect(trail(page).locator('[aria-current="page"]')).toHaveAccessibleName(
+    'Accounts, switch page',
+  );
 });
 
-test("History and Settings sit beside the bell at the sidebar's foot", async ({ page }) => {
+test('History, Settings and sign out sit in the bar beside the bell', async ({ page }) => {
   await page.goto('/transactions');
-  const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
-  await expect(sidebar.getByRole('button', { name: 'Notifications' })).toBeVisible();
+  const bar = page.getByRole('banner');
+  await expect(bar.getByRole('button', { name: 'Notifications' })).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Sign out' })).toBeVisible();
 
-  await sidebar.getByRole('link', { name: 'History' }).click();
+  await bar.getByRole('link', { name: 'History' }).click();
   await expect(page).toHaveURL(/\/history$/);
-  await expect(sidebar.getByRole('link', { name: 'History' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
+  await expect(bar.getByRole('link', { name: 'History' })).toHaveAttribute('aria-current', 'page');
 
-  await sidebar.getByRole('link', { name: 'Settings' }).click();
+  await bar.getByRole('link', { name: 'Settings' }).click();
   await expect(page).toHaveURL(/\/settings$/);
 });
 
-test('the sidebar collapses to icons, each page still named, and expands again', async ({
+/** Two Accounts at one Bank and a Payee with one Transaction, all named by a suffix of their own. */
+async function addNamed() {
+  const suffix = `${Date.now()}`;
+  return withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Trail bank ${suffix}` });
+    const account = (name: string) =>
+      createAccount(ctx, {
+        bankId: bank.id,
+        name: `${name} ${suffix}`,
+        currency: 'CHF',
+        kind: 'current',
+        importFormat: null,
+        openingBalanceMinor: 0,
+        openingDate: '2025-01-01',
+      });
+    const [first, second] = [await account('Trail one'), await account('Trail two')];
+    const payeeName = `Trail payée ${suffix}`;
+    const { id } = await createManualTransaction(ctx, {
+      accountId: first.id,
+      bookingDate: '2025-04-02',
+      amountMinor: -7_311_37,
+      description: `Trail till ${suffix}`,
+    });
+    await editClassification(ctx, id, { payeeName });
+    return { suffix, first, second, payeeName, transactionId: id };
+  });
+}
+
+test('an open Account is the last crumb: across to its siblings, or back up to the list', async ({
   page,
 }) => {
-  await page.goto('/transactions');
-  const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
-  const wide = (await sidebar.boundingBox())!.width;
+  const { first, second, transactionId } = await addNamed();
+  await page.goto(`/accounts/${first.id}`);
 
-  await sidebar.getByRole('button', { name: 'Collapse sidebar' }).click();
-  expect((await sidebar.boundingBox())!.width).toBeLessThan(wide / 2);
-  await expect(sidebar.getByText('Payees')).toHaveCount(0);
+  await trail(page)
+    .getByRole('button', { name: `${first.name}, switch to another` })
+    .click();
+  await page.getByRole('combobox', { name: 'Filter Accounts' }).fill(second.name);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/accounts/${second.id}$`));
+  await expect(page.getByRole('heading', { name: second.name, level: 1 })).toBeVisible();
 
-  await sidebar.getByRole('link', { name: 'Payees' }).click();
-  await expect(page).toHaveURL(/\/payees$/);
-  await sidebar.getByRole('button', { name: 'Expand sidebar' }).click();
-  await expect(sidebar.getByText('Payees')).toBeVisible();
+  await trail(page).getByRole('link', { name: 'Accounts' }).click();
+  await expect(page).toHaveURL(/\/accounts$/);
+
+  // One level deeper, the Account's crumb goes back to the tab that lists what was open
+  await page.goto(`/accounts/${first.id}/manual/${transactionId}`);
+  await expect(trail(page).locator('[aria-current="page"]')).toHaveText('Manual transaction');
+  await trail(page).getByRole('link', { name: first.name }).click();
+  await expect(page).toHaveURL(new RegExp(`/accounts/${first.id}\\?tab=manage$`));
 });
 
-test("the sidebar's foot holds icons only, no quick-action buttons", async ({ page }) => {
-  await page.goto('/categories');
-  const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
+test('the trail names an item created without a reload', async ({ page }) => {
+  const name = `Trail tag ${Date.now()}`;
+  await page.goto('/tags?add=tag');
+  const drawer = page.getByRole('dialog', { name: 'Add Tag' });
+  await drawer.getByRole('textbox').first().fill(name);
+  await drawer.getByRole('button', { name: 'Add Tag' }).click();
 
-  await expect(sidebar.getByRole('link', { name: 'Review unclassified' })).toHaveCount(0);
-  await expect(sidebar.getByRole('link', { name: 'Import statement' })).toHaveCount(0);
-  await sidebar.getByRole('link', { name: 'Unclassified', exact: true }).click();
-  await expect(page).toHaveURL(/\/unclassified$/);
+  await expect(trail(page).getByRole('button', { name: `${name}, switch` })).toBeVisible();
 });
 
-test("the bell's popover opens from the sidebar's foot within the window", async ({ page }) => {
+test.describe('the search', () => {
+  const palette = (page: Page) => page.getByRole('dialog', { name: 'Search' });
+
+  test('opens from the keyboard, finds an item whatever its accents, and opens it', async ({
+    page,
+  }) => {
+    const { suffix, payeeName } = await addNamed();
+    await page.goto('/categories');
+    await hydrated(page.getByRole('button', { name: 'Search everything' }));
+    await page.keyboard.press('Control+k');
+    await expect(palette(page).getByRole('combobox')).toBeFocused();
+    await page.keyboard.type(`payee ${suffix}`);
+    await expect(palette(page).getByRole('option', { name: payeeName })).toBeVisible();
+    // What it holds, before it is opened
+    await expect(palette(page).getByRole('complementary', { name: 'Preview' })).toContainText(
+      '1 Transaction, latest first',
+    );
+
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/payees\?payee=/);
+    await expect(palette(page)).toBeHidden();
+  });
+
+  test('finds a Transaction by its bank text and by its amount', async ({ page }) => {
+    const { suffix, payeeName, transactionId } = await addNamed();
+    await page.goto('/categories');
+    await page.getByRole('button', { name: 'Search everything' }).click();
+    const box = palette(page).getByRole('combobox');
+
+    await box.fill(`till ${suffix}`);
+    await expect(palette(page).getByRole('option', { name: payeeName })).toBeVisible();
+
+    await box.fill("7'311.37");
+    await palette(page).getByRole('option', { name: 'See them in the Transactions list' }).click();
+    await expect(page).toHaveURL(/\/transactions\?amountMin=/);
+    await expect(page.locator(`[href*="${transactionId}"]`).first()).toBeVisible();
+  });
+
+  test('says when nothing matches, and Escape gives focus back', async ({ page }) => {
+    await page.goto('/categories');
+    const opener = page.getByRole('button', { name: 'Search everything' });
+    await opener.click();
+    await palette(page).getByRole('combobox').fill('no such thing anywhere');
+    await expect(palette(page).getByRole('status')).toHaveText(
+      'Nothing matches “no such thing anywhere”',
+    );
+
+    await page.keyboard.press('Escape');
+    await expect(palette(page)).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
+
+  test('opens an Add drawer from an action, and waits while one is open', async ({ page }) => {
+    await page.goto('/categories');
+    await page.getByRole('button', { name: 'Search everything' }).click();
+    await palette(page).getByRole('combobox').fill('add bank');
+    await palette(page).getByRole('option', { name: 'Add Bank' }).click();
+    await expect(page.getByRole('dialog', { name: 'Add Bank' })).toBeVisible();
+
+    await page.keyboard.press('Control+k');
+    await expect(palette(page)).toBeHidden();
+  });
+
+  test('answers no one signed out', async ({ playwright, baseURL }) => {
+    const anonymous = await playwright.request.newContext({ baseURL, storageState: SIGNED_OUT });
+    for (const path of ['/api/search?q=a', '/api/search/preview?kind=payee&id=x']) {
+      expect((await anonymous.get(path)).status()).toBe(401);
+    }
+    await anonymous.dispose();
+  });
+});
+
+test("the bell's popover opens under the bar within the window", async ({ page }) => {
   await page.goto('/categories');
   await bell(page).click();
 
@@ -103,7 +219,7 @@ test("the bell's popover opens from the sidebar's foot within the window", async
   expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
 });
 
-/** The bell (at the sidebar's foot, or in the bar on a phone), and the popover it opens. */
+/** The bell in the app bar, and the popover it opens. */
 function bell(page: Page) {
   return page.getByRole('button', { name: 'Notifications' });
 }
@@ -257,10 +373,7 @@ test('the bell catches up on navigation, without a reload', async ({ page }) => 
   await expect(unreadDot(page)).toHaveCount(0);
 
   await addUnclassified('navigation');
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Accounts' })
-    .click();
+  await openPage(page, 'Accounts');
 
   await expect(page).toHaveURL(/\/accounts$/);
   await expect(bell(page)).toHaveAccessibleName('Notifications, 1 unread');
@@ -397,7 +510,6 @@ test.describe('on a phone', () => {
     await expect(
       page.getByRole('banner').getByRole('button', { name: 'Notifications' }),
     ).toBeVisible();
-    await expect(page.getByRole('complementary', { name: 'Sidebar' })).toBeHidden();
 
     await bell(page).click();
     const box = (await bellPopover(page).boundingBox())!;
@@ -405,22 +517,29 @@ test.describe('on a phone', () => {
     expect(box.x + box.width).toBeLessThanOrEqual(390 - 16);
   });
 
-  test.use({ viewport: { width: 390, height: 844 } });
-
-  test('every page is in a drawer opened from the bar', async ({ page }) => {
+  test('the Pages menu also holds History, Settings and sign out', async ({ page }) => {
     await page.goto('/transactions');
-    await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Settings' })).toBeHidden();
 
-    await page.getByRole('button', { name: 'Open menu' }).click();
-    const drawer = page.getByRole('dialog', { name: 'Menu' });
-    await expect(drawer.getByRole('link', { name: 'Settings' })).toBeVisible();
-    await drawer.getByRole('link', { name: 'Payees' }).click();
+    await trail(page).getByRole('button', { name: 'Transactions, switch page' }).click();
+    const menu = page.getByRole('dialog', { name: 'Pages' });
+    await expect(menu.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    await menu.getByRole('link', { name: 'Settings' }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(menu).toBeHidden();
+  });
 
-    await expect(page).toHaveURL(/\/payees$/);
-    await expect(drawer).toBeHidden();
+  test('a long trail and the search stay within the screen', async ({ page }) => {
+    const { first, transactionId } = await addNamed();
+    await page.goto(`/accounts/${first.id}/manual/${transactionId}`);
+    await expect(trail(page).getByRole('link', { name: first.name })).toBeVisible();
+    const sideways = () =>
+      page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(await sideways()).toBeLessThanOrEqual(0);
 
-    await page.getByRole('button', { name: 'Open menu' }).click();
-    await page.keyboard.press('Escape');
-    await expect(drawer).toBeHidden();
+    await page.getByRole('button', { name: 'Search everything' }).click();
+    const box = (await page.getByRole('dialog', { name: 'Search' }).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(16);
+    expect(box.x + box.width).toBeLessThanOrEqual(390 - 16);
   });
 });

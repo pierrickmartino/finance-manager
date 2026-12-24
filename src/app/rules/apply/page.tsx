@@ -73,9 +73,6 @@ export default async function ApplyRulesPage({ searchParams }: ApplyPageProps) {
 
   return (
     <section className="flex flex-col gap-6">
-      <Link href="/rules" className="text-sm text-muted hover:underline">
-        ← Rules
-      </Link>
       <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
       <p className="text-sm text-ink-soft">
         {rule

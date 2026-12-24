@@ -102,7 +102,7 @@ function YearlyCost({ whatIf, count, onPutBack, children }: YearlyCostProps) {
   return (
     <section
       aria-label="Yearly cost"
-      className="sticky top-0 z-10 flex h-fit flex-col gap-2 border-b border-rule bg-paper py-3 xl:top-6 xl:gap-4 xl:border-0 xl:py-0"
+      className="sticky top-(--bar-height) z-10 flex h-fit flex-col gap-2 border-b border-rule bg-paper py-3 xl:top-[calc(var(--bar-height)+1.5rem)] xl:gap-4 xl:border-0 xl:py-0"
     >
       <div>
         <p className="text-sm text-muted">

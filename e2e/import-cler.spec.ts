@@ -32,7 +32,9 @@ async function addClerAccount(page: Page, name: string): Promise<void> {
   await page.goto('/banks?add=bank');
   await page.getByLabel('Bank name').fill(name);
   await page.getByRole('button', { name: 'Add Bank' }).click();
-  await expect(page.getByRole('listitem').filter({ hasText: name })).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('listitem').filter({ hasText: name }),
+  ).toBeVisible();
   const form = await openAddAccount(page);
   await chooseOption(form.getByLabel('Bank'), name);
   await form.getByLabel('Account name').fill(name);

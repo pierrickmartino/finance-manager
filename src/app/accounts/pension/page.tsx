@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
-import { NAV_BACK, NavTransition } from '@/components/nav-transition';
+import { NavTransition } from '@/components/nav-transition';
 import { PAGE_TITLE_CLASS } from '@/components/surface';
 import { TitleRow } from '@/components/title-row';
 import { getServiceContext } from '@/server/app-context';
@@ -40,13 +39,6 @@ export default async function PensionPage() {
     <NavTransition>
       <section className="flex flex-col gap-6">
         <header className="flex flex-col gap-1">
-          <Link
-            transitionTypes={NAV_BACK}
-            href="/accounts"
-            className="self-start text-sm text-muted hover:underline"
-          >
-            ← Accounts
-          </Link>
           <TitleRow
             aside={
               <AddButton

@@ -69,7 +69,7 @@ async function seedRent(suffix: number): Promise<string> {
   return groupName;
 }
 
-test('opens from the sidebar Overview group over Last 12 months, each group over its Categories with Total and Average', async ({
+test("opens from the Pages menu's Overview group over Last 12 months, each group over its Categories with Total and Average", async ({
   page,
 }) => {
   const suffix = Date.now();
@@ -77,7 +77,9 @@ test('opens from the sidebar Overview group over Last 12 months, each group over
   await seedOldPurchase(suffix);
 
   await page.goto('/analytics');
+  const openPagesMenu = () => page.getByRole('button', { name: /, switch page$/ }).click();
   const nav = page.getByRole('navigation', { name: 'Main' });
+  await openPagesMenu();
   await nav.getByRole('list', { name: 'Overview' }).getByRole('link', { name: NAME }).click();
 
   await expect(page).toHaveURL(/\/analytics\/categories$/);
@@ -87,6 +89,7 @@ test('opens from the sidebar Overview group over Last 12 months, each group over
   await expect(heatmapRow(page, NAME, `Pay ${suffix} › Salary`)).toBeVisible();
   expect((await columns(page, NAME)).slice(-2)).toEqual(['Total', 'Average\nper month']);
   // Analytics no longer draws it, and its own link is the current page, not Analytics.
+  await openPagesMenu();
   await expect(
     nav.getByRole('list', { name: 'Overview' }).getByRole('link', { name: NAME }),
   ).toHaveAttribute('aria-current', 'page');

@@ -1,16 +1,14 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
 import { RecordDatedValueForm } from '@/components/dated-values/dated-value-forms';
 import { DatedValuesSection } from '@/components/dated-values/dated-values-section';
-import { NAV_BACK, NavTransition } from '@/components/nav-transition';
+import { NavTransition } from '@/components/nav-transition';
 import { PAGE_TITLE_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import { TitleRow } from '@/components/title-row';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
-import { PENSION_PATH } from '@/lib/pension/links';
 import { tiedTo3aLabel } from '@/lib/pension/types';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
@@ -60,13 +58,6 @@ export default async function LifePolicyPage({ params }: { params: Promise<{ id:
     <NavTransition>
       <section className="flex flex-col gap-6">
         <header className="flex flex-col gap-1">
-          <Link
-            transitionTypes={NAV_BACK}
-            href={PENSION_PATH}
-            className="self-start text-sm text-muted hover:underline"
-          >
-            ← Pension
-          </Link>
           <TitleRow
             aside={
               <AddButton choices={[{ kind: 'life-policy-value', item: SURRENDER_VALUE_NOUN }]} />

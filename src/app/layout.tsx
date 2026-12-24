@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
 import { AppShell } from '@/components/app-shell/app-shell';
+import { streamSearchItems } from '@/components/app-shell/stream-search-items';
 import { streamAttentionItems } from '@/components/app-shell/stream-attention-items';
 import { FormatterProvider } from '@/components/formatter-provider';
 import { getCurrentSession } from '@/server/app-context';
@@ -34,8 +35,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body>
         <FormatterProvider settings={settings}>
           <AppShell
-            showNavigation={isSignedIn}
-            attentionItems={isSignedIn ? streamAttentionItems() : undefined}
+            bar={
+              isSignedIn
+                ? { attentionItems: streamAttentionItems(), searchItems: streamSearchItems() }
+                : null
+            }
           >
             {children}
           </AppShell>

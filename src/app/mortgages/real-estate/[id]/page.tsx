@@ -18,7 +18,7 @@ import {
 } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { wholeChf } from '@/lib/real-estate/format';
-import { REAL_ESTATE_SECTION_HREF, realEstatePath } from '@/lib/real-estate/links';
+import { realEstatePath } from '@/lib/real-estate/links';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { NotFoundError } from '@/server/services/errors';
@@ -29,7 +29,7 @@ import { deleteValuationAction, recordValuationAction, updateValuationAction } f
 import { DeleteRealEstateButton, RenameRealEstateForm } from '../real-estate-forms';
 import { realEstateDateOf, realEstateHref, VALUATION_NOUN, type RealEstateParams } from '../view';
 import { EquityFigures, SecuredMortgagesSection } from './secured-mortgages';
-import { NAV_BACK, NavTransition } from '@/components/nav-transition';
+import { NavTransition } from '@/components/nav-transition';
 
 export const metadata: Metadata = { title: 'Real Estate · Finance Manager' };
 
@@ -63,13 +63,6 @@ export default async function RealEstatePage({ params, searchParams }: RealEstat
     <NavTransition>
       <section className="flex flex-col gap-6">
         <header className="flex flex-col gap-1">
-          <Link
-            transitionTypes={NAV_BACK}
-            href={REAL_ESTATE_SECTION_HREF}
-            className="self-start text-sm text-muted hover:underline"
-          >
-            ← Mortgages
-          </Link>
           <TitleRow aside={<AddButton choices={[{ kind: 'valuation', item: 'Valuation' }]} />}>
             <h1 className={PAGE_TITLE_CLASS}>{summary.name}</h1>
           </TitleRow>

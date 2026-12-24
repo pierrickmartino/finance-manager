@@ -16,7 +16,7 @@ export function TablePlaceholder(): ReactElement {
     >
       <span className="sr-only">Loading</span>
       <div
-        className={`${PLACEHOLDER_CLASS} h-[calc(100dvh-14.5rem)] min-h-64 md:h-[calc(100dvh-12rem)] lg:h-[calc(100dvh-9rem)]`}
+        className={`${PLACEHOLDER_CLASS} h-[calc(100dvh-14.5rem)] min-h-64 md:h-[calc(100dvh-12rem)]`}
       />
     </section>
   );
