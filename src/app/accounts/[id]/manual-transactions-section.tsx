@@ -9,9 +9,14 @@ import {
   DATA_HEAD_CLASS as HEAD,
   DATA_PHONE_LINE_CLASS,
   DATA_WIDE_CLASS as WIDE,
+  DATA_NUMBER_HEAD_CLASS as NUM_HEAD,
+  DATA_DATE_CLASS as DATE,
+  DATA_NUMBER_CLASS as NUM,
+  DATA_LINK_ROW_CLASS,
+  DATA_ROW_LINK_CLASS,
   DataTable,
 } from '@/components/data-table';
-import { SECTION_TITLE_CLASS, ROW_LINK_CLASS, GO_LINK_CLASS } from '@/components/surface';
+import { SECTION_TITLE_CLASS, ROW_LINK_IN_GROUP_CLASS, GO_LINK_CLASS } from '@/components/surface';
 
 /** The newest ones, listed until every one is asked for: the Ledger holds them all. */
 const LATEST_COUNT = 10;
@@ -47,46 +52,39 @@ export function ManualTransactionsSection({
       <h2 id="manual-transactions" className={SECTION_TITLE_CLASS}>
         Manual transactions
       </h2>
-      {transactions.length === 0 ? (
-        <p className="text-sm text-muted">No Manual transactions yet.</p>
-      ) : (
-        <DataTable
-          label="Manual transactions"
-          head={
-            <>
-              <th className={`${WIDE} ${HEAD}`}>Date</th>
-              <th className={HEAD}>Description</th>
-              <th className={`${WIDE} ${HEAD}`}>Counterparty</th>
-              <th className={`${HEAD} text-right`}>Amount</th>
-            </>
-          }
-        >
-          {shown.map((transaction) => (
-            <tr key={transaction.id} className="relative hover:bg-sunken">
-              <td className={`${WIDE} ${CELL} whitespace-nowrap text-muted tabular-nums`}>
+      <DataTable
+        label="Manual transactions"
+        empty="No Manual transactions yet."
+        head={
+          <>
+            <th className={`${WIDE} ${HEAD}`}>Date</th>
+            <th className={HEAD}>Description</th>
+            <th className={`${WIDE} ${HEAD}`}>Counterparty</th>
+            <th className={NUM_HEAD}>Amount</th>
+          </>
+        }
+      >
+        {shown.map((transaction) => (
+          <tr key={transaction.id} className={DATA_LINK_ROW_CLASS}>
+            <td className={`${WIDE} ${DATE}`}>{fmt.date(transaction.bookingDate)}</td>
+            <td className={CELL}>
+              {/* The link covers its row, as in the Ledger. All time holds it, whatever its date. */}
+              <Link
+                href={accountHref(account.id, { period: 'all-time', selected: transaction.id })}
+                className={`font-medium ${DATA_ROW_LINK_CLASS} ${ROW_LINK_IN_GROUP_CLASS}`}
+              >
+                {transaction.rawDescription}
+              </Link>
+              <div className={`${DATA_PHONE_LINE_CLASS} tabular-nums`}>
                 {fmt.date(transaction.bookingDate)}
-              </td>
-              <td className={CELL}>
-                {/* The link covers its row, as in the Ledger. All time holds it, whatever its date. */}
-                <Link
-                  href={accountHref(account.id, { period: 'all-time', selected: transaction.id })}
-                  className={`font-medium after:absolute after:inset-0 ${ROW_LINK_CLASS}`}
-                >
-                  {transaction.rawDescription}
-                </Link>
-                <div className={`${DATA_PHONE_LINE_CLASS} tabular-nums`}>
-                  {fmt.date(transaction.bookingDate)}
-                  {transaction.counterpartyName && <> · {transaction.counterpartyName}</>}
-                </div>
-              </td>
-              <td className={`${WIDE} ${CELL}`}>{transaction.counterpartyName}</td>
-              <td className={`${CELL} text-right whitespace-nowrap tabular-nums`}>
-                {fmt.amount(transaction.amountMinor, { currency })}
-              </td>
-            </tr>
-          ))}
-        </DataTable>
-      )}
+                {transaction.counterpartyName && <> · {transaction.counterpartyName}</>}
+              </div>
+            </td>
+            <td className={`${WIDE} ${CELL}`}>{transaction.counterpartyName}</td>
+            <td className={NUM}>{fmt.amount(transaction.amountMinor, { currency })}</td>
+          </tr>
+        ))}
+      </DataTable>
       {shown.length < transactions.length && (
         <Link
           href={accountHref(account.id, { tab: 'manage', period, showsAllManual: true })}

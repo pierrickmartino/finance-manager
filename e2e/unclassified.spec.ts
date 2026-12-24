@@ -127,7 +127,10 @@ test('classifies a whole group and selected Transactions from the Unclassified v
   await expect(bar.getByRole('status')).toHaveText(`Added ${treats}: 2 Transactions changed.`);
   await expect(kioskRows).toHaveCount(3);
 
-  await kioskRows.first().getByRole('link', { name: 'Open' }).click();
+  await kioskRows
+    .first()
+    .getByRole('link', { name: /^Open / })
+    .click();
   await expect(page.getByRole('form', { name: 'Classification' }).getByLabel('Tags')).toHaveValue(
     `${snacks}, ${treats}`,
   );

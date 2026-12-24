@@ -1,7 +1,13 @@
+import {
+  DATA_DATE_CLASS,
+  DATA_HEAD_CLASS,
+  DATA_NUMBER_CLASS,
+  DATA_NUMBER_HEAD_CLASS,
+  DataTable,
+} from '@/components/data-table';
 import { Icon } from '@/components/app-shell/icon';
 import { SignedChange } from '@/components/signed-change';
-import { CARD_CLASS, ICON_BUTTON_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
-import { HEAD_CELL, NUMBER_CELL, NUMBER_HEAD_CELL } from '@/components/table-cells';
+import { ICON_BUTTON_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
 import { capitalized } from '@/lib/text';
@@ -43,25 +49,24 @@ export function DatedValuesSection({ noun, values, ...row }: DatedValuesSectionP
         {title}
       </h2>
       {values.length > 0 && (
-        <div className={`${CARD_CLASS} relative overflow-x-auto`}>
-          <table aria-label={title} className="w-full text-sm">
-            <thead className="border-b border-rule">
-              <tr>
-                <th className={HEAD_CELL}>Date</th>
-                <th className={NUMBER_HEAD_CELL}>{label}</th>
-                <th className={NUMBER_HEAD_CELL}>Change</th>
-                <th className={HEAD_CELL}>
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-rule">
-              {values.map((value) => (
-                <DatedValueRow key={value.id} noun={noun} value={value} {...row} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          label={title}
+          empty="No values yet."
+          head={
+            <>
+              <th className={DATA_HEAD_CLASS}>Date</th>
+              <th className={DATA_NUMBER_HEAD_CLASS}>{label}</th>
+              <th className={DATA_NUMBER_HEAD_CLASS}>Change</th>
+              <th className={DATA_HEAD_CLASS}>
+                <span className="sr-only">Actions</span>
+              </th>
+            </>
+          }
+        >
+          {values.map((value) => (
+            <DatedValueRow key={value.id} noun={noun} value={value} {...row} />
+          ))}
+        </DataTable>
       )}
     </section>
   );
@@ -78,11 +83,11 @@ function DatedValueRow({ noun, value, update, remove, isWhole = false, fmt }: Da
   // cells then line up at the top, where the 28px buttons' smaller padding centres them on the text.
   return (
     <tr className="align-middle has-[details[open]]:align-top pointer-coarse:h-11">
-      <td className="px-3 py-2 tabular-nums">{fmt.date(date)}</td>
-      <td className={NUMBER_CELL}>
+      <td className={DATA_DATE_CLASS}>{fmt.date(date)}</td>
+      <td className={DATA_NUMBER_CLASS}>
         {fmt.amount(amountMinor, { currency: BASE_CURRENCY, isWhole })}
       </td>
-      <td className={NUMBER_CELL}>
+      <td className={DATA_NUMBER_CLASS}>
         {/* A change since the value before; a dash on the first. */}
         {changeMinor === null ? (
           <span className="text-muted">—</span>

@@ -15,6 +15,25 @@ const HAND_WRITTEN_LOOKS = [
       'JSXElement[openingElement.name.name=/^(Link|GuardedLink|GoLink|a|button|Button|summary)$/] > JSXText[value=/[←→↑↓↗✕]\\s*$|^\\s*[←→↑↓↗✕]/]',
     message: 'Draw an arrow or a cross with Icon, never as a typed character.',
   },
+  {
+    selector: 'JSXAttribute[name.name="type"] Literal[value="checkbox"]',
+    message:
+      'Take Checkbox from src/components/ui, or HeaderCheckbox and RowCheckboxCell in a list.',
+  },
+];
+/** A table of records is a DataTable: a bare one has neither its look nor its fold on a phone. */
+const BARE_TABLE = {
+  selector: 'JSXOpeningElement[name.name="table"]',
+  message: 'Draw a table of records with DataTable (docs/design-system.md, Tables).',
+};
+/** Tables of another kind, each with a layout of its own: the design system names them. */
+const OTHER_TABLES = [
+  'src/components/data-table.tsx',
+  'src/app/transactions/transaction-list.tsx',
+  'src/app/accounts/*/ledger-table.tsx',
+  'src/app/accounts/*/tiles/*.tsx',
+  'src/app/mortgages/*/page.tsx',
+  'src/app/analytics/**/*.tsx',
 ];
 
 const config = [
@@ -53,7 +72,15 @@ const config = [
   },
   {
     files: ['src/app/**/*.tsx', 'src/components/**/*.tsx'],
+    rules: { 'no-restricted-syntax': ['error', ...HAND_WRITTEN_LOOKS, BARE_TABLE] },
+  },
+  {
+    files: OTHER_TABLES,
     rules: { 'no-restricted-syntax': ['error', ...HAND_WRITTEN_LOOKS] },
+  },
+  {
+    files: ['src/components/bulk-edit/row-selection.tsx'],
+    rules: { 'no-restricted-syntax': 'off' },
   },
   {
     // CLI scripts and test harness report progress on stdout.

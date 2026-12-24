@@ -1,3 +1,12 @@
+import {
+  DATA_CELL_CLASS,
+  DATA_HEAD_CLASS,
+  DATA_WIDE_CLASS,
+  DATA_PHONE_LINE_CLASS,
+  DATA_NUMBER_CLASS,
+  DATA_NUMBER_HEAD_CLASS,
+  DataTable,
+} from '@/components/data-table';
 import type { TrancheChoice } from '@/server/services/mortgages';
 import { namedTrancheLabel } from './tranche-naming';
 import { ActionForm } from '@/components/action-form';
@@ -16,7 +25,6 @@ import { initialSplitDrafts } from './split-lines';
 import { LinkTransferForm, TransferCounterpart, UnlinkTransferForm } from './transfer-section';
 import { SECTION_TITLE_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
 
-const CELL = 'px-3 py-2 text-left';
 const SUMMARY = `${buttonVariants({ variant: 'secondary' })} inline-block cursor-pointer list-none`;
 const SPLIT_HINT = 'Divide the amount into lines that add up to it, each with its own Category.';
 
@@ -162,44 +170,52 @@ type TableProps = Pick<
 
 function SplitLinesTable({ transaction, lineTransfers, fmt, counterpartHref }: TableProps) {
   return (
-    <div className="relative overflow-x-auto">
-      <table aria-label="Split lines" className="w-full text-sm">
-        <thead className="border-b border-rule">
-          <tr>
-            <th className={CELL}>Category</th>
-            <th className={CELL}>Payee</th>
-            <th className={CELL}>Tags</th>
-            <th className={CELL}>Note</th>
-            <th className={`${CELL} text-right`}>Amount</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-rule">
-          {transaction.splitLines.map((line, index) => (
-            <tr key={line.id}>
-              <td className={CELL}>
-                <LineClassification
-                  transactionId={transaction.id}
-                  accountId={transaction.accountId}
-                  line={line}
-                  position={index + 1}
-                  transfer={lineTransfers[line.id]}
-                  fmt={fmt}
-                  counterpartHref={counterpartHref}
-                />
-              </td>
-              <td className={CELL}>
+    <DataTable
+      label="Split lines"
+      empty="No Split lines."
+      isPlain
+      head={
+        <>
+          <th className={DATA_HEAD_CLASS}>Category</th>
+          <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Payee</th>
+          <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Tags</th>
+          <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Note</th>
+          <th className={DATA_NUMBER_HEAD_CLASS}>Amount</th>
+        </>
+      }
+    >
+      {transaction.splitLines.map((line, index) => {
+        const tags = line.tags.map((tag) => tag.name).join(', ');
+        return (
+          <tr key={line.id}>
+            <td className={DATA_CELL_CLASS}>
+              <LineClassification
+                transactionId={transaction.id}
+                accountId={transaction.accountId}
+                line={line}
+                position={index + 1}
+                transfer={lineTransfers[line.id]}
+                fmt={fmt}
+                counterpartHref={counterpartHref}
+              />
+              <div className={DATA_PHONE_LINE_CLASS}>
                 <LinePayee line={line} />
-              </td>
-              <td className={CELL}>{line.tags.map((tag) => tag.name).join(', ') || '—'}</td>
-              <td className={CELL}>{line.note ?? '—'}</td>
-              <td className={`${CELL} text-right whitespace-nowrap tabular-nums`}>
-                {fmt.amount(line.amountMinor, { currency: transaction.currency })}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+                {tags && ` · ${tags}`}
+                {line.note && ` · ${line.note}`}
+              </div>
+            </td>
+            <td className={`${DATA_WIDE_CLASS} ${DATA_CELL_CLASS}`}>
+              <LinePayee line={line} />
+            </td>
+            <td className={`${DATA_WIDE_CLASS} ${DATA_CELL_CLASS}`}>{tags || '—'}</td>
+            <td className={`${DATA_WIDE_CLASS} ${DATA_CELL_CLASS}`}>{line.note ?? '—'}</td>
+            <td className={`${DATA_NUMBER_CLASS} font-medium`}>
+              {fmt.amount(line.amountMinor, { currency: transaction.currency })}
+            </td>
+          </tr>
+        );
+      })}
+    </DataTable>
   );
 }
 

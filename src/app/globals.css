@@ -433,3 +433,28 @@ summary:not(.list-none) {
 details[open] > summary:not(.list-none)::before {
   rotate: 90deg;
 }
+
+/* A radio is the browser's own, on in the accent as the app's other controls are. */
+input[type='radio'] {
+  accent-color: var(--color-accent-ink);
+}
+
+/* The tick of a native checkbox (`NATIVE_CHECKBOX_CLASS`), or its bar while only some rows are on. */
+.native-checkbox:checked,
+.native-checkbox:indeterminate {
+  display: grid;
+  place-content: center;
+
+  &::before {
+    content: '';
+    width: 0.75rem;
+    height: 0.75rem;
+    background: var(--color-paper);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+}
+
+.native-checkbox:indeterminate::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E");
+}

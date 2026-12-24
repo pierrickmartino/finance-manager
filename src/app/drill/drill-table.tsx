@@ -1,13 +1,20 @@
-import { ROW_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { splitLabel } from '@/app/transactions/transaction-display';
-import { categoryLabel } from '@/lib/classification';
+import { amountClass } from '@/app/transactions/transaction-display';
+import { TransactionSummary } from '@/app/transactions/transaction-summary';
+import {
+  DATA_DATE_CLASS,
+  DATA_HEAD_CLASS,
+  DATA_LINK_ROW_CLASS,
+  DATA_NAME_CLASS,
+  DATA_NUMBER_CLASS,
+  DATA_NUMBER_HEAD_CLASS,
+  DATA_ROW_LINK_CLASS,
+  DATA_WIDE_CLASS,
+  DataTable,
+} from '@/components/data-table';
 import type { Formatter } from '@/lib/format';
 import type { TransactionListItem } from '@/server/services/transactions';
-
-const CELL = 'px-3 py-2 text-left align-top';
-const AMOUNT_CELL = `${CELL} text-right whitespace-nowrap tabular-nums`;
 
 /** A last column that only some Drill-downs show, such as the Card's "Counted (CHF)". */
 export interface DrillTableColumn<T> {
@@ -22,8 +29,8 @@ interface DrillTableProps<T extends TransactionListItem> {
 }
 
 /**
- * The Transactions of a Drill-down (GLOSSARY), each linking to its own page; a split one shows
- * its whole native Amount and "Split (n)" for its Category.
+ * The Transactions of a Drill-down (GLOSSARY), named as in the Transactions list, each row opening
+ * its Transaction; a split one shows its whole native Amount and "Split (n)" for its Category.
  */
 export function DrillTable<T extends TransactionListItem>({
   transactions,
@@ -31,45 +38,36 @@ export function DrillTable<T extends TransactionListItem>({
   extraColumn,
 }: DrillTableProps<T>) {
   return (
-    <div className="relative overflow-x-auto">
-      <table aria-label="Drill-down Transactions" className="w-full text-sm">
-        <thead className="border-b border-rule">
-          <tr>
-            <th className={CELL}>Date</th>
-            <th className={CELL}>Account</th>
-            <th className={CELL}>Description</th>
-            <th className={CELL}>Payee</th>
-            <th className={CELL}>Category</th>
-            <th className={`${CELL} text-right`}>Amount</th>
-            {extraColumn && <th className={`${CELL} text-right`}>{extraColumn.heading}</th>}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-rule">
-          {transactions.map((transaction) => (
-            <tr key={transaction.id}>
-              <td className={`${CELL} whitespace-nowrap tabular-nums`}>
-                {fmt.date(transaction.bookingDate)}
-              </td>
-              <td className={CELL}>{transaction.accountName}</td>
-              <td className={CELL}>
-                <Link href={`/transactions/${transaction.id}`} className={ROW_LINK_CLASS}>
-                  {transaction.rawDescription || '(no description)'}
-                </Link>
-              </td>
-              <td className={CELL}>{transaction.payee?.name ?? '—'}</td>
-              <td className={CELL}>
-                {transaction.category
-                  ? categoryLabel(transaction.category)
-                  : (splitLabel(transaction) ?? 'Unclassified')}
-              </td>
-              <td className={AMOUNT_CELL}>
-                {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
-              </td>
-              {extraColumn && <td className={AMOUNT_CELL}>{extraColumn.cell(transaction)}</td>}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      label="Drill-down Transactions"
+      empty="No Transactions behind this figure."
+      head={
+        <>
+          <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Date</th>
+          <th className={DATA_HEAD_CLASS}>Transaction</th>
+          <th className={DATA_NUMBER_HEAD_CLASS}>Amount</th>
+          {extraColumn && <th className={DATA_NUMBER_HEAD_CLASS}>{extraColumn.heading}</th>}
+        </>
+      }
+    >
+      {transactions.map((transaction) => (
+        <tr key={transaction.id} className={DATA_LINK_ROW_CLASS}>
+          <td className={`${DATA_WIDE_CLASS} ${DATA_DATE_CLASS}`}>
+            {fmt.date(transaction.bookingDate)}
+          </td>
+          <td className={DATA_NAME_CLASS}>
+            <Link href={`/transactions/${transaction.id}`} className={DATA_ROW_LINK_CLASS}>
+              <TransactionSummary transaction={transaction} fmt={fmt} hasDate />
+            </Link>
+          </td>
+          <td
+            className={`${DATA_NUMBER_CLASS} font-medium ${amountClass(transaction.amountMinor)}`}
+          >
+            {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
+          </td>
+          {extraColumn && <td className={DATA_NUMBER_CLASS}>{extraColumn.cell(transaction)}</td>}
+        </tr>
+      ))}
+    </DataTable>
   );
 }

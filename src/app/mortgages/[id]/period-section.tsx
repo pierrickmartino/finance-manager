@@ -1,5 +1,13 @@
+import {
+  DATA_CELL_CLASS,
+  DATA_HEAD_CLASS,
+  DATA_NUMBER_CLASS,
+  DATA_NUMBER_HEAD_CLASS,
+  DATA_WIDE_CLASS,
+  DataTable,
+} from '@/components/data-table';
 import { FigureLink } from '@/app/analytics/card/figure-link';
-import { CARD_CLASS, GROUP_LABEL_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
+import { GROUP_LABEL_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import { presetLabel } from '@/lib/analytics/period';
 import type { Formatter } from '@/lib/format';
 import { BASE_CURRENCY } from '@/lib/currency';
@@ -11,7 +19,6 @@ import type {
   TranchePeriod,
 } from '@/server/services/mortgages';
 import { mortgageDrillHref, type MortgageDrillRef } from '../view';
-import { HEAD_CELL, NUMBER_CELL, NUMBER_HEAD_CELL } from '@/components/table-cells';
 import { ContractRate, Rate } from './table-cells';
 
 interface PeriodSectionProps {
@@ -138,24 +145,23 @@ interface TranchePeriodTableProps {
 /** Each Tranche over the Period, its figures opening their Drill-downs. */
 function TranchePeriodTable({ tranches, href, fmt }: TranchePeriodTableProps) {
   return (
-    <div className={`${CARD_CLASS} relative overflow-x-auto`}>
-      <table aria-label="Tranches over the Period" className="w-full text-sm">
-        <thead className="border-b border-rule">
-          <tr>
-            <th className={HEAD_CELL}>Tranche</th>
-            <th className={NUMBER_HEAD_CELL}>Mortgage interest</th>
-            <th className={NUMBER_HEAD_CELL}>Principal repayments</th>
-            <th className={NUMBER_HEAD_CELL}>Contract rate</th>
-            <th className={NUMBER_HEAD_CELL}>Effective rate</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-rule">
-          {tranches.map((tranche) => (
-            <TranchePeriodRow key={tranche.id} tranche={tranche} href={href} fmt={fmt} />
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      label="Tranches over the Period"
+      empty="Nothing in this Period."
+      head={
+        <>
+          <th className={DATA_HEAD_CLASS}>Tranche</th>
+          <th className={DATA_NUMBER_HEAD_CLASS}>Mortgage interest</th>
+          <th className={DATA_NUMBER_HEAD_CLASS}>Principal repayments</th>
+          <th className={`${DATA_WIDE_CLASS} ${DATA_NUMBER_HEAD_CLASS}`}>Contract rate</th>
+          <th className={DATA_NUMBER_HEAD_CLASS}>Effective rate</th>
+        </>
+      }
+    >
+      {tranches.map((tranche) => (
+        <TranchePeriodRow key={tranche.id} tranche={tranche} href={href} fmt={fmt} />
+      ))}
+    </DataTable>
   );
 }
 
@@ -169,21 +175,22 @@ function TranchePeriodRow({ tranche, href, fmt }: TranchePeriodRowProps) {
   const drill = (figure: MortgageFigure) => href({ figure, trancheId: tranche.id });
   return (
     <tr>
-      <td className="px-3 py-2 font-medium">{tranche.name}</td>
-      <td className={NUMBER_CELL}>
+      <td className={`${DATA_CELL_CLASS} font-medium`}>{tranche.name}</td>
+      <td className={DATA_NUMBER_CLASS}>
         <FigureLink href={drill('mortgageInterest')}>
           {fmt.amount(tranche.mortgageInterest.amountMinor, { currency: tranche.currency })}
         </FigureLink>
       </td>
-      <td className={NUMBER_CELL}>
+      <td className={DATA_NUMBER_CLASS}>
         <FigureLink href={drill('principalRepayments')}>
           {fmt.amount(tranche.principalRepayments.amountMinor, { currency: tranche.currency })}
         </FigureLink>
       </td>
-      <td className={NUMBER_CELL}>
+      {/* Said on the time axis above, so a phone leaves it out here. */}
+      <td className={`${DATA_WIDE_CLASS} ${DATA_NUMBER_CLASS}`}>
         <ContractRate tranche={tranche} fmt={fmt} />
       </td>
-      <td className={NUMBER_CELL}>
+      <td className={DATA_NUMBER_CLASS}>
         <Rate basisPoints={tranche.effectiveRateBasisPoints} fmt={fmt} />
       </td>
     </tr>
@@ -199,31 +206,30 @@ interface PledgedPeriodTableProps {
 /** Each Pledged 3a's Indirect amortisation over the Period, opening its Drill-down. */
 function PledgedPeriodTable({ pledged, href, fmt }: PledgedPeriodTableProps) {
   return (
-    <div className={`${CARD_CLASS} relative overflow-x-auto`}>
-      <table aria-label="Pledged 3a over the Period" className="w-full text-sm">
-        <thead className="border-b border-rule">
-          <tr>
-            <th className={HEAD_CELL}>3a Account</th>
-            <th className={NUMBER_HEAD_CELL}>Indirect amortisation</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-rule">
-          {pledged.map((account) => (
-            <tr key={account.accountId}>
-              <td className="px-3 py-2 font-medium">{account.accountName}</td>
-              <td className={NUMBER_CELL}>
-                <FigureLink
-                  href={href({ figure: 'indirectAmortisation', pledgedId: account.accountId })}
-                >
-                  {fmt.amount(account.indirectAmortisation.amountMinor, {
-                    currency: account.currency,
-                  })}
-                </FigureLink>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      label="Pledged 3a over the Period"
+      empty="Nothing in this Period."
+      head={
+        <>
+          <th className={DATA_HEAD_CLASS}>3a Account</th>
+          <th className={DATA_NUMBER_HEAD_CLASS}>Indirect amortisation</th>
+        </>
+      }
+    >
+      {pledged.map((account) => (
+        <tr key={account.accountId}>
+          <td className={`${DATA_CELL_CLASS} font-medium`}>{account.accountName}</td>
+          <td className={DATA_NUMBER_CLASS}>
+            <FigureLink
+              href={href({ figure: 'indirectAmortisation', pledgedId: account.accountId })}
+            >
+              {fmt.amount(account.indirectAmortisation.amountMinor, {
+                currency: account.currency,
+              })}
+            </FigureLink>
+          </td>
+        </tr>
+      ))}
+    </DataTable>
   );
 }

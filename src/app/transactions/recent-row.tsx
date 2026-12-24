@@ -1,12 +1,14 @@
-import { ROW_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
+import { DATA_LINK_ROW_CLASS, DATA_ROW_LINK_CLASS } from '@/components/data-table';
 import type { Formatter } from '@/lib/format';
 import type { TransactionListItem } from '@/server/services/transactions';
-import { categoryText } from './transaction-display';
+import { amountClass } from './transaction-display';
+import { TransactionSummary } from './transaction-summary';
 
 /**
- * One of a detail pane's latest Transactions (the Payees, Categories and Tags pages): its date, its
- * description over its Account and Category, and its amount, opening the Transaction.
+ * One of a detail pane's latest Transactions (the Payees, Categories and Tags pages), as the
+ * Transactions list names it: its date, its Payee over its Category, bank text and Account, and
+ * its amount, the whole row opening the Transaction.
  */
 export function RecentRow({
   transaction,
@@ -15,24 +17,18 @@ export function RecentRow({
   transaction: TransactionListItem;
   fmt: Formatter;
 }) {
-  const classification = categoryText(transaction);
   return (
-    <li className="flex items-center gap-4 px-4 py-2.5 text-sm">
-      <span className="w-24 shrink-0 text-muted tabular-nums">
+    <li className={`flex items-center gap-4 px-4 py-2 text-sm ${DATA_LINK_ROW_CLASS}`}>
+      <span className="hidden w-20 shrink-0 text-muted tabular-nums sm:block">
         {fmt.date(transaction.bookingDate)}
       </span>
       <Link
         href={`/transactions/${transaction.id}`}
-        className={`min-w-0 flex-1 truncate ${ROW_LINK_CLASS}`}
+        className={`min-w-0 flex-1 ${DATA_ROW_LINK_CLASS}`}
       >
-        {transaction.rawDescription || '(no description)'}
-        <span className="block truncate text-xs text-muted">
-          {transaction.accountName} · {classification}
-        </span>
+        <TransactionSummary transaction={transaction} fmt={fmt} hasDate />
       </Link>
-      <span
-        className={`shrink-0 tabular-nums ${transaction.amountMinor > 0 ? 'text-positive' : ''}`}
-      >
+      <span className={`shrink-0 font-medium tabular-nums ${amountClass(transaction.amountMinor)}`}>
         {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
       </span>
     </li>

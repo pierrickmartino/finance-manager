@@ -1,9 +1,17 @@
+import {
+  DATA_DATE_CLASS,
+  DATA_CELL_CLASS,
+  DATA_HEAD_CLASS,
+  DATA_WIDE_CLASS,
+  DATA_PHONE_LINE_CLASS,
+  DATA_NUMBER_CLASS,
+  DATA_NUMBER_HEAD_CLASS,
+  DataTable,
+} from '@/components/data-table';
 import type { Formatter } from '@/lib/format';
 import type { PreviewEntry } from '@/server/services/imports';
 import { NEAR_DUPLICATE_FIELD_PREFIX } from '../near-duplicate-decisions';
 import { CHOICE_LABEL_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
-
-const CELL = 'px-3 py-2 text-left align-top';
 
 interface Side {
   bookingDate: string;
@@ -23,13 +31,14 @@ interface NearDuplicatesProps {
 function SideCells({ side, currency, fmt }: { side: Side; currency: string; fmt: Formatter }) {
   return (
     <>
-      <td className={CELL}>{fmt.date(side.bookingDate)}</td>
-      <td className={CELL}>
+      <td className={`${DATA_WIDE_CLASS} ${DATA_DATE_CLASS}`}>{fmt.date(side.bookingDate)}</td>
+      <td className={DATA_CELL_CLASS}>
         {side.counterpartyName ?? side.rawDescription}
         {side.paymentReference && <div className="text-xs text-muted">{side.paymentReference}</div>}
         <div className="font-mono text-xs text-muted">{side.bankReference ?? 'No reference'}</div>
+        <div className={`${DATA_PHONE_LINE_CLASS} tabular-nums`}>{fmt.date(side.bookingDate)}</div>
       </td>
-      <td className={`${CELL} text-right tabular-nums`}>
+      <td className={`${DATA_NUMBER_CLASS} font-medium`}>
         {fmt.amount(side.amountMinor, { currency })}
       </td>
     </>
@@ -60,37 +69,34 @@ export function NearDuplicates({ entries, currency, fmt }: NearDuplicatesProps) 
           <legend className="px-1 text-sm font-medium">
             {entry.bankReference ?? entry.counterpartyName ?? fmt.date(entry.bookingDate)}
           </legend>
-          <div className="relative overflow-x-auto">
-            <table
-              aria-label={`Possible duplicate ${entry.fingerprint}`}
-              className="w-full text-sm"
-            >
-              <thead className="border-b border-rule">
-                <tr>
-                  <th className={CELL}></th>
-                  <th className={CELL}>Booking date</th>
-                  <th className={CELL}>Counterparty</th>
-                  <th className={`${CELL} text-right`}>Amount</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-rule">
-                <tr>
-                  <th scope="row" className={`${CELL} font-medium`}>
-                    In this file
-                  </th>
-                  <SideCells side={entry} currency={currency} fmt={fmt} />
-                </tr>
-                {entry.nearDuplicates.map((existing) => (
-                  <tr key={existing.id} className="text-ink-soft">
-                    <th scope="row" className={`${CELL} font-medium`}>
-                      Already on the Account
-                    </th>
-                    <SideCells side={existing} currency={currency} fmt={fmt} />
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            label={`Possible duplicate ${entry.fingerprint}`}
+            empty="Nothing to compare."
+            isPlain
+            head={
+              <>
+                <th className={DATA_HEAD_CLASS}></th>
+                <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Booking date</th>
+                <th className={DATA_HEAD_CLASS}>Counterparty</th>
+                <th className={DATA_NUMBER_HEAD_CLASS}>Amount</th>
+              </>
+            }
+          >
+            <tr>
+              <th scope="row" className={`${DATA_CELL_CLASS} font-medium`}>
+                In this file
+              </th>
+              <SideCells side={entry} currency={currency} fmt={fmt} />
+            </tr>
+            {entry.nearDuplicates.map((existing) => (
+              <tr key={existing.id} className="text-ink-soft">
+                <th scope="row" className={`${DATA_CELL_CLASS} font-medium`}>
+                  Already on the Account
+                </th>
+                <SideCells side={existing} currency={currency} fmt={fmt} />
+              </tr>
+            ))}
+          </DataTable>
           <div className="flex gap-4 text-sm">
             <label className={CHOICE_LABEL_CLASS}>
               <input

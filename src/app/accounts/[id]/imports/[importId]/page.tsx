@@ -1,3 +1,13 @@
+import {
+  DATA_DATE_CLASS,
+  DATA_CELL_CLASS,
+  DATA_HEAD_CLASS,
+  DATA_WIDE_CLASS,
+  DATA_PHONE_LINE_CLASS,
+  DATA_NUMBER_CLASS,
+  DATA_NUMBER_HEAD_CLASS,
+  DataTable,
+} from '@/components/data-table';
 import { TEXT_LINK_CLASS } from '@/components/surface';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
@@ -13,8 +23,6 @@ import { ConfirmActionButton } from '../../../../imports/confirm-action-button';
 import { NavTransition } from '@/components/nav-transition';
 
 export const metadata: Metadata = { title: 'Import · Finance Manager' };
-
-const CELL = 'px-3 py-2 text-left align-top';
 
 interface ImportPageProps {
   params: Promise<{ id: string; importId: string }>;
@@ -87,55 +95,55 @@ export default async function ImportPage({ params }: ImportPageProps) {
           }
         />
 
-        {transactions.length === 0 ? (
-          <p className="text-sm text-muted">
-            {found.undoneAt ? 'This Import was undone.' : 'No Transactions left from this Import.'}
-          </p>
-        ) : (
-          <div className="relative overflow-x-auto">
-            <table aria-label="Transactions" className="w-full text-sm">
-              <thead className="border-b border-rule">
-                <tr>
-                  <th className={CELL}>Booking date</th>
-                  <th className={CELL}>Counterparty</th>
-                  <th className={CELL}>Reference</th>
-                  <th className={`${CELL} text-right`}>Amount</th>
-                  <th className={CELL}>
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-rule">
-                {transactions.map((transaction) => (
-                  <tr key={transaction.id}>
-                    <td className={CELL}>{fmt.date(transaction.bookingDate)}</td>
-                    <td className={CELL}>
-                      {transaction.counterpartyName ?? transaction.rawDescription}
-                      {transaction.paymentReference && (
-                        <div className="text-xs text-muted">{transaction.paymentReference}</div>
-                      )}
-                    </td>
-                    <td className={`${CELL} font-mono text-xs`}>
-                      {transaction.bankReference ?? '—'}
-                    </td>
-                    <td className={`${CELL} text-right tabular-nums`}>
-                      {money(transaction.amountMinor)}
-                    </td>
-                    <td className={CELL}>
-                      <ConfirmActionButton
-                        label="Delete"
-                        look="row"
-                        ariaLabel={`Delete ${transaction.bankReference ?? fmt.date(transaction.bookingDate)}`}
-                        confirmMessage="Delete this Transaction? Do it only for a bank error: the rest of the Import stays."
-                        action={deleteImportedTransactionAction.bind(null, transaction.id)}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <DataTable
+          label="Transactions"
+          empty={
+            found.undoneAt ? 'This Import was undone.' : 'No Transactions left from this Import.'
+          }
+          head={
+            <>
+              <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Booking date</th>
+              <th className={DATA_HEAD_CLASS}>Counterparty</th>
+              <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Reference</th>
+              <th className={DATA_NUMBER_HEAD_CLASS}>Amount</th>
+              <th className={DATA_HEAD_CLASS}>
+                <span className="sr-only">Actions</span>
+              </th>
+            </>
+          }
+        >
+          {transactions.map((transaction) => (
+            <tr key={transaction.id}>
+              <td className={`${DATA_WIDE_CLASS} ${DATA_DATE_CLASS}`}>
+                {fmt.date(transaction.bookingDate)}
+              </td>
+              <td className={`${DATA_CELL_CLASS} break-words`}>
+                {transaction.counterpartyName ?? transaction.rawDescription}
+                {transaction.paymentReference && (
+                  <div className="text-xs text-muted">{transaction.paymentReference}</div>
+                )}
+                <div className={`${DATA_PHONE_LINE_CLASS} tabular-nums`}>
+                  {fmt.date(transaction.bookingDate)}
+                </div>
+              </td>
+              <td className={`${DATA_WIDE_CLASS} ${DATA_CELL_CLASS} font-mono text-xs`}>
+                {transaction.bankReference ?? '—'}
+              </td>
+              <td className={`${DATA_NUMBER_CLASS} font-medium`}>
+                {money(transaction.amountMinor)}
+              </td>
+              <td className="w-0 py-1 pr-3 align-middle">
+                <ConfirmActionButton
+                  label="Delete"
+                  look="row"
+                  ariaLabel={`Delete ${transaction.bankReference ?? fmt.date(transaction.bookingDate)}`}
+                  confirmMessage="Delete this Transaction? Do it only for a bank error: the rest of the Import stays."
+                  action={deleteImportedTransactionAction.bind(null, transaction.id)}
+                />
+              </td>
+            </tr>
+          ))}
+        </DataTable>
       </section>
     </NavTransition>
   );
