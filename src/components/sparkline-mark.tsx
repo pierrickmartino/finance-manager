@@ -2,7 +2,7 @@ import { RAMP_FILLS } from '@/lib/color/ramp-fills';
 import { gradientFill, RampGradient, useRampGradientIds } from './ramp-gradient';
 
 /**
- * The sparkline's drawing (docs/design-system.md, "Charts"), shared by the Net worth headline
+ * The sparkline's drawing (docs/design-system/charts.md, "Charts"), shared by the Net worth headline
  * and the Key figures: a flat `ramp-1` line over the ramp's gradient (its light step at the line, its deep one at
  * its foot: `RAMP_FILLS.sparkline`, fills only) in a 100 × 100 box that
  * stretches to its container, and the latest point's dot, hollow while its period runs. Paths

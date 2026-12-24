@@ -19,7 +19,7 @@ interface AppBarProps {
 }
 
 /**
- * The bar over every page (docs/design-system.md, "The app shell"): the brand, the trail, then the
+ * The bar over every page (docs/design-system/pages.md, "The app shell"): the brand, the trail, then the
  * search, the bell, History, Settings and sign out. It works before the items' names arrive: until
  * then the trail names the page only, and the search finds pages, actions and Transactions.
  */

@@ -1,7 +1,7 @@
 import type { ChartSource } from './chart-data';
 
 /**
- * Analytics' Account balances by Bank (docs/design-system.md, "Bank logo"): every Bank in one
+ * Analytics' Account balances by Bank (docs/design-system/charts.md, "Account balances and Recent transactions"): every Bank in one
  * stacked bar, largest first, each with its balance, logo and Account count, then the total. Life
  * policies stand among the Banks of their side (ADR-0048).
  */

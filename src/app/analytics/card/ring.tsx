@@ -14,7 +14,7 @@ import {
 } from './card-layout';
 
 /**
- * A Donut Card's mark on its card (docs/design-system.md, "Charts"): a ring of its parts in
+ * A Donut Card's mark on its card (docs/design-system/charts.md, "Charts"): a ring of its parts in
  * the ramp (light through deep), what is still Unclassified last in `warning-tint` edged in
  * `warning`, the total in the hole, and below or beside it (by the
  * Card's width) a list of every part with its amount and share. Pointing at a slice or a row,

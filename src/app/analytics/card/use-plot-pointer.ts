@@ -14,7 +14,7 @@ import {
 import { alongPlot, nearestIndex, steppedIndex } from '@/lib/reporting/plot-pointer';
 
 /**
- * How a line chart's plot is read by pointer and keyboard (docs/design-system.md, "Charts").
+ * How a line chart's plot is read by pointer and keyboard (docs/design-system/charts.md, "Charts").
  * Hovering, or the arrow keys, picks a point and shows its figures. A click opens what the
  * chart says is under the pointer; from the keyboard, Enter (or Tab) moves to the figures' own
  * links. A touch has no hover: its first tap on a point shows the figures, which can then be

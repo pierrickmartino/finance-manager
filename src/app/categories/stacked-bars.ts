@@ -2,7 +2,7 @@ import { CHART_PALETTE } from '@/components/chart-palette';
 import type { CategoryGroupType, CategoryTotalInterval } from '@/server/services/categories';
 
 /**
- * The Categories page's chart (docs/design-system.md, "Charts"): one bar per Interval of the
+ * The Categories page's chart (docs/design-system/charts.md, "Charts"): one bar per Interval of the
  * Period, stacked by the group's Categories in their order, each in its series colour. Drawn in the
  * group's own direction (GLOSSARY, Category total): money out up for Expense and Capital, money in
  * up for Income; what runs the other way (a refund) hangs below the zero line, stacking down.

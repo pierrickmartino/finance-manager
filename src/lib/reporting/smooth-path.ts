@@ -1,5 +1,5 @@
 /**
- * An SVG path through a run of spots (docs/design-system.md, "Charts"), straight or as a smooth
+ * An SVG path through a run of spots (docs/design-system/charts.md, "Charts"), straight or as a smooth
  * monotone curve: the Key figures' sparklines and a line flow's areas and lines. The curve uses
  * Steffen's method, so it is flat at a peak, a trough or a level stretch and never overshoots
  * the spots it passes through, however unevenly they are spaced: a running total never seems to

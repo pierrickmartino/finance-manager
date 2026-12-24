@@ -1,5 +1,5 @@
 ---
-status: accepted (amends ADR-0016's "no change when the Account data doesn't reach back", for flows)
+status: accepted (amends ADR-0016's "no change when the Account data doesn't reach back", for flows; its dates in words superseded by ADR-0056: they are written as Settings asks)
 ---
 
 # Flows are compared only over a Comparison period the Transactions cover

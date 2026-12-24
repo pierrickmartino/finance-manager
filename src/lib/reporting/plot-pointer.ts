@@ -1,5 +1,5 @@
 /**
- * Reading a line chart's plot point by point (docs/design-system.md, "Charts"): which point the
+ * Reading a line chart's plot point by point (docs/design-system/charts.md, "Charts"): which point the
  * pointer is nearest, and where a key steps to. The plot's points sit evenly across its width,
  * the first at its left edge and the last at its right. Shared by every line chart's pointer
  * (`overview/use-plot-pointer.ts`).

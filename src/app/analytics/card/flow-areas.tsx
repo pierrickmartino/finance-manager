@@ -17,7 +17,7 @@ import { PlotControl } from './plot-control';
 import { PLOT_FIGURES_ATTRIBUTE, usePlotPointer } from './use-plot-pointer';
 
 /**
- * A line flow's mark (docs/design-system.md, "Charts"; GLOSSARY: Card): two overlapping areas,
+ * A line flow's mark (docs/design-system/charts.md, "Charts"; GLOSSARY: Card): two overlapping areas,
  * income and expense, each a ramp gradient under its flat line running straight through every
  * point, so a salary shows as the step it is (ADR-0047), and the gap between them is the Profit.
  * Round values are ruled across and written at the left. Each series is one path, whatever the number of points; only the hovered or focused

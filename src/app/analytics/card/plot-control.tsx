@@ -11,7 +11,7 @@ interface PlotControlProps {
 }
 
 /**
- * A line chart's plot as one focusable control (docs/design-system.md, "Charts"), as the line
+ * A line chart's plot as one focusable control (docs/design-system/charts.md, "Charts"), as the line
  * flow draws it: the overlay `usePlotPointer` reads the pointer and the
  * keys on, over the drawing and under the picked point's figures, and the polite live region
  * that announces each pick. Drawn inside the box that holds the figures.

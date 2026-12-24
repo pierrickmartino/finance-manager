@@ -2,7 +2,7 @@ import type { TotalInterval } from '@/server/services/analytics/interval-totals'
 import { moneyOutScale, intervalName } from './interval-scale';
 
 /**
- * The Payee and Tag detail panes' bars (docs/design-system.md, "Charts"): one per Interval, its net
+ * The Payee and Tag detail panes' bars (docs/design-system/charts.md, "Charts"): one per Interval, its net
  * in neutral ink over a zero line, money out drawn up and an Interval with a positive net below.
  * Positions are % of the plot's height, from its top. Amounts in minor units.
  */

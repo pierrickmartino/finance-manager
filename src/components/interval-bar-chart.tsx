@@ -17,7 +17,7 @@ import {
 import { intervalNoun } from '@/lib/reporting/interval-scale';
 
 /**
- * A Payee's or a Tag's net by Interval (docs/design-system.md, "Charts"): one bar per Interval in
+ * A Payee's or a Tag's net by Interval (docs/design-system/charts.md, "Charts"): one bar per Interval in
  * neutral ink over a `rule-strong` zero line, money out up and an Interval with a positive net
  * below; a partial Interval (the first, cut short, or the running one "to date") is hatched, as a
  * partial Interval, under a dashed line naming the largest Interval of money out. Hovering,

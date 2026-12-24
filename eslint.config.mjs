@@ -21,12 +21,39 @@ const HAND_WRITTEN_LOOKS = [
       'Take Checkbox from src/components/ui, or HeaderCheckbox and RowCheckboxCell in a list.',
   },
 ];
-/** A table of records is a DataTable: a bare one has neither its look nor its fold on a phone. */
+/** Class names an element may not carry by hand, in a literal or in a template. */
+const byHand = (pattern, message) => ({
+  selector: `:matches(JSXAttribute[name.name=/lassName$/] Literal[value=/${pattern}/], JSXAttribute[name.name=/lassName$/] TemplateElement[value.raw=/${pattern}/])`,
+  message,
+});
+const HAND_WRITTEN_STYLES = [
+  byHand(
+    '(^|\\s|:)text-[3-9]xl(\\s|$)',
+    'A main figure is HEADLINE_AMOUNT_CLASS, one size on every page (docs/design-system.md, Figures).',
+  ),
+  byHand(
+    '(^|\\s|:)uppercase(\\s|$)',
+    'Labels are in sentence case: GROUP_LABEL_CLASS (docs/design-system/foundations.md, Type).',
+  ),
+  byHand(
+    '(^|\\s|:)bg-(positive|negative|warning|info)-tint(\\s|$)',
+    'Take BADGE_CLASS or WARNING_NOTICE_CLASS (docs/design-system.md, Notices, badges and loading).',
+  ),
+];
+/** Elements a component draws for every page. The files that may draw one themselves follow. */
 const BARE_TABLE = {
   selector: 'JSXOpeningElement[name.name="table"]',
   message: 'Draw a table of records with DataTable (docs/design-system.md, Tables).',
 };
-/** Tables of another kind, each with a layout of its own: the design system names them. */
+const BARE_TITLE = {
+  selector: 'JSXOpeningElement[name.name="h1"]',
+  message: 'Open the page with PageHeader (docs/design-system.md, The page header).',
+};
+const BARE_SELECT = {
+  selector: 'JSXOpeningElement[name.name="select"]',
+  message: 'Take ChoiceField, or Select from src/components/ui.',
+};
+/** Tables of another kind, each with a layout of its own: the design guide names them. */
 const OTHER_TABLES = [
   'src/components/data-table.tsx',
   'src/app/transactions/transaction-list.tsx',
@@ -35,6 +62,19 @@ const OTHER_TABLES = [
   'src/app/mortgages/*/page.tsx',
   'src/app/analytics/**/*.tsx',
 ];
+/** Pages before the app shell, and a Transaction's, whose name heads the card it morphs from. */
+const OTHER_TITLES = [
+  'src/components/page-header.tsx',
+  'src/app/login/login-form.tsx',
+  'src/app/setup/page.tsx',
+  'src/app/transactions/*/transaction-header.tsx',
+];
+/** Native dropdowns laid invisibly over their own trigger, or behind a shadcn Select. */
+const OTHER_SELECTS = ['src/components/period-segments.tsx', 'src/components/choice-field.tsx'];
+
+const refuse = (...selectors) => ({
+  'no-restricted-syntax': ['error', ...HAND_WRITTEN_LOOKS, ...HAND_WRITTEN_STYLES, ...selectors],
+});
 
 const config = [
   ...nextVitals,
@@ -72,11 +112,24 @@ const config = [
   },
   {
     files: ['src/app/**/*.tsx', 'src/components/**/*.tsx'],
-    rules: { 'no-restricted-syntax': ['error', ...HAND_WRITTEN_LOOKS, BARE_TABLE] },
+    rules: refuse(BARE_TABLE, BARE_TITLE, BARE_SELECT),
   },
   {
     files: OTHER_TABLES,
-    rules: { 'no-restricted-syntax': ['error', ...HAND_WRITTEN_LOOKS] },
+    rules: refuse(BARE_TITLE, BARE_SELECT),
+  },
+  {
+    files: OTHER_TITLES,
+    rules: refuse(BARE_TABLE, BARE_SELECT),
+  },
+  {
+    files: OTHER_SELECTS,
+    rules: refuse(BARE_TABLE, BARE_TITLE),
+  },
+  {
+    // A Card's Period picker is a native dropdown over its trigger, among Analytics' tables.
+    files: ['src/app/analytics/card-period.tsx'],
+    rules: refuse(BARE_TITLE),
   },
   {
     files: ['src/components/bulk-edit/row-selection.tsx'],
