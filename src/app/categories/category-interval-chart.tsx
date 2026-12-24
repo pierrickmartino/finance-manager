@@ -14,7 +14,7 @@ import { ROVING_BARS_HINT, ScaleLine, useRovingBars } from '@/components/interva
 import { stackedBars, type StackedBar } from './stacked-bars';
 
 /**
- * A Category group's net by Interval over the Categories page's Period (docs/design-system.md,
+ * A Category group's net by Interval over the Categories page's Period (docs/design-system/charts.md,
  * "Charts"): one bar per Interval, stacked by the group's Categories in their series colours
  * over a `rule-strong` zero line, in the group's direction (`stackedBars`), under a dashed line
  * naming the tallest stack. Each bar opens the group's Transactions in its Interval; with one

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted (amended by ADR-0056: the Period control stands in the page header, above the tabs)
 ---
 
 # An Account's Ledger tab is tiles that grow into their detail

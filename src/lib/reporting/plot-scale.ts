@@ -1,5 +1,5 @@
 /**
- * A chart's plot geometry, shared by every line chart and plate (docs/design-system.md,
+ * A chart's plot geometry, shared by every line chart and plate (docs/design-system/charts.md,
  * "Charts"): where `count` evenly spaced points and their values sit in a 100 × 100 box (in
  * percent: x across from the left, y down from the top), and which side of a point a label
  * hangs from so it stays inside the box.

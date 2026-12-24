@@ -13,7 +13,7 @@ import {
 /**
  * shadcn/ui's Button variants, drawn with the app's button primitives (`surface.ts`), so a
  * `Button` and a hand-styled button of the same weight look alike. No focus ring of its own: the
- * global `accent-ink` outline shows (design-system.md, Focus).
+ * global `accent-ink` outline shows (docs/design-system/foundations.md, Focus).
  */
 export const buttonVariants = cva(
   'inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0',

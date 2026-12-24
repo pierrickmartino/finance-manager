@@ -1,4 +1,4 @@
-/** The app bar's controls (docs/design-system.md, "The app shell"). */
+/** The app bar's controls (docs/design-system/pages.md, "The app shell"). */
 
 const BAR_ICON_BUTTON_BASE =
   'grid h-8 w-8 shrink-0 place-items-center rounded-md pointer-coarse:h-11 pointer-coarse:w-11';

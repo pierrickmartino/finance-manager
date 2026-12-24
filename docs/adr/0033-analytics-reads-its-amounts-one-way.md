@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted (its "vs 30 Nov" superseded by ADR-0056: a full date is written as Settings asks)
 ---
 
 # Analytics reads its amounts one way: signs, precision and dates

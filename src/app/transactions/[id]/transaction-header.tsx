@@ -1,5 +1,10 @@
 import { Logo } from '@/components/logo';
-import { BADGE_CLASS, TEXT_LINK_CLASS, HEADLINE_AMOUNT_CLASS } from '@/components/surface';
+import {
+  BADGE_CLASS,
+  TEXT_LINK_CLASS,
+  HEADLINE_AMOUNT_CLASS,
+  SECTION_TITLE_CLASS,
+} from '@/components/surface';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { Formatter } from '@/lib/format';
@@ -36,7 +41,7 @@ export function TransactionHeader({
       <header aria-label="Transaction" className={DETAIL_HEADER_CLASS}>
         <Logo name={name} logoUrl={null} />
         <div className={DETAIL_HEADER_TITLE_CLASS}>
-          <h1 className="line-clamp-2 text-lg font-semibold break-words" title={name}>
+          <h1 className={`${SECTION_TITLE_CLASS} line-clamp-2 break-words`} title={name}>
             {name}
           </h1>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted">

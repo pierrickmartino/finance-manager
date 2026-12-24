@@ -7,7 +7,7 @@ import type {
 import { seriesColor, upward } from './stacked-bars';
 
 /**
- * The Categories page's flow (docs/design-system.md, "The Categories page"): the Period's money in,
+ * The Categories page's flow (docs/design-system/pages.md, "Categories"): the Period's money in,
  * by Category, running through one bar to the groups the money went to, each unfolding into its
  * Categories. A node stands on the side its net falls on, so a group refunded more than it spent is
  * money in, and what is left over is always money in less money out. Vertical positions are in

@@ -498,7 +498,7 @@ test('opens the Transactions behind a Tag’s Category and returns to the same T
   }
 });
 
-/** The widest an Interval's bar is drawn (docs/design-system.md, "Charts"). */
+/** The widest an Interval's bar is drawn (docs/design-system/charts.md, "Charts"). */
 const MAX_BAR_WIDTH_PX = 96;
 
 /** A Tag on CHF -90 four months ago, a CHF 20 refund two months ago and CHF -40 today. */

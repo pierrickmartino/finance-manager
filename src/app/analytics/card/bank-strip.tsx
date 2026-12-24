@@ -1,6 +1,6 @@
 'use client';
 
-import { ROW_LINK_CLASS } from '@/components/surface';
+import { GROUP_LABEL_CLASS, ROW_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
 import { Icon, type IconName } from '@/components/app-shell/icon';
 import { Logo } from '@/components/logo';
@@ -16,7 +16,7 @@ import type {
 import { useMoney } from './marks';
 
 /**
- * Analytics' Account balances by Bank (docs/design-system.md, "Bank logo"), one strip per side,
+ * Analytics' Account balances by Bank (docs/design-system/charts.md, "Account balances and Recent transactions"), one strip per side,
  * Liquid assets, Locked then Debt: its label, every Bank in one stacked bar, then a key of the Banks,
  * largest first (a colour tick matching its segment, its logo, its name, a dot per Account and
  * its balance), and the side's subtotal at its foot. A Life policy stands among the Banks of its side
@@ -108,7 +108,7 @@ export function BankStrip({ mark, label }: BankStripProps) {
   const money = useMoney();
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-xs font-semibold tracking-wide text-muted uppercase">{label}</p>
+      <p className={GROUP_LABEL_CLASS}>{label}</p>
       <div
         aria-hidden
         data-testid="bank-strip-bar"

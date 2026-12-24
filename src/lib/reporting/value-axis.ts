@@ -1,5 +1,5 @@
 /**
- * A chart's value axis (docs/design-system.md, "Charts"): a few round ticks spanning every value
+ * A chart's value axis (docs/design-system/charts.md, "Charts"): a few round ticks spanning every value
  * and zero, a step of 1, 2 or 5 times a power of ten, never under one franc. Amounts in minor
  * units.
  */

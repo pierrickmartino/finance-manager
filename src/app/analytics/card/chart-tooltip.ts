@@ -1,7 +1,7 @@
 import { labelSide, type LabelSide } from '@/lib/reporting/plot-scale';
 
 /**
- * The plate a chart's figures sit on while a point or a pair is picked (docs/design-system.md,
+ * The plate a chart's figures sit on while a point or a pair is picked (docs/design-system/charts.md,
  * "Charts"): solid `surface`, so its `ink` and `muted` figures read over any mark, hung from the
  * top of the plot at `left`.
  */

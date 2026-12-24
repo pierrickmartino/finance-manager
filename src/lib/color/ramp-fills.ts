@@ -1,5 +1,5 @@
 /**
- * The ramp's gradients (docs/design-system.md, "Charts"; ADR-0028): the teal slate, light → deep, in
+ * The ramp's gradients (docs/design-system/charts.md, "Charts"; ADR-0028): the teal slate, light → deep, in
  * fills only. They fill the sparklines, the trend cards' bars and a line flow's two areas.
  * Never text, a line, a stroke or an outline; never the heatmap (a stepped single hue). They
  * are atmosphere and never mark a state: hatching, dashes and outlines still say "partial", and
