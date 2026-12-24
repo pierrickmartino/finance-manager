@@ -26,7 +26,12 @@ import { ManageTab } from './manage-tab';
 import { MismatchNotice } from './mismatch-notice';
 import { AddDrawers } from './add-drawers';
 import { AddButton } from '@/components/add-button';
-import { HEADLINE_AMOUNT_CLASS, SECONDARY_BUTTON_CLASS } from '@/components/surface';
+import {
+  HEADLINE_AMOUNT_CLASS,
+  SECONDARY_BUTTON_CLASS,
+  TEXT_LINK_CLASS,
+  GO_LINK_CLASS,
+} from '@/components/surface';
 import { NavTransition } from '@/components/nav-transition';
 
 interface AccountPageProps {
@@ -113,10 +118,7 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
                     <>
                       {' '}
                       · Holds Tranches of{' '}
-                      <Link
-                        href={mortgagePath(mortgage.id)}
-                        className="underline hover:no-underline"
-                      >
+                      <Link href={mortgagePath(mortgage.id)} className={TEXT_LINK_CLASS}>
                         {mortgage.name}
                       </Link>
                     </>
@@ -181,7 +183,7 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
               <Link
                 href={historyHref}
                 aria-label="History of this Account"
-                className="touch-target text-ink-soft hover:text-ink hover:underline"
+                className={GO_LINK_CLASS}
               >
                 History
               </Link>

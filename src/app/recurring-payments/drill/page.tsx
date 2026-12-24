@@ -1,7 +1,8 @@
+import { BackLink } from '@/components/links';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { BackTo, DrillTable } from '@/app/drill/drill-table';
+import { DrillTable } from '@/app/drill/drill-table';
 import { backLink, RECURRING_PAYMENT } from '@/lib/reporting/drill-origin';
 import { plural } from '@/lib/reporting/drill-summary';
 import type { UrlParams } from '@/lib/reporting/report-params';
@@ -56,7 +57,7 @@ export default async function RecurringPaymentDrillPage({
     <section className="flex flex-col gap-6">
       <PageHeader
         title={`Charges of ${recurringPayment.payee.name}`}
-        back={<BackTo {...backLink(RECURRING_PAYMENT)} />}
+        back={<BackLink {...backLink(RECURRING_PAYMENT)} />}
       />
       <p role="status" className="text-lg text-ink tabular-nums">
         {plural(recurringPayment.charges.length, 'charge')} · last {last}

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useActionState } from 'react';
 import { FieldError, SubmitButton, TextField } from '@/components/form';
 import { completeSetupAction } from './actions';
-import { SECTION_TITLE_CLASS } from '@/components/surface';
+import { SECTION_TITLE_CLASS, PRIMARY_BUTTON_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
 
 interface SetupFormProps {
   /** The authenticator to enrol; null once setup is complete. */
@@ -34,7 +34,7 @@ export function SetupForm({ enrolment }: SetupFormProps) {
             <li key={code}>{code}</li>
           ))}
         </ul>
-        <Link href="/" className="text-sm font-medium underline">
+        <Link href="/" className={`self-start ${PRIMARY_BUTTON_CLASS}`}>
           I have saved them, continue
         </Link>
       </div>
@@ -45,7 +45,7 @@ export function SetupForm({ enrolment }: SetupFormProps) {
     return (
       <p className="text-sm">
         Setup is complete.{' '}
-        <Link href="/" className="font-medium underline">
+        <Link href="/" className={`font-medium ${TEXT_LINK_CLASS}`}>
           Continue
         </Link>
       </p>

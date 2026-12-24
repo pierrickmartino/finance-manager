@@ -1,9 +1,10 @@
 'use client';
 
+import { Icon } from '@/components/app-shell/icon';
 import Link from 'next/link';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
-import { STEP_LINK_CLASS, TILE_CLASS } from '@/components/surface';
+import { GO_LINK_CLASS, TILE_CLASS } from '@/components/surface';
 import { leftOutForFx } from '@/lib/reporting/drill-summary';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { TimeAxis } from '@/lib/reporting/axes';
@@ -222,11 +223,9 @@ export function InsightCard({
       <Unconverted count={unconvertedCount} className="mt-2 text-warning" />
       <SpendingChart months={flow.months} period={flow.period} money={money} />
       {flow.latestHref && (
-        <Link href={flow.latestHref} className={`${STEP_LINK_CLASS} mt-4 self-start`}>
+        <Link href={flow.latestHref} className={`${GO_LINK_CLASS} mt-4 self-start`}>
           See {flow.months[latestFullIndex(flow.months)]?.label}&apos;s Transactions
-          <span aria-hidden className="text-muted">
-            →
-          </span>
+          <Icon name="arrowRight" className="size-4 shrink-0 text-muted" />
         </Link>
       )}
     </section>

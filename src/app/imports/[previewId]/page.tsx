@@ -1,3 +1,4 @@
+import { BackLink } from '@/components/links';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -133,14 +134,7 @@ export default async function ImportPreviewPage({ params }: PreviewPageProps) {
       <section className="flex flex-col gap-6">
         <PageHeader
           title="Import preview"
-          back={
-            <Link
-              href={accountHref(account.id, { tab: 'manage' })}
-              className="text-sm text-muted hover:underline"
-            >
-              ← {account.name}
-            </Link>
-          }
+          back={<BackLink href={accountHref(account.id, { tab: 'manage' })} place={account.name} />}
           context={
             <p>
               {preview.fileName} into {account.name}

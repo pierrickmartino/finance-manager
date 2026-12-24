@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/app-shell/icon';
 import { BASE_CURRENCY } from '@/lib/currency';
 import { useActionState, useId, useState, type ReactNode } from 'react';
 import { FieldError } from '@/components/form';
@@ -79,7 +80,7 @@ function ChoiceRow<T extends string>({
         <span className="flex items-center gap-2 text-muted tabular-nums">
           {savedLabel}
           <span aria-hidden="true" className={`transition ${isOpen ? 'rotate-90' : ''}`}>
-            ›
+            <Icon name="expand" />
           </span>
         </span>
       </button>
@@ -105,7 +106,7 @@ function ChoiceRow<T extends string>({
                     <span className="flex items-center gap-3 text-muted">
                       {choice.hint}
                       <span aria-hidden="true" className="w-4 text-positive">
-                        {isSaved ? '✓' : ''}
+                        {isSaved && <Icon name="check" />}
                       </span>
                     </span>
                   </button>

@@ -1,11 +1,13 @@
 'use client';
 
+import { Icon } from '@/components/app-shell/icon';
 import { useEffect, useRef, useState } from 'react';
 import {
   DOCK_BUTTON_CLASS,
   DOCK_CLASS,
   POPOVER_CLASS,
   PRIMARY_BUTTON_CLASS,
+  TEXT_LINK_CLASS,
   GHOST_BUTTON_CLASS,
 } from '@/components/surface';
 import { transactionCountLabel } from '@/lib/text';
@@ -168,7 +170,7 @@ export function BulkActionDock({
           <button
             type="button"
             onClick={run.undo}
-            className={`${DOCK_BUTTON_CLASS} px-2 text-accent-ink underline hover:no-underline`}
+            className={`${DOCK_BUTTON_CLASS} px-2 text-accent-ink ${TEXT_LINK_CLASS}`}
           >
             Undo
           </button>
@@ -179,7 +181,7 @@ export function BulkActionDock({
           aria-label="Dismiss"
           className={DOCK_BUTTON_CLASS}
         >
-          ✕
+          <Icon name="close" className="size-4" />
         </button>
       </div>
       {isSelecting && (
@@ -215,7 +217,7 @@ export function BulkActionDock({
               aria-label="Clear selection"
               className={`${DOCK_BUTTON_CLASS} px-2 text-ink-soft hover:text-ink`}
             >
-              ✕
+              <Icon name="close" className="size-4" />
             </button>
             <span className="pr-2 font-medium tabular-nums">
               {isPending ? 'Applying…' : `${count} selected`}
@@ -226,7 +228,7 @@ export function BulkActionDock({
               <button
                 type="button"
                 onClick={() => widen.onChange(!widen.isAll)}
-                className={`${DOCK_BUTTON_CLASS} px-2 text-xs text-accent-ink underline hover:no-underline`}
+                className={`${DOCK_BUTTON_CLASS} px-2 text-xs text-accent-ink ${TEXT_LINK_CLASS}`}
               >
                 {widen.isAll
                   ? 'Select only this page'

@@ -6,7 +6,7 @@ import { Logo } from '@/components/logo';
 import { NAV_FORWARD } from '@/components/nav-transition';
 import { RollingAmount } from '@/components/rolling-amount';
 import { SignedChange } from '@/components/signed-change';
-import { BADGE_CLASS } from '@/components/surface';
+import { BADGE_CLASS, ROW_LINK_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
 import { wholeChf } from '@/lib/real-estate/format';
@@ -111,7 +111,7 @@ function Group({ group, color, isQuiet, isSolo, onSolo, row }: GroupProps) {
             aria-pressed={isSolo}
             title={isSolo ? 'Show every Bank on the chart' : 'Show alone on the chart'}
             onClick={onSolo}
-            className="touch-target max-w-full truncate rounded-md -outline-offset-2 hover:underline"
+            className={`touch-target max-w-full truncate rounded-md -outline-offset-2 ${ROW_LINK_CLASS}`}
           >
             {group.name}
           </button>
@@ -223,7 +223,7 @@ function Row({ line, dates, from, to, markedAccount }: RowContext & { line: Time
           <Link
             href={line.importHref}
             aria-label={`Import a file into ${line.name}`}
-            className="pointer-events-auto text-muted underline decoration-rule-strong hover:text-ink"
+            className={`pointer-events-auto text-muted ${TEXT_LINK_CLASS}`}
           >
             Import a file
           </Link>

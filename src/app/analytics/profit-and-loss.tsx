@@ -1,6 +1,7 @@
+import { Icon } from '@/components/app-shell/icon';
 import { Fragment } from 'react';
 import Link from 'next/link';
-import { STATEMENT_HEADLINE_CLASS } from '@/components/surface';
+import { STATEMENT_HEADLINE_CLASS, ROW_LINK_CLASS } from '@/components/surface';
 import { periodDates } from '@/lib/analytics/period';
 import type { Formatter } from '@/lib/format';
 import {
@@ -194,13 +195,11 @@ function StatementRow({
           <div className="pl-4 font-normal">
             <Link
               href={UNCLASSIFIED_PAGE}
-              className="touch-target inline-flex items-center gap-1 text-xs text-ink-soft hover:underline"
+              className={`touch-target inline-flex items-center gap-1 text-xs text-ink-soft ${ROW_LINK_CLASS}`}
             >
               {toClassify === 1 ? '1 Transaction' : `${toClassify} Transactions`} to classify
               {toClassifyInAll > toClassify && `, ${toClassifyInAll} in all`}
-              <span aria-hidden className="text-muted">
-                →
-              </span>
+              <Icon name="arrowRight" className="size-4 shrink-0 text-muted" />
             </Link>
           </div>
         )}

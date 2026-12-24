@@ -1,5 +1,6 @@
+import { Icon } from '@/components/app-shell/icon';
 import type { ReactElement, ReactNode } from 'react';
-import { GHOST_BUTTON_CLASS, KEY_HINT_CLASS } from '@/components/surface';
+import { GHOST_BUTTON_CLASS, KEY_HINT_CLASS, GO_LINK_CLASS } from '@/components/surface';
 import { GuardedLink, UnsavedChangesGuard } from '@/components/unsaved-changes';
 import type { Formatter } from '@/lib/format';
 import { TRANSACTION_MORPH } from '@/lib/transaction-morph';
@@ -140,8 +141,9 @@ export function TransactionDrawerContent({
             aria-keyshortcuts="Escape"
             className={GHOST_BUTTON_CLASS}
           >
-            ✕ Close
-            <kbd aria-hidden="true" className={`${KEY_HINT_CLASS} ml-1.5`}>
+            <Icon name="close" className="size-4" />
+            Close
+            <kbd aria-hidden="true" className={`${KEY_HINT_CLASS}`}>
               esc
             </kbd>
           </GuardedLink>
@@ -149,9 +151,10 @@ export function TransactionDrawerContent({
           <GuardedLink
             href={fullPageHref}
             transitionTypes={TRANSACTION_MORPH}
-            className="ml-auto text-sm text-muted hover:underline"
+            className={`ml-auto ${GO_LINK_CLASS}`}
           >
-            Full page ↗
+            Full page
+            <Icon name="external" className="size-4 text-muted" />
           </GuardedLink>
         </div>
         <div className="flex flex-col gap-5 p-5 pb-10">

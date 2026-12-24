@@ -1,9 +1,10 @@
 'use client';
 
+import { Icon } from '@/components/app-shell/icon';
 import Link from 'next/link';
 import { useFormatter } from '@/components/formatter-provider';
 import { Logo } from '@/components/logo';
-import { CARD_TILE_CLASS } from '@/components/surface';
+import { CARD_TILE_CLASS, ROW_LINK_CLASS } from '@/components/surface';
 import {
   RECENT_TRANSACTIONS,
   relativeDay,
@@ -56,12 +57,10 @@ export function RecentTransactionsCard({ recent }: RecentTransactionsCardProps) 
       )}
       <Link
         href="/transactions"
-        className="mt-auto flex items-baseline justify-between gap-3 border-t border-rule-strong pt-2 font-semibold hover:underline pointer-coarse:py-3"
+        className={`mt-auto flex items-center justify-between gap-3 border-t border-rule-strong pt-2 font-semibold pointer-coarse:py-3 ${ROW_LINK_CLASS}`}
       >
         <span>View all</span>
-        <span aria-hidden className="text-muted">
-          →
-        </span>
+        <Icon name="arrowRight" className="size-4 shrink-0 text-muted" />
       </Link>
     </section>
   );

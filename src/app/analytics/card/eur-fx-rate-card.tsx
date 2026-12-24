@@ -1,3 +1,4 @@
+import { TEXT_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
 import { StaleRatesNotice } from '@/components/stale-rates-notice';
 import { EUR_FX_RATE_SUBTITLE, type EurFxRateCard as Card } from '@/lib/analytics/cards';
@@ -8,7 +9,7 @@ import { RateFigures, RateLine } from './rate-line';
 /** Where FX rates are fetched and their status shown: the Accounts page. */
 function AccountsLink() {
   return (
-    <Link href="/accounts" className="touch-target font-medium text-accent-ink hover:underline">
+    <Link href="/accounts" className={`touch-target font-medium ${TEXT_LINK_CLASS}`}>
       Go to Accounts
     </Link>
   );

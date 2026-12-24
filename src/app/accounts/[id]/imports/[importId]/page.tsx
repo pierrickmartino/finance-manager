@@ -1,3 +1,4 @@
+import { TEXT_LINK_CLASS } from '@/components/surface';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -69,7 +70,7 @@ export default async function ImportPage({ params }: ImportPageProps) {
                 {found.duplicateCount} skipped
                 {found.undoneAt && <> · Undone on {fmt.date(found.undoneAt)}</>}
               </p>
-              <Link href={historyHref} className="underline">
+              <Link href={historyHref} className={TEXT_LINK_CLASS}>
                 History of this Import
               </Link>
             </>
@@ -78,6 +79,7 @@ export default async function ImportPage({ params }: ImportPageProps) {
             !found.undoneAt && (
               <ConfirmActionButton
                 label="Undo import"
+                look="secondary"
                 confirmMessage={undoQuestion(transactions.length, found.linkedCount)}
                 action={undoImportAction.bind(null, found.id)}
               />
@@ -122,6 +124,7 @@ export default async function ImportPage({ params }: ImportPageProps) {
                     <td className={CELL}>
                       <ConfirmActionButton
                         label="Delete"
+                        look="row"
                         ariaLabel={`Delete ${transaction.bankReference ?? fmt.date(transaction.bookingDate)}`}
                         confirmMessage="Delete this Transaction? Do it only for a bank error: the rest of the Import stays."
                         action={deleteImportedTransactionAction.bind(null, transaction.id)}

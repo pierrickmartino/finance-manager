@@ -1,3 +1,4 @@
+import { TEXT_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
 import type { Formatter } from '@/lib/format';
 import type { HistoryEntry } from '@/server/services/history';
@@ -25,7 +26,7 @@ export function HistoryTimeline({ entries, fmt, label }: HistoryTimelineProps) {
             className="absolute top-1.5 -left-[25px] h-2.5 w-2.5 rounded-full bg-faint ring-4 ring-paper"
           />
           <p className="text-xs text-muted">
-            <Link href={historyHref({ batchId: batch.batchId })} className="hover:underline">
+            <Link href={historyHref({ batchId: batch.batchId })} className={TEXT_LINK_CLASS}>
               {fmt.dateTime(batch.at)}
             </Link>{' '}
             · <HistoryActor actorType={batch.actorType} actorId={batch.actorId} />

@@ -9,7 +9,12 @@ import { PeriodPendingProvider, PeriodPendingRegion } from '@/app/analytics/peri
 import { FigureLink } from '@/app/analytics/card/figure-link';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
-import { BADGE_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
+import {
+  BADGE_CLASS,
+  SECTION_TITLE_CLASS,
+  TEXT_LINK_CLASS,
+  ROW_LINK_CLASS,
+} from '@/components/surface';
 import { accountHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
 import { realEstatePath } from '@/lib/real-estate/links';
@@ -146,7 +151,7 @@ function SecuredOn({ realEstate }: { realEstate: MortgageSummary['realEstate'] }
     return (
       <p className="flex flex-wrap items-center gap-2">
         <span className={BADGE_CLASS.warning}>No Real Estate</span>
-        <a href="#real-estate-of-mortgage" className="text-ink-soft hover:underline">
+        <a href="#real-estate-of-mortgage" className={TEXT_LINK_CLASS}>
           Choose the Real Estate it is secured on
         </a>
       </p>
@@ -155,10 +160,7 @@ function SecuredOn({ realEstate }: { realEstate: MortgageSummary['realEstate'] }
   return (
     <p>
       Secured on{' '}
-      <Link
-        href={realEstatePath(realEstate.id)}
-        className="font-medium text-ink underline hover:no-underline"
-      >
+      <Link href={realEstatePath(realEstate.id)} className={`text-ink ${TEXT_LINK_CLASS}`}>
         {realEstate.name}
       </Link>
     </p>
@@ -210,7 +212,7 @@ function PledgedTable({ mortgageId, pledged, fmt }: PledgedTableProps) {
             <td className="py-2">
               <Link
                 href={accountHref(account.accountId)}
-                className="font-medium underline hover:no-underline"
+                className={`font-medium ${ROW_LINK_CLASS}`}
               >
                 {account.accountName}
               </Link>

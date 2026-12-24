@@ -1,5 +1,6 @@
 'use client';
 
+import { ROW_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
 import { Icon, type IconName } from '@/components/app-shell/icon';
 import { Logo } from '@/components/logo';
@@ -170,7 +171,7 @@ export function NetRow({ net }: { net: AccountBalancesNet }) {
   return (
     <Link
       href={net.href}
-      className="flex items-baseline justify-between gap-3 border-t border-rule-strong pt-2 font-semibold hover:underline pointer-coarse:py-3"
+      className={`flex items-baseline justify-between gap-3 border-t border-rule-strong pt-2 font-semibold pointer-coarse:py-3 ${ROW_LINK_CLASS}`}
     >
       <span>
         Net worth <span className="text-xs font-normal text-muted">· {countedText(net)}</span>
@@ -186,7 +187,7 @@ export function PensionRow({ pension }: { pension: AccountBalancesPension }) {
   return (
     <Link
       href={pension.href}
-      className="flex items-baseline justify-between gap-3 text-sm font-medium text-ink-soft hover:underline pointer-coarse:py-3"
+      className={`flex items-baseline justify-between gap-3 text-sm font-medium text-ink-soft pointer-coarse:py-3 ${ROW_LINK_CLASS}`}
     >
       <span>{NET_WORTH_INCLUDING_PENSION}</span>
       <span className="whitespace-nowrap tabular-nums">

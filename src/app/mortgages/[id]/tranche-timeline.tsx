@@ -1,6 +1,11 @@
 import Link from 'next/link';
 import { FigureLink } from '@/app/analytics/card/figure-link';
-import { BADGE_CLASS, GROUP_LABEL_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
+import {
+  BADGE_CLASS,
+  GROUP_LABEL_CLASS,
+  SECTION_TITLE_CLASS,
+  ROW_LINK_CLASS,
+} from '@/components/surface';
 import { accountHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
 import {
@@ -125,7 +130,7 @@ function TrancheRow({ tranche, axis, today, date, fmt }: TrancheRowProps) {
         <span className="flex items-center gap-1.5">
           <Link
             href={accountHref(tranche.accountId)}
-            className="text-sm font-medium underline hover:no-underline"
+            className={`text-sm font-medium ${ROW_LINK_CLASS}`}
           >
             {tranche.name}
           </Link>

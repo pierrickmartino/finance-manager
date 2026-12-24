@@ -1,3 +1,4 @@
+import { GoLink } from '@/components/links';
 import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -65,9 +66,9 @@ export function ClassificationPanel({ view, nextHref = null }: ClassificationPan
         tranches={view.tranches}
       />
       <LockedFields classification={classification} />
-      <Link href={ruleFromTransactionHref(transaction.id)} className="text-sm underline">
+      <GoLink href={ruleFromTransactionHref(transaction.id)} className="self-start">
         Create rule from this Transaction
-      </Link>
+      </GoLink>
     </section>
   );
 }
@@ -130,12 +131,12 @@ export function HistoryPanel({ view, fmt, isOpen }: HistoryPanelProps) {
         ) : (
           <HistoryTimeline entries={history} fmt={fmt} label="Transaction History" />
         )}
-        <Link
+        <GoLink
           href={historyHref({ entityType: 'transaction', entityId: transaction.id })}
-          className="text-sm underline"
+          className="self-start"
         >
           Open in History
-        </Link>
+        </GoLink>
       </div>
     </details>
   );
@@ -151,7 +152,7 @@ export function TransactionActions({ transaction }: TransactionActionsProps) {
   return (
     <Link
       href={`/accounts/${transaction.accountId}/manual/${transaction.id}`}
-      className={buttonVariants({ variant: 'secondary' })}
+      className={buttonVariants({ variant: 'ghost' })}
     >
       Edit details
     </Link>

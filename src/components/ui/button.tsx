@@ -36,7 +36,7 @@ export const buttonVariants = cva(
       size: {
         default: '',
         /** The compact size of dense lists and rows (`SMALL_BUTTON_CLASS`'s). */
-        sm: 'px-2 py-1 text-xs',
+        sm: 'min-h-7 px-2 py-0.5 text-xs',
       },
     },
     defaultVariants: { variant: 'default', size: 'default' },

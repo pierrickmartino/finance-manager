@@ -1,3 +1,4 @@
+import { GO_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
 import { PeriodPendingRegion } from '@/app/analytics/period-pending';
 import { ledgerTransactionsHref, openTileOf, type AccountTile } from '@/lib/accounts/links';
@@ -108,13 +109,13 @@ function LedgerDetail({
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
         {ledger.rows.length > LONG_LEDGER_ROWS && (
           // Oldest first, as a statement reads: the newest rows are at the end.
-          <a href={`#${LEDGER_END_ID}`} className="touch-target underline">
+          <a href={`#${LEDGER_END_ID}`} className={GO_LINK_CLASS}>
             Go to latest
           </a>
         )}
         <Link
           href={ledgerTransactionsHref(ledger.account.id, ledger.period)}
-          className="touch-target underline"
+          className={GO_LINK_CLASS}
         >
           Open in Transactions list
         </Link>

@@ -1,7 +1,8 @@
+import { BackLink } from '@/components/links';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { BackTo, DrillTable } from '@/app/drill/drill-table';
+import { DrillTable } from '@/app/drill/drill-table';
 import { presetLabel } from '@/lib/analytics/period';
 import { plural } from '@/lib/reporting/drill-summary';
 import { getServiceContext } from '@/server/app-context';
@@ -72,9 +73,7 @@ export default async function MortgageDrillPage({ params, searchParams }: Mortga
     <section className="flex flex-col gap-6">
       <PageHeader
         title={`${FIGURE_LABELS[drill.figure]} · ${subject}`}
-        back={
-          <BackTo href={mortgagePeriodHref(id, period.preset)} label={`Back to ${period.name}`} />
-        }
+        back={<BackLink href={mortgagePeriodHref(id, period.preset)} place={period.name} />}
       />
       <p role="status" className="text-lg text-ink tabular-nums">
         {plural(transactions.length, 'Transaction')}

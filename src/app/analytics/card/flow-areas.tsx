@@ -1,5 +1,6 @@
 'use client';
 
+import { ROW_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
 import { gradientFill, RampGradient, useRampGradientIds } from '@/components/ramp-gradient';
 import { useFormatter } from '@/components/formatter-provider';
@@ -252,7 +253,7 @@ function PointTooltip({ point, index, scale, money, isTappable }: PointTooltipPr
                 <Link
                   href={figure.href}
                   aria-label={`${figure.label}, ${name}: ${figure.value}`}
-                  className="rounded-sm hover:underline"
+                  className={`rounded-sm ${ROW_LINK_CLASS}`}
                 >
                   {figure.value}
                 </Link>

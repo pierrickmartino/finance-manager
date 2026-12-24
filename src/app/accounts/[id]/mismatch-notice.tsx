@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { WARNING_NOTICE_CLASS } from '@/components/surface';
+import { WARNING_NOTICE_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import type { Account } from '@/server/services/accounts';
 import type { SnapshotCheck } from '@/server/services/balance-snapshots';
@@ -14,7 +14,7 @@ interface MismatchNoticeProps {
   fmt: Formatter;
 }
 
-const LINK_CLASS = 'font-medium underline hover:no-underline';
+const LINK_CLASS = `font-medium ${TEXT_LINK_CLASS}`;
 
 /**
  * On an Account's own page: the Balance snapshots its computed balance disagrees with, each linked

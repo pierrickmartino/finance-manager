@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/app-shell/icon';
 import { AnimatePresence, motion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
@@ -64,7 +65,8 @@ export function PayeesOnMap(props: PayeesOnMapProps) {
         <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
           {level > 0 && (
             <button type="button" onClick={() => goTo(level - 1)} className={GHOST_BUTTON_CLASS}>
-              ← Larger Payees
+              <Icon name="arrowLeft" />
+              Larger Payees
             </button>
           )}
           {filter}

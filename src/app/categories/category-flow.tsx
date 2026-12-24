@@ -15,7 +15,7 @@ import {
 import { useFormatter } from '@/components/formatter-provider';
 import { isPlainClick } from '@/components/period-segments';
 import { RollingAmount } from '@/components/rolling-amount';
-import { GROUP_LABEL_CLASS, KEY_FIGURE_AMOUNT_CLASS } from '@/components/surface';
+import { GROUP_LABEL_CLASS, KEY_FIGURE_AMOUNT_CLASS, ROW_LINK_CLASS } from '@/components/surface';
 import { BASE_CURRENCY } from '@/lib/currency';
 import { FlowEntry } from './category-flow-entry';
 import {
@@ -364,7 +364,7 @@ function GroupName({ group, href, onClick, isCurrent }: GroupNameProps) {
       scroll={false}
       onClick={onClick}
       aria-current={isCurrent ? 'page' : undefined}
-      className={`touch-target hover:underline ${isCurrent ? 'font-medium text-accent-ink' : 'text-ink-soft'}`}
+      className={`touch-target ${ROW_LINK_CLASS} ${isCurrent ? 'font-medium text-accent-ink' : 'text-ink-soft'}`}
     >
       {group.name}
     </Link>

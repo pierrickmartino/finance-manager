@@ -1,3 +1,5 @@
+import { Icon } from '@/components/app-shell/icon';
+import { GO_LINK_CLASS } from '@/components/surface';
 import type { ReactElement } from 'react';
 import { GuardedLink } from '@/components/unsaved-changes';
 import { TRANSACTION_MORPH } from '@/lib/transaction-morph';
@@ -21,9 +23,11 @@ export function BackToList({ href, label }: BackToListProps): ReactElement {
     <GuardedLink
       href={href}
       transitionTypes={TRANSACTION_MORPH}
-      className="text-sm text-muted hover:underline"
+      aria-label={`Back to ${label}`}
+      className={GO_LINK_CLASS}
     >
-      ← {label}
+      <Icon name="arrowLeft" className="size-4 shrink-0 text-muted" />
+      {label}
     </GuardedLink>
   );
 }

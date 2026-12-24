@@ -14,7 +14,7 @@ import { ROW_DISCLOSURE_CLASS, ROW_DISCLOSURE_SUMMARY_CLASS } from './detail-lay
 import { SplitForm } from './split-form';
 import { initialSplitDrafts } from './split-lines';
 import { LinkTransferForm, TransferCounterpart, UnlinkTransferForm } from './transfer-section';
-import { SECTION_TITLE_CLASS } from '@/components/surface';
+import { SECTION_TITLE_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
 
 const CELL = 'px-3 py-2 text-left';
 const SUMMARY = `${buttonVariants({ variant: 'secondary' })} inline-block cursor-pointer list-none`;
@@ -285,9 +285,7 @@ function LineClassification({
       <LineTranche line={line} accountId={accountId} />
       {options.length > 0 && (
         <details>
-          <summary className="cursor-pointer text-xs text-muted underline">
-            Link as Transfer
-          </summary>
+          <summary className={`text-xs text-muted ${TEXT_LINK_CLASS}`}>Link as Transfer</summary>
           <div className="pt-2">
             <LinkTransferForm
               transactionId={transactionId}

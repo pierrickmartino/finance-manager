@@ -1,5 +1,6 @@
 'use client';
 
+import { GoLink } from '@/components/links';
 import Link from 'next/link';
 import { BulkActionBar, type BulkEditLists } from '@/components/bulk-edit/bulk-action-bar';
 import type { BulkScope } from '@/components/bulk-edit/scope';
@@ -11,7 +12,7 @@ import {
   useRowSelection,
 } from '@/components/bulk-edit/row-selection';
 import { useFormatter } from '@/components/formatter-provider';
-import { SECONDARY_BUTTON_CLASS } from '@/components/surface';
+import { SECONDARY_BUTTON_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
 import type { TransactionListItem } from '@/server/services/transactions';
 import { ruleFromTransactionHref } from '../rules/view';
 import { unclassifiedHref } from './view';
@@ -84,9 +85,9 @@ export function GroupTransactions({
       {transactions.length === 0 ? (
         <div className="flex flex-col gap-2">
           <p className="text-sm text-muted">This group has no Unclassified Transactions left.</p>
-          <Link href={unclassifiedHref({})} className="text-sm font-medium hover:underline">
-            Next group →
-          </Link>
+          <GoLink href={unclassifiedHref({})} className="self-start">
+            Next group
+          </GoLink>
         </div>
       ) : (
         <>
@@ -150,14 +151,14 @@ export function GroupTransactions({
                         {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
                       </td>
                       <td className={`${CELL} whitespace-nowrap`}>
-                        <Link href={`/transactions/${transaction.id}`} className="hover:underline">
+                        <Link href={`/transactions/${transaction.id}`} className={TEXT_LINK_CLASS}>
                           Open
                         </Link>{' '}
                         ·{' '}
                         <Link
                           href={ruleFromTransactionHref(transaction.id)}
                           aria-label={`Create rule from ${name} on ${date}`}
-                          className="hover:underline"
+                          className={TEXT_LINK_CLASS}
                         >
                           Create rule
                         </Link>

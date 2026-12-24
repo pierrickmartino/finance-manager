@@ -1,3 +1,4 @@
+import { TEXT_LINK_CLASS } from '@/components/surface';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -46,7 +47,7 @@ export default async function ManualTransactionPage({ params }: ManualTransactio
                   {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
                 </span>
               </p>
-              <Link href={historyHref} className="underline">
+              <Link href={historyHref} className={TEXT_LINK_CLASS}>
                 History of this Transaction
               </Link>
             </>

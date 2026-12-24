@@ -1,6 +1,7 @@
+import { Icon } from '@/components/app-shell/icon';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { CARD_TILE_CLASS, STEP_LINK_CLASS } from '@/components/surface';
+import { CARD_TILE_CLASS, GO_LINK_CLASS } from '@/components/surface';
 import { categoriesPerIntervalHref, presetPeriod, type PresetPeriod } from '@/lib/analytics/period';
 import type { CategoriesPerIntervalTable } from '@/server/services/analytics';
 import { TreeHeatmapGrid } from '../card/heatmap-grid';
@@ -36,12 +37,10 @@ export async function CategoriesTable({
           </p>
           <Link
             href={isAllTime ? '/accounts' : categoriesPerIntervalHref(ALL_TIME)}
-            className={STEP_LINK_CLASS}
+            className={GO_LINK_CLASS}
           >
             {isAllTime ? 'Import a statement into an Account' : 'See All time'}
-            <span aria-hidden className="text-muted">
-              →
-            </span>
+            <Icon name="arrowRight" className="size-4 shrink-0 text-muted" />
           </Link>
         </div>
       ) : (

@@ -1,5 +1,6 @@
 'use client';
 
+import { ROW_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
 import { useState, useTransition, type KeyboardEvent } from 'react';
 import type { ActionResult } from '@/server/actions';
@@ -59,7 +60,7 @@ export function CategoryNameLink({
         aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
         title="Alt+↑ or Alt+↓ moves it in the group"
         onKeyDown={onKeyDown}
-        className={`text-sm font-medium break-words hover:underline ${isPending ? 'opacity-50' : ''}`}
+        className={`text-sm font-medium break-words ${ROW_LINK_CLASS} ${isPending ? 'opacity-50' : ''}`}
       >
         {name}
       </Link>

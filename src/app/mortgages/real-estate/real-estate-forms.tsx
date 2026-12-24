@@ -2,7 +2,6 @@
 
 import { ActionForm } from '@/components/action-form';
 import { AddDrawerForm, useCreateAction } from '@/components/add-drawer';
-import { Icon } from '@/components/app-shell/icon';
 import { FieldError, SubmitButton, TextField } from '@/components/form';
 import { DANGER_BUTTON_CLASS } from '@/components/surface';
 import type { RealEstate } from '@/server/services/real-estate';
@@ -46,7 +45,9 @@ export function RenameRealEstateForm({ realEstate }: { realEstate: RealEstate })
         maxLength={NAME_MAX_LENGTH}
         defaultValue={realEstate.name}
       />
-      <SubmitButton isPending={false}>Rename</SubmitButton>
+      <SubmitButton isPending={false} tone="secondary">
+        Rename
+      </SubmitButton>
     </ActionForm>
   );
 }
@@ -59,8 +60,7 @@ export function DeleteRealEstateButton({ realEstate }: { realEstate: RealEstate 
       label={`Delete ${realEstate.name}`}
       confirmMessage={`Delete ${realEstate.name} and its Valuations?`}
     >
-      <button type="submit" className={`inline-flex items-center gap-1.5 ${DANGER_BUTTON_CLASS}`}>
-        <Icon name="trash" />
+      <button type="submit" className={`touch-target ${DANGER_BUTTON_CLASS}`}>
         Delete Real Estate
       </button>
     </ActionForm>

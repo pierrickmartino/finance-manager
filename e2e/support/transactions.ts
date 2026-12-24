@@ -41,7 +41,7 @@ export async function openTransaction(page: Page, row: Locator): Promise<Locator
 /** Opens a Transaction from a row of the list on its own page, through the drawer's "Full page". */
 export async function openFullPage(page: Page, row: Locator): Promise<void> {
   const drawer = await openTransaction(page, row);
-  await drawer.getByRole('link', { name: 'Full page ↗' }).click();
+  await drawer.getByRole('link', { name: 'Full page' }).click();
   // A Manual transaction's page has no bank fields: wait for its Classification instead
   await expect(page).toHaveURL(/\/transactions\/[^/?]+(\?|$)/);
   await expect(page.getByRole('heading', { name: 'Classification' })).toBeVisible();
@@ -124,7 +124,7 @@ export async function detailShown(page: Page): Promise<void> {
  * browser's back button: React runs history traversals synchronously, without a view transition.
  */
 export async function backToList(page: Page): Promise<void> {
-  await page.getByRole('link', { name: '← Transactions' }).click();
+  await page.getByRole('link', { name: 'Back to Transactions' }).click();
 }
 
 /** Back on the Transactions list the Transaction was opened from (still this Account's), with its rows. */

@@ -1,5 +1,10 @@
 import Link from 'next/link';
-import { KEY_FIGURE_AMOUNT_CLASS, PLACEHOLDER_CLASS, TITLE_ROW_CLASS } from '@/components/surface';
+import {
+  KEY_FIGURE_AMOUNT_CLASS,
+  PLACEHOLDER_CLASS,
+  TITLE_ROW_CLASS,
+  TEXT_LINK_CLASS,
+} from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { KEY_FIGURES, type AnalyticsKeyFigures, type KeyFigure } from '@/server/services/analytics';
 import { BASE_CURRENCY } from '@/lib/currency';
@@ -100,10 +105,7 @@ function FigureCell({ figure, fmt }: FigureCellProps) {
           {figure.staleReason && (
             <p role="status" className="text-sm text-warning">
               CHF values may be out of date: the FX rates are stale.{' '}
-              <Link
-                href="/accounts"
-                className="touch-target font-medium text-accent-ink hover:underline"
-              >
+              <Link href="/accounts" className={`touch-target font-medium ${TEXT_LINK_CLASS}`}>
                 Check them in Accounts
               </Link>
             </p>

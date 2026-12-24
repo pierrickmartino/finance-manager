@@ -12,7 +12,7 @@ import {
 } from '@/server/services/transfers';
 import { linkTransferAction, unlinkTransferAction } from './actions';
 import { ROW_DISCLOSURE_CLASS, ROW_DISCLOSURE_SUMMARY_CLASS } from './detail-layout';
-import { SECTION_TITLE_CLASS } from '@/components/surface';
+import { SECTION_TITLE_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
 
 /** Not in a Transfer, and no side near enough to link it with. */
 const NOTHING_TO_LINK = 'Nothing near enough to link as a Transfer.';
@@ -67,7 +67,7 @@ export function TransferCounterpart({ counterpart, fmt, href }: TransferCounterp
   return (
     <>
       Transfer with{' '}
-      <GuardedLink href={href} className="underline">
+      <GuardedLink href={href} className={TEXT_LINK_CLASS}>
         {describeSide(counterpart, fmt)}
       </GuardedLink>
     </>
@@ -168,7 +168,7 @@ export function TransferSection({
     return (
       <details className={ROW_DISCLOSURE_CLASS}>
         <summary
-          className={`${buttonVariants({ variant: 'secondary' })} inline-block cursor-pointer list-none ${ROW_DISCLOSURE_SUMMARY_CLASS}`}
+          className={`${buttonVariants({ variant: 'secondary' })} list-none ${ROW_DISCLOSURE_SUMMARY_CLASS}`}
         >
           Link as Transfer
         </summary>

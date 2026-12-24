@@ -1,5 +1,11 @@
 'use client';
 
+import { Icon } from '@/components/app-shell/icon';
+import {
+  DANGER_BUTTON_CLASS,
+  ICON_BUTTON_CLASS,
+  SECONDARY_BUTTON_CLASS,
+} from '@/components/surface';
 import { useActionState } from 'react';
 import { FieldError } from '@/components/form';
 import type { ActionResult } from '@/server/actions';
@@ -10,14 +16,26 @@ interface ConfirmActionButtonProps {
   ariaLabel?: string;
   /** Asked with `window.confirm` before the action runs. */
   confirmMessage: string;
+  /**
+   * `danger` for Delete (the default), `row` for Delete in a table's row, drawn as a trash can
+   * named by `ariaLabel`, `secondary` for an action that can be done again (Undo import).
+   */
+  look?: 'danger' | 'row' | 'secondary';
   action: (previous: ActionResult | null) => Promise<ActionResult>;
 }
+
+const LOOK_CLASS = {
+  danger: DANGER_BUTTON_CLASS,
+  row: ICON_BUTTON_CLASS.danger,
+  secondary: SECONDARY_BUTTON_CLASS,
+} as const;
 
 /** A button that runs a destructive server action after the user confirms it. */
 export function ConfirmActionButton({
   label,
   ariaLabel,
   confirmMessage,
+  look = 'danger',
   action,
 }: ConfirmActionButtonProps) {
   const [state, formAction, isPending] = useActionState(action, null);
@@ -30,14 +48,15 @@ export function ConfirmActionButton({
       }}
       className="flex flex-col gap-1"
     >
-      <div>
+      <div className="flex">
         <button
           type="submit"
           aria-label={ariaLabel}
           disabled={isPending}
-          className="rounded-md border border-rule-strong px-2 py-1 text-sm font-medium hover:bg-sunken disabled:opacity-50"
+          title={look === 'row' ? label : undefined}
+          className={LOOK_CLASS[look]}
         >
-          {label}
+          {look === 'row' ? <Icon name="trash" /> : label}
         </button>
       </div>
       {state && !state.ok && <FieldError message={state.error} />}

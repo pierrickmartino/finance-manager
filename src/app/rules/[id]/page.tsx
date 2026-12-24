@@ -1,3 +1,4 @@
+import { TEXT_LINK_CLASS } from '@/components/surface';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -43,14 +44,14 @@ export default async function EditRulePage({ params }: { params: Promise<{ id: s
               Saving changes this Rule for future imports and Manual transactions only.{' '}
               <Link
                 href={historyHref({ entityType: 'rule', entityId: rule.id })}
-                className="underline"
+                className={TEXT_LINK_CLASS}
               >
                 Rule History
               </Link>
               {' · '}
               <Link
                 href={historyHref({ actorType: 'rule', actorId: rule.id })}
-                className="underline"
+                className={TEXT_LINK_CLASS}
               >
                 Changes made by this Rule
               </Link>

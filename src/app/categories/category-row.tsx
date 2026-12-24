@@ -1,3 +1,4 @@
+import { Icon } from '@/components/app-shell/icon';
 import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
 import { ChoiceField } from '@/components/choice-field';
@@ -20,7 +21,7 @@ import {
   shiftCategoryAction,
 } from './actions';
 import { Menu } from '@/components/menu';
-import { DANGER_BUTTON_CLASS, GHOST_BUTTON_CLASS } from '@/components/surface';
+import { DANGER_BUTTON_CLASS, GHOST_BUTTON_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
 import { categoryTransactionsHref } from './category-links';
 import { CategoryNameLink } from './category-name-link';
 import { mergeConfirmations, moveConfirmations, periodDays } from './edits';
@@ -151,7 +152,7 @@ function PeriodCount({ category, total, isWordy = false }: PeriodCountProps) {
     <Link
       href={categoryTransactionsHref(category.id, days)}
       aria-label={`${transactionCountLabel(count)} in ${category.name} in the Period`}
-      className="text-muted tabular-nums hover:text-ink hover:underline"
+      className={`text-muted tabular-nums ${TEXT_LINK_CLASS}`}
     >
       {text}
     </Link>
@@ -173,7 +174,7 @@ function CategoryMenu({ category, groups, categories, isFirst, isLast }: Categor
   const sections = groupsByType(groups);
   return (
     <Menu
-      trigger="⋯"
+      trigger={<Icon name="more" />}
       label={`Actions for ${name}`}
       triggerClassName={`${GHOST_BUTTON_CLASS} sm:opacity-60 sm:group-hover:opacity-100`}
     >
@@ -203,7 +204,8 @@ function CategoryMenu({ category, groups, categories, isFirst, isLast }: Categor
           successMessage="Moved up."
         >
           <button type="submit" disabled={isFirst} className={GHOST_BUTTON_CLASS}>
-            ↑ Move up
+            <Icon name="arrowUp" />
+            Move up
           </button>
         </ActionForm>
         <ActionForm
@@ -212,7 +214,8 @@ function CategoryMenu({ category, groups, categories, isFirst, isLast }: Categor
           successMessage="Moved down."
         >
           <button type="submit" disabled={isLast} className={GHOST_BUTTON_CLASS}>
-            ↓ Move down
+            <Icon name="arrowDown" />
+            Move down
           </button>
         </ActionForm>
       </div>

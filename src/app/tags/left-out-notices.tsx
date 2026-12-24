@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { ReactElement } from 'react';
-import { INFO_NOTICE_CLASS, WARNING_NOTICE_CLASS } from '@/components/surface';
+import { INFO_NOTICE_CLASS, WARNING_NOTICE_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
 import { leftOutForFx } from '@/lib/reporting/drill-summary';
 import type { TagLeftOut } from '@/server/services/tags';
 import { transferSidesLeftOut, unconvertedTagHref } from './left-out';
@@ -22,7 +22,7 @@ export function LeftOutNotices({ tagId, leftOut }: LeftOutNoticesProps): ReactEl
       {unconvertedCount > 0 && (
         <p role="status" className={`${WARNING_NOTICE_CLASS} text-sm`}>
           {leftOutForFx(unconvertedCount, 'Transaction')}{' '}
-          <Link href={unconvertedTagHref(tagId, dates)} className="underline">
+          <Link href={unconvertedTagHref(tagId, dates)} className={TEXT_LINK_CLASS}>
             See {unconvertedCount === 1 ? 'it' : 'them'} in Transactions
           </Link>
         </p>

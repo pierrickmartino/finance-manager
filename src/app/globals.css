@@ -405,3 +405,31 @@ body {
   background: var(--color-accent-tint);
   color: var(--color-ink);
 }
+
+/*
+ * A fold's toggle: the app's own chevron in place of the browser's triangle, pointing down once
+ * open. A summary drawn as a button or an icon (`list-none`) shows none.
+ */
+summary:not(.list-none) {
+  list-style: none;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &::before {
+    content: '';
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-right: 0.375rem;
+    vertical-align: -0.125em;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+}
+
+details[open] > summary:not(.list-none)::before {
+  rotate: 90deg;
+}

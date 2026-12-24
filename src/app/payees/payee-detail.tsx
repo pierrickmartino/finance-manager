@@ -1,3 +1,4 @@
+import { GoLink } from '@/components/links';
 import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
 import { IntervalBarChart } from '@/components/interval-bar-chart';
@@ -12,6 +13,7 @@ import {
   GHOST_BUTTON_CLASS,
   GROUP_LABEL_CLASS,
   SECTION_TITLE_CLASS,
+  TEXT_LINK_CLASS,
 } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { logoUrl } from '@/lib/website';
@@ -121,12 +123,9 @@ export function PayeeDetail({
             </ul>
           )}
           {listedCount > 0 && (
-            <Link
-              href={payeeTransactionsHref(id)}
-              className="border-t border-rule px-4 py-3 text-sm font-medium text-ink-soft hover:underline"
-            >
-              All {transactionCountLabel(listedCount)} →
-            </Link>
+            <GoLink href={payeeTransactionsHref(id)} className="border-t border-rule px-4 py-3">
+              All {transactionCountLabel(listedCount)}
+            </GoLink>
           )}
         </div>
       </div>
@@ -159,7 +158,7 @@ function TotalLine({ payeeId, payeeTotal, periodLabel, fmt }: TotalLineProps) {
         {payeeTotalText(payeeTotal?.totalMinor ?? null, fmt)}
       </span>
       {' · '}
-      <Link href={href} className="hover:underline">
+      <Link href={href} className={TEXT_LINK_CLASS}>
         {transactionCountLabel(payeeTotal?.transactionCount ?? 0)}
       </Link>
       {` · ${periodLabel}`}

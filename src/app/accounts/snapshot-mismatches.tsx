@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { WARNING_NOTICE_CLASS } from '@/components/surface';
+import { WARNING_NOTICE_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
 import { accountHref, snapshotRowId } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
 import type { Account } from '@/server/services/accounts';
@@ -60,7 +60,7 @@ export function SnapshotMismatches({ mismatches, accounts }: SnapshotMismatchesP
       {entries.map(({ check, account }, index) => (
         <span key={account.id}>
           {index > 0 && ', '}
-          <Link href={mismatchLedgerHref(check)} className="font-medium underline">
+          <Link href={mismatchLedgerHref(check)} className={`font-medium ${TEXT_LINK_CLASS}`}>
             {account.name}
           </Link>
         </span>

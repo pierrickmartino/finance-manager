@@ -1,3 +1,4 @@
+import { TEXT_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
@@ -29,7 +30,7 @@ export function MissingRateNote({ ledger, fmt }: { ledger: Ledger; fmt: Formatte
     <p className="text-sm text-pretty text-muted">
       No CHF value for the {chf.closing ? 'opening balance' : 'balances'}: no {account.currency} FX
       rate on or before {fmt.date(missing.date)}.{' '}
-      <Link href="/accounts" className="underline hover:text-ink">
+      <Link href="/accounts" className={TEXT_LINK_CLASS}>
         See FX rates on Accounts
       </Link>
     </p>

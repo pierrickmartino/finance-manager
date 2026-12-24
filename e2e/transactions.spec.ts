@@ -86,7 +86,7 @@ test('searches imported Transactions and opens one with its bank fields and Hist
   await expect(history.filter({ hasText: 'bankReference' })).toContainText('9930288TI0000107');
 
   // Its own page has two columns: what to do with it on the left, what is known on the right
-  await drawer.getByRole('link', { name: 'Full page ↗' }).click();
+  await drawer.getByRole('link', { name: 'Full page' }).click();
   await detailShown(page);
   const edits = page.getByRole('complementary', { name: 'Classify and link' });
   await expect(edits.getByRole('heading', { name: 'Classification' })).toBeVisible();
@@ -196,7 +196,7 @@ test.describe('the Transaction drawer morphs into its Transaction detail', () =>
     expect(opening).toEqual([]);
 
     const expanding = await viewTransitionMotionDuring(page, async () => {
-      await drawer.getByRole('link', { name: 'Full page ↗' }).click();
+      await drawer.getByRole('link', { name: 'Full page' }).click();
       await detailShown(page);
     });
     expect(expanding.length).toBeGreaterThan(0);
@@ -224,7 +224,7 @@ test.describe('the Transaction drawer morphs into its Transaction detail', () =>
     const drawer = await openTransaction(page, rows.first());
 
     const motion = await viewTransitionMotionDuring(page, async () => {
-      await drawer.getByRole('link', { name: 'Full page ↗' }).click();
+      await drawer.getByRole('link', { name: 'Full page' }).click();
       await detailShown(page);
       await backToList(page);
       await listShown(rows);
@@ -245,7 +245,7 @@ test.describe('the Transaction drawer morphs into its Transaction detail', () =>
     const drawer = await openTransaction(page, rows.nth(1));
     await page.keyboard.press('j');
     await expect(rows.nth(2).getByRole('link')).toHaveAttribute('aria-current', 'true');
-    await drawer.getByRole('link', { name: 'Full page ↗' }).click();
+    await drawer.getByRole('link', { name: 'Full page' }).click();
     await detailShown(page);
     await backToList(page);
     await listShown(rows);

@@ -11,7 +11,7 @@ import {
   DATA_WIDE_CLASS as WIDE,
   DataTable,
 } from '@/components/data-table';
-import { SECTION_TITLE_CLASS } from '@/components/surface';
+import { SECTION_TITLE_CLASS, ROW_LINK_CLASS, GO_LINK_CLASS } from '@/components/surface';
 
 /** The newest ones, listed until every one is asked for: the Ledger holds them all. */
 const LATEST_COUNT = 10;
@@ -70,7 +70,7 @@ export function ManualTransactionsSection({
                 {/* The link covers its row, as in the Ledger. All time holds it, whatever its date. */}
                 <Link
                   href={accountHref(account.id, { period: 'all-time', selected: transaction.id })}
-                  className="font-medium after:absolute after:inset-0 hover:underline"
+                  className={`font-medium after:absolute after:inset-0 ${ROW_LINK_CLASS}`}
                 >
                   {transaction.rawDescription}
                 </Link>
@@ -91,7 +91,7 @@ export function ManualTransactionsSection({
         <Link
           href={accountHref(account.id, { tab: 'manage', period, showsAllManual: true })}
           scroll={false}
-          className="touch-target self-start text-sm underline"
+          className={`self-start ${GO_LINK_CLASS}`}
         >
           Show all {transactions.length} Manual transactions
         </Link>

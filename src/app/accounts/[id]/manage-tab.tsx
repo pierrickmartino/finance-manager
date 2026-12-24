@@ -1,4 +1,4 @@
-import { SECTION_TITLE_CLASS } from '@/components/surface';
+import { SECTION_TITLE_CLASS, GO_LINK_CLASS } from '@/components/surface';
 import type { PeriodPreset } from '@/lib/analytics/period';
 import type { Formatter } from '@/lib/format';
 import { getServiceContext } from '@/server/app-context';
@@ -66,7 +66,7 @@ export async function ManageTab({
           <a
             key={section.id}
             href={`#${section.id}`}
-            className="text-ink-soft hover:text-ink hover:underline pointer-coarse:py-3"
+            className={`pointer-coarse:py-3 ${GO_LINK_CLASS}`}
           >
             {section.label}
           </a>

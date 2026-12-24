@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useFormatter } from '@/components/formatter-provider';
-import { SECTION_TITLE_CLASS } from '@/components/surface';
+import { SECTION_TITLE_CLASS, SMALL_BUTTON_CLASS, ROW_LINK_CLASS } from '@/components/surface';
 import { ACCOUNT_KIND_LABELS } from '@/lib/accounts/kinds';
 import { accountHref, addAccountHref } from '@/lib/accounts/links';
 import { BASE_CURRENCY } from '@/lib/currency';
@@ -53,8 +53,8 @@ export function BankDetail({ summary, blocks, pointedAccount, onPointAccount }: 
           ))}
         </ul>
       )}
-      <Link href={addAccountHref()} className="self-start text-sm underline">
-        Add an Account
+      <Link href={addAccountHref()} className={`self-start ${SMALL_BUTTON_CLASS}`}>
+        Add Account
       </Link>
       <div className="border-t border-rule pt-4">
         <BankWebsiteForm key={bank.website ?? ''} bankId={bank.id} website={bank.website} />
@@ -92,7 +92,7 @@ function AccountRow({ row, block, isPointed, onPoint }: AccountRowProps) {
             href={accountHref(account.id)}
             onFocus={() => onPoint(pointed)}
             onBlur={() => onPoint(null)}
-            className="underline"
+            className={ROW_LINK_CLASS}
           >
             {account.name}
           </Link>

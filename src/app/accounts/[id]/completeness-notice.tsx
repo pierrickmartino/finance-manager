@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { WARNING_NOTICE_CLASS } from '@/components/surface';
+import { WARNING_NOTICE_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { STALE_AFTER_DAYS, type CompletenessEntry } from '@/server/services/completeness';
 import { manageSectionHref } from './ledger-cells';
@@ -24,7 +24,7 @@ export function CompletenessNotice({ accountId, entry, fmt }: CompletenessNotice
       {sentences.join(' ')}{' '}
       <Link
         href={manageSectionHref(accountId, 'import-file')}
-        className="font-medium underline hover:no-underline"
+        className={`font-medium ${TEXT_LINK_CLASS}`}
       >
         Import a file
       </Link>
