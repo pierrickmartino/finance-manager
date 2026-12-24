@@ -2,6 +2,7 @@
 
 import { ActionForm } from '@/components/action-form';
 import { AddDrawerForm, useCreateAction } from '@/components/add-drawer';
+import { Icon } from '@/components/app-shell/icon';
 import { FieldError, SubmitButton, TextField } from '@/components/form';
 import { DANGER_BUTTON_CLASS } from '@/components/surface';
 import type { RealEstate } from '@/server/services/real-estate';
@@ -58,7 +59,8 @@ export function DeleteRealEstateButton({ realEstate }: { realEstate: RealEstate 
       label={`Delete ${realEstate.name}`}
       confirmMessage={`Delete ${realEstate.name} and its Valuations?`}
     >
-      <button type="submit" className={DANGER_BUTTON_CLASS}>
+      <button type="submit" className={`inline-flex items-center gap-1.5 ${DANGER_BUTTON_CLASS}`}>
+        <Icon name="trash" />
         Delete Real Estate
       </button>
     </ActionForm>
