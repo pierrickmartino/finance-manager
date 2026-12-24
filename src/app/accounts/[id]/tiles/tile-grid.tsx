@@ -16,7 +16,7 @@ export interface Tile {
   title: string;
   /** Its columns and rows on the grid. */
   span: string;
-  /** Something in it asks for attention: its edge says so, its words say what. */
+  /** Something in it asks for attention: its title says so, its words say what. */
   isWarning?: boolean;
   glance: ReactNode;
   detail: ReactNode;
@@ -56,7 +56,9 @@ export function TileGrid({ tiles }: { tiles: readonly Tile[] }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-6 xl:auto-rows-[9.5rem] xl:grid-cols-12">
+      {/* No fill and no edge: space alone parts the tiles. The grid reaches out by a tile's inset, so
+          what is inside lines up with the page. */}
+      <div className="-mx-4 grid grid-cols-1 gap-x-2 gap-y-3 md:grid-cols-6 xl:auto-rows-[9.5rem] xl:grid-cols-12">
         {tiles.map(({ id, title, span, isWarning, glance }) => (
           <motion.section
             key={id}
@@ -64,9 +66,12 @@ export function TileGrid({ tiles }: { tiles: readonly Tile[] }) {
             transition={GROW}
             style={{ borderRadius: TILE_RADIUS }}
             aria-labelledby={`${id}-tile`}
-            className={`relative flex min-w-0 flex-col overflow-hidden border bg-surface p-4 ${isWarning ? 'border-warning-rule' : 'border-rule hover:border-rule-strong'} ${span}`}
+            className={`group relative flex min-w-0 flex-col overflow-hidden p-4 ${span}`}
           >
-            <h2 id={`${id}-tile`} className="text-sm font-medium text-muted">
+            <h2
+              id={`${id}-tile`}
+              className={`text-sm font-medium group-hover:underline ${isWarning ? 'text-warning' : 'text-muted group-hover:text-ink'}`}
+            >
               <Link
                 href={hrefOf(id)}
                 scroll={false}
