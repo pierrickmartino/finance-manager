@@ -1,3 +1,8 @@
+import { LedgerPeriodControl } from './ledger-period-control';
+import { periodDates, presetDates } from '@/lib/analytics/period';
+import { PeriodPendingProvider } from '@/app/analytics/period-pending';
+import { PeriodDates } from '@/components/period-dates';
+import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -21,12 +26,7 @@ import { ManageTab } from './manage-tab';
 import { MismatchNotice } from './mismatch-notice';
 import { AddDrawers } from './add-drawers';
 import { AddButton } from '@/components/add-button';
-import {
-  HEADLINE_AMOUNT_CLASS,
-  PAGE_TITLE_CLASS,
-  SECONDARY_BUTTON_CLASS,
-} from '@/components/surface';
-import { TitleRow } from '@/components/title-row';
+import { HEADLINE_AMOUNT_CLASS, SECONDARY_BUTTON_CLASS } from '@/components/surface';
 import { NavTransition } from '@/components/nav-transition';
 
 interface AccountPageProps {
@@ -89,102 +89,126 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
 
   return (
     <NavTransition>
-      <section className="flex flex-col gap-6">
-        <div className="flex flex-col gap-1">
-          <TitleRow
-            aside={
-              <div className="flex items-center gap-2">
-                {canImport && (
-                  <Link
-                    href={manageSectionHref(account.id, 'import-file')}
-                    className={`touch-target ${SECONDARY_BUTTON_CLASS}`}
-                  >
-                    Import a file
-                  </Link>
+      <PeriodPendingProvider>
+        <section className="flex flex-col gap-6">
+          <PageHeader
+            title={account.name}
+            context={
+              <>
+                {hasTiles && (
+                  <PeriodDates
+                    dates={periodDates(ledger.period)}
+                    // "All" starts where this Account's data does, which only its own page reads.
+                    presetDates={{ ...presetDates(today), 'all-time': undefined }}
+                  />
                 )}
-                <AddButton
-                  choices={[
-                    { kind: 'manual-transaction', item: 'Manual transaction' },
-                    { kind: 'balance-snapshot', item: 'Balance snapshot' },
-                  ]}
-                />
-              </div>
+                <p>
+                  {account.bankName}
+                  {account.balanceSnapshotDate && (
+                    <> · per the Balance snapshot of {fmt.date(account.balanceSnapshotDate)}</>
+                  )}
+                  {latestDate && <> · latest Transaction {fmt.date(latestDate)}</>}
+                  {account.archivedAt && <> · Archived on {fmt.date(account.archivedAt)}</>}
+                  {mortgage && (
+                    <>
+                      {' '}
+                      · Holds Tranches of{' '}
+                      <Link
+                        href={mortgagePath(mortgage.id)}
+                        className="underline hover:no-underline"
+                      >
+                        {mortgage.name}
+                      </Link>
+                    </>
+                  )}
+                </p>
+              </>
             }
-          >
-            <h1 className={PAGE_TITLE_CLASS}>{account.name}</h1>
-          </TitleRow>
+            secondary={
+              canImport && (
+                <Link
+                  href={manageSectionHref(account.id, 'import-file')}
+                  className={`touch-target ${SECONDARY_BUTTON_CLASS}`}
+                >
+                  Import a file
+                </Link>
+              )
+            }
+            period={
+              hasTiles && (
+                <LedgerPeriodControl
+                  key={ledger.preset}
+                  accountId={account.id}
+                  preset={ledger.preset}
+                  presets={ledger.presets}
+                  today={ledger.period.to}
+                />
+              )
+            }
+            primary={
+              <AddButton
+                choices={[
+                  { kind: 'manual-transaction', item: 'Manual transaction' },
+                  { kind: 'balance-snapshot', item: 'Balance snapshot' },
+                ]}
+              />
+            }
+          />
           {!hasTiles && (
-            <p className="mt-1">
+            <p>
               <span className="sr-only">Balance </span>
               <span className={HEADLINE_AMOUNT_CLASS}>
                 {fmt.amount(account.balanceMinor, { currency: account.currency })}
               </span>
             </p>
           )}
-          <p className="text-sm text-muted">
-            {account.bankName}
-            {account.balanceSnapshotDate && (
-              <> · per the Balance snapshot of {fmt.date(account.balanceSnapshotDate)}</>
-            )}
-            {latestDate && <> · latest Transaction {fmt.date(latestDate)}</>}
-            {account.archivedAt && <> · Archived on {fmt.date(account.archivedAt)}</>}
-            {mortgage && (
-              <>
-                {' '}
-                · Holds Tranches of{' '}
-                <Link href={mortgagePath(mortgage.id)} className="underline hover:no-underline">
-                  {mortgage.name}
-                </Link>
-              </>
-            )}
-          </p>
-        </div>
 
-        {/* A Ledger of Balance snapshots alone has no Statement balances tile. */}
-        {ledger?.mode !== 'transactions' && (
-          <MismatchNotice account={account} snapshots={snapshots} fmt={fmt} />
-        )}
-        <CompletenessNotice
-          accountId={account.id}
-          entry={completeness.find((entry) => entry.account.id === account.id)}
-          fmt={fmt}
-        />
-
-        <AccountTabs
-          accountId={account.id}
-          tab={tab}
-          period={preset}
-          aside={
-            <Link
-              href={historyHref}
-              aria-label="History of this Account"
-              className="touch-target text-ink-soft hover:text-ink hover:underline"
-            >
-              History
-            </Link>
-          }
-        />
-
-        {ledger ? (
-          <LedgerTab
-            account={account}
-            ledger={ledger}
-            snapshots={snapshots}
-            selected={typeof query.selected === 'string' ? query.selected.trim() : ''}
-            tile={typeof query.tile === 'string' ? query.tile : ''}
+          {/* A Ledger of Balance snapshots alone has no Statement balances tile. */}
+          {ledger?.mode !== 'transactions' && (
+            <MismatchNotice account={account} snapshots={snapshots} fmt={fmt} />
+          )}
+          <CompletenessNotice
+            accountId={account.id}
+            entry={completeness.find((entry) => entry.account.id === account.id)}
             fmt={fmt}
           />
-        ) : (
-          <ManageTab
-            account={account}
-            snapshots={snapshots}
-            showsAllManual={query.manual === 'all'}
+
+          <AccountTabs
+            accountId={account.id}
+            tab={tab}
             period={preset}
-            fmt={fmt}
+            aside={
+              <Link
+                href={historyHref}
+                aria-label="History of this Account"
+                className="touch-target text-ink-soft hover:text-ink hover:underline"
+              >
+                History
+              </Link>
+            }
           />
-        )}
-        <AddDrawers account={account} today={today} />
-      </section>
+
+          {ledger ? (
+            <LedgerTab
+              account={account}
+              ledger={ledger}
+              snapshots={snapshots}
+              selected={typeof query.selected === 'string' ? query.selected.trim() : ''}
+              tile={typeof query.tile === 'string' ? query.tile : ''}
+              fmt={fmt}
+            />
+          ) : (
+            <ManageTab
+              account={account}
+              snapshots={snapshots}
+              showsAllManual={query.manual === 'all'}
+              period={preset}
+              fmt={fmt}
+            />
+          )}
+          <AddDrawers account={account} today={today} />
+        </section>
+      </PeriodPendingProvider>
     </NavTransition>
   );
 }

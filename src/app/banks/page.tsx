@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import { getServiceContext } from '@/server/app-context';
 import { listAccountBalances } from '@/server/services/accounts/balances';
@@ -7,8 +8,6 @@ import { CreateBankForm } from './create-bank-form';
 import { summarizeBanks } from './view';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
-import { TitleRow } from '@/components/title-row';
 
 export const metadata: Metadata = { title: 'Banks · Finance Manager' };
 
@@ -24,9 +23,10 @@ export default async function BanksPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <TitleRow aside={<AddButton choices={[{ kind: 'bank', item: 'Bank' }]} />}>
-        <h1 className={PAGE_TITLE_CLASS}>Banks</h1>
-      </TitleRow>
+      <PageHeader
+        title="Banks"
+        primary={<AddButton choices={[{ kind: 'bank', item: 'Bank' }]} />}
+      />
       {summaries.length > 0 ? (
         <BankSkyline summaries={summaries} />
       ) : (

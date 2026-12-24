@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import type { Formatter } from '@/lib/format';
 import { getServiceContext } from '@/server/app-context';
@@ -9,7 +10,7 @@ import {
 } from '@/server/services/transactions/unclassified';
 import { BulkEditRunProvider } from '@/components/bulk-edit/use-bulk-edit-run';
 import { ListStepKeys } from '@/components/list-step-keys';
-import { BADGE_CLASS, PAGE_TITLE_CLASS } from '@/components/surface';
+import { BADGE_CLASS } from '@/components/surface';
 import { plural } from '@/lib/reporting/drill-summary';
 import { GroupDetail } from './group-detail';
 import { GroupList } from './group-list';
@@ -59,17 +60,15 @@ export default async function UnclassifiedPage({ searchParams }: UnclassifiedPag
 
   return (
     <section className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className={PAGE_TITLE_CLASS}>Unclassified</h1>
-          <Progress progress={progress} groupCount={groupPage.totalGroups} fmt={fmt} />
-        </div>
-        <TargetBadge isTargetMet={progress.isTargetMet} />
-      </header>
+      <PageHeader
+        title="Unclassified"
+        context={<Progress progress={progress} groupCount={groupPage.totalGroups} fmt={fmt} />}
+        notes={<TargetBadge isTargetMet={progress.isTargetMet} />}
+      />
 
       <BulkEditRunProvider>
         <ListStepKeys previousHref={neighbours.previous} nextHref={neighbours.next} />
-        <div className="grid items-start gap-6 md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 md:grid-cols-[18rem_minmax(0,1fr)] lg:grid-cols-[22rem_minmax(0,1fr)]">
           {groupPage.totalGroups > 0 ? (
             <GroupList groupPage={groupPage} selectedKey={selectedKey} fmt={fmt} />
           ) : (
@@ -85,6 +84,9 @@ export default async function UnclassifiedPage({ searchParams }: UnclassifiedPag
           )}
         </div>
       </BulkEditRunProvider>
+      <p className="text-xs text-muted">
+        Under the target, Analytics&apos; Category figures account for nearly every Transaction.
+      </p>
     </section>
   );
 }
@@ -98,15 +100,14 @@ interface ProgressProps {
 function Progress({ progress, groupCount, fmt }: ProgressProps) {
   const { total, unclassified, share, target } = progress;
   return (
-    <section aria-label="Classification progress" className="text-sm text-muted">
+    <section aria-label="Classification progress">
       <p>
         <span className="font-semibold text-ink tabular-nums">{fmt.percent(share)}</span> of
         Transactions Unclassified{' '}
         <span className="tabular-nums">
           ({unclassified} of {total}, in {groupCount} group{groupCount === 1 ? '' : 's'})
         </span>
-        . Target: {fmt.percent(target)} or less, so Analytics&apos; Category figures account for
-        nearly every Transaction.
+        . Target: {fmt.percent(target)} or less.
       </p>
     </section>
   );

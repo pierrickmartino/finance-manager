@@ -1,9 +1,9 @@
+import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
-import { GHOST_BUTTON_CLASS, PAGE_TITLE_CLASS } from '@/components/surface';
-import { TitleRow } from '@/components/title-row';
+import { SECONDARY_BUTTON_CLASS } from '@/components/surface';
 import { ADD_PARAM } from '@/lib/add-param';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
@@ -82,27 +82,22 @@ export default async function RulesPage({ searchParams }: RulesPageProps) {
   return (
     <NavTransition>
       <section className="flex flex-col gap-6">
-        <header className="flex flex-col gap-2">
-          <TitleRow
-            aside={
-              <div className="flex items-center gap-2">
-                {rows.length > 0 && (
-                  <Link href="/rules/apply" className={GHOST_BUTTON_CLASS}>
-                    Apply all Rules
-                  </Link>
-                )}
-                <AddButton choices={[{ kind: 'rule', item: 'Rule' }]} />
-              </div>
-            }
-          >
-            <h1 className={PAGE_TITLE_CLASS}>Rules</h1>
-          </TitleRow>
-          <p className="max-w-2xl text-sm text-muted">
-            {rows.length} Rule{rows.length === 1 ? '' : 's'}, {enabled} enabled. They run top to
-            bottom on imports and Manual transactions: per field the first match wins, Tags add up,
-            and fields you edited by hand are never changed.
-          </p>
-        </header>
+        <PageHeader
+          title="Rules"
+          context={
+            <p>
+              {rows.length} Rule{rows.length === 1 ? '' : 's'}, {enabled} enabled
+            </p>
+          }
+          secondary={
+            rows.length > 0 && (
+              <Link href="/rules/apply" className={`touch-target ${SECONDARY_BUTTON_CLASS}`}>
+                Apply all Rules
+              </Link>
+            )
+          }
+          primary={<AddButton choices={[{ kind: 'rule', item: 'Rule' }]} />}
+        />
         <RulesWorkbench
           rules={rows}
           query={param(params.q) ?? ''}
@@ -110,6 +105,10 @@ export default async function RulesPage({ searchParams }: RulesPageProps) {
           ruleId={param(params.rule)}
           reorder={reorderRulesAction}
         />
+        <p className="max-w-2xl text-xs text-muted">
+          Rules run top to bottom on imports and Manual transactions: per field the first match
+          wins, Tags add up, and fields you edited by hand are never changed.
+        </p>
         <AddDrawer
           kind="rule"
           title="Add Rule"

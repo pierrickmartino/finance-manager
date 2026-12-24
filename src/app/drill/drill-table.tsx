@@ -31,7 +31,7 @@ export function DrillTable<T extends TransactionListItem>({
   extraColumn,
 }: DrillTableProps<T>) {
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table aria-label="Drill-down Transactions" className="w-full text-sm">
         <thead className="border-b border-rule">
           <tr>

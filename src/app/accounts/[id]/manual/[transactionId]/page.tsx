@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -9,7 +10,6 @@ import { getManualTransaction } from '@/server/services/transactions/manual';
 import { deleteManualTransactionAction, updateManualTransactionAction } from '../../actions';
 import { ConfirmActionButton } from '@/app/imports/confirm-action-button';
 import { ManualTransactionForm } from '../../manual-transaction-form';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
 import { NavTransition } from '@/components/nav-transition';
 
 export const metadata: Metadata = { title: 'Manual transaction · Finance Manager' };
@@ -36,18 +36,22 @@ export default async function ManualTransactionPage({ params }: ManualTransactio
   return (
     <NavTransition>
       <section className="flex flex-col gap-6">
-        <div className="flex flex-col gap-1">
-          <h1 className={PAGE_TITLE_CLASS}>Manual transaction</h1>
-          <p className="text-sm text-ink-soft">
-            {transaction.rawDescription} · {fmt.date(transaction.bookingDate)} ·{' '}
-            <span className="tabular-nums">
-              {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
-            </span>
-          </p>
-          <Link href={historyHref} className="text-sm underline">
-            History of this Transaction
-          </Link>
-        </div>
+        <PageHeader
+          title="Manual transaction"
+          context={
+            <>
+              <p>
+                {transaction.rawDescription} · {fmt.date(transaction.bookingDate)} ·{' '}
+                <span className="tabular-nums">
+                  {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
+                </span>
+              </p>
+              <Link href={historyHref} className="underline">
+                History of this Transaction
+              </Link>
+            </>
+          }
+        />
 
         <ManualTransactionForm
           action={updateManualTransactionAction.bind(null, account.id, transaction.id)}

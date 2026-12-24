@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/page-header';
 import { MissingPrerequisite } from '@/components/missing-prerequisite';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -5,8 +6,6 @@ import { BackTo } from '@/app/drill/drill-table';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
 import { NavTransition } from '@/components/nav-transition';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
-import { TitleRow } from '@/components/title-row';
 import { ACCOUNT_KIND_LABELS, type AccountKind } from '@/lib/accounts/kinds';
 import { addHref } from '@/lib/add-param';
 import type { Formatter } from '@/lib/format';
@@ -131,21 +130,15 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
     <NavTransition>
       <AccountsPendingProvider>
         <section className="flex flex-col gap-6">
-          {/* Opened from a figure of Analytics: the way back to it, as a Drill-down has. */}
-          {params.origin === 'analytics' && (
-            <div className="-mb-3">
-              <BackTo {...backLink(originFromParams(params))} />
-            </div>
-          )}
-          <TitleRow aside={<AddAccountButton />}>
-            <h1 className={PAGE_TITLE_CLASS}>Accounts</h1>
-          </TitleRow>
-
-          {notice && (
-            <p role="status" className="-mt-3 text-sm text-muted">
-              {notice}
-            </p>
-          )}
+          <PageHeader
+            title="Accounts"
+            // Opened from a figure of Analytics: the way back to it, as a Drill-down has.
+            back={
+              params.origin === 'analytics' && <BackTo {...backLink(originFromParams(params))} />
+            }
+            context={notice && <p role="status">{notice}</p>}
+            primary={<AddAccountButton />}
+          />
 
           {/* Real Estate and Life policies are in CHF: with no Account, no FX rate is needed. */}
           {hasAccounts && <RateStatusNotice status={rateStatus} fmt={fmt} />}
@@ -251,9 +244,7 @@ function FirstAccount({ banks, holders, kind, includingPension, fmt }: FirstAcco
   return (
     <AccountsPendingProvider>
       <section className="flex flex-col gap-6">
-        <TitleRow aside={<AddAccountButton />}>
-          <h1 className={PAGE_TITLE_CLASS}>Accounts</h1>
-        </TitleRow>
+        <PageHeader title="Accounts" primary={<AddAccountButton />} />
         <NoAccountYet />
         {kind && (
           <Link href={accountsHref({})} className="self-start text-sm text-muted underline">

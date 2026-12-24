@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ChoiceField } from '@/components/choice-field';
@@ -20,7 +21,6 @@ import {
 import { applyRulesAction } from '../actions';
 import { ApplyForm } from './apply-form';
 import { applyInputOf, readApplyValues, type ApplyValues } from './apply-search';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
 
 export const metadata: Metadata = { title: 'Apply Rules · Finance Manager' };
 
@@ -73,13 +73,17 @@ export default async function ApplyRulesPage({ searchParams }: ApplyPageProps) {
 
   return (
     <section className="flex flex-col gap-6">
-      <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
-      <p className="text-sm text-ink-soft">
-        {rule
-          ? 'Runs this Rule (even when disabled) on existing Transactions.'
-          : 'Runs every enabled Rule, in order, on existing Transactions.'}{' '}
-        Fields edited by hand and Transactions in a Transfer are never changed.
-      </p>
+      <PageHeader
+        title={title}
+        context={
+          <p>
+            {rule
+              ? 'Runs this Rule (even when disabled) on existing Transactions.'
+              : 'Runs every enabled Rule, in order, on existing Transactions.'}{' '}
+            Fields edited by hand and Transactions in a Transfer are never changed.
+          </p>
+        }
+      />
 
       <form
         method="get"
@@ -158,7 +162,7 @@ function PreviewSection({ preview, fmt, apply }: PreviewSectionProps) {
       </p>
       <ApplyForm action={apply} count={changedCount} />
       {changes.length > 0 && (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           {changedCount > changes.length && (
             <p className="text-sm text-muted">
               Showing the first {MAX_PREVIEW_ROWS}; applying changes all {changedCount}.

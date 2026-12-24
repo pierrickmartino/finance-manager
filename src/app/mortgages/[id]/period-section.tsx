@@ -138,7 +138,7 @@ interface TranchePeriodTableProps {
 /** Each Tranche over the Period, its figures opening their Drill-downs. */
 function TranchePeriodTable({ tranches, href, fmt }: TranchePeriodTableProps) {
   return (
-    <div className={`${CARD_CLASS} overflow-x-auto`}>
+    <div className={`${CARD_CLASS} relative overflow-x-auto`}>
       <table aria-label="Tranches over the Period" className="w-full text-sm">
         <thead className="border-b border-rule">
           <tr>
@@ -199,7 +199,7 @@ interface PledgedPeriodTableProps {
 /** Each Pledged 3a's Indirect amortisation over the Period, opening its Drill-down. */
 function PledgedPeriodTable({ pledged, href, fmt }: PledgedPeriodTableProps) {
   return (
-    <div className={`${CARD_CLASS} overflow-x-auto`}>
+    <div className={`${CARD_CLASS} relative overflow-x-auto`}>
       <table aria-label="Pledged 3a over the Period" className="w-full text-sm">
         <thead className="border-b border-rule">
           <tr>

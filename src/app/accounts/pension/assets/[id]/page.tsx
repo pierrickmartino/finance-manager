@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { AddButton } from '@/components/add-button';
@@ -5,8 +6,7 @@ import { AddDrawer } from '@/components/add-drawer';
 import { RecordDatedValueForm } from '@/components/dated-values/dated-value-forms';
 import { DatedValuesSection } from '@/components/dated-values/dated-values-section';
 import { NavTransition } from '@/components/nav-transition';
-import { PAGE_TITLE_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
-import { TitleRow } from '@/components/title-row';
+import { SECTION_TITLE_CLASS } from '@/components/surface';
 import { BASE_CURRENCY } from '@/lib/currency';
 import { PENSION_ASSET_TYPE_LABELS } from '@/lib/pension/types';
 import { getServiceContext } from '@/server/app-context';
@@ -52,18 +52,17 @@ export default async function PensionAssetPage({ params }: { params: Promise<{ i
   return (
     <NavTransition>
       <section className="flex flex-col gap-6">
-        <header className="flex flex-col gap-1">
-          <TitleRow
-            aside={
-              <AddButton choices={[{ kind: 'pension-asset-value', item: PENSION_VALUE_NOUN }]} />
-            }
-          >
-            <h1 className={PAGE_TITLE_CLASS}>{pensionAsset.name}</h1>
-          </TitleRow>
-          <p className="text-sm text-muted">
-            {PENSION_ASSET_TYPE_LABELS[pensionAsset.type]} · {pensionAsset.holderName}
-          </p>
-        </header>
+        <PageHeader
+          title={pensionAsset.name}
+          context={
+            <p>
+              {PENSION_ASSET_TYPE_LABELS[pensionAsset.type]} · {pensionAsset.holderName}
+            </p>
+          }
+          primary={
+            <AddButton choices={[{ kind: 'pension-asset-value', item: PENSION_VALUE_NOUN }]} />
+          }
+        />
         <ValueToday label="Value today, before tax" asset={pensionAsset} fmt={fmt} />
         <DatedValuesSection
           noun={PENSION_VALUE_NOUN}

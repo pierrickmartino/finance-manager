@@ -43,7 +43,7 @@ export function DatedValuesSection({ noun, values, ...row }: DatedValuesSectionP
         {title}
       </h2>
       {values.length > 0 && (
-        <div className={`${CARD_CLASS} overflow-x-auto`}>
+        <div className={`${CARD_CLASS} relative overflow-x-auto`}>
           <table aria-label={title} className="w-full text-sm">
             <thead className="border-b border-rule">
               <tr>

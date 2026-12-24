@@ -44,7 +44,7 @@ export function TransferCandidates({ entries, currency, fmt }: TransferCandidate
               <legend className="px-1 text-sm font-medium">
                 {label} · {entry.counterpartyName ?? entry.rawDescription}
               </legend>
-              <div className="overflow-x-auto">
+              <div className="relative overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="border-b border-rule">
                     <tr>

@@ -60,7 +60,7 @@ export function NearDuplicates({ entries, currency, fmt }: NearDuplicatesProps) 
           <legend className="px-1 text-sm font-medium">
             {entry.bankReference ?? entry.counterpartyName ?? fmt.date(entry.bookingDate)}
           </legend>
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table
               aria-label={`Possible duplicate ${entry.fingerprint}`}
               className="w-full text-sm"

@@ -162,7 +162,7 @@ type TableProps = Pick<
 
 function SplitLinesTable({ transaction, lineTransfers, fmt, counterpartHref }: TableProps) {
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table aria-label="Split lines" className="w-full text-sm">
         <thead className="border-b border-rule">
           <tr>

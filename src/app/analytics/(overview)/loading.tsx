@@ -1,5 +1,6 @@
+import { PageHeader } from '@/components/page-header';
 import type { ReactElement } from 'react';
-import { PAGE_TITLE_CLASS, PLACEHOLDER_CLASS } from '@/components/surface';
+import { PLACEHOLDER_CLASS } from '@/components/surface';
 import { RECENT_TRANSACTIONS } from '@/lib/reporting/recent-transactions';
 import {
   ACCOUNT_BALANCES,
@@ -21,7 +22,6 @@ import {
   PAGE_CLASS,
   PARTS_CLASS,
   BREAKDOWN_GROUP,
-  PERIOD_HEADER_CLASS,
   PLACEHOLDER_BLOCK_CLASS,
   SPINE_CLASS,
 } from '../page-grid';
@@ -37,13 +37,11 @@ import { SectionPlaceholder } from '../section';
 export default function Loading(): ReactElement {
   return (
     <section aria-label="Loading Analytics" aria-busy="true" className={PAGE_CLASS}>
-      <header className={PERIOD_HEADER_CLASS}>
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-          <h1 className={PAGE_TITLE_CLASS}>Analytics</h1>
-          <div className={`${PLACEHOLDER_CLASS} h-3 w-36`} />
-        </div>
-        <div className={`${PLACEHOLDER_CLASS} h-8 w-72 max-w-full`} />
-      </header>
+      <PageHeader
+        title="Analytics"
+        context={<div className={`${PLACEHOLDER_CLASS} h-3 w-36`} />}
+        period={<div className={`${PLACEHOLDER_CLASS} h-8 w-72 max-w-full`} />}
+      />
       <div className={PARTS_CLASS}>
         <KeyFiguresPlaceholder />
         <div className={BODY_CLASS}>

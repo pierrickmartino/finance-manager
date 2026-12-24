@@ -1,5 +1,6 @@
+import { PageHeader } from '@/components/page-header';
 import Link from 'next/link';
-import { PAGE_TITLE_CLASS, SECONDARY_BUTTON_CLASS } from '@/components/surface';
+import { SECONDARY_BUTTON_CLASS } from '@/components/surface';
 
 /**
  * An unknown address, or a record that no longer exists (an Account, a Transaction, a Rule…),
@@ -8,7 +9,7 @@ import { PAGE_TITLE_CLASS, SECONDARY_BUTTON_CLASS } from '@/components/surface';
 export default function NotFound() {
   return (
     <section className="flex flex-col gap-4">
-      <h1 className={PAGE_TITLE_CLASS}>Not found</h1>
+      <PageHeader title="Not found" />
       <p className="text-sm text-muted">
         Nothing is at this address. It may have been deleted, or the link may be out of date.
       </p>

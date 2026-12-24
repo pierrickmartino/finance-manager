@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { AddButton } from '@/components/add-button';
@@ -5,8 +6,7 @@ import { AddDrawer } from '@/components/add-drawer';
 import { RecordDatedValueForm } from '@/components/dated-values/dated-value-forms';
 import { DatedValuesSection } from '@/components/dated-values/dated-values-section';
 import { NavTransition } from '@/components/nav-transition';
-import { PAGE_TITLE_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
-import { TitleRow } from '@/components/title-row';
+import { SECTION_TITLE_CLASS } from '@/components/surface';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
 import { tiedTo3aLabel } from '@/lib/pension/types';
@@ -57,18 +57,17 @@ export default async function LifePolicyPage({ params }: { params: Promise<{ id:
   return (
     <NavTransition>
       <section className="flex flex-col gap-6">
-        <header className="flex flex-col gap-1">
-          <TitleRow
-            aside={
-              <AddButton choices={[{ kind: 'life-policy-value', item: SURRENDER_VALUE_NOUN }]} />
-            }
-          >
-            <h1 className={PAGE_TITLE_CLASS}>{lifePolicy.name}</h1>
-          </TitleRow>
-          <p className="text-sm text-muted">
-            Life policy, {tiedTo3aLabel(lifePolicy.isTiedTo3a)} · {lifePolicy.holderName}
-          </p>
-        </header>
+        <PageHeader
+          title={lifePolicy.name}
+          context={
+            <p>
+              Life policy, {tiedTo3aLabel(lifePolicy.isTiedTo3a)} · {lifePolicy.holderName}
+            </p>
+          }
+          primary={
+            <AddButton choices={[{ kind: 'life-policy-value', item: SURRENDER_VALUE_NOUN }]} />
+          }
+        />
         <ValueToday label="Surrender value today, before tax" asset={lifePolicy} fmt={fmt} />
         <DatedValuesSection
           noun={SURRENDER_VALUE_NOUN}

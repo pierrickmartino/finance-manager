@@ -1,7 +1,8 @@
+import type { PeriodPreset } from '@/lib/analytics/period';
+import { PeriodDates } from '@/components/period-dates';
+import { PageHeader } from '@/components/page-header';
 import type { ReactElement } from 'react';
 import { AddButton } from '@/components/add-button';
-import { PAGE_TITLE_CLASS } from '@/components/surface';
-import { TitleRow } from '@/components/title-row';
 import { tagsHref, type TagsPageLocation } from '@/lib/tags/location';
 import { TagsPeriodControl } from './tags-period-control';
 
@@ -10,22 +11,26 @@ interface TagsHeaderProps {
   tagCount: number;
   location: TagsPageLocation;
   today: string;
+  /** Each preset's dates in words. */
+  dates: Record<PeriodPreset, string>;
 }
 
-/** The page's title with its Add button, then the number of Tags and the Period control. */
-export function TagsHeader({ tagCount, location, today }: TagsHeaderProps): ReactElement {
+/** The page's header: the Period's dates and the number of Tags, the Period control, Add Tag. */
+export function TagsHeader({ tagCount, location, today, dates }: TagsHeaderProps): ReactElement {
   return (
-    <header className="flex flex-col gap-2">
-      <TitleRow aside={<AddButton choices={[{ kind: 'tag', item: 'Tag' }]} />}>
-        <h1 className={PAGE_TITLE_CLASS}>Tags</h1>
-      </TitleRow>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <p className="text-sm text-muted">
-          {tagCount} Tag{tagCount === 1 ? '' : 's'}
-        </p>
-        {/* Keyed by location, so More shows the Period read once a pick arrives. */}
-        <TagsPeriodControl key={tagsHref(location)} location={location} today={today} />
-      </div>
-    </header>
+    <PageHeader
+      title="Tags"
+      context={
+        <>
+          <PeriodDates dates={dates[location.period]} presetDates={dates} />
+          <p>
+            {tagCount} Tag{tagCount === 1 ? '' : 's'}
+          </p>
+        </>
+      }
+      // Keyed by location, so More shows the Period read once a pick arrives.
+      period={<TagsPeriodControl key={tagsHref(location)} location={location} today={today} />}
+      primary={<AddButton choices={[{ kind: 'tag', item: 'Tag' }]} />}
+    />
   );
 }

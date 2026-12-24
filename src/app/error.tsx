@@ -1,11 +1,8 @@
 'use client';
 
+import { PageHeader } from '@/components/page-header';
 import Link from 'next/link';
-import {
-  PAGE_TITLE_CLASS,
-  PRIMARY_BUTTON_CLASS,
-  SECONDARY_BUTTON_CLASS,
-} from '@/components/surface';
+import { PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from '@/components/surface';
 import { digestOf } from '@/lib/error-digest';
 
 interface ErrorPageProps {
@@ -24,7 +21,7 @@ export default function ErrorPage({ error, retry }: ErrorPageProps) {
   const digest = digestOf(error);
   return (
     <section className="flex flex-col gap-4">
-      <h1 className={PAGE_TITLE_CLASS}>Something went wrong</h1>
+      <PageHeader title="Something went wrong" />
       <p role="alert" className="text-sm text-negative">
         Couldn&apos;t load this page.
       </p>

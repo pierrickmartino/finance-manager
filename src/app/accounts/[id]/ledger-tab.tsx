@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import { PeriodPendingProvider, PeriodPendingRegion } from '@/app/analytics/period-pending';
+import { PeriodPendingRegion } from '@/app/analytics/period-pending';
 import { ledgerTransactionsHref, openTileOf, type AccountTile } from '@/lib/accounts/links';
-import { periodDates, presetLabel } from '@/lib/analytics/period';
+import { presetLabel } from '@/lib/analytics/period';
 import type { Formatter } from '@/lib/format';
 import { getServiceContext } from '@/server/app-context';
 import type { Account } from '@/server/services/accounts';
@@ -49,7 +49,7 @@ export async function LedgerTab({
     readLedgerSpending(ctx, account.id, ledger.period),
     selected ? loadTransactionView(ctx, selected, ledgerDetailList(list)) : null,
   ]);
-  const controlOf = (openTile?: AccountTile) => (
+  const controlOf = (openTile: AccountTile) => (
     <LedgerPeriodControl
       key={ledger.preset}
       accountId={account.id}
@@ -60,41 +60,36 @@ export async function LedgerTab({
     />
   );
   return (
-    <PeriodPendingProvider>
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {controlOf()}
-          <p className="text-sm text-muted">
-            <span className="font-medium text-ink-soft">
-              {presetLabel(ledger.preset, ledger.period.to)}
-            </span>{' '}
-            · {periodDates(ledger.period)} · amounts in {account.currency}
-          </p>
-        </div>
-        <PeriodPendingRegion>
-          <AccountTiles
-            ledger={ledger}
-            spending={spending}
-            snapshots={snapshots}
-            mismatchNotice={<MismatchNotice account={account} snapshots={snapshots} fmt={fmt} />}
-            ledgerDetail={
-              <LedgerDetail ledger={ledger} selected={opened ? selected : ''} fmt={fmt} />
-            }
-            controlOf={controlOf}
-            fmt={fmt}
-          />
-        </PeriodPendingRegion>
-        {/* After the tiles: a dialog shown later stands above the ones before it. */}
-        {opened && (
-          <LedgerDrawerPanel
-            view={opened}
-            fmt={fmt}
-            ledger={list}
-            tile={openTileOf(new URLSearchParams({ tile })) ?? 'ledger'}
-          />
-        )}
-      </div>
-    </PeriodPendingProvider>
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-muted">
+        <span className="font-medium text-ink-soft">
+          {presetLabel(ledger.preset, ledger.period.to)}
+        </span>{' '}
+        · amounts in {account.currency}
+      </p>
+      <PeriodPendingRegion>
+        <AccountTiles
+          ledger={ledger}
+          spending={spending}
+          snapshots={snapshots}
+          mismatchNotice={<MismatchNotice account={account} snapshots={snapshots} fmt={fmt} />}
+          ledgerDetail={
+            <LedgerDetail ledger={ledger} selected={opened ? selected : ''} fmt={fmt} />
+          }
+          controlOf={controlOf}
+          fmt={fmt}
+        />
+      </PeriodPendingRegion>
+      {/* After the tiles: a dialog shown later stands above the ones before it. */}
+      {opened && (
+        <LedgerDrawerPanel
+          view={opened}
+          fmt={fmt}
+          ledger={list}
+          tile={openTileOf(new URLSearchParams({ tile })) ?? 'ledger'}
+        />
+      )}
+    </div>
   );
 }
 
