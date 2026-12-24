@@ -1,15 +1,8 @@
-import type { Formatter } from '@/lib/format';
-import { BASE_CURRENCY } from '@/lib/currency';
 import type { Payee } from '@/server/services/payees';
 import { payeesHref, type PayeesLocation } from './location';
 
 /** What the page shows for a Payee with nothing in the Period. */
 export const NO_PAYEE_TOTAL = '—';
-
-/** A Payee total (GLOSSARY) in CHF, or a dash when the Payee had nothing in the Period. */
-export function payeeTotalText(totalMinor: number | null, fmt: Formatter): string {
-  return totalMinor === null ? NO_PAYEE_TOTAL : fmt.amount(totalMinor, { currency: BASE_CURRENCY });
-}
 
 /**
  * What a tile's count of Transactions means, for its description: the Payee total's

@@ -1,13 +1,14 @@
+import { TotalAmount } from '@/components/total-amount';
 import Link from 'next/link';
 import type { ReactElement } from 'react';
 import { FigureLink } from '@/app/analytics/card/figure-link';
 import {
   BADGE_CLASS,
-  GROUP_LABEL_CLASS,
   HEADLINE_AMOUNT_CLASS,
   TEXT_LINK_CLASS,
+  FIGURE_LABEL_CLASS,
 } from '@/components/surface';
-import { BASE_CURRENCY } from '@/lib/currency';
+
 import type { Formatter } from '@/lib/format';
 import { transactionCountLabel } from '@/lib/text';
 import type { Tag, TagDates, TagReport } from '@/server/services/tags';
@@ -125,7 +126,7 @@ function Total({ report, periodLabel, location, fmt }: TotalProps) {
   const hasLeftOut = leftOut.transferSideCount > 0 || leftOut.unconvertedCount > 0;
   return (
     <dl className="flex flex-col gap-1 p-4">
-      <dt className={GROUP_LABEL_CLASS}>Total · {periodLabel}</dt>
+      <dt className={FIGURE_LABEL_CLASS}>Total · {periodLabel}</dt>
       {totalMinor === null ? (
         <dd className="text-sm text-muted">
           {hasLeftOut ? 'Nothing counted in the Period' : 'No activity in the Period'}
@@ -134,16 +135,16 @@ function Total({ report, periodLabel, location, fmt }: TotalProps) {
         <>
           <dd className={HEADLINE_AMOUNT_CLASS}>
             <FigureLink href={tagDrillHref(location, queries.total)}>
-              {fmt.amount(totalMinor, { currency: BASE_CURRENCY })}
+              <TotalAmount minor={totalMinor} fmt={fmt} />
             </FigureLink>
           </dd>
           <dd className="text-xs text-muted tabular-nums">
             <FigureLink href={tagDrillHref(location, queries.out)}>
-              out {fmt.amount(outMinor)}
+              out {fmt.amount(Math.abs(outMinor), { isWhole: true })}
             </FigureLink>{' '}
             ·{' '}
             <FigureLink href={tagDrillHref(location, queries.in)}>
-              in {fmt.amount(inMinor)}
+              in {fmt.amount(inMinor, { isWhole: true })}
             </FigureLink>{' '}
             · {transactionCountLabel(transactionCount)}
           </dd>

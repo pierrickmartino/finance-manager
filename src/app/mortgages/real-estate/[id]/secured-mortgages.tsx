@@ -1,3 +1,5 @@
+import { owedOf } from '@/lib/mortgages/owed';
+import { KeyFigure } from '@/components/key-figures';
 import {
   DATA_CELL_CLASS,
   DATA_HEAD_CLASS,
@@ -6,13 +8,7 @@ import {
   DataTable,
 } from '@/components/data-table';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
-import {
-  GROUP_LABEL_CLASS,
-  HEADLINE_AMOUNT_CLASS,
-  SECTION_TITLE_CLASS,
-  ROW_LINK_CLASS,
-} from '@/components/surface';
+import { SECTION_TITLE_CLASS, ROW_LINK_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { mortgagePath } from '@/lib/mortgages/links';
 import { wholeChf } from '@/lib/real-estate/format';
@@ -23,25 +19,6 @@ import type { RealEstateSummary } from '@/server/services/mortgages';
 function WholeChf({ minor, fmt }: { minor: number | null; fmt: Formatter }) {
   if (minor === null) return <span className="text-muted">—</span>;
   return <>{wholeChf(minor, fmt)}</>;
-}
-
-interface FigureProps {
-  id: string;
-  label: string;
-  note: string | null;
-  children: ReactNode;
-}
-
-function Figure({ id, label, note, children }: FigureProps) {
-  return (
-    <div role="group" aria-labelledby={id} className="flex flex-col gap-1">
-      <span id={id} className={GROUP_LABEL_CLASS}>
-        {label}
-      </span>
-      <span className={HEADLINE_AMOUNT_CLASS}>{children}</span>
-      {note && <span className="text-sm text-muted">{note}</span>}
-    </div>
-  );
 }
 
 const NO_RATE_NOTE = `No FX rate yet to convert every loan Account to ${BASE_CURRENCY}.`;
@@ -60,16 +37,20 @@ export function EquityFigures({ summary, fmt }: { summary: RealEstateSummary; fm
   if (summary.mortgages.length === 0) return null;
   return (
     <>
-      <Figure id="equity" label="Equity" note={summary.equityMinor === null ? NO_RATE_NOTE : null}>
+      <KeyFigure
+        id="equity"
+        label="Equity"
+        note={summary.equityMinor === null ? NO_RATE_NOTE : null}
+      >
         <WholeChf minor={summary.equityMinor} fmt={fmt} />
-      </Figure>
-      <Figure id="loan-to-value" label="Loan-to-value" note={loanToValueNote(summary)}>
+      </KeyFigure>
+      <KeyFigure id="loan-to-value" label="Loan-to-value" note={loanToValueNote(summary)}>
         {summary.loanToValue === null ? (
           <span className="text-muted">—</span>
         ) : (
           fmt.percent(summary.loanToValue)
         )}
-      </Figure>
+      </KeyFigure>
     </>
   );
 }
@@ -111,7 +92,14 @@ export function SecuredMortgagesSection({
                 </Link>
               </td>
               <td className={DATA_NUMBER_CLASS}>
-                <WholeChf minor={mortgage.outstandingBalanceMinor} fmt={fmt} />
+                <WholeChf
+                  minor={
+                    mortgage.outstandingBalanceMinor === null
+                      ? null
+                      : owedOf(mortgage.outstandingBalanceMinor)
+                  }
+                  fmt={fmt}
+                />
               </td>
             </tr>
           ))}

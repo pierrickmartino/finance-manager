@@ -1,19 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Payee } from '@/server/services/payees';
-import { createFormatter, DEFAULT_DISPLAY_SETTINGS } from '@/lib/format';
-import { filterPayees, payeeCountText, payeeHref, payeeTotalText } from './view';
-
-describe('payeeTotalText', () => {
-  const fmt = createFormatter(DEFAULT_DISPLAY_SETTINGS);
-
-  test('shows a Payee total in CHF', () => {
-    expect(payeeTotalText(-123450, fmt)).toBe("CHF -1'234.50");
-  });
-
-  test('shows a dash for a Payee with nothing in the Period', () => {
-    expect(payeeTotalText(null, fmt)).toBe('—');
-  });
-});
+import { filterPayees, payeeCountText, payeeHref } from './view';
 
 describe('payeeCountText', () => {
   test('says what the count is: Transactions in the Period', () => {

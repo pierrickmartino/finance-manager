@@ -1,3 +1,4 @@
+import { TotalAmount } from '@/components/total-amount';
 import { Icon } from '@/components/app-shell/icon';
 import { GoLink } from '@/components/links';
 import { ActionForm } from '@/components/action-form';
@@ -35,7 +36,6 @@ import { categoryTransactionsHref, groupTransactionsHref } from './category-link
 import { categoriesHref, type CategoriesPageLocation } from './location';
 import { seriesColor } from './stacked-bars';
 import { TypeBadge, TypeSelect } from './styles';
-import { categoryTotalText } from './view';
 
 interface GroupDetailProps {
   group: CategoryGroup;
@@ -312,7 +312,7 @@ function TotalLine({ totalMinor, transactionCount, periodLabel, href, fmt }: Tot
   return (
     <p className="px-4 pt-3 text-sm text-muted">
       <span className="font-medium text-ink tabular-nums">
-        {categoryTotalText(totalMinor, fmt)}
+        <TotalAmount minor={totalMinor} fmt={fmt} />
       </span>
       {' · '}
       {href && transactionCount > 0 ? (

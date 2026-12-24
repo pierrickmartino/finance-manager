@@ -1,5 +1,8 @@
 'use client';
 
+import type { Formatter } from '@/lib/format';
+import { KeyFigure, KeyFigures } from '@/components/key-figures';
+import { TotalAmount } from '@/components/total-amount';
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'motion/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -14,8 +17,8 @@ import {
 } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
 import { isPlainClick } from '@/components/period-segments';
-import { RollingAmount } from '@/components/rolling-amount';
-import { GROUP_LABEL_CLASS, KEY_FIGURE_AMOUNT_CLASS, ROW_LINK_CLASS } from '@/components/surface';
+
+import { GROUP_LABEL_CLASS, ROW_LINK_CLASS } from '@/components/surface';
 import { BASE_CURRENCY } from '@/lib/currency';
 import { FlowEntry } from './category-flow-entry';
 import {
@@ -84,7 +87,7 @@ export function CategoryFlow({ flow, location }: CategoryFlowProps) {
   const isOpen = layout.parts.length > 0;
   const x = COLUMNS[isNarrow ? (isOpen ? 'narrowOpen' : 'narrow') : isOpen ? 'wideOpen' : 'wide'];
   const isAlone = isNarrow && isOpen;
-  const money = (minor: number) => fmt.amount(minor, { currency: BASE_CURRENCY });
+  const money = (minor: number) => fmt.amount(minor, { currency: BASE_CURRENCY, isWhole: true });
 
   const isShown = ({ groupId, categoryId }: Pick<FlowNode, 'groupId' | 'categoryId'>) =>
     groupId === shown.groupId && (!categoryId || categoryId === shown.categoryId);
@@ -127,7 +130,7 @@ export function CategoryFlow({ flow, location }: CategoryFlowProps) {
     // Every movement below takes this transition, so reduced motion stills them all.
     <MotionConfig reducedMotion="user" transition={isReduced ? STILL : SPRING}>
       <nav aria-label="Category groups" className="flex min-w-0 flex-col gap-5">
-        <FlowFigures flow={flow} money={money} />
+        <FlowFigures flow={flow} fmt={fmt} />
         <div ref={ref}>
           {layout.height > 0 ? (
             <motion.div
@@ -283,26 +286,24 @@ const asNode = ({ id, name }: FlowGroupName): FlowNode => ({
 });
 
 /** Money in, money out and what the one leaves of the other. */
-function FlowFigures({ flow, money }: { flow: Flow; money: (minor: number) => string }) {
+function FlowFigures({ flow, fmt }: { flow: Flow; fmt: Formatter }) {
   const figures = [
-    { label: 'Money in', minor: flow.inMinor },
-    { label: 'Money out', minor: flow.outMinor },
+    { id: 'flow-in', label: 'Money in', minor: flow.inMinor },
+    { id: 'flow-out', label: 'Money out', minor: flow.outMinor },
     {
+      id: 'flow-net',
       label: flow.netMinor < 0 ? 'Shortfall' : 'Left over',
       minor: Math.abs(flow.netMinor),
     },
   ];
   return (
-    <dl className="flex flex-wrap gap-x-12 gap-y-3">
-      {figures.map(({ label, minor }) => (
-        <div key={label}>
-          <dt className={GROUP_LABEL_CLASS}>{label}</dt>
-          <dd className={KEY_FIGURE_AMOUNT_CLASS}>
-            <RollingAmount text={money(minor)} />
-          </dd>
-        </div>
+    <KeyFigures>
+      {figures.map(({ id, label, minor }) => (
+        <KeyFigure key={id} id={id} label={label}>
+          <TotalAmount minor={minor} fmt={fmt} isRolling />
+        </KeyFigure>
       ))}
-    </dl>
+    </KeyFigures>
   );
 }
 

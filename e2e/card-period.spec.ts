@@ -257,7 +257,7 @@ test("pinning Profit and loss compares it with its own Comparison period, the Ke
   await expect(cardPeriodMark(page, name)).toHaveText('Pinned to Year to date');
   for (const row of ['Income', 'Expense', 'Profit', 'Net cash flow']) {
     await expect(statementChange(row)).toHaveAccessibleName(
-      new RegExp(` vs 1 Jan( – \\d+ \\w+)? ${LAST_YEAR}$`),
+      new RegExp(` vs 01\\.01\\.${LAST_YEAR}( – [\\d.]+)?$`),
     );
   }
   expect(
@@ -271,7 +271,7 @@ test("pinning Profit and loss compares it with its own Comparison period, the Ke
     .toEqual({ period: 'rolling-30-days', 'profit-and-loss': 'year-to-date' });
   await expect(picker).toHaveValue('year-to-date');
   await expect(statementChange('Income')).toHaveAccessibleName(
-    new RegExp(` vs 1 Jan( – \\d+ \\w+)? ${LAST_YEAR}$`),
+    new RegExp(` vs 01\\.01\\.${LAST_YEAR}( – [\\d.]+)?$`),
   );
 
   // Income's Drill-down over Year to date, and back to the page with its Period and the pin.

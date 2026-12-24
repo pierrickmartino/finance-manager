@@ -158,7 +158,7 @@ export async function keyFigures(
       {
         id: 'netCashFlow',
         label: 'Net cash flow',
-        caption: periodCaption(reading.period, { from, to: today }),
+        caption: periodCaption(reading.period, { from, to: today }, comparison.writeDate),
         value: netCashFlowValue,
         isEmpty: false,
         href: analyticsDrillUrl(reading.page, flow.query, {}),

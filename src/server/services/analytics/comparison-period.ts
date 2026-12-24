@@ -1,4 +1,10 @@
-import { isReadFromPresetStart, presetComparison, type Period } from '@/lib/analytics/period';
+import {
+  isReadFromPresetStart,
+  presetComparison,
+  type Period,
+  periodDates,
+  type DateWriter,
+} from '@/lib/analytics/period';
 import { addDays, dateParts, daysBetween, yearsEarlier } from '@/lib/dates';
 import { MONTH_NAMES } from '@/lib/format';
 import { periodOf, type DateSpan } from '../reporting/periods';
@@ -49,8 +55,12 @@ function inWords(iso: string) {
   return { year, month: MONTH_NAMES[month - 1]!, day };
 }
 
-/** A period's dates as the change line says them: "vs 1–22 Oct", the year only when not today's. */
-export function comparisonLabel(period: DateSpan, today: string): string {
+/**
+ * A period's dates as the change line says them: in full where a page writes dates its reader's
+ * way (`write`), else in words, "vs 1–22 Oct", the year only when not today's.
+ */
+export function comparisonLabel(period: DateSpan, today: string, write?: DateWriter): string {
+  if (write) return `vs ${periodDates(period, write)}`;
   const [from, to] = [inWords(period.from), inWords(period.to)];
   const year = to.year === dateParts(today).year ? '' : ` ${to.year}`;
   if (period.from === period.to) return `vs ${to.day} ${to.month}${year}`;

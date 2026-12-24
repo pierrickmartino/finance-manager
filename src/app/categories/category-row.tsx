@@ -1,3 +1,4 @@
+import { TotalAmount } from '@/components/total-amount';
 import { Icon } from '@/components/app-shell/icon';
 import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
@@ -25,7 +26,7 @@ import { DANGER_BUTTON_CLASS, GHOST_BUTTON_CLASS, TEXT_LINK_CLASS } from '@/comp
 import { categoryTransactionsHref } from './category-links';
 import { CategoryNameLink } from './category-name-link';
 import { mergeConfirmations, moveConfirmations, periodDays } from './edits';
-import { categoryTotalText, groupsByType, sparklineIntervals, usagePercent } from './view';
+import { groupsByType, sparklineIntervals, usagePercent } from './view';
 
 /** The row's columns after the name, shared with the list's header row so they line up. */
 export const ROW_COLUMN_CLASS = {
@@ -116,7 +117,7 @@ export function CategoryRow({
         )}
       </span>
       <span className={`${ROW_COLUMN_CLASS.total} text-sm tabular-nums`}>
-        {categoryTotalText(totalMinor, fmt)}
+        <TotalAmount minor={totalMinor} fmt={fmt} />
       </span>
       <span className={`${ROW_COLUMN_CLASS.count} text-sm`}>
         <PeriodCount category={category} total={total} />

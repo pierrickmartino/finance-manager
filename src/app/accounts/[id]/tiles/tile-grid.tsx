@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useRef, type MouseEvent, type ReactNode } from 'react';
 import { isPlainClick } from '@/components/period-segments';
-import { TILE_RADIUS, ROW_LINK_IN_GROUP_CLASS } from '@/components/surface';
+import { ROW_LINK_IN_GROUP_CLASS, SECTION_TITLE_CLASS, TILE_RADIUS } from '@/components/surface';
 import { openTileOf, TILE_PARAM, type AccountTile } from '@/lib/accounts/links';
 import { ADD_PARAM } from '@/lib/add-param';
 import { GROW, layoutIdOf, OpenTile } from './open-tile';
@@ -70,7 +70,7 @@ export function TileGrid({ tiles }: { tiles: readonly Tile[] }) {
           >
             <h2
               id={`${id}-tile`}
-              className={`text-sm font-medium ${ROW_LINK_IN_GROUP_CLASS} ${isWarning ? 'text-warning' : 'text-muted group-hover:text-ink'}`}
+              className={`${SECTION_TITLE_CLASS} ${ROW_LINK_IN_GROUP_CLASS} ${isWarning ? 'text-warning' : ''}`}
             >
               <Link
                 href={hrefOf(id)}

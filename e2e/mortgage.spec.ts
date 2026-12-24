@@ -1,4 +1,5 @@
 import { chooseOption } from './support/accounts';
+import { createFormatter, DEFAULT_DISPLAY_SETTINGS } from '../src/lib/format';
 import { addDrawer, openAddFromMenu } from './support/add-drawer';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { archiveAccount, createAccount } from '../src/server/services/accounts';
@@ -18,6 +19,8 @@ import { linkTransfer, splitLineSide, transactionSide } from '../src/server/serv
 import { restoreAccounts } from './support/attention';
 import { withServices } from './support/services';
 
+/** A date as the default Settings write it, as in a Tranche's name. */
+const writeDate = createFormatter(DEFAULT_DISPLAY_SETTINGS).date;
 const OPENING_DATE = '2021-01-01';
 /** The SARON Tranche starts after the loan Account's first Transaction (ADR-0043). */
 const SARON_START = '2022-01-01';
@@ -78,7 +81,7 @@ async function seedPayments(household: Household, suffix: number): Promise<strin
     const group = await createCategoryGroup(ctx, { name: `Housing ${suffix}`, type: 'expense' });
     const interest = await createCategory(ctx, { groupId: group.id, name: 'Mortgage interest' });
     const fixed = (await listTrancheChoices(ctx, { currency: 'CHF' })).find(
-      (choice) => choice.name === `Mortgage account ${suffix} · ${OPENING_DATE}`,
+      (choice) => choice.name === `Mortgage account ${suffix} · ${writeDate(OPENING_DATE)}`,
     )!;
     const manual = async (accountId: string, daysAgo: number, amountMinor: number) =>
       (
@@ -173,8 +176,8 @@ test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest
   const household = await seedAccounts(suffix);
   const mortgageName = `Home ${suffix}`;
   const loan = `Mortgage account ${suffix}`;
-  const fixed = `${loan} · ${OPENING_DATE}`;
-  const saron = `${loan} · ${SARON_START}`;
+  const fixed = `${loan} · ${writeDate(OPENING_DATE)}`;
+  const saron = `${loan} · ${writeDate(SARON_START)}`;
 
   const realEstateName = `House ${suffix}`;
   await withServices((ctx) => createRealEstate(ctx, { name: realEstateName }));
@@ -248,9 +251,9 @@ test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest
   await expect(row(saron)).toContainText("CHF -300'000.00");
   // The 2021 fee is the bank's, in no Tranche.
   await expect(row('Not in any Tranche')).toContainText('CHF -100.00');
-  await expect(figure(page, 'Outstanding balance')).toContainText("CHF -795'100.00");
+  await expect(figure(page, 'Outstanding balance')).toContainText("CHF 795'100");
   // Outstanding balance less the Pledged 3a balance of CHF 27'000.
-  await expect(figure(page, 'Net debt')).toContainText("CHF -768'100.00");
+  await expect(figure(page, 'Net debt')).toContainText("CHF 768'100");
 
   await expect(figure(page, 'Mortgage interest')).toContainText("CHF 1'250.00");
   const debtReduction = page.getByRole('region', { name: 'Debt reduction' });
@@ -270,7 +273,7 @@ test('a Split line of a loan Account linked as a Transfer names the Tranche it r
 }) => {
   const suffix = Date.now();
   const household = await seedAccounts(suffix);
-  const fixed = `Mortgage account ${suffix} · ${OPENING_DATE}`;
+  const fixed = `Mortgage account ${suffix} · ${writeDate(OPENING_DATE)}`;
   const { payment } = await withServices(async (ctx) => {
     const realEstate = await createRealEstate(ctx, { name: `Home ${suffix}` });
     const mortgage = await createMortgage(ctx, {

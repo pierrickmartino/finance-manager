@@ -57,14 +57,13 @@ export default async function RecurringPaymentsPage() {
           <p>Recognised from your recorded expenses. Nothing is scheduled or entered in advance.</p>
         }
       />
-      {isEmpty ? <EmptyState /> : <PaymentSections list={list} today={today} fmt={fmt} />}
+      {isEmpty ? <EmptyState /> : <PaymentSections list={list} fmt={fmt} />}
     </section>
   );
 }
 
 /** What every row needs to say when and how much. */
 interface RowContext {
-  today: string;
   fmt: Formatter;
 }
 
@@ -73,15 +72,13 @@ interface PaymentSectionsProps extends RowContext {
 }
 
 /** The total beside the listed series, then the collapsed Ended and Dismissed sections. */
-function PaymentSections({ list, today, fmt }: PaymentSectionsProps) {
+function PaymentSections({ list, fmt }: PaymentSectionsProps) {
   const { recurringPayments, ended, dismissed } = sectionsOf(list);
   return (
     <>
-      <WhatIfPayments
-        payments={recurringPayments.map((payment) => paymentRowData(payment, today, fmt))}
-      />
-      {ended.length > 0 && <EndedSection ended={ended} today={today} fmt={fmt} />}
-      <DismissedSection payments={dismissed} today={today} fmt={fmt} />
+      <WhatIfPayments payments={recurringPayments.map((payment) => paymentRowData(payment, fmt))} />
+      {ended.length > 0 && <EndedSection ended={ended} fmt={fmt} />}
+      <DismissedSection payments={dismissed} fmt={fmt} />
     </>
   );
 }
@@ -95,12 +92,12 @@ interface PaymentRowsProps extends RowContext {
   action: 'dismiss' | 'restore';
 }
 
-function PaymentRows({ payments, action, today, fmt }: PaymentRowsProps) {
+function PaymentRows({ payments, action, fmt }: PaymentRowsProps) {
   return payments.map((payment) => (
     <PaymentRow
       key={paymentKey(payment)}
       payment={payment}
-      today={today}
+
       fmt={fmt}
       action={
         action === 'dismiss' ? (
@@ -118,7 +115,7 @@ interface EndedSectionProps extends RowContext {
 }
 
 /** The Ended series, collapsed: a native disclosure, no client script. */
-function EndedSection({ ended, today, fmt }: EndedSectionProps) {
+function EndedSection({ ended, fmt }: EndedSectionProps) {
   return (
     <section aria-label="Ended" className={`${CARD_CLASS} text-sm`}>
       <details>
@@ -131,7 +128,7 @@ function EndedSection({ ended, today, fmt }: EndedSectionProps) {
           aria-label="Ended Recurring payments"
           className="divide-y divide-rule border-t border-rule"
         >
-          <PaymentRows payments={ended} today={today} fmt={fmt} action="dismiss" />
+          <PaymentRows payments={ended} fmt={fmt} action="dismiss" />
         </ul>
       </details>
     </section>
@@ -143,14 +140,14 @@ interface DismissedSectionProps extends RowContext {
 }
 
 /** The dismissed series, collapsed: out of the total, each with a Restore button. */
-function DismissedSection({ payments, today, fmt }: DismissedSectionProps) {
+function DismissedSection({ payments, fmt }: DismissedSectionProps) {
   if (payments.length === 0) return null;
   return (
     <section aria-label="Dismissed" className={`${CARD_CLASS} py-2.5 text-sm`}>
       <details>
         <summary className="cursor-pointer px-4 text-muted">Dismissed ({payments.length})</summary>
         <ul aria-label="Dismissed Recurring payments" className="mt-2 divide-y divide-rule">
-          <PaymentRows payments={payments} today={today} fmt={fmt} action="restore" />
+          <PaymentRows payments={payments} fmt={fmt} action="restore" />
         </ul>
       </details>
     </section>
@@ -167,7 +164,7 @@ interface PaymentRowProps extends PaymentProps, RowContext {
   action: ReactNode;
 }
 
-function PaymentRow({ payment, today, fmt, action }: PaymentRowProps) {
+function PaymentRow({ payment, fmt, action }: PaymentRowProps) {
   return (
     <li className="grid gap-x-6 gap-y-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:items-baseline">
       <PaymentSummary payment={payment} fmt={fmt} />
@@ -175,7 +172,7 @@ function PaymentRow({ payment, today, fmt, action }: PaymentRowProps) {
         {payment.state === 'ended' ? (
           <>Last charged {fmt.date(payment.lastChargeDate)}</>
         ) : (
-          <>Next {aroundDate(payment.nextExpectedDate, today)}</>
+          <>Next {aroundDate(payment.nextExpectedDate, fmt)}</>
         )}
       </p>
       <YearlyCost payment={payment} fmt={fmt} />

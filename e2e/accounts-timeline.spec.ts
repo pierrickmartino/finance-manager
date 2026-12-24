@@ -131,7 +131,7 @@ test("a Bank's name shows it alone, its total in the page's place", async ({ pag
   const bank = page.getByRole('button', { name: bankName });
   await bank.click();
   await expect(bank).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('group', { name: bankName })).toContainText("CHF 1'500.00");
+  await expect(page.getByRole('group', { name: bankName })).toContainText("CHF 1'500");
   expect((await textContrastFailures(page)).failures).toEqual([]);
 
   await page.getByRole('button', { name: 'Show every Bank' }).click();

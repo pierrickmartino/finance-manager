@@ -12,6 +12,7 @@ import {
 } from '@/lib/analytics/period';
 import { periodTransactions } from '@/lib/analytics/section-transactions';
 import { getServiceContext } from '@/server/app-context';
+import { getFormatter } from '@/server/formatter';
 import { CATEGORIES_PER_INTERVAL, loadCategoriesPerInterval } from '@/server/services/analytics';
 import { PeriodControl } from '../period-control';
 import { PeriodPendingProvider, PeriodPendingRegion } from '../period-pending';
@@ -42,11 +43,12 @@ export default async function CategoriesPerIntervalPage({
   const params = await searchParams;
   const period = periodFromParams(params);
   const interval = intervalFromParams(params);
-  const ctx = await getServiceContext();
+  const [ctx, fmt] = await Promise.all([getServiceContext(), getFormatter()]);
   const { reading, today, presetDates, offeredIntervals, table } = await loadCategoriesPerInterval(
     ctx,
     period,
     interval,
+    fmt.date,
   );
   // Kept as the Period changes; the Period itself comes from the control's own links.
   const keptParams: Record<string, string> = interval ? { interval } : {};
@@ -58,7 +60,7 @@ export default async function CategoriesPerIntervalPage({
           key={categoriesPerIntervalHref(period, interval)}
           title={CATEGORIES_PER_INTERVAL}
           preset={period.preset}
-          dates={periodDates(reading)}
+          dates={periodDates(reading, fmt.date)}
           presetDates={presetDates}
           today={today}
           cardPeriods={NO_PINS}

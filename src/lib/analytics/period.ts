@@ -479,10 +479,10 @@ export function periodLabel(period: Period, today: string): string {
  * days", "All time"), or its start date to today ("1 Jan 2024 – today") for a custom Period, or a
  * preset read from a later start than it gives (cut to the data).
  */
-export function periodCaption(period: Period, dates: DateSpan): string {
+export function periodCaption(period: Period, dates: DateSpan, write?: DateWriter): string {
   return isReadFromPresetStart(period, dates)
     ? presetLabel(period.preset, dates.to)
-    : `${dayInWords(dates.from, true)} – today`;
+    : `${write?.(dates.from) ?? dayInWords(dates.from, true)} – today`;
 }
 
 /** A day in words: "25 Aug", with its year when asked. */
@@ -492,8 +492,16 @@ export function dayInWords(iso: string, withYear = false): string {
   return withYear ? `${words} ${year}` : words;
 }
 
-/** A Period's dates in words: "25 Aug – 22 Nov 2026", the first year only when it differs. */
-export function periodDates({ from, to }: DateSpan): string {
+/** Writes a full date in the user's format: a page passes `fmt.date`. */
+export type DateWriter = (iso: string) => string;
+
+/**
+ * A Period's dates: "25.08.2026 – 22.11.2026" as `write` writes them, or, for a text with no
+ * display settings (the Critique prompt), in words: "25 Aug – 22 Nov 2026", the first year only
+ * when it differs.
+ */
+export function periodDates({ from, to }: DateSpan, write?: DateWriter): string {
+  if (write) return from === to ? write(to) : `${write(from)} – ${write(to)}`;
   if (from === to) return dayInWords(to, true);
   return `${dayInWords(from, from.slice(0, 4) !== to.slice(0, 4))} – ${dayInWords(to, true)}`;
 }
@@ -515,15 +523,19 @@ export function shortcutForPreset(preset: PeriodPreset): string | null {
 }
 
 /**
- * Each preset's dates in words on `today`, cut to the data as each is read (`presetStarts`): what
+ * Each preset's dates on `today`, cut to the data as each is read (`presetStarts`): what
  * the page's header says the moment a preset is picked, before its page arrives.
  */
 export function presetDates(
   today: string,
   dataStart: string | null = null,
+  write?: DateWriter,
 ): Record<PeriodPreset, string> {
   const starts = presetStarts(today, dataStart);
   return Object.fromEntries(
-    PERIOD_PRESETS.map((preset) => [preset, periodDates({ from: starts[preset], to: today })]),
+    PERIOD_PRESETS.map((preset) => [
+      preset,
+      periodDates({ from: starts[preset], to: today }, write),
+    ]),
   ) as Record<PeriodPreset, string>;
 }

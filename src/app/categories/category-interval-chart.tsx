@@ -54,7 +54,9 @@ export function CategoryIntervalChart({
   focusId,
 }: CategoryIntervalChartProps) {
   const fmt = useFormatter();
+  // Its accessible names keep the cents; what is drawn is a total, in whole francs.
   const money = (minor: number) => fmt.amount(minor, { currency: BASE_CURRENCY });
+  const whole = (minor: number) => fmt.amount(minor, { currency: BASE_CURRENCY, isWhole: true });
   const { zeroTop, topMinor, bars } = stackedBars(type, series);
   const { active, chartProps, itemProps, linkClick } = useTapToShow();
   const { rowProps, barProps } = useRovingBars(bars.length);
@@ -68,9 +70,7 @@ export function CategoryIntervalChart({
       <figcaption className="sr-only">{ROVING_BARS_HINT}</figcaption>
       <div className="relative h-72 pt-10" {...chartProps}>
         <div className="relative flex h-full gap-1" {...rowProps}>
-          {topMinor > 0 && (
-            <ScaleLine label={fmt.amount(topMinor, { currency: BASE_CURRENCY, isWhole: true })} />
-          )}
+          {topMinor > 0 && <ScaleLine label={whole(topMinor)} />}
           <span
             aria-hidden
             className="absolute inset-x-0 border-t border-rule-strong"
@@ -114,7 +114,7 @@ export function CategoryIntervalChart({
             bar={bars[active]}
             series={series}
             focusId={focus?.id}
-            money={money}
+            whole={whole}
             index={active}
             count={bars.length}
           />
@@ -139,13 +139,13 @@ interface IntervalPlateProps {
   series: readonly ChartSeries[];
   /** The Category in focus: the plate names it alone. */
   focusId: string | undefined;
-  money: (minor: number) => string;
+  whole: (minor: number) => string;
   index: number;
   count: number;
 }
 
 /** The picked Interval's name, its amount and each Category's part, on the bars' plate. */
-function IntervalPlate({ bar, series, focusId, money, index, count }: IntervalPlateProps) {
+function IntervalPlate({ bar, series, focusId, whole, index, count }: IntervalPlateProps) {
   const left = ((index + 0.5) / count) * 100;
   const parts = series.flatMap((s) => {
     const segment = bar.segments.find((candidate) => candidate.id === s.id);
@@ -161,7 +161,7 @@ function IntervalPlate({ bar, series, focusId, money, index, count }: IntervalPl
       style={{ left: `${left}%` }}
     >
       <p className="font-medium whitespace-nowrap text-ink">{intervalName(bar.interval)}</p>
-      <p className="mt-0.5 text-ink tabular-nums">{money(amount)}</p>
+      <p className="mt-0.5 text-ink tabular-nums">{whole(amount)}</p>
       {!focusId && parts.length > 1 && (
         <ul className="mt-1.5 flex flex-col gap-0.5 border-t border-rule pt-1.5">
           {parts.map((part) => (
@@ -171,7 +171,7 @@ function IntervalPlate({ bar, series, focusId, money, index, count }: IntervalPl
                 style={{ backgroundColor: part.color }}
               />
               <span className="flex-1 text-muted">{part.name}</span>
-              <span className="text-ink tabular-nums">{money(part.valueMinor)}</span>
+              <span className="text-ink tabular-nums">{whole(part.valueMinor)}</span>
             </li>
           ))}
         </ul>

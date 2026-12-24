@@ -1,3 +1,4 @@
+import { KeyFigure, KeyFigures } from '@/components/key-figures';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -8,13 +9,7 @@ import { RecordDatedValueForm } from '@/components/dated-values/dated-value-form
 import { DatedValuesSection } from '@/components/dated-values/dated-values-section';
 import { DateField } from '@/components/date-field';
 import { Button } from '@/components/ui/button';
-import {
-  BADGE_CLASS,
-  GROUP_LABEL_CLASS,
-  HEADLINE_AMOUNT_CLASS,
-  LINK_BUTTON_CLASS,
-  SECTION_TITLE_CLASS,
-} from '@/components/surface';
+import { BADGE_CLASS, LINK_BUTTON_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { wholeChf } from '@/lib/real-estate/format';
 import { realEstatePath } from '@/lib/real-estate/links';
@@ -66,10 +61,10 @@ export default async function RealEstatePage({ params, searchParams }: RealEstat
           period={<DateControl id={summary.id} date={date} today={today} />}
           primary={<AddButton choices={[{ kind: 'valuation', item: 'Valuation' }]} />}
         />
-        <div className="flex flex-wrap gap-x-10 gap-y-4">
+        <KeyFigures>
           <Value summary={summary} today={today} fmt={fmt} />
           <EquityFigures summary={summary} fmt={fmt} />
-        </div>
+        </KeyFigures>
         <SecuredMortgagesSection summary={summary} fmt={fmt} />
         <DatedValuesSection
           noun={VALUATION_NOUN}
@@ -164,13 +159,17 @@ function Value({ summary, today, fmt }: ValueProps) {
         ? 'Before its first Valuation.'
         : null;
   return (
-    <div role="group" aria-labelledby="value" className="flex flex-col gap-1">
-      <span id="value" className={`${GROUP_LABEL_CLASS} flex items-center gap-2`}>
-        {label}
-        {summary.isSold && <span className={BADGE_CLASS.neutral}>Sold</span>}
-      </span>
-      <span className={HEADLINE_AMOUNT_CLASS}>{wholeChf(summary.valueMinor, fmt)}</span>
-      {note && <span className="text-sm text-muted">{note}</span>}
-    </div>
+    <KeyFigure
+      id="value"
+      label={
+        <span className="flex items-center gap-2">
+          {label}
+          {summary.isSold && <span className={BADGE_CLASS.neutral}>Sold</span>}
+        </span>
+      }
+      note={note}
+    >
+      {wholeChf(summary.valueMinor, fmt)}
+    </KeyFigure>
   );
 }

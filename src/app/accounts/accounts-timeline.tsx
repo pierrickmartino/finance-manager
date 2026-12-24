@@ -1,13 +1,13 @@
 'use client';
 
+import { TotalAmount } from '@/components/total-amount';
 import { animate, MotionConfig, useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { CHART_PALETTE } from '@/components/chart-palette';
 import { useFormatter } from '@/components/formatter-provider';
-import { RollingAmount } from '@/components/rolling-amount';
-import { SignedChange } from '@/components/signed-change';
+import { FigureChange } from '@/components/signed-change';
 import {
-  KEY_FIGURE_AMOUNT_CLASS,
+  HEADLINE_AMOUNT_CLASS,
   LINK_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
   TEXT_LINK_CLASS,
@@ -276,21 +276,23 @@ function Total({ label, lines, dates, from, to, note }: TotalProps) {
         <span className="text-muted">{isToday ? 'Today' : `On ${fmt.date(dates[to]!)}`}</span>
       </p>
       {now.counted > 0 ? (
-        <p className={KEY_FIGURE_AMOUNT_CLASS}>
-          <RollingAmount text={fmt.amount(now.amountMinor, { currency: BASE_CURRENCY })} />
+        <p className={HEADLINE_AMOUNT_CLASS}>
+          <TotalAmount minor={now.amountMinor} fmt={fmt} isRolling />
           {now.isPartial && <span className="text-base text-muted"> (partial)</span>}
         </p>
       ) : (
-        <p className={`${KEY_FIGURE_AMOUNT_CLASS} text-muted`}>
+        <p className={`${HEADLINE_AMOUNT_CLASS} text-muted`}>
           <span aria-hidden="true">—</span>
           <span className="sr-only">No total</span>
         </p>
       )}
       {now.counted > 0 && then.counted > 0 && (
         <p className="text-sm tabular-nums">
-          <SignedChange
+          <FigureChange
             minor={now.amountMinor - then.amountMinor}
+            earlierMinor={then.amountMinor}
             currency={BASE_CURRENCY}
+            isWhole
             fmt={fmt}
           />{' '}
           <span className="text-muted">

@@ -14,30 +14,8 @@ import {
   type RecurringPaymentState,
 } from '@/server/services/recurring-payments';
 
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-] as const;
-
-/**
- * A next expected date as the page says it: "around 5 April", with the year when it is not
- * `today`'s ("around 2 January 2026"). The date is an estimate, so it is never written exactly.
- */
-export function aroundDate(iso: string, today: string): string {
-  const [year, month, day] = iso.split('-');
-  const sameYear = year === today.slice(0, 4);
-  return `around ${Number(day)} ${MONTHS[Number(month) - 1]}${sameYear ? '' : ` ${year}`}`;
-}
+/** A next expected date as the page says it: "around 05.04.2025", as it is an estimate. */
+export const aroundDate = (iso: string, fmt: Formatter): string => `around ${fmt.date(iso)}`;
 
 /**
  * How a yearly cost was worked out: the last amount × charges per year ("CHF 21.90 × 12"), and,
@@ -170,7 +148,7 @@ export interface PaymentRowData {
   /** Its Drill-down. */
   href: string;
   cadence: string;
-  /** "Next around 5 April". */
+  /** "Next around 05.04.2025". */
   nextText: string;
   nextDate: string;
   /** In CHF minor units; null, as its text, when there is no FX rate yet. */
@@ -183,11 +161,7 @@ export interface PaymentRowData {
   latestCharges: { key: string; dateText: string; amountText: string }[];
 }
 
-export function paymentRowData(
-  payment: RecurringPayment,
-  today: string,
-  fmt: Formatter,
-): PaymentRowData {
+export function paymentRowData(payment: RecurringPayment, fmt: Formatter): PaymentRowData {
   const { charges, currency, yearlyCost } = payment;
   return {
     key: chargeKey(charges[0]!),
@@ -195,7 +169,7 @@ export function paymentRowData(
     logoUrl: logoUrl(payment.payee.website),
     href: drillHref(payment),
     cadence: cadenceLabel(payment.cadence),
-    nextText: `Next ${aroundDate(payment.nextExpectedDate, today)}`,
+    nextText: `Next ${aroundDate(payment.nextExpectedDate, fmt)}`,
     nextDate: payment.nextExpectedDate,
     yearlyMinor: yearlyCost?.amountMinor ?? null,
     yearlyText: yearlyCost && fmt.amount(yearlyCost.amountMinor, { currency: BASE_CURRENCY }),

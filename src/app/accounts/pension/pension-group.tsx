@@ -1,3 +1,4 @@
+import { TotalAmount } from '@/components/total-amount';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { NAV_FORWARD } from '@/components/nav-transition';
@@ -35,7 +36,7 @@ function GroupSection({ id, title, group, fmt, note, assets, children }: GroupSe
         </h2>
         <p className="font-medium whitespace-nowrap tabular-nums">
           <span className="sr-only">Total </span>
-          {fmt.amount(group.totalMinor, { currency: BASE_CURRENCY })}
+          <TotalAmount minor={group.totalMinor} fmt={fmt} />
           {group.isPartial && <span className="text-sm text-muted"> (partial)</span>}
         </p>
       </div>

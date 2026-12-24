@@ -273,12 +273,12 @@ test('with no Account yet, the Real Estate and Life policies Net worth counts ar
     await expect(
       page.getByRole('region', { name: 'Real Estate' }).getByRole('link', { name: names.home }),
     ).toContainText("CHF 400'000");
-    await expect(total).toContainText("CHF 421'500.00");
+    await expect(total).toContainText("CHF 421'500");
     await expect(total).toContainText('Today');
 
     // On another date too, before the house's first Valuation
     await page.goto('/accounts?date=2024-03-31');
-    await expect(total).toContainText("CHF 21'500.00");
+    await expect(total).toContainText("CHF 21'500");
 
     // The first Account can still be added
     await expect(page.getByText('No Accounts yet.')).toBeVisible();

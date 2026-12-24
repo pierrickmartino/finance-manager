@@ -146,7 +146,7 @@ test('manages Tags on their timeline, with each Tag’s totals and latest Transa
   await expect(telecomPane.getByRole('term')).toHaveText('Total · All time');
   const total = telecomPane.getByRole('definition').first();
   await expect(total).toHaveText(/^CHF\s*-[\d'’.]+$/);
-  await expect(telecomPane.getByRole('definition').nth(1)).toHaveText(/^out -.+ · in 0\.00/);
+  await expect(telecomPane.getByRole('definition').nth(1)).toHaveText(/^out [^-].* · in 0 /);
   // The lane gives the same total beside the name
   await expect(tagLaneRow(page, telecom)).toContainText(await total.innerText());
   await expect(
@@ -444,9 +444,9 @@ test('opens the Transactions behind a Tag’s total, out and in, and returns to 
   const rows = page.locator('tbody tr');
 
   for (const { figure, headline, counted } of [
-    { figure: /^CHF\s*-20\.00$/, headline: /^2 Transactions, total CHF\s*-20\.00$/, counted: 2 },
-    { figure: /^out -30\.00$/, headline: /^1 Transaction, total CHF\s*-30\.00$/, counted: 1 },
-    { figure: /^in 10\.00$/, headline: /^1 Transaction, total CHF\s*10\.00$/, counted: 1 },
+    { figure: /^CHF\s*-20$/, headline: /^2 Transactions, total CHF\s*-20\.00$/, counted: 2 },
+    { figure: /^out 30$/, headline: /^1 Transaction, total CHF\s*-30\.00$/, counted: 1 },
+    { figure: /^in 10$/, headline: /^1 Transaction, total CHF\s*10\.00$/, counted: 1 },
   ]) {
     await pane.getByRole('definition').getByRole('link', { name: figure }).click();
     await expect(page.getByRole('status').filter({ hasText: headline })).toBeVisible();
@@ -478,8 +478,8 @@ test('opens the Transactions behind a Tag’s Category and returns to the same T
   // Unclassified comes last, though it is money in: the two add up to the total, CHF -20.00.
   const categories = pane.getByRole('list', { name: `Categories of ${name}` });
   await expect(categories.getByRole('listitem')).toHaveText([
-    `Renovation ${suffix} › Works -30.00`,
-    'Unclassified 10.00',
+    `Renovation ${suffix} › Works -30`,
+    'Unclassified 10',
   ]);
 
   for (const { row, headline } of [
@@ -618,7 +618,7 @@ test('reads one month across the Tags, by keyboard and by pointer', async ({ pag
   });
   await page.goto(`/tags?q=${suffix}&period=rolling-12-months`);
   const row = tagLaneRow(page, name);
-  await expect(row).toContainText(/CHF\s*-110\.00/);
+  await expect(row).toContainText(/CHF\s*-110/);
 
   // The slider stands at the last month; two back is the refund's.
   const slider = page.getByRole('slider', { name: 'Read one month across the Tags' });
@@ -626,16 +626,16 @@ test('reads one month across the Tags, by keyboard and by pointer', async ({ pag
   await slider.focus();
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
-  await expect(row).toContainText(/CHF\s*20\.00/);
+  await expect(row).toContainText(/CHF\s*20/);
   await expect(tagLaneRow(page, idle)).toContainText('—');
   await page.keyboard.press('Escape');
-  await expect(row).toContainText(/CHF\s*-110\.00/);
+  await expect(row).toContainText(/CHF\s*-110/);
   await expect(slider).toHaveAttribute('aria-valuetext', 'The whole Period');
 
   // Pointing at the lane's last bar reads its month; leaving the lanes, the whole Period again.
   const box = (await slider.boundingBox())!;
   await page.mouse.move(box.x + box.width - 3, (await row.boundingBox())!.y + 10);
-  await expect(row).toContainText(/CHF\s*-40\.00/);
+  await expect(row).toContainText(/CHF\s*-40/);
   await page.mouse.move(0, 0);
-  await expect(row).toContainText(/CHF\s*-110\.00/);
+  await expect(row).toContainText(/CHF\s*-110/);
 });

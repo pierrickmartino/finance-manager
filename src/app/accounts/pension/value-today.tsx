@@ -1,4 +1,4 @@
-import { BADGE_CLASS, GROUP_LABEL_CLASS, HEADLINE_AMOUNT_CLASS } from '@/components/surface';
+import { BADGE_CLASS, HEADLINE_AMOUNT_CLASS, FIGURE_LABEL_CLASS } from '@/components/surface';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
 
@@ -15,7 +15,7 @@ export function ValueToday({ label, asset, fmt }: ValueTodayProps) {
   const { valueMinor, valueDate, isClosed } = asset;
   return (
     <div role="group" aria-labelledby="value" className="flex flex-col gap-1">
-      <span id="value" className={`${GROUP_LABEL_CLASS} flex items-center gap-2`}>
+      <span id="value" className={`${FIGURE_LABEL_CLASS} flex items-center gap-2`}>
         {label}
         {isClosed && <span className={BADGE_CLASS.neutral}>Closed</span>}
       </span>

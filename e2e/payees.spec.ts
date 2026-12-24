@@ -253,7 +253,7 @@ test('shows each Payee’s total over the last 12 months, and its Transaction co
   // -20.99 - 18.99 + 5.00: the charge before the window is left out.
   const netflixRow = list.getByRole('link', { name: new RegExp(netflix) });
   // The tile: its name, then its total. An idle one has no tile, and is named under the map.
-  await expect(netflixRow).toHaveText(new RegExp(`${netflix}\\s*CHF -34\\.98$`));
+  await expect(netflixRow).toHaveText(new RegExp(`${netflix}\\s*CHF 35$`));
   await expect(list.locator('section', { hasText: 'Nothing in the Period' })).toContainText(idle);
 
   // The tile draws its months as bars; a screen reader hears its Transactions in the window
@@ -265,7 +265,7 @@ test('shows each Payee’s total over the last 12 months, and its Transaction co
 
   await netflixRow.click();
   const pane = page.getByRole('region', { name: `Payee ${netflix}` });
-  await expect(pane.getByText('CHF -34.98 · 3 Transactions · Last 12 months')).toBeVisible();
+  await expect(pane.getByText('CHF -35 · 3 Transactions · Last 12 months')).toBeVisible();
   // All its Transactions stay one link away, the one before the window included, though the
   // pane already lists every one of them
   await expect(pane.getByRole('link', { name: 'All 4 Transactions' })).toHaveAttribute(
@@ -389,7 +389,7 @@ test('draws the Payees by what they cost, and grows a tile into its Payee and ba
   await page.goto(`/payees?q=${suffix}`);
   const list = page.getByRole('navigation', { name: 'Payees' });
   const tileOf = (name: string) => list.getByRole('link', { name: new RegExp(name) });
-  await expect(list.getByText('CHF -100.00', { exact: true })).toBeAttached();
+  await expect(list.getByText('CHF 100', { exact: true })).toBeAttached();
 
   // Nine times the cost, nine times the area (less the air between tiles). Money in has no tile.
   const areaOf = async (name: string) => {
@@ -552,7 +552,7 @@ test('reads the Payees page over the Period picked in its header, keeping it as 
     'aria-current',
     'true',
   );
-  await expect(recentRow).toHaveText(/CHF -60\.00$/);
+  await expect(recentRow).toHaveText(/CHF 60$/);
   await expect(formerRow).toHaveText(/—$/);
 
   // Selecting Former shows no total and no chart.
@@ -566,7 +566,7 @@ test('reads the Payees page over the Period picked in its header, keeping it as 
   await periodControl.getByRole('link', { name: /^All,/ }).click();
   await expect(page).toHaveURL(/period=all-time/);
   await expect(page).toHaveURL(new RegExp(`payee=[^&]+&q=${suffix}`));
-  await expect(formerPane.getByText('CHF -200.00 · 1 Transaction · All time')).toBeVisible();
+  await expect(formerPane.getByText('CHF -200 · 1 Transaction · All time')).toBeVisible();
   // The count opens Former's Transactions up to today.
   await expect(
     formerPane.getByRole('link', { name: '1 Transaction', exact: true }),
@@ -592,11 +592,11 @@ test('reads the Payees page over the Period picked in its header, keeping it as 
 
   // Back on the map, Former now has a tile. Selecting another Payee keeps the Period.
   await page.getByRole('link', { name: 'Back to the map' }).click();
-  await expect(formerRow).toHaveText(/CHF -200\.00$/);
-  await expect(recentRow).toHaveText(/CHF -130\.00$/);
+  await expect(formerRow).toHaveText(/CHF 200$/);
+  await expect(recentRow).toHaveText(/CHF 130$/);
   await recentRow.click();
   const recentPane = page.getByRole('region', { name: `Payee ${recent}` });
-  await expect(recentPane.getByText('CHF -130.00 · 3 Transactions · All time')).toBeVisible();
+  await expect(recentPane.getByText('CHF -130 · 3 Transactions · All time')).toBeVisible();
   await expect(page).toHaveURL(/period=all-time/);
   // Recent Transactions and "All N Transactions" ignore the Period.
   await expect(recentPane.getByRole('link', { name: 'All 3 Transactions' })).toHaveAttribute(
@@ -609,7 +609,7 @@ test('reads the Payees page over the Period picked in its header, keeping it as 
   await expect(page).toHaveURL(/period=rolling-6-months/);
   await expect(page).toHaveURL(/payee=/);
   await expect(page).toHaveURL(new RegExp(`q=${suffix}`));
-  await expect(recentPane.getByText('CHF -60.00 · 2 Transactions · Last 6 months')).toBeVisible();
+  await expect(recentPane.getByText('CHF -60 · 2 Transactions · Last 6 months')).toBeVisible();
 
   // A short Period goes by month.
   await periodControl.getByRole('link', { name: /^30D,/ }).click();
@@ -622,7 +622,7 @@ test('reads the Payees page over the Period picked in its header, keeping it as 
   await expect(page).toHaveURL(/q=Recent.*&period=rolling-30-days$/);
   await list.getByLabel('Filter Payees').fill(suffix);
   await expect(page).toHaveURL(new RegExp(`q=${suffix}&period=rolling-30-days$`));
-  await expect(recentRow).toHaveText(/CHF -10\.00$/);
+  await expect(recentRow).toHaveText(/CHF 10$/);
   await recentRow.click();
 
   // Renaming keeps the Period.
@@ -643,7 +643,7 @@ test('reads the Payees page over the Period picked in its header, keeping it as 
   await renamedPane.getByRole('button', { name: 'Merge' }).click();
   await expect(formerPane).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`payee=[^&]+&q=${suffix}&period=rolling-30-days$`));
-  await expect(formerPane.getByText('CHF -10.00 · 1 Transaction · Last 30 days')).toBeVisible();
+  await expect(formerPane.getByText('CHF -10 · 1 Transaction · Last 30 days')).toBeVisible();
 });
 
 test('shows a Payee’s logo from its website, and its initials without one', async ({
