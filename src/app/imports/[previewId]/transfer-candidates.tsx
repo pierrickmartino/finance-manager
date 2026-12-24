@@ -1,10 +1,18 @@
+import {
+  DATA_DATE_CLASS,
+  DATA_CELL_CLASS,
+  DATA_HEAD_CLASS,
+  DATA_WIDE_CLASS,
+  DATA_PHONE_LINE_CLASS,
+  DATA_NUMBER_CLASS,
+  DATA_NUMBER_HEAD_CLASS,
+  DataTable,
+} from '@/components/data-table';
 import type { Formatter } from '@/lib/format';
 import type { PreviewEntry } from '@/server/services/imports';
 import { NOT_A_TRANSFER, TRANSFER_FIELD_PREFIX } from '../transfer-decisions';
 import { UnlessLinked } from './import-choices';
 import { SECTION_TITLE_CLASS } from '@/components/surface';
-
-const CELL = 'px-3 py-2 text-left align-top';
 
 interface TransferCandidatesProps {
   entries: PreviewEntry[];
@@ -44,48 +52,56 @@ export function TransferCandidates({ entries, currency, fmt }: TransferCandidate
               <legend className="px-1 text-sm font-medium">
                 {label} · {entry.counterpartyName ?? entry.rawDescription}
               </legend>
-              <div className="relative overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="border-b border-rule">
-                    <tr>
-                      <th className={CELL}>Link with</th>
-                      <th className={CELL}>Account</th>
-                      <th className={CELL}>Booking date</th>
-                      <th className={CELL}>Description</th>
-                      <th className={`${CELL} text-right`}>Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-rule">
-                    {entry.transferCandidates.map(({ transaction, isPreselected, isIbanMatch }) => (
-                      <tr key={transaction.id}>
-                        <td className={CELL}>
-                          <label className="flex items-center gap-1">
-                            <input
-                              type="radio"
-                              name={name}
-                              value={transaction.id}
-                              defaultChecked={isPreselected}
-                              aria-label={`Link with ${transaction.accountName} ${fmt.date(transaction.bookingDate)}`}
-                            />
-                            {isIbanMatch && <span className="text-xs text-info">IBAN match</span>}
-                          </label>
-                        </td>
-                        <td className={CELL}>{transaction.accountName}</td>
-                        <td className={CELL}>{fmt.date(transaction.bookingDate)}</td>
-                        <td className={CELL}>
-                          {transaction.counterpartyName ?? transaction.rawDescription}
-                          <div className="font-mono text-xs text-muted">
-                            {transaction.bankReference ?? 'No reference'}
-                          </div>
-                        </td>
-                        <td className={`${CELL} text-right tabular-nums`}>
-                          {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable
+                label={`Possible other sides of ${label}`}
+                empty="No other side found."
+                isPlain
+                head={
+                  <>
+                    <th className={DATA_HEAD_CLASS}>Link with</th>
+                    <th className={DATA_HEAD_CLASS}>Account</th>
+                    <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Booking date</th>
+                    <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Description</th>
+                    <th className={DATA_NUMBER_HEAD_CLASS}>Amount</th>
+                  </>
+                }
+              >
+                {entry.transferCandidates.map(({ transaction, isPreselected, isIbanMatch }) => (
+                  <tr key={transaction.id}>
+                    <td className={DATA_CELL_CLASS}>
+                      <label className="flex items-center gap-1">
+                        <input
+                          type="radio"
+                          name={name}
+                          value={transaction.id}
+                          defaultChecked={isPreselected}
+                          aria-label={`Link with ${transaction.accountName} ${fmt.date(transaction.bookingDate)}`}
+                        />
+                        {isIbanMatch && <span className="text-xs text-info">IBAN match</span>}
+                      </label>
+                    </td>
+                    <td className={DATA_CELL_CLASS}>
+                      {transaction.accountName}
+                      <div className={`${DATA_PHONE_LINE_CLASS} tabular-nums`}>
+                        {fmt.date(transaction.bookingDate)} ·{' '}
+                        {transaction.counterpartyName ?? transaction.rawDescription}
+                      </div>
+                    </td>
+                    <td className={`${DATA_WIDE_CLASS} ${DATA_DATE_CLASS}`}>
+                      {fmt.date(transaction.bookingDate)}
+                    </td>
+                    <td className={`${DATA_WIDE_CLASS} ${DATA_CELL_CLASS}`}>
+                      {transaction.counterpartyName ?? transaction.rawDescription}
+                      <div className="font-mono text-xs text-muted">
+                        {transaction.bankReference ?? 'No reference'}
+                      </div>
+                    </td>
+                    <td className={`${DATA_NUMBER_CLASS} font-medium`}>
+                      {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
+                    </td>
+                  </tr>
+                ))}
+              </DataTable>
               <label className="flex items-center gap-1 text-sm">
                 <input
                   type="radio"

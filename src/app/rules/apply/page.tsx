@@ -1,4 +1,15 @@
-import { ROW_LINK_CLASS } from '@/components/surface';
+import {
+  DATA_DATE_CLASS,
+  DATA_CELL_CLASS,
+  DATA_HEAD_CLASS,
+  DATA_WIDE_CLASS,
+  DATA_NUMBER_CLASS,
+  DATA_NUMBER_HEAD_CLASS,
+  DATA_LINK_ROW_CLASS,
+  DATA_ROW_LINK_CLASS,
+  DataTable,
+} from '@/components/data-table';
+import { ROW_LINK_IN_GROUP_CLASS } from '@/components/surface';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -24,8 +35,6 @@ import { ApplyForm } from './apply-form';
 import { applyInputOf, readApplyValues, type ApplyValues } from './apply-search';
 
 export const metadata: Metadata = { title: 'Apply Rules · Finance Manager' };
-
-const CELL = 'px-3 py-2 text-left align-top';
 
 const FIELD_LABELS: Record<RuleFieldChange['field'], string> = {
   payee: 'Payee',
@@ -163,52 +172,60 @@ function PreviewSection({ preview, fmt, apply }: PreviewSectionProps) {
       </p>
       <ApplyForm action={apply} count={changedCount} />
       {changes.length > 0 && (
-        <div className="relative overflow-x-auto">
+        <>
           {changedCount > changes.length && (
             <p className="text-sm text-muted">
               Showing the first {MAX_PREVIEW_ROWS}; applying changes all {changedCount}.
             </p>
           )}
-          <table aria-label="Changes" className="w-full text-sm">
-            <thead className="border-b border-rule">
-              <tr>
-                <th className={CELL}>Date</th>
-                <th className={CELL}>Account</th>
-                <th className={CELL}>Description</th>
-                <th className={`${CELL} text-right`}>Amount</th>
-                <th className={CELL}>Changes</th>
+          <DataTable
+            label="Changes"
+            empty="Nothing to change."
+            head={
+              <>
+                <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Date</th>
+                <th className={DATA_HEAD_CLASS}>Transaction</th>
+                <th className={DATA_HEAD_CLASS}>Changes</th>
+                <th className={DATA_NUMBER_HEAD_CLASS}>Amount</th>
+              </>
+            }
+          >
+            {changes.map((change) => (
+              <tr key={change.transactionId} className={DATA_LINK_ROW_CLASS}>
+                <td className={`${DATA_WIDE_CLASS} ${DATA_DATE_CLASS}`}>
+                  {fmt.date(change.bookingDate)}
+                </td>
+                <td className={DATA_CELL_CLASS}>
+                  <Link
+                    href={`/transactions/${change.transactionId}`}
+                    className={`font-medium break-words ${DATA_ROW_LINK_CLASS} ${ROW_LINK_IN_GROUP_CLASS}`}
+                  >
+                    {change.rawDescription || '(no description)'}
+                  </Link>
+                  <div className="text-xs text-muted">
+                    <span className="tabular-nums sm:hidden">
+                      {fmt.date(change.bookingDate)} ·{' '}
+                    </span>
+                    {change.accountName}
+                  </div>
+                </td>
+                <td className={DATA_CELL_CLASS}>
+                  <ul>
+                    {change.fields.map((field) => (
+                      <li key={field.field}>
+                        {FIELD_LABELS[field.field]}: {field.before ?? '—'} → {field.after ?? '—'}{' '}
+                        <span className="text-xs text-muted">({field.ruleName})</span>
+                      </li>
+                    ))}
+                  </ul>
+                </td>
+                <td className={`${DATA_NUMBER_CLASS} font-medium`}>
+                  {fmt.amount(change.amountMinor, { currency: change.currency })}
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-rule">
-              {changes.map((change) => (
-                <tr key={change.transactionId}>
-                  <td className={`${CELL} whitespace-nowrap tabular-nums`}>
-                    {fmt.date(change.bookingDate)}
-                  </td>
-                  <td className={CELL}>{change.accountName}</td>
-                  <td className={CELL}>
-                    <Link href={`/transactions/${change.transactionId}`} className={ROW_LINK_CLASS}>
-                      {change.rawDescription || '(no description)'}
-                    </Link>
-                  </td>
-                  <td className={`${CELL} text-right whitespace-nowrap tabular-nums`}>
-                    {fmt.amount(change.amountMinor, { currency: change.currency })}
-                  </td>
-                  <td className={CELL}>
-                    <ul>
-                      {change.fields.map((field) => (
-                        <li key={field.field}>
-                          {FIELD_LABELS[field.field]}: {field.before ?? '—'} → {field.after ?? '—'}{' '}
-                          <span className="text-xs text-muted">({field.ruleName})</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </DataTable>
+        </>
       )}
     </section>
   );

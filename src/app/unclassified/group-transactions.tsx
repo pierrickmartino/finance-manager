@@ -2,6 +2,7 @@
 
 import { GoLink } from '@/components/links';
 import Link from 'next/link';
+import { Icon } from '@/components/app-shell/icon';
 import { BulkActionBar, type BulkEditLists } from '@/components/bulk-edit/bulk-action-bar';
 import type { BulkScope } from '@/components/bulk-edit/scope';
 import {
@@ -12,12 +13,25 @@ import {
   useRowSelection,
 } from '@/components/bulk-edit/row-selection';
 import { useFormatter } from '@/components/formatter-provider';
-import { SECONDARY_BUTTON_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
+import {
+  ICON_BUTTON_CLASS,
+  LIST_ITEM_CLASS,
+  ROW_LINK_CLASS,
+  SECONDARY_BUTTON_CLASS,
+} from '@/components/surface';
+import {
+  DATA_CELL_CLASS,
+  DATA_DATE_CLASS,
+  DATA_HEAD_CLASS,
+  DATA_NUMBER_CLASS,
+  DATA_NUMBER_HEAD_CLASS,
+  DATA_PHONE_LINE_CLASS,
+  DATA_WIDE_CLASS,
+  DataTable,
+} from '@/components/data-table';
 import type { TransactionListItem } from '@/server/services/transactions';
 import { ruleFromTransactionHref } from '../rules/view';
 import { unclassifiedHref } from './view';
-
-const CELL = 'px-3 py-2 text-left align-top';
 
 interface GroupTransactionsProps {
   groupKey: string;
@@ -101,74 +115,84 @@ export function GroupTransactions({
               Select all {groupCount}
             </button>
           </div>
-          <div className="relative overflow-x-auto">
-            <table aria-label={`Transactions in ${description}`} className="w-full text-sm">
-              <thead className="border-b border-rule">
-                <tr>
-                  <th className={CHECK_CELL_CLASS}>
-                    <HeaderCheckbox
-                      selectedCount={selected.length}
-                      rowCount={transactions.length}
-                      onChange={tickAll}
-                      label="Select every Transaction shown"
-                    />
-                  </th>
-                  <th className={CELL}>Date</th>
-                  <th className={CELL}>Account</th>
-                  <th className={CELL}>Payee</th>
-                  <th className={`${CELL} text-right`}>Amount</th>
-                  <th className={CELL}>
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-rule">
-                {transactions.map((transaction) => {
-                  const name = transaction.rawDescription || 'Transaction';
-                  const date = fmt.date(transaction.bookingDate);
-                  return (
-                    <tr
-                      key={transaction.id}
-                      className={ticked.has(transaction.id) ? 'bg-accent-tint' : undefined}
+          <DataTable
+            label={`Transactions in ${description}`}
+            empty="No Transactions."
+            isPlain
+            head={
+              <>
+                <th className={CHECK_CELL_CLASS}>
+                  <HeaderCheckbox
+                    selectedCount={selected.length}
+                    rowCount={transactions.length}
+                    onChange={tickAll}
+                    label="Select every Transaction shown"
+                  />
+                </th>
+                <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Date</th>
+                <th className={DATA_HEAD_CLASS}>Account</th>
+                <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Payee</th>
+                <th className={DATA_NUMBER_HEAD_CLASS}>Amount</th>
+                <th className={DATA_HEAD_CLASS}>
+                  <span className="sr-only">Actions</span>
+                </th>
+              </>
+            }
+          >
+            {transactions.map((transaction) => {
+              const name = transaction.rawDescription || 'Transaction';
+              const date = fmt.date(transaction.bookingDate);
+              const isTicked = ticked.has(transaction.id);
+              return (
+                <tr
+                  key={transaction.id}
+                  className={isTicked ? LIST_ITEM_CLASS.selected : LIST_ITEM_CLASS.idle}
+                >
+                  <RowCheckboxCell
+                    isTicked={isTicked}
+                    onTick={(isChecked, isRange) => tick(transaction.id, isChecked, isRange)}
+                    label={`Select ${name} on ${date}`}
+                  />
+                  <td className={`${DATA_WIDE_CLASS} ${DATA_DATE_CLASS}`}>{date}</td>
+                  <td className={DATA_CELL_CLASS}>
+                    <Link
+                      href={`/transactions/${transaction.id}`}
+                      aria-label={`Open ${name} on ${date}, ${transaction.accountName}`}
+                      className={`font-medium ${ROW_LINK_CLASS}`}
                     >
-                      <RowCheckboxCell
-                        isTicked={ticked.has(transaction.id)}
-                        onTick={(isChecked, isRange) => tick(transaction.id, isChecked, isRange)}
-                        label={`Select ${name} on ${date}`}
-                      />
-                      <td className={`${CELL} whitespace-nowrap tabular-nums`}>{date}</td>
-                      <td className={CELL}>
-                        {transaction.accountName}
-                        {/* The heading names the group; only other spellings are worth repeating. */}
-                        {transaction.rawDescription !== description && (
-                          <div className="text-xs text-muted">
-                            {transaction.rawDescription || '(no description)'}
-                          </div>
-                        )}
-                      </td>
-                      <td className={CELL}>{transaction.payee?.name ?? '—'}</td>
-                      <td className={`${CELL} text-right whitespace-nowrap tabular-nums`}>
-                        {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
-                      </td>
-                      <td className={`${CELL} whitespace-nowrap`}>
-                        <Link href={`/transactions/${transaction.id}`} className={TEXT_LINK_CLASS}>
-                          Open
-                        </Link>{' '}
-                        ·{' '}
-                        <Link
-                          href={ruleFromTransactionHref(transaction.id)}
-                          aria-label={`Create rule from ${name} on ${date}`}
-                          className={TEXT_LINK_CLASS}
-                        >
-                          Create rule
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      {transaction.accountName}
+                    </Link>
+                    <div className={`${DATA_PHONE_LINE_CLASS} tabular-nums`}>
+                      {date}
+                      {transaction.payee && ` · ${transaction.payee.name}`}
+                    </div>
+                    {/* The heading names the group; only other spellings are worth repeating. */}
+                    {transaction.rawDescription !== description && (
+                      <div className="text-xs text-muted">
+                        {transaction.rawDescription || '(no description)'}
+                      </div>
+                    )}
+                  </td>
+                  <td className={`${DATA_WIDE_CLASS} ${DATA_CELL_CLASS}`}>
+                    {transaction.payee?.name ?? <span className="text-muted">—</span>}
+                  </td>
+                  <td className={`${DATA_NUMBER_CLASS} font-medium`}>
+                    {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
+                  </td>
+                  <td className={`${DATA_CELL_CLASS} w-0 whitespace-nowrap`}>
+                    <Link
+                      href={ruleFromTransactionHref(transaction.id)}
+                      aria-label={`Create rule from ${name} on ${date}`}
+                      title="Create rule"
+                      className={ICON_BUTTON_CLASS.quiet}
+                    >
+                      <Icon name="rules" />
+                    </Link>
+                  </td>
+                </tr>
+              );
+            })}
+          </DataTable>
         </>
       )}
     </div>

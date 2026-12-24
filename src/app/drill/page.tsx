@@ -1,3 +1,4 @@
+import { Icon } from '@/components/app-shell/icon';
 import { BackLink } from '@/components/links';
 import { PageHeader } from '@/components/page-header';
 import { BASE_CURRENCY } from '@/lib/currency';
@@ -35,7 +36,7 @@ import {
 } from '@/server/services/reporting';
 import { loadFilterLists, loadReport, type FilterLists } from './load';
 import { DrillTable, type DrillTableColumn } from './drill-table';
-import { WARNING_NOTICE_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
+import { WARNING_NOTICE_CLASS, TEXT_LINK_CLASS, GHOST_BUTTON_CLASS } from '@/components/surface';
 
 export const metadata: Metadata = { title: 'Drill-down · Finance Manager' };
 
@@ -214,11 +215,21 @@ interface PagerProps {
 function Pager({ page, hrefOf }: PagerProps) {
   return (
     <nav aria-label="Pages" className="flex items-center gap-4 text-sm">
-      {page.page > 1 && <Link href={hrefOf(page.page - 1)}>Previous</Link>}
+      {page.page > 1 && (
+        <Link href={hrefOf(page.page - 1)} className={GHOST_BUTTON_CLASS}>
+          <Icon name="collapse" />
+          Previous
+        </Link>
+      )}
       <span>
         Page {page.page} of {page.pageCount}
       </span>
-      {page.page < page.pageCount && <Link href={hrefOf(page.page + 1)}>Next</Link>}
+      {page.page < page.pageCount && (
+        <Link href={hrefOf(page.page + 1)} className={GHOST_BUTTON_CLASS}>
+          Next
+          <Icon name="expand" />
+        </Link>
+      )}
     </nav>
   );
 }

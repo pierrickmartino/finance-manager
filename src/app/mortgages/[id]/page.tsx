@@ -37,7 +37,11 @@ import { KeyFigures } from './key-figures';
 import { ManageMortgage } from './manage-mortgage';
 import { MortgagePeriodControl } from './mortgage-period-control';
 import { PeriodBreakdown, PeriodSection } from './period-section';
-import { HEAD_CELL, NUMBER_CELL, NUMBER_HEAD_CELL } from '@/components/table-cells';
+import {
+  DATA_HEAD_CLASS,
+  DATA_NUMBER_CLASS,
+  DATA_NUMBER_HEAD_CLASS,
+} from '@/components/data-table';
 import { TrancheTimeline } from './tranche-timeline';
 import { NavTransition } from '@/components/nav-transition';
 
@@ -201,9 +205,9 @@ function PledgedTable({ mortgageId, pledged, fmt }: PledgedTableProps) {
     <table aria-label="Pledged 3a" className="w-full text-sm">
       <thead className="sr-only">
         <tr>
-          <th className={HEAD_CELL}>3a Account</th>
-          <th className={NUMBER_HEAD_CELL}>Balance</th>
-          <th className={HEAD_CELL}>Actions</th>
+          <th className={DATA_HEAD_CLASS}>3a Account</th>
+          <th className={DATA_NUMBER_HEAD_CLASS}>Balance</th>
+          <th className={DATA_HEAD_CLASS}>Actions</th>
         </tr>
       </thead>
       <tbody className="border-t border-rule [&>tr]:border-b [&>tr]:border-rule">
@@ -218,7 +222,7 @@ function PledgedTable({ mortgageId, pledged, fmt }: PledgedTableProps) {
               </Link>
               <span className="block text-xs text-muted">{account.bankName}</span>
             </td>
-            <td className={NUMBER_CELL}>
+            <td className={DATA_NUMBER_CLASS}>
               <FigureLink href={accountHref(account.accountId)}>
                 {fmt.amount(account.balanceMinor, { currency: account.currency })}
               </FigureLink>

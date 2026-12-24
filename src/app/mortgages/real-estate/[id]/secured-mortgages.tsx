@@ -1,7 +1,13 @@
+import {
+  DATA_CELL_CLASS,
+  DATA_HEAD_CLASS,
+  DATA_NUMBER_CLASS,
+  DATA_NUMBER_HEAD_CLASS,
+  DataTable,
+} from '@/components/data-table';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import {
-  CARD_CLASS,
   GROUP_LABEL_CLASS,
   HEADLINE_AMOUNT_CLASS,
   SECTION_TITLE_CLASS,
@@ -12,7 +18,6 @@ import { mortgagePath } from '@/lib/mortgages/links';
 import { wholeChf } from '@/lib/real-estate/format';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { RealEstateSummary } from '@/server/services/mortgages';
-import { HEAD_CELL, NUMBER_CELL, NUMBER_HEAD_CELL } from '@/components/table-cells';
 
 /** Whole CHF, as every Real Estate amount is shown; a dash when unknown. */
 function WholeChf({ minor, fmt }: { minor: number | null; fmt: Formatter }) {
@@ -88,33 +93,29 @@ export function SecuredMortgagesSection({
           Mortgage&rsquo;s page.
         </p>
       ) : (
-        <div className={`${CARD_CLASS} relative overflow-x-auto`}>
-          <table aria-label="Mortgages" className="w-full text-sm">
-            <thead className="border-b border-rule">
-              <tr>
-                <th className={HEAD_CELL}>Mortgage</th>
-                <th className={NUMBER_HEAD_CELL}>Outstanding balance</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-rule">
-              {summary.mortgages.map((mortgage) => (
-                <tr key={mortgage.id}>
-                  <td className="px-3 py-2">
-                    <Link
-                      href={mortgagePath(mortgage.id)}
-                      className={`font-medium ${ROW_LINK_CLASS}`}
-                    >
-                      {mortgage.name}
-                    </Link>
-                  </td>
-                  <td className={NUMBER_CELL}>
-                    <WholeChf minor={mortgage.outstandingBalanceMinor} fmt={fmt} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          label="Mortgages"
+          empty="No Mortgage is secured on it."
+          head={
+            <>
+              <th className={DATA_HEAD_CLASS}>Mortgage</th>
+              <th className={DATA_NUMBER_HEAD_CLASS}>Outstanding balance</th>
+            </>
+          }
+        >
+          {summary.mortgages.map((mortgage) => (
+            <tr key={mortgage.id}>
+              <td className={DATA_CELL_CLASS}>
+                <Link href={mortgagePath(mortgage.id)} className={`font-medium ${ROW_LINK_CLASS}`}>
+                  {mortgage.name}
+                </Link>
+              </td>
+              <td className={DATA_NUMBER_CLASS}>
+                <WholeChf minor={mortgage.outstandingBalanceMinor} fmt={fmt} />
+              </td>
+            </tr>
+          ))}
+        </DataTable>
       )}
     </section>
   );

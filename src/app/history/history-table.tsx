@@ -1,9 +1,15 @@
+import {
+  DATA_DATE_CLASS,
+  DATA_CELL_CLASS,
+  DATA_HEAD_CLASS,
+  DATA_WIDE_CLASS,
+  DATA_PHONE_LINE_CLASS,
+  DataTable,
+} from '@/components/data-table';
 import { TEXT_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
 import type { Formatter } from '@/lib/format';
 import type { HistoryEntry, JsonValue } from '@/server/services/history';
-
-const CELL = 'px-3 py-2 text-left align-top';
 
 /** Renders a recorded value. Fields ending in "Minor" hold amounts in minor units. */
 export function renderValue(field: string, value: JsonValue, fmt: Formatter): string {
@@ -54,56 +60,77 @@ export function HistoryTable({
   summaries = {},
 }: HistoryTableProps) {
   return (
-    <div className="relative overflow-x-auto">
-      <table aria-label={label} className="w-full text-sm">
-        <thead className="border-b border-rule">
-          <tr>
-            <th className={CELL}>When</th>
-            <th className={CELL}>Actor</th>
-            <th className={CELL}>Entity</th>
-            <th className={CELL}>Field</th>
-            <th className={CELL}>Before</th>
-            <th className={CELL}>After</th>
-            <th className={CELL}>Batch</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-rule">
-          {entries.map((entry) => (
-            <tr key={entry.id}>
-              <td className={`${CELL} whitespace-nowrap tabular-nums`}>
-                {fmt.dateTime(entry.at, { hasSeconds: true })}
-              </td>
-              <td className={CELL}>
-                <HistoryActor actorType={entry.actorType} actorId={entry.actorId} />
-              </td>
-              <td className={CELL}>
-                <Link
-                  href={historyHref({ entityType: entry.entityType, entityId: entry.entityId })}
-                  className={TEXT_LINK_CLASS}
-                >
-                  {entry.entityType}
-                </Link>
-                <div className="font-mono text-xs text-muted">{entry.entityId}</div>
-              </td>
-              <td className={CELL}>{entry.field}</td>
-              <td className={`${CELL} break-all`}>{renderValue(entry.field, entry.before, fmt)}</td>
-              <td className={`${CELL} break-all`}>{renderValue(entry.field, entry.after, fmt)}</td>
-              <td className={CELL}>
-                <Link
-                  href={historyHref({ batchId: entry.batchId })}
-                  className={`font-mono text-xs ${TEXT_LINK_CLASS}`}
-                  title={entry.batchId}
-                >
-                  {entry.batchId.slice(0, 8)}
-                </Link>
-                {summaries[entry.batchId] && (
-                  <div className="text-xs text-muted">{summaries[entry.batchId]}</div>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      label={label}
+      empty="No History entries."
+      head={
+        <>
+          <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>When</th>
+          <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Actor</th>
+          <th className={DATA_HEAD_CLASS}>Entity</th>
+          <th className={DATA_HEAD_CLASS}>Field</th>
+          <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Before</th>
+          <th className={DATA_HEAD_CLASS}>After</th>
+          <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Batch</th>
+        </>
+      }
+    >
+      {entries.map((entry) => (
+        <HistoryRow key={entry.id} entry={entry} summary={summaries[entry.batchId]} fmt={fmt} />
+      ))}
+    </DataTable>
+  );
+}
+
+interface HistoryRowProps {
+  entry: HistoryEntry;
+  /** What its Batch did, when it has a summary. */
+  summary: string | undefined;
+  fmt: Formatter;
+}
+
+function HistoryRow({ entry, summary, fmt }: HistoryRowProps) {
+  const when = fmt.dateTime(entry.at, { hasSeconds: true });
+  return (
+    <tr>
+      <td className={`${DATA_WIDE_CLASS} ${DATA_DATE_CLASS}`}>{when}</td>
+      <td className={`${DATA_WIDE_CLASS} ${DATA_CELL_CLASS}`}>
+        <HistoryActor actorType={entry.actorType} actorId={entry.actorId} />
+      </td>
+      <td className={DATA_CELL_CLASS}>
+        <Link
+          href={historyHref({ entityType: entry.entityType, entityId: entry.entityId })}
+          className={TEXT_LINK_CLASS}
+        >
+          {entry.entityType}
+        </Link>
+        <div className="font-mono text-xs break-all text-muted">{entry.entityId}</div>
+        <div className={`${DATA_PHONE_LINE_CLASS} tabular-nums`}>
+          {when} · {entry.actorType}
+        </div>
+      </td>
+      <td className={DATA_CELL_CLASS}>{entry.field}</td>
+      <td className={`${DATA_WIDE_CLASS} ${DATA_CELL_CLASS} wrap-anywhere`}>
+        {renderValue(entry.field, entry.before, fmt)}
+      </td>
+      <td className={`${DATA_CELL_CLASS} wrap-anywhere`}>
+        {renderValue(entry.field, entry.after, fmt)}
+        {entry.before !== null && (
+          <div className={DATA_PHONE_LINE_CLASS}>
+            before: {renderValue(entry.field, entry.before, fmt)}
+          </div>
+        )}
+      </td>
+      <td className={`${DATA_WIDE_CLASS} ${DATA_CELL_CLASS}`}>
+        <Link
+          href={historyHref({ batchId: entry.batchId })}
+          className={`font-mono text-xs ${TEXT_LINK_CLASS}`}
+          title={entry.batchId}
+        >
+          {entry.batchId.slice(0, 8)}
+        </Link>
+        {summary && <div className="text-xs text-muted">{summary}</div>}
+      </td>
+    </tr>
   );
 }

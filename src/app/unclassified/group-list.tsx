@@ -1,6 +1,11 @@
 import { Icon } from '@/components/app-shell/icon';
 import Link from 'next/link';
-import { CARD_CLASS, KEY_HINT_CLASS, GHOST_BUTTON_CLASS } from '@/components/surface';
+import {
+  CARD_CLASS,
+  KEY_HINT_CLASS,
+  LIST_ITEM_CLASS,
+  GHOST_BUTTON_CLASS,
+} from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import type { UnclassifiedGroupPage } from '@/server/services/transactions/unclassified';
 import { unclassifiedHref } from './view';
@@ -28,7 +33,7 @@ export function GroupList({ groupPage, selectedKey, fmt }: GroupListProps) {
                 href={unclassifiedHref({ page, group: group.key })}
                 aria-current={isSelected ? 'true' : undefined}
                 className={`flex flex-col gap-1 px-4 py-2.5 ${
-                  isSelected ? 'bg-sunken' : 'hover:bg-paper'
+                  isSelected ? LIST_ITEM_CLASS.selected : LIST_ITEM_CLASS.idle
                 }`}
               >
                 <span className="flex items-baseline justify-between gap-3">

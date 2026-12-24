@@ -222,6 +222,13 @@ export const TITLE_ROW_CLASS = 'flex flex-wrap items-center justify-between gap-
 export const INPUT_CLASS =
   'min-h-8 rounded-md border border-rule-strong bg-surface px-3 py-1 text-sm text-ink placeholder:text-muted aria-invalid:border-negative disabled:cursor-not-allowed disabled:text-faint disabled:placeholder:text-faint';
 
+/**
+ * A native checkbox drawn as `Checkbox` (`src/components/ui/`) is, where a list needs the browser's
+ * own: the row checkboxes, whose click tells shift for a range. Its tick is in `globals.css`.
+ */
+export const NATIVE_CHECKBOX_CLASS =
+  'native-checkbox size-4 shrink-0 cursor-pointer appearance-none rounded-sm border border-rule-strong bg-surface checked:border-accent-ink checked:bg-accent-ink indeterminate:border-accent-ink indeterminate:bg-accent-ink';
+
 // Buttons --------------------------------------------------------------------------------------
 
 /*

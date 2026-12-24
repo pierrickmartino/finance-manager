@@ -5,6 +5,9 @@ import {
   DATA_HEAD_CLASS as HEAD,
   DATA_PHONE_LINE_CLASS,
   DATA_WIDE_CLASS as WIDE,
+  DATA_NUMBER_HEAD_CLASS as NUM_HEAD,
+  DATA_DATE_CLASS as DATE,
+  DATA_NUMBER_CLASS as NUM,
   DataTable,
 } from '@/components/data-table';
 import type { Formatter } from '@/lib/format';
@@ -18,17 +21,17 @@ interface ImportsTableProps {
 
 /** Past Imports of one Account (spec 32): date, file, counts, reconciliation result. */
 export function ImportsTable({ imports, fmt }: ImportsTableProps) {
-  if (imports.length === 0) return <p className="text-sm text-muted">No Imports yet.</p>;
   return (
     <DataTable
       label="Imports"
+      empty="No Imports yet."
       head={
         <>
           <th className={`${WIDE} ${HEAD}`}>Imported on</th>
           <th className={HEAD}>File</th>
           <th className={`${WIDE} ${HEAD}`}>Period</th>
-          <th className={`${WIDE} ${HEAD} text-right`}>Added</th>
-          <th className={`${WIDE} ${HEAD} text-right`}>Skipped</th>
+          <th className={`${WIDE} ${NUM_HEAD}`}>Added</th>
+          <th className={`${WIDE} ${NUM_HEAD}`}>Skipped</th>
           <th className={HEAD}>Reconciliation</th>
         </>
       }
@@ -40,9 +43,7 @@ export function ImportsTable({ imports, fmt }: ImportsTableProps) {
             : '—';
         return (
           <tr key={row.id}>
-            <td className={`${WIDE} ${CELL} whitespace-nowrap text-muted tabular-nums`}>
-              {fmt.date(row.importedAt)}
-            </td>
+            <td className={`${WIDE} ${DATE}`}>{fmt.date(row.importedAt)}</td>
             <td className={`${CELL} break-words`}>
               <Link
                 transitionTypes={NAV_FORWARD}
@@ -57,11 +58,11 @@ export function ImportsTable({ imports, fmt }: ImportsTableProps) {
               </div>
             </td>
             <td className={`${WIDE} ${CELL} whitespace-nowrap tabular-nums`}>{period}</td>
-            <td className={`${WIDE} ${CELL} text-right tabular-nums`}>
+            <td className={`${WIDE} ${NUM}`}>
               {row.addedCount}
               {row.linkedCount > 0 && ` + ${row.linkedCount} linked`}
             </td>
-            <td className={`${WIDE} ${CELL} text-right tabular-nums`}>{row.duplicateCount}</td>
+            <td className={`${WIDE} ${NUM}`}>{row.duplicateCount}</td>
             <td
               className={`${CELL} ${row.reconciliationStatus === 'ok' ? '' : 'font-medium text-warning'}`}
             >

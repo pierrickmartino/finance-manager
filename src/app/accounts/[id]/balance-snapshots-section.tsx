@@ -8,6 +8,9 @@ import {
   DATA_HEAD_CLASS as HEAD,
   DATA_PHONE_LINE_CLASS,
   DATA_WIDE_CLASS as WIDE,
+  DATA_NUMBER_HEAD_CLASS as NUM_HEAD,
+  DATA_DATE_CLASS as DATE,
+  DATA_NUMBER_CLASS as NUM,
   DataTable,
 } from '@/components/data-table';
 import { SECTION_TITLE_CLASS } from '@/components/surface';
@@ -36,61 +39,54 @@ export function BalanceSnapshotsSection({ account, snapshots, fmt }: BalanceSnap
       <h2 id="balance-snapshots" className={SECTION_TITLE_CLASS}>
         Balance snapshots
       </h2>
-      {snapshots.length === 0 ? (
-        <p className="text-sm text-muted">No Balance snapshots yet.</p>
-      ) : (
-        <DataTable
-          label="Balance snapshots"
-          head={
-            <>
-              <th className={HEAD}>Date</th>
-              <th className={`${HEAD} text-right`}>Snapshot</th>
-              <th className={`${WIDE} ${HEAD} text-right`}>Computed</th>
-              <th className={`${WIDE} ${HEAD}`}>Check</th>
-              <th className={HEAD}>
-                <span className="sr-only">Actions</span>
-              </th>
-            </>
-          }
-        >
-          {snapshots.map((check) => (
-            <tr key={check.id}>
-              <td className={`${CELL} whitespace-nowrap text-muted tabular-nums`}>
-                {fmt.date(check.date)}
-              </td>
-              <td className={`${CELL} text-right whitespace-nowrap tabular-nums`}>
-                {fmt.amount(check.balanceMinor, { currency })}
-                <div className={`${DATA_PHONE_LINE_CLASS} whitespace-normal`}>
-                  <span className={check.isMismatch ? 'font-medium text-warning' : undefined}>
-                    {checkLabel(check, fmt, currency)}
-                  </span>
-                </div>
-              </td>
-              <td className={`${WIDE} ${CELL} text-right whitespace-nowrap tabular-nums`}>
-                {check.computedMinor === null ? (
-                  <span className="text-muted">—</span>
-                ) : (
-                  fmt.amount(check.computedMinor, { currency })
-                )}
-              </td>
-              <td
-                className={`${WIDE} ${CELL} ${check.isMismatch ? 'font-medium text-warning' : ''}`}
-              >
-                {checkLabel(check, fmt, currency)}
-              </td>
-              <td className={`${CELL} text-right`}>
-                <ConfirmActionButton
-                  label="Delete"
-                  look="row"
-                  ariaLabel={`Delete Balance snapshot of ${fmt.date(check.date)}`}
-                  confirmMessage={`Delete the Balance snapshot of ${fmt.date(check.date)}, ${fmt.amount(check.balanceMinor, { currency })}?`}
-                  action={deleteBalanceSnapshotAction.bind(null, account.id, check.id)}
-                />
-              </td>
-            </tr>
-          ))}
-        </DataTable>
-      )}
+      <DataTable
+        label="Balance snapshots"
+        empty="No Balance snapshots yet."
+        head={
+          <>
+            <th className={HEAD}>Date</th>
+            <th className={NUM_HEAD}>Snapshot</th>
+            <th className={`${WIDE} ${NUM_HEAD}`}>Computed</th>
+            <th className={`${WIDE} ${HEAD}`}>Check</th>
+            <th className={HEAD}>
+              <span className="sr-only">Actions</span>
+            </th>
+          </>
+        }
+      >
+        {snapshots.map((check) => (
+          <tr key={check.id}>
+            <td className={DATE}>{fmt.date(check.date)}</td>
+            <td className={NUM}>
+              {fmt.amount(check.balanceMinor, { currency })}
+              <div className={`${DATA_PHONE_LINE_CLASS} whitespace-normal`}>
+                <span className={check.isMismatch ? 'font-medium text-warning' : undefined}>
+                  {checkLabel(check, fmt, currency)}
+                </span>
+              </div>
+            </td>
+            <td className={`${WIDE} ${NUM}`}>
+              {check.computedMinor === null ? (
+                <span className="text-muted">—</span>
+              ) : (
+                fmt.amount(check.computedMinor, { currency })
+              )}
+            </td>
+            <td className={`${WIDE} ${CELL} ${check.isMismatch ? 'font-medium text-warning' : ''}`}>
+              {checkLabel(check, fmt, currency)}
+            </td>
+            <td className="w-0 py-1 pr-3 align-middle">
+              <ConfirmActionButton
+                label="Delete"
+                look="row"
+                ariaLabel={`Delete Balance snapshot of ${fmt.date(check.date)}`}
+                confirmMessage={`Delete the Balance snapshot of ${fmt.date(check.date)}, ${fmt.amount(check.balanceMinor, { currency })}?`}
+                action={deleteBalanceSnapshotAction.bind(null, account.id, check.id)}
+              />
+            </td>
+          </tr>
+        ))}
+      </DataTable>
     </section>
   );
 }

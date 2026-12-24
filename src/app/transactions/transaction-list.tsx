@@ -17,17 +17,12 @@ import { rowKeyAction } from '@/lib/transactions/row-keys';
 import type { BulkFilter } from '@/server/services/transactions/bulk-edit';
 import type { CurrencyTotal, TransactionListItem } from '@/server/services/transactions';
 import { transactionsHref, type SearchValues } from './search';
-import {
-  amountClass,
-  bankText,
-  CategoryLabel,
-  rowDescription,
-  transactionName,
-} from './transaction-display';
+import { amountClass, bankText, transactionName } from './transaction-display';
+import { TransactionMeta } from './transaction-summary';
 import { ROW_LINK_ATTRIBUTE } from './transaction-drawer';
 import { partlyMatchingAmount, rowTotals, totalsLabel } from './totals';
 
-const CELL = 'px-3 py-2 align-top';
+const CELL = 'px-3 py-2 align-middle';
 
 interface TransactionListProps {
   transactions: TransactionListItem[];
@@ -192,11 +187,14 @@ function Row({
   const name = transactionName(transaction);
   // A name made readable keeps the bank's own text a hover away (and in the drawer).
   const original = transaction.payee ? null : bankText(transaction);
-  const description = rowDescription(transaction);
   const date = fmt.date(transaction.bookingDate);
   const matchingPart = partlyMatchingAmount(transaction);
   // Rows carry their own solid fill, so a dense list stays crisp.
-  const rowClass = isTicked ? 'bg-accent-tint' : isOpen ? 'bg-sunken' : 'bg-surface hover:bg-paper';
+  const rowClass = isTicked
+    ? 'bg-accent-tint'
+    : isOpen
+      ? 'bg-sunken'
+      : 'bg-surface hover:bg-sunken';
   return (
     <tr className={rowClass} data-row-id={transaction.id}>
       <RowCheckboxCell
@@ -227,17 +225,7 @@ function Row({
           </span>
           <OpeningHint />
         </Link>
-        <div className="truncate text-xs text-muted">
-          <span className="tabular-nums sm:hidden">{date} · </span>
-          <CategoryLabel transaction={transaction} />
-          {description && <span data-testid="row-description"> · {description}</span>}
-          {isAccountShown && ` · ${transaction.accountName}`}
-          {transaction.tags.map((tag) => (
-            <span key={tag.id} className="ml-1.5">
-              #{tag.name}
-            </span>
-          ))}
-        </div>
+        <TransactionMeta transaction={transaction} date={date} isAccountShown={isAccountShown} />
       </td>
       <td
         className={`${CELL} text-right font-medium whitespace-nowrap tabular-nums ${amountClass(transaction.amountMinor)}`}

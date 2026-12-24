@@ -1,3 +1,13 @@
+import {
+  DATA_DATE_CLASS,
+  DATA_CELL_CLASS,
+  DATA_HEAD_CLASS,
+  DATA_WIDE_CLASS,
+  DATA_PHONE_LINE_CLASS,
+  DATA_NUMBER_CLASS,
+  DATA_NUMBER_HEAD_CLASS,
+  DataTable,
+} from '@/components/data-table';
 import { BackLink } from '@/components/links';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
@@ -25,8 +35,6 @@ import { TransferCandidates } from './transfer-candidates';
 import { SECONDARY_BUTTON_CLASS } from '@/components/surface';
 
 export const metadata: Metadata = { title: 'Import preview · Finance Manager' };
-
-const CELL = 'px-3 py-2 text-left align-top';
 
 const STATUS_LABELS: Record<EntryStatus, string> = {
   new: 'New',
@@ -155,50 +163,63 @@ export default async function ImportPreviewPage({ params }: PreviewPageProps) {
           isOpeningBalanceDerived={preview.isOpeningBalanceDerived}
         />
 
-        <div className="relative overflow-x-auto">
-          <table aria-label="Entries" className="w-full text-sm">
-            <thead className="border-b border-rule">
-              <tr>
-                <th className={CELL}>Booking date</th>
-                <th className={CELL}>Counterparty</th>
-                <th className={CELL}>Reference</th>
-                <th className={`${CELL} text-right`}>Amount</th>
-                <th className={CELL}>Status</th>
-                <th className={CELL}>Classification (Rules)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-rule">
-              {preview.entries.map((entry) => (
-                <tr key={entry.fingerprint} className={STATUS_CLASSES[entry.status]}>
-                  <td className={CELL}>{fmt.date(entry.bookingDate)}</td>
-                  <td className={CELL}>
-                    {entry.counterpartyName ?? '—'}
-                    {entry.paymentReference && (
-                      <div className="text-xs text-muted">{entry.paymentReference}</div>
-                    )}
-                    {entry.counterpartyIban && (
-                      <div className="font-mono text-xs text-muted">{entry.counterpartyIban}</div>
-                    )}
-                    {entry.bundledDetails && (
-                      <BundledDetails details={entry.bundledDetails} formatAmount={money} />
-                    )}
-                  </td>
-                  <td className={`${CELL} font-mono text-xs`}>{entry.bankReference ?? '—'}</td>
-                  <td className={`${CELL} text-right tabular-nums`}>{money(entry.amountMinor)}</td>
-                  <td className={CELL}>
-                    {STATUS_LABELS[entry.status]}
-                    {entry.transferCandidates.length > 0 && (
-                      <div className="text-xs text-info">Possible Transfer</div>
-                    )}
-                  </td>
-                  <td className={CELL}>
+        <DataTable
+          label="Entries"
+          empty="The file holds no entries."
+          head={
+            <>
+              <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Booking date</th>
+              <th className={DATA_HEAD_CLASS}>Counterparty</th>
+              <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Reference</th>
+              <th className={DATA_HEAD_CLASS}>Status</th>
+              <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Classification (Rules)</th>
+              <th className={DATA_NUMBER_HEAD_CLASS}>Amount</th>
+            </>
+          }
+        >
+          {preview.entries.map((entry) => (
+            <tr key={entry.fingerprint} className={STATUS_CLASSES[entry.status]}>
+              <td className={`${DATA_WIDE_CLASS} ${DATA_DATE_CLASS}`}>
+                {fmt.date(entry.bookingDate)}
+              </td>
+              <td className={`${DATA_CELL_CLASS} break-words`}>
+                {entry.counterpartyName ?? '—'}
+                {entry.paymentReference && (
+                  <div className="text-xs text-muted">{entry.paymentReference}</div>
+                )}
+                {entry.counterpartyIban && (
+                  <div className="font-mono text-xs break-all text-muted">
+                    {entry.counterpartyIban}
+                  </div>
+                )}
+                {entry.bundledDetails && (
+                  <BundledDetails details={entry.bundledDetails} formatAmount={money} />
+                )}
+                <div className={`${DATA_PHONE_LINE_CLASS} tabular-nums`}>
+                  {fmt.date(entry.bookingDate)}
+                </div>
+                {entry.classification && (
+                  <div className={DATA_PHONE_LINE_CLASS}>
                     <RuleClassificationCell classification={entry.classification} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  </div>
+                )}
+              </td>
+              <td className={`${DATA_WIDE_CLASS} ${DATA_CELL_CLASS} font-mono text-xs`}>
+                {entry.bankReference ?? '—'}
+              </td>
+              <td className={DATA_CELL_CLASS}>
+                {STATUS_LABELS[entry.status]}
+                {entry.transferCandidates.length > 0 && (
+                  <div className="text-xs text-info">Possible Transfer</div>
+                )}
+              </td>
+              <td className={`${DATA_WIDE_CLASS} ${DATA_CELL_CLASS}`}>
+                <RuleClassificationCell classification={entry.classification} />
+              </td>
+              <td className={`${DATA_NUMBER_CLASS} font-medium`}>{money(entry.amountMinor)}</td>
+            </tr>
+          ))}
+        </DataTable>
 
         <CommitImportForm
           proposedOpening={

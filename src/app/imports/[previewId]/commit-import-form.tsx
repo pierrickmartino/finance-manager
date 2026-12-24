@@ -1,5 +1,6 @@
 'use client';
 
+import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { useActionState, type ReactNode } from 'react';
 import { undecidedLabel, useImportChoices } from './import-choices';
@@ -41,7 +42,7 @@ export function CommitImportForm({
         {children}
         {proposedOpening && (
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="acceptOpeningBalance" defaultChecked />
+            <Checkbox name="acceptOpeningBalance" defaultChecked />
             Use {proposedOpening} as the Account&apos;s opening balance
           </label>
         )}
