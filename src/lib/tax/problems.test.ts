@@ -57,6 +57,14 @@ describe('describeTaxProblem', () => {
     });
   });
 
+  it.each([main, closed])('links an Account no Import covers to its Imports: %j', (account) => {
+    const { text, fix } = describeIt({ kind: 'not_covered', account, dataStart: '2026-01-05' });
+    expect(text).toMatch(
+      /^(Main|Closed \(archived\)) has no Import for this Tax year: its data starts 05\.01\.2026\.$/,
+    );
+    expect(fix).toEqual({ label: 'See its Imports', href: '/accounts/a1?tab=manage#imports' });
+  });
+
   it('links a Balance snapshot’s difference to its row in the Ledger', () => {
     expect(
       describeIt({

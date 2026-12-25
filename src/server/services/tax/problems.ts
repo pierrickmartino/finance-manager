@@ -11,7 +11,12 @@ import type { TaxFxRateKind } from '@/lib/tax/fx-rates';
 import type { TaxYearDates } from '@/lib/tax/year';
 import type { Account } from '../accounts';
 import { isStale } from '../completeness';
-import { dataEndOf, loadCoverageOf } from '../completeness/coverage';
+import {
+  dataEndOf,
+  dataStartOf,
+  loadCoverageOf,
+  type ImportCoverage,
+} from '../completeness/coverage';
 import { findGaps } from '../completeness/gaps';
 import type { ServiceContext } from '../context';
 import { UNCLASSIFIED_CONDITION } from '../transactions/query';
@@ -48,6 +53,14 @@ export interface TaxNeverImportedProblem {
   account: ProblemAccount;
 }
 
+/** An Account open in the year whose Imports all start after its last day: none covers any of it. */
+export interface TaxNotCoveredProblem {
+  kind: 'not_covered';
+  account: ProblemAccount;
+  /** The first day its Imports cover. */
+  dataStart: string;
+}
+
 /**
  * The Account's Imports stop too soon: before the last day of a complete year (`ends_early`), or
  * long enough ago to be Stale in the current one (`stale`).
@@ -81,6 +94,7 @@ export type TaxProblem =
   | TaxMismatchProblem
   | TaxGapProblem
   | TaxNeverImportedProblem
+  | TaxNotCoveredProblem
   | TaxDataEndProblem
   | TaxUnclassifiedProblem
   | TaxMissingRateProblem;
@@ -91,6 +105,7 @@ const KIND_ORDER = {
   mismatch: 0,
   gap: 1,
   never_imported: 2,
+  not_covered: 2,
   ends_early: 3,
   stale: 3,
   unclassified: 4,
@@ -145,7 +160,7 @@ function findMismatches(
   });
 }
 
-/** The Gaps and data ends of the Accounts with an Import format, the only ones expected to have any. */
+/** The Gaps, data starts and data ends of the Accounts with an Import format, the only ones expected to have any. */
 async function findImportProblems(
   ctx: ServiceContext,
   dates: TaxYearDates,
@@ -167,8 +182,21 @@ async function findImportProblems(
     const gaps = (gapsById.get(account.id) ?? [])
       .filter(({ from, to }) => from <= dates.to && to >= dates.from)
       .map((gap): TaxGapProblem => ({ kind: 'gap', account, ...gap }));
-    return isClosed ? gaps : [...gaps, ...dataEndProblems(account, dataEndOf(imports), dates)];
+    return isClosed ? gaps : [...gaps, ...dataSpanProblems(account, imports, dates)];
   });
+}
+
+/** Whether the Imports reach the year, then its last day; a start late within it is no problem. */
+function dataSpanProblems(
+  account: ProblemAccount,
+  imports: readonly ImportCoverage[],
+  dates: TaxYearDates,
+): TaxProblem[] {
+  const dataStart = dataStartOf(imports);
+  if (dataStart !== null && dataStart > dates.to) {
+    return [{ kind: 'not_covered', account, dataStart }];
+  }
+  return dataEndProblems(account, dataEndOf(imports), dates);
 }
 
 /** In the current year the last day read is today, so the Completeness check's own rule applies. */

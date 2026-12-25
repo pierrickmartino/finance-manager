@@ -109,7 +109,7 @@ describe('3a contributions', () => {
 
   it('counts a Transfer crossing New Year in the year it is booked in the 3a Account', async () => {
     const main = await seedAccount(t.ctx, 'Main');
-    const viac = await seed3a('Viac');
+    const viac = await seed3a('Viac', { openingDate: '2024-01-01' });
     await transfer({
       from: main,
       to: viac,
@@ -194,6 +194,14 @@ describe('3a contributions', () => {
     await archiveAccount(t.ctx, emptied.id);
 
     expect((await read()).byHolder).toMatchObject([{ accounts: [{ name: 'Emptied' }] }]);
+    expect((await read()).byHolder[0]!.accounts).toHaveLength(1);
+  });
+
+  it('leaves out a 3a Account with no opening date whose first sign comes after the year', async () => {
+    await book(await seed3a('Started later'), '2026-01-01', 10_00);
+    await seed3a('No sign');
+
+    expect((await read()).byHolder).toMatchObject([{ accounts: [{ name: 'No sign' }] }]);
     expect((await read()).byHolder[0]!.accounts).toHaveLength(1);
   });
 

@@ -9,7 +9,7 @@ import type { Queryable } from '@/server/db/client';
 import { listAccounts, type Account } from '../accounts';
 import { readBalancesAt, type NativeBalance } from '../accounts/balances';
 import { listBalanceSnapshotsBetween, type SnapshotCheck } from '../balance-snapshots';
-import { loadCoverageOf } from '../completeness/coverage';
+import { dataStartOf, loadCoverageOf } from '../completeness/coverage';
 import type { ServiceContext } from '../context';
 
 type Days = Pick<TaxYearDates, 'from' | 'to'>;
@@ -20,8 +20,55 @@ export interface AccountInYear extends NativeBalance {
 }
 
 /**
+ * The Accounts opened by the end of `date`, in `listAccounts` order. One with no opening date and no
+ * opening balance opened on its first Transaction, Balance snapshot or day an Import covers. With an
+ * opening balance, or no such day, its start is unknown: it counts as open rather than be hidden.
+ */
+export async function listAccountsOpenedBy(ctx: ServiceContext, date: string): Promise<Account[]> {
+  const accounts = await listAccounts(ctx);
+  const undated = accounts.filter(
+    ({ openingDate, openingBalanceMinor }) => openingDate === null && openingBalanceMinor === 0,
+  );
+  const firstDays = await loadFirstDays(
+    ctx.db,
+    undated.map(({ id }) => id),
+  );
+  return accounts.filter(({ id, openingDate }) => {
+    const openedOn = openingDate ?? firstDays.get(id) ?? null;
+    return openedOn === null || openedOn <= date;
+  });
+}
+
+/** The first day each of these Accounts shows any sign of being open; none for one with no sign. */
+async function loadFirstDays(
+  db: Queryable,
+  accountIds: readonly string[],
+): Promise<Map<string, string>> {
+  const [dated, coverage] = await Promise.all([
+    db.query<{ accountId: string; date: string }>(
+      `SELECT account_id AS "accountId", min(booking_date) AS date
+       FROM "transaction" WHERE account_id = ANY($1::uuid[]) GROUP BY account_id
+       UNION ALL
+       SELECT account_id, min(date)
+       FROM balance_snapshot WHERE account_id = ANY($1::uuid[]) GROUP BY account_id`,
+      [accountIds],
+    ),
+    loadCoverageOf(db, accountIds),
+  ]);
+  const imported = [...Map.groupBy(coverage, ({ accountId }) => accountId)].flatMap(
+    ([accountId, imports]) => {
+      const date = dataStartOf(imports);
+      return date === null ? [] : [{ accountId, date }];
+    },
+  );
+  // The earliest day of each Account is set last, and stands
+  const days = [...dated.rows, ...imported].toSorted((a, b) => b.date.localeCompare(a.date));
+  return new Map(days.map(({ accountId, date }) => [accountId, date]));
+}
+
+/**
  * The Accounts that took part in a Tax year, of every kind, in `listAccounts` order: opened by the
- * last day read, and either not archived, or with a balance or a Transaction in the year. An
+ * last day read (`listAccountsOpenedBy`), and either not archived, or with a balance or a Transaction in the year. An
  * archive date only says when the Account was archived, not when it closed, so it is never read as
  * one.
  */
@@ -29,9 +76,7 @@ export async function listAccountsInYear(
   ctx: ServiceContext,
   days: Days,
 ): Promise<AccountInYear[]> {
-  const opened = (await listAccounts(ctx)).filter(
-    ({ openingDate }) => openingDate === null || openingDate <= days.to,
-  );
+  const opened = await listAccountsOpenedBy(ctx, days.to);
   const balancesOn = (date: string) =>
     readBalancesAt(
       ctx.db,

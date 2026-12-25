@@ -1,4 +1,5 @@
 import { manageSectionHref, statementLedgerHref } from '@/lib/accounts/links';
+import { periodDates } from '@/lib/analytics/period';
 import type { Formatter } from '@/lib/format';
 import { plural } from '@/lib/reporting/drill-summary';
 import { searchValues, transactionsHref } from '@/lib/transactions/links';
@@ -27,9 +28,8 @@ export function describeTaxProblem(problem: TaxProblem, fmt: Formatter): TaxProb
       };
     case 'gap': {
       const { account, from, to } = problem;
-      const days = from === to ? fmt.date(from) : `${fmt.date(from)} – ${fmt.date(to)}`;
       return {
-        text: `${named(account)} has a Gap: no Import covers ${days}.`,
+        text: `${named(account)} has a Gap: no Import covers ${periodDates({ from, to }, fmt.date)}.`,
         fix: importFix(account),
       };
     }
@@ -37,6 +37,11 @@ export function describeTaxProblem(problem: TaxProblem, fmt: Formatter): TaxProb
       return {
         text: `${named(problem.account)} has no Import yet.`,
         fix: importFix(problem.account),
+      };
+    case 'not_covered':
+      return {
+        text: `${named(problem.account)} has no Import for this Tax year: its data starts ${fmt.date(problem.dataStart)}.`,
+        fix: importsFix(problem.account),
       };
     case 'ends_early':
     case 'stale':
@@ -70,11 +75,16 @@ type ProblemOf<Kind extends TaxProblem['kind']> = Extract<TaxProblem, { kind: Ki
 const named = ({ name, isArchived }: ProblemAccount): string =>
   isArchived ? `${name} (archived)` : name;
 
+const importsFix = ({ id }: ProblemAccount): TaxProblemDescription['fix'] => ({
+  label: 'See its Imports',
+  href: manageSectionHref(id, 'imports'),
+});
+
 /** An archived Account has no Import form: its Imports are the nearest place. */
-const importFix = ({ id, isArchived }: ProblemAccount): TaxProblemDescription['fix'] =>
-  isArchived
-    ? { label: 'See its Imports', href: manageSectionHref(id, 'imports') }
-    : { label: 'Import a file', href: manageSectionHref(id, 'import-file') };
+const importFix = (account: ProblemAccount): TaxProblemDescription['fix'] =>
+  account.isArchived
+    ? importsFix(account)
+    : { label: 'Import a file', href: manageSectionHref(account.id, 'import-file') };
 
 function mismatchText(problem: ProblemOf<'mismatch'>, fmt: Formatter): string {
   const { account, date, differenceMinor, count } = problem;

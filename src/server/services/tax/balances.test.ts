@@ -161,6 +161,38 @@ describe('The Accounts listed', () => {
     expect(names((await read(2026)).balances)).toContain('Next year');
   });
 
+  it('counts one with no opening date and no opening balance as opened on its first sign', async () => {
+    const booking = await openAccount('First booked');
+    await seedTransactions(t.ctx.db, booking, [{ ...booked('2026-01-01', 10_00), isManual: true }]);
+    const held = await openAccount('First held');
+    await recordBalanceSnapshot(t.ctx, {
+      accountId: held.id,
+      date: '2026-01-31',
+      balanceMinor: 10_00,
+    });
+    const imported = await openAccount('First imported', { importFormat: 'camt053' });
+    await importStatement(imported.id, { from: '2026-01-01', to: '2026-01-31' });
+    // The earliest of the three counts: its Import starts on the year's last day
+    const earliest = await openAccount('Earliest', { importFormat: 'camt053' });
+    await importStatement(earliest.id, { from: '2025-12-31', to: '2026-01-31' });
+    await seedTransactions(t.ctx.db, earliest, [
+      { ...booked('2026-01-15', 10_00), isManual: true },
+    ]);
+
+    const file = await read();
+    expect(names(file.balances)).toEqual(['Earliest']);
+    expect(file.problems.filter(({ kind }) => kind === 'not_covered')).toEqual([]);
+    expect(names((await read(2026)).balances)).toHaveLength(4);
+  });
+
+  it('keeps one with no opening date when its start is unknown', async () => {
+    await openAccount('No sign');
+    const holding = await openAccount('Held before', { openingBalanceMinor: 100_00 });
+    await seedTransactions(t.ctx.db, holding, [booked('2026-01-01', 10_00)]);
+
+    expect(names((await read()).balances).toSorted()).toEqual(['Held before', 'No sign']);
+  });
+
   it('keeps an archived Account only when it had a balance or a Transaction in the year', async () => {
     const emptied = await openAccount('Emptied', { openingBalanceMinor: 50_00 });
     await seedTransactions(t.ctx.db, emptied, [booked('2025-01-01', -50_00)]);

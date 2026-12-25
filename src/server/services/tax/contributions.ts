@@ -3,6 +3,7 @@ import { listAccounts, type Account } from '../accounts';
 import type { ServiceContext } from '../context';
 import { listHolders, type Holder } from '../pension';
 import { listTransactionsByIds, type TransactionListItem } from '../transactions';
+import { listAccountsOpenedBy } from './accounts-in-year';
 import { sumInChf, type NativeTaxAmount, type TaxAmount } from './amounts';
 
 /** The 3a contributions of a Tax year (GLOSSARY), and the money into a 3a that is none. */
@@ -101,15 +102,17 @@ export async function readContributions(
   { to }: Pick<TaxYearDates, 'to'>,
   { contributions, others }: { contributions: readonly TaxAmount[]; others: NativeTaxAmount[] },
 ): Promise<Contributions> {
-  const [accounts, holders, notCounted] = await Promise.all([
+  const [accounts, opened, holders, notCounted] = await Promise.all([
     listAccounts(ctx),
+    listAccountsOpenedBy(ctx, to),
     listHolders(ctx),
     nameNotCounted(ctx, others),
   ]);
   const byAccount = Map.groupBy(contributions, ({ accountId }) => accountId);
+  // With no contribution, a 3a Account is listed when it was opened by the last day, and kept
+  const keptOpen = new Set(opened.filter(({ archivedAt }) => archivedAt === null).map(idOf));
   const listed = accounts.filter(
-    (account) =>
-      account.kind === '3a' && (byAccount.has(account.id) || isOpenByYearEnd(account, to)),
+    ({ id, kind }) => kind === '3a' && (byAccount.has(id) || keptOpen.has(id)),
   );
   const byHolder = [...holders, null].flatMap((holder) => {
     const held = listed.filter(({ holderId }) => holderId === (holder?.id ?? null));
@@ -129,9 +132,7 @@ export async function readContributions(
   return { byHolder, notCounted };
 }
 
-/** Whether a 3a Account is listed with no contribution: opened by the year's last day, and kept. */
-const isOpenByYearEnd = ({ archivedAt, openingDate }: Account, to: string): boolean =>
-  archivedAt === null && (openingDate === null || openingDate <= to);
+const idOf = ({ id }: Account): string => id;
 
 async function nameNotCounted(
   ctx: ServiceContext,

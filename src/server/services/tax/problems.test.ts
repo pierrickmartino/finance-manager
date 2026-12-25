@@ -124,6 +124,36 @@ describe('Data that does not reach the end of the Tax year', () => {
     expect(problems).toMatchObject([{ kind: 'never_imported', account: { name: 'Never' } }]);
   });
 
+  it('lists an Account open in the year whose Imports all start after it', async () => {
+    const open = { openingDate: '2024-01-01', openingBalanceMinor: 100_00 };
+    await importDays(await openImported('Next year', open), ['2026-01-01', '2026-01-31']);
+    await importDays(await openImported('Late in the year', open), ['2025-12-31', '2026-01-31']);
+
+    const { problems } = await readTaxFile(t.ctx, { year: 2025, today: TODAY });
+    expect(problems).toMatchObject([
+      { kind: 'not_covered', account: { name: 'Next year' }, dataStart: '2026-01-01' },
+    ]);
+    expect(await problemsOf('not_covered', 2026)).toEqual([]);
+  });
+
+  it('leaves out a closed one whose Imports all start after the year', async () => {
+    for (const [name, amountMinor] of [
+      ['Closed', -100_00],
+      ['Money left', -99_99],
+    ] as const) {
+      const account = await openImported(name, { openingBalanceMinor: 100_00 });
+      await seedTransactions(t.ctx.db, account, [
+        { bookingDate: '2025-06-30', amountMinor, isManual: true },
+      ]);
+      await importDays(account, ['2026-01-01', '2026-01-31']);
+      await archiveAccount(t.ctx, account.id);
+    }
+
+    expect(await problemsOf('not_covered')).toMatchObject([
+      { account: { name: 'Money left', isArchived: true } },
+    ]);
+  });
+
   it('checks an archived Account only when it took part in the year', async () => {
     for (const [name, openingBalanceMinor] of [
       ['Held money', 100_00],
