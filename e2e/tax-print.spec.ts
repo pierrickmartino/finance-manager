@@ -117,7 +117,7 @@ test('prints a short summary of the Tax file, black on white', async ({ page }) 
     await expect(row(/^Debts on/, 'Loan')).toContainText(/CHF 400.000\.00/);
     await expect(row(/^Life policies/, 'Policy')).toContainText(/20.000\.00/);
     for (const held of [/^Balances on/, /^Debts on/]) {
-      await expect(section(held).getByText(/^Total/)).toBeVisible();
+      await expect(section(held).getByText(/^Total\b/)).toBeVisible();
     }
     await expect(row(/^Real Estate/, 'House')).toBeVisible();
     await expect(
