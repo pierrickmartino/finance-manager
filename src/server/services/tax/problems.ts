@@ -14,7 +14,7 @@ import { dataEndOf, loadCoverageOf } from '../completeness/coverage';
 import { findGaps } from '../completeness/gaps';
 import type { ServiceContext } from '../context';
 import { UNCLASSIFIED_CONDITION } from '../transactions/query';
-import type { AccountsAndStatements, StatementCheck } from './accounts-in-year';
+import type { AccountInYear, AccountsAndStatements, StatementCheck } from './accounts-in-year';
 
 /** The Account a problem is about, as its line names and links it. */
 export interface ProblemAccount extends Pick<Account, 'id' | 'name' | 'currency'> {
@@ -93,7 +93,7 @@ export async function findTaxProblems(
 ): Promise<TaxProblem[]> {
   const accounts = accountsInYear.map(({ account }) => account);
   const [importProblems, unclassified] = await Promise.all([
-    findImportProblems(ctx, dates, accounts),
+    findImportProblems(ctx, dates, accountsInYear),
     findUnclassified(ctx, dates),
   ]);
   const problems = [...findMismatches(accounts, statements), ...importProblems, ...unclassified];
@@ -131,22 +131,24 @@ function findMismatches(
 async function findImportProblems(
   ctx: ServiceContext,
   dates: TaxYearDates,
-  accounts: readonly Account[],
+  accountsInYear: readonly AccountInYear[],
 ): Promise<TaxProblem[]> {
-  const imported = accounts.filter(({ importFormat }) => importFormat !== null);
+  const imported = accountsInYear.filter(({ account }) => account.importFormat !== null);
   const coverage = await loadCoverageOf(
     ctx.db,
-    imported.map(({ id }) => id),
+    imported.map(({ account }) => account.id),
   );
   const coverageById = Map.groupBy(coverage, ({ accountId }) => accountId);
   const gapsById = await findGaps(ctx.db, coverageById);
   return imported.flatMap((row): TaxProblem[] => {
-    const account = problemAccount(row);
-    const imports = coverageById.get(row.id);
+    const account = problemAccount(row.account);
+    const imports = coverageById.get(account.id);
     if (!imports) return [{ kind: 'never_imported', account }];
-    const gaps = (gapsById.get(row.id) ?? [])
+    const gaps = (gapsById.get(account.id) ?? [])
       .filter(({ from, to }) => from <= dates.to && to >= dates.from)
       .map((gap): TaxGapProblem => ({ kind: 'gap', account, ...gap }));
+    // Archived with nothing left on the last day read, it was closed: no more data is to come.
+    if (account.isArchived && row.balanceMinor === 0) return gaps;
     return [...gaps, ...dataEndProblems(account, dataEndOf(imports), dates)];
   });
 }
