@@ -326,6 +326,20 @@ _Avoid_: Log, event
 **Batch**:
 The group of History entries produced by one user action, such as a bulk edit, a Payee merge or an "apply to existing".
 
+### Tax
+
+**Tax year**:
+One whole calendar year, by booking date, over which the Tax file is read. It is not a Period: it ends on 31 December, not today. The current one can be read before it ends and is marked "to date".
+_Avoid_: Fiscal year, Period, tax period
+
+**Tax group**:
+A heading of the Tax file, named by the user, that gathers the Categories marked with it. A Category carries at most one, and neither a Tag nor a Payee carries any, so no amount counts twice. It says where an amount is listed, never whether it is deductible.
+_Avoid_: Deduction, tax category, tax tag
+
+**Tax file**:
+The household's private worksheet for one Tax year: what its tax return asks for, each total traceable to its Transactions. It is always worked out from the current data, never stored; it calculates no tax and replaces no bank certificate.
+_Avoid_: Tax return, tax report, tax statement
+
 ### Reporting
 
 **Drill-down**:
