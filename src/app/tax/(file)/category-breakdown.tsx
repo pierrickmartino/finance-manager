@@ -68,8 +68,8 @@ interface AccountRowProps {
   fmt: Formatter;
 }
 
-/** One Account's part of a Category, the whole row its link. */
-function AccountRow({ account, href, fmt }: AccountRowProps) {
+/** One Account's part of a total, the whole row its link. */
+export function AccountRow({ account, href, fmt }: AccountRowProps) {
   return (
     <li>
       <Link
