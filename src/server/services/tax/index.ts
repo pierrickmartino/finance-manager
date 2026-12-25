@@ -10,3 +10,4 @@ export {
 export { readTaxFile, type TaxFile, type TaxFileRates } from './tax-file';
 export type { TaxGroupTotal } from './group-totals';
 export type { TaxAmount } from './amounts';
+export { listTaxYears } from './tax-years';

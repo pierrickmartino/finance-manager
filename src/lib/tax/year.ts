@@ -4,6 +4,11 @@
  * `YYYY-MM-DD`.
  */
 
+import { singleParam } from '@/lib/list-location';
+
+/** The first year a Tax file can be read for: no earlier date is in any Bank's file. */
+export const FIRST_TAX_YEAR = 1900;
+
 /** The days a Tax year is read over, both included. */
 export interface TaxYearDates {
   from: string;
@@ -23,4 +28,26 @@ export const defaultTaxYear = (today: string): number => yearOf(today) - 1;
 export function taxYearDates(year: number, today: string): TaxYearDates {
   const isToDate = year === yearOf(today);
   return { from: `${year}-01-01`, to: isToDate ? today : `${year}-12-31`, isToDate };
+}
+
+/**
+ * The Tax years to choose from, latest first: every one from the first Transaction's to the
+ * current one. The last complete year is always among them, as the page opens on it.
+ */
+export function taxYearsFrom(firstBookingDate: string | null, today: string): number[] {
+  const last = yearOf(today);
+  const opened = defaultTaxYear(today);
+  const first = firstBookingDate ? Math.min(yearOf(firstBookingDate), opened) : opened;
+  const count = last - Math.max(first, FIRST_TAX_YEAR) + 1;
+  return Array.from({ length: count }, (_, index) => last - index);
+}
+
+/** The Tax year a URL names; one missing, repeated, unreadable or not offered is the default. */
+export function taxYearOf(
+  param: string | string[] | undefined,
+  years: readonly number[],
+  today: string,
+): number {
+  const text = singleParam(param);
+  return years.find((year) => String(year) === text) ?? defaultTaxYear(today);
 }
