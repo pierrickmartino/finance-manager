@@ -58,6 +58,8 @@ export interface Formatter {
   percent(share: number): string;
   /** Formats an FX rate held as decimal text with four decimals ("0.9412"). */
   rate(decimalText: string): string;
+  /** Formats an FX rate entered by hand with every digit it has, at least four ("0.0061234"). */
+  exactRate(decimalText: string): string;
   /** Formats a reporting period key: `2025-03` → "Mar 2025", `2025-Q1` → "Q1 2025", `2025`. */
   period(key: string): string;
 }
@@ -186,6 +188,13 @@ export function formatRate(decimalText: string, numberFormat: NumberFormat): str
   return `${whole}${decimal}${String(units % scale).padStart(RATE_DIGITS, '0')}`;
 }
 
+/** An FX rate (decimal text) with every digit it has, and at least four decimals. */
+export function formatExactRate(decimalText: string, numberFormat: NumberFormat): string {
+  const { whole, fraction } = parseDecimalRate(decimalText);
+  const { group, decimal } = NUMBER_FORMATS[numberFormat];
+  return `${groupThousands(whole, group)}${decimal}${fraction.padEnd(RATE_DIGITS, '0')}`;
+}
+
 /**
  * A share with its explicit sign, as `percent` writes it: "+1.2%", "-1.0%", "0.0%". Zero has no
  * sign; `minus` is the character a fall starts with ("-" by default).
@@ -264,6 +273,7 @@ export function createFormatter(settings: DisplaySettings): Formatter {
     dateTime: (value, options) => formatDateTime(value, settings.dateFormat, options),
     percent: (share) => formatPercent(share, settings.numberFormat),
     rate: (decimalText) => formatRate(decimalText, settings.numberFormat),
+    exactRate: (decimalText) => formatExactRate(decimalText, settings.numberFormat),
     period: (key) => formatPeriod(key),
   };
 }

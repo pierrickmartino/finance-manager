@@ -11,7 +11,7 @@ import { listCategoryMarks, listTaxYears, readTaxFile } from '@/server/services/
 import { BalancesSection } from './balances-section';
 import { CategoryMarks } from './category-marks';
 import { ContributionsSection } from './contributions-section';
-import { FxRateNotice } from './fx-rate-notice';
+import { FxRatesSection } from './fx-rates-section';
 import { MortgageInterestSection } from './mortgage-interest-section';
 import { ProblemsSection } from './problems-section';
 import { CreateTaxGroupForm } from './tax-group-forms';
@@ -25,8 +25,8 @@ export const metadata: Metadata = { title: 'Tax file · Finance Manager' };
  * The Tax file (GLOSSARY, ADR-0057) of one Tax year (`?year=`), the last complete one unless the
  * URL names another: what is incomplete in its data, the user's own Tax groups with their totals in
  * CHF, the Mortgage interest, the 3a contributions, what the household held and owed on the year's
- * last day, every Category with the Tax group it is marked with, then the Categories with none. Tax
- * groups are added in the Add drawer (`?add=tax-group`, ADR-0046).
+ * last day, the Tax FX rates to enter, every Category with the Tax group it is marked with, then the
+ * Categories with none. Tax groups are added in the Add drawer (`?add=tax-group`, ADR-0046).
  */
 export default async function TaxFilePage({ searchParams }: { searchParams: Promise<PageParams> }) {
   const ctx = await getServiceContext();
@@ -54,11 +54,11 @@ export default async function TaxFilePage({ searchParams }: { searchParams: Prom
       />
 
       <ProblemsSection problems={file.problems} fmt={fmt} />
-      <FxRateNotice rates={file.rates} />
       <TaxGroupSection taxGroups={file.taxGroups} year={file.year} fmt={fmt} />
       <MortgageInterestSection mortgages={file.mortgageInterest} year={file.year} fmt={fmt} />
       <ContributionsSection contributions={file.contributions} year={file.year} fmt={fmt} />
       <BalancesSection file={file} fmt={fmt} />
+      <FxRatesSection file={file} fmt={fmt} />
       {hasTaxGroups && <CategoryMarks categories={categories} taxGroups={file.taxGroups} />}
       <UngroupedSection categories={file.ungroupedCategories} year={file.year} fmt={fmt} />
       <p className="max-w-3xl text-xs text-muted">

@@ -209,7 +209,7 @@ describe('3a contributions', () => {
     expect(file.contributions.byHolder).toMatchObject([
       { chfMinor: 94_00, unconvertedCount: 1, accounts: [{ chfMinor: 94_00 }] },
     ]);
-    expect(file.rates.fxRateCurrencies).toEqual(['EUR']);
+    expect(file.rates.currencies).toMatchObject([{ currency: 'EUR' }]);
   });
 
   it("opens a Holder's total, or one 3a Account's, on its Transactions", async () => {

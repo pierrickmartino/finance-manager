@@ -92,7 +92,7 @@ describe('Balances at the end of the Tax year', () => {
         rate: { rateToChf: '0.94', source: 'fx' },
       },
     ]);
-    expect(file.rates.fxRateCurrencies).toEqual(['EUR']);
+    expect(file.rates.currencies).toMatchObject([{ currency: 'EUR' }]);
   });
 
   it('gives no CHF value without an FX rate, except to a zero balance', async () => {

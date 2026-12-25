@@ -3,6 +3,8 @@ import type { Formatter } from '@/lib/format';
 import { plural } from '@/lib/reporting/drill-summary';
 import { searchValues, transactionsHref } from '@/lib/transactions/links';
 import type { ProblemAccount, TaxProblem } from '@/server/services/tax';
+import { TAX_FX_RATE_NAMES } from './fx-rates';
+import { taxFxRatesHref } from './links';
 
 /** A problem of the Tax year, as every view of the Tax file words it. */
 export interface TaxProblemDescription {
@@ -46,6 +48,17 @@ export function describeTaxProblem(problem: TaxProblem, fmt: Formatter): TaxProb
         fix: {
           label: count === 1 ? 'Classify it' : 'Classify them',
           href: transactionsHref(searchValues({ from, to, unclassified: 'true' })),
+        },
+      };
+    }
+    case 'missing_tax_fx_rate': {
+      const { year, currency, missing } = problem;
+      const rates = missing.map((kind) => `no ${TAX_FX_RATE_NAMES[kind]}`).join(' and ');
+      return {
+        text: `${currency} has ${rates}: the app’s FX rate of each amount’s own date is used instead.`,
+        fix: {
+          label: missing.length === 1 ? 'Enter the rate' : 'Enter the rates',
+          href: taxFxRatesHref(year),
         },
       };
     }

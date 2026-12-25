@@ -31,6 +31,7 @@ export const HISTORY_ENTITY_TYPES = [
   'life_policy',
   'life_policy_value',
   'tax_group',
+  'tax_fx_rate',
 ] as const;
 export type HistoryEntityType = (typeof HISTORY_ENTITY_TYPES)[number];
 

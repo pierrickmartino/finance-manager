@@ -144,7 +144,7 @@ describe('Mortgage interest', () => {
     const expected = { chfMinor: -94_00, unconvertedCount: 1 };
     expect(mortgageInterest).toMatchObject([expected]);
     expect(taxGroups).toMatchObject([{ mortgageInterestLeftOut: expected }]);
-    expect(rates.fxRateCurrencies).toEqual(['EUR']);
+    expect(rates.currencies).toMatchObject([{ currency: 'EUR' }]);
   });
 
   it("opens a Mortgage's total on its Transactions and Split lines", async () => {

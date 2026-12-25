@@ -15,6 +15,7 @@ import {
 } from '@/components/data-table';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
+import { describeUsedRate } from '@/lib/tax/used-rate';
 import type { TaxDrillAmount } from '@/server/services/tax';
 
 interface AmountTableProps {
@@ -68,7 +69,7 @@ function AmountRow({ amount, fmt }: { amount: TaxDrillAmount; fmt: Formatter }) 
         {currency !== BASE_CURRENCY && (
           <span className="block text-xs font-normal text-muted">
             <span className="sm:hidden">{original} </span>
-            {amount.rate ? `at ${fmt.rate(amount.rate.rateToChf)}` : 'no FX rate'}
+            {amount.rate ? describeUsedRate(amount.rate, fmt) : 'no FX rate'}
           </span>
         )}
       </td>

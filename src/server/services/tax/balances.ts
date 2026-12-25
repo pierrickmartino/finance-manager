@@ -8,6 +8,7 @@ import type { AccountInYear, AccountsAndStatements, StatementCheck } from './acc
 import { sumInChf } from './amounts';
 import type { TaxTotal } from './breakdown';
 import { loadTaxRates, type Conversion, type TaxRates } from './rates';
+import type { TaxFxRates } from './tax-fx-rates';
 
 /** What an Account held or owed at the end of the Tax year's last day read. */
 export interface TaxBalance extends Conversion {
@@ -85,13 +86,14 @@ export interface HeldTotals {
 /** The Tax file's balances, and the Currencies other than CHF that valuing them took. */
 export async function readTaxBalances(
   ctx: ServiceContext,
-  dates: Pick<TaxYearDates, 'from' | 'to'>,
+  dates: TaxYearDates,
   { accountsInYear, statements }: AccountsAndStatements,
+  taxFxRates: ReadonlyMap<string, TaxFxRates>,
 ): Promise<TaxBalances & { foreignCurrencies: string[] }> {
   const accounts = accountsInYear.filter(({ account }) => account.kind !== '3a');
   const foreignCurrencies = foreignCurrenciesOf(accounts);
   const [rates, lifePolicies, realEstate] = await Promise.all([
-    loadTaxRates(ctx, { ...dates, currencies: foreignCurrencies }),
+    loadTaxRates(ctx, { ...dates, currencies: foreignCurrencies, taxFxRates }),
     readLifePolicies(ctx, dates.to),
     readRealEstate(ctx, dates.to),
   ]);

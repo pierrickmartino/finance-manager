@@ -232,7 +232,7 @@ describe('Conversion to CHF', () => {
     expect(await total('Health')).toMatchObject({ chfMinor: -5_00, unconvertedCount: 1 });
   });
 
-  it("names the Currencies of the year converted at the app's FX rates", async () => {
+  it('names the foreign Currencies of the year', async () => {
     const food = await category('Food', 'expense');
     const classify = { categoryId: food };
     await seedEurRates(t.ctx, [['2024-02-05', '0.9500']]);
@@ -243,9 +243,9 @@ describe('Conversion to CHF', () => {
       { bookingDate: '2024-02-05', amountMinor: -100_00, classify },
     ]);
 
-    expect((await read(2023)).rates).toEqual({ fxRateCurrencies: [] });
-    expect((await read(2024)).rates).toEqual({ fxRateCurrencies: ['EUR'] });
+    expect((await read(2023)).rates.currencies).toEqual([]);
+    expect((await read(2024)).rates.currencies).toMatchObject([{ currency: 'EUR' }]);
     // Nothing moved in euros in 2025, but the balance still owed is converted
-    expect((await read(2025)).rates).toEqual({ fxRateCurrencies: ['EUR'] });
+    expect((await read(2025)).rates.currencies).toMatchObject([{ currency: 'EUR' }]);
   });
 });
