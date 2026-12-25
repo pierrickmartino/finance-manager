@@ -21,25 +21,32 @@ export interface Conversion {
 export interface TaxRates {
   /** Converts what moved on `date`, rounded to the centime. */
   convertFlow(amountMinor: number, currency: string, date: string): Conversion;
+  /** Converts a balance at the end of the last day read. A zero balance needs no rate. */
+  convertBalance(balanceMinor: number, currency: string): Conversion;
 }
 
-/** Loads what converting anything booked in the year takes, at the FX rate of its own date. */
+/** Loads what converting the year's amounts and balances takes, at the FX rate of their own date. */
 export async function loadTaxRates(
   ctx: ServiceContext,
   { from, to, currencies }: Pick<TaxYearDates, 'from' | 'to'> & { currencies: string[] },
 ): Promise<TaxRates> {
   const fxRates = await loadRateTable(ctx, { currencies, from, to });
+  const convertOn = (amountMinor: number, currency: string, date: string): Conversion => {
+    const value = fxRates.toChf(amountMinor, currency, date);
+    if (!value) return { chfMinor: null, rate: null };
+    return {
+      chfMinor: value.amountMinor,
+      rate: {
+        rateToChf: value.rate.rateToChf,
+        source: currency === BASE_CURRENCY ? 'base' : 'fx',
+      },
+    };
+  };
   return {
-    convertFlow(amountMinor, currency, date) {
-      const value = fxRates.toChf(amountMinor, currency, date);
-      if (!value) return { chfMinor: null, rate: null };
-      return {
-        chfMinor: value.amountMinor,
-        rate: {
-          rateToChf: value.rate.rateToChf,
-          source: currency === BASE_CURRENCY ? 'base' : 'fx',
-        },
-      };
+    convertFlow: convertOn,
+    convertBalance(balanceMinor, currency) {
+      const conversion = convertOn(balanceMinor, currency, to);
+      return balanceMinor === 0 ? { ...conversion, chfMinor: 0 } : conversion;
     },
   };
 }

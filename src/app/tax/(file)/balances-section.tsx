@@ -1,0 +1,226 @@
+import Link from 'next/link';
+import type { ReactElement, ReactNode } from 'react';
+import {
+  DATA_CELL_CLASS,
+  DATA_HEAD_CLASS,
+  DATA_NAME_CLASS,
+  DATA_NUMBER_CLASS,
+  DATA_NUMBER_HEAD_CLASS,
+  DATA_PHONE_LINE_CLASS,
+  DATA_WIDE_CLASS,
+  DataTable,
+} from '@/components/data-table';
+import { CARD_CLASS, ROW_LINK_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
+import { accountHref } from '@/lib/accounts/links';
+import { BASE_CURRENCY } from '@/lib/currency';
+import type { Formatter } from '@/lib/format';
+import { lifePolicyPath } from '@/lib/pension/links';
+import { realEstateHref } from '@/lib/real-estate/links';
+import type { TaxBalance, TaxFile, TaxLifePolicy, TaxRealEstate } from '@/server/services/tax';
+
+/**
+ * What the household held and owed at the end of the Tax year, or today while it is running:
+ * Accounts, loans as debts, Life policies not tied to 3a, and the names of its Real Estate.
+ */
+export function BalancesSection({ file, fmt }: { file: TaxFile; fmt: Formatter }): ReactElement {
+  const day = file.isToDate ? `as of today, ${fmt.date(file.to)}` : `on ${fmt.date(file.to)}`;
+  return (
+    <>
+      <Titled id="balances" title={`Balances ${day}`}>
+        <BalanceTable
+          label="Balances"
+          empty="No Account was open by that day."
+          rows={file.balances}
+          fmt={fmt}
+        />
+        <p className="max-w-3xl text-xs text-muted">
+          3a Accounts, Life policies tied to 3a and Pension assets are left out.
+        </p>
+      </Titled>
+      <Titled id="debts" title={`Debts ${day}`}>
+        <BalanceTable
+          label="Debts"
+          empty="No loan Account was open by that day."
+          rows={file.debts}
+          fmt={fmt}
+        />
+      </Titled>
+      <Titled id="life-policies" title={`Life policies not tied to 3a ${day}`}>
+        <LifePolicyTable policies={file.lifePolicies} fmt={fmt} />
+      </Titled>
+      <Titled id="real-estate" title={`Real Estate held ${day}`}>
+        <RealEstateNames realEstate={file.realEstate} date={file.to} />
+      </Titled>
+    </>
+  );
+}
+
+function Titled({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-3">
+      <h2 id={id} className={SECTION_TITLE_CLASS}>
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+interface BalanceTableProps {
+  label: string;
+  empty: string;
+  rows: readonly TaxBalance[];
+  fmt: Formatter;
+}
+
+function BalanceTable({ label, empty, rows, fmt }: BalanceTableProps) {
+  return (
+    <DataTable
+      label={label}
+      empty={empty}
+      head={
+        <>
+          <th className={DATA_HEAD_CLASS}>Account</th>
+          <th className={`${DATA_NUMBER_HEAD_CLASS} ${DATA_WIDE_CLASS} whitespace-nowrap`}>
+            Statement balance
+          </th>
+          <th className={DATA_NUMBER_HEAD_CLASS}>Balance</th>
+          <th className={`${DATA_NUMBER_HEAD_CLASS} ${DATA_WIDE_CLASS}`}>In {BASE_CURRENCY}</th>
+        </>
+      }
+    >
+      {rows.map((row) => (
+        <BalanceRow key={row.accountId} row={row} fmt={fmt} />
+      ))}
+    </DataTable>
+  );
+}
+
+function BalanceRow({ row, fmt }: { row: TaxBalance; fmt: Formatter }) {
+  const { accountId, name, bankName, currency, balanceMinor, snapshotDate, statement } = row;
+  const chf = <ChfValue row={row} fmt={fmt} />;
+  return (
+    <tr>
+      <td className={DATA_NAME_CLASS}>
+        <Link
+          href={accountHref(accountId)}
+          title={name}
+          className={`block truncate pointer-coarse:py-3 ${ROW_LINK_CLASS}`}
+        >
+          {name}
+        </Link>
+        <p className="truncate text-xs text-muted">{bankName}</p>
+        {snapshotDate && (
+          <p className="text-xs text-muted">Balance snapshot of {fmt.date(snapshotDate)}</p>
+        )}
+        {statement && (
+          <div className={DATA_PHONE_LINE_CLASS}>
+            Statement balance {fmt.amount(statement.balanceMinor, { currency })}
+            <Difference row={row} fmt={fmt} />
+          </div>
+        )}
+      </td>
+      <td className={`${DATA_NUMBER_CLASS} ${DATA_WIDE_CLASS}`}>
+        {statement ? fmt.amount(statement.balanceMinor, { currency }) : '—'}
+        <Difference row={row} fmt={fmt} />
+      </td>
+      <td className={DATA_NUMBER_CLASS}>
+        {fmt.amount(balanceMinor, { currency })}
+        {currency !== BASE_CURRENCY && <p className={DATA_PHONE_LINE_CLASS}>{chf}</p>}
+      </td>
+      <td className={`${DATA_NUMBER_CLASS} ${DATA_WIDE_CLASS}`}>{chf}</td>
+    </tr>
+  );
+}
+
+function ChfValue({ row, fmt }: { row: TaxBalance; fmt: Formatter }) {
+  if (row.chfMinor === null) return <span className="text-warning">No FX rate</span>;
+  return fmt.amount(row.chfMinor, { currency: BASE_CURRENCY });
+}
+
+/** By how much the balance is above or below the Statement balance; nothing when they agree. */
+function Difference({ row, fmt }: { row: TaxBalance; fmt: Formatter }) {
+  const difference = row.statement?.differenceMinor ?? 0;
+  if (difference === 0) return null;
+  return (
+    <p className="text-xs text-warning">
+      Balance is {fmt.amount(Math.abs(difference), { currency: row.currency })}{' '}
+      {difference > 0 ? 'higher' : 'lower'}
+    </p>
+  );
+}
+
+function LifePolicyTable({
+  policies,
+  fmt,
+}: {
+  policies: readonly TaxLifePolicy[];
+  fmt: Formatter;
+}) {
+  return (
+    <DataTable
+      label="Life policies not tied to 3a"
+      empty="No Life policy outside 3a had a value on that day."
+      head={
+        <>
+          <th className={DATA_HEAD_CLASS}>Life policy</th>
+          <th className={`${DATA_HEAD_CLASS} ${DATA_WIDE_CLASS}`}>Holder</th>
+          <th className={DATA_NUMBER_HEAD_CLASS}>Surrender value</th>
+        </>
+      }
+    >
+      {policies.map(({ id, name, holderName, valueMinor, valueDate }) => (
+        <tr key={id}>
+          <td className={DATA_NAME_CLASS}>
+            <Link
+              href={lifePolicyPath(id)}
+              title={name}
+              className={`block truncate pointer-coarse:py-3 ${ROW_LINK_CLASS}`}
+            >
+              {name}
+            </Link>
+            <p className={`truncate ${DATA_PHONE_LINE_CLASS}`}>{holderName}</p>
+          </td>
+          <td className={`${DATA_CELL_CLASS} ${DATA_WIDE_CLASS} whitespace-nowrap text-muted`}>
+            {holderName}
+          </td>
+          <td className={DATA_NUMBER_CLASS}>
+            {fmt.amount(valueMinor, { currency: BASE_CURRENCY })}
+            <p className="text-xs text-muted">Value of {fmt.date(valueDate)}</p>
+          </td>
+        </tr>
+      ))}
+    </DataTable>
+  );
+}
+
+function RealEstateNames({
+  realEstate,
+  date,
+}: {
+  realEstate: readonly TaxRealEstate[];
+  date: string;
+}) {
+  if (realEstate.length === 0) {
+    return <p className="text-sm text-muted">No Real Estate had a value on that day.</p>;
+  }
+  return (
+    <>
+      <ul className={`${CARD_CLASS} divide-y divide-rule`}>
+        {realEstate.map(({ id, name }) => (
+          <li key={id} className="px-3 py-2 text-sm">
+            <Link
+              href={realEstateHref(id, date)}
+              className={`block break-words pointer-coarse:py-3 ${ROW_LINK_CLASS}`}
+            >
+              {name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <p className="max-w-3xl text-xs text-muted">
+        Named without an amount: your own Valuation is not a tax value.
+      </p>
+    </>
+  );
+}

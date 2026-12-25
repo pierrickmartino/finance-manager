@@ -8,6 +8,7 @@ import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { swissToday } from '@/server/services/fx/dates';
 import { listCategoryMarks, listTaxYears, readTaxFile } from '@/server/services/tax';
+import { BalancesSection } from './balances-section';
 import { CategoryMarks } from './category-marks';
 import { FxRateNotice } from './fx-rate-notice';
 import { CreateTaxGroupForm } from './tax-group-forms';
@@ -18,8 +19,8 @@ export const metadata: Metadata = { title: 'Tax file · Finance Manager' };
 
 /**
  * The Tax file (GLOSSARY, ADR-0057) of one Tax year (`?year=`), the last complete one unless the
- * URL names another: the user's own Tax groups with their totals in CHF, then every Category with
- * the Tax group it is marked with. Tax groups are added in the Add drawer (`?add=tax-group`,
+ * URL names another: the user's own Tax groups with their totals in CHF, every Category with the
+ * Tax group it is marked with, then what the household held and owed on the year's last day. Tax groups are added in the Add drawer (`?add=tax-group`,
  * ADR-0046).
  */
 export default async function TaxFilePage({ searchParams }: { searchParams: Promise<PageParams> }) {
@@ -50,6 +51,7 @@ export default async function TaxFilePage({ searchParams }: { searchParams: Prom
       <FxRateNotice rates={file.rates} />
       <TaxGroupSection taxGroups={file.taxGroups} fmt={fmt} />
       {hasTaxGroups && <CategoryMarks categories={categories} taxGroups={file.taxGroups} />}
+      <BalancesSection file={file} fmt={fmt} />
       <p className="max-w-3xl text-xs text-muted">
         A private worksheet for your tax return. It calculates no tax and does not say what is
         deductible.

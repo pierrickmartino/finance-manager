@@ -5,6 +5,14 @@ import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
 import { isoDate } from '../fx/constants';
 import { loadCategorisedAmounts, partitionMortgageInterest, toTaxAmount } from './amounts';
+import { checkStatementBalances, listAccountsInYear } from './accounts-in-year';
+import {
+  balanceCurrencies,
+  readTaxBalances,
+  readTaxHoldings,
+  type TaxBalances,
+  type TaxHoldings,
+} from './balances';
 import { readTaxGroupTotals, type TaxGroupTotal } from './group-totals';
 import { loadTaxRates } from './rates';
 
@@ -15,7 +23,7 @@ import { loadTaxRates } from './rates';
  * Its sections stand in the page's order: problems, Tax groups, Categories with no Tax group,
  * Mortgage interest, 3a contributions, balances, debts, Real Estate, then the rates used.
  */
-export interface TaxFile extends TaxYearDates {
+export interface TaxFile extends TaxYearDates, TaxBalances, TaxHoldings {
   year: number;
   /** Every Tax group, by name, also one with nothing in the year. */
   taxGroups: TaxGroupTotal[];
@@ -24,7 +32,7 @@ export interface TaxFile extends TaxYearDates {
 
 /** What the reader is told about the rates used. */
 export interface TaxFileRates {
-  /** Currencies of the year's amounts with no Tax FX rate: these take the app's FX rates. */
+  /** Currencies of the year's amounts and balances with no Tax FX rate: these take the app's FX rates. */
   fxRateCurrencies: string[];
 }
 
@@ -41,11 +49,20 @@ export type TaxFileInput = z.input<typeof taxFileInput>;
 export async function readTaxFile(ctx: ServiceContext, input: TaxFileInput): Promise<TaxFile> {
   const { year, today } = parseInput(taxFileInput, input);
   const dates = taxYearDates(year, today);
-  const native = await loadCategorisedAmounts(ctx, dates);
-  const currencies = [...new Set(native.map(({ currency }) => currency))]
+  const [native, accounts] = await Promise.all([
+    loadCategorisedAmounts(ctx, dates),
+    listAccountsInYear(ctx, dates),
+  ]);
+  const currencies = [
+    ...new Set([...native.map(({ currency }) => currency), ...balanceCurrencies(accounts)]),
+  ]
     .filter((currency) => currency !== BASE_CURRENCY)
     .toSorted();
-  const rates = await loadTaxRates(ctx, { ...dates, currencies });
+  const [rates, statements, holdings] = await Promise.all([
+    loadTaxRates(ctx, { ...dates, currencies }),
+    checkStatementBalances(ctx, accounts, dates),
+    readTaxHoldings(ctx, dates.to),
+  ]);
   const { mortgageInterest, others } = partitionMortgageInterest(
     native.map((amount) => toTaxAmount(amount, rates)),
   );
@@ -55,6 +72,8 @@ export async function readTaxFile(ctx: ServiceContext, input: TaxFileInput): Pro
     ...dates,
     // Mortgage interest leaves the Tax groups with the section that will list it instead.
     taxGroups: await readTaxGroupTotals(ctx, [...others, ...mortgageInterest]),
+    ...readTaxBalances(accounts, statements, { to: dates.to, rates }),
+    ...holdings,
     rates: { fxRateCurrencies: currencies },
   };
 }

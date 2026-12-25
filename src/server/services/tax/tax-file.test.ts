@@ -236,7 +236,9 @@ describe('Conversion to CHF', () => {
       { bookingDate: '2024-02-05', amountMinor: -100_00, classify },
     ]);
 
+    expect((await read(2023)).rates).toEqual({ fxRateCurrencies: [] });
     expect((await read(2024)).rates).toEqual({ fxRateCurrencies: ['EUR'] });
-    expect((await read(2025)).rates).toEqual({ fxRateCurrencies: [] });
+    // Nothing moved in euros in 2025, but the balance still owed is converted
+    expect((await read(2025)).rates).toEqual({ fxRateCurrencies: ['EUR'] });
   });
 });
