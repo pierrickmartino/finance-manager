@@ -14,11 +14,10 @@ import {
 } from '@/components/data-table';
 import { CARD_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
-import { leftOutForFx } from '@/lib/reporting/drill-summary';
-import { NO_HOLDER_ID, taxDrillHref } from '@/lib/tax/links';
+import { NO_HOLDER_ID, NO_HOLDER_NAME, taxDrillHref } from '@/lib/tax/links';
 import type { Contributions, HolderContributions, NotCountedAmount } from '@/server/services/tax';
 import { AccountRow } from './category-breakdown';
-import { TotalLink } from './total-link';
+import { TotalRow } from './total-link';
 
 interface ContributionsSectionProps {
   contributions: Contributions;
@@ -64,25 +63,18 @@ function HolderRow({
   year: number;
   fmt: Formatter;
 }) {
-  const { holder, unconvertedCount, accounts } = held;
-  const name = holder?.name ?? 'No Holder';
+  const { holder, accounts } = held;
+  const name = holder?.name ?? NO_HOLDER_NAME;
   const hrefOf = (accountId?: string) =>
     taxDrillHref({ year, section: 'contribution', id: holder?.id ?? NO_HOLDER_ID, accountId });
   return (
-    <li className="flex flex-col gap-1 px-4 py-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 font-medium">
-        <h3 className="min-w-0 break-words">{name}</h3>
-        <TotalLink total={held} name={name} href={hrefOf()} fmt={fmt} />
-      </div>
-      {unconvertedCount > 0 && (
-        <p className="text-sm text-warning">{leftOutForFx(unconvertedCount, 'amount')}</p>
-      )}
+    <TotalRow total={held} name={name} href={hrefOf()} fmt={fmt}>
       <ul aria-label={`3a Accounts, ${name}`} className="text-sm">
         {accounts.map((account) => (
           <AccountRow key={account.id} account={account} href={hrefOf(account.id)} fmt={fmt} />
         ))}
       </ul>
-    </li>
+    </TotalRow>
   );
 }
 

@@ -1,18 +1,17 @@
 import { z } from 'zod';
 import { BASE_CURRENCY } from '@/lib/currency';
 import { FIRST_TAX_YEAR, taxYearDates, yearOf, type TaxYearDates } from '@/lib/tax/year';
+import { listAccounts } from '../accounts';
 import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
 import { isoDate } from '../fx/constants';
-import {
-  loadCategorisedAmounts,
-  partitionMortgageInterest,
-  toTaxAmount,
-  type TaxAmount,
-} from './amounts';
+import { loadCategorisedAmounts, toTaxAmount, type NativeTaxAmount } from './amounts';
 import { loadMoneyInto3a, type MoneyInto3a } from './contributions';
+import { countAmounts, type CountedAmounts, type CountingNames } from './counted-in';
+import { loadMortgagesWithTranches } from './mortgage-interest';
 import { loadTaxRates } from './rates';
 import { loadTaxFxRates, type TaxFxRates } from './tax-fx-rates';
+import { listCategoryMarks } from './tax-groups';
 
 const taxYearInput = z
   .object({ year: z.int().min(FIRST_TAX_YEAR), today: isoDate })
@@ -23,16 +22,15 @@ const taxYearInput = z
 
 export type TaxYearInput = z.input<typeof taxYearInput>;
 
-/** Every amount the Tax file counts in one Tax year, each in the section that counts it. */
+/** Every amount the Tax file counts in one Tax year, under the totals that count it. */
 export interface TaxYearAmounts {
   year: number;
   dates: TaxYearDates;
-  /** What the Tax groups, and the Categories with none, add up. */
-  underCategories: TaxAmount[];
-  /** The Expense amounts naming a Tranche: in no Tax group, whatever their Category's mark. */
-  mortgageInterest: TaxAmount[];
-  /** The 3a contributions, and the other money into a 3a, which counts nowhere. */
-  into3a: { contributions: TaxAmount[]; others: MoneyInto3a['others'] };
+  counted: CountedAmounts;
+  /** What they are counted in: every Category, Account and Mortgage. */
+  names: CountingNames;
+  /** The money into a 3a that is no 3a contribution, and counts nowhere. */
+  notCounted: MoneyInto3a['others'];
   /** Currencies of the amounts other than CHF. */
   foreignCurrencies: string[];
   /** The Tax FX rates entered for the year, by Currency. */
@@ -46,33 +44,38 @@ export async function loadTaxYearAmounts(
 ): Promise<TaxYearAmounts> {
   const { year, today } = parseInput(taxYearInput, input);
   const dates = taxYearDates(year, today);
-  const [native, into3a, taxFxRates] = await Promise.all([
+  const [categorised, into3a, names, taxFxRates] = await Promise.all([
     loadCategorisedAmounts(ctx, dates),
     loadMoneyInto3a(ctx, dates),
+    loadCountingNames(ctx),
     loadTaxFxRates(ctx, year),
   ]);
-  const converted = [...native, ...into3a.contributions];
+  const converted = [...categorised, ...into3a.contributions];
   const foreignCurrencies = [...new Set(converted.map(({ currency }) => currency))]
     .filter((currency) => currency !== BASE_CURRENCY)
     .toSorted();
-  const rates = await loadTaxRates(ctx, {
-    ...dates,
-    currencies: foreignCurrencies,
-    taxFxRates,
-  });
-  const { mortgageInterest, others } = partitionMortgageInterest(
-    native.map((amount) => toTaxAmount(amount, rates)),
-  );
+  const rates = await loadTaxRates(ctx, { ...dates, currencies: foreignCurrencies, taxFxRates });
+  const inChf = (amounts: readonly NativeTaxAmount[]) =>
+    amounts.map((amount) => toTaxAmount(amount, rates));
   return {
     year,
     dates,
-    underCategories: others,
-    mortgageInterest,
-    into3a: {
-      contributions: into3a.contributions.map((amount) => toTaxAmount(amount, rates)),
-      others: into3a.others,
-    },
+    counted: countAmounts(
+      { categorised: inChf(categorised), contributions: inChf(into3a.contributions) },
+      names,
+    ),
+    names,
+    notCounted: into3a.others,
     foreignCurrencies,
     taxFxRates,
   };
+}
+
+async function loadCountingNames(ctx: ServiceContext): Promise<CountingNames> {
+  const [categories, accounts, mortgages] = await Promise.all([
+    listCategoryMarks(ctx),
+    listAccounts(ctx),
+    loadMortgagesWithTranches(ctx),
+  ]);
+  return { categories, accounts, mortgages };
 }

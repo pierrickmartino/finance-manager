@@ -1,15 +1,18 @@
-import { NO_HOLDER_ID, type TaxDrillSection, type TaxDrillTarget } from '@/lib/tax/links';
+import {
+  NO_HOLDER_ID,
+  NO_HOLDER_NAME,
+  type TaxDrillSection,
+  type TaxDrillTarget,
+} from '@/lib/tax/links';
 import type { TaxYearDates } from '@/lib/tax/year';
-import { getAccount, listAccounts } from '../accounts';
+import { getAccount } from '../accounts';
 import { findCategory } from '../categories/model';
 import type { ServiceContext } from '../context';
 import { NotFoundError } from '../errors';
 import { findHolder } from '../pension/holders';
 import { listTransactionsByIds, type TransactionListItem } from '../transactions';
-import { sumInChf, type TaxAmount } from './amounts';
-import type { TaxTotal } from './breakdown';
-import { amountsForTranches, loadMortgagesWithTranches } from './mortgage-interest';
-import { listCategoryMarks, listTaxGroups } from './tax-groups';
+import { sumInChf, type TaxAmount, type TaxTotal } from './amounts';
+import { listTaxGroups } from './tax-groups';
 import { loadTaxYearAmounts, type TaxYearAmounts, type TaxYearInput } from './year-amounts';
 
 /** One amount behind a total, with the Transaction it is, or is a Split line of. */
@@ -33,7 +36,7 @@ export type TaxDrillInput = TaxDrillTarget & Pick<TaxYearInput, 'today'>;
 /** What one section's total is of, and the amounts it adds up. */
 interface SectionTotal {
   name: string;
-  amounts: TaxAmount[];
+  amounts: readonly TaxAmount[];
 }
 
 type ReadSectionTotal = (
@@ -42,65 +45,33 @@ type ReadSectionTotal = (
   year: TaxYearAmounts,
 ) => Promise<SectionTotal>;
 
-async function readTaxGroup(
-  ctx: ServiceContext,
-  id: string,
-  { underCategories }: TaxYearAmounts,
-): Promise<SectionTotal> {
-  const [groups, categories] = await Promise.all([listTaxGroups(ctx), listCategoryMarks(ctx)]);
-  const group = groups.find((taxGroup) => taxGroup.id === id);
+const readTaxGroup: ReadSectionTotal = async (ctx, id, { counted }) => {
+  const group = (await listTaxGroups(ctx)).find((taxGroup) => taxGroup.id === id);
   if (!group) throw new NotFoundError('Tax group not found');
-  const marked = new Set(
-    categories.filter(({ taxGroupId }) => taxGroupId === id).map((category) => category.id),
-  );
-  return {
-    name: group.name,
-    amounts: underCategories.filter(
-      ({ categoryId }) => categoryId !== null && marked.has(categoryId),
-    ),
-  };
-}
+  return { name: group.name, amounts: counted.byTaxGroup.get(id) ?? [] };
+};
 
-async function readCategory(
-  ctx: ServiceContext,
-  id: string,
-  { underCategories }: TaxYearAmounts,
-): Promise<SectionTotal> {
+const readCategory: ReadSectionTotal = async (ctx, id, { counted }) => {
   const { name } = await findCategory(ctx.db, id);
-  return { name, amounts: underCategories.filter(({ categoryId }) => categoryId === id) };
-}
+  return { name, amounts: counted.byCategory.get(id) ?? [] };
+};
 
-async function readMortgage(
-  ctx: ServiceContext,
-  id: string,
-  { mortgageInterest }: TaxYearAmounts,
-): Promise<SectionTotal> {
-  const mortgages = await loadMortgagesWithTranches(ctx);
-  const mortgage = mortgages.find((candidate) => candidate.id === id);
+const readMortgage: ReadSectionTotal = async (_ctx, id, { counted, names }) => {
+  const mortgage = names.mortgages.find((candidate) => candidate.id === id);
   if (!mortgage) throw new NotFoundError('Mortgage not found');
   return {
     name: `Mortgage interest, ${mortgage.name}`,
-    amounts: amountsForTranches(mortgageInterest, mortgage.trancheIds),
+    amounts: counted.byMortgage.get(id) ?? [],
   };
-}
+};
 
-async function readContribution(
-  ctx: ServiceContext,
-  id: string,
-  { into3a }: TaxYearAmounts,
-): Promise<SectionTotal> {
+const readContribution: ReadSectionTotal = async (ctx, id, { counted }) => {
   const holder = id === NO_HOLDER_ID ? null : await findHolder(ctx.db, id);
-  const accounts = await listAccounts(ctx);
-  const held = new Set(
-    accounts
-      .filter(({ holderId }) => holderId === (holder?.id ?? null))
-      .map((account) => account.id),
-  );
   return {
-    name: `3a contributions, ${holder?.name ?? 'No Holder'}`,
-    amounts: into3a.contributions.filter(({ accountId }) => held.has(accountId)),
+    name: `3a contributions, ${holder?.name ?? NO_HOLDER_NAME}`,
+    amounts: counted.byHolder.get(holder?.id ?? null) ?? [],
   };
-}
+};
 
 /** How each section finds the amounts of one of its totals. */
 const SECTIONS: Record<TaxDrillSection, ReadSectionTotal> = {

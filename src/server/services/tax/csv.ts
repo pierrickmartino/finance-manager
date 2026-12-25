@@ -1,12 +1,11 @@
 import { BASE_CURRENCY } from '@/lib/currency';
 import { fractionDigits, type Formatter } from '@/lib/format';
+import { NO_HOLDER_NAME } from '@/lib/tax/links';
 import { describeTaxProblem } from '@/lib/tax/problems';
 import type { ServiceContext } from '../context';
 import { BOM, csvLine, decimalCell, textCell } from '../export/csv';
 import type { TaxAmount } from './amounts';
 import { withTransactions, type TaxDrillAmount } from './drill';
-import { amountsForTranches, loadMortgagesWithTranches } from './mortgage-interest';
-import { listCategoryMarks, type CategoryMark } from './tax-groups';
 import { buildTaxFile, type TaxFile } from './tax-file';
 import { loadTaxYearAmounts, type TaxYearAmounts, type TaxYearInput } from './year-amounts';
 
@@ -39,8 +38,8 @@ interface CountedIn {
 }
 
 /** One total of the page, with the amounts it adds up. */
-interface CountedAmounts extends CountedIn {
-  amounts: TaxAmount[];
+interface TotalRows extends CountedIn {
+  amounts: readonly TaxAmount[];
 }
 
 /** A file to download. */
@@ -59,17 +58,11 @@ export async function exportTaxCsv(
   { fmt, ...input }: TaxCsvInput,
 ): Promise<TaxCsv> {
   const yearAmounts = await loadTaxYearAmounts(ctx, input);
-  const [file, categories, mortgages] = await Promise.all([
-    buildTaxFile(ctx, yearAmounts),
-    listCategoryMarks(ctx),
-    loadMortgagesWithTranches(ctx),
-  ]);
-  const counted = [
-    ...amountsByTaxGroup(file, yearAmounts, categories),
-    ...amountsByMortgage(mortgages, yearAmounts),
-    ...amountsByHolder(file, yearAmounts),
-  ].flatMap(({ amounts, ...countedIn }) => amounts.map((amount) => ({ ...amount, countedIn })));
-  const categoryNames = new Map(categories.map(({ id, name }) => [id, name]));
+  const file = await buildTaxFile(ctx, yearAmounts);
+  const counted = totalRows(file, yearAmounts.counted).flatMap(({ amounts, ...countedIn }) =>
+    amounts.map((amount) => ({ ...amount, countedIn })),
+  );
+  const categoryNames = new Map(yearAmounts.names.categories.map(({ id, name }) => [id, name]));
   const rows = (await withTransactions(ctx, counted)).map((row) => rowCells(row, categoryNames));
   return {
     fileName: `tax-file-${file.year}${file.isToDate ? '-to-date' : ''}.csv`,
@@ -85,42 +78,31 @@ function problemLines({ problems }: TaxFile, fmt: Formatter): string[][] {
   return ['What is incomplete', ...texts].map((text) => [textCell(text)]);
 }
 
-function amountsByTaxGroup(
-  { taxGroups }: TaxFile,
-  { underCategories }: TaxYearAmounts,
-  categories: readonly CategoryMark[],
-): CountedAmounts[] {
-  const taxGroupOf = new Map(categories.map(({ id, taxGroupId }) => [id, taxGroupId]));
-  return taxGroups.map(({ id, name }) => ({
-    section: 'Tax groups',
-    taxGroup: name,
-    amounts: underCategories.filter(
-      ({ categoryId }) => categoryId !== null && taxGroupOf.get(categoryId) === id,
-    ),
-  }));
-}
-
-/** Its Category's Tax group is left empty: that group does not count it. */
-function amountsByMortgage(
-  mortgages: Awaited<ReturnType<typeof loadMortgagesWithTranches>>,
-  { mortgageInterest }: TaxYearAmounts,
-): CountedAmounts[] {
-  return mortgages.map(({ name, trancheIds }) => ({
-    section: 'Mortgage interest',
-    mortgage: name,
-    amounts: amountsForTranches(mortgageInterest, trancheIds),
-  }));
-}
-
-function amountsByHolder({ contributions }: TaxFile, { into3a }: TaxYearAmounts): CountedAmounts[] {
-  return contributions.byHolder.map(({ holder, accounts }) => {
-    const held = new Set(accounts.map(({ id }) => id));
-    return {
+/**
+ * Every total of the page, in its order. The Tax group of Mortgage interest is left empty: that
+ * group does not count it.
+ */
+function totalRows(
+  { taxGroups, mortgageInterest, contributions }: TaxFile,
+  { byTaxGroup, byMortgage, byHolder }: TaxYearAmounts['counted'],
+): TotalRows[] {
+  return [
+    ...taxGroups.map(({ id, name }) => ({
+      section: 'Tax groups',
+      taxGroup: name,
+      amounts: byTaxGroup.get(id) ?? [],
+    })),
+    ...mortgageInterest.map(({ id, name }) => ({
+      section: 'Mortgage interest',
+      mortgage: name,
+      amounts: byMortgage.get(id) ?? [],
+    })),
+    ...contributions.byHolder.map(({ holder }) => ({
       section: '3a contributions',
-      holder: holder?.name ?? 'No Holder',
-      amounts: into3a.contributions.filter(({ accountId }) => held.has(accountId)),
-    };
-  });
+      holder: holder?.name ?? NO_HOLDER_NAME,
+      amounts: byHolder.get(holder?.id ?? null) ?? [],
+    })),
+  ];
 }
 
 function rowCells(

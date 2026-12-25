@@ -1,7 +1,8 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { FigureLink } from '@/app/analytics/card/figure-link';
 import { TotalAmount } from '@/components/total-amount';
 import type { Formatter } from '@/lib/format';
+import { leftOutForFx } from '@/lib/reporting/drill-summary';
 import type { TaxTotal } from '@/server/services/tax';
 
 interface TotalLinkProps {
@@ -23,6 +24,27 @@ export function TotalLink({ total, name, href, fmt }: TotalLinkProps): ReactElem
       </FigureLink>
       <PartialMark total={total} />
     </p>
+  );
+}
+
+interface TotalRowProps extends TotalLinkProps {
+  /** What stands under the total: its breakdown, its actions. */
+  children?: ReactNode;
+}
+
+/** A row of a card of totals: its name, its total, and how many amounts the total leaves out. */
+export function TotalRow({ total, name, href, fmt, children }: TotalRowProps): ReactElement {
+  return (
+    <li className="flex flex-col gap-1 px-4 py-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 font-medium">
+        <h3 className="min-w-0 break-words">{name}</h3>
+        <TotalLink total={total} name={name} href={href} fmt={fmt} />
+      </div>
+      {total.unconvertedCount > 0 && (
+        <p className="text-sm text-warning">{leftOutForFx(total.unconvertedCount, 'amount')}</p>
+      )}
+      {children}
+    </li>
   );
 }
 

@@ -5,7 +5,7 @@ import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
 import { leftOutForFx } from '@/lib/reporting/drill-summary';
 import { TAX_FX_RATE_NAMES, type TaxFxRateKind } from '@/lib/tax/fx-rates';
-import { NO_HOLDER_ID } from '@/lib/tax/links';
+import { NO_HOLDER_ID, NO_HOLDER_NAME } from '@/lib/tax/links';
 import { describeTaxProblem } from '@/lib/tax/problems';
 import { describeUsedRate } from '@/lib/tax/used-rate';
 import type { TaxBalance, TaxFile, TaxTotal } from '@/server/services/tax';
@@ -76,7 +76,7 @@ function FlowLists({ file, fmt }: PrintSummaryProps) {
         {file.contributions.byHolder.map(({ holder, accounts, ...total }) => (
           <PrintRow
             key={holder?.id ?? NO_HOLDER_ID}
-            name={holder?.name ?? 'No Holder'}
+            name={holder?.name ?? NO_HOLDER_NAME}
             value={<PrintTotal total={total} fmt={fmt} />}
           >
             <LeftOut total={total} noun="amount" />

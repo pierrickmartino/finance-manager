@@ -1,11 +1,8 @@
-import { listAccounts } from '../accounts';
 import type { ServiceContext } from '../context';
-import { sumInChf, type TaxAmount } from './amounts';
-import { breakDown, type TaxCategoryTotal, type TaxTotal } from './breakdown';
-import { listCategoryMarks, listTaxGroups, type TaxGroup } from './tax-groups';
+import { sumInChf, type TaxTotal } from './amounts';
+import { breakDown, type TaxCategoryTotal } from './breakdown';
+import { listTaxGroups, type TaxGroup } from './tax-groups';
 import type { TaxYearAmounts } from './year-amounts';
-
-type TaxGroupAmounts = Pick<TaxYearAmounts, 'underCategories' | 'mortgageInterest'>;
 
 /** A Tax group, what its Categories add up to in the Tax year, and those Categories. */
 export interface TaxGroupTotal extends TaxGroup, TaxTotal {
@@ -29,29 +26,20 @@ export interface TaxGroupTotals {
  */
 export async function readTaxGroupTotals(
   ctx: ServiceContext,
-  { underCategories, mortgageInterest }: TaxGroupAmounts,
+  { names, counted }: TaxYearAmounts,
 ): Promise<TaxGroupTotals> {
-  const [groups, categories, accounts] = await Promise.all([
-    listTaxGroups(ctx),
-    listCategoryMarks(ctx),
-    listAccounts(ctx),
-  ]);
-  const taxGroupOf = new Map(categories.map(({ id, taxGroupId }) => [id, taxGroupId]));
-  const taxGroupOfAmount = ({ categoryId }: TaxAmount) =>
-    categoryId === null ? undefined : taxGroupOf.get(categoryId);
-  const byTaxGroup = Map.groupBy(underCategories, taxGroupOfAmount);
-  const interestByTaxGroup = Map.groupBy(mortgageInterest, taxGroupOfAmount);
-  const amountsUnder = (taxGroupId: string | null) => byTaxGroup.get(taxGroupId) ?? [];
+  const groups = await listTaxGroups(ctx);
+  const amountsUnder = (taxGroupId: string | null) => counted.byTaxGroup.get(taxGroupId) ?? [];
   return {
     taxGroups: groups.map((group) => {
-      const interest = interestByTaxGroup.get(group.id);
+      const interest = counted.interestByTaxGroup.get(group.id);
       return {
         ...group,
         ...sumInChf(amountsUnder(group.id)),
-        categories: breakDown(amountsUnder(group.id), { categories, accounts }),
+        categories: breakDown(amountsUnder(group.id), names),
         mortgageInterestLeftOut: interest ? sumInChf(interest) : null,
       };
     }),
-    ungroupedCategories: breakDown(amountsUnder(null), { categories, accounts }),
+    ungroupedCategories: breakDown(amountsUnder(null), names),
   };
 }

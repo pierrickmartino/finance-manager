@@ -43,8 +43,7 @@ export async function buildTaxFile(
   ctx: ServiceContext,
   yearAmounts: TaxYearAmounts,
 ): Promise<TaxFile> {
-  const { year, dates, underCategories, mortgageInterest, into3a, foreignCurrencies, taxFxRates } =
-    yearAmounts;
+  const { year, dates, foreignCurrencies, taxFxRates } = yearAmounts;
   const held = await loadAccountsAndStatements(ctx, dates);
   const { foreignCurrencies: heldCurrencies, ...balances } = await readTaxBalances(
     ctx,
@@ -63,9 +62,9 @@ export async function buildTaxFile(
     year,
     ...dates,
     problems: await findTaxProblems(ctx, dates, held, missingRates),
-    ...(await readTaxGroupTotals(ctx, { underCategories, mortgageInterest })),
-    mortgageInterest: await readMortgageInterest(ctx, mortgageInterest),
-    contributions: await readContributions(ctx, dates, into3a),
+    ...(await readTaxGroupTotals(ctx, yearAmounts)),
+    mortgageInterest: readMortgageInterest(yearAmounts),
+    contributions: await readContributions(ctx, yearAmounts),
     ...balances,
     rates: { currencies: usedRates },
   };

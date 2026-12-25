@@ -2,12 +2,11 @@ import type { ReactElement } from 'react';
 import { CARD_CLASS, GHOST_BUTTON_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import { TotalAmount } from '@/components/total-amount';
 import type { Formatter } from '@/lib/format';
-import { leftOutForFx } from '@/lib/reporting/drill-summary';
 import { taxDrillHref } from '@/lib/tax/links';
 import type { TaxGroupTotal } from '@/server/services/tax';
 import { CategoryBreakdown, FOLD_CLASS } from './category-breakdown';
 import { DeleteTaxGroupButton, RenameTaxGroupForm } from './tax-group-forms';
-import { PartialMark, TotalLink } from './total-link';
+import { PartialMark, TotalRow } from './total-link';
 
 interface TaxGroupSectionProps {
   taxGroups: readonly TaxGroupTotal[];
@@ -50,22 +49,15 @@ interface TaxGroupRowProps {
 
 /** A Tax group's name and total, and, folded under them, its Categories, then renaming and deleting it. */
 function TaxGroupRow({ taxGroup, year, fmt }: TaxGroupRowProps) {
-  const { id, name, unconvertedCount, categories, mortgageInterestLeftOut } = taxGroup;
+  const { id, name, categories, mortgageInterestLeftOut } = taxGroup;
   const categoryCount = categories.length === 1 ? '1 Category' : `${categories.length} Categories`;
   return (
-    <li className="flex flex-col gap-1 px-4 py-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 font-medium">
-        <h3 className="min-w-0 break-words">{name}</h3>
-        <TotalLink
-          total={taxGroup}
-          name={name}
-          href={taxDrillHref({ year, section: 'tax-group', id })}
-          fmt={fmt}
-        />
-      </div>
-      {unconvertedCount > 0 && (
-        <p className="text-sm text-warning">{leftOutForFx(unconvertedCount, 'amount')}</p>
-      )}
+    <TotalRow
+      total={taxGroup}
+      name={name}
+      href={taxDrillHref({ year, section: 'tax-group', id })}
+      fmt={fmt}
+    >
       {mortgageInterestLeftOut && (
         <p className="text-sm text-muted tabular-nums">
           Leaves out <TotalAmount minor={mortgageInterestLeftOut.chfMinor} fmt={fmt} />
@@ -93,6 +85,6 @@ function TaxGroupRow({ taxGroup, year, fmt }: TaxGroupRowProps) {
           <DeleteTaxGroupButton taxGroup={{ id, name }} />
         </div>
       </details>
-    </li>
+    </TotalRow>
   );
 }

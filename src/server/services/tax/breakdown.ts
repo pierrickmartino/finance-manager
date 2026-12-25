@@ -1,14 +1,6 @@
 import type { Account } from '../accounts';
-import { sumInChf, type TaxAmount } from './amounts';
-import type { CategoryMark } from './tax-groups';
-
-/** One total of the Tax file, at any level. */
-export interface TaxTotal {
-  /** CHF minor units, signed as booked: a cost is negative, and a refund reduces it. */
-  chfMinor: number;
-  /** Amounts left out of `chfMinor`, having no FX rate yet. */
-  unconvertedCount: number;
-}
+import { sumInChf, type TaxAmount, type TaxTotal } from './amounts';
+import type { CountingNames } from './counted-in';
 
 /** What one Account adds to a Category's total. */
 export interface TaxAccountTotal extends TaxTotal {
@@ -26,16 +18,10 @@ export interface TaxCategoryTotal extends TaxTotal {
   accounts: TaxAccountTotal[];
 }
 
-/** Everything amounts can be broken down by, each in the order it is listed in. */
-export interface BreakdownNames {
-  categories: readonly CategoryMark[];
-  accounts: readonly Account[];
-}
-
 /** Breaks amounts down by Category, then by Account, leaving out those with no amount. */
 export function breakDown(
   amounts: readonly TaxAmount[],
-  { categories, accounts }: BreakdownNames,
+  { categories, accounts }: Pick<CountingNames, 'categories' | 'accounts'>,
 ): TaxCategoryTotal[] {
   const byCategory = Map.groupBy(amounts, ({ categoryId }) => categoryId);
   return categories.flatMap(({ id, name, groupName }) => {

@@ -5,8 +5,7 @@ import type { ServiceContext } from '../context';
 import { listLifePolicies } from '../pension';
 import { listRealEstate } from '../real-estate';
 import type { AccountInYear, AccountsAndStatements, StatementCheck } from './accounts-in-year';
-import { sumInChf } from './amounts';
-import type { TaxTotal } from './breakdown';
+import { sumInChf, type TaxTotal } from './amounts';
 import { loadTaxRates, type Conversion, type TaxRates } from './rates';
 import type { TaxFxRates } from './tax-fx-rates';
 

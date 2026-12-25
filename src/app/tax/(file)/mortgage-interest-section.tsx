@@ -1,10 +1,9 @@
 import type { ReactElement } from 'react';
 import { CARD_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
-import { leftOutForFx } from '@/lib/reporting/drill-summary';
 import { taxDrillHref } from '@/lib/tax/links';
 import type { MortgageInterestTotal } from '@/server/services/tax';
-import { TotalLink } from './total-link';
+import { TotalRow } from './total-link';
 
 interface MortgageInterestSectionProps {
   mortgages: readonly MortgageInterestTotal[];
@@ -28,22 +27,13 @@ export function MortgageInterestSection({
       ) : (
         <ul className={`${CARD_CLASS} divide-y divide-rule`}>
           {mortgages.map((mortgage) => (
-            <li key={mortgage.id} className="flex flex-col gap-1 px-4 py-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 font-medium">
-                <h3 className="min-w-0 break-words">{mortgage.name}</h3>
-                <TotalLink
-                  total={mortgage}
-                  name={mortgage.name}
-                  href={taxDrillHref({ year, section: 'mortgage', id: mortgage.id })}
-                  fmt={fmt}
-                />
-              </div>
-              {mortgage.unconvertedCount > 0 && (
-                <p className="text-sm text-warning">
-                  {leftOutForFx(mortgage.unconvertedCount, 'amount')}
-                </p>
-              )}
-            </li>
+            <TotalRow
+              key={mortgage.id}
+              total={mortgage}
+              name={mortgage.name}
+              href={taxDrillHref({ year, section: 'mortgage', id: mortgage.id })}
+              fmt={fmt}
+            />
           ))}
         </ul>
       )}

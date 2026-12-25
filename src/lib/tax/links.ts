@@ -11,6 +11,9 @@ export type TaxDrillSection = (typeof TAX_DRILL_SECTIONS)[number];
 /** Stands for the 3a Accounts with no Holder where a Drill-down's URL names a Holder. */
 export const NO_HOLDER_ID = 'none';
 
+/** How the Tax file names these Accounts where a Holder's name stands. */
+export const NO_HOLDER_NAME = 'No Holder';
+
 /** One total of the Tax file, as the URL of its Drill-down names it. */
 export interface TaxDrillTarget {
   year: number;
