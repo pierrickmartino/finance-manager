@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import { WARNING_NOTICE_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
+import { manageSectionHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
 import type { Account } from '@/server/services/accounts';
 import type { SnapshotCheck } from '@/server/services/balance-snapshots';
 import { describeMismatch, mismatchLedgerHref } from '../snapshot-mismatches';
-import { manageSectionHref } from './ledger-cells';
 import { lastMatchBeforeMismatch } from './mismatch-search';
 
 interface MismatchNoticeProps {

@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { WARNING_NOTICE_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
+import { manageSectionHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
 import { STALE_AFTER_DAYS, type CompletenessEntry } from '@/server/services/completeness';
-import { manageSectionHref } from './ledger-cells';
 
 interface CompletenessNoticeProps {
   accountId: string;

@@ -8,6 +8,7 @@ export {
   type TaxGroup,
 } from './tax-groups';
 export { readTaxFile, type TaxFile, type TaxFileRates } from './tax-file';
+export type { ProblemAccount, TaxProblem, TaxProblemKind } from './problems';
 export type { TaxAccountTotal, TaxCategoryTotal, TaxTotal } from './breakdown';
 export type { TaxGroupTotal } from './group-totals';
 export type { MortgageInterestTotal } from './mortgage-interest';

@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
 import { seedLifePolicy, seedPensionAsset } from '@test/support/pension';
+import { openTestAccount, seedStatement, type SeedStatement } from '@test/support/tax';
 import { seedTransactions } from '@test/support/transactions';
-import { archiveAccount, createAccount, type AccountInput } from '../accounts';
+import { archiveAccount, type AccountInput } from '../accounts';
 import { listAccountBalances } from '../accounts/balances';
 import { recordBalanceSnapshot } from '../balance-snapshots';
-import { createBank } from '../banks';
 import { createRealEstate, recordValuation } from '../real-estate';
 import { readTaxFile, type TaxFile } from '.';
 import { checkStatementBalances, listAccountsInYear } from './accounts-in-year';
@@ -21,43 +21,13 @@ const TODAY = '2026-03-20';
 
 const read = (year = 2025): Promise<TaxFile> => readTaxFile(t.ctx, { year, today: TODAY });
 
-/** An Account at its own Bank; a current one in CHF, opened at zero, unless `input` says more. */
-async function openAccount(name: string, input: Partial<AccountInput> = {}) {
-  const bank = await createBank(t.ctx, { name: `Bank ${name}` });
-  return createAccount(t.ctx, {
-    bankId: bank.id,
-    name,
-    currency: 'CHF',
-    iban: null,
-    kind: 'current',
-    openingBalanceMinor: 0,
-    ...input,
-  });
-}
+const openAccount = (name: string, input?: Partial<AccountInput>) =>
+  openTestAccount(t.ctx, name, input);
+const importStatement = (accountId: string, statement: SeedStatement) =>
+  seedStatement(t.ctx.db, accountId, statement);
 
 const booked = (bookingDate: string, amountMinor: number) => ({ bookingDate, amountMinor });
 const names = (rows: readonly { name: string }[]) => rows.map(({ name }) => name);
-
-/** An Import closing on `balanceMinor` on its last day, as a camt.053 file states it. */
-async function importStatement(
-  accountId: string,
-  {
-    to,
-    balanceMinor,
-    importedAt = '2026-02-01',
-  }: Record<'to', string> & {
-    balanceMinor: number;
-    importedAt?: string;
-  },
-) {
-  await t.ctx.db.query(
-    `INSERT INTO import (account_id, file_name, import_format, added_count, duplicate_count,
-       reconciliation_status, reconciliation, statement_from, statement_to,
-       closing_balance_minor, imported_at)
-     VALUES ($1, 'statement.xml', 'camt053', 0, 0, 'ok', '{}', '2025-01-01', $2, $3, $4)`,
-    [accountId, to, balanceMinor, importedAt],
-  );
-}
 
 describe('Balances at the end of the Tax year', () => {
   it('gives each Account its computed balance on 31 December', async () => {

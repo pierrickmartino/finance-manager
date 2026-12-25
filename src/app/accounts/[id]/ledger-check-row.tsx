@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { BADGE_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
-import { accountAddHref, snapshotRowId } from '@/lib/accounts/links';
+import { accountAddHref, manageSectionHref, snapshotRowId } from '@/lib/accounts/links';
 import type {
   Ledger,
   LedgerGapRow,
@@ -10,7 +10,6 @@ import type {
 import {
   AMOUNT_CELL,
   CELL,
-  manageSectionHref,
   PHONE,
   ROW_ANCHOR_CLASS,
   ROW_CLASS,

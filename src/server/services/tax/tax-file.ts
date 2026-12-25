@@ -1,9 +1,11 @@
 import type { TaxYearDates } from '@/lib/tax/year';
 import type { ServiceContext } from '../context';
+import { loadAccountsAndStatements } from './accounts-in-year';
 import { readTaxBalances, type TaxBalances } from './balances';
 import { readContributions, type Contributions } from './contributions';
 import { readMortgageInterest, type MortgageInterestTotal } from './mortgage-interest';
 import { readTaxGroupTotals, type TaxGroupTotals } from './group-totals';
+import { findTaxProblems, type TaxProblem } from './problems';
 import { loadTaxYearAmounts, type TaxYearInput } from './year-amounts';
 
 /**
@@ -15,6 +17,8 @@ import { loadTaxYearAmounts, type TaxYearInput } from './year-amounts';
  */
 export interface TaxFile extends TaxYearDates, TaxGroupTotals, TaxBalances {
   year: number;
+  /** What is incomplete in the year's data, in `KIND_ORDER`; none of it hides any figure. */
+  problems: TaxProblem[];
   /** By Mortgage, those with none left out. */
   mortgageInterest: MortgageInterestTotal[];
   contributions: Contributions;
@@ -31,10 +35,16 @@ export interface TaxFileRates {
 export async function readTaxFile(ctx: ServiceContext, input: TaxYearInput): Promise<TaxFile> {
   const { year, dates, underCategories, mortgageInterest, into3a, foreignCurrencies } =
     await loadTaxYearAmounts(ctx, input);
-  const { foreignCurrencies: heldCurrencies, ...balances } = await readTaxBalances(ctx, dates);
+  const held = await loadAccountsAndStatements(ctx, dates);
+  const { foreignCurrencies: heldCurrencies, ...balances } = await readTaxBalances(
+    ctx,
+    dates,
+    held,
+  );
   return {
     year,
     ...dates,
+    problems: await findTaxProblems(ctx, dates, held),
     ...(await readTaxGroupTotals(ctx, { underCategories, mortgageInterest })),
     mortgageInterest: await readMortgageInterest(ctx, mortgageInterest),
     contributions: await readContributions(ctx, dates, into3a),

@@ -135,7 +135,7 @@ function entryFor(account: Account, today: string, findings: Findings): Complete
   const freshness = isFreshnessChecked
     ? [
         ...findings.gaps.map((gap): GapProblem => ({ kind: 'gap', ...gap })),
-        ...freshnessProblems(findings.imports !== undefined, daysSince),
+        ...freshnessProblems(findings.imports !== undefined, dataEnd, today),
       ]
     : [];
   return {
@@ -163,9 +163,19 @@ function worstRank(entry: CompletenessEntry): number {
   return worst ? SEVERITY[worst.kind] : HEALTHY_RANK;
 }
 
-/** An Account with committed Imports that cover no day has no data end: it is Stale. */
-function freshnessProblems(isImported: boolean, daysSince: number | null): CompletenessProblem[] {
+/**
+ * Whether an imported Account whose data ends that day is Stale (GLOSSARY) as `today` sees it. An
+ * Account with committed Imports that cover no day has no data end: it is Stale.
+ */
+export function isStale(dataEnd: string | null, today: string): boolean {
+  return dataEnd === null || daysBetween(dataEnd, today) > STALE_AFTER_DAYS;
+}
+
+function freshnessProblems(
+  isImported: boolean,
+  dataEnd: string | null,
+  today: string,
+): CompletenessProblem[] {
   if (!isImported) return [{ kind: 'never_imported' }];
-  if (daysSince === null || daysSince > STALE_AFTER_DAYS) return [{ kind: 'stale' }];
-  return [];
+  return isStale(dataEnd, today) ? [{ kind: 'stale' }] : [];
 }

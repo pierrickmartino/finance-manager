@@ -4,12 +4,7 @@ import type { AccountKind } from '../accounts';
 import type { ServiceContext } from '../context';
 import { listLifePolicies } from '../pension';
 import { listRealEstate } from '../real-estate';
-import {
-  checkStatementBalances,
-  listAccountsInYear,
-  type AccountInYear,
-  type StatementCheck,
-} from './accounts-in-year';
+import type { AccountInYear, AccountsAndStatements, StatementCheck } from './accounts-in-year';
 import { sumInChf } from './amounts';
 import type { TaxTotal } from './breakdown';
 import { loadTaxRates, type Conversion, type TaxRates } from './rates';
@@ -91,14 +86,12 @@ export interface HeldTotals {
 export async function readTaxBalances(
   ctx: ServiceContext,
   dates: Pick<TaxYearDates, 'from' | 'to'>,
+  { accountsInYear, statements }: AccountsAndStatements,
 ): Promise<TaxBalances & { foreignCurrencies: string[] }> {
-  const accounts = (await listAccountsInYear(ctx, dates)).filter(
-    ({ account }) => account.kind !== '3a',
-  );
+  const accounts = accountsInYear.filter(({ account }) => account.kind !== '3a');
   const foreignCurrencies = foreignCurrenciesOf(accounts);
-  const [rates, statements, lifePolicies, realEstate] = await Promise.all([
+  const [rates, lifePolicies, realEstate] = await Promise.all([
     loadTaxRates(ctx, { ...dates, currencies: foreignCurrencies }),
-    checkStatementBalances(ctx, accounts, dates),
     readLifePolicies(ctx, dates.to),
     readRealEstate(ctx, dates.to),
   ]);

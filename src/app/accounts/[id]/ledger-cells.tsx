@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { accountHref } from '@/lib/accounts/links';
 
 /**
  * The Ledger table's cells. From `sm` up it has five columns (Date, Transaction, Money in, Money
@@ -55,12 +54,4 @@ export function SpanningCell({ wide, phone, scope, className = '', children }: S
 export function amountTone(minor: number, positive = ''): string {
   if (minor === 0) return 'text-muted';
   return minor > 0 ? positive : '';
-}
-
-/** A section of the Manage tab: its Import form, or its Balance snapshots. */
-export function manageSectionHref(
-  accountId: string,
-  section: 'import-file' | 'balance-snapshots',
-): string {
-  return `${accountHref(accountId, { tab: 'manage' })}#${section}`;
 }
