@@ -17,3 +17,5 @@ export { readTaxDrill, type TaxDrill, type TaxDrillAmount } from './drill';
 export type { Contributions, HolderContributions, NotCountedAmount } from './contributions';
 export { listTaxYears } from './tax-years';
 export type { TaxBalance, TaxLifePolicy, TaxRealEstate } from './balances';
+export type { UsedRate } from './rates';
+export { setTaxFxRates, type TaxFxRates, type TaxFxRatesInput } from './tax-fx-rates';

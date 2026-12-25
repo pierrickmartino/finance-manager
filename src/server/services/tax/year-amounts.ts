@@ -12,6 +12,7 @@ import {
 } from './amounts';
 import { loadMoneyInto3a, type MoneyInto3a } from './contributions';
 import { loadTaxRates } from './rates';
+import { loadTaxFxRates, type TaxFxRates } from './tax-fx-rates';
 
 const taxYearInput = z
   .object({ year: z.int().min(FIRST_TAX_YEAR), today: isoDate })
@@ -34,6 +35,8 @@ export interface TaxYearAmounts {
   into3a: { contributions: TaxAmount[]; others: MoneyInto3a['others'] };
   /** Currencies of the amounts other than CHF. */
   foreignCurrencies: string[];
+  /** The Tax FX rates entered for the year, by Currency. */
+  taxFxRates: ReadonlyMap<string, TaxFxRates>;
 }
 
 /** Reads the year's amounts once for a whole Tax file, or for one total's Drill-down. */
@@ -43,15 +46,20 @@ export async function loadTaxYearAmounts(
 ): Promise<TaxYearAmounts> {
   const { year, today } = parseInput(taxYearInput, input);
   const dates = taxYearDates(year, today);
-  const [native, into3a] = await Promise.all([
+  const [native, into3a, taxFxRates] = await Promise.all([
     loadCategorisedAmounts(ctx, dates),
     loadMoneyInto3a(ctx, dates),
+    loadTaxFxRates(ctx, year),
   ]);
   const converted = [...native, ...into3a.contributions];
   const foreignCurrencies = [...new Set(converted.map(({ currency }) => currency))]
     .filter((currency) => currency !== BASE_CURRENCY)
     .toSorted();
-  const rates = await loadTaxRates(ctx, { ...dates, currencies: foreignCurrencies });
+  const rates = await loadTaxRates(ctx, {
+    ...dates,
+    currencies: foreignCurrencies,
+    taxFxRates,
+  });
   const { mortgageInterest, others } = partitionMortgageInterest(
     native.map((amount) => toTaxAmount(amount, rates)),
   );
@@ -65,5 +73,6 @@ export async function loadTaxYearAmounts(
       others: into3a.others,
     },
     foreignCurrencies,
+    taxFxRates,
   };
 }

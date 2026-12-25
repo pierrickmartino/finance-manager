@@ -18,6 +18,7 @@ import type { Formatter } from '@/lib/format';
 import { lifePolicyPath } from '@/lib/pension/links';
 import { realEstateHref } from '@/lib/real-estate/links';
 import { leftOutForFx } from '@/lib/reporting/drill-summary';
+import { describeUsedRate } from '@/lib/tax/used-rate';
 import type {
   TaxBalance,
   TaxFile,
@@ -184,7 +185,13 @@ function BalanceRow({ row, fmt }: { row: TaxBalance; fmt: Formatter }) {
 
 function ChfValue({ row, fmt }: { row: TaxBalance; fmt: Formatter }) {
   if (row.chfMinor === null) return <span className="text-warning">No FX rate</span>;
-  return fmt.amount(row.chfMinor, { currency: BASE_CURRENCY });
+  const rate = row.rate && describeUsedRate(row.rate, fmt);
+  return (
+    <>
+      {fmt.amount(row.chfMinor, { currency: BASE_CURRENCY })}
+      {rate && <span className="block text-xs text-muted">{rate}</span>}
+    </>
+  );
 }
 
 /** By how much the balance is above or below the Statement balance; nothing when they agree. */

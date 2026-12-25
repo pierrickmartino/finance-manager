@@ -7,6 +7,7 @@
  * compile.
  */
 
+import type { TaxFxRateKind } from '@/lib/tax/fx-rates';
 import type { TaxYearDates } from '@/lib/tax/year';
 import type { Account } from '../accounts';
 import { isStale } from '../completeness';
@@ -67,12 +68,22 @@ export interface TaxUnclassifiedProblem {
   to: string;
 }
 
+/** A foreign Currency of the year with a Tax FX rate to enter: the FX rate was used for want of it. */
+export interface TaxMissingRateProblem {
+  kind: 'missing_tax_fx_rate';
+  year: number;
+  currency: string;
+  /** The rates that something in the year takes, and has not. */
+  missing: TaxFxRateKind[];
+}
+
 export type TaxProblem =
   | TaxMismatchProblem
   | TaxGapProblem
   | TaxNeverImportedProblem
   | TaxDataEndProblem
-  | TaxUnclassifiedProblem;
+  | TaxUnclassifiedProblem
+  | TaxMissingRateProblem;
 export type TaxProblemKind = TaxProblem['kind'];
 
 /** The order of the list, worst first, as the Completeness check ranks its own problems. */
@@ -83,6 +94,7 @@ const KIND_ORDER = {
   ends_early: 3,
   stale: 3,
   unclassified: 4,
+  missing_tax_fx_rate: 5,
 } as const satisfies Record<TaxProblemKind, number>;
 
 /** Every problem of the Tax year, by kind, then in the order of the Accounts list. */
@@ -90,13 +102,19 @@ export async function findTaxProblems(
   ctx: ServiceContext,
   dates: TaxYearDates,
   { accountsInYear, statements }: AccountsAndStatements,
+  missingRates: readonly TaxMissingRateProblem[],
 ): Promise<TaxProblem[]> {
   const accounts = accountsInYear.map(({ account }) => account);
   const [importProblems, unclassified] = await Promise.all([
     findImportProblems(ctx, dates, accountsInYear),
     findUnclassified(ctx, dates),
   ]);
-  const problems = [...findMismatches(accounts, statements), ...importProblems, ...unclassified];
+  const problems = [
+    ...findMismatches(accounts, statements),
+    ...importProblems,
+    ...unclassified,
+    ...missingRates,
+  ];
   return problems.toSorted((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind]);
 }
 

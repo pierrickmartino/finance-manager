@@ -29,6 +29,12 @@ export function taxHref(year: number): string {
   return withQuery(TAX_PATH, new URLSearchParams({ year: String(year) }));
 }
 
+/** The id of the Tax file's section where the Tax FX rates are entered. */
+export const TAX_FX_RATES_ID = 'tax-fx-rates';
+
+/** Where the Tax FX rates of a Tax year are entered. */
+export const taxFxRatesHref = (year: number): string => `${taxHref(year)}#${TAX_FX_RATES_ID}`;
+
 /** The Transactions and Split lines behind one total of the Tax file. */
 export function taxDrillHref({ year, section, id, accountId }: TaxDrillTarget): string {
   const params = new URLSearchParams({ year: String(year), section, id });

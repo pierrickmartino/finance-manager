@@ -105,4 +105,19 @@ describe('describeTaxProblem', () => {
       fix: { label: 'Classify it' },
     });
   });
+
+  it('says which Tax FX rate is missing, what is used instead, and links to where it is entered', () => {
+    const problem = { kind: 'missing_tax_fx_rate', year: 2025, currency: 'EUR' } as const;
+    expect(describeIt({ ...problem, missing: ['average', 'yearEnd'] })).toEqual({
+      text: 'EUR has no average rate and no 31 December rate: the app’s FX rate of each amount’s own date is used instead.',
+      fix: { label: 'Enter the rates', href: '/tax?year=2025#tax-fx-rates' },
+    });
+    expect(describeIt({ ...problem, missing: ['average'] })).toMatchObject({
+      text: expect.stringMatching(/^EUR has no average rate: /),
+      fix: { label: 'Enter the rate' },
+    });
+    expect(describeIt({ ...problem, missing: ['yearEnd'] })).toMatchObject({
+      text: expect.stringMatching(/^EUR has no 31 December rate: /),
+    });
+  });
 });

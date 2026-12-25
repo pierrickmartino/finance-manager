@@ -1,3 +1,4 @@
+import type { TaxFxRateKind } from '@/lib/tax/fx-rates';
 import type { TaxYearDates } from '@/lib/tax/year';
 import type { ServiceContext } from '../context';
 import { loadAccountsAndStatements } from './accounts-in-year';
@@ -5,7 +6,8 @@ import { readTaxBalances, type TaxBalances } from './balances';
 import { readContributions, type Contributions } from './contributions';
 import { readMortgageInterest, type MortgageInterestTotal } from './mortgage-interest';
 import { readTaxGroupTotals, type TaxGroupTotals } from './group-totals';
-import { findTaxProblems, type TaxProblem } from './problems';
+import { findTaxProblems, type TaxMissingRateProblem, type TaxProblem } from './problems';
+import type { TaxFxRates } from './tax-fx-rates';
 import { loadTaxYearAmounts, type TaxYearInput } from './year-amounts';
 
 /**
@@ -13,7 +15,7 @@ import { loadTaxYearAmounts, type TaxYearInput } from './year-amounts';
  * its print view and its exports all read this.
  *
  * Its sections stand in the page's order: problems, Tax groups, Mortgage interest, 3a
- * contributions, balances, debts, Real Estate, then Categories with no Tax group and the rates used.
+ * contributions, balances, debts, Real Estate, the Tax FX rates, then Categories with no Tax group.
  */
 export interface TaxFile extends TaxYearDates, TaxGroupTotals, TaxBalances {
   year: number;
@@ -25,32 +27,61 @@ export interface TaxFile extends TaxYearDates, TaxGroupTotals, TaxBalances {
   rates: TaxFileRates;
 }
 
-/** What the reader is told about the rates used. */
+/** The Tax FX rates of the year, for the foreign Currencies its amounts and balances are in. */
 export interface TaxFileRates {
-  /** Currencies of the year's amounts and balances with no Tax FX rate: these take the app's FX rates. */
-  fxRateCurrencies: string[];
+  /** By code. Each amount and balance also carries the rate it was converted at (`UsedRate`). */
+  currencies: TaxFxRates[];
 }
 
 /** Reads the whole Tax file of a Tax year as `today` sees it. */
 export async function readTaxFile(ctx: ServiceContext, input: TaxYearInput): Promise<TaxFile> {
-  const { year, dates, underCategories, mortgageInterest, into3a, foreignCurrencies } =
+  const { year, dates, underCategories, mortgageInterest, into3a, foreignCurrencies, taxFxRates } =
     await loadTaxYearAmounts(ctx, input);
   const held = await loadAccountsAndStatements(ctx, dates);
   const { foreignCurrencies: heldCurrencies, ...balances } = await readTaxBalances(
     ctx,
     dates,
     held,
+    taxFxRates,
+  );
+  const usedRates = [...new Set([...foreignCurrencies, ...heldCurrencies])]
+    .toSorted()
+    .map((currency) => taxFxRates.get(currency) ?? { currency, average: null, yearEnd: null });
+  const missingRates = findMissingRates(
+    { year, moved: foreignCurrencies, held: dates.isToDate ? [] : heldCurrencies },
+    usedRates,
   );
   return {
     year,
     ...dates,
-    problems: await findTaxProblems(ctx, dates, held),
+    problems: await findTaxProblems(ctx, dates, held, missingRates),
     ...(await readTaxGroupTotals(ctx, { underCategories, mortgageInterest })),
     mortgageInterest: await readMortgageInterest(ctx, mortgageInterest),
     contributions: await readContributions(ctx, dates, into3a),
     ...balances,
-    rates: {
-      fxRateCurrencies: [...new Set([...foreignCurrencies, ...heldCurrencies])].toSorted(),
-    },
+    rates: { currencies: usedRates },
   };
+}
+
+/** What one Tax year converts, by the Tax FX rate each takes. */
+interface UsedCurrencies {
+  year: number;
+  /** Currencies of what moved in the year. */
+  moved: readonly string[];
+  /** Currencies of the balances the 31 December rate converts: none while the year is running. */
+  held: readonly string[];
+}
+
+/** Names the rates something takes and has not: those it fell back to the FX rate for. */
+function findMissingRates(
+  { year, moved, held }: UsedCurrencies,
+  usedRates: readonly TaxFxRates[],
+): TaxMissingRateProblem[] {
+  return usedRates.flatMap(({ currency, average, yearEnd }) => {
+    const missing: TaxFxRateKind[] = [
+      ...(moved.includes(currency) && average === null ? (['average'] as const) : []),
+      ...(held.includes(currency) && yearEnd === null ? (['yearEnd'] as const) : []),
+    ];
+    return missing.length === 0 ? [] : [{ kind: 'missing_tax_fx_rate', year, currency, missing }];
+  });
 }
