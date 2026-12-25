@@ -70,7 +70,12 @@ test('opens with what is incomplete, each linked to where it is fixed', async ({
     .getByRole('link', { name: /^Classify/ })
     .click();
   await expect(page).toHaveURL(/unclassified=true/);
-  await expect(page.getByText(name).filter({ visible: true }).first()).toBeVisible();
+  // Other specs leave Unclassified Transactions of the year too: this one may not be on the first page
+  const search = page.getByRole('form', { name: 'Search Transactions' });
+  await search.getByLabel('Search').fill(name);
+  await search.getByRole('button', { name: 'Search' }).click();
+  await expect(page).toHaveURL(/text=Incomplete.*&unclassified=true/);
+  await expect(page.getByRole('row').filter({ hasText: name })).toBeVisible();
 });
 
 test.describe('on a phone', () => {
