@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { BASE_CURRENCY } from '@/lib/currency';
-import { taxYearDates, yearOf, type TaxYearDates } from '@/lib/tax/year';
+import { FIRST_TAX_YEAR, taxYearDates, yearOf, type TaxYearDates } from '@/lib/tax/year';
 import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
 import { isoDate } from '../fx/constants';
@@ -30,11 +30,8 @@ export interface TaxFileRates {
   fxRateCurrencies: string[];
 }
 
-/** The first year a Tax file can be read for: no earlier date is in any Bank's file. */
-const FIRST_YEAR = 1900;
-
 const taxFileInput = z
-  .object({ year: z.int().min(FIRST_YEAR), today: isoDate })
+  .object({ year: z.int().min(FIRST_TAX_YEAR), today: isoDate })
   .refine(({ year, today }) => year <= yearOf(today), {
     path: ['year'],
     error: 'This Tax year has not begun',
