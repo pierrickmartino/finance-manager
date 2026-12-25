@@ -137,6 +137,9 @@ Signed out, there is no bar: the brand sits above a narrow column, centred on th
 
 - **One Tax year (ADR-0057).** `/tax` (`src/app/tax/(file)/page.tsx`) reads a whole calendar year, named in the header's context, and has no Period. Its sections stand in the order of the `TaxFile` type.
 - **Signed totals.** A total is signed as booked, a cost negative, and follows the rule for every total: whole units, with the cents in the tooltip (`TotalAmount`). A total leaving out an amount with no FX rate reads "(partial)" and says how many under it.
-- **Tax groups.** One card with a row per Tax group: its name, its total, and an Edit fold to rename or delete it. With none yet, a `muted` line explains what one is and how to begin.
+- **Tax groups.** One card with a row per Tax group: its name, its total, a fold with its Categories and an Edit fold to rename or delete it. With none yet, a `muted` line explains what one is and how to begin.
+- **Breaking a total down.** A Tax group unfolds by Category, a Category by Account (`category-breakdown.tsx`), with native folds. A total stands beside its fold, never inside the `summary`, and opens its Drill-down (`total-link.tsx`, with the underline of every figure that opens).
+- **Categories with no Tax group.** A closed card under the Tax groups lists those with amounts in the year. It is a fact, not a problem: no warning colour, and nothing when there is none.
+- **Drill-down.** `/tax/drill` lists one row per amount counted, a Split line on its own row, so "Counted (CHF)" adds up to the total; a foreign amount shows its original and the rate used. The URL names the Tax year, the section and what is opened; a new section adds an entry to `TAX_DRILL_SECTIONS` and one to `SECTIONS` in the service's `drill.ts`.
 - **Marking Categories.** One table lists every Category with a choice of Tax group in its row (`mark-field.tsx`), saved as soon as it is chosen; a refused choice goes back to the saved one and says why. It is left out while there is no Tax group to choose.
 - **Rates.** A quiet notice (`INFO_NOTICE_CLASS`) names the Currencies converted at the app's FX rates.

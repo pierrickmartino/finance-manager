@@ -1,12 +1,7 @@
-import { z } from 'zod';
-import { BASE_CURRENCY } from '@/lib/currency';
-import { taxYearDates, yearOf, type TaxYearDates } from '@/lib/tax/year';
+import type { TaxYearDates } from '@/lib/tax/year';
 import type { ServiceContext } from '../context';
-import { parseInput } from '../errors';
-import { isoDate } from '../fx/constants';
-import { loadCategorisedAmounts, partitionMortgageInterest, toTaxAmount } from './amounts';
-import { readTaxGroupTotals, type TaxGroupTotal } from './group-totals';
-import { loadTaxRates } from './rates';
+import { readTaxGroupTotals, type TaxGroupTotals } from './group-totals';
+import { loadTaxYearAmounts, type TaxYearInput } from './year-amounts';
 
 /**
  * The Tax file of one Tax year (GLOSSARY, ADR-0057), worked out from the current data. The page,
@@ -15,10 +10,8 @@ import { loadTaxRates } from './rates';
  * Its sections stand in the page's order: problems, Tax groups, Categories with no Tax group,
  * Mortgage interest, 3a contributions, balances, debts, Real Estate, then the rates used.
  */
-export interface TaxFile extends TaxYearDates {
+export interface TaxFile extends TaxYearDates, TaxGroupTotals {
   year: number;
-  /** Every Tax group, by name, also one with nothing in the year. */
-  taxGroups: TaxGroupTotal[];
   rates: TaxFileRates;
 }
 
@@ -28,36 +21,13 @@ export interface TaxFileRates {
   fxRateCurrencies: string[];
 }
 
-/** The first year a Tax file can be read for: no earlier date is in any Bank's file. */
-const FIRST_YEAR = 1900;
-
-const taxFileInput = z
-  .object({ year: z.int().min(FIRST_YEAR), today: isoDate })
-  .refine(({ year, today }) => year <= yearOf(today), {
-    path: ['year'],
-    error: 'This Tax year has not begun',
-  });
-
-export type TaxFileInput = z.input<typeof taxFileInput>;
-
 /** Reads the whole Tax file of a Tax year as `today` sees it. */
-export async function readTaxFile(ctx: ServiceContext, input: TaxFileInput): Promise<TaxFile> {
-  const { year, today } = parseInput(taxFileInput, input);
-  const dates = taxYearDates(year, today);
-  const native = await loadCategorisedAmounts(ctx, dates);
-  const currencies = [...new Set(native.map(({ currency }) => currency))]
-    .filter((currency) => currency !== BASE_CURRENCY)
-    .toSorted();
-  const rates = await loadTaxRates(ctx, { ...dates, currencies });
-  const { mortgageInterest, others } = partitionMortgageInterest(
-    native.map((amount) => toTaxAmount(amount, rates)),
-  );
-
+export async function readTaxFile(ctx: ServiceContext, input: TaxYearInput): Promise<TaxFile> {
+  const { year, dates, underCategories, foreignCurrencies } = await loadTaxYearAmounts(ctx, input);
   return {
     year,
     ...dates,
-    // Mortgage interest leaves the Tax groups with the section that will list it instead.
-    taxGroups: await readTaxGroupTotals(ctx, [...others, ...mortgageInterest]),
-    rates: { fxRateCurrencies: currencies },
+    ...(await readTaxGroupTotals(ctx, underCategories)),
+    rates: { fxRateCurrencies: foreignCurrencies },
   };
 }

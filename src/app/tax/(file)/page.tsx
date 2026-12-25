@@ -11,6 +11,7 @@ import { CategoryMarks } from './category-marks';
 import { FxRateNotice } from './fx-rate-notice';
 import { CreateTaxGroupForm } from './tax-group-forms';
 import { TaxGroupSection } from './tax-group-section';
+import { UngroupedSection } from './ungrouped-section';
 
 export const metadata: Metadata = { title: 'Tax file · Finance Manager' };
 
@@ -42,7 +43,8 @@ export default async function TaxFilePage() {
       />
 
       <FxRateNotice rates={file.rates} />
-      <TaxGroupSection taxGroups={file.taxGroups} fmt={fmt} />
+      <TaxGroupSection taxGroups={file.taxGroups} year={file.year} fmt={fmt} />
+      <UngroupedSection categories={file.ungroupedCategories} year={file.year} fmt={fmt} />
       {hasTaxGroups && <CategoryMarks categories={categories} taxGroups={file.taxGroups} />}
       <p className="max-w-3xl text-xs text-muted">
         A private worksheet for your tax return. It calculates no tax and does not say what is

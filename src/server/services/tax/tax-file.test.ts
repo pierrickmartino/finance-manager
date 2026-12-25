@@ -63,7 +63,7 @@ describe('Tax group totals', () => {
     const health = await createTaxGroup(t.ctx, { name: 'Health' });
 
     expect((await read()).taxGroups).toEqual([
-      { id: health.id, name: 'Health', chfMinor: 0, unconvertedCount: 0 },
+      { id: health.id, name: 'Health', chfMinor: 0, unconvertedCount: 0, categories: [] },
     ]);
   });
 
