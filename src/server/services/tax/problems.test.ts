@@ -138,6 +138,57 @@ describe('Data that does not reach the end of the Tax year', () => {
       { account: { name: 'Held money', isArchived: true } },
     ]);
   });
+
+  describe('on an Account at zero', () => {
+    /** Holds 100.00 from its opening, imported to 30 June 2025, and emptied on `emptiedOn`. */
+    async function openEmptied(name: string, emptiedOn: string, amountMinor = -100_00) {
+      const account = await openImported(name, { openingBalanceMinor: 100_00 });
+      await importDays(account, ['2025-01-01', '2025-06-30']);
+      await seedTransactions(t.ctx.db, account, [
+        { bookingDate: emptiedOn, amountMinor, isManual: true },
+      ]);
+      return account;
+    }
+
+    it('leaves out an archived one, closed by the last day of the year', async () => {
+      const closed = await openEmptied('Closed', '2025-06-30');
+      const emptiedLater = await openEmptied('Emptied the day after', '2026-01-01');
+      const withMoney = await openEmptied('Money left', '2025-06-30', -99_99);
+      for (const { id } of [closed, emptiedLater, withMoney]) await archiveAccount(t.ctx, id);
+      await openEmptied('Not archived', '2025-06-30');
+
+      expect(await problemsOf('ends_early')).toMatchObject([
+        { account: { name: 'Not archived' } },
+        { account: { name: 'Emptied the day after' } },
+        { account: { name: 'Money left' } },
+      ]);
+    });
+
+    it('leaves out an archived one in the current year too', async () => {
+      const closed = await openEmptied('Closed', '2026-01-15');
+      await archiveAccount(t.ctx, closed.id);
+      await openEmptied('Not archived', '2026-01-15');
+
+      expect(await problemsOf('stale', 2026)).toMatchObject([
+        { account: { name: 'Not archived' } },
+      ]);
+    });
+
+    it('still lists the other problems of an archived one, and its balance', async () => {
+      const closed = await openEmptied('Closed', '2025-06-30');
+      await importDays(closed, ['2025-08-01', '2025-08-31']);
+      await recordBalanceSnapshot(t.ctx, {
+        accountId: closed.id,
+        date: '2025-08-31',
+        balanceMinor: 5_00,
+      });
+      await archiveAccount(t.ctx, closed.id);
+
+      const { problems, balances } = await readTaxFile(t.ctx, { year: 2025, today: TODAY });
+      expect(problems.map(({ kind }) => kind)).toEqual(['mismatch', 'gap', 'unclassified']);
+      expect(balances).toMatchObject([{ name: 'Closed', balanceMinor: 0 }]);
+    });
+  });
 });
 
 describe('Statement balances', () => {
