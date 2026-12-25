@@ -29,6 +29,10 @@ export function taxHref(year: number): string {
   return withQuery(TAX_PATH, new URLSearchParams({ year: String(year) }));
 }
 
+/** The download of a Tax year's Tax file as CSV. */
+export const taxExportHref = (year: number): string =>
+  withQuery('/api/tax/export', new URLSearchParams({ year: String(year) }));
+
 /** The id of the Tax file's section where the Tax FX rates are entered. */
 export const TAX_FX_RATES_ID = 'tax-fx-rates';
 

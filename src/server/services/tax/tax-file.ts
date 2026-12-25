@@ -8,7 +8,7 @@ import { readMortgageInterest, type MortgageInterestTotal } from './mortgage-int
 import { readTaxGroupTotals, type TaxGroupTotals } from './group-totals';
 import { findTaxProblems, type TaxMissingRateProblem, type TaxProblem } from './problems';
 import type { TaxFxRates } from './tax-fx-rates';
-import { loadTaxYearAmounts, type TaxYearInput } from './year-amounts';
+import { loadTaxYearAmounts, type TaxYearAmounts, type TaxYearInput } from './year-amounts';
 
 /**
  * The Tax file of one Tax year (GLOSSARY, ADR-0057), worked out from the current data. The page,
@@ -35,8 +35,16 @@ export interface TaxFileRates {
 
 /** Reads the whole Tax file of a Tax year as `today` sees it. */
 export async function readTaxFile(ctx: ServiceContext, input: TaxYearInput): Promise<TaxFile> {
+  return buildTaxFile(ctx, await loadTaxYearAmounts(ctx, input));
+}
+
+/** Works the Tax file out from the year's amounts, for an export that also lists these amounts. */
+export async function buildTaxFile(
+  ctx: ServiceContext,
+  yearAmounts: TaxYearAmounts,
+): Promise<TaxFile> {
   const { year, dates, underCategories, mortgageInterest, into3a, foreignCurrencies, taxFxRates } =
-    await loadTaxYearAmounts(ctx, input);
+    yearAmounts;
   const held = await loadAccountsAndStatements(ctx, dates);
   const { foreignCurrencies: heldCurrencies, ...balances } = await readTaxBalances(
     ctx,

@@ -2,7 +2,9 @@ import type { Metadata } from 'next';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
 import { PageHeader } from '@/components/page-header';
+import { SECONDARY_BUTTON_CLASS } from '@/components/surface';
 import type { PageParams } from '@/lib/list-location';
+import { taxExportHref } from '@/lib/tax/links';
 import { taxYearOf, yearOf } from '@/lib/tax/year';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
@@ -52,7 +54,20 @@ export default async function TaxFilePage({ searchParams }: { searchParams: Prom
             {file.isToDate && ' to date'}, {fmt.date(file.from)} to {fmt.date(file.to)}
           </p>
         }
-        secondary={<PrintButton />}
+        secondary={
+          <div className="flex gap-2">
+            {/* Not a <Link>: the route answers with a file, there is nothing to prefetch. */}
+            <a
+              href={taxExportHref(file.year)}
+              download
+              className={SECONDARY_BUTTON_CLASS}
+              title="Every amount counted in this Tax year, for Excel"
+            >
+              Export CSV
+            </a>
+            <PrintButton />
+          </div>
+        }
         period={<TaxYearField year={file.year} years={years} currentYear={yearOf(today)} />}
         primary={<AddButton choices={[{ kind: 'tax-group', item: 'Tax group' }]} />}
       />
