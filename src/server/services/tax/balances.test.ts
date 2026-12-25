@@ -137,6 +137,47 @@ describe('Balances at the end of the Tax year', () => {
   });
 });
 
+describe('The totals of what was held and owed', () => {
+  it('totals balances, debts and Life policies apart, each amount rounded first', async () => {
+    await openAccount('Main', { openingBalanceMinor: 100_00 });
+    await openAccount('Overdrawn', { openingBalanceMinor: -30_00 });
+    await openAccount('Third pillar', { kind: '3a', openingBalanceMinor: 7_000_00 });
+    await openAccount('Euro one', { currency: 'EUR', openingBalanceMinor: 1 });
+    await openAccount('Euro two', { currency: 'EUR', openingBalanceMinor: 1 });
+    await openAccount('Mortgage', { kind: 'loan', openingBalanceMinor: -5_000_00 });
+    await openAccount('Car loan', { kind: 'loan', openingBalanceMinor: -250_50 });
+    await seedEurRates(t.ctx, [['2025-12-31', '0.6000']]);
+    await seedLifePolicy(t.ctx, 'First', false, [['2025-06-30', 20_000_00]]);
+    await seedLifePolicy(t.ctx, 'Second', false, [['2025-06-30', 5_000_25]]);
+    await seedLifePolicy(t.ctx, 'Tied', true, [['2025-06-30', 30_000_00]]);
+
+    expect((await read()).heldTotals).toEqual({
+      // 100.00 - 30.00 + 0.01 + 0.01: each EUR 0.01 is CHF 0.006, so 0.01 (0.012 summed first)
+      balances: { chfMinor: 70_02, unconvertedCount: 0 },
+      // -5000.00 - 250.50
+      debts: { chfMinor: -5_250_50, unconvertedCount: 0 },
+      // 20000.00 + 5000.25
+      lifePolicies: { chfMinor: 25_000_25, unconvertedCount: 0 },
+    });
+  });
+
+  it('counts the balances a total leaves out for want of an FX rate', async () => {
+    await openAccount('Main', { openingBalanceMinor: 100_00 });
+    await openAccount('Euro', { currency: 'EUR', openingBalanceMinor: 50_00 });
+    await openAccount('Empty', { currency: 'EUR' });
+    await openAccount('Euro loan', {
+      kind: 'loan',
+      currency: 'EUR',
+      openingBalanceMinor: -80_00,
+    });
+
+    expect((await read()).heldTotals).toMatchObject({
+      balances: { chfMinor: 100_00, unconvertedCount: 1 },
+      debts: { chfMinor: 0, unconvertedCount: 1 },
+    });
+  });
+});
+
 describe('The Accounts listed', () => {
   it('keeps an Account at zero, and leaves out one opened after the year', async () => {
     await openAccount('Empty');

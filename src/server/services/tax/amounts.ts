@@ -80,7 +80,7 @@ export function partitionMortgageInterest<Amount extends NativeTaxAmount>(
 }
 
 /** Adds up amounts already rounded to the centime, and counts those with no rate to convert. */
-export function sumInChf(amounts: readonly TaxAmount[]): {
+export function sumInChf(amounts: readonly Pick<TaxAmount, 'chfMinor'>[]): {
   chfMinor: number;
   unconvertedCount: number;
 } {

@@ -10,13 +10,22 @@ import {
   DATA_WIDE_CLASS,
   DataTable,
 } from '@/components/data-table';
+import { TotalAmount } from '@/components/total-amount';
 import { CARD_CLASS, ROW_LINK_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import { accountHref } from '@/lib/accounts/links';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
 import { lifePolicyPath } from '@/lib/pension/links';
 import { realEstateHref } from '@/lib/real-estate/links';
-import type { TaxBalance, TaxFile, TaxLifePolicy, TaxRealEstate } from '@/server/services/tax';
+import { leftOutForFx } from '@/lib/reporting/drill-summary';
+import type {
+  TaxBalance,
+  TaxFile,
+  TaxLifePolicy,
+  TaxRealEstate,
+  TaxTotal,
+} from '@/server/services/tax';
+import { PartialMark } from './total-link';
 
 /**
  * What the household held and owed at the end of the Tax year, or today while it is running:
@@ -31,6 +40,7 @@ export function BalancesSection({ file, fmt }: { file: TaxFile; fmt: Formatter }
           label="Balances"
           empty="No Account was open by that day."
           rows={file.balances}
+          total={file.heldTotals.balances}
           fmt={fmt}
         />
         <p className="max-w-3xl text-xs text-muted">
@@ -42,11 +52,16 @@ export function BalancesSection({ file, fmt }: { file: TaxFile; fmt: Formatter }
           label="Debts"
           empty="No loan Account was open by that day."
           rows={file.debts}
+          total={file.heldTotals.debts}
           fmt={fmt}
         />
       </Titled>
       <Titled id="life-policies" title={`Life policies not tied to 3a ${day}`}>
-        <LifePolicyTable policies={file.lifePolicies} fmt={fmt} />
+        <LifePolicyTable
+          policies={file.lifePolicies}
+          total={file.heldTotals.lifePolicies}
+          fmt={fmt}
+        />
       </Titled>
       <Titled id="real-estate" title={`Real Estate held ${day}`}>
         <RealEstateNames realEstate={file.realEstate} date={file.to} />
@@ -70,10 +85,12 @@ interface BalanceTableProps {
   label: string;
   empty: string;
   rows: readonly TaxBalance[];
+  total: TaxTotal;
   fmt: Formatter;
 }
 
-function BalanceTable({ label, empty, rows, fmt }: BalanceTableProps) {
+function BalanceTable({ label, empty, rows, total, fmt }: BalanceTableProps) {
+  const chf = <TotalValue total={total} fmt={fmt} />;
   return (
     <DataTable
       label={label}
@@ -88,11 +105,43 @@ function BalanceTable({ label, empty, rows, fmt }: BalanceTableProps) {
           <th className={`${DATA_NUMBER_HEAD_CLASS} ${DATA_WIDE_CLASS}`}>In {BASE_CURRENCY}</th>
         </>
       }
+      foot={
+        <>
+          <TotalHead total={total} />
+          <td className={DATA_WIDE_CLASS} />
+          <td className={DATA_NUMBER_CLASS}>
+            <span className="sm:hidden">{chf}</span>
+          </td>
+          <td className={`${DATA_NUMBER_CLASS} ${DATA_WIDE_CLASS}`}>{chf}</td>
+        </>
+      }
     >
       {rows.map((row) => (
         <BalanceRow key={row.accountId} row={row} fmt={fmt} />
       ))}
     </DataTable>
+  );
+}
+
+function TotalHead({ total }: { total: TaxTotal }) {
+  return (
+    <th scope="row" className={`${DATA_NAME_CLASS} font-medium`}>
+      Total
+      {total.unconvertedCount > 0 && (
+        <p className="text-xs font-normal text-warning">
+          {leftOutForFx(total.unconvertedCount, 'Account')}
+        </p>
+      )}
+    </th>
+  );
+}
+
+function TotalValue({ total, fmt }: { total: TaxTotal; fmt: Formatter }) {
+  return (
+    <>
+      <TotalAmount minor={total.chfMinor} fmt={fmt} />
+      <PartialMark total={total} />
+    </>
   );
 }
 
@@ -152,9 +201,11 @@ function Difference({ row, fmt }: { row: TaxBalance; fmt: Formatter }) {
 
 function LifePolicyTable({
   policies,
+  total,
   fmt,
 }: {
   policies: readonly TaxLifePolicy[];
+  total: TaxTotal;
   fmt: Formatter;
 }) {
   return (
@@ -167,6 +218,17 @@ function LifePolicyTable({
           <th className={`${DATA_HEAD_CLASS} ${DATA_WIDE_CLASS}`}>Holder</th>
           <th className={DATA_NUMBER_HEAD_CLASS}>Surrender value</th>
         </>
+      }
+      foot={
+        policies.length > 1 && (
+          <>
+            <TotalHead total={total} />
+            <td className={DATA_WIDE_CLASS} />
+            <td className={DATA_NUMBER_CLASS}>
+              <TotalValue total={total} fmt={fmt} />
+            </td>
+          </>
+        )
       }
     >
       {policies.map(({ id, name, holderName, valueMinor, valueDate }) => (

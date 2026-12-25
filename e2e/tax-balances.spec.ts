@@ -70,10 +70,25 @@ test('lists what was held and owed on 31 December', async ({ page }) => {
   const loan = region(page, /^Debts on /).getByRole('row', { name: `Loan ${suffix}` });
   await expect(loan).toContainText(/5.000\.00/);
 
+  // Other specs add Accounts of their own, so only the shape of a total is known here
+  for (const list of [balances, region(page, /^Debts on /)]) {
+    const total = list.getByRole('row', { name: /^Total/ });
+    await expect(total.getByTitle(/\.\d\d$/).filter({ visible: true })).toHaveText(/CHF [^.]*\d$/);
+  }
+
   const policy = region(page, /^Life policies not tied to 3a on /).getByRole('row', {
     name: `Policy ${suffix}`,
   });
   await expect(policy).toContainText(/20.000\.00/);
+
+  // One more than the policy above: the list is long enough for a total
+  await withServices((ctx) =>
+    seedLifePolicy(ctx, `Second policy ${suffix}`, false, [[`${YEAR}-03-31`, 5_000_00]]),
+  );
+  await page.reload();
+  await expect(
+    region(page, /^Life policies not tied to 3a on /).getByRole('row', { name: /^Total/ }),
+  ).toHaveCount(1);
 
   const realEstate = region(page, /^Real Estate held on /);
   await expect(realEstate.getByRole('listitem').filter({ hasText: suffix })).toHaveText(
@@ -103,6 +118,8 @@ test.describe('on a phone', () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflow).toBe(0);
+    const total = region(page, /^Balances on /).getByRole('row', { name: /^Total/ });
+    await expect(total.getByTitle(/\.\d\d$/).filter({ visible: true })).toHaveCount(1);
     const link = main.getByRole('link', { name: `Main ${suffix}` });
     expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await main.scrollIntoViewIfNeeded();
