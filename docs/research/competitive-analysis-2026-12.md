@@ -182,13 +182,13 @@ Each criterion runs from 1 (low) to 5 (high). For complexity, 5 is hardest.
 
 ### R3. Swiss tax-year file
 
-- **Feature:** Mark Categories, Tags or Payees with a tax use. For a calendar year, list each group's total with its Transactions, plus year-end balances, debts, mortgage interest and 3a contributions. Export it as CSV and a printable page.
+- **Feature:** Mark Categories with a Tax group. For a Tax year, list each group's total with its Transactions, plus year-end balances, debts, mortgage interest and 3a contributions. Export it as CSV and a printable page.
 - **Problem:** The same figures are searched for again every year, across several banks and two currencies.
 - **Added value:** Faster preparation, fewer missed deductions and a trail from every total to its Transactions.
 - **References:** [BudgetHub's tax file](https://budgethub.ch/steuerdossier) covers deductions for the federal government and 26 cantons.
 - **Complexity:** Moderate if limited to collecting figures.
 - **Priority:** P1, in time for the 2026 return.
-- **Boundary:** Do not calculate tax or decide what is deductible. Those rules vary by canton and change yearly. Check which year-end exchange rates the tax authority requires, because the app uses ECB rates. Bank certificates remain the official evidence.
+- **Boundary:** Do not calculate tax or decide what is deductible. Those rules vary by canton and change yearly. It converts at Tax FX rates entered by hand, not at the ECB rates used elsewhere (ADR-0057). Bank certificates remain the official evidence.
 
 ### R4. Tag report for projects
 
