@@ -161,13 +161,13 @@ async function findImportProblems(
   return imported.flatMap((row): TaxProblem[] => {
     const account = problemAccount(row.account);
     const imports = coverageById.get(account.id);
-    if (!imports) return [{ kind: 'never_imported', account }];
+    // Archived with nothing left on the last day read, it was closed: no more data is to come.
+    const isClosed = account.isArchived && row.balanceMinor === 0;
+    if (!imports) return isClosed ? [] : [{ kind: 'never_imported', account }];
     const gaps = (gapsById.get(account.id) ?? [])
       .filter(({ from, to }) => from <= dates.to && to >= dates.from)
       .map((gap): TaxGapProblem => ({ kind: 'gap', account, ...gap }));
-    // Archived with nothing left on the last day read, it was closed: no more data is to come.
-    if (account.isArchived && row.balanceMinor === 0) return gaps;
-    return [...gaps, ...dataEndProblems(account, dataEndOf(imports), dates)];
+    return isClosed ? gaps : [...gaps, ...dataEndProblems(account, dataEndOf(imports), dates)];
   });
 }
 

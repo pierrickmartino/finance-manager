@@ -174,6 +174,23 @@ describe('Data that does not reach the end of the Tax year', () => {
       ]);
     });
 
+    it('leaves out an archived one never imported, but not one with money left', async () => {
+      for (const [name, amountMinor] of [
+        ['Closed', -100_00],
+        ['Money left', -99_99],
+      ] as const) {
+        const account = await openImported(name, { openingBalanceMinor: 100_00 });
+        await seedTransactions(t.ctx.db, account, [
+          { bookingDate: '2025-06-30', amountMinor, isManual: true },
+        ]);
+        await archiveAccount(t.ctx, account.id);
+      }
+
+      expect(await problemsOf('never_imported')).toMatchObject([
+        { account: { name: 'Money left' } },
+      ]);
+    });
+
     it('still lists the other problems of an archived one, and its balance', async () => {
       const closed = await openEmptied('Closed', '2025-06-30');
       await importDays(closed, ['2025-08-01', '2025-08-31']);
