@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultTaxYear, taxYearDates, taxYearOf, taxYearsFrom } from './year';
+import { defaultTaxYear, taxYearDates, taxYearOf, taxYearsFrom, offeredTaxYear } from './year';
 
 describe('defaultTaxYear', () => {
   it('is the last complete calendar year, on its first and its last day', () => {
@@ -55,5 +55,18 @@ describe('taxYearOf', () => {
   it.each([undefined, '', 'abc', '2024.0', '02024', '-2024', '2023', '2027', ['2024', '2026']])(
     'reads %j as the last complete year',
     (param) => expect(read(param)).toBe(2025),
+  );
+});
+
+describe('offeredTaxYear', () => {
+  const read = (param: string | string[] | undefined) => offeredTaxYear(param, [2026, 2025]);
+
+  it('reads a year offered', () => {
+    expect(read('2025')).toBe(2025);
+  });
+
+  it.each([undefined, '', 'abc', '2025.0', '2024', '2027', ['2025', '2025']])(
+    'finds none in %j',
+    (param) => expect(read(param)).toBeNull(),
   );
 });

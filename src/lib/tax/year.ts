@@ -42,12 +42,20 @@ export function taxYearsFrom(firstBookingDate: string | null, today: string): nu
   return Array.from({ length: count }, (_, index) => last - index);
 }
 
-/** The Tax year a URL names; one missing, repeated, unreadable or not offered is the default. */
+/** The Tax year a URL names; null when it is missing, repeated, unreadable or not offered. */
+export function offeredTaxYear(
+  param: string | string[] | undefined,
+  years: readonly number[],
+): number | null {
+  const text = singleParam(param);
+  return years.find((year) => String(year) === text) ?? null;
+}
+
+/** The Tax year a page's URL names; one missing, repeated, unreadable or not offered is the default. */
 export function taxYearOf(
   param: string | string[] | undefined,
   years: readonly number[],
   today: string,
 ): number {
-  const text = singleParam(param);
-  return years.find((year) => String(year) === text) ?? defaultTaxYear(today);
+  return offeredTaxYear(param, years) ?? defaultTaxYear(today);
 }

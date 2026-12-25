@@ -134,10 +134,11 @@ export async function readTaxDrill(ctx: ServiceContext, input: TaxDrillInput): P
 const newestFirst = (amounts: readonly TaxAmount[]): TaxAmount[] =>
   amounts.toSorted((a, b) => b.bookingDate.localeCompare(a.bookingDate));
 
-async function withTransactions(
+/** Puts beside each amount the Transaction it is, or is a Split line of. */
+export async function withTransactions<Amount extends TaxAmount>(
   ctx: ServiceContext,
-  amounts: readonly TaxAmount[],
-): Promise<TaxDrillAmount[]> {
+  amounts: readonly Amount[],
+): Promise<(Amount & Pick<TaxDrillAmount, 'transaction'>)[]> {
   const ids = [...new Set(amounts.map(({ transactionId }) => transactionId))];
   const transactions = await listTransactionsByIds(ctx, ids);
   const byId = new Map(transactions.map((transaction) => [transaction.id, transaction]));
