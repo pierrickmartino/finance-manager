@@ -8,6 +8,7 @@ import { getFormatter } from '@/server/formatter';
 import { swissToday } from '@/server/services/fx/dates';
 import { listCategoryMarks, readTaxFile } from '@/server/services/tax';
 import { CategoryMarks } from './category-marks';
+import { ContributionsSection } from './contributions-section';
 import { FxRateNotice } from './fx-rate-notice';
 import { CreateTaxGroupForm } from './tax-group-forms';
 import { TaxGroupSection } from './tax-group-section';
@@ -16,7 +17,8 @@ export const metadata: Metadata = { title: 'Tax file · Finance Manager' };
 
 /**
  * The Tax file (GLOSSARY, ADR-0057) of the last complete Tax year: the user's own Tax groups with
- * their totals in CHF, then every Category with the Tax group it is marked with. Tax groups are
+ * their totals in CHF, the 3a contributions, then every Category with the Tax group it is marked
+ * with. Tax groups are
  * added in the Add drawer (`?add=tax-group`, ADR-0046).
  */
 export default async function TaxFilePage() {
@@ -43,6 +45,7 @@ export default async function TaxFilePage() {
 
       <FxRateNotice rates={file.rates} />
       <TaxGroupSection taxGroups={file.taxGroups} fmt={fmt} />
+      <ContributionsSection contributions={file.contributions} fmt={fmt} />
       {hasTaxGroups && <CategoryMarks categories={categories} taxGroups={file.taxGroups} />}
       <p className="max-w-3xl text-xs text-muted">
         A private worksheet for your tax return. It calculates no tax and does not say what is

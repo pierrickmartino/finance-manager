@@ -5,6 +5,7 @@ import type { ServiceContext } from '../context';
 import { parseInput } from '../errors';
 import { isoDate } from '../fx/constants';
 import { loadCategorisedAmounts, partitionMortgageInterest, toTaxAmount } from './amounts';
+import { loadMoneyInto3a, readContributions, type Contributions } from './contributions';
 import { readTaxGroupTotals, type TaxGroupTotal } from './group-totals';
 import { loadTaxRates } from './rates';
 
@@ -19,6 +20,7 @@ export interface TaxFile extends TaxYearDates {
   year: number;
   /** Every Tax group, by name, also one with nothing in the year. */
   taxGroups: TaxGroupTotal[];
+  contributions: Contributions;
   rates: TaxFileRates;
 }
 
@@ -44,8 +46,12 @@ export type TaxFileInput = z.input<typeof taxFileInput>;
 export async function readTaxFile(ctx: ServiceContext, input: TaxFileInput): Promise<TaxFile> {
   const { year, today } = parseInput(taxFileInput, input);
   const dates = taxYearDates(year, today);
-  const native = await loadCategorisedAmounts(ctx, dates);
-  const currencies = [...new Set(native.map(({ currency }) => currency))]
+  const [native, into3a] = await Promise.all([
+    loadCategorisedAmounts(ctx, dates),
+    loadMoneyInto3a(ctx, dates),
+  ]);
+  const converted = [...native, ...into3a.contributions];
+  const currencies = [...new Set(converted.map(({ currency }) => currency))]
     .filter((currency) => currency !== BASE_CURRENCY)
     .toSorted();
   const rates = await loadTaxRates(ctx, { ...dates, currencies });
@@ -58,6 +64,10 @@ export async function readTaxFile(ctx: ServiceContext, input: TaxFileInput): Pro
     ...dates,
     // Mortgage interest leaves the Tax groups with the section that will list it instead.
     taxGroups: await readTaxGroupTotals(ctx, [...others, ...mortgageInterest]),
+    contributions: await readContributions(ctx, dates, {
+      contributions: into3a.contributions.map((amount) => toTaxAmount(amount, rates)),
+      others: into3a.others,
+    }),
     rates: { fxRateCurrencies: currencies },
   };
 }
