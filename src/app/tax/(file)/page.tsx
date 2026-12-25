@@ -13,6 +13,8 @@ import { CategoryMarks } from './category-marks';
 import { ContributionsSection } from './contributions-section';
 import { FxRatesSection } from './fx-rates-section';
 import { MortgageInterestSection } from './mortgage-interest-section';
+import { PrintButton } from './print-button';
+import { PrintSummary } from './print-summary';
 import { ProblemsSection } from './problems-section';
 import { CreateTaxGroupForm } from './tax-group-forms';
 import { TaxGroupSection } from './tax-group-section';
@@ -27,6 +29,7 @@ export const metadata: Metadata = { title: 'Tax file · Finance Manager' };
  * CHF, the Mortgage interest, the 3a contributions, what the household held and owed on the year's
  * last day, the Tax FX rates to enter, every Category with the Tax group it is marked with, then the
  * Categories with none. Tax groups are added in the Add drawer (`?add=tax-group`, ADR-0046).
+ * Printing it gives `PrintSummary` instead.
  */
 export default async function TaxFilePage({ searchParams }: { searchParams: Promise<PageParams> }) {
   const ctx = await getServiceContext();
@@ -49,6 +52,7 @@ export default async function TaxFilePage({ searchParams }: { searchParams: Prom
             {file.isToDate && ' to date'}, {fmt.date(file.from)} to {fmt.date(file.to)}
           </p>
         }
+        secondary={<PrintButton />}
         period={<TaxYearField year={file.year} years={years} currentYear={yearOf(today)} />}
         primary={<AddButton choices={[{ kind: 'tax-group', item: 'Tax group' }]} />}
       />
@@ -73,6 +77,8 @@ export default async function TaxFilePage({ searchParams }: { searchParams: Prom
       >
         <CreateTaxGroupForm />
       </AddDrawer>
+
+      <PrintSummary file={file} fmt={fmt} />
     </section>
   );
 }
