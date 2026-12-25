@@ -16,6 +16,7 @@ function category(name: string, transactionCount: number): Category {
     groupType: 'expense',
     name,
     sort: 0,
+    taxGroupId: null,
     transactionCount,
   };
 }

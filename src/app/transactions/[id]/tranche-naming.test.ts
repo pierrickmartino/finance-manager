@@ -14,6 +14,7 @@ const group = (id: string, type: CategoryGroup['type'], categoryIds: string[]): 
     groupType: type,
     name: categoryId,
     sort,
+    taxGroupId: null,
     transactionCount: 0,
   })),
 });

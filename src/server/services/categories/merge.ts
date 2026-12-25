@@ -13,7 +13,8 @@ export interface CategoryMergeResult {
 
 /**
  * Merges `sourceId` into `targetId` (spec 56): its Transactions and Split lines take the target
- * Category, and the emptied source is deleted. One Batch with a readable summary. Locks are kept.
+ * Category, and the emptied source is deleted. The target keeps its own Tax group, or none: the
+ * source's is lost, and recorded as such. One Batch with a readable summary. Locks are kept.
  */
 export async function mergeCategory(
   ctx: ServiceContext,

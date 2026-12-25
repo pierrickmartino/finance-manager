@@ -25,7 +25,7 @@ import { Menu } from '@/components/menu';
 import { DANGER_BUTTON_CLASS, GHOST_BUTTON_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
 import { categoryTransactionsHref } from './category-links';
 import { CategoryNameLink } from './category-name-link';
-import { mergeConfirmations, moveConfirmations, periodDays } from './edits';
+import { deleteConfirmation, mergeConfirmations, moveConfirmations, periodDays } from './edits';
 import { groupsByType, sparklineIntervals, usagePercent } from './view';
 
 /** The row's columns after the name, shared with the list's header row so they line up. */
@@ -288,7 +288,7 @@ function CategoryMenu({ category, groups, categories, isFirst, isLast }: Categor
           <ActionForm
             action={deleteCategoryAction.bind(null, id)}
             label={`Delete ${name}`}
-            confirmMessage={`Delete "${name}"?`}
+            confirmMessage={deleteConfirmation(category)}
           >
             <button type="submit" className={DANGER_BUTTON_CLASS}>
               Delete Category

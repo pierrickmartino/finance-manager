@@ -18,6 +18,8 @@ export interface Category {
   groupType: CategoryGroupType;
   name: string;
   sort: number;
+  /** The Tax group it is marked with (GLOSSARY); null without one. */
+  taxGroupId: string | null;
   /** How many Transactions have this Category. */
   transactionCount: number;
 }
@@ -37,7 +39,7 @@ export const uuid = z.uuid();
 
 export const SELECT_CATEGORY = `
   SELECT c.id, c.group_id AS "groupId", g.name AS "groupName", g.type AS "groupType", c.name,
-         c.sort,
+         c.sort, c.tax_group_id AS "taxGroupId",
          (SELECT count(*)::int FROM (
             SELECT t.id FROM "transaction" t WHERE t.category_id = c.id
             UNION
@@ -52,7 +54,8 @@ export const GROUP_ORDER = 'g.sort, lower(g.name), g.id';
 export const CATEGORY_ORDER = 'c.sort, lower(c.name), c.id';
 
 export function categorySnapshot(category: Category): HistorySnapshot {
-  return { groupId: category.groupId, name: category.name, sort: category.sort };
+  const { groupId, name, sort, taxGroupId } = category;
+  return { groupId, name, sort, taxGroupId };
 }
 
 export function groupSnapshot(group: Omit<CategoryGroup, 'categories'>): HistorySnapshot {

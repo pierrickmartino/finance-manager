@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Category, CategoryGroup, CategoryGroupType } from '@/server/services/categories';
-import { mergeConfirmations, moveConfirmations, periodDays } from './edits';
+import { deleteConfirmation, mergeConfirmations, moveConfirmations, periodDays } from './edits';
 
 function group(
   id: string,
@@ -20,6 +20,7 @@ function group(
       groupType: type,
       name,
       sort: 0,
+      taxGroupId: null,
       transactionCount,
     })),
   };
@@ -61,6 +62,33 @@ describe('mergeConfirmations', () => {
     expect(mergeConfirmations(groceries, categories)['c-Wages']).toBe(
       'Move 11 Transactions of "Groceries" to Salary › Wages and delete "Groceries"? They then count as Income instead of Expense.',
     );
+  });
+});
+
+describe('a Category marked with a Tax group', () => {
+  const marked = { ...groceries, taxGroupId: 'tax-1' };
+
+  test('says before a merge that the mark is lost, when the target has none', () => {
+    expect(mergeConfirmations(marked, categories)['c-Rent']).toBe(
+      'Move 11 Transactions of "Groceries" to Housing › Rent and delete "Groceries"? Its Tax group mark is lost: its Transactions then count in no Tax group.',
+    );
+  });
+
+  test('says that the target’s Tax group counts them, when it differs', () => {
+    const rent = { ...(housing.categories[0] as Category), taxGroupId: 'tax-2' };
+    expect(mergeConfirmations(marked, [rent])['c-Rent']).toBe(
+      'Move 11 Transactions of "Groceries" to Housing › Rent and delete "Groceries"? Its Tax group mark is lost: its Transactions then count in the Tax group of "Rent".',
+    );
+  });
+
+  test('says nothing of it when both have the same Tax group', () => {
+    const rent = { ...(housing.categories[0] as Category), taxGroupId: 'tax-1' };
+    expect(mergeConfirmations(marked, [rent])['c-Rent']).toMatch(/delete "Groceries"\?$/);
+  });
+
+  test('says before deleting it that the mark is lost, and only then', () => {
+    expect(deleteConfirmation(marked)).toBe('Delete "Groceries"? Its Tax group mark is lost.');
+    expect(deleteConfirmation(groceries)).toBe('Delete "Groceries"?');
   });
 });
 

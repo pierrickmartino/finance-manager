@@ -133,12 +133,7 @@ export async function markCategory(
   const next = parseInput(markInput, input).taxGroupId;
   await mutate(ctx, async ({ tx, history }) => {
     if (next !== null) await lockTaxGroup(tx, next);
-    await findCategory(tx, categoryId, true);
-    const result = await tx.query<{ taxGroupId: string | null }>(
-      'SELECT tax_group_id AS "taxGroupId" FROM category WHERE id = $1',
-      [categoryId],
-    );
-    const before = result.rows[0]!.taxGroupId;
+    const { taxGroupId: before } = await findCategory(tx, categoryId, true);
     if (before === next) return;
     await tx.query('UPDATE category SET tax_group_id = $1 WHERE id = $2', [next, categoryId]);
     await history.record('category', categoryId, { taxGroupId: before }, { taxGroupId: next });
