@@ -120,6 +120,24 @@ function snapshotCheck(snapshot: SnapshotCheck): StatementCheck {
   };
 }
 
+/** The Accounts that took part in a Tax year, with every Statement balance checked in it. */
+export interface AccountsAndStatements {
+  accountsInYear: AccountInYear[];
+  statements: StatementCheck[];
+}
+
+/** Reads both once, for the balances and the problems of one Tax file. */
+export async function loadAccountsAndStatements(
+  ctx: ServiceContext,
+  days: Days,
+): Promise<AccountsAndStatements> {
+  const accountsInYear = await listAccountsInYear(ctx, days);
+  return {
+    accountsInYear,
+    statements: await checkStatementBalances(ctx, accountsInYear, days),
+  };
+}
+
 /** The closing balances of Imports dated in the year, the latest Import last. */
 async function checkClosingBalances(
   db: Queryable,

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { WARNING_NOTICE_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
-import { accountHref, snapshotRowId } from '@/lib/accounts/links';
+import { statementLedgerHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
 import type { Account } from '@/server/services/accounts';
 import type { SnapshotCheck } from '@/server/services/balance-snapshots';
@@ -19,13 +19,9 @@ export function describeMismatch(check: SnapshotCheck, currency: string, fmt: Fo
   );
 }
 
-/**
- * The Account's Ledger at the snapshot's row, flagged among the Transactions around it. Over All
- * time: a shorter Period may start before the Account's data, which its Ledger then doesn't offer.
- */
+/** The Account's Ledger at the snapshot's row, flagged among the Transactions around it. */
 export function mismatchLedgerHref(check: SnapshotCheck): string {
-  const ledger = accountHref(check.accountId, { period: 'all-time', tile: 'ledger' });
-  return `${ledger}#${snapshotRowId(check.date)}`;
+  return statementLedgerHref(check.accountId, check.date, 'snapshot');
 }
 
 interface SnapshotMismatchesProps {

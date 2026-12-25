@@ -115,6 +115,28 @@ export function snapshotRowId(date: string): string {
   return `snapshot-${date}`;
 }
 
+/**
+ * The Account's Ledger where a Statement balance stands among the Transactions around it, at its
+ * own row for a Balance snapshot. Over All time: a shorter Period may start before the Account's
+ * data, which its Ledger then doesn't offer.
+ */
+export function statementLedgerHref(
+  accountId: string,
+  date: string,
+  source: 'import' | 'snapshot',
+): string {
+  const ledger = accountHref(accountId, { period: 'all-time', tile: 'ledger' });
+  return source === 'snapshot' ? `${ledger}#${snapshotRowId(date)}` : ledger;
+}
+
+/** A section of the Manage tab: its Import form, its Imports, or its Balance snapshots. */
+export function manageSectionHref(
+  accountId: string,
+  section: 'import-file' | 'imports' | 'balance-snapshots',
+): string {
+  return `${accountHref(accountId, { tab: 'manage' })}#${section}`;
+}
+
 /** The URL parameter naming the Account whose Ledger a Transaction detail was opened from. */
 export const LEDGER_LIST_PARAM = 'ledger';
 

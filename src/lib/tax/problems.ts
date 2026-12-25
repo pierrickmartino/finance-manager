@@ -1,0 +1,82 @@
+import { manageSectionHref, statementLedgerHref } from '@/lib/accounts/links';
+import type { Formatter } from '@/lib/format';
+import { plural } from '@/lib/reporting/drill-summary';
+import { searchValues, transactionsHref } from '@/lib/transactions/links';
+import type { ProblemAccount, TaxProblem } from '@/server/services/tax';
+
+/** A problem of the Tax year, as every view of the Tax file words it. */
+export interface TaxProblemDescription {
+  /** A whole sentence, which stands without its link where none can be followed. */
+  text: string;
+  /** Where it is fixed. */
+  fix: { label: string; href: string };
+}
+
+/** Each kind's words and link; a kind without a case does not compile. */
+export function describeTaxProblem(problem: TaxProblem, fmt: Formatter): TaxProblemDescription {
+  switch (problem.kind) {
+    case 'mismatch':
+      return {
+        text: mismatchText(problem, fmt),
+        fix: {
+          label: 'See the Ledger',
+          href: statementLedgerHref(problem.account.id, problem.date, problem.source),
+        },
+      };
+    case 'gap': {
+      const { account, from, to } = problem;
+      const days = from === to ? fmt.date(from) : `${fmt.date(from)} – ${fmt.date(to)}`;
+      return {
+        text: `${named(account)} has a Gap: no Import covers ${days}.`,
+        fix: importFix(account),
+      };
+    }
+    case 'never_imported':
+      return {
+        text: `${named(problem.account)} has no Import yet.`,
+        fix: importFix(problem.account),
+      };
+    case 'ends_early':
+    case 'stale':
+      return { text: dataEndText(problem, fmt), fix: importFix(problem.account) };
+    case 'unclassified': {
+      const { count, from, to } = problem;
+      return {
+        text: `${plural(count, 'Transaction')} ${count === 1 ? 'is' : 'are'} Unclassified.`,
+        fix: {
+          label: count === 1 ? 'Classify it' : 'Classify them',
+          href: transactionsHref(searchValues({ from, to, unclassified: 'true' })),
+        },
+      };
+    }
+  }
+}
+
+type ProblemOf<Kind extends TaxProblem['kind']> = Extract<TaxProblem, { kind: Kind }>;
+
+const named = ({ name, isArchived }: ProblemAccount): string =>
+  isArchived ? `${name} (archived)` : name;
+
+/** An archived Account has no Import form: its Imports are the nearest place. */
+const importFix = ({ id, isArchived }: ProblemAccount): TaxProblemDescription['fix'] =>
+  isArchived
+    ? { label: 'See its Imports', href: manageSectionHref(id, 'imports') }
+    : { label: 'Import a file', href: manageSectionHref(id, 'import-file') };
+
+function mismatchText(problem: ProblemOf<'mismatch'>, fmt: Formatter): string {
+  const { account, date, differenceMinor, count } = problem;
+  const by = fmt.amount(Math.abs(differenceMinor), { currency: account.currency });
+  const difference = `its balance is ${by} ${differenceMinor > 0 ? 'higher' : 'lower'}.`;
+  return count === 1
+    ? `${named(account)} does not match its Statement balance: on ${fmt.date(date)} ${difference}`
+    : `${named(account)} does not match ${count} Statement balances: on ${fmt.date(date)}, the latest, ${difference}`;
+}
+
+function dataEndText(problem: ProblemOf<'ends_early' | 'stale'>, fmt: Formatter): string {
+  const { kind, account, dataEnd } = problem;
+  if (dataEnd === null) return `${named(account)} has no data: its Imports cover no day.`;
+  const ends = `its data ends ${fmt.date(dataEnd)}`;
+  return kind === 'stale'
+    ? `${named(account)} is Stale: ${ends}.`
+    : `${named(account)} is not complete: ${ends}, before the end of the year.`;
+}
