@@ -340,6 +340,14 @@ _Avoid_: Deduction, tax category, tax tag
 The household's private worksheet for one Tax year: what its tax return asks for, each total traceable to its Transactions. It is always worked out from the current data, never stored; it calculates no tax and replaces no bank certificate.
 _Avoid_: Tax return, tax report, tax statement
 
+**Tax FX rate**:
+The tax authority's rate for one Currency and one Tax year, entered by hand: an average for everything that moved in the year, and one for 31 December for balances and debts. Until it is entered, the Tax file uses the FX rate and says so.
+_Avoid_: Tax rate, official rate
+
+**3a contribution**:
+A Transfer from an Account that is not a 3a into a 3a Account, counted for that Account's Holder. Interest credited to a 3a and moves between 3a Accounts are none. Unlike Indirect amortisation, the 3a need not be pledged.
+_Avoid_: 3a payment, pillar contribution, deduction
+
 ### Reporting
 
 **Drill-down**:
