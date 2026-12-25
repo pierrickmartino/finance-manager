@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { seedAccount, seedClassified } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
+import { NO_HOLDER_ID } from '@/lib/tax/links';
 import { archiveAccount, createAccount, type Account } from '../accounts';
 import { createBank } from '../banks';
 import { createCategory, createCategoryGroup } from '../categories';
 import { createHolder } from '../pension';
 import { splitTransaction } from '../transactions';
 import { linkTransfer, splitLineSide, transactionSide } from '../transfers';
-import { readTaxFile } from '.';
+import { readTaxDrill, readTaxFile } from '.';
 
 /** The Tax file's 3a contributions (GLOSSARY, spec #541). Amounts are CHF minor units. */
 
@@ -209,5 +210,44 @@ describe('3a contributions', () => {
       { chfMinor: 94_00, unconvertedCount: 1, accounts: [{ chfMinor: 94_00 }] },
     ]);
     expect(file.rates.fxRateCurrencies).toEqual(['EUR']);
+  });
+
+  it("opens a Holder's total, or one 3a Account's, on its Transactions", async () => {
+    const anna = await createHolder(t.ctx, { name: 'Anna' });
+    const main = await seedAccount(t.ctx, 'Main');
+    const viac = await seed3a('Viac', { holderId: anna.id });
+    const frankly = await seed3a('Frankly', { holderId: anna.id });
+    const orphan = await seed3a('Orphan');
+    await transfer({ from: main, to: viac, amountMinor: 3_000_00, date: '2025-02-01' });
+    await transfer({ from: main, to: frankly, amountMinor: 2_000_00, date: '2025-03-01' });
+    await transfer({ from: main, to: orphan, amountMinor: 40_00, date: '2025-05-01' });
+    // Interest is not counted
+    await book(viac, '2025-12-31', 12_34);
+    const open = (id: string, accountId?: string) =>
+      readTaxDrill(t.ctx, {
+        year: 2025,
+        today: '2026-03-20',
+        section: 'contribution',
+        id,
+        accountId,
+      });
+
+    expect(await open(anna.id)).toMatchObject({
+      name: '3a contributions, Anna',
+      chfMinor: 5_000_00,
+      amounts: [
+        { transaction: { accountName: 'Frankly' }, chfMinor: 2_000_00 },
+        { transaction: { accountName: 'Viac' }, chfMinor: 3_000_00 },
+      ],
+    });
+    const oneAccount = await open(anna.id, viac.id);
+    expect(oneAccount).toMatchObject({ accountName: 'Viac', chfMinor: 3_000_00 });
+    expect(oneAccount.amounts).toHaveLength(1);
+    expect(await open(NO_HOLDER_ID)).toMatchObject({
+      name: '3a contributions, No Holder',
+      chfMinor: 40_00,
+      amounts: [{ transaction: { accountName: 'Orphan' } }],
+    });
+    await expect(open('not-an-id')).rejects.toMatchObject({ code: 'not_found' });
   });
 });

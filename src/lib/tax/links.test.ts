@@ -30,6 +30,8 @@ describe('taxDrillOf', () => {
     expect(
       taxDrillOf({ year: '2025', section: 'category', id: 'c1', account: 'a1' }),
     ).toMatchObject({ section: 'category', accountId: 'a1' });
+    expect(taxDrillOf({ section: 'mortgage', id: 'm1' })).toMatchObject({ section: 'mortgage' });
+    expect(taxDrillOf({ section: 'contribution', id: 'h1' })).toMatchObject({ id: 'h1' });
   });
 
   it('reads none from a link that names no total', () => {

@@ -1,12 +1,13 @@
 import type { ReactElement } from 'react';
 import { CARD_CLASS, GHOST_BUTTON_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
+import { TotalAmount } from '@/components/total-amount';
 import type { Formatter } from '@/lib/format';
 import { leftOutForFx } from '@/lib/reporting/drill-summary';
 import { taxDrillHref } from '@/lib/tax/links';
 import type { TaxGroupTotal } from '@/server/services/tax';
 import { CategoryBreakdown, FOLD_CLASS } from './category-breakdown';
 import { DeleteTaxGroupButton, RenameTaxGroupForm } from './tax-group-forms';
-import { TotalLink } from './total-link';
+import { PartialMark, TotalLink } from './total-link';
 
 interface TaxGroupSectionProps {
   taxGroups: readonly TaxGroupTotal[];
@@ -49,7 +50,7 @@ interface TaxGroupRowProps {
 
 /** A Tax group's name and total, and, folded under them, its Categories, then renaming and deleting it. */
 function TaxGroupRow({ taxGroup, year, fmt }: TaxGroupRowProps) {
-  const { id, name, unconvertedCount, categories } = taxGroup;
+  const { id, name, unconvertedCount, categories, mortgageInterestLeftOut } = taxGroup;
   const categoryCount = categories.length === 1 ? '1 Category' : `${categories.length} Categories`;
   return (
     <li className="flex flex-col gap-1 px-4 py-3">
@@ -64,6 +65,13 @@ function TaxGroupRow({ taxGroup, year, fmt }: TaxGroupRowProps) {
       </div>
       {unconvertedCount > 0 && (
         <p className="text-sm text-warning">{leftOutForFx(unconvertedCount, 'amount')}</p>
+      )}
+      {mortgageInterestLeftOut && (
+        <p className="text-sm text-muted tabular-nums">
+          Leaves out <TotalAmount minor={mortgageInterestLeftOut.chfMinor} fmt={fmt} />
+          <PartialMark total={mortgageInterestLeftOut} /> of Mortgage interest, listed in its own
+          section.
+        </p>
       )}
       {categories.length > 0 && (
         <details>

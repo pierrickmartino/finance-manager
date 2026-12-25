@@ -5,14 +5,17 @@ import { withQuery } from '@/lib/transactions/links';
 export const TAX_PATH = '/tax';
 
 /** The parts of the Tax file whose totals open their Transactions; a section adds its own. */
-export const TAX_DRILL_SECTIONS = ['tax-group', 'category'] as const;
+export const TAX_DRILL_SECTIONS = ['tax-group', 'category', 'mortgage', 'contribution'] as const;
 export type TaxDrillSection = (typeof TAX_DRILL_SECTIONS)[number];
+
+/** Stands for the 3a Accounts with no Holder where a Drill-down's URL names a Holder. */
+export const NO_HOLDER_ID = 'none';
 
 /** One total of the Tax file, as the URL of its Drill-down names it. */
 export interface TaxDrillTarget {
   year: number;
   section: TaxDrillSection;
-  /** What the total is of, in its section: a Tax group's or a Category's id. */
+  /** What the total is of, in its section: the id of a Tax group, a Category, a Mortgage or a Holder. */
   id: string;
   /** Only this Account's part of it. */
   accountId?: string;

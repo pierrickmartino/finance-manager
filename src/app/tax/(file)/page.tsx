@@ -12,6 +12,7 @@ import { BalancesSection } from './balances-section';
 import { CategoryMarks } from './category-marks';
 import { ContributionsSection } from './contributions-section';
 import { FxRateNotice } from './fx-rate-notice';
+import { MortgageInterestSection } from './mortgage-interest-section';
 import { CreateTaxGroupForm } from './tax-group-forms';
 import { TaxGroupSection } from './tax-group-section';
 import { TaxYearField } from './tax-year-field';
@@ -21,9 +22,10 @@ export const metadata: Metadata = { title: 'Tax file · Finance Manager' };
 
 /**
  * The Tax file (GLOSSARY, ADR-0057) of one Tax year (`?year=`), the last complete one unless the
- * URL names another: the user's own Tax groups with their totals in CHF, the 3a contributions, what
- * the household held and owed on the year's last day, then every Category with the Tax group it is
- * marked with. Tax groups are added in the Add drawer (`?add=tax-group`, ADR-0046).
+ * URL names another: the user's own Tax groups with their totals in CHF, the Mortgage interest, the
+ * 3a contributions, what the household held and owed on the year's last day, every Category with
+ * the Tax group it is marked with, then the Categories with none. Tax groups are added in the Add
+ * drawer (`?add=tax-group`, ADR-0046).
  */
 export default async function TaxFilePage({ searchParams }: { searchParams: Promise<PageParams> }) {
   const ctx = await getServiceContext();
@@ -52,10 +54,11 @@ export default async function TaxFilePage({ searchParams }: { searchParams: Prom
 
       <FxRateNotice rates={file.rates} />
       <TaxGroupSection taxGroups={file.taxGroups} year={file.year} fmt={fmt} />
-      <UngroupedSection categories={file.ungroupedCategories} year={file.year} fmt={fmt} />
-      <ContributionsSection contributions={file.contributions} fmt={fmt} />
+      <MortgageInterestSection mortgages={file.mortgageInterest} year={file.year} fmt={fmt} />
+      <ContributionsSection contributions={file.contributions} year={file.year} fmt={fmt} />
       <BalancesSection file={file} fmt={fmt} />
       {hasTaxGroups && <CategoryMarks categories={categories} taxGroups={file.taxGroups} />}
+      <UngroupedSection categories={file.ungroupedCategories} year={file.year} fmt={fmt} />
       <p className="max-w-3xl text-xs text-muted">
         A private worksheet for your tax return. It calculates no tax and does not say what is
         deductible.

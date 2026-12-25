@@ -56,7 +56,7 @@ test('shows a Holder’s 3a contributions and opens the money not counted', asyn
   const row = section
     .getByRole('listitem')
     .filter({ has: page.getByRole('heading', { name: holder, exact: true }) });
-  await expect(row).toContainText("Total CHF 7'000");
+  await expect(row.getByRole('link', { name: `Total of ${holder}` })).toContainText("CHF 7'000");
   await expect(row.getByRole('listitem').filter({ hasText: account })).toContainText("CHF 7'000");
 
   const notCounted = section.getByRole('table', { name: 'Money into a 3a not counted' });
@@ -66,4 +66,25 @@ test('shows a Holder’s 3a contributions and opens the money not counted', asyn
 
   await notCounted.getByRole('link', { name: interest }).click();
   await expect(page).toHaveURL(/\/transactions\/[0-9a-f-]+$/);
+});
+
+test('opens the Transactions behind a Holder’s total and a 3a Account’s', async ({ page }) => {
+  const suffix = String(Date.now());
+  const { holder, account } = await seedContribution(suffix);
+  const section = page.getByRole('region', { name: '3a contributions' });
+  const rows = page
+    .getByRole('table', { name: 'Transactions and Split lines' })
+    .locator('tbody tr');
+
+  for (const { link, title } of [
+    { link: `Total of ${holder}`, title: `3a contributions, ${holder}` },
+    { link: new RegExp(`^${account}`), title: `3a contributions, ${holder} · ${account}` },
+  ]) {
+    await page.goto('/tax');
+    await section.getByRole('link', { name: link }).click();
+    await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
+    // The payment, without the interest
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText(`Payment ${suffix}`);
+  }
 });

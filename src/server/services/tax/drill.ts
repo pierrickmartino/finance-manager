@@ -1,12 +1,14 @@
-import type { TaxDrillSection, TaxDrillTarget } from '@/lib/tax/links';
+import { NO_HOLDER_ID, type TaxDrillSection, type TaxDrillTarget } from '@/lib/tax/links';
 import type { TaxYearDates } from '@/lib/tax/year';
-import { getAccount } from '../accounts';
+import { getAccount, listAccounts } from '../accounts';
 import { findCategory } from '../categories/model';
 import type { ServiceContext } from '../context';
 import { NotFoundError } from '../errors';
+import { findHolder } from '../pension/holders';
 import { listTransactionsByIds, type TransactionListItem } from '../transactions';
 import { sumInChf, type TaxAmount } from './amounts';
 import type { TaxTotal } from './breakdown';
+import { amountsForTranches, loadMortgagesWithTranches } from './mortgage-interest';
 import { listCategoryMarks, listTaxGroups } from './tax-groups';
 import { loadTaxYearAmounts, type TaxYearAmounts, type TaxYearInput } from './year-amounts';
 
@@ -18,7 +20,7 @@ export interface TaxDrillAmount extends TaxAmount {
 /** The Drill-down (GLOSSARY) of one total of the Tax file. */
 export interface TaxDrill extends TaxYearDates, TaxTotal {
   year: number;
-  /** What the total is of: a Tax group's or a Category's name. */
+  /** What the total is of: a Tax group's name, or "Mortgage interest, Home". */
   name: string;
   /** The Account it is limited to; null for all of them. */
   accountName: string | null;
@@ -68,10 +70,44 @@ async function readCategory(
   return { name, amounts: underCategories.filter(({ categoryId }) => categoryId === id) };
 }
 
+async function readMortgage(
+  ctx: ServiceContext,
+  id: string,
+  { mortgageInterest }: TaxYearAmounts,
+): Promise<SectionTotal> {
+  const mortgages = await loadMortgagesWithTranches(ctx);
+  const mortgage = mortgages.find((candidate) => candidate.id === id);
+  if (!mortgage) throw new NotFoundError('Mortgage not found');
+  return {
+    name: `Mortgage interest, ${mortgage.name}`,
+    amounts: amountsForTranches(mortgageInterest, mortgage.trancheIds),
+  };
+}
+
+async function readContribution(
+  ctx: ServiceContext,
+  id: string,
+  { into3a }: TaxYearAmounts,
+): Promise<SectionTotal> {
+  const holder = id === NO_HOLDER_ID ? null : await findHolder(ctx.db, id);
+  const accounts = await listAccounts(ctx);
+  const held = new Set(
+    accounts
+      .filter(({ holderId }) => holderId === (holder?.id ?? null))
+      .map((account) => account.id),
+  );
+  return {
+    name: `3a contributions, ${holder?.name ?? 'No Holder'}`,
+    amounts: into3a.contributions.filter(({ accountId }) => held.has(accountId)),
+  };
+}
+
 /** How each section finds the amounts of one of its totals. */
 const SECTIONS: Record<TaxDrillSection, ReadSectionTotal> = {
   'tax-group': readTaxGroup,
   category: readCategory,
+  mortgage: readMortgage,
+  contribution: readContribution,
 };
 
 /** Reads the amounts behind one total: the very rows the Tax file adds up. */

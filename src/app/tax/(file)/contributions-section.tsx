@@ -13,19 +13,23 @@ import {
   DataTable,
 } from '@/components/data-table';
 import { CARD_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
-import { TotalAmount } from '@/components/total-amount';
 import type { Formatter } from '@/lib/format';
 import { leftOutForFx } from '@/lib/reporting/drill-summary';
+import { NO_HOLDER_ID, taxDrillHref } from '@/lib/tax/links';
 import type { Contributions, HolderContributions, NotCountedAmount } from '@/server/services/tax';
+import { AccountRow } from './category-breakdown';
+import { TotalLink } from './total-link';
 
 interface ContributionsSectionProps {
   contributions: Contributions;
+  year: number;
   fmt: Formatter;
 }
 
 /** Each Holder's 3a contributions by 3a Account, then the other money that came into a 3a. */
 export function ContributionsSection({
   contributions: { byHolder, notCounted },
+  year,
   fmt,
 }: ContributionsSectionProps): ReactElement {
   return (
@@ -41,7 +45,7 @@ export function ContributionsSection({
           className={`${CARD_CLASS} divide-y divide-rule`}
         >
           {byHolder.map((held) => (
-            <HolderRow key={held.holder?.id ?? 'none'} held={held} fmt={fmt} />
+            <HolderRow key={held.holder?.id ?? NO_HOLDER_ID} held={held} year={year} fmt={fmt} />
           ))}
         </ul>
       )}
@@ -51,49 +55,34 @@ export function ContributionsSection({
 }
 
 /** A Holder's name and total, over a line per 3a Account. */
-function HolderRow({ held, fmt }: { held: HolderContributions; fmt: Formatter }) {
+function HolderRow({
+  held,
+  year,
+  fmt,
+}: {
+  held: HolderContributions;
+  year: number;
+  fmt: Formatter;
+}) {
   const { holder, unconvertedCount, accounts } = held;
+  const name = holder?.name ?? 'No Holder';
+  const hrefOf = (accountId?: string) =>
+    taxDrillHref({ year, section: 'contribution', id: holder?.id ?? NO_HOLDER_ID, accountId });
   return (
     <li className="flex flex-col gap-1 px-4 py-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h3 className="min-w-0 font-medium break-words">{holder?.name ?? 'No Holder'}</h3>
-        <p className="font-medium whitespace-nowrap tabular-nums">
-          <span className="sr-only">Total </span>
-          <ContributionTotal total={held} fmt={fmt} />
-        </p>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 font-medium">
+        <h3 className="min-w-0 break-words">{name}</h3>
+        <TotalLink total={held} name={name} href={hrefOf()} fmt={fmt} />
       </div>
       {unconvertedCount > 0 && (
         <p className="text-sm text-warning">{leftOutForFx(unconvertedCount, 'amount')}</p>
       )}
-      <ul aria-label={`3a Accounts, ${holder?.name ?? 'No Holder'}`} className="text-sm">
+      <ul aria-label={`3a Accounts, ${name}`} className="text-sm">
         {accounts.map((account) => (
-          <li key={account.id} className="flex items-baseline justify-between gap-3 py-1">
-            <span className="min-w-0 break-words">
-              {account.name} <span className="text-muted">· {account.bankName}</span>
-            </span>
-            <span className="whitespace-nowrap tabular-nums">
-              <ContributionTotal total={account} fmt={fmt} />
-            </span>
-          </li>
+          <AccountRow key={account.id} account={account} href={hrefOf(account.id)} fmt={fmt} />
         ))}
       </ul>
     </li>
-  );
-}
-
-/** A total, saying when an amount is left out of it. */
-function ContributionTotal({
-  total: { chfMinor, unconvertedCount },
-  fmt,
-}: {
-  total: Pick<HolderContributions, 'chfMinor' | 'unconvertedCount'>;
-  fmt: Formatter;
-}) {
-  return (
-    <>
-      <TotalAmount minor={chfMinor} fmt={fmt} />
-      {unconvertedCount > 0 && <span className="text-sm text-muted"> (partial)</span>}
-    </>
   );
 }
 

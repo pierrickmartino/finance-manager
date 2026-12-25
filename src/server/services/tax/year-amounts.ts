@@ -28,6 +28,8 @@ export interface TaxYearAmounts {
   dates: TaxYearDates;
   /** What the Tax groups, and the Categories with none, add up. */
   underCategories: TaxAmount[];
+  /** The Expense amounts naming a Tranche: in no Tax group, whatever their Category's mark. */
+  mortgageInterest: TaxAmount[];
   /** The 3a contributions, and the other money into a 3a, which counts nowhere. */
   into3a: { contributions: TaxAmount[]; others: MoneyInto3a['others'] };
   /** Currencies of the amounts other than CHF. */
@@ -56,8 +58,8 @@ export async function loadTaxYearAmounts(
   return {
     year,
     dates,
-    // Mortgage interest leaves the Tax groups with the section that will list it instead.
-    underCategories: [...others, ...mortgageInterest],
+    underCategories: others,
+    mortgageInterest,
     into3a: {
       contributions: into3a.contributions.map((amount) => toTaxAmount(amount, rates)),
       others: into3a.others,
