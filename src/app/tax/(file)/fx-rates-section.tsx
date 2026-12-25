@@ -21,7 +21,7 @@ export function FxRatesSection({
       <h2 id={TAX_FX_RATES_ID} className={`scroll-mt-4 ${SECTION_TITLE_CLASS}`}>
         Tax FX rates
       </h2>
-      <p className="max-w-3xl text-sm text-muted">
+      <p className="max-w-3xl text-xs text-muted">
         The tax authority’s rates for {year}, in {BASE_CURRENCY} for one unit of the Currency. The
         average rate converts what moved in the year
         {isToDate

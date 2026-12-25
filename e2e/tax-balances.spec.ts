@@ -68,7 +68,8 @@ test('lists what was held and owed on 31 December', async ({ page }) => {
   await expect(balances).not.toContainText(`Loan ${suffix}`);
 
   const loan = region(page, /^Debts on /).getByRole('row', { name: `Loan ${suffix}` });
-  await expect(loan).toContainText(/5.000\.00/);
+  await expect(loan).toContainText(/CHF 5.000\.00/);
+  await expect(loan).not.toContainText('CHF -');
 
   // Other specs add Accounts of their own, so only the shape of a total is known here
   for (const list of [balances, region(page, /^Debts on /)]) {

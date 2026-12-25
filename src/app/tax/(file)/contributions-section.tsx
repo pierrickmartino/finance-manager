@@ -12,7 +12,7 @@ import {
   DATA_WIDE_CLASS,
   DataTable,
 } from '@/components/data-table';
-import { CARD_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
+import { CARD_CLASS, GROUP_LABEL_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { NO_HOLDER_ID, NO_HOLDER_NAME, taxDrillHref } from '@/lib/tax/links';
 import type { Contributions, HolderContributions, NotCountedAmount } from '@/server/services/tax';
@@ -82,13 +82,9 @@ function HolderRow({
 function NotCounted({ amounts, fmt }: { amounts: readonly NotCountedAmount[]; fmt: Formatter }) {
   return (
     <section aria-labelledby="not-counted" className="flex flex-col gap-2">
-      <h3 id="not-counted" className="font-medium">
+      <h3 id="not-counted" className={GROUP_LABEL_CLASS}>
         Not counted
       </h3>
-      <p className="max-w-3xl text-sm text-muted">
-        Other money that came into a 3a Account, such as interest. A payment from an Account of
-        yours counts once it is linked as a Transfer: open it to link it.
-      </p>
       <DataTable
         label="Money into a 3a not counted"
         empty="Nothing left out."

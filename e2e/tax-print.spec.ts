@@ -114,7 +114,7 @@ test('prints a short summary of the Tax file, black on white', async ({ page }) 
     // 10,000 - 1,000 - 7,000, then 2,000.00 × 0.93
     await expect(row(/^Balances on/, 'Main')).toContainText(/2.000\.00/);
     await expect(row(/^Balances on/, 'Euro')).toContainText(/1.860\.00.*0\.9300, FX rate/);
-    await expect(row(/^Debts on/, 'Loan')).toContainText(/-400.000\.00/);
+    await expect(row(/^Debts on/, 'Loan')).toContainText(/CHF 400.000\.00/);
     await expect(row(/^Life policies/, 'Policy')).toContainText(/20.000\.00/);
     for (const held of [/^Balances on/, /^Debts on/]) {
       await expect(section(held).getByText(/^Total/)).toBeVisible();

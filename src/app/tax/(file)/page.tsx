@@ -1,10 +1,6 @@
 import type { Metadata } from 'next';
-import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
-import { PageHeader } from '@/components/page-header';
-import { SECONDARY_BUTTON_CLASS } from '@/components/surface';
 import type { PageParams } from '@/lib/list-location';
-import { taxExportHref } from '@/lib/tax/links';
 import { taxYearOf, yearOf } from '@/lib/tax/year';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
@@ -15,12 +11,12 @@ import { CategoryMarks } from './category-marks';
 import { ContributionsSection } from './contributions-section';
 import { FxRatesSection } from './fx-rates-section';
 import { MortgageInterestSection } from './mortgage-interest-section';
-import { PrintButton } from './print-button';
+import { PageNotes } from './page-notes';
 import { PrintSummary } from './print-summary';
 import { ProblemsSection } from './problems-section';
 import { CreateTaxGroupForm } from './tax-group-forms';
+import { TaxFileHeader } from './tax-file-header';
 import { TaxGroupSection } from './tax-group-section';
-import { TaxYearField } from './tax-year-field';
 import { UngroupedSection } from './ungrouped-section';
 
 export const metadata: Metadata = { title: 'Tax file · Finance Manager' };
@@ -46,31 +42,7 @@ export default async function TaxFilePage({ searchParams }: { searchParams: Prom
 
   return (
     <section className="flex flex-col gap-6">
-      <PageHeader
-        title="Tax file"
-        context={
-          <p>
-            Tax year {file.year}
-            {file.isToDate && ' to date'}, {fmt.date(file.from)} to {fmt.date(file.to)}
-          </p>
-        }
-        secondary={
-          <div className="flex gap-2">
-            {/* Not a <Link>: the route answers with a file, there is nothing to prefetch. */}
-            <a
-              href={taxExportHref(file.year)}
-              download
-              className={SECONDARY_BUTTON_CLASS}
-              title="Every amount counted in this Tax year, for Excel"
-            >
-              Export CSV
-            </a>
-            <PrintButton />
-          </div>
-        }
-        period={<TaxYearField year={file.year} years={years} currentYear={yearOf(today)} />}
-        primary={<AddButton choices={[{ kind: 'tax-group', item: 'Tax group' }]} />}
-      />
+      <TaxFileHeader file={file} years={years} currentYear={yearOf(today)} fmt={fmt} />
 
       <ProblemsSection problems={file.problems} fmt={fmt} />
       <TaxGroupSection taxGroups={file.taxGroups} year={file.year} fmt={fmt} />
@@ -80,10 +52,7 @@ export default async function TaxFilePage({ searchParams }: { searchParams: Prom
       <FxRatesSection file={file} fmt={fmt} />
       {hasTaxGroups && <CategoryMarks categories={categories} taxGroups={file.taxGroups} />}
       <UngroupedSection categories={file.ungroupedCategories} year={file.year} fmt={fmt} />
-      <p className="max-w-3xl text-xs text-muted">
-        A private worksheet for your tax return. It calculates no tax and does not say what is
-        deductible.
-      </p>
+      <PageNotes hasNotCounted={file.contributions.notCounted.length > 0} />
 
       <AddDrawer
         kind="tax-group"

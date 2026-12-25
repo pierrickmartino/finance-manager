@@ -26,6 +26,7 @@ import type {
   TaxRealEstate,
   TaxTotal,
 } from '@/server/services/tax';
+import { IN_CREDIT, isInCredit, owedTotal, statedMinor } from './stated';
 import { PartialMark } from './total-link';
 
 /**
@@ -53,7 +54,7 @@ export function BalancesSection({ file, fmt }: { file: TaxFile; fmt: Formatter }
           label="Debts"
           empty="No loan Account was open by that day."
           rows={file.debts}
-          total={file.heldTotals.debts}
+          total={owedTotal(file.heldTotals.debts)}
           fmt={fmt}
         />
       </Titled>
@@ -148,6 +149,7 @@ function TotalValue({ total, fmt }: { total: TaxTotal; fmt: Formatter }) {
 
 function BalanceRow({ row, fmt }: { row: TaxBalance; fmt: Formatter }) {
   const { accountId, name, bankName, currency, balanceMinor, snapshotDate, statement } = row;
+  const stated = (minor: number) => fmt.amount(statedMinor(row, minor), { currency });
   const chf = <ChfValue row={row} fmt={fmt} />;
   return (
     <tr>
@@ -163,19 +165,20 @@ function BalanceRow({ row, fmt }: { row: TaxBalance; fmt: Formatter }) {
         {snapshotDate && (
           <p className="text-xs text-muted">Balance snapshot of {fmt.date(snapshotDate)}</p>
         )}
+        {isInCredit(row) && <p className="text-xs text-muted">{IN_CREDIT}</p>}
         {statement && (
           <div className={DATA_PHONE_LINE_CLASS}>
-            Statement balance {fmt.amount(statement.balanceMinor, { currency })}
+            Statement balance {stated(statement.balanceMinor)}
             <Difference row={row} fmt={fmt} />
           </div>
         )}
       </td>
       <td className={`${DATA_NUMBER_CLASS} ${DATA_WIDE_CLASS}`}>
-        {statement ? fmt.amount(statement.balanceMinor, { currency }) : '—'}
+        {statement ? stated(statement.balanceMinor) : '—'}
         <Difference row={row} fmt={fmt} />
       </td>
       <td className={DATA_NUMBER_CLASS}>
-        {fmt.amount(balanceMinor, { currency })}
+        {stated(balanceMinor)}
         {currency !== BASE_CURRENCY && <p className={DATA_PHONE_LINE_CLASS}>{chf}</p>}
       </td>
       <td className={`${DATA_NUMBER_CLASS} ${DATA_WIDE_CLASS}`}>{chf}</td>
@@ -188,7 +191,7 @@ function ChfValue({ row, fmt }: { row: TaxBalance; fmt: Formatter }) {
   const rate = row.rate && describeUsedRate(row.rate, fmt);
   return (
     <>
-      {fmt.amount(row.chfMinor, { currency: BASE_CURRENCY })}
+      {fmt.amount(statedMinor(row, row.chfMinor), { currency: BASE_CURRENCY })}
       {rate && <span className="block text-xs text-muted">{rate}</span>}
     </>
   );
@@ -198,23 +201,22 @@ function ChfValue({ row, fmt }: { row: TaxBalance; fmt: Formatter }) {
 function Difference({ row, fmt }: { row: TaxBalance; fmt: Formatter }) {
   const difference = row.statement?.differenceMinor ?? 0;
   if (difference === 0) return null;
-  return (
-    <p className="text-xs text-warning">
-      Balance is {fmt.amount(Math.abs(difference), { currency: row.currency })}{' '}
-      {difference > 0 ? 'higher' : 'lower'}
-    </p>
-  );
+  const amount = fmt.amount(Math.abs(difference), { currency: row.currency });
+  // A loan's balance is stated as what it owes, which goes the other way
+  const words =
+    row.kind === 'loan'
+      ? `${amount} ${difference > 0 ? 'less' : 'more'} owed`
+      : `Balance is ${amount} ${difference > 0 ? 'higher' : 'lower'}`;
+  return <p className="text-xs text-warning">{words}</p>;
 }
 
-function LifePolicyTable({
-  policies,
-  total,
-  fmt,
-}: {
+interface LifePolicyTableProps {
   policies: readonly TaxLifePolicy[];
   total: TaxTotal;
   fmt: Formatter;
-}) {
+}
+
+function LifePolicyTable({ policies, total, fmt }: LifePolicyTableProps) {
   return (
     <DataTable
       label="Life policies not tied to 3a"
@@ -238,28 +240,35 @@ function LifePolicyTable({
         )
       }
     >
-      {policies.map(({ id, name, holderName, valueMinor, valueDate }) => (
-        <tr key={id}>
-          <td className={DATA_NAME_CLASS}>
-            <Link
-              href={lifePolicyPath(id)}
-              title={name}
-              className={`block truncate pointer-coarse:py-3 ${ROW_LINK_CLASS}`}
-            >
-              {name}
-            </Link>
-            <p className={`truncate ${DATA_PHONE_LINE_CLASS}`}>{holderName}</p>
-          </td>
-          <td className={`${DATA_CELL_CLASS} ${DATA_WIDE_CLASS} whitespace-nowrap text-muted`}>
-            {holderName}
-          </td>
-          <td className={DATA_NUMBER_CLASS}>
-            {fmt.amount(valueMinor, { currency: BASE_CURRENCY })}
-            <p className="text-xs text-muted">Value of {fmt.date(valueDate)}</p>
-          </td>
-        </tr>
+      {policies.map((policy) => (
+        <LifePolicyRow key={policy.id} policy={policy} fmt={fmt} />
       ))}
     </DataTable>
+  );
+}
+
+function LifePolicyRow({ policy, fmt }: { policy: TaxLifePolicy; fmt: Formatter }) {
+  const { id, name, holderName, valueMinor, valueDate } = policy;
+  return (
+    <tr>
+      <td className={DATA_NAME_CLASS}>
+        <Link
+          href={lifePolicyPath(id)}
+          title={name}
+          className={`block truncate pointer-coarse:py-3 ${ROW_LINK_CLASS}`}
+        >
+          {name}
+        </Link>
+        <p className={`truncate ${DATA_PHONE_LINE_CLASS}`}>{holderName}</p>
+      </td>
+      <td className={`${DATA_CELL_CLASS} ${DATA_WIDE_CLASS} whitespace-nowrap text-muted`}>
+        {holderName}
+      </td>
+      <td className={DATA_NUMBER_CLASS}>
+        {fmt.amount(valueMinor, { currency: BASE_CURRENCY })}
+        <p className="text-xs text-muted">Value of {fmt.date(valueDate)}</p>
+      </td>
+    </tr>
   );
 }
 

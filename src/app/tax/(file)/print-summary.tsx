@@ -1,6 +1,7 @@
 import { Children, type ReactElement, type ReactNode } from 'react';
 import { PAGE_TITLE_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import { TotalAmount } from '@/components/total-amount';
+import { periodDates } from '@/lib/analytics/period';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
 import { leftOutForFx } from '@/lib/reporting/drill-summary';
@@ -9,6 +10,7 @@ import { NO_HOLDER_ID, NO_HOLDER_NAME } from '@/lib/tax/links';
 import { describeTaxProblem } from '@/lib/tax/problems';
 import { describeUsedRate } from '@/lib/tax/used-rate';
 import type { TaxBalance, TaxFile, TaxTotal } from '@/server/services/tax';
+import { IN_CREDIT, isInCredit, owedTotal, statedMinor } from './stated';
 import { PartialMark } from './total-link';
 
 interface PrintSummaryProps {
@@ -33,7 +35,7 @@ export function PrintSummary({ file, fmt }: PrintSummaryProps): ReactElement {
         Tax file {file.year}
       </h2>
       <p>
-        {fmt.date(file.from)} to {fmt.date(file.to)}
+        {periodDates(file, fmt.date)}
         {file.isToDate && ', the year to date'}. Totals are in {BASE_CURRENCY}, a cost negative.
       </p>
       <PrintList id="problems" title="What is incomplete" empty="Nothing is incomplete.">
@@ -107,7 +109,7 @@ function HeldLists({ file, day, fmt }: PrintSummaryProps & { day: string }) {
         {debts.map((row) => (
           <BalanceRow key={row.accountId} row={row} fmt={fmt} />
         ))}
-        {debts.length > 0 && <TotalRow total={heldTotals.debts} fmt={fmt} />}
+        {debts.length > 0 && <TotalRow total={owedTotal(heldTotals.debts)} fmt={fmt} />}
       </PrintList>
       <PrintList
         id="life-policies"
@@ -206,15 +208,17 @@ function PrintRow({
 function BalanceRow({ row, fmt }: { row: TaxBalance; fmt: Formatter }) {
   const { name, bankName, currency, balanceMinor, snapshotDate, chfMinor } = row;
   const rate = row.rate && describeUsedRate(row.rate, fmt);
-  const value =
-    chfMinor === null ? 'No FX rate' : fmt.amount(chfMinor, { currency: BASE_CURRENCY });
+  const stated = (minor: number, code: string) =>
+    fmt.amount(statedMinor(row, minor), { currency: code });
+  const value = chfMinor === null ? 'No FX rate' : stated(chfMinor, BASE_CURRENCY);
   return (
     <PrintRow name={name} value={value}>
       <p>
         {bankName}
-        {currency !== BASE_CURRENCY && `, ${fmt.amount(balanceMinor, { currency })}`}
+        {currency !== BASE_CURRENCY && `, ${stated(balanceMinor, currency)}`}
         {rate && ` ${rate}`}
         {snapshotDate && `, Balance snapshot of ${fmt.date(snapshotDate)}`}
+        {isInCredit(row) && `. ${IN_CREDIT}`}
       </p>
     </PrintRow>
   );

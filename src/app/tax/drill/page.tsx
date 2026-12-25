@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { BackLink } from '@/components/links';
 import { PageHeader } from '@/components/page-header';
 import { WARNING_NOTICE_CLASS } from '@/components/surface';
+import { periodDates } from '@/lib/analytics/period';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { PageParams } from '@/lib/list-location';
 import { leftOutForFx, plural } from '@/lib/reporting/drill-summary';
@@ -52,7 +53,7 @@ export default async function TaxDrillPage({
         context={
           <p>
             Tax year {year}
-            {drill.isToDate && ' to date'}, {fmt.date(drill.from)} to {fmt.date(drill.to)}
+            {drill.isToDate && ' to date'}, {periodDates(drill, fmt.date)}
           </p>
         }
       />

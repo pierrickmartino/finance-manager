@@ -33,10 +33,6 @@ export function TaxGroupSection({ taxGroups, year, fmt }: TaxGroupSectionProps):
           ))}
         </ul>
       )}
-      <p className="max-w-3xl text-sm text-muted">
-        Interest is counted as booked, which may be net of withholding tax. The gross amount is on
-        the bank certificate.
-      </p>
     </section>
   );
 }

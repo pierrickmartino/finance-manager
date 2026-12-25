@@ -26,7 +26,7 @@ export function CategoryMarks({ categories, taxGroups }: CategoryMarksProps): Re
         <h2 id="category-marks" className={SECTION_TITLE_CLASS}>
           Categories
         </h2>
-        <p className="max-w-3xl text-sm text-muted">
+        <p className="max-w-3xl text-xs text-muted">
           Choose the Tax group each Category belongs under. The choice is saved at once and holds
           for every Tax year.
         </p>
