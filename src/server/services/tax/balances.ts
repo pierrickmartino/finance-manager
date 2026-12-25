@@ -1,9 +1,16 @@
+import { BASE_CURRENCY } from '@/lib/currency';
+import type { TaxYearDates } from '@/lib/tax/year';
 import type { AccountKind } from '../accounts';
 import type { ServiceContext } from '../context';
 import { listLifePolicies } from '../pension';
 import { listRealEstate } from '../real-estate';
-import type { AccountInYear, StatementCheck } from './accounts-in-year';
-import type { Conversion, TaxRates } from './rates';
+import {
+  checkStatementBalances,
+  listAccountsInYear,
+  type AccountInYear,
+  type StatementCheck,
+} from './accounts-in-year';
+import { loadTaxRates, type Conversion, type TaxRates } from './rates';
 
 /** What an Account held or owed at the end of the Tax year's last day read. */
 export interface TaxBalance extends Conversion {
@@ -39,41 +46,7 @@ function toTaxBalance(
   };
 }
 
-/** The balances and, apart from them, the debts: loan Accounts. A 3a is in neither. */
-export interface TaxBalances {
-  balances: TaxBalance[];
-  debts: TaxBalance[];
-}
-
-/** The listed balances and debts, given the Statement balances dated in the year. */
-export function readTaxBalances(
-  accounts: readonly AccountInYear[],
-  statements: readonly StatementCheck[],
-  { to, rates }: { to: string; rates: TaxRates },
-): TaxBalances {
-  const closing = new Map(
-    statements.filter(({ date }) => date === to).map((check) => [check.accountId, check]),
-  );
-  const listed = accounts
-    .filter(isDeclared)
-    .map((row) => toTaxBalance(row, closing.get(row.account.id) ?? null, rates));
-  return {
-    balances: listed.filter(({ kind }) => kind !== 'loan'),
-    debts: listed.filter(({ kind }) => kind === 'loan'),
-  };
-}
-
-/** A 3a is not declared as wealth. */
-const isDeclared = ({ account }: AccountInYear): boolean => account.kind !== '3a';
-
-/** The Currencies converting the listed balances takes; a zero balance needs no rate. */
-export function balanceCurrencies(accounts: readonly AccountInYear[]): string[] {
-  return accounts
-    .filter((row) => isDeclared(row) && row.balanceMinor !== 0)
-    .map(({ account }) => account.currency);
-}
-
-/** A Life policy not tied to 3a, declared at its surrender value. */
+/** A Life policy not tied to 3a, at its surrender value. */
 export interface TaxLifePolicy {
   id: string;
   name: string;
@@ -90,26 +63,67 @@ export interface TaxRealEstate {
   name: string;
 }
 
-/** What the household held on `date` outside its Accounts. */
-export interface TaxHoldings {
-  /** Those with a value that day: one not begun or surrendered holds nothing. */
+/** What the household held and owed at the end of the last day read. A 3a is nowhere in it. */
+export interface TaxBalances {
+  /** Accounts other than loans. */
+  balances: TaxBalance[];
+  /** Loan Accounts. */
+  debts: TaxBalance[];
+  /** Those with a value that day: one not begun, or surrendered, holds nothing. */
   lifePolicies: TaxLifePolicy[];
   realEstate: TaxRealEstate[];
 }
 
-export async function readTaxHoldings(ctx: ServiceContext, date: string): Promise<TaxHoldings> {
-  const [policies, realEstate] = await Promise.all([
-    listLifePolicies(ctx, { date }),
-    listRealEstate(ctx, { date }),
+/** The Tax file's balances, and the Currencies other than CHF that valuing them took. */
+export async function readTaxBalances(
+  ctx: ServiceContext,
+  dates: Pick<TaxYearDates, 'from' | 'to'>,
+): Promise<TaxBalances & { foreignCurrencies: string[] }> {
+  const accounts = (await listAccountsInYear(ctx, dates)).filter(
+    ({ account }) => account.kind !== '3a',
+  );
+  const foreignCurrencies = foreignCurrenciesOf(accounts);
+  const [rates, statements, lifePolicies, realEstate] = await Promise.all([
+    loadTaxRates(ctx, { ...dates, currencies: foreignCurrencies }),
+    checkStatementBalances(ctx, accounts, dates),
+    readLifePolicies(ctx, dates.to),
+    readRealEstate(ctx, dates.to),
   ]);
+  const closing = new Map(
+    statements.filter(({ date }) => date === dates.to).map((check) => [check.accountId, check]),
+  );
+  const listed = accounts.map((row) =>
+    toTaxBalance(row, closing.get(row.account.id) ?? null, rates),
+  );
   return {
-    lifePolicies: policies.flatMap(({ id, name, holderName, isTiedTo3a, valueMinor, valueDate }) =>
-      isTiedTo3a || valueMinor === 0 || valueDate === null
-        ? []
-        : [{ id, name, holderName, valueMinor, valueDate }],
-    ),
-    realEstate: realEstate
-      .filter(({ valueMinor }) => valueMinor > 0)
-      .map(({ id, name }) => ({ id, name })),
+    balances: listed.filter(({ kind }) => kind !== 'loan'),
+    debts: listed.filter(({ kind }) => kind === 'loan'),
+    lifePolicies,
+    realEstate,
+    foreignCurrencies,
   };
+}
+
+/** A zero balance needs no rate, so its Currency is not one of them. */
+function foreignCurrenciesOf(accounts: readonly AccountInYear[]): string[] {
+  const currencies = accounts
+    .filter(({ balanceMinor }) => balanceMinor !== 0)
+    .map(({ account }) => account.currency);
+  return [...new Set(currencies)].filter((currency) => currency !== BASE_CURRENCY);
+}
+
+async function readLifePolicies(ctx: ServiceContext, date: string): Promise<TaxLifePolicy[]> {
+  const policies = await listLifePolicies(ctx, { date });
+  return policies.flatMap(({ id, name, holderName, isTiedTo3a, valueMinor, valueDate }) =>
+    isTiedTo3a || valueMinor === 0 || valueDate === null
+      ? []
+      : [{ id, name, holderName, valueMinor, valueDate }],
+  );
+}
+
+async function readRealEstate(ctx: ServiceContext, date: string): Promise<TaxRealEstate[]> {
+  const realEstate = await listRealEstate(ctx, { date });
+  return realEstate
+    .filter(({ valueMinor }) => valueMinor > 0)
+    .map(({ id, name }) => ({ id, name }));
 }

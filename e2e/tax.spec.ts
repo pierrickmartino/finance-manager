@@ -79,7 +79,7 @@ test('creates a Tax group, marks a Category and sees its total, then renames and
 
   await chooseOption(markField(page, costs), name);
   // 1,200 paid less 200 refunded
-  await expect(row.getByTitle(/1.000\.00/)).toBeVisible();
+  await expect(row.getByTitle(/1.000\.00/).first()).toBeVisible();
   await page.reload();
   await expect(markField(page, costs)).toHaveText(name);
   expect((await textContrastFailures(page)).failures).toEqual([]);
@@ -111,7 +111,11 @@ test('marks a Category with the keyboard alone', async ({ page }) => {
 
   await expect(field).toHaveText(`Keyboard ${suffix}`);
   await expect(field).toBeFocused();
-  await expect(taxGroupRow(page, `Keyboard ${suffix}`).getByTitle(/1.000\.00/)).toBeVisible();
+  await expect(
+    taxGroupRow(page, `Keyboard ${suffix}`)
+      .getByTitle(/1.000\.00/)
+      .first(),
+  ).toBeVisible();
 });
 
 test.describe('on a touch screen', () => {
@@ -130,6 +134,10 @@ test.describe('on a touch screen', () => {
     await page.getByRole('option', { name: `Touch ${suffix}` }).tap();
 
     await expect(field).toHaveText(`Touch ${suffix}`);
-    await expect(taxGroupRow(page, `Touch ${suffix}`).getByTitle(/1.000\.00/)).toBeVisible();
+    await expect(
+      taxGroupRow(page, `Touch ${suffix}`)
+        .getByTitle(/1.000\.00/)
+        .first(),
+    ).toBeVisible();
   });
 });

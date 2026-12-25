@@ -15,6 +15,7 @@ import { FxRateNotice } from './fx-rate-notice';
 import { CreateTaxGroupForm } from './tax-group-forms';
 import { TaxGroupSection } from './tax-group-section';
 import { TaxYearField } from './tax-year-field';
+import { UngroupedSection } from './ungrouped-section';
 
 export const metadata: Metadata = { title: 'Tax file · Finance Manager' };
 
@@ -50,7 +51,8 @@ export default async function TaxFilePage({ searchParams }: { searchParams: Prom
       />
 
       <FxRateNotice rates={file.rates} />
-      <TaxGroupSection taxGroups={file.taxGroups} fmt={fmt} />
+      <TaxGroupSection taxGroups={file.taxGroups} year={file.year} fmt={fmt} />
+      <UngroupedSection categories={file.ungroupedCategories} year={file.year} fmt={fmt} />
       <ContributionsSection contributions={file.contributions} fmt={fmt} />
       <BalancesSection file={file} fmt={fmt} />
       {hasTaxGroups && <CategoryMarks categories={categories} taxGroups={file.taxGroups} />}
