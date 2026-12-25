@@ -2,29 +2,33 @@ import type { Metadata } from 'next';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
 import { PageHeader } from '@/components/page-header';
-import { defaultTaxYear } from '@/lib/tax/year';
+import type { PageParams } from '@/lib/list-location';
+import { taxYearOf, yearOf } from '@/lib/tax/year';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { swissToday } from '@/server/services/fx/dates';
-import { listCategoryMarks, readTaxFile } from '@/server/services/tax';
+import { listCategoryMarks, listTaxYears, readTaxFile } from '@/server/services/tax';
 import { CategoryMarks } from './category-marks';
 import { FxRateNotice } from './fx-rate-notice';
 import { CreateTaxGroupForm } from './tax-group-forms';
 import { TaxGroupSection } from './tax-group-section';
+import { TaxYearField } from './tax-year-field';
 import { UngroupedSection } from './ungrouped-section';
 
 export const metadata: Metadata = { title: 'Tax file · Finance Manager' };
 
 /**
- * The Tax file (GLOSSARY, ADR-0057) of the last complete Tax year: the user's own Tax groups with
- * their totals in CHF, then every Category with the Tax group it is marked with. Tax groups are
- * added in the Add drawer (`?add=tax-group`, ADR-0046).
+ * The Tax file (GLOSSARY, ADR-0057) of one Tax year (`?year=`), the last complete one unless the
+ * URL names another: the user's own Tax groups with their totals in CHF, then every Category with
+ * the Tax group it is marked with. Tax groups are added in the Add drawer (`?add=tax-group`,
+ * ADR-0046).
  */
-export default async function TaxFilePage() {
+export default async function TaxFilePage({ searchParams }: { searchParams: Promise<PageParams> }) {
   const ctx = await getServiceContext();
   const today = swissToday();
+  const [params, years] = await Promise.all([searchParams, listTaxYears(ctx, { today })]);
   const [file, categories, fmt] = await Promise.all([
-    readTaxFile(ctx, { year: defaultTaxYear(today), today }),
+    readTaxFile(ctx, { year: taxYearOf(params.year, years, today), today }),
     listCategoryMarks(ctx),
     getFormatter(),
   ]);
@@ -36,9 +40,11 @@ export default async function TaxFilePage() {
         title="Tax file"
         context={
           <p>
-            Tax year {file.year}, {fmt.date(file.from)} to {fmt.date(file.to)}
+            Tax year {file.year}
+            {file.isToDate && ' to date'}, {fmt.date(file.from)} to {fmt.date(file.to)}
           </p>
         }
+        period={<TaxYearField year={file.year} years={years} currentYear={yearOf(today)} />}
         primary={<AddButton choices={[{ kind: 'tax-group', item: 'Tax group' }]} />}
       />
 

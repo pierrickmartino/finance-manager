@@ -5,7 +5,7 @@ import { seedEurRates } from '@test/support/fx';
 import { createCategory, createCategoryGroup, type CategoryGroupType } from '../categories';
 import { splitTransaction } from '../transactions';
 import { linkTransfer, splitLineSide, transactionSide } from '../transfers';
-import { createTaxGroup, markCategory, readTaxFile, type TaxGroupTotal } from '.';
+import { createTaxGroup, listTaxYears, markCategory, readTaxFile, type TaxGroupTotal } from '.';
 
 /** The Tax file, read whole for one Tax year (spec #541). Amounts are CHF minor units. */
 
@@ -55,6 +55,38 @@ describe('The Tax year', () => {
     expect(await total('Health')).toMatchObject({ chfMinor: -30_00 });
     // The mark serves the year before too
     expect(await total('Health', 2024)).toMatchObject({ chfMinor: -1_00 });
+  });
+
+  it('counts nothing after today in the current year', async () => {
+    const health = await createTaxGroup(t.ctx, { name: 'Health' });
+    const classify = { categoryId: await category('Doctor', 'expense', health.id) };
+    await seedClassified(t.ctx, await seedAccount(t.ctx, 'Main'), [
+      { bookingDate: '2026-01-01', amountMinor: -10_00, classify },
+      { bookingDate: TODAY, amountMinor: -20_00, classify },
+      { bookingDate: '2026-03-21', amountMinor: -400_00, classify },
+    ]);
+
+    expect(await read(2026)).toMatchObject({ from: '2026-01-01', to: TODAY, isToDate: true });
+    // -10.00 - 20.00
+    expect(await total('Health', 2026)).toMatchObject({ chfMinor: -30_00 });
+  });
+});
+
+describe('The Tax years offered', () => {
+  it('run from the first Transaction of any Account to the current year', async () => {
+    await seedClassified(t.ctx, await seedAccount(t.ctx, 'Main'), [
+      { bookingDate: '2025-05-01', amountMinor: -1_00 },
+    ]);
+    await seedClassified(t.ctx, await seedAccount(t.ctx, 'Old'), [
+      { bookingDate: '2023-12-31', amountMinor: -1_00 },
+      { bookingDate: '2024-01-01', amountMinor: -1_00 },
+    ]);
+
+    expect(await listTaxYears(t.ctx, { today: TODAY })).toEqual([2026, 2025, 2024, 2023]);
+  });
+
+  it('hold the current and the last complete year before any Transaction', async () => {
+    expect(await listTaxYears(t.ctx, { today: TODAY })).toEqual([2026, 2025]);
   });
 });
 

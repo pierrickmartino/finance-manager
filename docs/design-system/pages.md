@@ -135,7 +135,7 @@ Signed out, there is no bar: the brand sits above a narrow column, centred on th
 
 ## Tax file
 
-- **One Tax year (ADR-0057).** `/tax` (`src/app/tax/(file)/page.tsx`) reads a whole calendar year, named in the header's context, and has no Period. Its sections stand in the order of the `TaxFile` type.
+- **One Tax year (ADR-0057).** `/tax` (`src/app/tax/(file)/page.tsx`) reads a whole calendar year, named in the header's context, and has no Period. The header's Period slot holds the Tax year instead (`tax-year-field.tsx`): a choice of every year from the first Transaction to the current one, written in the URL (`?year=`). The current year reads "to date" in the choice and in the context. Its sections stand in the order of the `TaxFile` type.
 - **Signed totals.** A total is signed as booked, a cost negative, and follows the rule for every total: whole units, with the cents in the tooltip (`TotalAmount`). A total leaving out an amount with no FX rate reads "(partial)" and says how many under it.
 - **Tax groups.** One card with a row per Tax group: its name, its total, a fold with its Categories and an Edit fold to rename or delete it. With none yet, a `muted` line explains what one is and how to begin.
 - **Breaking a total down.** A Tax group unfolds by Category, a Category by Account (`category-breakdown.tsx`), with native folds. A total stands beside its fold, never inside the `summary`, and opens its Drill-down (`total-link.tsx`, with the underline of every figure that opens).

@@ -48,7 +48,8 @@ export default async function TaxDrillPage({
         back={<BackLink href={taxHref(year)} place="Tax file" />}
         context={
           <p>
-            Tax year {year}, {fmt.date(drill.from)} to {fmt.date(drill.to)}
+            Tax year {year}
+            {drill.isToDate && ' to date'}, {fmt.date(drill.from)} to {fmt.date(drill.to)}
           </p>
         }
       />
