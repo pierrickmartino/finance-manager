@@ -8,6 +8,7 @@ const PATHS = {
   accounts: 'M3 7h18v12H3zM3 11h18M7 15h3',
   mortgages: 'M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-5h4v5',
   categories: 'M4 6h16M4 12h10M4 18h6',
+  tax: 'M6 3h9l4 4v14H6zM15 3v4h4M9.5 17.5l5-6M9.5 12h.01M14.5 17h.01',
   payees: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   tags: 'M3 3h8l10 10-8 8L3 11zM7.5 7.5h.01',
   rules: 'M13 2L4 14h7l-1 8 9-12h-7z',

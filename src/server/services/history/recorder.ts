@@ -30,6 +30,7 @@ export const HISTORY_ENTITY_TYPES = [
   'pension_asset_value',
   'life_policy',
   'life_policy_value',
+  'tax_group',
 ] as const;
 export type HistoryEntityType = (typeof HISTORY_ENTITY_TYPES)[number];
 

@@ -67,6 +67,7 @@ describe('FOOTER_LINKS', () => {
         '/unclassified',
         '/accounts',
         '/mortgages',
+        '/tax',
         '/categories',
         '/payees',
         '/tags',

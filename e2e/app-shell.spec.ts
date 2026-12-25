@@ -39,7 +39,14 @@ test('the first crumb opens every page in its group and marks the current one', 
 
   const groups = {
     Overview: ['Analytics', 'Categories per interval'],
-    Money: ['Transactions', 'Recurring payments', 'Unclassified', 'Accounts', 'Mortgages'],
+    Money: [
+      'Transactions',
+      'Recurring payments',
+      'Unclassified',
+      'Accounts',
+      'Mortgages',
+      'Tax file',
+    ],
     Organize: ['Categories', 'Payees', 'Tags', 'Rules', 'Banks'],
   };
   for (const [group, links] of Object.entries(groups)) {

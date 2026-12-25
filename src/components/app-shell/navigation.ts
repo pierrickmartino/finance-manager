@@ -28,6 +28,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: '/unclassified', label: 'Unclassified', icon: 'inbox' },
       { href: '/accounts', label: 'Accounts', icon: 'accounts' },
       { href: '/mortgages', label: 'Mortgages', icon: 'mortgages' },
+      { href: '/tax', label: 'Tax file', icon: 'tax' },
     ],
   },
   {

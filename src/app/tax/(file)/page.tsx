@@ -1,0 +1,61 @@
+import type { Metadata } from 'next';
+import { AddButton } from '@/components/add-button';
+import { AddDrawer } from '@/components/add-drawer';
+import { PageHeader } from '@/components/page-header';
+import { defaultTaxYear } from '@/lib/tax/year';
+import { getServiceContext } from '@/server/app-context';
+import { getFormatter } from '@/server/formatter';
+import { swissToday } from '@/server/services/fx/dates';
+import { listCategoryMarks, readTaxFile } from '@/server/services/tax';
+import { CategoryMarks } from './category-marks';
+import { FxRateNotice } from './fx-rate-notice';
+import { CreateTaxGroupForm } from './tax-group-forms';
+import { TaxGroupSection } from './tax-group-section';
+
+export const metadata: Metadata = { title: 'Tax file · Finance Manager' };
+
+/**
+ * The Tax file (GLOSSARY, ADR-0057) of the last complete Tax year: the user's own Tax groups with
+ * their totals in CHF, then every Category with the Tax group it is marked with. Tax groups are
+ * added in the Add drawer (`?add=tax-group`, ADR-0046).
+ */
+export default async function TaxFilePage() {
+  const ctx = await getServiceContext();
+  const today = swissToday();
+  const [file, categories, fmt] = await Promise.all([
+    readTaxFile(ctx, { year: defaultTaxYear(today), today }),
+    listCategoryMarks(ctx),
+    getFormatter(),
+  ]);
+  const hasTaxGroups = file.taxGroups.length > 0;
+
+  return (
+    <section className="flex flex-col gap-6">
+      <PageHeader
+        title="Tax file"
+        context={
+          <p>
+            Tax year {file.year}, {fmt.date(file.from)} to {fmt.date(file.to)}
+          </p>
+        }
+        primary={<AddButton choices={[{ kind: 'tax-group', item: 'Tax group' }]} />}
+      />
+
+      <FxRateNotice rates={file.rates} />
+      <TaxGroupSection taxGroups={file.taxGroups} fmt={fmt} />
+      {hasTaxGroups && <CategoryMarks categories={categories} taxGroups={file.taxGroups} />}
+      <p className="max-w-3xl text-xs text-muted">
+        A private worksheet for your tax return. It calculates no tax and does not say what is
+        deductible.
+      </p>
+
+      <AddDrawer
+        kind="tax-group"
+        title="Add Tax group"
+        description="A heading of your own tax return. Mark Categories with it to see its total."
+      >
+        <CreateTaxGroupForm />
+      </AddDrawer>
+    </section>
+  );
+}
