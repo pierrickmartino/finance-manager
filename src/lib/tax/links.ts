@@ -36,13 +36,15 @@ export function taxDrillHref({ year, section, id, accountId }: TaxDrillTarget): 
 const isDrillSection = (value: string | undefined): value is TaxDrillSection =>
   TAX_DRILL_SECTIONS.some((section) => section === value);
 
-/** The total a Drill-down's URL names; null when it names none, as an edited one may. */
-export function taxDrillOf(params: PageParams): TaxDrillTarget | null {
-  const year = singleParam(params.year);
+/**
+ * The total a Drill-down's URL names, its Tax year aside (`taxYearOf` reads that one); null when it
+ * names none, as an edited one may.
+ */
+export function taxDrillOf(params: PageParams): Omit<TaxDrillTarget, 'year'> | null {
   const section = singleParam(params.section);
   const id = singleParam(params.id);
   const accountId = singleParam(params.account);
-  if (!year || !/^\d{4}$/.test(year) || !isDrillSection(section) || !id) return null;
+  if (!isDrillSection(section) || !id) return null;
   if (params.account !== undefined && !accountId) return null;
-  return { year: Number(year), section, id, ...(accountId && { accountId }) };
+  return { section, id, ...(accountId && { accountId }) };
 }

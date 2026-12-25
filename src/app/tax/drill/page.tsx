@@ -6,24 +6,27 @@ import { WARNING_NOTICE_CLASS } from '@/components/surface';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { PageParams } from '@/lib/list-location';
 import { leftOutForFx, plural } from '@/lib/reporting/drill-summary';
-import { taxDrillOf, taxHref, type TaxDrillTarget } from '@/lib/tax/links';
+import { taxDrillOf, taxHref } from '@/lib/tax/links';
+import { taxYearOf } from '@/lib/tax/year';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
-import { NotFoundError, ValidationError } from '@/server/services/errors';
+import { NotFoundError } from '@/server/services/errors';
 import { swissToday } from '@/server/services/fx/dates';
-import { readTaxDrill, type TaxDrill } from '@/server/services/tax';
+import { listTaxYears, readTaxDrill, type TaxDrill } from '@/server/services/tax';
 import { AmountTable } from './amount-table';
 
 export const metadata: Metadata = { title: 'Drill-down · Finance Manager' };
 
-async function loadDrill(target: TaxDrillTarget | null): Promise<TaxDrill> {
+async function loadDrill(params: PageParams): Promise<TaxDrill> {
   const ctx = await getServiceContext();
+  const target = taxDrillOf(params);
   if (!target) notFound();
+  const today = swissToday();
+  const year = taxYearOf(params.year, await listTaxYears(ctx, { today }), today);
   try {
-    return await readTaxDrill(ctx, { ...target, today: swissToday() });
+    return await readTaxDrill(ctx, { ...target, year, today });
   } catch (error: unknown) {
-    // An edited link: a total that is gone, or a Tax year that has not begun
-    if (error instanceof NotFoundError || error instanceof ValidationError) notFound();
+    if (error instanceof NotFoundError) notFound();
     throw error;
   }
 }
@@ -37,8 +40,8 @@ export default async function TaxDrillPage({
 }: {
   searchParams: Promise<PageParams>;
 }) {
-  const target = taxDrillOf(await searchParams);
-  const [drill, fmt] = await Promise.all([loadDrill(target), getFormatter()]);
+  const params = await searchParams;
+  const [drill, fmt] = await Promise.all([loadDrill(params), getFormatter()]);
   const { year, name, accountName, amounts, chfMinor, unconvertedCount } = drill;
 
   return (

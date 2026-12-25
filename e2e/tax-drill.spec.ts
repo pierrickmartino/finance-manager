@@ -6,7 +6,7 @@ import { swissToday } from '../src/server/services/fx/dates';
 import { createTaxGroup, markCategory } from '../src/server/services/tax';
 import { editClassification, splitTransaction } from '../src/server/services/transactions';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
-import { defaultTaxYear, yearOf } from '../src/lib/tax/year';
+import { defaultTaxYear } from '../src/lib/tax/year';
 import { textContrastFailures } from './support/contrast';
 import { withServices } from './support/services';
 
@@ -137,7 +137,7 @@ test('refuses a total that does not exist', async ({ page }) => {
   for (const query of [
     '',
     '?year=2020&section=tax-group&id=nope',
-    `?year=${yearOf(swissToday()) + 1}&section=tax-group&id=nope`,
+    `?year=${YEAR}&section=other&id=nope`,
   ]) {
     const response = await page.goto(`/tax/drill${query}`);
     expect(response!.status()).toBe(404);

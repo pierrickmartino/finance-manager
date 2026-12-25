@@ -1,5 +1,6 @@
 import type { TaxYearDates } from '@/lib/tax/year';
 import type { ServiceContext } from '../context';
+import { readContributions, type Contributions } from './contributions';
 import { readTaxGroupTotals, type TaxGroupTotals } from './group-totals';
 import { loadTaxYearAmounts, type TaxYearInput } from './year-amounts';
 
@@ -12,6 +13,7 @@ import { loadTaxYearAmounts, type TaxYearInput } from './year-amounts';
  */
 export interface TaxFile extends TaxYearDates, TaxGroupTotals {
   year: number;
+  contributions: Contributions;
   rates: TaxFileRates;
 }
 
@@ -23,11 +25,15 @@ export interface TaxFileRates {
 
 /** Reads the whole Tax file of a Tax year as `today` sees it. */
 export async function readTaxFile(ctx: ServiceContext, input: TaxYearInput): Promise<TaxFile> {
-  const { year, dates, underCategories, foreignCurrencies } = await loadTaxYearAmounts(ctx, input);
+  const { year, dates, underCategories, into3a, foreignCurrencies } = await loadTaxYearAmounts(
+    ctx,
+    input,
+  );
   return {
     year,
     ...dates,
     ...(await readTaxGroupTotals(ctx, underCategories)),
+    contributions: await readContributions(ctx, dates, into3a),
     rates: { fxRateCurrencies: foreignCurrencies },
   };
 }

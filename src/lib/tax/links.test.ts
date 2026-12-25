@@ -24,7 +24,6 @@ describe('taxDrillHref', () => {
 describe('taxDrillOf', () => {
   it('reads back the total a link names', () => {
     expect(taxDrillOf({ year: '2025', section: 'tax-group', id: 'g1' })).toEqual({
-      year: 2025,
       section: 'tax-group',
       id: 'g1',
     });
@@ -34,9 +33,8 @@ describe('taxDrillOf', () => {
   });
 
   it('reads none from a link that names no total', () => {
-    const target = { year: '2025', section: 'category', id: 'c1' };
-    expect(taxDrillOf({ ...target, year: undefined })).toBeNull();
-    expect(taxDrillOf({ ...target, year: '25' })).toBeNull();
+    const target = { section: 'category', id: 'c1' };
+    expect(taxDrillOf({})).toBeNull();
     expect(taxDrillOf({ ...target, section: 'other' })).toBeNull();
     expect(taxDrillOf({ ...target, id: ['c1', 'c2'] })).toBeNull();
     // Not the whole Category: the link meant one Account
