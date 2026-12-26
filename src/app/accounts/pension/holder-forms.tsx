@@ -2,12 +2,27 @@
 
 import { ActionForm } from '@/components/action-form';
 import { AddDrawerForm, useCreateAction } from '@/components/add-drawer';
-import { FieldError, SubmitButton, TextField } from '@/components/form';
+import { EditDrawerForm, useSaveAction } from '@/components/edit-drawer';
+import { FieldError, TextField } from '@/components/form';
 import { DANGER_BUTTON_CLASS } from '@/components/surface';
 import type { Holder } from '@/server/services/pension';
 import { createHolderAction, deleteHolderAction, renameHolderAction } from './actions';
 
 const NAME_MAX_LENGTH = 100;
+
+/** A Holder's fields, the same to add one and to edit it. */
+function HolderFields({ holder }: { holder?: Holder }) {
+  return (
+    <TextField
+      label="Holder name"
+      name="name"
+      required
+      maxLength={NAME_MAX_LENGTH}
+      autoComplete="off"
+      defaultValue={holder?.name}
+    />
+  );
+}
 
 /** The Add drawer's Holder form: its name. Once created, the drawer closes and the page says so. */
 export function CreateHolderForm() {
@@ -16,37 +31,23 @@ export function CreateHolderForm() {
   }));
   return (
     <AddDrawerForm action={formAction} isPending={isPending}>
-      <TextField
-        label="Holder name"
-        name="name"
-        required
-        maxLength={NAME_MAX_LENGTH}
-        autoComplete="off"
-      />
+      <HolderFields />
       {state && !state.ok && <FieldError message={state.error} />}
     </AddDrawerForm>
   );
 }
 
-export function RenameHolderForm({ holder }: { holder: Holder }) {
+/** The Edit drawer's Holder form: its name. */
+export function EditHolderForm({ holder }: { holder: Holder }) {
+  const [state, formAction, isPending] = useSaveAction(
+    renameHolderAction.bind(null, holder.id),
+    (saved) => ({ announce: `Holder ${saved.name} saved.` }),
+  );
   return (
-    <ActionForm
-      action={renameHolderAction.bind(null, holder.id)}
-      label={`Rename ${holder.name}`}
-      successMessage="Renamed."
-    >
-      <TextField
-        label="Name"
-        name="name"
-        required
-        maxLength={NAME_MAX_LENGTH}
-        autoComplete="off"
-        defaultValue={holder.name}
-      />
-      <SubmitButton isPending={false} tone="secondary">
-        Rename
-      </SubmitButton>
-    </ActionForm>
+    <EditDrawerForm action={formAction} isPending={isPending}>
+      <HolderFields holder={holder} />
+      {state && !state.ok && <FieldError message={state.error} />}
+    </EditDrawerForm>
   );
 }
 

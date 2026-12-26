@@ -3,30 +3,38 @@
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useCallback, useRef, type ReactNode } from 'react';
 import type { ParamChanges } from '@/lib/drawer-param';
-import { closeEditHref, readEditKind, type EditKind } from '@/lib/edit-param';
-import { EDIT_BUTTON_ATTRIBUTE } from './edit-button';
+import { closeEditHref, isEditOpen, type EditTarget } from '@/lib/edit-param';
+import { EDIT_BUTTON_ATTRIBUTE, editKey } from './edit-button';
 import { ItemDrawer } from './item-drawer';
 import { useClosestDialog } from './use-closest-dialog';
 
 export { ItemDrawerForm as EditDrawerForm, useDrawerAction as useSaveAction } from './item-drawer';
 
-interface EditDrawerProps {
-  /** The kind this drawer edits: it is open while the page's URL reads `?edit=<kind>`. */
-  kind: EditKind;
+interface EditDrawerProps extends EditTarget {
   /** The drawer's title and accessible name: "Edit Rule". */
   title: string;
   /** A line under the title: what the item is, or what saving does. */
   description?: ReactNode;
   /** An `EditDrawerForm` with the fields the item was added with, holding its values. */
   children: ReactNode;
+  /** Delete, at the drawer's foot, unless the item's own view offers it beside Edit. */
+  deletion?: ReactNode;
 }
 
 /**
  * The Edit drawer (GLOSSARY, ADR-0058): where an item is edited, in the drawer it is added in, open
- * while the URL reads `?edit=<kind>`. Place it beside the item's `EditButton`, once, and only while
- * the page has an item of that kind open. Its form saves through `useSaveAction`.
+ * while the URL reads `?edit=<kind>` (and `&item=<itemId>`, where the page shows several of the kind).
+ * Place it beside the item's `EditButton`, once, with the same `kind` and `itemId`, and only while the
+ * page shows the item. Its form saves through `useSaveAction`.
  */
-export function EditDrawer({ kind, title, description, children }: EditDrawerProps) {
+export function EditDrawer({
+  kind,
+  itemId,
+  title,
+  description,
+  children,
+  deletion,
+}: EditDrawerProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const marker = useRef<HTMLSpanElement>(null);
@@ -38,16 +46,16 @@ export function EditDrawer({ kind, title, description, children }: EditDrawerPro
     (changes?: ParamChanges) => closeEditHref(pathname, searchParams, changes),
     [pathname, searchParams],
   );
-  const focusEditButton = useCallback(
-    () => document.querySelector<HTMLElement>(`[${EDIT_BUTTON_ATTRIBUTE}="${kind}"]`)?.focus(),
-    [kind],
-  );
+  const focusEditButton = useCallback(() => {
+    const key = CSS.escape(editKey({ kind, itemId }));
+    document.querySelector<HTMLElement>(`[${EDIT_BUTTON_ATTRIBUTE}="${key}"]`)?.focus();
+  }, [kind, itemId]);
   return (
     <>
       <span ref={marker} hidden />
       {dialog !== undefined && (
         <ItemDrawer
-          isOpen={readEditKind(searchParams) === kind}
+          isOpen={isEditOpen(searchParams, { kind, itemId })}
           closeHref={closeHref}
           title={title}
           submitLabel="Save"
@@ -56,6 +64,7 @@ export function EditDrawer({ kind, title, description, children }: EditDrawerPro
           container={dialog}
         >
           {children}
+          {deletion && <div className="mt-6 border-t border-rule pt-4">{deletion}</div>}
         </ItemDrawer>
       )}
     </>

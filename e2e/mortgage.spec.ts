@@ -729,3 +729,24 @@ test('edits and deletes a Valuation from the icon buttons on its line', async ({
   await valuations.getByRole('button', { name: /^Delete the Valuation of / }).click();
   await expect(valuations).toHaveCount(0);
 });
+
+test('renames, then deletes a Real Estate from its Edit drawer', async ({ page }) => {
+  const suffix = Date.now();
+  const { id } = await withServices((ctx) => createRealEstate(ctx, { name: `Shed ${suffix}` }));
+  await page.goto(`/mortgages/real-estate/${id}?date=2025-01-01`);
+
+  const edit = page.getByRole('link', { name: /^Edit / });
+  await edit.click();
+  const editing = page.getByRole('dialog', { name: 'Edit Real Estate' });
+  await editing.getByLabel('Real Estate name').fill(`Cabin ${suffix}`);
+  await editing.getByRole('button', { name: 'Save' }).click();
+  await expect(editing).toBeHidden();
+  await expect(page.getByRole('heading', { name: `Cabin ${suffix}`, level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\?date=2025-01-01$/);
+
+  await edit.click();
+  page.once('dialog', (dialog) => void dialog.accept());
+  await editing.getByRole('button', { name: 'Delete Real Estate' }).click();
+  await expect(page.getByRole('heading', { name: 'Mortgages', level: 1 })).toBeVisible();
+  await expect(page.getByText(`Cabin ${suffix}`)).toHaveCount(0);
+});

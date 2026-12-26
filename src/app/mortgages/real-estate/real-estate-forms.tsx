@@ -2,12 +2,27 @@
 
 import { ActionForm } from '@/components/action-form';
 import { AddDrawerForm, useCreateAction } from '@/components/add-drawer';
-import { FieldError, SubmitButton, TextField } from '@/components/form';
+import { EditDrawerForm, useSaveAction } from '@/components/edit-drawer';
+import { FieldError, TextField } from '@/components/form';
 import { DANGER_BUTTON_CLASS } from '@/components/surface';
 import type { RealEstate } from '@/server/services/real-estate';
 import { createRealEstateAction, deleteRealEstateAction, renameRealEstateAction } from './actions';
 
 const NAME_MAX_LENGTH = 100;
+
+/** A Real Estate's fields, the same to add one and to edit it. */
+function RealEstateFields({ realEstate }: { realEstate?: RealEstate }) {
+  return (
+    <TextField
+      label="Real Estate name"
+      name="name"
+      required
+      maxLength={NAME_MAX_LENGTH}
+      autoComplete="off"
+      defaultValue={realEstate?.name}
+    />
+  );
+}
 
 /**
  * The Add drawer's Real Estate form: its name. Once created, the drawer closes and the page
@@ -19,36 +34,23 @@ export function CreateRealEstateForm() {
   }));
   return (
     <AddDrawerForm action={formAction} isPending={isPending}>
-      <TextField
-        label="Real Estate name"
-        name="name"
-        required
-        maxLength={NAME_MAX_LENGTH}
-        autoComplete="off"
-      />
+      <RealEstateFields />
       {state && !state.ok && <FieldError message={state.error} />}
     </AddDrawerForm>
   );
 }
 
-export function RenameRealEstateForm({ realEstate }: { realEstate: RealEstate }) {
+/** The Edit drawer's Real Estate form: its name. */
+export function EditRealEstateForm({ realEstate }: { realEstate: RealEstate }) {
+  const [state, formAction, isPending] = useSaveAction(
+    renameRealEstateAction.bind(null, realEstate.id),
+    (saved) => ({ announce: `Real Estate ${saved.name} saved.` }),
+  );
   return (
-    <ActionForm
-      action={renameRealEstateAction.bind(null, realEstate.id)}
-      label="Rename Real Estate"
-      successMessage="Renamed."
-    >
-      <TextField
-        label="Name"
-        name="name"
-        required
-        maxLength={NAME_MAX_LENGTH}
-        defaultValue={realEstate.name}
-      />
-      <SubmitButton isPending={false} tone="secondary">
-        Rename
-      </SubmitButton>
-    </ActionForm>
+    <EditDrawerForm action={formAction} isPending={isPending}>
+      <RealEstateFields realEstate={realEstate} />
+      {state && !state.ok && <FieldError message={state.error} />}
+    </EditDrawerForm>
   );
 }
 

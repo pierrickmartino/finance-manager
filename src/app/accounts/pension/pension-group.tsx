@@ -2,7 +2,9 @@ import { TotalAmount } from '@/components/total-amount';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { NAV_FORWARD } from '@/components/nav-transition';
-import { CARD_CLASS, SECTION_TITLE_CLASS, GHOST_BUTTON_CLASS } from '@/components/surface';
+import { EditButton } from '@/components/edit-button';
+import { EditDrawer } from '@/components/edit-drawer';
+import { CARD_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import { accountHref } from '@/lib/accounts/links';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
@@ -11,7 +13,7 @@ import { PENSION_ASSET_TYPE_LABELS, tiedTo3aLabel } from '@/lib/pension/types';
 import type { HolderPension, PensionAccount, PensionGroup } from '@/server/services/pension';
 import { rowClass } from '../view';
 import { AssetRows } from './asset-rows';
-import { DeleteHolderButton, RenameHolderForm } from './holder-forms';
+import { DeleteHolderButton, EditHolderForm } from './holder-forms';
 
 interface GroupSectionProps {
   id: string;
@@ -115,9 +117,10 @@ function HolderAssets({ holder, fmt }: { holder: HolderPension; fmt: Formatter }
   );
 }
 
-/** What a Holder has, and, folded at the foot, renaming and deleting the Holder. */
+/** What a Holder has, and at the foot its Edit button, whose drawer renames and deletes it. */
 export function HolderSection({ holder, fmt }: { holder: HolderPension; fmt: Formatter }) {
   const { accounts, pensionAssets, lifePolicies } = holder;
+  const target = { kind: 'holder', itemId: holder.id } as const;
   const isEmpty = accounts.length + pensionAssets.length + lifePolicies.length === 0;
   return (
     <GroupSection
@@ -132,18 +135,18 @@ export function HolderSection({ holder, fmt }: { holder: HolderPension; fmt: For
       }
       assets={<HolderAssets holder={holder} fmt={fmt} />}
     >
-      <details className="group">
-        <summary
-          aria-label={`Edit ${holder.name}`}
-          className={`touch-target -ml-2 ${GHOST_BUTTON_CLASS} list-none group-open:bg-sunken`}
-        >
+      <div className="-ml-2 flex">
+        <EditButton {...target} label={`Edit ${holder.name}`}>
           Edit
-        </summary>
-        <div className="mt-3 flex flex-col items-start gap-3">
-          <RenameHolderForm holder={{ id: holder.id, name: holder.name }} />
-          <DeleteHolderButton holder={{ id: holder.id, name: holder.name }} />
-        </div>
-      </details>
+        </EditButton>
+      </div>
+      <EditDrawer
+        {...target}
+        title="Edit Holder"
+        deletion={<DeleteHolderButton holder={{ id: holder.id, name: holder.name }} />}
+      >
+        <EditHolderForm holder={{ id: holder.id, name: holder.name }} />
+      </EditDrawer>
     </GroupSection>
   );
 }

@@ -58,8 +58,11 @@ export async function renameHolderAction(
   );
 }
 
+/** Deletes the Holder, then opens the Pension page without its Edit drawer. */
 export async function deleteHolderAction(id: string): Promise<ActionResult> {
-  return runAndRevalidate(async () => deleteHolder(await getServiceContext(), id));
+  const result = await runAndRevalidate(async () => deleteHolder(await getServiceContext(), id));
+  if (!result.ok) return result;
+  redirect(PENSION_PATH);
 }
 
 function typedPensionAsset(formData: FormData): PensionAssetInput {
