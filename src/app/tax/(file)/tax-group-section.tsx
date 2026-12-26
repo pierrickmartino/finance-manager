@@ -1,11 +1,11 @@
 import type { ReactElement } from 'react';
-import { CARD_CLASS, GHOST_BUTTON_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
+import { CARD_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import { TotalAmount } from '@/components/total-amount';
 import type { Formatter } from '@/lib/format';
 import { taxDrillHref } from '@/lib/tax/links';
 import type { TaxGroupTotal } from '@/server/services/tax';
 import { CategoryBreakdown, FOLD_CLASS } from './category-breakdown';
-import { DeleteTaxGroupButton, RenameTaxGroupForm } from './tax-group-forms';
+import { TaxGroupActions } from './tax-group-forms';
 import { PartialMark, TotalRow } from './total-link';
 
 interface TaxGroupSectionProps {
@@ -43,7 +43,7 @@ interface TaxGroupRowProps {
   fmt: Formatter;
 }
 
-/** A Tax group's name and total, and, folded under them, its Categories, then renaming and deleting it. */
+/** A Tax group's name and total, and, folded under them, its Categories, then its Edit and Delete. */
 function TaxGroupRow({ taxGroup, year, fmt }: TaxGroupRowProps) {
   const { id, name, categories, mortgageInterestLeftOut } = taxGroup;
   const categoryCount = categories.length === 1 ? '1 Category' : `${categories.length} Categories`;
@@ -69,18 +69,7 @@ function TaxGroupRow({ taxGroup, year, fmt }: TaxGroupRowProps) {
           <CategoryBreakdown categories={categories} year={year} fmt={fmt} />
         </details>
       )}
-      <details className="group">
-        <summary
-          aria-label={`Edit ${name}`}
-          className={`touch-target -ml-2 ${GHOST_BUTTON_CLASS} list-none group-open:bg-sunken`}
-        >
-          Edit
-        </summary>
-        <div className="mt-3 flex flex-col items-start gap-3">
-          <RenameTaxGroupForm taxGroup={{ id, name }} />
-          <DeleteTaxGroupButton taxGroup={{ id, name }} />
-        </div>
-      </details>
+      <TaxGroupActions taxGroup={{ id, name }} />
     </TotalRow>
   );
 }
