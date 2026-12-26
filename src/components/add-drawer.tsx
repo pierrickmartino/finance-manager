@@ -151,19 +151,19 @@ const FIELD_SELECTOR = ['input:not([type="hidden"])', 'textarea', 'button[role="
 
 /**
  * Moves focus into the drawer as it opens: to the field marked `data-autofocus`, else the form's
- * first. On a touch screen it goes to the sheet itself, so the keyboard doesn't rise over a form
+ * first. On a touch screen it goes to the panel itself, so the keyboard doesn't rise over a form
  * not read yet. With no form (a missing prerequisite), the dialog's own first control takes it.
  */
 function focusFirstField(event: Event): void {
-  const sheet = event.currentTarget;
-  if (!(sheet instanceof HTMLElement)) return;
+  const panel = event.currentTarget;
+  if (!(panel instanceof HTMLElement)) return;
   const field =
-    sheet.querySelector<HTMLElement>('[data-autofocus]') ??
-    sheet.querySelector<HTMLElement>(FIELD_SELECTOR);
+    panel.querySelector<HTMLElement>('[data-autofocus]') ??
+    panel.querySelector<HTMLElement>(FIELD_SELECTOR);
   if (!field) return;
   event.preventDefault();
   const isTouch = window.matchMedia('(pointer: coarse)').matches;
-  (isTouch ? sheet : field).focus({ preventScroll: true });
+  (isTouch ? panel : field).focus({ preventScroll: true });
 }
 
 interface AddDrawerProps {
@@ -192,10 +192,10 @@ interface AddDrawerProps {
 }
 
 /**
- * The Add drawer (GLOSSARY, ADR-0046): the only place an item is created. A bottom sheet on every
- * width, open while the URL reads `?add=<kind>`, its form in a centred `max-w-xl` column that
- * scrolls inside at most 90% of the screen, Cancel and the submit button always in view at its
- * foot. Esc, the dimmed page, a swipe down, Cancel and the browser's Back close it, asking
+ * The Add drawer (GLOSSARY, ADR-0058): the only place an item is created. It comes from the right,
+ * a form's width and the screen's full height, the whole width on a phone, open while the URL reads
+ * `?add=<kind>`; its form scrolls inside it, Cancel and the submit button always in view at its
+ * foot. Esc, the dimmed page, a swipe to the right, Cancel and the browser's Back close it, asking
  * "Discard unsaved changes?" first when the form was changed; closing drops `?add` and keeps the
  * other parameters, and focus goes back to the Add button. A create closes it through
  * `useAddDrawer().finish`, and the page's status region, drawn here, announces the new item.
@@ -204,12 +204,12 @@ interface AddDrawerProps {
 export function AddDrawer(props: AddDrawerProps) {
   return (
     <UnsavedChangesGuard>
-      <AddDrawerSheet {...props} />
+      <AddDrawerPanel {...props} />
     </UnsavedChangesGuard>
   );
 }
 
-function AddDrawerSheet({
+function AddDrawerPanel({
   kind,
   title,
   description,
@@ -300,7 +300,7 @@ function AddDrawerSheet({
             else focusAddButton();
           }}
         >
-          <header className="mx-auto flex w-full max-w-xl flex-col gap-1 px-4 pt-3 pb-2">
+          <header className="flex flex-col gap-1 px-4 pt-4 pb-2 sm:px-5">
             <DrawerTitle className={SECTION_TITLE_CLASS}>{title}</DrawerTitle>
             {description && <DrawerDescription>{description}</DrawerDescription>}
           </header>
@@ -308,13 +308,13 @@ function AddDrawerSheet({
             {drawerAnnouncement}
           </p>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            <div className="mx-auto w-full max-w-xl px-4 py-3">
+            <div className="px-4 py-3 sm:px-5">
               <AddDrawerContext value={context}>{children}</AddDrawerContext>
             </div>
           </div>
           <footer className="border-t border-rule">
             <div
-              className={`mx-auto w-full max-w-xl justify-end gap-2 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${
+              className={`justify-end gap-2 px-4 pt-3 sm:px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${
                 // Three buttons don't fit a phone's width: the submit button takes a row of its own.
                 hasForm && canAddAnother ? 'grid grid-cols-[auto_1fr] sm:flex' : 'flex'
               }`}

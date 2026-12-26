@@ -74,7 +74,7 @@ test('the Recurring payments page lists a monthly charge with its yearly cost, w
     .getByRole('listitem')
     .filter({ hasText: payeeName });
   await expect(row).toContainText('Monthly');
-  await expect(row).toContainText('CHF 262.80');
+  await expect(row).toContainText('CHF 263');
   await expect(row).toContainText('CHF 21.90 × 12');
   await expect(row).toContainText(/Next around \d{2}\.\d{2}\.\d{4}/);
   await expect(row.getByRole('list', { name: 'Flags' })).toHaveText('New');
@@ -94,12 +94,12 @@ test('the Recurring payments page lists a monthly charge with its yearly cost, w
     .getByRole('list', { name: 'Dismissed Recurring payments' })
     .getByRole('listitem')
     .filter({ hasText: payeeName });
-  await expect(dismissedRow).toContainText('CHF 262.80');
+  await expect(dismissedRow).toContainText('CHF 263');
 
   await dismissedRow.getByRole('button', { name: 'Restore' }).click();
 
   await expect(dismissedRow).toHaveCount(0);
-  await expect(row).toContainText('CHF 262.80');
+  await expect(row).toContainText('CHF 263');
 });
 
 test('an Ended Recurring payment waits in a collapsed section', async ({ page }) => {
@@ -112,7 +112,7 @@ test('an Ended Recurring payment waits in a collapsed section', async ({ page })
   const ended = page.getByRole('region', { name: 'Ended' });
   await ended.getByText(/^Ended \(\d+\)$/).click();
   const row = ended.getByRole('listitem').filter({ hasText: payeeName });
-  await expect(row).toContainText('CHF 262.80');
+  await expect(row).toContainText('CHF 263');
   await expect(row).toContainText(/Last charged \d{2}\.\d{2}\.\d{4}/);
 });
 

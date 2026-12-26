@@ -48,7 +48,9 @@ export function BankDetails({ transaction, fmt, className }: BankDetailsProps) {
       {bundled.length > 0 && (
         <BundledDetails
           details={bundled}
-          formatAmount={(minor) => fmt.amount(minor, { currency: transaction.currency })}
+          formatAmount={(minor) =>
+            fmt.amount(minor, { currency: transaction.currency, hasPlus: true })
+          }
         />
       )}
     </section>

@@ -120,6 +120,12 @@ export async function renameMortgage(
   );
 }
 
+/** One Mortgage by its id, for its name alone; `getMortgageSummary` reads its figures. */
+export async function getMortgage(ctx: ServiceContext, id: string): Promise<Mortgage> {
+  const { name } = await findMortgage(ctx.db, id);
+  return { id, name };
+}
+
 /** Every Mortgage, by name. */
 export async function listMortgages(ctx: ServiceContext): Promise<Mortgage[]> {
   const result = await ctx.db.query<Mortgage>(

@@ -1,5 +1,6 @@
 'use client';
 
+import { TransactionAmount } from '@/components/transaction-amount';
 import Link, { useLinkStatus } from 'next/link';
 import { useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import type { BulkEditLists } from '@/components/bulk-edit/bulk-action-bar';
@@ -17,7 +18,7 @@ import { rowKeyAction } from '@/lib/transactions/row-keys';
 import type { BulkFilter } from '@/server/services/transactions/bulk-edit';
 import type { CurrencyTotal, TransactionListItem } from '@/server/services/transactions';
 import { transactionsHref, type SearchValues } from './search';
-import { amountClass, bankText, transactionName } from './transaction-display';
+import { bankText, transactionName } from './transaction-display';
 import { TransactionMeta } from './transaction-summary';
 import { ROW_LINK_ATTRIBUTE } from './transaction-drawer';
 import { partlyMatchingAmount, rowTotals, totalsLabel } from './totals';
@@ -227,14 +228,16 @@ function Row({
         </Link>
         <TransactionMeta transaction={transaction} date={date} isAccountShown={isAccountShown} />
       </td>
-      <td
-        className={`${CELL} text-right font-medium whitespace-nowrap tabular-nums ${amountClass(transaction.amountMinor)}`}
-      >
-        {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
+      <td className={`${CELL} text-right font-medium whitespace-nowrap tabular-nums`}>
+        <TransactionAmount
+          minor={transaction.amountMinor}
+          currency={transaction.currency}
+          fmt={fmt}
+        />
         {matchingPart !== null && (
           <div className="text-xs font-normal text-muted">
-            of which {fmt.amount(matchingPart, { currency: transaction.currency })} matches the
-            filter
+            of which {fmt.amount(matchingPart, { currency: transaction.currency, hasPlus: true })}{' '}
+            matches the filter
           </div>
         )}
       </td>

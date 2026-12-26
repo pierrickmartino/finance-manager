@@ -20,9 +20,11 @@ import type { Formatter } from '@/lib/format';
 import { realEstatePath } from '@/lib/real-estate/links';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
+import { namedMetadata } from '@/server/page-metadata';
 import { NotFoundError } from '@/server/services/errors';
 import { swissToday } from '@/server/services/fx/dates';
 import {
+  getMortgage,
   getMortgageSummary,
   listPledgeCandidates,
   listTrancheCandidates,
@@ -45,7 +47,10 @@ import {
 import { TrancheTimeline } from './tranche-timeline';
 import { NavTransition } from '@/components/nav-transition';
 
-export const metadata: Metadata = { title: 'Mortgage · Finance Manager' };
+export async function generateMetadata({ params }: MortgagePageProps): Promise<Metadata> {
+  const { id } = await params;
+  return namedMetadata(async () => (await getMortgage(await getServiceContext(), id)).name);
+}
 
 interface MortgagePageProps {
   params: Promise<{ id: string }>;

@@ -1,3 +1,4 @@
+import { TransactionAmount } from '@/components/transaction-amount';
 import Link from 'next/link';
 import { accountHref } from '@/lib/accounts/links';
 import type { PeriodPreset } from '@/lib/analytics/period';
@@ -81,7 +82,9 @@ export function ManualTransactionsSection({
               </div>
             </td>
             <td className={`${WIDE} ${CELL}`}>{transaction.counterpartyName}</td>
-            <td className={NUM}>{fmt.amount(transaction.amountMinor, { currency })}</td>
+            <td className={NUM}>
+              <TransactionAmount minor={transaction.amountMinor} currency={currency} fmt={fmt} />
+            </td>
           </tr>
         ))}
       </DataTable>

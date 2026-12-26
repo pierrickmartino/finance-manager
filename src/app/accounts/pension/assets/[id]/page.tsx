@@ -11,6 +11,7 @@ import { BASE_CURRENCY } from '@/lib/currency';
 import { PENSION_ASSET_TYPE_LABELS } from '@/lib/pension/types';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
+import { namedMetadata } from '@/server/page-metadata';
 import { NotFoundError } from '@/server/services/errors';
 import { swissToday } from '@/server/services/fx/dates';
 import { getPensionAsset, listHolders, type PensionAssetDetail } from '@/server/services/pension';
@@ -25,7 +26,19 @@ import { EditPensionAssetForm } from '../../pension-asset-forms';
 import { ValueToday } from '../../value-today';
 import { PENSION_VALUE_NOUN } from '../../view';
 
-export const metadata: Metadata = { title: 'Pension asset · Finance Manager' };
+interface PensionAssetPageProps {
+  params: Promise<{ id: string }>;
+}
+
+export async function generateMetadata({ params }: PensionAssetPageProps): Promise<Metadata> {
+  const { id } = await params;
+  return namedMetadata(async () => {
+    const pensionAsset = await getPensionAsset(await getServiceContext(), id, {
+      date: swissToday(),
+    });
+    return pensionAsset.name;
+  });
+}
 
 async function loadPensionAsset(id: string): Promise<PensionAssetDetail> {
   try {
@@ -41,7 +54,7 @@ async function loadPensionAsset(id: string): Promise<PensionAssetDetail> {
  * newest first, each with its change since the one before, to edit and delete. A value is added
  * from the Add button, in the Add drawer (`?add=pension-asset-value`, ADR-0046).
  */
-export default async function PensionAssetPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function PensionAssetPage({ params }: PensionAssetPageProps) {
   const { id } = await params;
   const [pensionAsset, holders, fmt] = await Promise.all([
     loadPensionAsset(id),

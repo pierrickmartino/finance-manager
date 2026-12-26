@@ -153,7 +153,6 @@ export interface PaymentRowData {
   nextDate: string;
   /** In CHF minor units; null, as its text, when there is no FX rate yet. */
   yearlyMinor: number | null;
-  yearlyText: string | null;
   working: string;
   badges: Badge[];
   charges: ChargeRef[];
@@ -172,7 +171,6 @@ export function paymentRowData(payment: RecurringPayment, fmt: Formatter): Payme
     nextText: `Next ${aroundDate(payment.nextExpectedDate, fmt)}`,
     nextDate: payment.nextExpectedDate,
     yearlyMinor: yearlyCost?.amountMinor ?? null,
-    yearlyText: yearlyCost && fmt.amount(yearlyCost.amountMinor, { currency: BASE_CURRENCY }),
     working: yearlyCostWorking(payment, fmt),
     badges: badgesOf(payment, fmt),
     charges: charges.map(({ kind, id }) => ({ kind, id })),

@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
+import { TotalAmount } from '@/components/total-amount';
+import { TransactionAmount } from '@/components/transaction-amount';
 import { accountHref, type AccountTile, type LedgerList } from '@/lib/accounts/links';
 import { ShareBar } from './charts';
 import type { SpendingTotal } from './spending-totals';
@@ -22,29 +24,35 @@ function NoSpending() {
   return <p className="text-sm text-muted">No spending in this Period.</p>;
 }
 
-function TotalLine({ name, amount }: { name: string; amount: string }) {
+/** A total's name and what was spent under it: positive, as the title says which way it went. */
+function TotalLine({ total, currency }: { total: SpendingTotal; currency: string }) {
+  const fmt = useFormatter();
+  const { name, minor } = total;
   return (
     <span className="flex justify-between gap-3">
       <span className="truncate" title={name}>
         {name}
       </span>
-      <span className="tabular-nums">{amount}</span>
+      <span className="tabular-nums">
+        <TotalAmount
+          minor={minor === 0 ? 0 : -minor}
+          currency={currency}
+          hasCurrencyCode={false}
+          fmt={fmt}
+        />
+      </span>
     </span>
   );
 }
 
 /** The largest totals, on a tile. */
 export function SpendingRanking({ totals, currency }: SpendingProps) {
-  const fmt = useFormatter();
   if (totals.length === 0) return <NoSpending />;
   return (
     <ol className="flex flex-col gap-2.5 text-sm">
       {totals.map((total) => (
         <li key={total.key}>
-          <TotalLine
-            name={total.name}
-            amount={fmt.amount(total.minor, { currency, hasCurrencyCode: false })}
-          />
+          <TotalLine total={total} currency={currency} />
           <ShareBar share={shareOf(total, totals)} />
         </li>
       ))}
@@ -64,7 +72,6 @@ export function SpendingDetail({ totals, currency, list, tile }: SpendingDetailP
   const [chosenKey, setChosenKey] = useState<string | null>(null);
   const chosen = totals.find(({ key }) => key === chosenKey) ?? totals[0];
   if (!chosen) return <NoSpending />;
-  const amount = (minor: number) => fmt.amount(minor, { currency, hasCurrencyCode: false });
   return (
     <div className="grid items-start gap-6 md:grid-cols-[2fr_3fr]">
       <ol className="flex flex-col gap-1 text-sm">
@@ -78,7 +85,7 @@ export function SpendingDetail({ totals, currency, list, tile }: SpendingDetailP
                 onClick={() => setChosenKey(total.key)}
                 className={`block w-full rounded-md px-2 py-1.5 text-left pointer-coarse:py-2.5 ${isChosen ? 'bg-accent-tint' : 'hover:bg-sunken'}`}
               >
-                <TotalLine name={total.name} amount={amount(total.minor)} />
+                <TotalLine total={total} currency={currency} />
                 <ShareBar share={shareOf(total, totals)} isChosen={isChosen} />
               </button>
             </li>
@@ -113,10 +120,13 @@ export function SpendingDetail({ totals, currency, list, tile }: SpendingDetailP
               >
                 {line.name || '(no description)'}
               </Link>
-              <span
-                className={`shrink-0 font-medium tabular-nums ${line.amountMinor > 0 ? 'text-positive' : ''}`}
-              >
-                {amount(line.amountMinor)}
+              <span className="shrink-0 font-medium">
+                <TransactionAmount
+                  minor={line.amountMinor}
+                  currency={currency}
+                  fmt={fmt}
+                  hasCurrencyCode={false}
+                />
               </span>
             </li>
           ))}

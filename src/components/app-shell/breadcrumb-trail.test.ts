@@ -51,6 +51,11 @@ describe('trailOf', () => {
     ]);
   });
 
+  test('says whether every Rule or the one in the URL is applied', () => {
+    expect(trail('/rules/apply')).toEqual(['Rules', ['Apply all Rules', null]]);
+    expect(trail('/rules/apply?ruleId=u1')).toEqual(['Rules', ['Apply Rule', null]]);
+  });
+
   test('passes through Pension, which has a page of its own', () => {
     expect(trail('/accounts/pension/assets/s1')).toEqual([
       'Accounts',

@@ -5,8 +5,10 @@ import Link from 'next/link';
 import { useId } from 'react';
 import { ActionForm } from '@/components/action-form';
 import { Icon } from '@/components/app-shell/icon';
+import { useFormatter } from '@/components/formatter-provider';
 import { Logo } from '@/components/logo';
 import { BADGE_CLASS, SMALL_BUTTON_CLASS } from '@/components/surface';
+import { TotalAmount } from '@/components/total-amount';
 import { dismissRecurringPaymentAction } from './actions';
 import type { PaymentRowData } from './view';
 
@@ -57,7 +59,7 @@ export function PaymentRow(props: PaymentRowProps) {
             </span>
           </span>
           <span className="shrink-0 text-right">
-            <YearlyText payment={payment} isCounted={isCounted} />
+            <YearlyAmount payment={payment} isCounted={isCounted} />
             <span className="ml-auto block max-w-34 text-xs text-muted tabular-nums sm:max-w-none">
               {payment.working}
             </span>
@@ -128,7 +130,7 @@ function CountSwitch({ name, isOn, onToggle }: CountSwitchProps) {
 function PayeeName({ name, isCounted }: { name: string; isCounted: boolean }) {
   return (
     <span
-      className={`relative block w-fit max-w-full truncate font-display text-lg leading-snug tracking-tight transition-colors sm:text-xl ${isCounted ? 'text-ink' : 'text-muted'}`}
+      className={`relative block w-fit max-w-full truncate text-sm font-medium transition-colors ${isCounted ? 'text-ink' : 'text-muted'}`}
     >
       {name}
       <motion.span
@@ -141,15 +143,16 @@ function PayeeName({ name, isCounted }: { name: string; isCounted: boolean }) {
   );
 }
 
-function YearlyText({ payment, isCounted }: { payment: PaymentRowData; isCounted: boolean }) {
-  if (payment.yearlyText === null) {
+function YearlyAmount({ payment, isCounted }: { payment: PaymentRowData; isCounted: boolean }) {
+  const fmt = useFormatter();
+  if (payment.yearlyMinor === null) {
     return <span className="block text-sm text-muted">No FX rate yet</span>;
   }
   return (
     <span
-      className={`block font-display text-lg leading-snug tracking-tight tabular-nums transition-colors sm:text-xl ${isCounted ? 'text-ink' : 'text-muted'}`}
+      className={`block text-sm font-medium tabular-nums transition-colors ${isCounted ? 'text-ink' : 'text-muted'}`}
     >
-      {payment.yearlyText}
+      <TotalAmount minor={payment.yearlyMinor} fmt={fmt} />
     </span>
   );
 }

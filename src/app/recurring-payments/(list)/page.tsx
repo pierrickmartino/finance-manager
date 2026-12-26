@@ -1,3 +1,4 @@
+import { TotalAmount } from '@/components/total-amount';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -9,7 +10,6 @@ import type { Formatter } from '@/lib/format';
 import { logoUrl } from '@/lib/website';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
-import { BASE_CURRENCY } from '@/lib/currency';
 import { swissToday } from '@/server/services/fx/dates';
 import {
   AMOUNT_TOLERANCE,
@@ -51,13 +51,11 @@ export default async function RecurringPaymentsPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <PageHeader
-        title="Recurring payments"
-        context={
-          <p>Recognised from your recorded expenses. Nothing is scheduled or entered in advance.</p>
-        }
-      />
+      <PageHeader title="Recurring payments" />
       {isEmpty ? <EmptyState /> : <PaymentSections list={list} fmt={fmt} />}
+      <p className="text-xs text-muted">
+        Recognised from your recorded expenses. Nothing is scheduled or entered in advance.
+      </p>
     </section>
   );
 }
@@ -219,7 +217,7 @@ function YearlyCost({ payment, fmt }: PaymentProps) {
     <div className="sm:text-right">
       {payment.yearlyCost ? (
         <p className="font-medium tabular-nums">
-          {fmt.amount(payment.yearlyCost.amountMinor, { currency: BASE_CURRENCY })}
+          <TotalAmount minor={payment.yearlyCost.amountMinor} fmt={fmt} />
           <span className="text-sm font-normal text-muted"> a year</span>
         </p>
       ) : (

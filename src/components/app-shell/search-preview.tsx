@@ -1,6 +1,6 @@
 'use client';
 
-import { amountClass } from '@/app/transactions/transaction-display';
+import { TransactionAmount } from '@/components/transaction-amount';
 import { useFormatter } from '@/components/formatter-provider';
 import { GROUP_LABEL_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import type { SearchItem } from '@/lib/search/items';
@@ -25,10 +25,8 @@ export function SearchPreview({ entry, hit, items }: SearchPreviewProps) {
     return (
       <>
         <PreviewHeader icon="transactions" name={hit.name} detail={hit.detail} />
-        <p
-          className={`mt-3 font-display text-2xl tracking-tight tabular-nums ${amountClass(hit.amountMinor)}`}
-        >
-          {fmt.amount(hit.amountMinor, { currency: hit.currency })}
+        <p className="mt-3 font-display text-2xl tracking-tight">
+          <TransactionAmount minor={hit.amountMinor} currency={hit.currency} fmt={fmt} />
         </p>
         <p className="text-sm text-muted">Booked {fmt.date(hit.bookingDate)}</p>
       </>
@@ -99,9 +97,7 @@ function ItemTransactions({ item }: { item: SearchItem }) {
           <li key={hit.id} className="py-1.5">
             <span className="flex justify-between gap-2">
               <span className="text-muted tabular-nums">{fmt.date(hit.bookingDate)}</span>
-              <span className={`tabular-nums ${amountClass(hit.amountMinor)}`}>
-                {fmt.amount(hit.amountMinor, { currency: hit.currency })}
-              </span>
+              <TransactionAmount minor={hit.amountMinor} currency={hit.currency} fmt={fmt} />
             </span>
             <span className="block truncate text-xs text-muted">{labelOf(hit)}</span>
           </li>

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted (amended by ADR-0059: a Transaction's money in carries a plus too)
 ---
 
 # A selected list row is the accent, and a balance is never coloured

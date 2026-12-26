@@ -32,8 +32,9 @@ Signed out, there is no bar: the brand sits above a narrow column, centred on th
 - **Tiles (ADR-0050).** The Ledger tab reads one Period as a grid of tiles (`src/app/accounts/[id]/tiles/`), one a question, each a `region` whose title is a link over the whole tile. A tile has no fill and no edge: it stands on the page, parted from the next by space, its title underlined on hover.
 - **The grid.** Two rows of two and three, then the Ledger across, from `xl`; two abreast for the spending tiles from `md`; one column below.
 - **An open tile.** A tile opens into `OpenTile`, a modal `<dialog>` (`OPEN_TILE_CLASS`, corners `TILE_RADIUS`) named in the URL by `?tile=`, with the Period control in its head, as in the page header; the Transaction drawer opens above it and closes back to it.
+- **Spending** reads positive and in whole units, as Analytics' does; the Transactions behind a total keep their sign and cents.
 - **Currency.** The line above the grid names the Currency once, so lists stand bare and headlines keep theirs.
-- **Charts.** Every chart is decorative and has its figures as text in the detail.
+- **Charts.** Every chart is decorative and has its figures as text in the detail. Money in and out fills money in with `positive` on purpose (ADR-0059), money out with the ramp.
 - **Attention.** A tile that needs attention takes a `warning` title and says why in words.
 - **The Ledger names its Currency once.** The Ledger holds one Currency, so its table names it once, in its head ("Transaction · amounts in CHF"), and its columns' figures stand bare; an amount in a sentence or badge, the headline and the summary keep theirs.
 - **In view.** From `sm` its column heads, and the open month under them, stay in view as the page scrolls (its card clips rather than scrolls, or it would hold them to itself). A month's balance is named in its band, "closes at" or, for the running month, "now at", since it stands above the rows that lead to it.
@@ -77,7 +78,7 @@ Signed out, there is no bar: the brand sits above a narrow column, centred on th
 
 - **By time.** It reads by time, since a Mortgage's decisions are its Maturity dates (`src/app/mortgages/[id]/page.tsx`). Its title row carries "Add Tranche", the Add drawer holding the Mortgage fixed.
 - **The figures.** Under the header, one ruled row of key figures as Analytics' (a `rule` line above and below, hairlines between from `lg`, two by two below it): Outstanding balance, Net debt, the Effective rate over the page's Period and the time left to the next Maturity date of an open Tranche.
-- **The Tranches.** Then the Tranches as a table on one time axis (`tranche-timeline.tsx`, geometry in `src/lib/mortgages/timeline.ts`): each row the Tranche's name, balance and rate, then its term as a bar from its start date to its Maturity date in a `rule-strong` frame, filled in `ink-soft` up to today, dashed and open at the right with no Maturity date (SARON), the year marks above in `muted`, and today a 1px `accent` line through every row (the chart's point); the bar is decorative and its dates are written at its end. No ramp and no status colour on the bars: a Tranche is not a state.
+- **The Tranches.** Then the Tranches as a table on one time axis (`tranche-timeline.tsx`, geometry in `src/lib/mortgages/timeline.ts`): each row the Tranche's name, what it owes (positive, with its cents) and rate, then its term as a bar from its start date to its Maturity date in a `rule-strong` frame, filled in `ink-soft` up to today, dashed and open at the right with no Maturity date (SARON), the year marks above in `muted`, and today a 1px `accent` line through every row (the chart's point); the bar is decorative and its dates are written at its end. No ramp and no status colour on the bars: a Tranche is not a state.
 - **Then** the Period's figures as ruled lines beside the Pledged 3a, then each Tranche's and Pledged 3a's figures over the Period, and every form editing it folded under one "Manage this Mortgage" disclosure at the foot, so the figures lead: opening it scrolls it into view (it would otherwise open below the window), and it is open on arrival while the Mortgage has no Tranche.
 - **Labels.** A Tranche's maturity label sits before its bar's end, or after it when the bar ends before the axis's middle, so it never leaves the axis.
 
@@ -109,7 +110,7 @@ Signed out, there is no bar: the brand sits above a narrow column, centred on th
 
 ## Recurring payments
 
-- **The yearly cost (ADR-0050).** It leads with the yearly cost, held in view beside the list from `xl` and above it on narrower screens (`src/app/recurring-payments/what-if.tsx`, ADR-0050), a `HEADLINE_AMOUNT_CLASS` figure.
+- **The yearly cost (ADR-0050).** It leads with the yearly cost, held in view beside the list from `xl` and above it on narrower screens (`src/app/recurring-payments/what-if.tsx`, ADR-0050), a `HEADLINE_AMOUNT_CLASS` figure. A row's own yearly cost is a total too, in whole CHF at the text's size.
 - **The share bar.** Under it each payment's share as one bar in neutral `ink-soft`, never the ramp, the pointed or focused row's share in `accent`; decorative, as every row says its yearly cost and its working.
 - **Leaving one out.** Each row's switch (`accent-ink` when on) leaves the payment out: its name is struck through and `muted`, its share closes up, the total's label says "Yearly cost without 1 of 16", and a line under it says what was taken off and that nothing is cancelled or saved.
 - **Opening a row.** A row opens in place to its latest six charges, the way to its Drill-down, and Dismiss.

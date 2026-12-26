@@ -1,3 +1,4 @@
+import { TransactionAmount } from '@/components/transaction-amount';
 import {
   DATA_DATE_CLASS,
   DATA_CELL_CLASS,
@@ -42,7 +43,7 @@ export function TransferCandidates({ entries, currency, fmt }: TransferCandidate
       {withCandidates.map((entry) => {
         const name = `${TRANSFER_FIELD_PREFIX}${entry.fingerprint}`;
         const hasPreselection = entry.transferCandidates.some((c) => c.isPreselected);
-        const label = `${fmt.date(entry.bookingDate)} ${fmt.amount(entry.amountMinor, { currency })}`;
+        const label = `${fmt.date(entry.bookingDate)} ${fmt.amount(entry.amountMinor, { currency, hasPlus: true })}`;
         return (
           <UnlessLinked key={entry.fingerprint} fingerprint={entry.fingerprint}>
             <fieldset
@@ -60,7 +61,7 @@ export function TransferCandidates({ entries, currency, fmt }: TransferCandidate
                   <>
                     <th className={DATA_HEAD_CLASS}>Link with</th>
                     <th className={DATA_HEAD_CLASS}>Account</th>
-                    <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Booking date</th>
+                    <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Date</th>
                     <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Description</th>
                     <th className={DATA_NUMBER_HEAD_CLASS}>Amount</th>
                   </>
@@ -97,7 +98,11 @@ export function TransferCandidates({ entries, currency, fmt }: TransferCandidate
                       </div>
                     </td>
                     <td className={`${DATA_NUMBER_CLASS} font-medium`}>
-                      {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
+                      <TransactionAmount
+                        minor={transaction.amountMinor}
+                        currency={transaction.currency}
+                        fmt={fmt}
+                      />
                     </td>
                   </tr>
                 ))}

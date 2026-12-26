@@ -8,6 +8,7 @@ import { plural } from '@/lib/reporting/drill-summary';
 import type { UrlParams } from '@/lib/reporting/report-params';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
+import { readOnce, titled } from '@/server/page-metadata';
 import { NotFoundError } from '@/server/services/errors';
 import { swissToday } from '@/server/services/fx/dates';
 import {
@@ -17,10 +18,10 @@ import {
 } from '@/server/services/recurring-payments';
 import { chargeFromParams } from '../view';
 
-export const metadata: Metadata = { title: 'Drill-down · Finance Manager' };
-
 /** The series `charge` is in, as of today; a 404 once no Recurring payment has that charge. */
-async function loadDrill(charge: ChargeRef | null): Promise<RecurringPaymentDrill> {
+const loadDrill = readOnce(async function loadDrill(
+  charge: ChargeRef | null,
+): Promise<RecurringPaymentDrill> {
   if (!charge) notFound();
   try {
     return await listRecurringPaymentCharges(await getServiceContext(), {
@@ -31,10 +32,19 @@ async function loadDrill(charge: ChargeRef | null): Promise<RecurringPaymentDril
     if (error instanceof NotFoundError) notFound();
     throw error;
   }
-}
+});
+
+const drillTitle = ({ recurringPayment }: RecurringPaymentDrill): string =>
+  `Charges of ${recurringPayment.payee.name}`;
 
 interface RecurringPaymentDrillPageProps {
   searchParams: Promise<UrlParams>;
+}
+
+export async function generateMetadata({
+  searchParams,
+}: RecurringPaymentDrillPageProps): Promise<Metadata> {
+  return titled(drillTitle(await loadDrill(chargeFromParams(await searchParams))));
 }
 
 /**
@@ -45,20 +55,15 @@ export default async function RecurringPaymentDrillPage({
   searchParams,
 }: RecurringPaymentDrillPageProps) {
   const charge = chargeFromParams(await searchParams);
-  const [{ recurringPayment, transactions }, fmt] = await Promise.all([
-    loadDrill(charge),
-    getFormatter(),
-  ]);
+  const [drill, fmt] = await Promise.all([loadDrill(charge), getFormatter()]);
+  const { recurringPayment, transactions } = drill;
   const last = fmt.amount(recurringPayment.lastAmountMinor, {
     currency: recurringPayment.currency,
   });
 
   return (
     <section className="flex flex-col gap-6">
-      <PageHeader
-        title={`Charges of ${recurringPayment.payee.name}`}
-        back={<BackLink {...backLink(RECURRING_PAYMENT)} />}
-      />
+      <PageHeader title={drillTitle(drill)} back={<BackLink {...backLink(RECURRING_PAYMENT)} />} />
       <p role="status" className="text-lg text-ink tabular-nums">
         {plural(recurringPayment.charges.length, 'charge')} · last {last}
       </p>

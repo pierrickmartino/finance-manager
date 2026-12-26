@@ -34,7 +34,7 @@ export function Breadcrumbs({ served }: { served: ServedSearchItems }) {
               <MenuArrow aria-label="Switch page" />
             ) : (
               <CrumbButton
-                aria-label={`${page?.label ?? 'Pages'}, switch page`}
+                aria-label={`${[trail?.group, page?.label ?? 'Pages'].filter(Boolean).join(' ')}, switch page`}
                 aria-current={page ? 'page' : undefined}
                 group={trail?.group}
                 label={page?.label ?? 'Pages'}
@@ -146,7 +146,7 @@ interface CrumbButtonProps extends ComponentProps<'button'> {
 function CrumbButton({ group, label, ...props }: CrumbButtonProps) {
   return (
     <button type="button" className={BAR_BUTTON_CLASS} {...props}>
-      {group && <span className="hidden text-muted sm:inline">{group}</span>}
+      {group && <span className="hidden text-muted sm:inline">{group}</span>}{' '}
       <span className="truncate font-medium">{label}</span>
       <Icon name="chevronDown" className="size-3.5 shrink-0 text-muted" />
     </button>

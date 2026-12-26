@@ -75,9 +75,7 @@ test("the page's controls offer a 44px target", async ({ page }) => {
   }
 });
 
-test('Add Account sits in the title row and adds an Account from the bottom drawer', async ({
-  page,
-}) => {
+test('Add Account sits in the title row and adds an Account from the drawer', async ({ page }) => {
   const suffix = Date.now();
   await seedAccount(suffix);
   const name = `Touch added ${suffix}`;

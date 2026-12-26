@@ -15,17 +15,25 @@ import { wholeChf } from '@/lib/real-estate/format';
 import { realEstatePath } from '@/lib/real-estate/links';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
+import { namedMetadata } from '@/server/page-metadata';
 import { NotFoundError } from '@/server/services/errors';
 import { BASE_CURRENCY } from '@/lib/currency';
 import { swissToday } from '@/server/services/fx/dates';
 import { getRealEstateSummary, type RealEstateSummary } from '@/server/services/mortgages';
+import { getRealEstate } from '@/server/services/real-estate';
 import { deleteValuationAction, recordValuationAction, updateValuationAction } from '../actions';
 import { DeleteRealEstateButton, RenameRealEstateForm } from '../real-estate-forms';
 import { realEstateDateOf, realEstateHref, VALUATION_NOUN, type RealEstateParams } from '../view';
 import { EquityFigures, SecuredMortgagesSection } from './secured-mortgages';
 import { NavTransition } from '@/components/nav-transition';
 
-export const metadata: Metadata = { title: 'Real Estate · Finance Manager' };
+export async function generateMetadata({ params }: RealEstatePageProps): Promise<Metadata> {
+  const { id } = await params;
+  return namedMetadata(async () => {
+    const realEstate = await getRealEstate(await getServiceContext(), id, { date: swissToday() });
+    return realEstate.name;
+  });
+}
 
 interface RealEstatePageProps {
   params: Promise<{ id: string }>;
@@ -122,7 +130,7 @@ function DateControl({ id, date, today }: DateControlProps) {
       </label>
       <DateField
         id="value-date"
-        label="Value on"
+        label="Value date"
         name="date"
         value={date}
         required

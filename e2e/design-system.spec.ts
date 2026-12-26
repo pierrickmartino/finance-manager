@@ -144,7 +144,7 @@ function unframedSections(page: Page): Locator[] {
   ];
 }
 
-/** Opens the Banks page's Add drawer (ADR-0046) and waits for it to rise. */
+/** Opens the Banks page's Add drawer (ADR-0058) and waits for it to slide in. */
 async function openAddBankDrawer(page: Page): Promise<Locator> {
   await page.goto('/banks');
   await page.getByRole('link', { name: 'Add Bank' }).click();
@@ -206,8 +206,10 @@ const PAGES: DesignPage[] = [
   {
     name: 'the Add drawer on the Banks page',
     open: openAddBankDrawer,
-    floating: (page) => [page.getByRole('dialog', { name: 'Add Bank' })],
-    solid: (page) => [page.getByRole('textbox', { name: 'Bank name' })],
+    solid: (page) => [
+      page.getByRole('dialog', { name: 'Add Bank' }),
+      page.getByRole('textbox', { name: 'Bank name' }),
+    ],
     // Only the drawer is read while it is open (the page behind is hidden from assistive tech).
     minTextsMeasured: 5,
   },
@@ -514,17 +516,16 @@ async function coloursOffToken(
   return { used: used.length, offToken: used.filter(({ colour }) => !isToken(colour)) };
 }
 
-test('the Add drawer is a floating layer over the dimmed page, drawn in the tokens only', async ({
+test('the Add drawer is opaque over the dimmed page, drawn in the tokens only', async ({
   page,
 }) => {
   const drawer = await openAddBankDrawer(page);
   await settle(page);
 
   const panel = await fillOf(drawer, { isOwn: true });
-  expect(panel.alpha, 'the sheet is see-through').toBeLessThan(1);
-  expect(panel.alpha, 'the sheet still has a fill').toBeGreaterThan(MIN_FLOATING_ALPHA);
-  expect(panel.isBlurred, 'the sheet blurs the page').toBe(true);
-  expect(panel.hasShadow, 'the sheet floats').toBe(true);
+  expect(panel.alpha, 'the drawer is opaque').toBe(1);
+  expect(panel.isBlurred, 'the drawer blurs nothing').toBe(false);
+  expect(panel.hasShadow, 'the drawer stands above the page').toBe(true);
   const backdrop = await fillOf(addDrawerBackdrop(page), { isOwn: true });
   expect(backdrop.alpha, 'the backdrop dims the page').toBeLessThan(1);
   expect(backdrop.alpha).toBeGreaterThan(0);
@@ -595,7 +596,7 @@ test('a choice field, the filters and the Classification are drawn in the tokens
   expect(offToken).toEqual([]);
 });
 
-test('the Add drawer rises with the navigation motion, and under reduced motion is simply there', async ({
+test('the Add drawer slides in with the navigation motion, and under reduced motion is simply there', async ({
   page,
 }) => {
   await page.goto('/banks');
@@ -611,7 +612,7 @@ test('the Add drawer rises with the navigation motion, and under reduced motion 
       .trim();
     return value.endsWith('ms') ? parseFloat(value) : parseFloat(value) * 1000;
   });
-  expect(durations, 'it slides up as a navigation moves').toEqual([navigation]);
+  expect(durations, 'it slides as a navigation moves').toEqual([navigation]);
   await drawer.getByRole('button', { name: 'Cancel' }).click();
   await expect(drawer).toBeHidden();
 
@@ -620,7 +621,7 @@ test('the Add drawer rises with the navigation motion, and under reduced motion 
   await expect(drawer).toBeVisible();
   expect(await page.evaluate(() => document.getAnimations().length), 'nothing moves').toBe(0);
   const box = (await drawer.boundingBox())!;
-  expect(Math.round(box.y + box.height), 'already in place').toBe(page.viewportSize()!.height);
+  expect(Math.round(box.x + box.width), 'already in place').toBe(page.viewportSize()!.width);
 });
 
 test('the focus outline passes AA in the Add drawer', async ({ page }) => {

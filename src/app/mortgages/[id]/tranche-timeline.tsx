@@ -8,6 +8,7 @@ import {
 } from '@/components/surface';
 import { accountHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
+import { owedOf } from '@/lib/mortgages/owed';
 import {
   axisPercent,
   maturityLabelSide,
@@ -119,7 +120,10 @@ interface TrancheRowProps {
   fmt: Formatter;
 }
 
-/** A Tranche today; a closed one (repaid, or Refinanced) stays listed with its past terms, muted. */
+/**
+ * A Tranche today, what it owes reading positive; a closed one (repaid, or Refinanced) stays listed
+ * with its past terms, muted.
+ */
 function TrancheRow({ tranche, axis, today, date, fmt }: TrancheRowProps) {
   return (
     <div
@@ -138,7 +142,7 @@ function TrancheRow({ tranche, axis, today, date, fmt }: TrancheRowProps) {
         </span>
         <span className="text-sm tabular-nums">
           <FigureLink href={accountHref(tranche.accountId)}>
-            {fmt.amount(tranche.balanceMinor, { currency: tranche.currency })}
+            {fmt.amount(owedOf(tranche.balanceMinor), { currency: tranche.currency })}
           </FigureLink>
         </span>
         <span className="text-xs text-muted">
@@ -197,7 +201,7 @@ function NotInTrancheRow({ rest, fmt }: { rest: NotInTranche; fmt: Formatter }) 
         <span className="text-sm font-medium">Not in any Tranche</span>
         <span className="text-sm tabular-nums">
           <FigureLink href={accountHref(rest.accountId)}>
-            {fmt.amount(rest.balanceMinor, { currency: rest.currency })}
+            {fmt.amount(owedOf(rest.balanceMinor), { currency: rest.currency })}
           </FigureLink>
         </span>
         <span className="text-xs text-muted">

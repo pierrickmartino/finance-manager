@@ -11,14 +11,13 @@ import { taxDrillOf, taxHref } from '@/lib/tax/links';
 import { taxYearOf } from '@/lib/tax/year';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
+import { readOnce, titled } from '@/server/page-metadata';
 import { NotFoundError } from '@/server/services/errors';
 import { swissToday } from '@/server/services/fx/dates';
 import { listTaxYears, readTaxDrill, type TaxDrill } from '@/server/services/tax';
 import { AmountTable } from './amount-table';
 
-export const metadata: Metadata = { title: 'Drill-down · Finance Manager' };
-
-async function loadDrill(params: PageParams): Promise<TaxDrill> {
+const loadDrill = readOnce(async function loadDrill(params: PageParams): Promise<TaxDrill> {
   const ctx = await getServiceContext();
   const target = taxDrillOf(params);
   if (!target) notFound();
@@ -30,25 +29,33 @@ async function loadDrill(params: PageParams): Promise<TaxDrill> {
     if (error instanceof NotFoundError) notFound();
     throw error;
   }
+});
+
+/** "3a contributions · Pillar 3a": the total, and the Account it is broken down to. */
+const drillTitle = ({ name, accountName }: TaxDrill): string =>
+  accountName ? `${name} · ${accountName}` : name;
+
+interface TaxDrillPageProps {
+  searchParams: Promise<PageParams>;
+}
+
+export async function generateMetadata({ searchParams }: TaxDrillPageProps): Promise<Metadata> {
+  return titled(drillTitle(await loadDrill(await searchParams)));
 }
 
 /**
  * The Drill-down (GLOSSARY) of one total of the Tax file: exactly the Transactions and Split
  * lines it counts in its Tax year, with the way back.
  */
-export default async function TaxDrillPage({
-  searchParams,
-}: {
-  searchParams: Promise<PageParams>;
-}) {
+export default async function TaxDrillPage({ searchParams }: TaxDrillPageProps) {
   const params = await searchParams;
   const [drill, fmt] = await Promise.all([loadDrill(params), getFormatter()]);
-  const { year, name, accountName, amounts, chfMinor, unconvertedCount } = drill;
+  const { year, amounts, chfMinor, unconvertedCount } = drill;
 
   return (
     <section className="flex flex-col gap-6">
       <PageHeader
-        title={accountName ? `${name} · ${accountName}` : name}
+        title={drillTitle(drill)}
         back={<BackLink href={taxHref(year)} place="Tax file" />}
         context={
           <p>

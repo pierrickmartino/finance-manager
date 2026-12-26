@@ -220,9 +220,8 @@ describe('paymentRowData', () => {
     expect(row.nextText).toBe('Next around 05.09.2025');
   });
 
-  it('has no yearly cost, as a figure or as text, without an FX rate', () => {
+  it('has no yearly cost without an FX rate', () => {
     const row = paymentRowData(payment, fmt);
     expect(row.yearlyMinor).toBeNull();
-    expect(row.yearlyText).toBeNull();
   });
 });

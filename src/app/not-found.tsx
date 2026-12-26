@@ -1,6 +1,9 @@
 import { PageHeader } from '@/components/page-header';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SECONDARY_BUTTON_CLASS } from '@/components/surface';
+
+export const metadata: Metadata = { title: 'Not found · Finance Manager' };
 
 /**
  * An unknown address, or a record that no longer exists (an Account, a Transaction, a Rule…),

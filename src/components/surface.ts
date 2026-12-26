@@ -86,12 +86,16 @@ export const DOCK_CLASS =
 export const DOCK_BUTTON_CLASS =
   'flex items-center gap-2 rounded-md px-3 py-1.5 font-medium hover:bg-ink/10 aria-expanded:bg-ink/15 disabled:opacity-50';
 /**
+ * What every drawer looks like, whatever it holds (ADR-0058): opaque paper at the screen's right,
+ * edged in the accent, with a deep shadow. The Add drawer wears it over `BACKDROP_CLASS`.
+ */
+export const DRAWER_LOOK_CLASS = 'border-l border-accent/50 bg-paper text-ink shadow-2xl';
+/**
  * A side drawer over the page (the Transaction drawer, ADR-0024): a modal `<dialog>` the full
  * height of the screen at its right, the whole width on a phone. Opaque paper edged in the accent,
  * the page dimmed behind it; it slides in as it opens (`drawer-enter`, in `globals.css`).
  */
-export const DRAWER_CLASS =
-  'drawer-enter fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-[46rem] border-l border-accent/50 bg-paper p-0 text-ink shadow-2xl backdrop:bg-paper/60';
+export const DRAWER_CLASS = `drawer-enter fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-[46rem] ${DRAWER_LOOK_CLASS} p-0 backdrop:bg-paper/60`;
 /**
  * A dialog over the page (the Critique prompt's preview): a modal `<dialog>` centred on the
  * screen, a floating layer (FLOATING_CLASS) with a deep shadow, the page dimmed behind it. It
@@ -110,11 +114,6 @@ export const SEARCH_DIALOG_CLASS = `fixed inset-x-0 top-[10dvh] mx-auto my-0 h-[
  * and is not blurred. Drawn by `DIALOG_CLASS`'s `::backdrop` and the Add drawer's overlay.
  */
 export const BACKDROP_CLASS = 'bg-paper/60';
-/**
- * The Add drawer's sheet (ADR-0046): a floating layer risen from the bottom edge across the whole
- * width, its top corners rounded, with a deep shadow, as `DIALOG_CLASS` is.
- */
-export const SHEET_CLASS = `rounded-t-lg ${FLOATING_CLASS} text-ink shadow-2xl`;
 /**
  * A tile grown over the page into its detail (an Account's tiles, ADR-0050): opaque,
  * unlike the bare tile it grows from, in a floating layer's firmer edge and deep shadow. Its corners are the tile's, set

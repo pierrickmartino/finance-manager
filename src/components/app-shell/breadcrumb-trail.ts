@@ -39,12 +39,14 @@ const OPEN_ITEMS: Record<string, readonly [param: string, kind: SearchItemKind][
 const PLACES: Record<string, string> = {
   pension: 'Pension',
   drill: 'Drill-down',
-  apply: 'Apply Rules',
+  apply: 'Apply all Rules',
   imports: 'Import',
   manual: 'Manual transaction',
 };
 /** The only place with a page of its own to go back up to. */
 const PENSION_SEGMENT = 'pension';
+/** Applies every Rule, or the one its URL names (`?ruleId=`). */
+const APPLY_SEGMENT = 'apply';
 /** Under an Account, these are listed on its Manage tab, so its crumb goes back there. */
 const MANAGE_SEGMENTS: readonly string[] = ['imports', 'manual'];
 
@@ -88,6 +90,9 @@ export function trailOf(
   const nested = segments.flatMap((segment): Crumb[] => {
     const label = PLACES[segment];
     if (!label) return itemCrumb(items.find((item) => item.id === segment));
+    if (segment === APPLY_SEGMENT && params.get('ruleId')) {
+      return [{ label: 'Apply Rule', href: null, item: null }];
+    }
     const href = segment === PENSION_SEGMENT ? `${page.href}/${segment}` : null;
     return [{ label, href, item: null }];
   });

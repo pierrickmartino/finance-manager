@@ -1,5 +1,6 @@
 'use client';
 
+import { TransactionAmount } from '@/components/transaction-amount';
 import { GoLink } from '@/components/links';
 import Link from 'next/link';
 import { Icon } from '@/components/app-shell/icon';
@@ -177,13 +178,17 @@ export function GroupTransactions({
                     {transaction.payee?.name ?? <span className="text-muted">—</span>}
                   </td>
                   <td className={`${DATA_NUMBER_CLASS} font-medium`}>
-                    {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
+                    <TransactionAmount
+                      minor={transaction.amountMinor}
+                      currency={transaction.currency}
+                      fmt={fmt}
+                    />
                   </td>
                   <td className={`${DATA_CELL_CLASS} w-0 whitespace-nowrap`}>
                     <Link
                       href={ruleFromTransactionHref(transaction.id)}
-                      aria-label={`Create rule from ${name} on ${date}`}
-                      title="Create rule"
+                      aria-label={`Create Rule from ${name} on ${date}`}
+                      title="Create Rule"
                       className={ICON_BUTTON_CLASS.quiet}
                     >
                       <Icon name="rules" />

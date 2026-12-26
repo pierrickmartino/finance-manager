@@ -1,3 +1,4 @@
+import { TransactionAmount } from '@/components/transaction-amount';
 import type { Formatter } from '@/lib/format';
 import type { Ledger, LedgerMovementRow } from '@/server/services/accounts/ledger';
 import { classificationKindClass } from '../../../transactions/transaction-display';
@@ -17,7 +18,6 @@ export function LatestRows({ ledger, fmt }: { ledger: Ledger; fmt: Formatter }) 
     return <p className="text-sm text-muted">No {items} in this Period.</p>;
   }
   const { currency } = ledger.account;
-  const amount = (minor: number) => fmt.amount(minor, { currency, hasCurrencyCode: false });
   return (
     <>
       <p className="mb-1 text-xs text-muted">
@@ -41,10 +41,17 @@ export function LatestRows({ ledger, fmt }: { ledger: Ledger; fmt: Formatter }) 
                   {classificationText(row.classification)}
                 </span>
               )}
-              <span
-                className={`shrink-0 text-right font-medium tabular-nums md:w-28 ${row.kind === 'transaction' && row.amountMinor > 0 ? 'text-positive' : ''}`}
-              >
-                {amount(row.kind === 'transaction' ? row.amountMinor : row.balanceAfterMinor)}
+              <span className="shrink-0 text-right font-medium tabular-nums md:w-28">
+                {row.kind === 'transaction' ? (
+                  <TransactionAmount
+                    minor={row.amountMinor}
+                    currency={currency}
+                    fmt={fmt}
+                    hasCurrencyCode={false}
+                  />
+                ) : (
+                  fmt.amount(row.balanceAfterMinor, { currency, hasCurrencyCode: false })
+                )}
               </span>
             </li>
           ))}

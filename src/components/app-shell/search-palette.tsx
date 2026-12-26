@@ -1,8 +1,8 @@
 'use client';
 
+import { TransactionAmount } from '@/components/transaction-amount';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { amountClass } from '@/app/transactions/transaction-display';
 import { useFormatter } from '@/components/formatter-provider';
 import { SEARCH_DIALOG_CLASS } from '@/components/surface';
 import {
@@ -187,8 +187,8 @@ function TransactionRow({ hit, onPick }: RowProps & { hit: TransactionHit }) {
       <span className="ml-auto text-xs whitespace-nowrap text-muted tabular-nums">
         {fmt.date(hit.bookingDate)}
       </span>
-      <span className={`whitespace-nowrap tabular-nums ${amountClass(hit.amountMinor)}`}>
-        {fmt.amount(hit.amountMinor, { currency: hit.currency })}
+      <span className="whitespace-nowrap">
+        <TransactionAmount minor={hit.amountMinor} currency={hit.currency} fmt={fmt} />
       </span>
     </CommandItem>
   );

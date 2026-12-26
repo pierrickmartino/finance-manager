@@ -213,7 +213,7 @@ export function BalanceFilters({ date, since, kind, today, onShowDate }: Balance
         // Remounted as the playhead moves, so it always reads its date.
         key={date}
         id={dateId}
-        label="Balances on"
+        label="Balances date"
         name="date"
         value={date}
         className={TOUCH_HEIGHT}

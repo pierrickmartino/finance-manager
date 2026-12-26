@@ -1,3 +1,4 @@
+import { TransactionAmount } from '@/components/transaction-amount';
 import {
   DATA_DATE_CLASS,
   DATA_CELL_CLASS,
@@ -15,6 +16,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
+import { namedMetadata } from '@/server/page-metadata';
 import { getAccount } from '@/server/services/accounts';
 import { NotFoundError } from '@/server/services/errors';
 import { getImport, listImportTransactions } from '@/server/services/imports';
@@ -22,7 +24,13 @@ import { deleteImportedTransactionAction, undoImportAction } from '../../../../i
 import { ConfirmActionButton } from '../../../../imports/confirm-action-button';
 import { NavTransition } from '@/components/nav-transition';
 
-export const metadata: Metadata = { title: 'Import · Finance Manager' };
+export async function generateMetadata({ params }: ImportPageProps): Promise<Metadata> {
+  const { importId } = await params;
+  return namedMetadata(async () => {
+    const found = await getImport(await getServiceContext(), importId);
+    return importTitle(found.fileName);
+  });
+}
 
 interface ImportPageProps {
   params: Promise<{ id: string; importId: string }>;
@@ -37,6 +45,8 @@ async function orNotFound<T>(read: Promise<T>): Promise<T> {
     throw error;
   }
 }
+
+const importTitle = (fileName: string): string => `Import ${fileName}`;
 
 /** What undoing the Import does to its Transactions, as the confirmation asks it. */
 function undoQuestion(transactionCount: number, linkedCount: number): string {
@@ -62,14 +72,13 @@ export default async function ImportPage({ params }: ImportPageProps) {
   );
   // An Import is shown under its own Account only.
   if (found.accountId !== account.id) notFound();
-  const money = (minor: number) => fmt.amount(minor, { currency: account.currency });
   const historyHref = `/history?entityType=import&entityId=${encodeURIComponent(found.id)}`;
 
   return (
     <NavTransition>
       <section className="flex flex-col gap-6">
         <PageHeader
-          title={`Import ${found.fileName}`}
+          title={importTitle(found.fileName)}
           context={
             <>
               <p>
@@ -102,7 +111,7 @@ export default async function ImportPage({ params }: ImportPageProps) {
           }
           head={
             <>
-              <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Booking date</th>
+              <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Date</th>
               <th className={DATA_HEAD_CLASS}>Counterparty</th>
               <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Reference</th>
               <th className={DATA_NUMBER_HEAD_CLASS}>Amount</th>
@@ -130,7 +139,11 @@ export default async function ImportPage({ params }: ImportPageProps) {
                 {transaction.bankReference ?? '—'}
               </td>
               <td className={`${DATA_NUMBER_CLASS} font-medium`}>
-                {money(transaction.amountMinor)}
+                <TransactionAmount
+                  minor={transaction.amountMinor}
+                  currency={account.currency}
+                  fmt={fmt}
+                />
               </td>
               <td className="w-0 py-1 pr-3 align-middle">
                 <ConfirmActionButton

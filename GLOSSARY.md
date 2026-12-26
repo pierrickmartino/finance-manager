@@ -176,7 +176,7 @@ The one button at the top right of a page that lists items, from which they are 
 _Avoid_: New button, create button, plus button
 
 **Add drawer**:
-The drawer rising from the bottom of the screen in which any item is created (a Bank, an Account, a Manual transaction, a Mortgage, a Tranche and every other), opened from the Add button at the top right of the page that lists it. It is the only place an item is created.
+The drawer at the right of the screen in which any item is created (a Bank, an Account, a Manual transaction, a Mortgage, a Tranche and every other), opened from the Add button at the top right of the page that lists it. It is the only place an item is created.
 _Avoid_: Create modal, new panel, sheet, create form
 
 **Transfer**:

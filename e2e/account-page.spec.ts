@@ -209,6 +209,16 @@ test('a phone shows every button whole', async ({ page }) => {
   }
 });
 
+test('the tabs stand at one height on the Ledger and on Manage', async ({ page }) => {
+  const { path } = await seedAccount('Still tabs');
+  const top = async (tab: string) => {
+    await page.goto(`${path}?tab=${tab}`);
+    const tabs = page.getByRole('navigation', { name: 'Account' });
+    return Math.round((await tabs.boundingBox())!.y);
+  };
+  expect(await top('manage')).toBe(await top('ledger'));
+});
+
 test('the tab names the Account, and a missing one leads back to Accounts', async ({ page }) => {
   const { name, path } = await seedAccount('Titled');
   await page.goto(path);
