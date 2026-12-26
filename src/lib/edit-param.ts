@@ -27,6 +27,9 @@ export const EDIT_KINDS = [
   'category-group',
   'bank',
   'tax-group',
+  'account',
+  'mortgage',
+  'tranche',
 ] as const;
 
 export type EditKind = (typeof EDIT_KINDS)[number];

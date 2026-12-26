@@ -70,9 +70,11 @@ test('creates, edits and archives an Account, then finds each change in History'
   await expect(page.getByRole('heading', { name: renamed })).toBeVisible();
 
   // Archive
+  const settings = await openAccountSettings(page);
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Archive Account' }).click();
   await expect(page.getByText(/Archived on/)).toBeVisible();
+  await expect(settings).toBeHidden();
 
   await page.goto('/accounts');
   await expect(accountListEntry(page, renamed)).toContainText('(archived)');

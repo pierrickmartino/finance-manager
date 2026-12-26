@@ -14,9 +14,8 @@ import { withServices } from './support/services';
 
 /** Saves the Account's settings and waits for the answer, so leaving the page loses nothing. */
 async function saveSettings(page: Page): Promise<void> {
-  const answered = page.waitForResponse((response) => response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Save' }).click();
-  await (await answered).finished();
+  await expect(page.getByRole('dialog', { name: 'Edit Account' })).toBeHidden();
 }
 
 /** Opens one Holder's Edit drawer from its card on the Pension page. */
@@ -73,7 +72,6 @@ test('adds a Holder, names it on a 3a Account and sees that Account in its total
   await openAccountSettings(page);
   await chooseOption(page.getByLabel('Holder (optional)'), holder);
   await saveSettings(page);
-  await expect(page.getByLabel('Holder (optional)')).toHaveText(holder);
 
   await page.goto('/accounts/pension');
   const section = page.getByRole('region', { name: holder });
@@ -100,7 +98,6 @@ test('adds a Holder, names it on a 3a Account and sees that Account in its total
   await chooseOption(page.getByLabel('Kind'), 'Savings');
   await expect(page.getByLabel('Holder (optional)')).toHaveCount(0);
   await saveSettings(page);
-  await expect(page.getByLabel('Kind')).toHaveText('Savings');
   await page.goto('/accounts/pension');
   await expect(section).toContainText('Total CHF 0');
 

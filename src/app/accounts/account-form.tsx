@@ -1,20 +1,13 @@
 'use client';
 
 import { BASE_CURRENCY } from '@/lib/currency';
-import {
-  startTransition,
-  useActionState,
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type RefObject,
-} from 'react';
+import { useActionState, useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { AddDrawerForm, useAddDrawer } from '@/components/add-drawer';
+import { EditDrawerForm } from '@/components/edit-drawer';
 import { ChoiceField } from '@/components/choice-field';
 import { useFormatter } from '@/components/formatter-provider';
 import { DateInputField } from '@/components/date-field';
-import { FieldError, SubmitButton, TextField, type SubmitTone } from '@/components/form';
+import { FieldError, TextField } from '@/components/form';
 import type { ActionResult } from '@/server/actions';
 import {
   ACCOUNT_KIND_LABELS,
@@ -27,7 +20,7 @@ import type { Account } from '@/server/services/accounts';
 import type { Bank } from '@/server/services/banks';
 import type { Holder } from '@/server/services/pension';
 import { usePendingGo } from './accounts-pending';
-import { createAccountAction } from './actions';
+import { createAccountAction, updateAccountAction } from './actions';
 import { currencyChoices } from './currencies';
 import { accountFormErrors, missingFieldErrors, withoutField } from './form-errors';
 
@@ -40,11 +33,6 @@ const FORMAT_OPTIONS = [
   { value: '', label: 'None (manual)' },
   ...IMPORT_FORMATS.map((format) => ({ value: format, label: IMPORT_FORMAT_LABELS[format] })),
 ];
-
-type AccountAction = (
-  previous: ActionResult<Account> | null,
-  formData: FormData,
-) => Promise<ActionResult<Account>>;
 
 /** What the Account form's errors hold, and how a form reports to them. */
 interface AccountFormErrors {
@@ -226,31 +214,23 @@ function AccountFields({ banks, holders, errors, account, defaultKind }: Account
   );
 }
 
-interface AccountFormProps {
+interface EditAccountFormProps {
   banks: Bank[];
   holders: Holder[];
   /** Prefills the form. */
   account: Account;
-  action: AccountAction;
-  submitLabel: string;
-  /** The submit button's weight; secondary where another form holds the view's main action. */
-  submitTone?: SubmitTone;
 }
 
-/** An Account's settings, edited where the Account is managed. */
-export function AccountForm({
-  banks,
-  holders,
-  account,
-  action,
-  submitLabel,
-  submitTone,
-}: AccountFormProps) {
+/** The Edit drawer's Account form: the fields it was added with. */
+export function EditAccountForm({ banks, holders, account }: EditAccountFormProps) {
+  const { finish } = useAddDrawer();
   const { errors, fieldsRef, onChange, checkMissing, settle, rejections } = useAccountFormErrors();
   const [state, formAction, isPending] = useActionState(
     async (previous: ActionResult<Account> | null, formData: FormData) => {
-      const result = await action(previous, formData);
+      if (!checkMissing(formData)) return previous;
+      const result = await updateAccountAction(account.id, previous, formData);
       settle(result);
+      if (result.ok) finish({ announce: `Account ${result.data.name} saved.` });
       return result;
     },
     null,
@@ -258,31 +238,13 @@ export function AccountForm({
   useFocusOnRejection(fieldsRef, rejections, isPending);
   const generalError = generalErrorOf(state);
 
-  // Submitted through the action without React's automatic form reset, so a rejected form keeps
-  // what the user typed.
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    if (checkMissing(formData)) startTransition(() => formAction(formData));
-  };
-
   return (
-    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-3">
-      <div ref={fieldsRef} onChange={onChange} className="flex flex-col gap-3">
+    <EditDrawerForm action={formAction} isPending={isPending} noValidate>
+      <div ref={fieldsRef} onChange={onChange} className="flex flex-col gap-4">
         <AccountFields banks={banks} holders={holders} errors={errors} account={account} />
       </div>
-      <div>
-        <SubmitButton isPending={isPending} tone={submitTone}>
-          {submitLabel}
-        </SubmitButton>
-      </div>
       {generalError && <FieldError message={generalError} />}
-      {state?.ok && (
-        <p role="status" className="text-sm text-positive">
-          Saved.
-        </p>
-      )}
-    </form>
+    </EditDrawerForm>
   );
 }
 

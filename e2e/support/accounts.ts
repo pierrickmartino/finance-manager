@@ -71,10 +71,15 @@ export async function openAccountManage(page: Page, name: string): Promise<void>
   await expect(page).toHaveURL(/\?tab=manage$/);
 }
 
-/** On the Manage tab: unfolds the Account's Settings (its form and Archive), folded by default. */
-export async function openAccountSettings(page: Page): Promise<void> {
-  await page.getByRole('heading', { name: 'Settings', level: 2 }).click();
-  await expect(page.getByRole('button', { name: 'Save' })).toBeVisible();
+/** On an Account's page: opens its settings (its form and Archive) in the Edit drawer. */
+export async function openAccountSettings(page: Page): Promise<Locator> {
+  await page
+    .getByTestId('page-header')
+    .getByRole('link', { name: /^Edit / })
+    .click();
+  const drawer = page.getByRole('dialog', { name: 'Edit Account', exact: true });
+  await expect(drawer.getByRole('button', { name: 'Save' })).toBeVisible();
+  return drawer;
 }
 
 /** Opens a tile of the Account page's Ledger tab (ADR-0050) and returns its dialog. */

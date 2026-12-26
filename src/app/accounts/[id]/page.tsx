@@ -14,17 +14,23 @@ import { readLedger } from '@/server/services/accounts/ledger';
 import { latestTransactionDate } from '@/server/services/accounts/latest-transaction';
 import { checkCompleteness } from '@/server/services/completeness';
 import { swissToday } from '@/lib/dates';
+import { listBanks } from '@/server/services/banks';
+import { listHolders } from '@/server/services/pension';
 import { listBalanceSnapshots } from '@/server/services/balance-snapshots';
 import { NotFoundError } from '@/server/services/errors';
 import { findMortgageOfTranche } from '@/server/services/mortgages';
 import { mortgagePath } from '@/app/mortgages/view';
 import { accountTabOf, ledgerPresetOf, manageSectionHref } from '@/lib/accounts/links';
+import { EditAccountForm } from '../account-form';
+import { ArchiveAccountButton } from './archive-account-button';
 import { AccountTabs } from './account-tabs';
 import { CompletenessNotice } from './completeness-notice';
 import { LedgerTab } from './ledger-tab';
 import { ManageTab } from './manage-tab';
 import { MismatchNotice } from './mismatch-notice';
 import { AddDrawers } from './add-drawers';
+import { EditButton } from '@/components/edit-button';
+import { EditDrawer } from '@/components/edit-drawer';
 import { AddButton } from '@/components/add-button';
 import {
   HEADLINE_AMOUNT_CLASS,
@@ -63,7 +69,8 @@ async function orNotFound<T>(read: Promise<T>): Promise<T> {
  * and the notice of what the Completeness check found.
  * Its Add button adds a Manual transaction or a Balance snapshot to it, in the Add drawer
  * (`?add=manual-transaction`, `?add=balance-snapshot`, ADR-0046); beside it, an Account with an
- * Import format links to its Import form.
+ * Import format links to its Import form. Edit opens its settings and Archive in the Edit drawer
+ * (`?edit=account`, ADR-0058), from either tab.
  */
 export default async function AccountPage({ params, searchParams }: AccountPageProps) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
@@ -72,16 +79,19 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
   const ctx = await getServiceContext();
   const today = swissToday();
   // All read at once, keyed by the id: a missing Account turns into the 404 page.
-  const [account, snapshots, mortgage, fmt, completeness, latestDate] = await orNotFound(
-    Promise.all([
-      getAccount(ctx, id),
-      listBalanceSnapshots(ctx, id),
-      findMortgageOfTranche(ctx, id),
-      getFormatter(),
-      checkCompleteness(ctx, { today }),
-      latestTransactionDate(ctx, id),
-    ]),
-  );
+  const [account, snapshots, mortgage, fmt, completeness, latestDate, banks, holders] =
+    await orNotFound(
+      Promise.all([
+        getAccount(ctx, id),
+        listBalanceSnapshots(ctx, id),
+        findMortgageOfTranche(ctx, id),
+        getFormatter(),
+        checkCompleteness(ctx, { today }),
+        latestTransactionDate(ctx, id),
+        listBanks(ctx),
+        listHolders(ctx),
+      ]),
+    );
   const ledger = tab === 'ledger' ? await readLedger(ctx, { accountId: id, preset, today }) : null;
   const hasTiles = ledger !== null && ledger.mode !== 'empty';
   const canImport = account.importFormat !== null && account.archivedAt === null;
@@ -122,14 +132,20 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
               </>
             }
             secondary={
-              canImport && (
-                <Link
-                  href={manageSectionHref(account.id, 'import-file')}
-                  className={`touch-target ${SECONDARY_BUTTON_CLASS}`}
-                >
-                  Import a file
-                </Link>
-              )
+              <>
+                {canImport && (
+                  // No room for it on a phone, where Manage opens on the Import form.
+                  <Link
+                    href={manageSectionHref(account.id, 'import-file')}
+                    className={`touch-target max-sm:hidden ${SECONDARY_BUTTON_CLASS}`}
+                  >
+                    Import a file
+                  </Link>
+                )}
+                <EditButton kind="account" isInHeader label={`Edit ${account.name}`}>
+                  Edit
+                </EditButton>
+              </>
             }
             period={
               hasTiles && (
@@ -204,6 +220,13 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
             />
           )}
           <AddDrawers account={account} today={today} />
+          <EditDrawer
+            kind="account"
+            title="Edit Account"
+            deletion={!account.archivedAt && <ArchiveAccountButton accountId={account.id} />}
+          >
+            <EditAccountForm banks={banks} holders={holders} account={account} />
+          </EditDrawer>
         </section>
       </PeriodPendingProvider>
     </NavTransition>

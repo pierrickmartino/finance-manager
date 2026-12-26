@@ -11,13 +11,12 @@ import { createRealEstate } from '../real-estate';
 import { createManualTransaction } from '../transactions/manual';
 import {
   addTranche,
-  changeMortgageRealEstate,
+  updateMortgage,
   createMortgage,
   findMortgageOfTranche,
   getMortgageSummary,
   listMortgages,
   listTrancheCandidates,
-  renameMortgage,
   updateTrancheTerms,
   type TrancheInput,
   type TrancheTermsInput,
@@ -80,7 +79,7 @@ describe('Mortgages', () => {
   it('renames a Mortgage', async () => {
     const mortgage = await createSecuredMortgage(t.ctx, { name: 'Home' });
 
-    const renamed = await renameMortgage(t.ctx, mortgage.id, { name: 'Chalet' });
+    const renamed = await updateMortgage(t.ctx, mortgage.id, { name: 'Chalet' });
 
     expect(renamed).toEqual({ id: mortgage.id, name: 'Chalet' });
     expect(await listMortgages(t.ctx)).toEqual([renamed]);
@@ -103,13 +102,29 @@ describe('Mortgages', () => {
       code: 'conflict',
       message: 'A Mortgage named "home" already exists',
     });
-    await expect(renameMortgage(t.ctx, other.id, { name: 'HOME' })).rejects.toMatchObject({
+    await expect(updateMortgage(t.ctx, other.id, { name: 'HOME' })).rejects.toMatchObject({
       code: 'conflict',
     });
   });
 
+  it('saves its name and Real Estate as one change', async () => {
+    const house = await createRealEstate(t.ctx, { name: 'House' });
+    const chalet = await createRealEstate(t.ctx, { name: 'Chalet' });
+    const mortgage = await createMortgage(t.ctx, { name: 'Home', realEstateId: house.id });
+
+    await updateMortgage(t.ctx, mortgage.id, { name: 'Mountain', realEstateId: chalet.id });
+
+    expect(await getMortgageSummary(t.ctx, mortgage.id, { date: '2025-01-01' })).toMatchObject({
+      name: 'Mountain',
+      realEstate: { id: chalet.id },
+    });
+    const [first, second] = await listHistory(t.ctx, { entityType: 'mortgage' });
+    expect(first!.batchId).toBe(second!.batchId);
+    expect([first!.field, second!.field].sort()).toEqual(['name', 'realEstateId']);
+  });
+
   it('refuses to rename a Mortgage that does not exist', async () => {
-    await expect(renameMortgage(t.ctx, 'nope', { name: 'X' })).rejects.toMatchObject({
+    await expect(updateMortgage(t.ctx, 'nope', { name: 'X' })).rejects.toMatchObject({
       code: 'not_found',
       message: 'Mortgage not found',
     });
@@ -143,7 +158,7 @@ describe("a Mortgage's Real Estate", () => {
     const chalet = await createRealEstate(t.ctx, { name: 'Chalet' });
     const mortgage = await createMortgage(t.ctx, { name: 'Home', realEstateId: house.id });
 
-    await changeMortgageRealEstate(t.ctx, mortgage.id, { realEstateId: chalet.id });
+    await updateMortgage(t.ctx, mortgage.id, { realEstateId: chalet.id });
 
     expect(await getMortgageSummary(t.ctx, mortgage.id, { date: '2025-01-01' })).toMatchObject({
       realEstate: { id: chalet.id, name: 'Chalet' },
@@ -175,11 +190,12 @@ describe("a Mortgage's Real Estate", () => {
     const mortgage = await createMortgage(t.ctx, { name: 'Home', realEstateId: house.id });
 
     await expect(
-      changeMortgageRealEstate(t.ctx, mortgage.id, { realEstateId: crypto.randomUUID() }),
+      updateMortgage(t.ctx, mortgage.id, { realEstateId: crypto.randomUUID() }),
     ).rejects.toMatchObject({ code: 'not_found', message: 'Real Estate not found' });
-    await expect(
-      changeMortgageRealEstate(t.ctx, 'nope', { realEstateId: house.id }),
-    ).rejects.toMatchObject({ code: 'not_found', message: 'Mortgage not found' });
+    await expect(updateMortgage(t.ctx, 'nope', { realEstateId: house.id })).rejects.toMatchObject({
+      code: 'not_found',
+      message: 'Mortgage not found',
+    });
   });
 });
 

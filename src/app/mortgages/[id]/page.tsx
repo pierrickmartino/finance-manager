@@ -1,4 +1,4 @@
-import { presetDates } from '@/lib/analytics/period';
+import { presetDates, type PeriodPreset } from '@/lib/analytics/period';
 import { loadDataStart } from '@/server/services/analytics/data-start';
 import { PeriodDates } from '@/components/period-dates';
 import { PageHeader } from '@/components/page-header';
@@ -9,6 +9,8 @@ import { PeriodPendingProvider, PeriodPendingRegion } from '@/app/analytics/peri
 import { FigureLink } from '@/app/analytics/card/figure-link';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
+import { EditButton } from '@/components/edit-button';
+import { EditDrawer } from '@/components/edit-drawer';
 import {
   BADGE_CLASS,
   SECTION_TITLE_CLASS,
@@ -17,6 +19,7 @@ import {
 } from '@/components/surface';
 import { accountHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
+import { editHref } from '@/lib/edit-param';
 import { realEstatePath } from '@/lib/real-estate/links';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
@@ -30,13 +33,13 @@ import {
   listTrancheCandidates,
   readMortgageOverPeriod,
   type MortgageSummary,
+  type PledgeCandidate,
   type PledgedSummary,
 } from '@/server/services/mortgages';
 import { listRealEstate } from '@/server/services/real-estate';
-import { AddTrancheForm, UnpledgeButton } from '../mortgage-forms';
-import { mortgagePeriodOf, type MortgageParams } from '../view';
+import { AddTrancheForm, EditMortgageForm, PledgeForm, UnpledgeButton } from '../mortgage-forms';
+import { mortgagePath, mortgagePeriodHref, mortgagePeriodOf, type MortgageParams } from '../view';
 import { MortgageFigures } from './key-figures';
-import { ManageMortgage } from './manage-mortgage';
 import { MortgagePeriodControl } from './mortgage-period-control';
 import { PeriodBreakdown, PeriodSection } from './period-section';
 import {
@@ -73,9 +76,9 @@ async function orNotFound<T>(read: Promise<T>): Promise<T> {
  * page's Period and the time left to the next Maturity date), then each Tranche as a bar from its
  * start to its Maturity date on one shared axis with today marked, then over the page's own
  * Period (`?period=`, Last 12 months when absent) its Mortgage interest and Debt reduction beside
- * the Pledged 3a Accounts, then each Tranche's and Pledged 3a's figures over the Period. Every
- * form to edit folds away at the foot; a Tranche is added from the Add button, in the Add drawer
- * (`?add=tranche`, ADR-0046), the Mortgage fixed.
+ * the Pledged 3a Accounts, then each Tranche's and Pledged 3a's figures over the Period. The Mortgage
+ * is edited from its header, a Tranche from its row (ADR-0058); a Tranche is added from the Add button,
+ * in the Add drawer (`?add=tranche`, ADR-0046), the Mortgage fixed.
  */
 export default async function MortgagePage({ params, searchParams }: MortgagePageProps) {
   const { id } = await params;
@@ -107,7 +110,7 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
             context={
               <>
                 <PeriodDates dates={dates[preset]} presetDates={dates} />
-                <SecuredOn realEstate={summary.realEstate} />
+                <SecuredOn summary={summary} period={preset} />
               </>
             }
             // Keyed by Period, so More shows the Period read once a pick arrives.
@@ -119,24 +122,34 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
                 today={today}
               />
             }
+            secondary={
+              <EditButton kind="mortgage" isInHeader label={`Edit ${summary.name}`}>
+                Edit
+              </EditButton>
+            }
             primary={<AddButton choices={[{ kind: 'tranche', item: 'Tranche' }]} />}
           />
           <PeriodPendingRegion>
             <div className="flex flex-col gap-8">
               <MortgageFigures summary={summary} period={period} fmt={fmt} />
-              <TrancheTimeline summary={summary} fmt={fmt} />
+              <TrancheTimeline summary={summary} period={preset} fmt={fmt} />
               <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-2">
                 <PeriodSection period={period} fmt={fmt} />
-                <PledgedSection summary={summary} fmt={fmt} />
+                <PledgedSection summary={summary} candidates={pledgeCandidates} fmt={fmt} />
               </div>
               <PeriodBreakdown period={period} fmt={fmt} />
             </div>
           </PeriodPendingRegion>
-          <ManageMortgage
-            summary={summary}
-            pledgeCandidates={pledgeCandidates}
-            realEstate={realEstate}
-          />
+          <EditDrawer kind="mortgage" title="Edit Mortgage">
+            <EditMortgageForm
+              mortgage={{
+                id: summary.id,
+                name: summary.name,
+                realEstateId: summary.realEstate?.id ?? null,
+              }}
+              realEstate={realEstate}
+            />
+          </EditDrawer>
           <AddDrawer
             kind="tranche"
             title="Add Tranche"
@@ -154,15 +167,22 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
   );
 }
 
+/** The Mortgage page over this Period with its Edit drawer open. */
+function editMortgageHref(id: string, period: PeriodPreset): string {
+  const { search } = new URL(mortgagePeriodHref(id, period), 'http://page');
+  return editHref(mortgagePath(id), search, { kind: 'mortgage' });
+}
+
 /** The Real Estate the Mortgage is secured on, linked; or a prompt to choose one. */
-function SecuredOn({ realEstate }: { realEstate: MortgageSummary['realEstate'] }) {
+function SecuredOn({ summary, period }: { summary: MortgageSummary; period: PeriodPreset }) {
+  const { id, realEstate } = summary;
   if (realEstate === null) {
     return (
       <p className="flex flex-wrap items-center gap-2">
         <span className={BADGE_CLASS.warning}>No Real Estate</span>
-        <a href="#real-estate-of-mortgage" className={TEXT_LINK_CLASS}>
+        <Link href={editMortgageHref(id, period)} scroll={false} className={TEXT_LINK_CLASS}>
           Choose the Real Estate it is secured on
-        </a>
+        </Link>
       </p>
     );
   }
@@ -176,13 +196,15 @@ function SecuredOn({ realEstate }: { realEstate: MortgageSummary['realEstate'] }
   );
 }
 
-interface SummaryProps {
+interface PledgedSectionProps {
   summary: MortgageSummary;
+  /** The 3a Accounts pledged to no Mortgage yet. */
+  candidates: readonly PledgeCandidate[];
   fmt: Formatter;
 }
 
-/** The 3a Accounts pledged to the Mortgage today; pledging another is under Manage. */
-function PledgedSection({ summary, fmt }: SummaryProps) {
+/** The 3a Accounts pledged to the Mortgage today, and the choice of another to pledge. */
+function PledgedSection({ summary, candidates, fmt }: PledgedSectionProps) {
   return (
     <section aria-labelledby="pledged" className="flex flex-col">
       <h2 id="pledged" className={`${SECTION_TITLE_CLASS} pb-2`}>
@@ -195,6 +217,9 @@ function PledgedSection({ summary, fmt }: SummaryProps) {
       ) : (
         <PledgedTable mortgageId={summary.id} pledged={summary.pledged} fmt={fmt} />
       )}
+      <div className="pt-2">
+        <PledgeForm mortgageId={summary.id} candidates={candidates} />
+      </div>
     </section>
   );
 }

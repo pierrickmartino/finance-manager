@@ -3,7 +3,7 @@ import { setupTestDatabase } from '@test/support/db';
 import { createSecuredMortgage } from '@test/support/mortgages';
 import { createAccount } from '../accounts';
 import { createBank } from '../banks';
-import { addTranche, changeMortgageRealEstate, type TrancheInput } from '../mortgages';
+import { addTranche, updateMortgage, type TrancheInput } from '../mortgages';
 import { createRealEstate } from '../real-estate';
 import { createManualTransaction } from '../transactions/manual';
 import { listAttentionItems, markAttentionSeen, type AttentionItem } from '.';
@@ -236,7 +236,7 @@ describe('Mortgage naming no Real Estate item', () => {
     const mortgageId = await seedUnlinkedMortgage('Lake house');
     const house = await createRealEstate(t.ctx, { name: 'House' });
 
-    await changeMortgageRealEstate(t.ctx, mortgageId, { realEstateId: house.id });
+    await updateMortgage(t.ctx, mortgageId, { realEstateId: house.id });
 
     expect(await noRealEstateItems()).toEqual([]);
   });
