@@ -256,7 +256,6 @@ test('edits a Rule with the same fields as the Add drawer', async ({ page }) => 
   const name = `Edit rule ${suffix}`;
   const renamed = `Edited rule ${suffix}`;
   const tagName = `edit ${suffix}`;
-  page.on('dialog', (dialog) => void dialog.accept());
   await addTag(page, tagName);
 
   await page.goto('/rules?add=rule');
@@ -271,14 +270,34 @@ test('edits a Rule with the same fields as the Add drawer', async ({ page }) => 
   await expect(detail.getByRole('switch', { name: 'Disabled' })).toBeVisible();
 
   await detail.getByRole('link', { name: 'Edit Rule', exact: true }).click();
-  const form = page.getByRole('form', { name: 'Rule' });
+  const editing = page.getByRole('dialog', { name: 'Edit Rule' });
+  const form = editing.getByRole('form', { name: 'Rule' });
   await expect(form.getByLabel('Name', { exact: true })).toHaveValue(name);
   await expect(form.getByRole('checkbox', { name: tagName })).toBeChecked();
   await expect(form.getByRole('checkbox', { name: 'Enabled' })).not.toBeChecked();
+
+  // Closing with a change asks first, one that touches no field (a condition added) included
+  await form.getByRole('button', { name: 'Add condition' }).click();
+  page.once('dialog', (dialog) => {
+    expect(dialog.message()).toBe('Discard unsaved changes?');
+    void dialog.dismiss();
+  });
+  await page.keyboard.press('Escape');
+  await expect(editing).toBeVisible();
+  await form.getByRole('button', { name: 'Remove condition 2' }).click();
+
   await form.getByLabel('Name', { exact: true }).fill(renamed);
   await form.getByRole('checkbox', { name: 'Enabled' }).check();
-  await form.getByRole('button', { name: 'Save Rule' }).click();
-  await expect(page).toHaveURL(/\/rules$/);
+  await editing.getByRole('button', { name: 'Save' }).click();
+
+  // It closes on the Rule, saved, with focus back on its Edit button
+  await expect(editing).toBeHidden();
+  await expect(page).toHaveURL(/\/rules\?rule=[0-9a-f-]+$/);
+  await expect(page.getByRole('status').filter({ hasText: `Rule ${renamed} saved.` })).toHaveCount(
+    1,
+  );
+  await expect(page.getByRole('article', { name: renamed })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Edit Rule', exact: true })).toBeFocused();
 
   await page.goto(`/rules?q=${suffix}`);
   await page
@@ -287,6 +306,7 @@ test('edits a Rule with the same fields as the Add drawer', async ({ page }) => 
     .click();
   const edited = page.getByRole('article', { name: renamed });
   await expect(edited.getByRole('switch', { name: 'Enabled' })).toBeVisible();
+  page.once('dialog', (dialog) => void dialog.accept());
   await edited.getByRole('button', { name: 'Delete' }).click();
   await expect(edited).toHaveCount(0);
 });

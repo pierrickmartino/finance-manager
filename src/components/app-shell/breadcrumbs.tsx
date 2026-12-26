@@ -14,7 +14,7 @@ import { SiblingMenu } from './sibling-menu';
 import type { ServedSearchItems } from './stream-search-items';
 
 /** The pages whose detail pages slide (`NavTransition`): going up from one slides back. */
-const SLIDING_PAGES: readonly string[] = ['/accounts', '/mortgages', '/rules'];
+const SLIDING_PAGES: readonly string[] = ['/accounts', '/mortgages'];
 
 /**
  * Where the reader stands, and the app's navigation (ADR-0055). Each crumb has a menu of what

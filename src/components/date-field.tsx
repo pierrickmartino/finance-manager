@@ -9,6 +9,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useClosestDialog } from '@/components/use-closest-dialog';
 import { parseDate } from '@/lib/format/parse-date';
 import { cn } from '@/lib/utils';
 
@@ -56,6 +57,7 @@ export function DateField({
   const [shownValue, setShownValue] = useState(value);
   const [isPicking, setIsPicking] = useState(false);
   const field = useRef<HTMLInputElement>(null);
+  const dialog = useClosestDialog(field);
   const iso = text.trim() === '' ? '' : parseDate(text, dateFormat);
   // A new value from outside (a Rule's conditions moving up) replaces what is shown; the value
   // this field reported itself leaves the text as typed.
@@ -118,6 +120,7 @@ export function DateField({
         aria-label={`${label} on a calendar`}
         align="start"
         className="w-auto"
+        container={dialog}
         // The Calendar puts focus on the chosen day (or today) itself, not on its first button.
         onOpenAutoFocus={(event) => event.preventDefault()}
       >

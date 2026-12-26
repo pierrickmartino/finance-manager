@@ -11,6 +11,7 @@ import {
   fillManualTransaction,
   openAccountAdd,
 } from './support/manual-transactions';
+import { transactionDrawer } from './support/transactions';
 import { withServices } from './support/services';
 
 /** Creates a Bank and a manual Account (no Import format) and opens the Account page. */
@@ -146,17 +147,48 @@ test('enters several Manual transactions in a row from the Add drawer, then chec
   // Fix a typo, then delete a row
   await entry.getByRole('link', { name: 'Migros', exact: true }).click();
   await page.getByRole('link', { name: 'Edit details' }).click();
-  await expect(page.getByRole('heading', { name: 'Manual transaction' })).toBeVisible();
+  // It opens above the Transaction drawer, which stays behind it
+  const editing = page.getByRole('dialog', { name: 'Edit Manual transaction' });
+  const editedAmount = editing.getByLabel('Amount (CHF)');
+  await expect(editedAmount).toBeFocused();
   // The amount reads as it was added: no sign, the direction beside it
-  const direction = page.getByRole('radiogroup', { name: 'Money out or in' });
+  const direction = editing.getByRole('radiogroup', { name: 'Money out or in' });
   await expect(direction.getByRole('radio', { name: 'Money out' })).toBeChecked();
-  await expect(page.getByLabel('Amount (CHF)')).not.toHaveValue(/-/);
-  await page.getByLabel('Description').fill('Migros Plainpalais');
-  await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
+  await expect(editedAmount).not.toHaveValue(/-/);
+
+  // Its calendar can be used over both drawers, and Esc closes the calendar alone
+  await editing.getByRole('button', { name: 'Date on a calendar' }).click();
+  const calendar = page.getByRole('dialog', { name: 'Date on a calendar' });
+  await page.keyboard.press('Escape');
+  await expect(calendar).toBeHidden();
+  await expect(editing).toBeVisible();
+  const editedDate = editing.getByLabel('Date', { exact: true });
+  const before = await editedDate.inputValue();
+  await editing.getByRole('button', { name: 'Date on a calendar' }).click();
+  await calendar.getByRole('button', { name: /15/ }).first().click();
+  await expect(calendar).toBeHidden();
+  await expect(editedDate).toHaveValue(/^15\./);
+  await editedDate.fill(before);
+
+  // Esc closes it alone, asking first once something was changed
+  await editing.getByLabel('Description').fill('Half typed');
   page.once('dialog', (dialog) => void dialog.accept());
-  await page.getByRole('button', { name: 'Delete this Manual transaction' }).click();
-  await expect(page.getByRole('heading', { name: accountName })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(editing).toBeHidden();
+  const detail = transactionDrawer(page);
+  await expect(detail).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Edit details' })).toBeFocused();
+
+  await page.getByRole('link', { name: 'Edit details' }).click();
+  await editing.getByLabel('Description').fill('Migros Plainpalais');
+  await editing.getByRole('button', { name: 'Save' }).click();
+  await expect(editing).toBeHidden();
+  await expect(detail.getByRole('heading', { name: 'Migros Plainpalais' })).toBeVisible();
+  page.once('dialog', (dialog) => void dialog.accept());
+  await detail.getByRole('button', { name: 'Delete Transaction' }).click();
+  // Deleted, the drawer moves on to the next one of the Ledger
+  await expect(detail.getByRole('heading', { name: 'Migros Plainpalais' })).toHaveCount(0);
+  await page.goto(page.url().replace(/\?.*$/, '?tab=manage'));
   await expect(rows).toHaveCount(3);
   await expect(rows.filter({ hasText: 'Migros' })).toHaveCount(0);
 });
@@ -262,4 +294,37 @@ test('explains in the drawer when no Account takes a Manual transaction', async 
       ctx.db.query('UPDATE account SET archived_at = NULL WHERE id = ANY($1::uuid[])', [archived]),
     );
   }
+});
+
+test("a link opens the Edit drawer on a Transaction's page, its keys not stepping the list", async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await openNewManualAccount(page, `Edit link ${suffix}`, `Edit link bank ${suffix}`);
+  await addManualTransaction(page, {
+    date: '2025-03-01',
+    amount: '1200',
+    description: `Refund ${suffix}`,
+  });
+  await page.goto(`/transactions?text=${suffix}`);
+  await page.getByRole('link', { name: `Refund ${suffix}` }).click();
+  await transactionDrawer(page).getByRole('link', { name: 'Full page' }).click();
+  await expect(page).toHaveURL(/\/transactions\/[0-9a-f-]+/);
+  const url = page.url();
+
+  await page.goto(`${url}${url.includes('?') ? '&' : '?'}edit=manual-transaction`);
+  const editing = page.getByRole('dialog', { name: 'Edit Manual transaction' });
+  await expect(editing.getByRole('radio', { name: 'Money in' })).toBeChecked();
+  // The other way round: the direction alone turns the sign
+  await editing.getByText('Money out', { exact: true }).click();
+  await page.keyboard.press('j');
+  await expect(editing).toBeVisible();
+  await editing.getByRole('button', { name: 'Save' }).click();
+
+  await expect(editing).toBeHidden();
+  await expect(page).toHaveURL(url);
+  await expect(page.getByText("CHF -1'200.00").first()).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: `Manual transaction Refund ${suffix} saved.` }),
+  ).toHaveCount(1);
 });

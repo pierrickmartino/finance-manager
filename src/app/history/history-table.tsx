@@ -7,6 +7,7 @@ import {
   DataTable,
 } from '@/components/data-table';
 import { TEXT_LINK_CLASS } from '@/components/surface';
+import { ruleHref } from '@/app/rules/view';
 import Link from 'next/link';
 import type { Formatter } from '@/lib/format';
 import type { HistoryEntry, JsonValue } from '@/server/services/history';
@@ -26,7 +27,7 @@ export function HistoryActor({ actorType, actorId }: Pick<HistoryEntry, 'actorTy
       {actorType}
       {actorId &&
         (actorType === 'rule' ? (
-          <Link href={`/rules/${actorId}`} className={`text-muted ${TEXT_LINK_CLASS}`}>
+          <Link href={ruleHref(actorId, '')} className={`text-muted ${TEXT_LINK_CLASS}`}>
             {' '}
             {actorId}
           </Link>

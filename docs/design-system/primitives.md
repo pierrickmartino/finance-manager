@@ -33,7 +33,7 @@ The class names in `src/components/surface.ts`, and the components drawn with th
 | `TILE_CLASS` | A tile of Analytics (its Cards, the spending insight and Recent transactions; not the Key figures or Profit and loss, which stand on the page between rules): `SURFACE_CLASS`, a little rounder and roomier than a card. No glow and no shadow: a tile stands out by what it says, not by its lighting. |
 | `CARD_TILE_CLASS` | A Card of Analytics, its loading placeholder and its error boundary: `TILE_CLASS` that is also an inline-size container (`@container`), so what's inside lays out from the Card's own width. The rules a Card and its placeholder share (the ring's size and its list below or beside it, the lead's size) are class constants in `src/app/analytics/card/card-layout.ts`, so one edit changes both. Only these: the Key figures and other tiles stay plain `TILE_CLASS`, as containment changes how an element sizes itself. |
 | `PLACEHOLDER_CLASS` | A quiet block standing in for content still loading: a Card's chart or line of text while its query runs. A `rule` fill, so it shows on a card, that pulses gently, and holds still under reduced motion (`motion-safe:animate-pulse`); its container carries `aria-busy`. |
-| `FORM_WIDTH_CLASS` | A form on a page (a Rule, Settings): at most 576px, as in the Add drawer. Data takes the full width. |
+| `FORM_WIDTH_CLASS` | A form on a page (Settings): at most 576px, as in the Add drawer. Data takes the full width. |
 | `NATIVE_CHECKBOX_CLASS` | A native checkbox drawn as shadcn's `Checkbox`: a list's row checkboxes only (`row-selection.tsx`), as their click tells shift for a range. |
 | `INPUT_CLASS` | A form control's look, worn by shadcn's `Input`, `Textarea` and `SelectTrigger`: solid `surface` in a `rule-strong` edge, `muted` placeholder, `negative` edge while `aria-invalid`, one height for every control (`min-h-8`) so a select beside a text input lines up. |
 | `PRIMARY_BUTTON_CLASS` | The view's one main action: Add, Save, Apply. A near-white `ink` fill under `paper` text, 32px. |
@@ -56,6 +56,7 @@ The class names in `src/components/surface.ts`, and the components drawn with th
 | `DataTable`, `TransactionSummary`, `TransactionMeta` | Tables of records. |
 | `GoLink`, `BackLink`, `FigureLink` | Links that stand alone, and amounts that open what is behind them. |
 | `AddButton`, `AddDrawer`, `AddDrawerForm`, `MissingPrerequisite` | Creating an item. |
+| `EditButton`, `EditDrawer`, `EditDrawerForm`, `useSaveAction` | Editing an item, in the same drawer (`src/components/item-drawer.tsx`). |
 | `PageSkeleton` | A page while it loads. |
 | `Logo`, `Icon` | A Bank's or Payee's logo; the app's icons. |
 

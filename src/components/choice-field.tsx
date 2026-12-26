@@ -13,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from './ui/select';
+import { useClosestDialog } from './use-closest-dialog';
 
 /** The item value standing for a real "none" choice (`''`), which Radix forbids as an item's. */
 const NONE_ITEM = '__none__';
@@ -111,9 +112,7 @@ export function ChoiceField({
   const [changes, setChanges] = useState(0);
   const nativeRef = useRef<HTMLSelectElement>(null);
   const box = useRef<HTMLDivElement>(null);
-  const [dialog, setDialog] = useState<HTMLElement | null>(null);
-
-  useEffect(() => setDialog(box.current?.closest('dialog') ?? null), []);
+  const dialog = useClosestDialog(box);
 
   // Once the hidden select holds the new value, tell the form, as a user's change would.
   useEffect(() => {

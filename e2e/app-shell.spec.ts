@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { chooseCategory } from './support/transactions';
+import { chooseCategory, seedUbsAccount } from './support/transactions';
 import { archiveAccount, createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
 import { createCategory, createCategoryGroup } from '../src/server/services/categories';
 import { formatDate } from '../src/lib/format';
 import { addDays, swissToday } from '../src/server/services/fx/dates';
 import { addMonths } from '../src/server/services/recurring-payments/dates';
+import { listImports } from '../src/server/services/imports';
 import { getDisplaySettings } from '../src/server/services/settings';
 import { editClassification } from '../src/server/services/transactions';
 import {
@@ -22,6 +23,13 @@ import {
 import { openPage } from './support/app-bar';
 import { hydrated } from './support/hydration';
 import { withServices } from './support/services';
+
+/** An Account with one Import, and that Import's page. */
+async function seedImport(label: string) {
+  const { id, name } = await seedUbsAccount(label);
+  const [found] = await withServices((ctx) => listImports(ctx, id));
+  return { accountId: id, accountName: name, path: `/accounts/${id}/imports/${found!.id}` };
+}
 
 /** The trail in the app bar, and the menu of every page its first crumb opens. */
 function trail(page: Page) {
@@ -111,7 +119,7 @@ async function addNamed() {
 test('an open Account is the last crumb: across to its siblings, or back up to the list', async ({
   page,
 }) => {
-  const { first, second, transactionId } = await addNamed();
+  const { first, second } = await addNamed();
   await page.goto(`/accounts/${first.id}`);
 
   await trail(page)
@@ -126,10 +134,11 @@ test('an open Account is the last crumb: across to its siblings, or back up to t
   await expect(page).toHaveURL(/\/accounts$/);
 
   // One level deeper, the Account's crumb goes back to the tab that lists what was open
-  await page.goto(`/accounts/${first.id}/manual/${transactionId}`);
-  await expect(trail(page).locator('[aria-current="page"]')).toHaveText('Manual transaction');
-  await trail(page).getByRole('link', { name: first.name }).click();
-  await expect(page).toHaveURL(new RegExp(`/accounts/${first.id}\\?tab=manage$`));
+  const imported = await seedImport('Trail');
+  await page.goto(imported.path);
+  await expect(trail(page).locator('[aria-current="page"]')).toHaveText('Import');
+  await trail(page).getByRole('link', { name: imported.accountName }).click();
+  await expect(page).toHaveURL(new RegExp(`/accounts/${imported.accountId}\\?tab=manage$`));
 });
 
 test('the trail names an item created without a reload', async ({ page }) => {
@@ -537,9 +546,9 @@ test.describe('on a phone', () => {
   });
 
   test('a long trail and the search stay within the screen', async ({ page }) => {
-    const { first, transactionId } = await addNamed();
-    await page.goto(`/accounts/${first.id}/manual/${transactionId}`);
-    await expect(trail(page).getByRole('link', { name: first.name })).toBeVisible();
+    const imported = await seedImport('A long trail');
+    await page.goto(imported.path);
+    await expect(trail(page).getByRole('link', { name: imported.accountName })).toBeVisible();
     const sideways = () =>
       page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(await sideways()).toBeLessThanOrEqual(0);
