@@ -4,7 +4,7 @@
  */
 import type { ServiceContext } from '../../src/server/services/context';
 import { getLogo, type SiteFetcher } from '../../src/server/services/logos';
-import { createPayee, updatePayeeWebsite } from '../../src/server/services/payees';
+import { createPayee, updatePayee } from '../../src/server/services/payees';
 import { withServices } from './services';
 
 /** A transparent 1×1 PNG. */
@@ -24,7 +24,7 @@ async function ensureWebsiteInUse(ctx: ServiceContext, host: string): Promise<vo
   );
   if (used.rows.length > 0) return;
   const payee = await createPayee(ctx, `Website ${host}`);
-  await updatePayeeWebsite(ctx, payee.id, { website: host });
+  await updatePayee(ctx, payee.id, { website: host });
 }
 
 /**

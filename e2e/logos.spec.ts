@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createPayee, updatePayeeWebsite } from '../src/server/services/payees';
+import { createPayee, updatePayee } from '../src/server/services/payees';
 import { SIGNED_OUT } from './support/auth';
 import { ONE_PIXEL_PNG, seedLogo } from './support/logos';
 import { withServices } from './support/services';
@@ -54,7 +54,7 @@ test('limits every page’s images to the app’s own origin and inline data ima
   await seedLogo('logo-policy.example', 'png');
   const payee = await withServices(async (ctx) => {
     const created = await createPayee(ctx, name);
-    return updatePayeeWebsite(ctx, created.id, { website: 'logo-policy.example' });
+    return updatePayee(ctx, created.id, { website: 'logo-policy.example' });
   });
   // The policy must not stop the app itself: Next.js's inline scripts and styles included.
   const violations: string[] = [];

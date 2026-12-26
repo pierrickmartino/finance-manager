@@ -5,7 +5,7 @@ import { seedTransactions } from '@test/support/transactions';
 import { createAccount, type Account } from '../accounts';
 import { createBank } from '../banks';
 import { createCategory, createCategoryGroup, type Category } from '../categories';
-import { createPayee, listPayees, updatePayeeWebsite } from '../payees';
+import { createPayee, listPayees, updatePayee } from '../payees';
 import {
   editClassification,
   splitTransaction,
@@ -122,7 +122,7 @@ describe("a Recurring payment's Payee", () => {
       monthly(['2025-08-05', '2025-09-05', '2025-10-06'], -2190),
     );
     const [netflix] = await listPayees(t.ctx);
-    await updatePayeeWebsite(t.ctx, netflix!.id, { website: 'netflix.com' });
+    await updatePayee(t.ctx, netflix!.id, { website: 'netflix.com' });
 
     const { recurringPayments } = await listRecurringPayments(t.ctx, { today: '2025-11-01' });
 

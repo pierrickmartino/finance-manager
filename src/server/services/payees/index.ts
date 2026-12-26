@@ -48,34 +48,27 @@ export async function createPayee(ctx: ServiceContext, name: string): Promise<Pa
   return mutate(ctx, (scope) => insertPayee(scope, value));
 }
 
-/** Renames a Payee; every Transaction with it follows (spec 46). */
-export async function renamePayee(ctx: ServiceContext, id: string, name: string): Promise<Payee> {
-  const value = parseInput(payeeName, name);
-  return mutate(ctx, async ({ tx, history }) => {
-    const before = await findPayee(tx, id, true);
-    await uniquePayeeName(value, () =>
-      tx.query('UPDATE payee SET name = $1 WHERE id = $2', [value, id]),
-    );
-    const after = await findPayee(tx, id);
-    await history.record('payee', id, { name: before.name }, { name: after.name });
-    return after;
-  });
-}
+const updatePayeeInput = z.object({ name: payeeName.optional(), website: websiteInput });
 
-const updateWebsiteInput = z.object({ website: websiteInput });
+export type UpdatePayeeInput = z.input<typeof updatePayeeInput>;
 
-export type UpdatePayeeWebsiteInput = z.input<typeof updateWebsiteInput>;
-
-/** Sets a Payee's website, where its logo comes from, or clears it when blank. */
-export async function updatePayeeWebsite(
+/**
+ * Changes a Payee's name, which every Transaction with it follows (spec 46), and its website, where
+ * its logo comes from, cleared when blank. What `input` leaves out stays.
+ */
+export async function updatePayee(
   ctx: ServiceContext,
   id: string,
-  input: UpdatePayeeWebsiteInput,
+  input: UpdatePayeeInput,
 ): Promise<Payee> {
-  const { website } = parseInput(updateWebsiteInput, input);
+  const changes = parseInput(updatePayeeInput, input);
   return mutate(ctx, async ({ tx, history }) => {
     const before = await findPayee(tx, id, true);
-    await tx.query('UPDATE payee SET website = $1 WHERE id = $2', [website, id]);
+    const name = changes.name ?? before.name;
+    const website = input.website === undefined ? before.website : changes.website;
+    await uniquePayeeName(name, () =>
+      tx.query('UPDATE payee SET name = $1, website = $2 WHERE id = $3', [name, website, id]),
+    );
     await forgetUnusedLogos(tx, [before.website]);
     const after = await findPayee(tx, id);
     await history.record('payee', id, payeeSnapshot(before), payeeSnapshot(after));

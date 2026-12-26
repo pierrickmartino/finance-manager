@@ -2,14 +2,17 @@ import { TotalAmount } from '@/components/total-amount';
 import { GoLink } from '@/components/links';
 import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
+import { Icon } from '@/components/app-shell/icon';
+import { EditButton } from '@/components/edit-button';
+import { EditDrawer } from '@/components/edit-drawer';
 import { IntervalBarChart } from '@/components/interval-bar-chart';
 import { Logo } from '@/components/logo';
 import { Menu } from '@/components/menu';
 import { ChoiceField } from '@/components/choice-field';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   BADGE_CLASS,
+  DANGER_BUTTON_CLASS,
   DETAIL_GRID_CLASS,
   GHOST_BUTTON_CLASS,
   GROUP_LABEL_CLASS,
@@ -22,14 +25,10 @@ import { transactionCountLabel } from '@/lib/text';
 import type { Payee, PayeeTotal } from '@/server/services/payees';
 import type { TransactionListItem } from '@/server/services/transactions';
 import { RecentRow } from '@/app/transactions/recent-row';
-import {
-  deletePayeeAction,
-  mergePayeeAction,
-  renamePayeeAction,
-  updatePayeeWebsiteAction,
-} from './actions';
+import { deletePayeeAction, mergePayeeAction } from './actions';
 import { mergeConfirmations } from './edits';
 import { LocationFields } from './form-location';
+import { EditPayeeForm } from './payee-forms';
 import { payeesHref, type PayeesPageLocation } from './location';
 import { GrownBars } from './open-payee';
 import { payeeTransactionsHref } from './payee-links';
@@ -85,10 +84,12 @@ export function PayeeDetail({
           >
             Back to the map
           </Link>
+          <EditButton kind="payee">Edit Payee</EditButton>
           {/* Last, at the right edge: its panel hangs to the left, and would leave a phone's screen. */}
-          <PayeeMenu payee={payee} payees={payees} location={location} />
+          <MergeMenu payee={payee} payees={payees} location={location} />
         </div>
       </header>
+      <PayeeEditDrawer payee={payee} location={location} />
       <div className={DETAIL_GRID_CLASS}>
         <div className="flex min-w-0 flex-col pb-4">
           <TotalLine payeeId={id} payeeTotal={payeeTotal} periodLabel={periodLabel} fmt={fmt} />
@@ -166,102 +167,78 @@ function TotalLine({ payeeId, payeeTotal, periodLabel, fmt }: TotalLineProps) {
   );
 }
 
-interface PayeeMenuProps {
+interface PayeeEditsProps {
   payee: Payee;
   payees: Payee[];
   location: PayeesPageLocation;
 }
 
-/** Rename, website, merge and delete, behind one menu. */
-function PayeeMenu({ payee, payees, location }: PayeeMenuProps) {
-  const { id, name, website, transactionCount } = payee;
+/** Merge, in a menu; there is none with no other Payee. */
+function MergeMenu({ payee, payees, location }: PayeeEditsProps) {
+  const { id, name } = payee;
   const others = payees.filter((other) => other.id !== id);
+  if (others.length === 0) return null;
   return (
-    <Menu trigger="Edit Payee" triggerClassName={GHOST_BUTTON_CLASS}>
+    <Menu
+      trigger={
+        <>
+          Merge
+          <Icon name="chevronDown" />
+        </>
+      }
+      triggerClassName={GHOST_BUTTON_CLASS}
+    >
       <ActionForm
-        action={renamePayeeAction.bind(null, id)}
-        label={`Rename ${name}`}
-        isClosingMenuOnSuccess
-        successMessage="Payee renamed."
+        action={mergePayeeAction.bind(null, id)}
+        label={`Merge ${name}`}
+        confirmMessage={`Move every Transaction of "${name}" to the chosen Payee and delete "${name}"?`}
+        confirmByValue={{ field: 'targetId', messages: mergeConfirmations(payee, payees) }}
       >
-        <Input
-          name="name"
-          aria-label={`Name of ${name}`}
-          defaultValue={name}
+        <LocationFields location={location} omit={['payee']} />
+        <ChoiceField
+          label={`Merge ${name} into`}
+          isLabelHidden
+          name="targetId"
           required
-          maxLength={100}
+          placeholder="Merge into…"
           className="min-w-0 flex-1"
+          options={others.map((other) => ({ value: other.id, label: other.name }))}
         />
         <Button type="submit" variant="ghost">
-          Rename
+          Merge
         </Button>
       </ActionForm>
-      <ActionForm
-        // Remounted on save, so the field shows the website as kept (`https://www.x.com` → `x.com`).
-        key={website ?? ''}
-        action={updatePayeeWebsiteAction.bind(null, id)}
-        label={`Change website of ${name}`}
-        className="flex flex-col gap-1"
-      >
-        <div className="flex items-end gap-2">
-          <Input
-            name="website"
-            aria-label={`Website of ${name}`}
-            defaultValue={website ?? ''}
-            inputMode="url"
-            placeholder="netflix.com"
-            maxLength={2048}
-            className="min-w-0 flex-1"
-          />
-          <Button type="submit" variant="ghost">
-            Save website
-          </Button>
-        </div>
-        <p className="text-xs text-muted">
-          Its logo is the site&apos;s own icon, fetched from the site by this app. Leave blank to
-          show its initials.
-        </p>
-      </ActionForm>
-      {others.length > 0 && (
-        <ActionForm
-          action={mergePayeeAction.bind(null, id)}
-          label={`Merge ${name}`}
-          confirmMessage={`Move every Transaction of "${name}" to the chosen Payee and delete "${name}"?`}
-          confirmByValue={{ field: 'targetId', messages: mergeConfirmations(payee, payees) }}
-        >
-          <LocationFields location={location} omit={['payee']} />
-          <ChoiceField
-            label={`Merge ${name} into`}
-            isLabelHidden
-            name="targetId"
-            required
-            placeholder="Merge into…"
-            className="min-w-0 flex-1"
-            options={others.map((other) => ({ value: other.id, label: other.name }))}
-          />
-          <Button type="submit" variant="ghost">
-            Merge
-          </Button>
-        </ActionForm>
-      )}
-      <div className="border-t border-rule pt-3">
-        {transactionCount === 0 ? (
+    </Menu>
+  );
+}
+
+/** Its name and website, in the Edit drawer (ADR-0058), and Delete while nothing uses it. */
+function PayeeEditDrawer({ payee, location }: Omit<PayeeEditsProps, 'payees'>) {
+  const { id, name, transactionCount } = payee;
+  return (
+    <EditDrawer
+      kind="payee"
+      title="Edit Payee"
+      deletion={
+        transactionCount === 0 ? (
           <ActionForm
             action={deletePayeeAction.bind(null, id)}
             label={`Delete ${name}`}
             confirmMessage={`Delete "${name}"?`}
           >
             <LocationFields location={location} omit={['payee']} />
-            <Button type="submit" variant="destructive">
+            <button type="submit" className={`touch-target ${DANGER_BUTTON_CLASS}`}>
               Delete Payee
-            </Button>
+            </button>
           </ActionForm>
         ) : (
           <p className="text-xs text-muted">
             A Payee with Transactions can&apos;t be deleted; merge it into another instead.
           </p>
-        )}
-      </div>
-    </Menu>
+        )
+      }
+    >
+      <EditPayeeForm payee={payee} />
+    </EditDrawer>
   );
 }

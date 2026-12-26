@@ -5,6 +5,7 @@ import { TotalAmount } from '@/components/total-amount';
 import { MotionConfig, useReducedMotion } from 'motion/react';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { EditDrawer } from '@/components/edit-drawer';
 import { useFormatter } from '@/components/formatter-provider';
 import {
   HEADLINE_AMOUNT_CLASS,
@@ -17,6 +18,7 @@ import { createSharedSubscription } from '@/lib/shared-subscription';
 import type { AccountBalance } from '@/server/services/accounts/balances';
 import { BankColumn } from './bank-column';
 import { BankDetail } from './bank-detail';
+import { EditBankForm } from './bank-forms';
 import { heldMinor, loansMinor, skylineOf } from './skyline';
 import { banksHref, selectBank, type BankSummary } from './view';
 
@@ -130,6 +132,12 @@ export function BankSkyline({ summaries }: BankSkylineProps) {
         </div>
         {!isWide && detail && <div className="border-t border-rule pt-5">{detail}</div>}
       </div>
+      {/* Outside the skyline's keys, so the drawer's Escape doesn't also close the Bank. */}
+      {open && (
+        <EditDrawer key={open.bank.id} kind="bank" title="Edit Bank">
+          <EditBankForm bank={open.bank} />
+        </EditDrawer>
+      )}
     </MotionConfig>
   );
 }

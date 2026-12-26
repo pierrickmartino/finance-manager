@@ -14,7 +14,7 @@ import { mapPayeeOf } from './map-model';
 import { PeriodPendingProvider, PeriodPendingRegion } from '@/app/analytics/period-pending';
 import { PayeesPeriodControl } from './payees-period-control';
 import { payeesHref, payeesLocationOf } from './location';
-import { CreatePayeeForm } from './create-payee-form';
+import { CreatePayeeForm } from './payee-forms';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
 
@@ -98,7 +98,7 @@ export default async function PayeesPage({ searchParams }: PayeesPageProps) {
         <AddDrawer
           kind="payee"
           title="Add Payee"
-          description="Who a Transaction was paid to or received from. Add its website from its detail once it exists."
+          description="Who a Transaction was paid to or received from. Add its website from Edit Payee once it exists."
         >
           <CreatePayeeForm />
         </AddDrawer>

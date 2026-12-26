@@ -3,8 +3,9 @@ import { Icon } from '@/components/app-shell/icon';
 import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
 import { ChoiceField } from '@/components/choice-field';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { EditButton } from '@/components/edit-button';
+import { EditDrawer } from '@/components/edit-drawer';
+import type { PeriodPreset } from '@/lib/analytics/period';
 import type { Formatter } from '@/lib/format';
 import { transactionCountLabel } from '@/lib/text';
 import {
@@ -18,11 +19,11 @@ import {
   deleteCategoryAction,
   mergeCategoryAction,
   moveCategoryAction,
-  renameCategoryAction,
   shiftCategoryAction,
 } from './actions';
 import { Menu } from '@/components/menu';
 import { DANGER_BUTTON_CLASS, GHOST_BUTTON_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
+import { EditCategoryForm } from './category-forms';
 import { categoryTransactionsHref } from './category-links';
 import { CategoryNameLink } from './category-name-link';
 import { deleteConfirmation, mergeConfirmations, moveConfirmations, periodDays } from './edits';
@@ -51,6 +52,8 @@ interface CategoryRowProps {
   isFocus: boolean;
   /** The page narrowed to it, or back to the whole group when it is in focus. */
   focusHref: string;
+  /** The page's Period, which a delete keeps. */
+  period: PeriodPreset;
   isFirst: boolean;
   isLast: boolean;
   fmt: Formatter;
@@ -70,6 +73,7 @@ export function CategoryRow({
   color,
   isFocus,
   focusHref,
+  period,
   isFirst,
   isLast,
   fmt,
@@ -129,6 +133,7 @@ export function CategoryRow({
         isFirst={isFirst}
         isLast={isLast}
       />
+      <CategoryEditDrawer category={category} period={period} />
     </li>
   );
 }
@@ -168,9 +173,9 @@ interface CategoryMenuProps {
   isLast: boolean;
 }
 
-/** The ⋯ menu: rename, reorder, move to another group, merge, and delete when unused. */
+/** The ⋯ menu: Edit, which opens the Edit drawer, reorder, move to another group, and merge. */
 function CategoryMenu({ category, groups, categories, isFirst, isLast }: CategoryMenuProps) {
-  const { id, name, groupId, transactionCount } = category;
+  const { id, name, groupId } = category;
   const others = groups.filter((group) => group.id !== groupId);
   const sections = groupsByType(groups);
   return (
@@ -179,25 +184,11 @@ function CategoryMenu({ category, groups, categories, isFirst, isLast }: Categor
       label={`Actions for ${name}`}
       triggerClassName={`${GHOST_BUTTON_CLASS} sm:opacity-60 sm:group-hover:opacity-100`}
     >
-      <ActionForm
-        action={renameCategoryAction.bind(null, id)}
-        label={`Rename ${name}`}
-        isClosingMenuOnSuccess
-        successMessage="Category renamed."
-      >
-        <Input
-          name="name"
-          aria-label={`Name of ${name}`}
-          defaultValue={name}
-          required
-          maxLength={100}
-          autoComplete="off"
-          className="min-w-0 flex-1"
-        />
-        <Button type="submit" variant="ghost">
-          Rename
-        </Button>
-      </ActionForm>
+      <div>
+        <EditButton kind="category" itemId={id} label={`Edit ${name}`}>
+          Edit Category
+        </EditButton>
+      </div>
       <div className="flex gap-1">
         <ActionForm
           action={shiftCategoryAction.bind(null, groupId, id, -1)}
@@ -283,14 +274,26 @@ function CategoryMenu({ category, groups, categories, isFirst, isLast }: Categor
           </button>
         </ActionForm>
       )}
-      <div className="border-t border-rule pt-3">
-        {transactionCount === 0 ? (
+    </Menu>
+  );
+}
+
+/** Its name, in the Edit drawer (ADR-0058), and Delete while nothing uses it. */
+function CategoryEditDrawer({ category, period }: Pick<CategoryRowProps, 'category' | 'period'>) {
+  const { id, name, groupId, transactionCount } = category;
+  return (
+    <EditDrawer
+      kind="category"
+      itemId={id}
+      title="Edit Category"
+      deletion={
+        transactionCount === 0 ? (
           <ActionForm
-            action={deleteCategoryAction.bind(null, id)}
+            action={deleteCategoryAction.bind(null, id, groupId, period)}
             label={`Delete ${name}`}
             confirmMessage={deleteConfirmation(category)}
           >
-            <button type="submit" className={DANGER_BUTTON_CLASS}>
+            <button type="submit" className={`touch-target ${DANGER_BUTTON_CLASS}`}>
               Delete Category
             </button>
           </ActionForm>
@@ -299,8 +302,10 @@ function CategoryMenu({ category, groups, categories, isFirst, isLast }: Categor
             {transactionCountLabel(transactionCount)} {transactionCount === 1 ? 'uses' : 'use'} it.
             Merge it into another Category to delete it.
           </p>
-        )}
-      </div>
-    </Menu>
+        )
+      }
+    >
+      <EditCategoryForm id={id} name={name} />
+    </EditDrawer>
   );
 }

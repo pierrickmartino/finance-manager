@@ -48,7 +48,10 @@ export function EditDrawer({
   );
   const focusEditButton = useCallback(() => {
     const key = CSS.escape(editKey({ kind, itemId }));
-    document.querySelector<HTMLElement>(`[${EDIT_BUTTON_ATTRIBUTE}="${key}"]`)?.focus();
+    const button = document.querySelector<HTMLElement>(`[${EDIT_BUTTON_ATTRIBUTE}="${key}"]`);
+    // In a menu, which closed as the drawer opened: its toggle stands for the button.
+    const toggle = button?.closest('details:not([open])')?.querySelector('summary');
+    (toggle ?? button)?.focus();
   }, [kind, itemId]);
   return (
     <>

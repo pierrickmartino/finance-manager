@@ -2,13 +2,13 @@
 
 import { TotalAmount } from '@/components/total-amount';
 import Link from 'next/link';
+import { EditButton } from '@/components/edit-button';
 import { useFormatter } from '@/components/formatter-provider';
 import { SECTION_TITLE_CLASS, SMALL_BUTTON_CLASS, ROW_LINK_CLASS } from '@/components/surface';
 import { ACCOUNT_KIND_LABELS } from '@/lib/accounts/kinds';
 import { accountHref, addAccountHref } from '@/lib/accounts/links';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { AccountBalance } from '@/server/services/accounts/balances';
-import { BankWebsiteForm } from './bank-website-form';
 import { blockClass } from './block-class';
 import type { SkylineBlock } from './skyline';
 import type { BankSummary } from './view';
@@ -21,7 +21,7 @@ interface BankDetailProps {
   onPointAccount: (accountId: string | null) => void;
 }
 
-/** The open Bank: its per-Currency totals, its Accounts and its website. */
+/** The open Bank: its per-Currency totals, its Accounts and its Edit button. */
 export function BankDetail({ summary, blocks, pointedAccount, onPointAccount }: BankDetailProps) {
   const fmt = useFormatter();
   const { bank, accounts, byCurrency } = summary;
@@ -56,11 +56,11 @@ export function BankDetail({ summary, blocks, pointedAccount, onPointAccount }: 
           ))}
         </ul>
       )}
-      <Link href={addAccountHref()} className={`self-start ${SMALL_BUTTON_CLASS}`}>
-        Add Account
-      </Link>
-      <div className="border-t border-rule pt-4">
-        <BankWebsiteForm key={bank.website ?? ''} bankId={bank.id} website={bank.website} />
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href={addAccountHref()} className={SMALL_BUTTON_CLASS}>
+          Add Account
+        </Link>
+        <EditButton kind="bank">Edit Bank</EditButton>
       </div>
     </article>
   );

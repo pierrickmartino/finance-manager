@@ -2,8 +2,14 @@
 
 import { AddDrawerForm, useCreateAction } from '@/components/add-drawer';
 import { ChoiceField } from '@/components/choice-field';
+import { EditDrawerForm, useSaveAction } from '@/components/edit-drawer';
 import { FieldError, TextField } from '@/components/form';
-import { createCategoryAction, createGroupAction } from './actions';
+import {
+  createCategoryAction,
+  createGroupAction,
+  renameCategoryAction,
+  updateGroupAction,
+} from './actions';
 
 /** A choice in one of the drawer's lists: its value and what the list says. */
 export interface FieldOption {
@@ -65,5 +71,54 @@ export function CreateCategoryGroupForm({ types }: CreateCategoryGroupFormProps)
       <ChoiceField label="Type" name="type" options={types} defaultValue="expense" />
       {state && !state.ok && <FieldError message={state.error} />}
     </AddDrawerForm>
+  );
+}
+
+/** The Edit drawer's Category form: its name. Its group is changed from its menu, which warns first. */
+export function EditCategoryForm({ id, name }: { id: string; name: string }) {
+  const [state, formAction, isPending] = useSaveAction(
+    renameCategoryAction.bind(null, id),
+    (category) => ({ announce: `Category ${category.name} saved.` }),
+  );
+
+  return (
+    <EditDrawerForm action={formAction} isPending={isPending}>
+      <TextField
+        label="Category name"
+        name="name"
+        required
+        maxLength={100}
+        autoComplete="off"
+        defaultValue={name}
+      />
+      {state && !state.ok && <FieldError message={state.error} />}
+    </EditDrawerForm>
+  );
+}
+
+interface EditCategoryGroupFormProps extends CreateCategoryGroupFormProps {
+  group: { id: string; name: string; type: string };
+}
+
+/** The Edit drawer's Category group form: its name and type. */
+export function EditCategoryGroupForm({ group, types }: EditCategoryGroupFormProps) {
+  const [state, formAction, isPending] = useSaveAction(
+    updateGroupAction.bind(null, group.id),
+    (saved) => ({ announce: `Category group ${saved.name} saved.` }),
+  );
+
+  return (
+    <EditDrawerForm action={formAction} isPending={isPending}>
+      <TextField
+        label="Group name"
+        name="name"
+        required
+        maxLength={100}
+        autoComplete="off"
+        defaultValue={group.name}
+      />
+      <ChoiceField label="Type" name="type" options={types} defaultValue={group.type} />
+      {state && !state.ok && <FieldError message={state.error} />}
+    </EditDrawerForm>
   );
 }

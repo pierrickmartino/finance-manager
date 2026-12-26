@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { openEditDrawer, openMergeMenu } from './support/edit-drawer';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { addDays, monthsEarlier } from '../src/lib/dates';
 import { createAccount } from '../src/server/services/accounts';
@@ -187,7 +188,7 @@ test('manages Tags on their timeline, with each Tag’s totals and latest Transa
   // Merging moves the Transactions and opens the Tag merged into
   await page.goto(`/tags?q=${suffix}&period=year-to-date`);
   await tagLane(page, telecom).click();
-  await telecomPane.getByText('Edit Tag', { exact: true }).click();
+  await openMergeMenu(telecomPane);
   await telecomPane.getByRole('combobox', { name: `Merge ${telecom} into` }).click();
   await page.getByRole('option', { name: work }).click();
   await expect(telecomPane.getByRole('combobox', { name: `Merge ${telecom} into` })).toHaveText(
@@ -201,23 +202,23 @@ test('manages Tags on their timeline, with each Tag’s totals and latest Transa
     new RegExp(`/tags\\?tag=[0-9a-f-]+&q=${suffix}&period=year-to-date$`),
   );
 
-  // Rename from the menu
-  await workPane.getByText('Edit Tag', { exact: true }).click();
-  await workPane.getByLabel(`Name of ${work}`).fill(`${work} trips`);
-  await workPane.getByRole('button', { name: 'Rename' }).click();
+  // Rename in the Edit drawer
+  const edit = await openEditDrawer(page, workPane, 'Tag');
+  await edit.getByLabel('Tag name').fill(`${work} trips`);
+  await edit.getByRole('button', { name: 'Save' }).click();
+  await expect(edit).toBeHidden();
   await expect(page.getByRole('region', { name: `Tag ${work} trips` })).toBeVisible();
   await expect(page).toHaveURL(/period=year-to-date$/);
-  await page.keyboard.press('Escape');
 
-  // Add, then delete from the menu: both keep the filter and the Period
+  // Add, then delete from the drawer: both keep the filter and the Period
   await addTagButton(page).click();
   await addTagDrawer(page).getByLabel('Tag name').fill(unused);
   await addTagDrawer(page).getByRole('button', { name: 'Add Tag' }).click();
   const unusedPane = page.getByRole('region', { name: `Tag ${unused}` });
   await expect(unusedPane).toBeVisible();
   await expect(page).toHaveURL(/period=year-to-date/);
-  await unusedPane.getByText('Edit Tag', { exact: true }).click();
-  await unusedPane.getByRole('button', { name: 'Delete Tag' }).click();
+  await openEditDrawer(page, unusedPane, 'Tag');
+  await edit.getByRole('button', { name: 'Delete Tag' }).click();
   await expect(page.getByRole('region', { name: `Tag ${unused}` })).toHaveCount(0);
   await expect(tagLane(page, unused)).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`/tags\\?q=${suffix}&period=year-to-date$`));

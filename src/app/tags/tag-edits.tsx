@@ -1,9 +1,11 @@
 import type { ReactElement } from 'react';
 import { ActionForm } from '@/components/action-form';
+import { Icon } from '@/components/app-shell/icon';
+import { EditButton } from '@/components/edit-button';
+import { EditDrawer } from '@/components/edit-drawer';
 import { Menu } from '@/components/menu';
-import { GHOST_BUTTON_CLASS } from '@/components/surface';
+import { DANGER_BUTTON_CLASS, GHOST_BUTTON_CLASS } from '@/components/surface';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -14,10 +16,11 @@ import {
 import type { TagsPageLocation } from '@/lib/tags/location';
 import { transactionCountLabel } from '@/lib/text';
 import type { Tag } from '@/server/services/tags';
-import { deleteTagAction, mergeTagAction, renameTagAction } from './actions';
+import { deleteTagAction, mergeTagAction } from './actions';
 import { LocationFields } from './form-location';
+import { EditTagForm } from './tag-forms';
 
-interface TagMenuProps {
+interface TagEditsProps {
   tag: Tag;
   /** Every Tag, to merge into. */
   tags: Tag[];
@@ -25,36 +28,37 @@ interface TagMenuProps {
   location: TagsPageLocation;
 }
 
-/** Rename, merge and delete, behind one menu. */
-export function TagMenu({ tag, tags, location }: TagMenuProps): ReactElement {
-  const others = tags.filter((other) => other.id !== tag.id);
+/**
+ * A Tag's edits: Edit Tag, opening the Edit drawer (ADR-0058) with its name and Delete, and Merge, in
+ * a menu, while there is another Tag.
+ */
+export function TagEdits({ tag, tags, location }: TagEditsProps): ReactElement {
+  const { id, name } = tag;
+  const others = tags.filter((other) => other.id !== id);
   return (
-    <Menu trigger="Edit Tag" triggerClassName={GHOST_BUTTON_CLASS}>
-      <RenameForm tag={tag} />
-      {others.length > 0 && <MergeForm tag={tag} others={others} location={location} />}
-      <div className="border-t border-rule pt-3">
-        <DeleteForm tag={tag} location={location} />
-      </div>
-    </Menu>
-  );
-}
-
-function RenameForm({ tag: { id, name } }: Pick<TagMenuProps, 'tag'>) {
-  return (
-    <ActionForm action={renameTagAction.bind(null, id)} label={`Rename ${name}`}>
-      <Input
-        name="name"
-        aria-label={`Name of ${name}`}
-        defaultValue={name}
-        required
-        maxLength={100}
-        autoComplete="off"
-        className="min-w-0 flex-1"
-      />
-      <Button type="submit" variant="ghost">
-        Rename
-      </Button>
-    </ActionForm>
+    <div className="flex items-center gap-1">
+      <EditButton kind="tag">Edit Tag</EditButton>
+      {others.length > 0 && (
+        <Menu
+          trigger={
+            <>
+              Merge
+              <Icon name="chevronDown" />
+            </>
+          }
+          triggerClassName={GHOST_BUTTON_CLASS}
+        >
+          <MergeForm tag={tag} others={others} location={location} />
+        </Menu>
+      )}
+      <EditDrawer
+        kind="tag"
+        title="Edit Tag"
+        deletion={<DeleteForm tag={tag} location={location} />}
+      >
+        <EditTagForm id={id} name={name} />
+      </EditDrawer>
+    </div>
   );
 }
 
@@ -92,7 +96,7 @@ function MergeForm({ tag: { id, name }, others, location }: MergeFormProps) {
   );
 }
 
-function DeleteForm({ tag, location }: Pick<TagMenuProps, 'tag' | 'location'>) {
+function DeleteForm({ tag, location }: Pick<TagEditsProps, 'tag' | 'location'>) {
   const { id, name, transactionCount } = tag;
   return (
     <ActionForm
@@ -105,9 +109,9 @@ function DeleteForm({ tag, location }: Pick<TagMenuProps, 'tag' | 'location'>) {
       }
     >
       <LocationFields location={location} omit={['tag']} />
-      <Button type="submit" variant="destructive">
+      <button type="submit" className={`touch-target ${DANGER_BUTTON_CLASS}`}>
         Delete Tag
-      </Button>
+      </button>
     </ActionForm>
   );
 }

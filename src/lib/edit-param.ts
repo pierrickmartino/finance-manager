@@ -21,6 +21,12 @@ export const EDIT_KINDS = [
   'pension-asset',
   'life-policy',
   'holder',
+  'payee',
+  'tag',
+  'category',
+  'category-group',
+  'bank',
+  'tax-group',
 ] as const;
 
 export type EditKind = (typeof EDIT_KINDS)[number];

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
 import { listHistory } from '../history';
-import { createBank, listBanks, updateBankWebsite } from '.';
+import { createBank, listBanks, updateBank } from '.';
 
 const t = setupTestDatabase();
 
@@ -68,11 +68,11 @@ describe("A Bank's website", () => {
     const bank = await createBank(t.ctx, { name: 'Cler' });
     const before = await listHistory(t.ctx);
 
-    expect(await updateBankWebsite(t.ctx, bank.id, { website: 'cler.ch' })).toEqual({
+    expect(await updateBank(t.ctx, bank.id, { website: 'cler.ch' })).toEqual({
       ...bank,
       website: 'cler.ch',
     });
-    await updateBankWebsite(t.ctx, bank.id, { website: '' });
+    await updateBank(t.ctx, bank.id, { website: '' });
 
     expect((await listBanks(t.ctx))[0]!.website).toBeNull();
     const entries = (await listHistory(t.ctx)).slice(0, -before.length);
@@ -82,12 +82,33 @@ describe("A Bank's website", () => {
     ]);
   });
 
+  it('is kept by a rename, which is refused for a name another Bank has', async () => {
+    const bank = await createBank(t.ctx, { name: 'Cler', website: 'cler.ch' });
+    await createBank(t.ctx, { name: 'UBS' });
+
+    const renamed = await updateBank(t.ctx, bank.id, { name: ' Bank Cler ' });
+
+    expect(renamed).toEqual({ ...bank, name: 'Bank Cler' });
+    expect((await listHistory(t.ctx))[0]).toMatchObject({
+      field: 'name',
+      before: 'Cler',
+      after: 'Bank Cler',
+    });
+    await expect(updateBank(t.ctx, bank.id, { name: 'UBS' })).rejects.toMatchObject({
+      code: 'conflict',
+      message: 'A Bank named "UBS" already exists',
+    });
+    await expect(updateBank(t.ctx, bank.id, { name: ' ' })).rejects.toMatchObject({
+      code: 'validation',
+    });
+  });
+
   it('cannot be set on a Bank that does not exist', async () => {
-    await expect(updateBankWebsite(t.ctx, 'nope', { website: 'ubs.com' })).rejects.toMatchObject({
+    await expect(updateBank(t.ctx, 'nope', { website: 'ubs.com' })).rejects.toMatchObject({
       code: 'not_found',
     });
     await expect(
-      updateBankWebsite(t.ctx, '00000000-0000-4000-8000-000000000000', { website: 'ubs.com' }),
+      updateBank(t.ctx, '00000000-0000-4000-8000-000000000000', { website: 'ubs.com' }),
     ).rejects.toMatchObject({ code: 'not_found' });
   });
 });

@@ -1,3 +1,4 @@
+import { editDrawer, openEditDrawer } from './support/edit-drawer';
 import { chooseOption } from './support/accounts';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { addDays } from '../src/lib/dates';
@@ -58,8 +59,8 @@ test('adds a Category group from the Add drawer, announces it and opens it', asy
   );
   const pane = page.getByRole('region', { name: `Group ${name}` });
   await expect(pane.getByText('No Categories yet.')).toBeVisible();
-  await pane.getByText('Edit group', { exact: true }).click();
-  await expect(pane.getByLabel('Type')).toHaveText('Income');
+  const edit = await openEditDrawer(page, pane, 'Category group', 'Edit group');
+  await expect(edit.getByLabel('Type')).toHaveText('Income');
 });
 
 test('adds a Category to the group shown, or to another chosen in the drawer', async ({ page }) => {
@@ -192,11 +193,15 @@ test('manages Category groups and Categories under the flow', async ({ page }) =
   await travelGroup.getByRole('button', { name: 'Move up' }).click();
   await expect(rows.first()).toHaveAccessibleName(hotels);
 
-  // Rename from the row menu
-  await travelGroup.getByLabel(`Name of ${hotels}`).fill(`${hotels} and B&B`);
-  await travelGroup.getByRole('button', { name: 'Rename' }).click();
+  // Rename in its Edit drawer, opened from the row menu, which closes; focus goes back to it
+  await travelGroup.getByRole('link', { name: `Edit ${hotels}`, exact: true }).click();
+  const edit = editDrawer(page, 'Category');
+  await edit.getByLabel('Category name').fill(`${hotels} and B&B`);
+  await edit.getByRole('button', { name: 'Save' }).click();
+  await expect(edit).toBeHidden();
   await expect(rows.first()).toHaveAccessibleName(`${hotels} and B&B`);
-  await page.keyboard.press('Escape');
+  await expect(travelGroup.getByRole('button', { name: 'Move up' })).toBeHidden();
+  await expect(travelGroup.getByLabel(`Actions for ${hotels} and B&B`)).toBeFocused();
 
   // Move a Category to another group, which then lists it
   await addCategoryGroup(page, leisure, 'Expense');
@@ -216,8 +221,9 @@ test('manages Category groups and Categories under the flow', async ({ page }) =
   await expect(leisureGroup.getByText('No Categories yet.')).toBeVisible();
 
   // An empty group can be deleted; the page goes back to the flow alone
-  await leisureGroup.getByText('Edit group', { exact: true }).click();
-  await leisureGroup.getByRole('button', { name: 'Delete group' }).click();
+  await openEditDrawer(page, leisureGroup, 'Category group', 'Edit group').then((drawer) =>
+    drawer.getByRole('button', { name: 'Delete group' }).click(),
+  );
   await expect(groupList.getByRole('link', { name: leisure })).toHaveCount(0);
   await expect(page).toHaveURL(/\/categories$/);
   await expect(page.getByRole('region', { name: /^Group / })).toHaveCount(0);
@@ -225,8 +231,11 @@ test('manages Category groups and Categories under the flow', async ({ page }) =
   // Delete the remaining Category
   await groupList.getByRole('link', { name: travel }).click();
   await travelGroup.getByLabel(`Actions for ${hotels} and B&B`).click();
-  await travelGroup.getByRole('button', { name: 'Delete Category' }).click();
+  await travelGroup.getByRole('link', { name: `Edit ${hotels} and B&B`, exact: true }).click();
+  await edit.getByRole('button', { name: 'Delete Category' }).click();
   await expect(travelGroup.getByText('No Categories yet.')).toBeVisible();
+  await expect(edit).toBeHidden();
+  await expect(page).not.toHaveURL(/edit=/);
 });
 
 test('reads a group over its Period: its total, its bars by Category and its latest Transactions', async ({
@@ -363,14 +372,16 @@ test('Edit group starts from the group it is on, not the one read before it', as
   const groupList = page.getByRole('navigation', { name: 'Category groups' });
   await groupList.getByRole('link', { name: salary }).click();
   const salaryPane = page.getByRole('region', { name: `Group ${salary}` });
-  await salaryPane.getByText('Edit group', { exact: true }).click();
-  await expect(salaryPane.getByLabel('Type')).toHaveText('Income');
+  const edit = await openEditDrawer(page, salaryPane, 'Category group', 'Edit group');
+  await expect(edit.getByLabel('Type')).toHaveText('Income');
+  await edit.getByRole('button', { name: 'Cancel' }).click();
+  await expect(edit).toBeHidden();
 
   await groupList.getByRole('link', { name: food }).click();
   const foodPane = page.getByRole('region', { name: `Group ${food}` });
-  await foodPane.getByText('Edit group', { exact: true }).click();
-  await expect(foodPane.getByLabel('Group name')).toHaveValue(food);
-  await expect(foodPane.getByLabel('Type')).toHaveText('Expense');
+  await openEditDrawer(page, foodPane, 'Category group', 'Edit group');
+  await expect(edit.getByLabel('Group name')).toHaveValue(food);
+  await expect(edit.getByLabel('Type')).toHaveText('Expense');
 });
 
 test('a Category with Transactions offers merging, not deleting', async ({ page }) => {
@@ -403,8 +414,11 @@ test('a Category with Transactions offers merging, not deleting', async ({ page 
   await page.goto(`/categories?group=${groupId}`);
   const pane = page.getByRole('region', { name: `Group ${groupName}` });
   await pane.getByLabel(`Actions for ${used}`).click();
-  await expect(pane.getByRole('button', { name: 'Delete Category' })).toHaveCount(0);
+  await expect(pane.getByLabel(`Merge ${used} into`)).toBeVisible();
+  const edit = await openEditDrawer(page, pane, 'Category', `Edit ${used}`);
+  await expect(edit.getByLabel('Category name')).toHaveValue(used);
+  await expect(edit.getByRole('button', { name: 'Delete Category' })).toHaveCount(0);
   await expect(
-    pane.getByText('1 Transaction uses it. Merge it into another Category to delete it.'),
+    edit.getByText('1 Transaction uses it. Merge it into another Category to delete it.'),
   ).toBeVisible();
 });

@@ -13,8 +13,7 @@ import {
   deletePayee,
   listPayees,
   mergePayees,
-  renamePayee,
-  updatePayeeWebsite,
+  updatePayee,
 } from '.';
 
 const t = setupTestDatabase();
@@ -75,7 +74,7 @@ describe('Payees', () => {
     const payee = await createPayee(t.ctx, 'MIGROS GENEVE');
     for (const id of ids) await editClassification(t.ctx, id, { payeeId: payee.id });
 
-    await renamePayee(t.ctx, payee.id, 'Migros');
+    await updatePayee(t.ctx, payee.id, { name: 'Migros' });
 
     for (const id of ids) {
       expect((await getClassification(t.ctx, id)).payee?.name).toBe('Migros');
@@ -208,7 +207,7 @@ describe("A Payee's website", () => {
   it('is kept as its bare host name, and listed', async () => {
     const payee = await createPayee(t.ctx, 'Netflix');
 
-    const updated = await updatePayeeWebsite(t.ctx, payee.id, {
+    const updated = await updatePayee(t.ctx, payee.id, {
       website: ' https://www.Netflix.com/ch-en/ ',
     });
 
@@ -219,9 +218,9 @@ describe("A Payee's website", () => {
   it('rejects what is not a web address, changing nothing', async () => {
     const payee = await createPayee(t.ctx, 'Netflix');
 
-    await expect(
-      updatePayeeWebsite(t.ctx, payee.id, { website: 'not a site' }),
-    ).rejects.toMatchObject({ code: 'validation' });
+    await expect(updatePayee(t.ctx, payee.id, { website: 'not a site' })).rejects.toMatchObject({
+      code: 'validation',
+    });
     expect((await listPayees(t.ctx))[0]!.website).toBeNull();
   });
 
@@ -229,9 +228,9 @@ describe("A Payee's website", () => {
     const payee = await createPayee(t.ctx, 'Spotify');
     const before = await listHistory(t.ctx);
 
-    await updatePayeeWebsite(t.ctx, payee.id, { website: 'spotify.com' });
-    await updatePayeeWebsite(t.ctx, payee.id, { website: 'open.spotify.com' });
-    await updatePayeeWebsite(t.ctx, payee.id, { website: '' });
+    await updatePayee(t.ctx, payee.id, { website: 'spotify.com' });
+    await updatePayee(t.ctx, payee.id, { website: 'open.spotify.com' });
+    await updatePayee(t.ctx, payee.id, { website: '' });
 
     expect((await listPayees(t.ctx))[0]!.website).toBeNull();
     const entries = (await listHistory(t.ctx)).slice(0, -before.length);
@@ -245,18 +244,18 @@ describe("A Payee's website", () => {
   });
 
   it('cannot be set on a Payee that does not exist', async () => {
-    await expect(updatePayeeWebsite(t.ctx, 'nope', { website: 'x.com' })).rejects.toMatchObject({
+    await expect(updatePayee(t.ctx, 'nope', { website: 'x.com' })).rejects.toMatchObject({
       code: 'not_found',
     });
     await expect(
-      updatePayeeWebsite(t.ctx, '00000000-0000-4000-8000-000000000000', { website: 'x.com' }),
+      updatePayee(t.ctx, '00000000-0000-4000-8000-000000000000', { website: 'x.com' }),
     ).rejects.toMatchObject({ code: 'not_found' });
   });
 
   it('passes to the target of a merge that has none, recorded in its Batch', async () => {
     const source = await createPayee(t.ctx, 'NETFLIX.COM');
     const target = await createPayee(t.ctx, 'Netflix');
-    await updatePayeeWebsite(t.ctx, source.id, { website: 'netflix.com' });
+    await updatePayee(t.ctx, source.id, { website: 'netflix.com' });
 
     const result = await mergePayees(t.ctx, source.id, target.id);
 
@@ -273,8 +272,8 @@ describe("A Payee's website", () => {
   it("is kept by the target of a merge that has one, over the source's", async () => {
     const source = await createPayee(t.ctx, 'Spotify AB');
     const target = await createPayee(t.ctx, 'Spotify');
-    await updatePayeeWebsite(t.ctx, source.id, { website: 'spotify.se' });
-    await updatePayeeWebsite(t.ctx, target.id, { website: 'spotify.com' });
+    await updatePayee(t.ctx, source.id, { website: 'spotify.se' });
+    await updatePayee(t.ctx, target.id, { website: 'spotify.com' });
 
     await mergePayees(t.ctx, source.id, target.id);
 
