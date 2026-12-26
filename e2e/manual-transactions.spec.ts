@@ -147,6 +147,10 @@ test('enters several Manual transactions in a row from the Add drawer, then chec
   await entry.getByRole('link', { name: 'Migros', exact: true }).click();
   await page.getByRole('link', { name: 'Edit details' }).click();
   await expect(page.getByRole('heading', { name: 'Manual transaction' })).toBeVisible();
+  // The amount reads as it was added: no sign, the direction beside it
+  const direction = page.getByRole('radiogroup', { name: 'Money out or in' });
+  await expect(direction.getByRole('radio', { name: 'Money out' })).toBeChecked();
+  await expect(page.getByLabel('Amount (CHF)')).not.toHaveValue(/-/);
   await page.getByLabel('Description').fill('Migros Plainpalais');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();

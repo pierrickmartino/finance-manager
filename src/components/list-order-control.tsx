@@ -34,7 +34,7 @@ export function ListOrderControl<Order extends string>({
           href={href(option)}
           scroll={false}
           aria-current={option === order ? 'true' : undefined}
-          className={SEGMENT_CLASS[option === order ? 'on' : 'off']}
+          className={`touch-target ${SEGMENT_CLASS[option === order ? 'on' : 'off']}`}
         >
           {labels[option]}
         </Link>

@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
+import { namedMetadata } from '@/server/page-metadata';
 import { getAccount } from '@/server/services/accounts';
 import { readLedger } from '@/server/services/accounts/ledger';
 import { latestTransactionDate } from '@/server/services/accounts/latest-transaction';
@@ -41,13 +42,7 @@ interface AccountPageProps {
 /** The tab names the Account, so several open side by side can be told apart. */
 export async function generateMetadata({ params }: AccountPageProps): Promise<Metadata> {
   const { id } = await params;
-  try {
-    const account = await getAccount(await getServiceContext(), id);
-    return { title: `${account.name} · Finance Manager` };
-  } catch (error: unknown) {
-    if (error instanceof NotFoundError) return { title: 'Not found · Finance Manager' };
-    throw error;
-  }
+  return namedMetadata(async () => (await getAccount(await getServiceContext(), id)).name);
 }
 
 /** What `read` returns, or the 404 page once the Account is gone. */
@@ -61,10 +56,11 @@ async function orNotFound<T>(read: Promise<T>): Promise<T> {
 }
 
 /**
- * An Account's page: its name over how far its data goes, the notice of what its Completeness check
- * found, then two tabs kept in the URL, its Ledger (the default), read as tiles (ADR-0050), and
- * Manage, with its History beside them. The balance heads the page wherever no tile says it, and so
- * does the mismatch notice, which the Statement balances tile holds otherwise.
+ * An Account's page: its name over how far its data goes, then two tabs kept in the URL, its Ledger
+ * (the default), read as tiles (ADR-0050), and Manage, with its History beside them. The tabs stand
+ * straight under the header on both, so neither moves as the other opens. Under them, the balance
+ * wherever no tile says it, the mismatch notice, which the Statement balances tile holds otherwise,
+ * and the notice of what the Completeness check found.
  * Its Add button adds a Manual transaction or a Balance snapshot to it, in the Add drawer
  * (`?add=manual-transaction`, `?add=balance-snapshot`, ADR-0046); beside it, an Account with an
  * Import format links to its Import form.
@@ -155,6 +151,21 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
               />
             }
           />
+          <AccountTabs
+            accountId={account.id}
+            tab={tab}
+            period={preset}
+            aside={
+              <Link
+                href={historyHref}
+                aria-label="History of this Account"
+                className={GO_LINK_CLASS}
+              >
+                History
+              </Link>
+            }
+          />
+
           {!hasTiles && (
             <p>
               <span className="sr-only">Balance </span>
@@ -172,21 +183,6 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
             accountId={account.id}
             entry={completeness.find((entry) => entry.account.id === account.id)}
             fmt={fmt}
-          />
-
-          <AccountTabs
-            accountId={account.id}
-            tab={tab}
-            period={preset}
-            aside={
-              <Link
-                href={historyHref}
-                aria-label="History of this Account"
-                className={GO_LINK_CLASS}
-              >
-                History
-              </Link>
-            }
           />
 
           {ledger ? (

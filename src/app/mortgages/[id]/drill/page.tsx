@@ -7,6 +7,7 @@ import { presetLabel } from '@/lib/analytics/period';
 import { plural } from '@/lib/reporting/drill-summary';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
+import { readOnce, titled } from '@/server/page-metadata';
 import { NotFoundError } from '@/server/services/errors';
 import { BASE_CURRENCY } from '@/lib/currency';
 import { swissToday } from '@/server/services/fx/dates';
@@ -22,8 +23,6 @@ import {
   type MortgageParams,
 } from '../../view';
 
-export const metadata: Metadata = { title: 'Drill-down · Finance Manager' };
-
 /** What each figure of the Mortgage page is called on its Drill-down. */
 const FIGURE_LABELS: Record<MortgageFigure, string> = {
   principalRepayments: 'Principal repayments',
@@ -31,7 +30,7 @@ const FIGURE_LABELS: Record<MortgageFigure, string> = {
   mortgageInterest: 'Mortgage interest',
 };
 
-async function loadDrill(
+const loadDrill = readOnce(async function loadDrill(
   id: string,
   ref: MortgageDrillRef | null,
   today: string,
@@ -49,11 +48,24 @@ async function loadDrill(
     if (error instanceof NotFoundError) notFound();
     throw error;
   }
+});
+
+/** "Mortgage interest · Fixed 2027": the figure, and what it is of. */
+function drillTitle({ figure, tranche, pledged, period }: MortgageDrill): string {
+  return `${FIGURE_LABELS[figure]} · ${tranche?.name ?? pledged?.accountName ?? period.name}`;
 }
 
 interface MortgageDrillPageProps {
   params: Promise<{ id: string }>;
   searchParams: Promise<MortgageParams>;
+}
+
+export async function generateMetadata({
+  params,
+  searchParams,
+}: MortgageDrillPageProps): Promise<Metadata> {
+  const { id } = await params;
+  return titled(drillTitle(await loadDrill(id, mortgageDrillOf(await searchParams), swissToday())));
 }
 
 /**
@@ -66,13 +78,12 @@ export default async function MortgageDrillPage({ params, searchParams }: Mortga
   const ref = mortgageDrillOf(await searchParams);
   const today = swissToday();
   const [drill, fmt] = await Promise.all([loadDrill(id, ref, today), getFormatter()]);
-  const { period, tranche, pledged, chfAmountMinor, transactions } = drill;
-  const subject = tranche?.name ?? pledged?.accountName ?? period.name;
+  const { period, chfAmountMinor, transactions } = drill;
 
   return (
     <section className="flex flex-col gap-6">
       <PageHeader
-        title={`${FIGURE_LABELS[drill.figure]} · ${subject}`}
+        title={drillTitle(drill)}
         back={<BackLink href={mortgagePeriodHref(id, period.preset)} place={period.name} />}
       />
       <p role="status" className="text-lg text-ink tabular-nums">

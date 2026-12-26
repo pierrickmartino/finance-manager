@@ -363,7 +363,7 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
         <dl className="flex max-w-prose flex-col gap-1 pt-3 text-sm text-muted">
           {notes.map(({ label, note }) => (
             <div key={label}>
-              <dt className="inline text-ink-soft">{label}</dt>: <dd className="inline">{note}</dd>
+              <dt className="inline text-ink-soft">{label}:</dt> <dd className="inline">{note}</dd>
             </div>
           ))}
         </dl>

@@ -2,7 +2,10 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
+import { namedMetadata } from '@/server/page-metadata';
+import { getTransaction } from '@/server/services/transactions';
 import { BackToList } from '../back-to-list';
+import { transactionName } from '../transaction-display';
 import { BankDetails } from './bank-details';
 import { readDetailListOf, type DetailList } from './detail-list';
 import { DETAIL_COLUMNS_CLASS, DETAIL_PANEL_CLASS, DETAIL_TOP_LINE_CLASS } from './detail-layout';
@@ -19,7 +22,12 @@ import {
 } from './transaction-sections';
 import { loadTransactionView } from './transaction-view';
 
-export const metadata: Metadata = { title: 'Transaction · Finance Manager' };
+export async function generateMetadata({ params }: TransactionPageProps): Promise<Metadata> {
+  const { id } = await params;
+  return namedMetadata(async () =>
+    transactionName(await getTransaction(await getServiceContext(), id)),
+  );
+}
 
 /**
  * The narrow left column stays in view at the top of the screen while the wide

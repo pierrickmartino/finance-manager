@@ -236,8 +236,8 @@ test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest
   const tranches = page.getByRole('table', { name: 'Tranches', exact: true });
   const row = (name: string) => tranches.getByRole('row', { name: new RegExp(name) });
   // The repayment names no Tranche yet: the Account holds two, so it is in neither.
-  await expect(row(fixed)).toContainText("CHF -500'000.00");
-  await expect(row('Not in any Tranche')).toContainText("CHF 4'900.00");
+  await expect(row(fixed)).toContainText("CHF 500'000.00");
+  await expect(row('Not in any Tranche')).toContainText("CHF -4'900.00");
 
   await page.goto(`/transactions/${repayment}`);
   const classification = page.getByRole('form', { name: 'Classification' });
@@ -247,10 +247,10 @@ test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest
   await page.goBack();
   await page.reload();
 
-  await expect(row(fixed)).toContainText("CHF -495'000.00");
-  await expect(row(saron)).toContainText("CHF -300'000.00");
+  await expect(row(fixed)).toContainText("CHF 495'000.00");
+  await expect(row(saron)).toContainText("CHF 300'000.00");
   // The 2021 fee is the bank's, in no Tranche.
-  await expect(row('Not in any Tranche')).toContainText('CHF -100.00');
+  await expect(row('Not in any Tranche')).toContainText('CHF 100.00');
   await expect(figure(page, 'Outstanding balance')).toContainText("CHF 795'100");
   // Outstanding balance less the Pledged 3a balance of CHF 27'000.
   await expect(figure(page, 'Net debt')).toContainText("CHF 768'100");

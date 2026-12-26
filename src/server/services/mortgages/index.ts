@@ -8,6 +8,7 @@ export {
 export {
   changeMortgageRealEstate,
   createMortgage,
+  getMortgage,
   listMortgages,
   listMortgagesWithoutRealEstate,
   renameMortgage,

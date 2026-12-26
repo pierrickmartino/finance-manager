@@ -62,7 +62,7 @@ test('the first crumb opens every page in its group and marks the current one', 
   await expect(page).toHaveURL(/\/accounts$/);
   await expect(pagesMenu(page)).toBeHidden();
   await expect(trail(page).locator('[aria-current="page"]')).toHaveAccessibleName(
-    'Accounts, switch page',
+    'Money Accounts, switch page',
   );
 });
 

@@ -168,7 +168,7 @@ export default async function ImportPreviewPage({ params }: PreviewPageProps) {
           empty="The file holds no entries."
           head={
             <>
-              <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Booking date</th>
+              <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Date</th>
               <th className={DATA_HEAD_CLASS}>Counterparty</th>
               <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Reference</th>
               <th className={DATA_HEAD_CLASS}>Status</th>

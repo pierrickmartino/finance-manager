@@ -67,7 +67,7 @@ export function ClassificationPanel({ view, nextHref = null }: ClassificationPan
       />
       <LockedFields classification={classification} />
       <GoLink href={ruleFromTransactionHref(transaction.id)} className="self-start">
-        Create rule from this Transaction
+        Create Rule from this Transaction
       </GoLink>
     </section>
   );

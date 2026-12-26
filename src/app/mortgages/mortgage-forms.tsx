@@ -98,9 +98,13 @@ export function ChangeRealEstateForm({
 }: ChangeRealEstateFormProps) {
   if (realEstate.length === 0) {
     return (
-      <p className="text-sm text-muted">
-        No Real Estate yet. Name one in the Real Estate section of the Mortgages page first.
-      </p>
+      <MissingPrerequisite
+        href={addHref(MORTGAGES_PATH, '', 'real-estate')}
+        action="Add Real Estate"
+        after="first."
+      >
+        There is no Real Estate yet to secure it on.
+      </MissingPrerequisite>
     );
   }
   return (

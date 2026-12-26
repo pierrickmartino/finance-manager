@@ -76,7 +76,7 @@ export function NearDuplicates({ entries, currency, fmt }: NearDuplicatesProps) 
             head={
               <>
                 <th className={DATA_HEAD_CLASS}></th>
-                <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Booking date</th>
+                <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Date</th>
                 <th className={DATA_HEAD_CLASS}>Counterparty</th>
                 <th className={DATA_NUMBER_HEAD_CLASS}>Amount</th>
               </>

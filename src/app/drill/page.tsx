@@ -17,6 +17,7 @@ import { cellFromParams, queryFromParams, type UrlParams } from '@/lib/reporting
 import { getServiceContext } from '@/server/app-context';
 import type { Formatter } from '@/lib/format';
 import { getFormatter } from '@/server/formatter';
+import { readOnce, titled } from '@/server/page-metadata';
 import { ServiceError } from '@/server/services/errors';
 import {
   ends,
@@ -37,8 +38,6 @@ import {
 import { loadFilterLists, loadReport, type FilterLists } from './load';
 import { DrillTable, type DrillTableColumn } from './drill-table';
 import { WARNING_NOTICE_CLASS, TEXT_LINK_CLASS, GHOST_BUTTON_CLASS } from '@/components/surface';
-
-export const metadata: Metadata = { title: 'Drill-down · Finance Manager' };
 
 type Chf = (minor: number) => string;
 
@@ -108,26 +107,42 @@ function changeLine(
   return changeWorking(labelled, chf);
 }
 
+/** The report a Drill-down's URL asks for, and what is behind the cell it names. */
+const loadDrill = readOnce(async (params: UrlParams) => {
+  const query = queryFromParams(params);
+  const cell = cellFromParams(params);
+  const [{ report }, { page, error }] = await Promise.all([
+    loadReport(query),
+    loadCell(query, cell),
+  ]);
+  return { report, cell, page, error, title: `Transactions in ${describeCell(report, cell)}` };
+});
+
+interface DrillPageProps {
+  searchParams: Promise<UrlParams>;
+}
+
+export async function generateMetadata({ searchParams }: DrillPageProps): Promise<Metadata> {
+  return titled((await loadDrill(await searchParams)).title);
+}
+
 /**
  * A Drill-down (GLOSSARY): the Transactions behind one reported number, with the number worked
  * out from them, the filters it was counted under, and the way back to where it was opened.
  */
-export default async function DrillPage({ searchParams }: { searchParams: Promise<UrlParams> }) {
+export default async function DrillPage({ searchParams }: DrillPageProps) {
   const params = await searchParams;
-  const query = queryFromParams(params);
-  const cell = cellFromParams(params);
   const origin = originFromParams(params);
   const fmt = await getFormatter();
-  const [{ report }, { page, error }, lists] = await Promise.all([
-    loadReport(query),
-    loadCell(query, cell),
+  const [{ report, cell, page, error, title }, lists] = await Promise.all([
+    loadDrill(params),
     loadFilterLists(),
   ]);
 
   return (
     <section className="flex flex-col gap-6">
       <PageHeader
-        title={`Transactions in ${describeCell(report, cell)}`}
+        title={title}
         back={<BackLink {...backLink(origin)} />}
         context={report && <FilterLine report={report} lists={lists} fmt={fmt} />}
       />

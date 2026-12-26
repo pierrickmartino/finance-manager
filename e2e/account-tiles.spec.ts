@@ -93,6 +93,10 @@ test('spending leads to its Transactions, whose drawer returns to it', async ({ 
   await page.goto(path);
   const tile = await openTile(page, 'Spending by Category');
   await expect(tile.getByRole('region', { name: category })).toContainText('Lunch');
+  // Spending reads positive, in whole units
+  await expect(tile.getByRole('button', { name: /^Unclassified/ })).toHaveText(
+    /^Unclassified[\d']+$/,
+  );
   await tile.getByRole('button', { name: /^Unclassified/ }).click();
   await tile.getByRole('link', { name: 'Kiosk' }).click();
   await expect(transactionDrawer(page)).toBeVisible();

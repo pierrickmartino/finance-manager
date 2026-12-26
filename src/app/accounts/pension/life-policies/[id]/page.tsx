@@ -12,6 +12,7 @@ import type { Formatter } from '@/lib/format';
 import { tiedTo3aLabel } from '@/lib/pension/types';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
+import { namedMetadata } from '@/server/page-metadata';
 import { loadDataStart } from '@/server/services/analytics/data-start';
 import { NotFoundError } from '@/server/services/errors';
 import { swissToday } from '@/server/services/fx/dates';
@@ -27,7 +28,17 @@ import { EditLifePolicyForm } from '../../life-policy-forms';
 import { ValueToday } from '../../value-today';
 import { SURRENDER_VALUE_NOUN } from '../../view';
 
-export const metadata: Metadata = { title: 'Life policy · Finance Manager' };
+interface LifePolicyPageProps {
+  params: Promise<{ id: string }>;
+}
+
+export async function generateMetadata({ params }: LifePolicyPageProps): Promise<Metadata> {
+  const { id } = await params;
+  return namedMetadata(async () => {
+    const lifePolicy = await getLifePolicy(await getServiceContext(), id, { date: swissToday() });
+    return lifePolicy.name;
+  });
+}
 
 async function loadLifePolicy(id: string): Promise<LifePolicyDetail> {
   try {
@@ -44,7 +55,7 @@ async function loadLifePolicy(id: string): Promise<LifePolicyDetail> {
  * and delete. A value is added from the Add button, in the Add drawer (`?add=life-policy-value`,
  * ADR-0046).
  */
-export default async function LifePolicyPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function LifePolicyPage({ params }: LifePolicyPageProps) {
   const { id } = await params;
   const ctx = await getServiceContext();
   const [lifePolicy, holders, { accountData }, fmt] = await Promise.all([

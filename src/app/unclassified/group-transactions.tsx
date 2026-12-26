@@ -182,8 +182,8 @@ export function GroupTransactions({
                   <td className={`${DATA_CELL_CLASS} w-0 whitespace-nowrap`}>
                     <Link
                       href={ruleFromTransactionHref(transaction.id)}
-                      aria-label={`Create rule from ${name} on ${date}`}
-                      title="Create rule"
+                      aria-label={`Create Rule from ${name} on ${date}`}
+                      title="Create Rule"
                       className={ICON_BUTTON_CLASS.quiet}
                     >
                       <Icon name="rules" />

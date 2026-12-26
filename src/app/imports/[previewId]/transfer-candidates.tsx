@@ -60,7 +60,7 @@ export function TransferCandidates({ entries, currency, fmt }: TransferCandidate
                   <>
                     <th className={DATA_HEAD_CLASS}>Link with</th>
                     <th className={DATA_HEAD_CLASS}>Account</th>
-                    <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Booking date</th>
+                    <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Date</th>
                     <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Description</th>
                     <th className={DATA_NUMBER_HEAD_CLASS}>Amount</th>
                   </>

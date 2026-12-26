@@ -365,7 +365,7 @@ function GroupName({ group, href, onClick, isCurrent }: GroupNameProps) {
       scroll={false}
       onClick={onClick}
       aria-current={isCurrent ? 'page' : undefined}
-      className={`touch-target ${ROW_LINK_CLASS} ${isCurrent ? 'font-medium text-accent-ink' : 'text-ink-soft'}`}
+      className={`pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center ${ROW_LINK_CLASS} ${isCurrent ? 'font-medium text-accent-ink' : 'text-ink-soft'}`}
     >
       {group.name}
     </Link>

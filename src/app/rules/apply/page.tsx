@@ -21,6 +21,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import type { Formatter } from '@/lib/format';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
+import { readOnce, titled } from '@/server/page-metadata';
 import { listAccounts } from '@/server/services/accounts';
 import { ServiceError } from '@/server/services/errors';
 import {
@@ -34,8 +35,6 @@ import { applyRulesAction } from '../actions';
 import { ApplyForm } from './apply-form';
 import { applyInputOf, readApplyValues, type ApplyValues } from './apply-search';
 
-export const metadata: Metadata = { title: 'Apply Rules · Finance Manager' };
-
 const FIELD_LABELS: Record<RuleFieldChange['field'], string> = {
   payee: 'Payee',
   category: 'Category',
@@ -44,6 +43,19 @@ const FIELD_LABELS: Record<RuleFieldChange['field'], string> = {
 
 interface ApplyPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+/** The Rule the page applies; null when it applies them all, or the Rule is gone. */
+const loadRule = readOnce(async (ruleId: string) =>
+  ruleId ? getRule(await getServiceContext(), ruleId).catch(ignoreServiceError) : null,
+);
+
+const applyTitle = (rule: { name: string } | null): string =>
+  rule ? `Apply “${rule.name}”` : 'Apply all Rules';
+
+export async function generateMetadata({ searchParams }: ApplyPageProps): Promise<Metadata> {
+  const { ruleId } = readApplyValues(await searchParams);
+  return titled(applyTitle(await loadRule(ruleId)));
 }
 
 /** The preview reports the problem (e.g. "Rule not found"); the heading just goes without. */
@@ -75,25 +87,14 @@ export default async function ApplyRulesPage({ searchParams }: ApplyPageProps) {
   const ctx = await getServiceContext();
   const [accounts, rule, fmt, { preview, error }] = await Promise.all([
     listAccounts(ctx),
-    values.ruleId ? getRule(ctx, values.ruleId).catch(ignoreServiceError) : null,
+    loadRule(values.ruleId),
     getFormatter(),
     loadPreview(values),
   ]);
-  const title = rule ? `Apply “${rule.name}”` : 'Apply all Rules';
 
   return (
     <section className="flex flex-col gap-6">
-      <PageHeader
-        title={title}
-        context={
-          <p>
-            {rule
-              ? 'Runs this Rule (even when disabled) on existing Transactions.'
-              : 'Runs every enabled Rule, in order, on existing Transactions.'}{' '}
-            Fields edited by hand and Transactions in a Transfer are never changed.
-          </p>
-        }
-      />
+      <PageHeader title={applyTitle(rule)} />
 
       <form
         method="get"
@@ -141,6 +142,11 @@ export default async function ApplyRulesPage({ searchParams }: ApplyPageProps) {
           apply={applyRulesAction.bind(null, applyInputOf(values))}
         />
       )}
+      <p className="text-xs text-muted">
+        {rule
+          ? 'Runs this Rule (even when disabled) on existing Transactions.'
+          : 'Runs every enabled Rule, in order, on existing Transactions.'}
+      </p>
     </section>
   );
 }
@@ -169,6 +175,9 @@ function PreviewSection({ preview, fmt, apply }: PreviewSectionProps) {
           : `${changedCount} of ${plural(examined, 'Transaction')} would change: ${perField.join(', ')}.`}
         {skippedTransfers > 0 &&
           ` ${plural(skippedTransfers, 'Transaction')} in a Transfer left alone.`}
+      </p>
+      <p className="text-sm text-muted">
+        Fields edited by hand and Transactions in a Transfer are never changed.
       </p>
       <ApplyForm action={apply} count={changedCount} />
       {changes.length > 0 && (
