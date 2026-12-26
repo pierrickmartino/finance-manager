@@ -6,13 +6,13 @@ Finance Manager should not become a budgeting app, and it should not chase bank 
 
 1. **Remove the last manual ledger first.** Cler was typed by hand because the v1 spec said it had no export. It does offer a CSV, and the app now imports it (R1).
 2. **Net worth was incomplete for a Swiss household; R2 now fills the gap.** Pension fund assets had no place in the model, and 3a balances counted as Liquid assets although they are locked. Insurance and pension claims are 40% of Swiss household financial assets ([SNB, end of 2024](https://www.snb.ch/public/asset/en/www-snb-ch/publications/communication/press-releases/2025/pre_20250428_1/publications0_en/pre_20250428.en.pdf)) (R2).
-3. **Tax is the strongest Swiss opportunity.** The app already holds most of the figures a tax return asks for. Among the products reviewed, only BudgetHub was found to offer a Swiss tax file (R3).
+3. **Tax was the strongest Swiss opportunity; R3 now covers it.** The app already held most of the figures a tax return asks for, and the Tax file now gathers them for one Tax year. Among the products reviewed, only BudgetHub was found to offer a Swiss tax file (R3).
 4. **The home-ownership tax reform takes effect on 1 January 2029.** That makes maintenance before then, and the choice between repaying and refinancing, worth modelling. No reviewed product was found to do this (R4, R8).
 5. **The "no forecasting" rule is too broad.** Adding up commitments already recognised is arithmetic on recorded facts, not budgeting. It deserves a narrow exception (R10).
 6. **Bank synchronisation is a poor investment today.** Of your banks, only UBS was confirmed on the Swiss platform. The one EU account sees about five movements a year.
 7. **One defect was found and is now fixed.** Tag totals ignored Tags set on Split lines (commit `9828649`).
 
-**Recommended order:** R1, R2 and R4 are built. Next come R5 and the savings rate, then R3 in time for the 2026 tax return.
+**Recommended order:** R1, R2, R3 and R4 are built. Next come R5 and the savings rate.
 
 ### How far to trust this
 
@@ -34,6 +34,7 @@ The user is one person doing an unhurried weekly or monthly desk review for a ho
 | Read | Net worth, Profit and loss, FX effect, Valuation effect, Drill-downs, Categories per interval |
 | Follow | Recurring payments with Price increase and Missed states, Attention items |
 | Borrow | Mortgages, Tranches, Effective rate, Pledged 3a, Real Estate, Equity, Loan-to-value |
+| Declare | Tax file for one Tax year: Tax groups, Mortgage interest, 3a contributions, balances and debts, with CSV and print |
 | AI | A Critique prompt the user copies; the app sends nothing |
 | Protect | Self-hosted, password and TOTP, encrypted backups |
 
@@ -110,9 +111,11 @@ The parser already reads the .08 party and status layout. The remaining risk is 
 | Shared household | N | ? | ? | Y | ? | Y | ? | Y | Y | ? | ? | Y |
 | Receipts or attachments | N | ? | Y | P | ? | ? | Y | Y | ? | ? | ? | Y |
 | AI assistant or connector | P | ? | ? | Y | P | P | ? | Y | Y | ? | ? | Y |
-| Swiss tax preparation | N | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | Y |
+| Swiss tax preparation | P | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | Y |
 
 The matrix leaves out reconciliation, Gap detection, the FX effect and Tranche tracking. The research did not test competitors on them, so they are strengths of this app but not proven advantages.
+
+Swiss tax preparation is partial for this app because the Tax file (R3) gathers figures but, by choice, does not list deductions or cantonal rules.
 
 ## 3. What the market means for this app
 
@@ -138,7 +141,7 @@ Each criterion runs from 1 (low) to 5 (high). For complexity, 5 is hardest.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | R1 | Import Cler files | 5 | 1 | 5 | 1 | 20 | Built |
 | R2 | Pension assets and locked wealth | 4 | 4 | 5 | 2 | 20 | Built |
-| R3 | Swiss tax-year file | 5 | 4 | 4 | 3 | 19 | P1 |
+| R3 | Swiss tax-year file | 5 | 4 | 4 | 3 | 19 | Built |
 | R4 | Tag report for projects | 4 | 2 | 5 | 2 | 18 | Built |
 | R5 | Import several files at once | 4 | 2 | 5 | 2 | 18 | P1 |
 | R7 | Expected reimbursements | 4 | 4 | 4 | 3 | 17 | P2 |
@@ -182,12 +185,23 @@ Each criterion runs from 1 (low) to 5 (high). For complexity, 5 is hardest.
 
 ### R3. Swiss tax-year file
 
+**Status:** built on 25 December 2026 (issue #541, ADR-0057). The text below is the original recommendation, with its boundary updated to the settled decisions. What was built, on the Tax file page:
+
+- The user names their own Tax groups and marks Categories with them. Each group has a total in CHF for the chosen Tax year, and Categories with no Tax group are listed too.
+- Mortgage interest and 3a contributions per Holder have their own sections, and no amount counts twice.
+- Balances and debts are listed at 31 December. 3a Accounts, 3a Life policies and Pension assets are left out of them.
+- Each Tax group, Mortgage interest and 3a contribution total opens the Transactions behind it.
+- The page first says what is incomplete in the year's data, including a missing Tax FX rate. Until that rate is entered, the ECB rate is used.
+- The file downloads as a CSV, one row per amount, and prints as a summary. It is worked out each time it is opened, and no filed version is stored.
+
+Before filing, check three points against the official guide for the canton: which exchange rates apply, leaving 3a and Pension assets out of wealth, and declaring interest per Account.
+
 - **Feature:** Mark Categories with a Tax group. For a Tax year, list each group's total with its Transactions, plus year-end balances, debts, mortgage interest and 3a contributions. Export it as CSV and a printable page.
 - **Problem:** The same figures are searched for again every year, across several banks and two currencies.
 - **Added value:** Faster preparation, fewer missed deductions and a trail from every total to its Transactions.
 - **References:** [BudgetHub's tax file](https://budgethub.ch/steuerdossier) covers deductions for the federal government and 26 cantons.
 - **Complexity:** Moderate if limited to collecting figures.
-- **Priority:** P1, in time for the 2026 return.
+- **Priority:** P1, now built, in time for the 2026 return.
 - **Boundary:** Do not calculate tax or decide what is deductible. Those rules vary by canton and change yearly. It converts at Tax FX rates entered by hand, not at the ECB rates used elsewhere (ADR-0057). Bank certificates remain the official evidence.
 
 ### R4. Tag report for projects
@@ -253,7 +267,7 @@ Each criterion runs from 1 (low) to 5 (high). For complexity, 5 is hardest.
 - **Problem:** Unused room is easy to miss across several 3a Accounts, and buy-backs now make past years matter.
 - **Added value:** A clear view before the year-end deadline.
 - **References:** No reviewed competitor was confirmed to track this. Rules: [BSV](https://faq.bsv.admin.ch/de/3-saeule/einkaeufe-saeule-3a/ab-wann-ist-ein-einkauf-die-saeule-3a-moeglich) and the [federal tax circular](https://www.estv.admin.ch/dam/de/sd-web/yQgKmvu80LEr/dbst-ks-2025-1-018a-dv-de.pdf).
-- **Complexity:** Low to moderate. It needs R12 when two people hold 3a Accounts, and yearly limits kept as dated data.
+- **Complexity:** Low to moderate. The Tax file (R3) already counts each Holder's 3a contributions for a Tax year. The yearly limits, kept as dated data, and the unused years remain.
 - **Priority:** P2.
 - **Act now, by hand:** The maximum with a pension fund is CHF 7,258 for 2026 and [CHF 7,373 for 2027](https://www.blog.alpian.com/de/education/saeule-3a-maximalbetrag-2027). Payments for 2026 generally need to be credited by 31 December.
 
@@ -280,7 +294,7 @@ Each criterion runs from 1 (low) to 5 (high). For complexity, 5 is hardest.
 ### R12. Account holder
 
 - **Feature:** Record whether an Account belongs to one person or both, and filter balances by holder.
-- **Status:** partly covered by R2. A Holder can be named on a 3a Account, a Pension asset or a Life policy. Other Accounts and filtering by Holder remain.
+- **Status:** partly covered by R2. A Holder can be named on a 3a Account, a Pension asset or a Life policy, and the Tax file (R3) lists 3a contributions per Holder. Other Accounts and filtering by Holder remain.
 - **Problem:** 3a limits and pension assets are personal, but the app had no concept of a person.
 - **Added value:** Supports R2, R3 and R9, and gives each partner a clear picture.
 - **References:** Monarch's shared views label accounts and transactions by owner.
@@ -295,7 +309,7 @@ Each criterion runs from 1 (low) to 5 (high). For complexity, 5 is hardest.
 - **Added value:** Evidence next to the amount.
 - **References:** Firefly III, PocketSmith, Monarch and BudgetHub.
 - **Complexity:** Moderate. Files enlarge backups and add upload risks.
-- **Priority:** P3. Begin with a document reference in R3. Skip receipt scanning; itemised receipts are not a need shown by this app's use.
+- **Priority:** P3. R3 was built without documents, so begin with a document reference on a Transaction. Skip receipt scanning; itemised receipts are not a need shown by this app's use.
 
 ### R14. Long-range projection
 
@@ -319,7 +333,7 @@ Each criterion runs from 1 (low) to 5 (high). For complexity, 5 is hardest.
 | Native mobile app | Reject | The main task is a desk review on a laptop |
 | Custom dashboards | Reject | Built once and removed for lack of use (ADR-0023) |
 
-Global search is already tracked in issue #196, so it is not scored here.
+Global search was tracked in issue #196, closed on 24 December 2026, so it is not scored here.
 
 ## 6. Roadmap
 
@@ -336,7 +350,7 @@ Global search is already tracked in issue #196, so it is not scored here.
 
 ### Mid-term enhancements
 
-1. Tax-year file (R3), ready for the 2026 return.
+1. Done: Tax file, ready for the 2026 return (R3, issue #541).
 2. Account holder with 3a contribution room (R12, R9), before the end of 2027.
 3. Committed payments ahead (R10), after issue #329 and its ADR.
 4. Expected reimbursements (R7), if last year's count justifies it.
