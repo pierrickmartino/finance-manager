@@ -14,6 +14,7 @@ const PAGES = [
   '/accounts/pension',
   '/banks',
   '/mortgages',
+  '/tax',
   '/transactions',
   '/unclassified',
   '/categories',

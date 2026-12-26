@@ -326,6 +326,28 @@ _Avoid_: Log, event
 **Batch**:
 The group of History entries produced by one user action, such as a bulk edit, a Payee merge or an "apply to existing".
 
+### Tax
+
+**Tax year**:
+One whole calendar year, by booking date, over which the Tax file is read. It is not a Period: it ends on 31 December, not today. The current one can be read before it ends and is marked "to date".
+_Avoid_: Fiscal year, Period, tax period
+
+**Tax group**:
+A heading of the Tax file, named by the user, that gathers the Categories marked with it. A Category carries at most one, and neither a Tag nor a Payee carries any, so no amount counts twice. It says where an amount is listed, never whether it is deductible.
+_Avoid_: Deduction, tax category, tax tag
+
+**Tax file**:
+The household's private worksheet for one Tax year: what its tax return asks for, each total traceable to its Transactions. It is always worked out from the current data, never stored; it calculates no tax and replaces no bank certificate.
+_Avoid_: Tax return, tax report, tax statement
+
+**Tax FX rate**:
+The tax authority's rate for one Currency and one Tax year, entered by hand: an average for everything that moved in the year, and one for 31 December for balances and debts. Until it is entered, the Tax file uses the FX rate and says so.
+_Avoid_: Tax rate, official rate
+
+**3a contribution**:
+A Transfer from an Account that is not a 3a into a 3a Account, counted for that Account's Holder. Interest credited to a 3a and moves between 3a Accounts are none. Unlike Indirect amortisation, the 3a need not be pledged.
+_Avoid_: 3a payment, pillar contribution, deduction
+
 ### Reporting
 
 **Drill-down**:

@@ -30,6 +30,8 @@ interface DataTableProps {
   empty: string;
   /** Without a card of its own, for a table already inside one. */
   isPlain?: boolean;
+  /** The total row's cells, under the last record; none when left out. */
+  foot?: ReactNode;
   /** The rows: a `<tr>` a record. */
   children: ReactNode;
 }
@@ -39,7 +41,7 @@ interface DataTableProps {
  * a hairline, rows divided by `rule`. On a phone, columns marked DATA_WIDE_CLASS fold into a row's
  * second line, so the table never scrolls sideways.
  */
-export function DataTable({ label, head, empty, isPlain = false, children }: DataTableProps) {
+export function DataTable({ label, head, empty, isPlain = false, foot, children }: DataTableProps) {
   if (Children.toArray(children).length === 0) {
     return <p className="text-sm text-muted">{empty}</p>;
   }
@@ -50,6 +52,11 @@ export function DataTable({ label, head, empty, isPlain = false, children }: Dat
           <tr>{head}</tr>
         </thead>
         <tbody className="divide-y divide-rule">{children}</tbody>
+        {foot && (
+          <tfoot className="border-t border-rule font-medium">
+            <tr>{foot}</tr>
+          </tfoot>
+        )}
       </table>
     </div>
   );

@@ -64,6 +64,7 @@ const ADD_PAGES: Partial<Record<AddKind, [path: string, item: string]>> = {
   rule: ['/rules', 'Rule'],
   mortgage: ['/mortgages', 'Mortgage'],
   'real-estate': ['/mortgages', 'Real Estate'],
+  'tax-group': ['/tax', 'Tax group'],
 };
 
 export const ACTION_ENTRIES: SearchEntry[] = ADD_KINDS.flatMap((kind) => {

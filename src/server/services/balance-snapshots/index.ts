@@ -172,6 +172,18 @@ export async function listLatestBalanceSnapshots(ctx: ServiceContext): Promise<S
   return result.rows;
 }
 
+/** Every Balance snapshot dated from `from` to `to`, both included, each checked, oldest first. */
+export async function listBalanceSnapshotsBetween(
+  ctx: ServiceContext,
+  { from, to }: { from: string; to: string },
+): Promise<SnapshotCheck[]> {
+  const result = await ctx.db.query<SnapshotCheck>(
+    `${SELECT_CHECK} WHERE s.date BETWEEN $1 AND $2 ORDER BY s.account_id, s.date`,
+    [from, to],
+  );
+  return result.rows;
+}
+
 /** Every Balance snapshot that disagrees with its Account's computed balance, newest first. */
 export async function listSnapshotMismatches(ctx: ServiceContext): Promise<SnapshotCheck[]> {
   const result = await ctx.db.query<SnapshotCheck>(

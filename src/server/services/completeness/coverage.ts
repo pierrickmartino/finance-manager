@@ -43,15 +43,21 @@ export async function loadCoverage(db: Queryable): Promise<Map<string, ImportCov
   return Map.groupBy(result.rows, (row) => row.accountId);
 }
 
-/** The committed Imports of one Account, archived or not, with their coverage. */
-export async function loadAccountCoverage(
+/** The committed Imports of the given Accounts, archived or not, with their coverage. */
+export async function loadCoverageOf(
   db: Queryable,
-  accountId: string,
+  accountIds: readonly string[],
 ): Promise<ImportCoverage[]> {
-  const result = await db.query<ImportCoverage>(`${SELECT_COVERAGE} AND i.account_id = $1`, [
-    accountId,
-  ]);
+  const result = await db.query<ImportCoverage>(
+    `${SELECT_COVERAGE} AND i.account_id = ANY($1::uuid[])`,
+    [accountIds],
+  );
   return result.rows;
+}
+
+/** The committed Imports of one Account, archived or not, with their coverage. */
+export function loadAccountCoverage(db: Queryable, accountId: string): Promise<ImportCoverage[]> {
+  return loadCoverageOf(db, [accountId]);
 }
 
 /**

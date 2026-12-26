@@ -2,15 +2,14 @@ import type { Queryable } from '../../db/client';
 import { addDays } from '../fx/dates';
 import type { DaySpan, ImportCoverage } from './coverage';
 
-/** The days each non-archived Account with an Import format has a Manual transaction on. */
+/** The days each of the given Accounts has a Manual transaction on. */
 const SELECT_MANUAL_DAYS = `
-  SELECT DISTINCT t.account_id AS "accountId", t.booking_date AS "day"
-  FROM "transaction" t
-  JOIN account a ON a.id = t.account_id
-  WHERE t.is_manual AND a.archived_at IS NULL AND a.import_format IS NOT NULL`;
+  SELECT DISTINCT account_id AS "accountId", booking_date AS "day"
+  FROM "transaction"
+  WHERE is_manual AND account_id = ANY($1::uuid[])`;
 
 /**
- * Every Account's Gaps (GLOSSARY: Gap), by Account id, oldest first: the runs of days after the
+ * The given Accounts' Gaps, archived or not (GLOSSARY: Gap), by Account id, oldest first: the runs of days after the
  * first coverage starts and before the latest coverage ends that no committed Import covers,
  * leaving out each run that holds a Manual transaction on that Account.
  */
@@ -18,7 +17,9 @@ export async function findGaps(
   db: Queryable,
   coverageById: ReadonlyMap<string, readonly ImportCoverage[]>,
 ): Promise<Map<string, DaySpan[]>> {
-  const manualDays = await db.query<{ accountId: string; day: string }>(SELECT_MANUAL_DAYS);
+  const manualDays = await db.query<{ accountId: string; day: string }>(SELECT_MANUAL_DAYS, [
+    [...coverageById.keys()],
+  ]);
   const manualById = Map.groupBy(manualDays.rows, (row) => row.accountId);
   return new Map(
     [...coverageById].map(([accountId, imports]) => {

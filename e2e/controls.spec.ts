@@ -49,6 +49,7 @@ test('buttons and fields come in two heights on every page', async ({ page }) =>
     '/accounts/pension',
     '/banks',
     '/mortgages',
+    '/tax',
     '/transactions',
     '/unclassified',
     '/categories',

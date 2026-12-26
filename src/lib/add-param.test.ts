@@ -29,6 +29,7 @@ describe('readAddKind', () => {
       'tag',
       'payee',
       'rule',
+      'tax-group',
     ];
     expect(kinds.map((kind) => readAddKind(`add=${kind}`))).toEqual(kinds);
   });

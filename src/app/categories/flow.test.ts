@@ -27,6 +27,7 @@ function flowOf(...specs: ReturnType<typeof group>[]): CategoryFlow {
       groupType: type,
       name: category,
       sort: index,
+      taxGroupId: null,
       transactionCount: 1,
     })),
   }));

@@ -10,6 +10,8 @@ const TYPE_ARTICLE: Record<CategoryGroupType, string> = {
   capital: 'a',
 };
 
+const MARK_IS_LOST = 'Its Tax group mark is lost';
+
 /** " Its Transactions then count as Income instead of Expense." for a change of type. */
 function typeChange(subject: string, from: CategoryGroupType, to: CategoryGroupType): string {
   return `${subject} then count as ${CATEGORY_GROUP_TYPE_LABELS[to]} instead of ${CATEGORY_GROUP_TYPE_LABELS[from]}.`;
@@ -33,9 +35,23 @@ export function moveConfirmations(
   );
 }
 
+/** What becomes of `category`'s Tax group mark in a merge into `target`; null when nothing changes. */
+function markLoss(category: Category, target: Category): string | null {
+  if (category.taxGroupId === null || category.taxGroupId === target.taxGroupId) return null;
+  const place =
+    target.taxGroupId === null ? 'in no Tax group' : `in the Tax group of "${target.name}"`;
+  return `${MARK_IS_LOST}: its Transactions then count ${place}.`;
+}
+
+/** The question before deleting a Category, which takes its Tax group mark with it. */
+export function deleteConfirmation({ name, taxGroupId }: Category): string {
+  const question = `Delete "${name}"?`;
+  return taxGroupId === null ? question : `${question} ${MARK_IS_LOST}.`;
+}
+
 /**
  * The question before merging `category` into each other Category, by Category id: what moves
- * where, and the change of type when the target is of another.
+ * where, the change of type when the target is of another, and the Tax group mark it loses.
  */
 export function mergeConfirmations(
   category: Category,
@@ -47,12 +63,12 @@ export function mergeConfirmations(
       .filter((target) => target.id !== category.id)
       .map((target) => {
         const question = `Move ${count} of "${category.name}" to ${target.groupName} › ${target.name} and delete "${category.name}"?`;
-        return [
-          target.id,
+        const newType =
           target.groupType === category.groupType
-            ? question
-            : `${question} ${typeChange('They', category.groupType, target.groupType)}`,
-        ];
+            ? null
+            : typeChange('They', category.groupType, target.groupType);
+        const sentences = [question, newType, markLoss(category, target)];
+        return [target.id, sentences.filter((sentence) => sentence !== null).join(' ')];
       }),
   );
 }

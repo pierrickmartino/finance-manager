@@ -458,3 +458,24 @@ input[type='radio'] {
 .native-checkbox:indeterminate::before {
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E");
 }
+
+/*
+ * Printing a page that holds a print view (`data-print-view`, the Tax file's summary): the view alone
+ * is printed, whatever else is on the page or open over it, in black on white although the app is dark
+ * only (ADR-0017). A page without one prints as it did. These are the tokens' only other values.
+ */
+@media print {
+  :root:has([data-print-view]) {
+    color-scheme: light;
+    --color-paper: #ffffff;
+    --color-surface: #ffffff;
+    --color-ink: #000000;
+    --color-muted: #404040;
+    --color-rule: #a6a6a6;
+  }
+
+  body:has([data-print-view])
+    *:not(:has([data-print-view]), [data-print-view], [data-print-view] *) {
+    display: none !important;
+  }
+}

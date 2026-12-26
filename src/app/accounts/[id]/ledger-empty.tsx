@@ -1,8 +1,7 @@
 import Link from 'next/link';
 import { INFO_NOTICE_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
-import { accountAddHref } from '@/lib/accounts/links';
+import { accountAddHref, manageSectionHref } from '@/lib/accounts/links';
 import type { Account } from '@/server/services/accounts';
-import { manageSectionHref } from './ledger-cells';
 
 /**
  * The Ledger of an Account with neither Transactions nor Balance snapshots: says it is empty, and

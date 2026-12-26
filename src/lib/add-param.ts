@@ -28,6 +28,7 @@ export const ADD_KINDS = [
   'tag',
   'payee',
   'rule',
+  'tax-group',
 ] as const;
 
 export type AddKind = (typeof ADD_KINDS)[number];

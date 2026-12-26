@@ -29,7 +29,10 @@ export const plural = (count: number, word: string): string =>
  * What a figure in the Base currency leaves out for want of an FX rate, and why, wherever a
  * figure does: "3 Transactions left out: no FX rate yet to convert them to CHF."
  */
-export const leftOutForFx = (count: number, counted: 'Transaction' | 'Account'): string =>
+export const leftOutForFx = (
+  count: number,
+  counted: 'Transaction' | 'Account' | 'amount',
+): string =>
   `${plural(count, counted)} left out: no FX rate yet to convert ${count === 1 ? 'it' : 'them'} to ${BASE_CURRENCY}.`;
 
 /**

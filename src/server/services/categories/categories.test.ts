@@ -4,6 +4,7 @@ import { seedTransactions } from '@test/support/transactions';
 import { createAccount } from '../accounts';
 import { createBank } from '../banks';
 import { getBatchSummaries, listHistory } from '../history';
+import { createTaxGroup, listCategoryMarks, markCategory } from '../tax';
 import { listTransactions } from '../transactions';
 import { editClassification, getClassification } from '../transactions/classification';
 import {
@@ -254,6 +255,38 @@ describe('Categories with Transactions', () => {
     await expect(mergeCategory(t.ctx, groceries.id, groceries.id)).rejects.toMatchObject({
       code: 'validation',
     });
+  });
+
+  it('records the Tax group mark a deleted or merged Category loses, the target keeping its own', async () => {
+    const food = await createCategoryGroup(t.ctx, { name: 'Food', type: 'expense' });
+    const [shops, meals, unused, target] = [
+      await createCategory(t.ctx, { groupId: food.id, name: 'Shops' }),
+      await createCategory(t.ctx, { groupId: food.id, name: 'Meals' }),
+      await createCategory(t.ctx, { groupId: food.id, name: 'Unused' }),
+      await createCategory(t.ctx, { groupId: food.id, name: 'Target' }),
+    ];
+    const taxGroup = await createTaxGroup(t.ctx, { name: 'Work' });
+    const other = await createTaxGroup(t.ctx, { name: 'Other' });
+    for (const { id } of [shops, meals, unused]) {
+      await markCategory(t.ctx, id, { taxGroupId: taxGroup.id });
+    }
+    const markOfTarget = async () =>
+      (await listCategoryMarks(t.ctx)).find(({ id }) => id === target.id)?.taxGroupId;
+
+    await deleteCategory(t.ctx, unused.id);
+    await mergeCategory(t.ctx, shops.id, target.id);
+    expect(await markOfTarget()).toBeNull();
+    await markCategory(t.ctx, target.id, { taxGroupId: other.id });
+    await mergeCategory(t.ctx, meals.id, target.id);
+    expect(await markOfTarget()).toBe(other.id);
+
+    for (const { id } of [unused, shops, meals]) {
+      const entries = await listHistory(t.ctx, { entityType: 'category', entityId: id });
+      const lost = entries.filter(({ field, after }) => field === 'taxGroupId' && after === null);
+      expect(lost).toMatchObject([{ before: taxGroup.id }]);
+      const name = entries.find(({ field, after }) => field === 'name' && after === null);
+      expect(lost[0]?.batchId).toBe(name?.batchId);
+    }
   });
 
   it('moving a Category changes the group type its Transactions report under', async () => {
