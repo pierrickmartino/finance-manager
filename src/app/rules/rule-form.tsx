@@ -1,14 +1,12 @@
 'use client';
 
-import { FORM_WIDTH_CLASS } from '@/components/surface';
-import { useActionState, useId, useState, type ReactNode } from 'react';
-import { FieldError, TextField } from '@/components/form';
+import { useId, type ReactNode } from 'react';
+import { TextField } from '@/components/form';
 import { ChoiceField } from '@/components/choice-field';
 import { DateField } from '@/components/date-field';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import type { ActionResult } from '@/server/actions';
 import {
   CONDITION_KIND_LABELS,
   emptyCondition,
@@ -189,7 +187,7 @@ interface RuleFieldsProps {
 }
 
 /**
- * A Rule's fields, the same in the Add drawer and on the Rule's page: name, AND-ed conditions,
+ * A Rule's fields, the same to add one and to edit it: name, AND-ed conditions,
  * actions (spec 69-74). The whole draft submits as JSON under `rule`.
  */
 export function RuleFields({ draft, onDraftChange, options }: RuleFieldsProps) {
@@ -283,36 +281,5 @@ export function RuleFields({ draft, onDraftChange, options }: RuleFieldsProps) {
         Enabled
       </CheckField>
     </>
-  );
-}
-
-interface EditRuleFormProps {
-  initial: RuleDraft;
-  options: RuleFormOptions;
-  action: (
-    previous: ActionResult<unknown> | null,
-    formData: FormData,
-  ) => Promise<ActionResult<unknown>>;
-}
-
-/** Edits a Rule on its own page, with the Add drawer's fields. */
-export function EditRuleForm({ initial, options, action }: EditRuleFormProps) {
-  const [draft, setDraft] = useState(initial);
-  const [state, formAction, isPending] = useActionState(action, null);
-
-  return (
-    <form
-      action={formAction}
-      aria-label="Rule"
-      className={`flex flex-col gap-5 ${FORM_WIDTH_CLASS}`}
-    >
-      <RuleFields draft={draft} onDraftChange={setDraft} options={options} />
-      {state && !state.ok && <FieldError message={state.error} />}
-      <div>
-        <Button type="submit" disabled={isPending}>
-          Save Rule
-        </Button>
-      </div>
-    </form>
   );
 }

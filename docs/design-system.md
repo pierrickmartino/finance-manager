@@ -107,7 +107,7 @@ One row over a list or a drawing (`Toolbar`, `src/components/toolbar.tsx`), with
 
 ## Creating an item
 
-An item is created in one place only, the Add drawer, opened by the page's one Add button (ADR-0046, ADR-0058; GLOSSARY). Editing an item takes the same drawer, `?edit=<kind>`: a new edit form is built there, and the ones that still stand elsewhere move to it (ADR-0058 lists them).
+An item is created in one place only, the Add drawer, opened by the page's one Add button (ADR-0046, ADR-0058; GLOSSARY).
 
 - **The Add button** (`AddButton`, `src/components/add-button.tsx`) sits at the right of the page's title row on every width, the phone included, as `PageHeader`'s `primary`. It is the view's primary button with a "+" and reads "Add <Item>" in the glossary's terms ("Add Bank"); it is a link to the page's URL with `?add=<kind>`, the other parameters kept. A page that creates several kinds shows one button reading "Add" that opens a menu of them (`DropdownMenu`), each a link reading "Add <Item>" ("Add Mortgage") to its own `?add=<kind>`. On a touch screen it offers a 44px target (`touch-target`). It is never disabled.
 - **The Add drawer** (`AddDrawer`, `src/components/add-drawer.tsx`) is open while the URL reads `?add=<kind>` for its kind (`src/lib/add-param.ts` reads and writes the parameter). It comes from the right on every width (`DRAWER_LOOK_CLASS` over `BACKDROP_CLASS`): the screen's full height, 576px wide, the whole width on a phone; its title (`SECTION_TITLE_CLASS`, the dialog's name: "Add Bank") and a `muted` line saying what the item is, then the form, which scrolls inside the drawer, then a footer under a `rule` line, always in view, holding Cancel (secondary) and the submit button (primary, reading the title); with a third button (Add and add another) the submit button takes a row of its own on a phone, so none is cut off. As it opens, focus moves to the form's first field, or the one marked `data-autofocus` (a Manual transaction's Amount), and stays in the drawer; on a touch screen it goes to the drawer itself, so the keyboard does not rise at once. It slides in with the navigation motion and is simply there under reduced motion (`globals.css`).
@@ -116,3 +116,13 @@ An item is created in one place only, the Add drawer, opened by the page's one A
 - **Closing**: Esc, a click on the dimmed page, a swipe to the right, Cancel and the browser's Back. Each drops `?add` and keeps the other parameters, and asks "Discard unsaved changes?" first when the form differs from how it opened (the unsaved-changes guard). Focus goes back to the Add button.
 - **A missing prerequisite** (an Account with no Bank yet) is a `MissingPrerequisite` (`src/components/missing-prerequisite.tsx`), an `INFO_NOTICE_CLASS` notice in the drawer instead of the form, linking to the prerequisite's own Add drawer (`/banks?add=bank`); the footer then offers only Cancel.
 - **An empty page** shows a one-line `muted` empty state ("No Banks yet. …") beside the Add button; no form opens on its own.
+
+## Editing an item
+
+An item is edited in the drawer it is added in (ADR-0058). Manual transaction and Rule are; the other items move to it one by one, and until then stay as they were. A new edit form is built here.
+
+- **The Edit button** (`EditButton`, `src/components/edit-button.tsx`) is a quiet button where the item is shown ("Edit Rule"), a link to the page's URL with `?edit=<kind>`. The item is the one the page has open (`?rule=`, the Transaction shown), so the URL names it once.
+- **The Edit drawer** (`EditDrawer`, `src/components/edit-drawer.tsx`) stands beside it, drawn as the Add drawer is: same place, width, footer, closing and "Discard unsaved changes?". Its title is "Edit <Item>" and its submit button reads "Save".
+- **Its form** is an `EditDrawerForm` holding the fields the item is added with, taken from one shared component (`RuleFields`, `ManualTransactionFields`), and saves through `useSaveAction`: the drawer closes, focus goes back to the Edit button, and the page's status region says "<Item> <name> saved."
+- **Delete** stays beside the Edit button where the item's own view offers it (a Rule, a Transaction); otherwise it stands in the drawer.
+- **Over the Transaction drawer** the Edit drawer opens above it and closes back to it. `EditDrawer` draws itself inside the `<dialog>` it stands in, as everything outside a modal dialog is out of reach.

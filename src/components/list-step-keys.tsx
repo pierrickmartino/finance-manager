@@ -23,7 +23,8 @@ export function ListStepKeys({ previousHref, nextHref }: ListStepKeysProps): nul
   // effects back until a running view transition (the open's morph, ADR-0012) has ended.
   useLayoutEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.defaultPrevented) return;
+      // An item drawer over the list (Edit) takes the keys: a step would leave what it edits.
+      if (event.defaultPrevented || document.querySelector('[data-vaul-drawer]')) return;
       const step = listStepFor(keyPressOf(event));
       const href = step === 'next' ? nextHref : step === 'previous' ? previousHref : null;
       if (!href) return;

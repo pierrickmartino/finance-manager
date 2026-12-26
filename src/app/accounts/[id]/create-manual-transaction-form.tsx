@@ -3,21 +3,19 @@
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { AddDrawerForm, isAddAnother, useAddDrawer } from '@/components/add-drawer';
 import { ChoiceField } from '@/components/choice-field';
-import { DateInputField } from '@/components/date-field';
-import { FieldError, TextField } from '@/components/form';
-import { useFormatter } from '@/components/formatter-provider';
+import { FieldError } from '@/components/form';
 import {
   addAnotherValues,
   EMPTY_MANUAL_TRANSACTION,
   manualTransactionValues,
   type ManualTransactionValues,
 } from '@/lib/manual-transactions/add-another';
-import { typedDirection, type MoneyDirection } from '@/lib/manual-transactions/direction';
+import type { MoneyDirection } from '@/lib/manual-transactions/direction';
 import type { ActionResult } from '@/server/actions';
 import type { Transaction } from '@/server/services/transactions/model';
 import { createManualTransactionAction } from './actions';
 import { FixedAccountField, type AccountChoice } from './fixed-account-field';
-import { MoneyDirectionField } from './money-direction-field';
+import { ManualTransactionFields } from './manual-transaction-fields';
 
 type CreateManualTransactionFormProps = {
   /** The day the date starts on: today. */
@@ -47,7 +45,6 @@ export function CreateManualTransactionForm({
   account,
   accounts,
 }: CreateManualTransactionFormProps) {
-  const fmt = useFormatter();
   const { finish, announce } = useAddDrawer();
   const [values, setValues] = useState<ManualTransactionValues>({
     ...EMPTY_MANUAL_TRANSACTION,
@@ -103,37 +100,13 @@ export function CreateManualTransactionForm({
           options={accounts.map((choice) => ({ value: choice.id, label: choice.name }))}
         />
       )}
-      <DateInputField label="Date" name="bookingDate" required defaultValue={values.bookingDate} />
-      <MoneyDirectionField value={direction} onChange={setDirection} />
-      <TextField
-        label={currency ? `Amount (${currency})` : 'Amount'}
-        name="amount"
-        inputMode="decimal"
-        required
-        autoComplete="off"
-        ref={amountRef}
-        // Opened to type an amount: the date already holds today.
-        data-autofocus
-        placeholder={fmt.amount(123450)}
-        defaultValue={values.amount}
-        // A sign typed by habit keeps its meaning, and the choice shows it.
-        onChange={(event) => setDirection(typedDirection(event.target.value) ?? direction)}
-        error={amountError}
-      />
-      <TextField
-        label="Description"
-        name="description"
-        required
-        maxLength={500}
-        autoComplete="off"
-        defaultValue={values.description}
-      />
-      <TextField
-        label="Counterparty"
-        name="counterpartyName"
-        maxLength={500}
-        autoComplete="off"
-        defaultValue={values.counterpartyName}
+      <ManualTransactionFields
+        values={values}
+        direction={direction}
+        onDirectionChange={setDirection}
+        currency={currency}
+        amountError={amountError}
+        amountRef={amountRef}
       />
       {state && !state.ok && !amountError && <FieldError message={state.error} />}
     </AddDrawerForm>

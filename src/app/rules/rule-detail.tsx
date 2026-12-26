@@ -2,6 +2,7 @@ import { Icon } from '@/components/app-shell/icon';
 import Link from 'next/link';
 import { historyHref } from '@/app/history/history-table';
 import { ActionForm } from '@/components/action-form';
+import { EditButton } from '@/components/edit-button';
 import {
   CARD_CLASS,
   DANGER_BUTTON_CLASS,
@@ -13,7 +14,6 @@ import {
 } from '@/components/surface';
 import type { ActionResult } from '@/server/actions';
 import type { RuleSummary } from './view';
-import { NAV_FORWARD } from '@/components/nav-transition';
 
 export type BoundAction = (
   previous: ActionResult<unknown> | null,
@@ -81,13 +81,7 @@ export function RuleDetail({ rule, position, total, isPending, moveBy }: RuleDet
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t border-rule pt-4">
-        <Link
-          transitionTypes={NAV_FORWARD}
-          href={`/rules/${rule.id}`}
-          className={GHOST_BUTTON_CLASS}
-        >
-          Edit Rule
-        </Link>
+        <EditButton kind="rule">Edit Rule</EditButton>
         <Link
           href={`/rules/apply?ruleId=${rule.id}`}
           aria-label={`Apply ${rule.name} to existing Transactions`}

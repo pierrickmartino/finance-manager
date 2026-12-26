@@ -1,7 +1,9 @@
 import { GoLink } from '@/components/links';
-import Link from 'next/link';
+import { EditManualTransactionForm } from '@/app/accounts/[id]/edit-manual-transaction-form';
 import { ActionForm } from '@/components/action-form';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { EditButton } from '@/components/edit-button';
+import { EditDrawer } from '@/components/edit-drawer';
+import { Button } from '@/components/ui/button';
 import { CARD_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import {
@@ -146,16 +148,19 @@ interface TransactionActionsProps {
   transaction: TransactionDetail;
 }
 
-/** The header's action: edit the details of a Manual transaction; nothing for an imported one. */
+/**
+ * The header's action: edit the details of a Manual transaction, in the Edit drawer
+ * (`?edit=manual-transaction`, ADR-0058); nothing for an imported one.
+ */
 export function TransactionActions({ transaction }: TransactionActionsProps) {
   if (!transaction.isManual) return null;
   return (
-    <Link
-      href={`/accounts/${transaction.accountId}/manual/${transaction.id}`}
-      className={buttonVariants({ variant: 'ghost' })}
-    >
-      Edit details
-    </Link>
+    <>
+      <EditButton kind="manual-transaction">Edit details</EditButton>
+      <EditDrawer kind="manual-transaction" title="Edit Manual transaction">
+        <EditManualTransactionForm transaction={transaction} />
+      </EditDrawer>
+    </>
   );
 }
 

@@ -179,6 +179,10 @@ _Avoid_: New button, create button, plus button
 The drawer at the right of the screen in which any item is created (a Bank, an Account, a Manual transaction, a Mortgage, a Tranche and every other), opened from the Add button at the top right of the page that lists it. It is the only place an item is created.
 _Avoid_: Create modal, new panel, sheet, create form
 
+**Edit drawer**:
+The Add drawer's counterpart, in which an existing item is edited with the fields it was added with, opened from the item's Edit button.
+_Avoid_: Edit modal, edit page, settings form
+
 **Transfer**:
 A pair of linked sides moving money between two of the user's own Accounts, possibly in different Currencies. Each side is either a whole Transaction or one Split line of a Transaction. It is neither income nor expense.
 _Avoid_: Internal movement

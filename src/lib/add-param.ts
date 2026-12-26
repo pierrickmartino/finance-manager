@@ -1,3 +1,5 @@
+import { closeDrawerHref, openDrawerHref, type ParamChanges, type QueryLike } from './drawer-param';
+
 /**
  * The Add drawer's place in the URL (ADR-0046): `?add=<kind>` opens the drawer that creates that
  * kind of item on the page, so a link opens it directly and the browser's Back closes it. Every
@@ -33,9 +35,6 @@ export const ADD_KINDS = [
 
 export type AddKind = (typeof ADD_KINDS)[number];
 
-/** A query: a string (with or without its `?`) or search params (`useSearchParams()` fits). */
-export type QueryLike = string | URLSearchParams;
-
 /** True when `value` is a kind an Add drawer creates. */
 export function isAddKind(value: unknown): value is AddKind {
   return (ADD_KINDS as readonly unknown[]).includes(value);
@@ -47,16 +46,9 @@ export function readAddKind(query: QueryLike): AddKind | null {
   return isAddKind(value) ? value : null;
 }
 
-function hrefOf(pathname: string, params: URLSearchParams): string {
-  const query = params.toString();
-  return query ? `${pathname}?${query}` : pathname;
-}
-
 /** The page's URL with the Add drawer for `kind` open, its other parameters kept. */
 export function addHref(pathname: string, query: QueryLike, kind: AddKind): string {
-  const params = new URLSearchParams(query);
-  params.set(ADD_PARAM, kind);
-  return hrefOf(pathname, params);
+  return openDrawerHref(pathname, query, ADD_PARAM, kind);
 }
 
 /**
@@ -66,13 +58,7 @@ export function addHref(pathname: string, query: QueryLike, kind: AddKind): stri
 export function closeAddHref(
   pathname: string,
   query: QueryLike,
-  changes: Readonly<Record<string, string | null>> = {},
+  changes: ParamChanges = {},
 ): string {
-  const params = new URLSearchParams(query);
-  params.delete(ADD_PARAM);
-  for (const [name, value] of Object.entries(changes)) {
-    if (value === null) params.delete(name);
-    else params.set(name, value);
-  }
-  return hrefOf(pathname, params);
+  return closeDrawerHref(pathname, query, ADD_PARAM, changes);
 }

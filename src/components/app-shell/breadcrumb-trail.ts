@@ -41,14 +41,13 @@ const PLACES: Record<string, string> = {
   drill: 'Drill-down',
   apply: 'Apply all Rules',
   imports: 'Import',
-  manual: 'Manual transaction',
 };
 /** The only place with a page of its own to go back up to. */
 const PENSION_SEGMENT = 'pension';
 /** Applies every Rule, or the one its URL names (`?ruleId=`). */
 const APPLY_SEGMENT = 'apply';
 /** Under an Account, these are listed on its Manage tab, so its crumb goes back there. */
-const MANAGE_SEGMENTS: readonly string[] = ['imports', 'manual'];
+const MANAGE_SEGMENTS: readonly string[] = ['imports'];
 
 /** The page a pathname belongs to, and its segments below it. */
 function splitPath(pathname: string, params: URLSearchParams): [NavLink, string[]] | null {

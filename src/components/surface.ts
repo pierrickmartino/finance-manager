@@ -297,5 +297,5 @@ export const ICON_BUTTON_CLASS = {
   danger: `${ICON_BUTTON_BASE} text-negative hover:bg-negative-tint`,
 } as const;
 
-/** A form on a page: as wide as in the Add drawer, 576px. Data takes the full width. */
+/** A form on a page (Settings): as wide as in the Add drawer, 576px. Data takes the full width. */
 export const FORM_WIDTH_CLASS = 'max-w-xl';

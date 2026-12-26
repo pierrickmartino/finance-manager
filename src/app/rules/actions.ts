@@ -1,7 +1,6 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { formText, runAction, type ActionResult } from '@/server/actions';
 import { getServiceContext } from '@/server/app-context';
@@ -71,18 +70,17 @@ function revalidate(): void {
   revalidatePath('/rules', 'layout');
 }
 
-/** Saves an edited Rule, then goes back to the Rules. */
+/** Saves an edited Rule and returns it: the Edit drawer then closes on it. */
 export async function updateRuleAction(
   id: string,
-  _previous: Result | null,
+  _previous: ActionResult<Rule> | null,
   formData: FormData,
-): Promise<Result> {
+): Promise<ActionResult<Rule>> {
   const result = await runAction(async () =>
     updateRule(await getServiceContext(), id, await readRule(formData)),
   );
-  if (!result.ok) return result;
-  revalidate();
-  redirect('/rules');
+  if (result.ok) revalidate();
+  return result;
 }
 
 /**

@@ -1,8 +1,6 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { accountHref } from '@/lib/accounts/links';
-import { redirect } from 'next/navigation';
 import { parseAmount } from '@/lib/format/parse-amount';
 import { createFormatter } from '@/lib/format';
 import {
@@ -22,7 +20,6 @@ import {
 import { ValidationError } from '@/server/services/errors';
 import type { ServiceContext } from '@/server/services/context';
 import {
-  deleteManualTransaction,
   createManualTransaction,
   updateManualTransaction,
   type ManualTransactionInput,
@@ -106,19 +103,6 @@ export async function updateManualTransactionAction(
   });
   if (result.ok) revalidateAccounts();
   return result;
-}
-
-export async function deleteManualTransactionAction(
-  accountId: string,
-  id: string,
-  _previous: ActionResult | null,
-): Promise<ActionResult> {
-  const result = await runAction(async () => {
-    await deleteManualTransaction(await getServiceContext(), id);
-  });
-  if (!result.ok) return result;
-  revalidateAccounts();
-  redirect(accountHref(accountId, { tab: 'manage' }));
 }
 
 export async function recordBalanceSnapshotAction(
