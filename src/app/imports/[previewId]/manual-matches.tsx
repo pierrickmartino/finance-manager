@@ -1,5 +1,6 @@
 'use client';
 
+import { TransactionAmount } from '@/components/transaction-amount';
 import type { ReactNode } from 'react';
 import {
   CHOICE_LABEL_CLASS,
@@ -85,7 +86,7 @@ function ManualMatchRow({ entry, currency, linkedRows }: ManualMatchRowProps) {
     <fieldset className="flex flex-col gap-2 rounded-md border border-rule-strong p-3 text-sm">
       <legend className="px-1 font-medium">
         {fmt.date(bookingDate)} · {entry.counterpartyName ?? entry.rawDescription} ·{' '}
-        <span className="tabular-nums">{fmt.amount(entry.amountMinor, { currency })}</span>
+        <TransactionAmount minor={entry.amountMinor} currency={currency} fmt={fmt} />
       </legend>
       {entry.nearDuplicates.length > 0 && (
         <p className="text-warning">

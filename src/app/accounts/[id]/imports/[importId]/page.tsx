@@ -1,3 +1,4 @@
+import { TransactionAmount } from '@/components/transaction-amount';
 import {
   DATA_DATE_CLASS,
   DATA_CELL_CLASS,
@@ -71,7 +72,6 @@ export default async function ImportPage({ params }: ImportPageProps) {
   );
   // An Import is shown under its own Account only.
   if (found.accountId !== account.id) notFound();
-  const money = (minor: number) => fmt.amount(minor, { currency: account.currency });
   const historyHref = `/history?entityType=import&entityId=${encodeURIComponent(found.id)}`;
 
   return (
@@ -139,7 +139,11 @@ export default async function ImportPage({ params }: ImportPageProps) {
                 {transaction.bankReference ?? '—'}
               </td>
               <td className={`${DATA_NUMBER_CLASS} font-medium`}>
-                {money(transaction.amountMinor)}
+                <TransactionAmount
+                  minor={transaction.amountMinor}
+                  currency={account.currency}
+                  fmt={fmt}
+                />
               </td>
               <td className="w-0 py-1 pr-3 align-middle">
                 <ConfirmActionButton

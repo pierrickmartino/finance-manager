@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted (amended by ADR-0058: the drawer comes from the right, and editing uses it too)
 ---
 
 # Items are created in a bottom Add drawer

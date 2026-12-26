@@ -31,7 +31,7 @@ async function addBank(page: Page, name: string): Promise<void> {
   await expect(bankListEntry(page, name)).toBeVisible();
 }
 
-/** Where the drawer's sheet sits once it has risen. */
+/** Where the drawer sits once it has slid in. */
 async function settledBox(drawer: Locator) {
   await drawer.evaluate((element) =>
     Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
@@ -41,14 +41,14 @@ async function settledBox(drawer: Locator) {
 
 const PHONE = { width: 390, height: 844 };
 
-/** How long after it opens vaul ignores a drag on the drawer: longer than it takes to rise. */
+/** How long after it opens vaul ignores a drag on the drawer: longer than it takes to slide in. */
 const VAUL_DRAG_DELAY_MS = 500;
 
 for (const [width, viewport] of [
   ['a desktop', { width: 1280, height: 800 }],
   ['a phone', PHONE],
 ] as const) {
-  test(`on ${width}, Add Bank sits at the right of the title row and opens the drawer from the bottom`, async ({
+  test(`on ${width}, Add Bank sits at the right of the title row and opens the drawer from the right`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
@@ -65,11 +65,9 @@ for (const [width, viewport] of [
     const drawer = await openAddBank(page);
     await expect(page).toHaveURL(/\/banks\?add=bank$/);
     const sheet = await settledBox(drawer);
-    expect(Math.round(sheet.y + sheet.height), 'rests on the bottom edge').toBe(viewport.height);
-    expect(Math.round(sheet.width), 'spans the screen').toBe(viewport.width);
-    expect(sheet.height, 'never taller than 90% of the screen').toBeLessThanOrEqual(
-      viewport.height * 0.9 + 1,
-    );
+    expect(Math.round(sheet.x + sheet.width), 'rests on the right edge').toBe(viewport.width);
+    expect(Math.round(sheet.width), "a form's width at most").toBe(Math.min(576, viewport.width));
+    expect(Math.round(sheet.height), 'as tall as the screen').toBe(viewport.height);
   });
 }
 
@@ -169,7 +167,7 @@ test('after a create, Back goes to the page as it was before the drawer opened',
   await expect(addBankDrawer(page)).toBeHidden();
 });
 
-test('on a phone, swiping the drawer down closes it', async ({ page }) => {
+test('on a phone, swiping the drawer to the right closes it', async ({ page }) => {
   await page.setViewportSize(PHONE);
   await page.goto('/banks');
   const drawer = await openAddBank(page);
@@ -177,11 +175,11 @@ test('on a phone, swiping the drawer down closes it', async ({ page }) => {
   // Nothing on the page says when a drag counts, so wait the delay out.
   await page.waitForTimeout(VAUL_DRAG_DELAY_MS);
 
-  // Drag the sheet down by its title, as a finger would.
-  const start = { x: sheet.x + sheet.width / 2, y: sheet.y + 30 };
+  // Drag the drawer to the right by its title, as a finger would.
+  const start = { x: sheet.x + 30, y: sheet.y + 30 };
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
-  await page.mouse.move(start.x, start.y + sheet.height * 0.8, { steps: 12 });
+  await page.mouse.move(start.x + sheet.width * 0.8, start.y, { steps: 12 });
   await page.mouse.up();
 
   await expect(drawer).toBeHidden();

@@ -1,5 +1,6 @@
 'use client';
 
+import { TransactionAmount } from '@/components/transaction-amount';
 import { Icon } from '@/components/app-shell/icon';
 import Link from 'next/link';
 import { useFormatter } from '@/components/formatter-provider';
@@ -11,7 +12,7 @@ import {
   type Direction,
 } from '@/lib/reporting/recent-transactions';
 import { SectionTitle } from '../section-title';
-import { amountClass, classificationKindClass } from '@/app/transactions/transaction-display';
+import { classificationKindClass } from '@/app/transactions/transaction-display';
 import type { RecentTransactionRow } from './recent-transaction-row';
 
 /**
@@ -73,11 +74,6 @@ export function RecentTransactionsCard({ recent }: RecentTransactionsCardProps) 
 function RecentTransactionLink({ transaction }: { transaction: RecentTransactionRow }) {
   const fmt = useFormatter();
   const { amountMinor, currency } = transaction;
-  // The code, then the number with its sign (ADR-0044): a receipt's plus stands where a minus would.
-  const amount =
-    amountMinor > 0
-      ? `${currency} +${fmt.amount(amountMinor, { currency, hasCurrencyCode: false })}`
-      : fmt.amount(amountMinor, { currency });
   const when = relativeDay(transaction.daysAgo) ?? fmt.date(transaction.bookingDate);
   return (
     <Link
@@ -93,10 +89,8 @@ function RecentTransactionLink({ transaction }: { transaction: RecentTransaction
           {` · ${when}`}
         </span>
       </span>
-      <span
-        className={`shrink-0 text-right whitespace-nowrap tabular-nums ${amountClass(amountMinor)}`}
-      >
-        {amount}
+      <span className="shrink-0 text-right whitespace-nowrap">
+        <TransactionAmount minor={amountMinor} currency={currency} fmt={fmt} />
       </span>
     </Link>
   );

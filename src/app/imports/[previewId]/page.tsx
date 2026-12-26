@@ -1,3 +1,4 @@
+import { TransactionAmount } from '@/components/transaction-amount';
 import {
   DATA_DATE_CLASS,
   DATA_CELL_CLASS,
@@ -193,7 +194,12 @@ export default async function ImportPreviewPage({ params }: PreviewPageProps) {
                   </div>
                 )}
                 {entry.bundledDetails && (
-                  <BundledDetails details={entry.bundledDetails} formatAmount={money} />
+                  <BundledDetails
+                    details={entry.bundledDetails}
+                    formatAmount={(minor) =>
+                      fmt.amount(minor, { currency: account.currency, hasPlus: true })
+                    }
+                  />
                 )}
                 <div className={`${DATA_PHONE_LINE_CLASS} tabular-nums`}>
                   {fmt.date(entry.bookingDate)}
@@ -216,7 +222,14 @@ export default async function ImportPreviewPage({ params }: PreviewPageProps) {
               <td className={`${DATA_WIDE_CLASS} ${DATA_CELL_CLASS}`}>
                 <RuleClassificationCell classification={entry.classification} />
               </td>
-              <td className={`${DATA_NUMBER_CLASS} font-medium`}>{money(entry.amountMinor)}</td>
+              <td className={`${DATA_NUMBER_CLASS} font-medium`}>
+                <TransactionAmount
+                  minor={entry.amountMinor}
+                  currency={account.currency}
+                  fmt={fmt}
+                  isQuiet={entry.status === 'duplicate'}
+                />
+              </td>
             </tr>
           ))}
         </DataTable>

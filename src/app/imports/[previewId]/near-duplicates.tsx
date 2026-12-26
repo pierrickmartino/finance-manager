@@ -1,3 +1,4 @@
+import { TransactionAmount } from '@/components/transaction-amount';
 import {
   DATA_DATE_CLASS,
   DATA_CELL_CLASS,
@@ -39,7 +40,7 @@ function SideCells({ side, currency, fmt }: { side: Side; currency: string; fmt:
         <div className={`${DATA_PHONE_LINE_CLASS} tabular-nums`}>{fmt.date(side.bookingDate)}</div>
       </td>
       <td className={`${DATA_NUMBER_CLASS} font-medium`}>
-        {fmt.amount(side.amountMinor, { currency })}
+        <TransactionAmount minor={side.amountMinor} currency={currency} fmt={fmt} />
       </td>
     </>
   );

@@ -41,7 +41,8 @@ interface TransferSectionProps {
  */
 export function describeSide(side: TransferSideView, fmt: Formatter): string {
   const { transaction } = side;
-  const amount = (minor: number) => fmt.amount(minor, { currency: transaction.currency });
+  const amount = (minor: number) =>
+    fmt.amount(minor, { currency: transaction.currency, hasPlus: true });
   const text = transaction.counterpartyName ?? transaction.rawDescription;
   const date = fmt.date(transaction.bookingDate);
   if (side.kind === 'transaction') {

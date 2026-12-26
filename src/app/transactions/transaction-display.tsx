@@ -55,11 +55,6 @@ export function rowDescription({
   return text === '' ? null : text;
 }
 
-/** Income stands out; expenses stay neutral (they are most rows). */
-export function amountClass(amountMinor: number): string {
-  return amountMinor > 0 ? 'text-positive' : '';
-}
-
 type Classified = Pick<TransactionListItem, 'transferId' | 'category' | 'splitLines'>;
 
 /** "Split (3)" for a split Transaction (ADR-0004); null when it is not split. */

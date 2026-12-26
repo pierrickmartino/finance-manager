@@ -67,6 +67,16 @@ describe('formatter with other display settings', () => {
     expect(fmt.amount(123450, { currency: 'JPY' })).toBe("JPY 123'450");
   });
 
+  it('writes the plus of an amount above zero when asked, and never of zero', () => {
+    const fmt = createFormatter(DEFAULT_DISPLAY_SETTINGS);
+    const plus = { currency: 'CHF', hasPlus: true } as const;
+    expect(fmt.amount(850000, plus)).toBe("CHF +8'500.00");
+    expect(fmt.amount(-25000, plus)).toBe('CHF -250.00');
+    expect(fmt.amount(0, plus)).toBe('CHF 0.00');
+    expect(fmt.amount(40, { ...plus, isWhole: true })).toBe('CHF 0');
+    expect(fmt.amount(850000, { currency: 'CHF' })).toBe("CHF 8'500.00");
+  });
+
   it('rejects amounts that are not integer minor units', () => {
     const fmt = createFormatter(DEFAULT_DISPLAY_SETTINGS);
     expect(() => fmt.amount(12.5)).toThrow('integer number of minor units');

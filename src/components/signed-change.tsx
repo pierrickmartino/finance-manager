@@ -18,8 +18,7 @@ interface SignedChangeProps {
 export function SignedChange({ minor, currency, fmt, isWhole = false }: SignedChangeProps) {
   if (minor === 0) return <span className="text-muted">±0</span>;
   const tone = minor > 0 ? 'text-positive' : 'text-negative';
-  const number = fmt.amount(minor, { currency, hasCurrencyCode: false, isWhole });
-  return <span className={tone}>{`${currency} ${minor > 0 ? '+' : ''}${number}`}</span>;
+  return <span className={tone}>{fmt.amount(minor, { currency, isWhole, hasPlus: true })}</span>;
 }
 
 interface FigureChangeProps extends SignedChangeProps {

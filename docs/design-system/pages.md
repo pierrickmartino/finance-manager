@@ -34,7 +34,7 @@ Signed out, there is no bar: the brand sits above a narrow column, centred on th
 - **An open tile.** A tile opens into `OpenTile`, a modal `<dialog>` (`OPEN_TILE_CLASS`, corners `TILE_RADIUS`) named in the URL by `?tile=`, with the Period control in its head, as in the page header; the Transaction drawer opens above it and closes back to it.
 - **Spending** reads positive and in whole units, as Analytics' does; the Transactions behind a total keep their sign and cents.
 - **Currency.** The line above the grid names the Currency once, so lists stand bare and headlines keep theirs.
-- **Charts.** Every chart is decorative and has its figures as text in the detail.
+- **Charts.** Every chart is decorative and has its figures as text in the detail. Money in and out fills money in with `positive` on purpose (ADR-0059), money out with the ramp.
 - **Attention.** A tile that needs attention takes a `warning` title and says why in words.
 - **The Ledger names its Currency once.** The Ledger holds one Currency, so its table names it once, in its head ("Transaction · amounts in CHF"), and its columns' figures stand bare; an amount in a sentence or badge, the headline and the summary keep theirs.
 - **In view.** From `sm` its column heads, and the open month under them, stay in view as the page scrolls (its card clips rather than scrolls, or it would hold them to itself). A month's balance is named in its band, "closes at" or, for the running month, "now at", since it stands above the rows that lead to it.

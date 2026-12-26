@@ -309,7 +309,7 @@ html:has(dialog.drawer-enter[open], dialog[data-open-tile][open]) {
 }
 
 /*
- * The Add drawer (vaul, src/components/ui/drawer.tsx) rises from the bottom and its backdrop fades
+ * The Add drawer (vaul, src/components/ui/drawer.tsx) slides in from the right and its backdrop fades
  * in with the navigation motion, not vaul's own; under reduced motion both are simply there, and a
  * swipe lets go without gliding. vaul injects its rules at run time, hence `!important`.
  */

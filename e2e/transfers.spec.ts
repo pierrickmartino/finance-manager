@@ -303,10 +303,10 @@ test('links a Split line with a Split line of a Transaction on another Account',
   const link = page.getByRole('form', { name: 'Link line 1 as Transfer' });
   await chooseOptionContaining(
     link.getByLabel('Other side'),
-    `a Split line of CHF 1'000.00 of ${ubs}`,
+    `a Split line of CHF +1'000.00 of ${ubs}`,
   );
   await link.getByRole('button', { name: 'Link as Transfer' }).click();
-  await expect(lines.nth(0)).toContainText(`Transfer with a Split line of CHF 1'000.00 of ${ubs}`);
+  await expect(lines.nth(0)).toContainText(`Transfer with a Split line of CHF +1'000.00 of ${ubs}`);
   await expect(lines.nth(1)).toContainText(`${group} › ${rent}`);
 
   // The UBS line shows the BCGE line back, and links to it
@@ -327,7 +327,7 @@ test('links a Split line with a Split line of a Transaction on another Account',
     .getByRole('link', { name: new RegExp(bcge) })
     .click();
   await expect(page.getByRole('table', { name: 'Split lines' })).toContainText(
-    `Transfer with a Split line of CHF 1'000.00 of ${ubs}`,
+    `Transfer with a Split line of CHF +1'000.00 of ${ubs}`,
   );
 });
 

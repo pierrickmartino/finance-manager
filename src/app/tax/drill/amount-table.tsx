@@ -1,6 +1,6 @@
+import { TransactionAmount } from '@/components/transaction-amount';
 import Link from 'next/link';
 import type { ReactElement } from 'react';
-import { amountClass } from '@/app/transactions/transaction-display';
 import { TransactionSummary } from '@/app/transactions/transaction-summary';
 import {
   DATA_DATE_CLASS,
@@ -51,7 +51,7 @@ export function AmountTable({ amounts, fmt }: AmountTableProps): ReactElement {
 
 function AmountRow({ amount, fmt }: { amount: TaxDrillAmount; fmt: Formatter }) {
   const { transaction, amountMinor, currency, chfMinor } = amount;
-  const original = fmt.amount(amountMinor, { currency });
+  const original = fmt.amount(amountMinor, { currency, hasPlus: true });
   return (
     <tr className={DATA_LINK_ROW_CLASS}>
       <td className={`${DATA_WIDE_CLASS} ${DATA_DATE_CLASS}`}>{fmt.date(amount.bookingDate)}</td>
@@ -61,11 +61,13 @@ function AmountRow({ amount, fmt }: { amount: TaxDrillAmount; fmt: Formatter }) 
           <SplitLineNote amount={amount} />
         </Link>
       </td>
-      <td className={`${DATA_WIDE_CLASS} ${DATA_NUMBER_CLASS} ${amountClass(amountMinor)}`}>
-        {original}
+      <td className={`${DATA_WIDE_CLASS} ${DATA_NUMBER_CLASS}`}>
+        <TransactionAmount minor={amountMinor} currency={currency} fmt={fmt} />
       </td>
       <td className={`${DATA_NUMBER_CLASS} font-medium`}>
-        {chfMinor === null ? 'Left out' : fmt.amount(chfMinor, { currency: BASE_CURRENCY })}
+        {chfMinor === null
+          ? 'Left out'
+          : fmt.amount(chfMinor, { currency: BASE_CURRENCY, hasPlus: true })}
         {currency !== BASE_CURRENCY && (
           <span className="block text-xs font-normal text-muted">
             <span className="sm:hidden">{original} </span>

@@ -1,3 +1,4 @@
+import { TransactionAmount } from '@/components/transaction-amount';
 import { Logo } from '@/components/logo';
 import {
   BADGE_CLASS,
@@ -9,7 +10,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { Formatter } from '@/lib/format';
 import type { TransactionDetail } from '@/server/services/transactions';
-import { amountClass, transactionName } from '../transaction-display';
+import { transactionName } from '../transaction-display';
 import { TransactionMorph } from '../transaction-morph';
 import { DETAIL_HEADER_CLASS, DETAIL_HEADER_TITLE_CLASS } from './detail-layout';
 import type { StatusBadge } from './transaction-badges';
@@ -60,10 +61,12 @@ export function TransactionHeader({
             </ul>
           </div>
         </div>
-        <p
-          className={`${HEADLINE_AMOUNT_CLASS} whitespace-nowrap ${amountClass(transaction.amountMinor)}`}
-        >
-          {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
+        <p className={`${HEADLINE_AMOUNT_CLASS} whitespace-nowrap`}>
+          <TransactionAmount
+            minor={transaction.amountMinor}
+            currency={transaction.currency}
+            fmt={fmt}
+          />
         </p>
         <div className="flex items-center gap-3 empty:hidden">{actions}</div>
       </header>

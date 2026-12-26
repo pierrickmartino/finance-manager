@@ -1,3 +1,4 @@
+import { TransactionAmount } from '@/components/transaction-amount';
 import {
   DATA_CELL_CLASS,
   DATA_HEAD_CLASS,
@@ -210,7 +211,11 @@ function SplitLinesTable({ transaction, lineTransfers, fmt, counterpartHref }: T
             <td className={`${DATA_WIDE_CLASS} ${DATA_CELL_CLASS}`}>{tags || '—'}</td>
             <td className={`${DATA_WIDE_CLASS} ${DATA_CELL_CLASS}`}>{line.note ?? '—'}</td>
             <td className={`${DATA_NUMBER_CLASS} font-medium`}>
-              {fmt.amount(line.amountMinor, { currency: transaction.currency })}
+              <TransactionAmount
+                minor={line.amountMinor}
+                currency={transaction.currency}
+                fmt={fmt}
+              />
             </td>
           </tr>
         );

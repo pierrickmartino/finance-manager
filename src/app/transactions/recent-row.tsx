@@ -1,8 +1,8 @@
+import { TransactionAmount } from '@/components/transaction-amount';
 import Link from 'next/link';
 import { DATA_LINK_ROW_CLASS, DATA_ROW_LINK_CLASS } from '@/components/data-table';
 import type { Formatter } from '@/lib/format';
 import type { TransactionListItem } from '@/server/services/transactions';
-import { amountClass } from './transaction-display';
 import { TransactionSummary } from './transaction-summary';
 
 /**
@@ -28,8 +28,12 @@ export function RecentRow({
       >
         <TransactionSummary transaction={transaction} fmt={fmt} hasDate />
       </Link>
-      <span className={`shrink-0 font-medium tabular-nums ${amountClass(transaction.amountMinor)}`}>
-        {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
+      <span className="shrink-0 font-medium">
+        <TransactionAmount
+          minor={transaction.amountMinor}
+          currency={transaction.currency}
+          fmt={fmt}
+        />
       </span>
     </li>
   );

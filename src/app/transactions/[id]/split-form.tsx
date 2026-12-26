@@ -132,7 +132,7 @@ export function SplitForm({
       <AllocationBar
         totalMinor={amountMinor}
         allocation={allocation}
-        formatAmount={(minor) => fmt.amount(minor, { currency })}
+        formatAmount={(minor) => fmt.amount(minor, { currency, hasPlus: true })}
       />
       <div className="flex flex-col">
         <div

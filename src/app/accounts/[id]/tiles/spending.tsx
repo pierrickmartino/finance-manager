@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
 import { TotalAmount } from '@/components/total-amount';
+import { TransactionAmount } from '@/components/transaction-amount';
 import { accountHref, type AccountTile, type LedgerList } from '@/lib/accounts/links';
 import { ShareBar } from './charts';
 import type { SpendingTotal } from './spending-totals';
@@ -71,7 +72,6 @@ export function SpendingDetail({ totals, currency, list, tile }: SpendingDetailP
   const [chosenKey, setChosenKey] = useState<string | null>(null);
   const chosen = totals.find(({ key }) => key === chosenKey) ?? totals[0];
   if (!chosen) return <NoSpending />;
-  const amount = (minor: number) => fmt.amount(minor, { currency, hasCurrencyCode: false });
   return (
     <div className="grid items-start gap-6 md:grid-cols-[2fr_3fr]">
       <ol className="flex flex-col gap-1 text-sm">
@@ -120,10 +120,13 @@ export function SpendingDetail({ totals, currency, list, tile }: SpendingDetailP
               >
                 {line.name || '(no description)'}
               </Link>
-              <span
-                className={`shrink-0 font-medium tabular-nums ${line.amountMinor > 0 ? 'text-positive' : ''}`}
-              >
-                {amount(line.amountMinor)}
+              <span className="shrink-0 font-medium">
+                <TransactionAmount
+                  minor={line.amountMinor}
+                  currency={currency}
+                  fmt={fmt}
+                  hasCurrencyCode={false}
+                />
               </span>
             </li>
           ))}

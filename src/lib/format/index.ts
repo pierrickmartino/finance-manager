@@ -39,6 +39,8 @@ export interface AmountOptions {
   hasCurrencyCode?: boolean;
   /** Rounds to whole units (half away from zero) and drops the decimals, e.g. for chart axes. */
   isWhole?: boolean;
+  /** Writes the plus of an amount above zero, where a minus would stand ("CHF +250.00"). */
+  hasPlus?: boolean;
 }
 
 export interface DateTimeOptions {
@@ -88,6 +90,11 @@ function withCode(number: string, { currency, hasCurrencyCode = true }: AmountOp
   return currency && hasCurrencyCode ? `${currency} ${number}` : number;
 }
 
+function signOf(minor: number, { hasPlus = false }: AmountOptions): string {
+  if (minor < 0) return '-';
+  return minor > 0 && hasPlus ? '+' : '';
+}
+
 export function formatAmount(
   minor: number,
   numberFormat: NumberFormat,
@@ -102,13 +109,12 @@ export function formatAmount(
   const abs = Math.abs(minor);
   if (options.isWhole) {
     const units = Math.round(abs / scale);
-    const number = `${minor < 0 && units > 0 ? '-' : ''}${groupThousands(String(units), group)}`;
+    const number = `${units > 0 ? signOf(minor, options) : ''}${groupThousands(String(units), group)}`;
     return withCode(number, options);
   }
   const whole = groupThousands(String(Math.floor(abs / scale)), group);
   const fraction = digits > 0 ? decimal + String(abs % scale).padStart(digits, '0') : '';
-  const sign = minor < 0 ? '-' : '';
-  const number = `${sign}${whole}${fraction}`;
+  const number = `${signOf(minor, options)}${whole}${fraction}`;
   return withCode(number, options);
 }
 

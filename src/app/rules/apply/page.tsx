@@ -1,3 +1,4 @@
+import { TransactionAmount } from '@/components/transaction-amount';
 import {
   DATA_DATE_CLASS,
   DATA_CELL_CLASS,
@@ -229,7 +230,11 @@ function PreviewSection({ preview, fmt, apply }: PreviewSectionProps) {
                   </ul>
                 </td>
                 <td className={`${DATA_NUMBER_CLASS} font-medium`}>
-                  {fmt.amount(change.amountMinor, { currency: change.currency })}
+                  <TransactionAmount
+                    minor={change.amountMinor}
+                    currency={change.currency}
+                    fmt={fmt}
+                  />
                 </td>
               </tr>
             ))}

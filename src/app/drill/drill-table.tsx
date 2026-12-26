@@ -1,6 +1,6 @@
+import { TransactionAmount } from '@/components/transaction-amount';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { amountClass } from '@/app/transactions/transaction-display';
 import { TransactionSummary } from '@/app/transactions/transaction-summary';
 import {
   DATA_DATE_CLASS,
@@ -60,10 +60,12 @@ export function DrillTable<T extends TransactionListItem>({
               <TransactionSummary transaction={transaction} fmt={fmt} hasDate />
             </Link>
           </td>
-          <td
-            className={`${DATA_NUMBER_CLASS} font-medium ${amountClass(transaction.amountMinor)}`}
-          >
-            {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
+          <td className={`${DATA_NUMBER_CLASS} font-medium`}>
+            <TransactionAmount
+              minor={transaction.amountMinor}
+              currency={transaction.currency}
+              fmt={fmt}
+            />
           </td>
           {extraColumn && <td className={DATA_NUMBER_CLASS}>{extraColumn.cell(transaction)}</td>}
         </tr>

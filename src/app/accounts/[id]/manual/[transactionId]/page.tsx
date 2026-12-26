@@ -44,7 +44,10 @@ export default async function ManualTransactionPage({ params }: ManualTransactio
               <p>
                 {transaction.rawDescription} · {fmt.date(transaction.bookingDate)} ·{' '}
                 <span className="tabular-nums">
-                  {fmt.amount(transaction.amountMinor, { currency: transaction.currency })}
+                  {fmt.amount(transaction.amountMinor, {
+                    currency: transaction.currency,
+                    hasPlus: true,
+                  })}
                 </span>
               </p>
               <Link href={historyHref} className={TEXT_LINK_CLASS}>

@@ -255,7 +255,7 @@ function countedColumn(fmt: Formatter): DrillTableColumn<CellTransaction> {
     heading: 'Counted (CHF)',
     cell: (transaction) => (
       <>
-        {fmt.amount(transaction.chfMinor, { currency: BASE_CURRENCY })}
+        {fmt.amount(transaction.chfMinor, { currency: BASE_CURRENCY, hasPlus: true })}
         {transaction.countedLineCount !== null && (
           <span className="block text-xs text-muted">
             {transaction.countedLineCount} of {transaction.splitLines.length} lines

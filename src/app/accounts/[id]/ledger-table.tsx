@@ -1,3 +1,4 @@
+import { TransactionAmount } from '@/components/transaction-amount';
 import { GoLink } from '@/components/links';
 import Link from 'next/link';
 import { Fragment } from 'react';
@@ -233,8 +234,13 @@ function Row({ row, ledger, isSelected, fmt, amount }: RowProps) {
       <td className={`${WIDE} ${AMOUNT_CELL} text-ink-soft`}>{amount(row.balanceAfterMinor)}</td>
       <td className={`${PHONE} ${AMOUNT_CELL}`}>
         {isMoney && (
-          <div className={`font-medium ${amountTone(row.amountMinor, 'text-positive')}`}>
-            {amount(row.amountMinor)}
+          <div className="font-medium">
+            <TransactionAmount
+              minor={row.amountMinor}
+              currency={ledger.account.currency}
+              fmt={fmt}
+              hasCurrencyCode={false}
+            />
           </div>
         )}
         <div className={isMoney ? 'text-xs text-muted' : 'text-ink-soft'}>
