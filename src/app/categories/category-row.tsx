@@ -1,3 +1,4 @@
+import { DATA_LINK_CLASS } from '@/components/data-table';
 import { TotalAmount } from '@/components/total-amount';
 import { Icon } from '@/components/app-shell/icon';
 import Link from 'next/link';
@@ -158,7 +159,7 @@ function PeriodCount({ category, total, isWordy = false }: PeriodCountProps) {
     <Link
       href={categoryTransactionsHref(category.id, days)}
       aria-label={`${transactionCountLabel(count)} in ${category.name} in the Period`}
-      className={`text-muted tabular-nums ${TEXT_LINK_CLASS}`}
+      className={`text-muted tabular-nums ${DATA_LINK_CLASS} ${TEXT_LINK_CLASS}`}
     >
       {text}
     </Link>
@@ -235,7 +236,7 @@ function CategoryMenu({ category, groups, categories, isFirst, isLast }: Categor
                 })),
             )}
           />
-          <button type="submit" className={GHOST_BUTTON_CLASS}>
+          <button type="submit" className={`${GHOST_BUTTON_CLASS} pointer-coarse:min-h-11`}>
             Move
           </button>
         </ActionForm>
@@ -269,7 +270,7 @@ function CategoryMenu({ category, groups, categories, isFirst, isLast }: Categor
               ),
             )}
           />
-          <button type="submit" className={GHOST_BUTTON_CLASS}>
+          <button type="submit" className={`${GHOST_BUTTON_CLASS} pointer-coarse:min-h-11`}>
             Merge
           </button>
         </ActionForm>
@@ -293,7 +294,7 @@ function CategoryEditDrawer({ category, period }: Pick<CategoryRowProps, 'catego
             label={`Delete ${name}`}
             confirmMessage={deleteConfirmation(category)}
           >
-            <button type="submit" className={`touch-target ${DANGER_BUTTON_CLASS}`}>
+            <button type="submit" className={DANGER_BUTTON_CLASS}>
               Delete Category
             </button>
           </ActionForm>

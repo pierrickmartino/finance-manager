@@ -3,6 +3,7 @@ import { createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
 import { addAccountButton, addAccountDrawer, chooseOption } from './support/accounts';
 import { withServices } from './support/services';
+import { smallTargets, touchTargets } from './support/touch';
 
 /** The Accounts page on a phone (ADR-0034): a tap opens the Account, every control is 44px. */
 
@@ -40,39 +41,8 @@ test("the page's controls offer a 44px target", async ({ page }) => {
   await page.goto('/accounts?date=2025-06-30');
   await expect(page.getByRole('link', { name: 'Today' })).toBeVisible();
 
-  // What a finger hits: the control's box, or its larger invisible hit area (`touch-target`). A
-  // link inside a sentence is exempt, as WCAG's target size allows.
-  const targets = await page.evaluate(() =>
-    [...document.querySelectorAll('main a[href], main button, main select, main input')]
-      .filter((element) => element.getClientRects().length > 0)
-      // Not a control a finger can reach: the hidden native select a shadcn Select submits through.
-      .filter((element) => element.getAttribute('aria-hidden') !== 'true')
-      .filter((element) => {
-        const isInline = getComputedStyle(element).display === 'inline';
-        const sentence = element.parentElement?.textContent?.trim() ?? '';
-        return !(isInline && sentence.length > (element.textContent?.trim().length ?? 0));
-      })
-      .map((element) => {
-        const box = element.getBoundingClientRect();
-        const after = getComputedStyle(element, '::after');
-        const hasArea = after.content !== 'none' && after.position === 'absolute';
-        return {
-          name: (
-            element.getAttribute('aria-label') ??
-            element.textContent ??
-            element.getAttribute('name') ??
-            ''
-          ).trim(),
-          width: Math.max(box.width, hasArea ? parseFloat(after.width) : 0),
-          height: Math.max(box.height, hasArea ? parseFloat(after.height) : 0),
-        };
-      }),
-  );
-  expect(targets.length).toBeGreaterThan(3);
-  for (const target of targets) {
-    expect(Math.round(target.width), target.name).toBeGreaterThanOrEqual(44);
-    expect(Math.round(target.height), target.name).toBeGreaterThanOrEqual(44);
-  }
+  expect((await touchTargets(page)).length).toBeGreaterThan(3);
+  expect(await smallTargets(page)).toEqual([]);
 });
 
 test('Add Account sits in the title row and adds an Account from the drawer', async ({ page }) => {

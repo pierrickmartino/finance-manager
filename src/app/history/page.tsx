@@ -137,7 +137,7 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
         <Button type="submit" variant="secondary">
           Filter
         </Button>
-        <Link href="/history" className={GHOST_BUTTON_CLASS}>
+        <Link href="/history" className={`${GHOST_BUTTON_CLASS} pointer-coarse:min-h-11`}>
           Clear
         </Link>
       </form>

@@ -87,7 +87,10 @@ export function SecuredMortgagesSection({
           {summary.mortgages.map((mortgage) => (
             <tr key={mortgage.id}>
               <td className={DATA_CELL_CLASS}>
-                <Link href={mortgagePath(mortgage.id)} className={`font-medium ${ROW_LINK_CLASS}`}>
+                <Link
+                  href={mortgagePath(mortgage.id)}
+                  className={`touch-target font-medium ${ROW_LINK_CLASS}`}
+                >
                   {mortgage.name}
                 </Link>
               </td>

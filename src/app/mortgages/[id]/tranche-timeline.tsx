@@ -155,7 +155,7 @@ function TrancheRow({ tranche, axis, today, date, fmt }: TrancheRowProps) {
         <span className="flex items-start gap-1.5">
           <Link
             href={accountHref(tranche.accountId)}
-            className={`text-sm font-medium ${ROW_LINK_CLASS}`}
+            className={`touch-target text-sm font-medium ${ROW_LINK_CLASS}`}
           >
             {tranche.name}
           </Link>

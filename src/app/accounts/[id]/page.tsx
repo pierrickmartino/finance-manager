@@ -137,7 +137,7 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
                   // No room for it on a phone, where Manage opens on the Import form.
                   <Link
                     href={manageSectionHref(account.id, 'import-file')}
-                    className={`touch-target max-sm:hidden ${SECONDARY_BUTTON_CLASS}`}
+                    className={`max-sm:hidden ${SECONDARY_BUTTON_CLASS}`}
                   >
                     Import a file
                   </Link>

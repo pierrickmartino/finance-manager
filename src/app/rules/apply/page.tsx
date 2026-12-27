@@ -10,7 +10,7 @@ import {
   DATA_ROW_LINK_CLASS,
   DataTable,
 } from '@/components/data-table';
-import { ROW_LINK_IN_GROUP_CLASS } from '@/components/surface';
+import { CHECK_LABEL_CLASS, ROW_LINK_IN_GROUP_CLASS } from '@/components/surface';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -118,7 +118,7 @@ export default async function ApplyRulesPage({ searchParams }: ApplyPageProps) {
         <DateInputField label="From" name="from" defaultValue={values.from} />
         <DateInputField label="To" name="to" defaultValue={values.to} />
         <TextField label="Text" name="text" defaultValue={values.text} />
-        <label className="flex items-center gap-2 py-1 text-sm">
+        <label className={`${CHECK_LABEL_CLASS} py-1`}>
           <Checkbox
             name="unclassified"
             value="true"

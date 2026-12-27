@@ -52,7 +52,7 @@ export function DeleteHeldAssetButton({ item, name, noun, action }: DeleteHeldAs
       label={`Delete ${name}`}
       confirmMessage={`Delete ${name} and its ${noun}s? To keep its history, record a ${noun} of zero instead.`}
     >
-      <button type="submit" className={`touch-target ${DANGER_BUTTON_CLASS}`}>
+      <button type="submit" className={DANGER_BUTTON_CLASS}>
         Delete {item}
       </button>
     </ActionForm>

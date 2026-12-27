@@ -110,7 +110,7 @@ export function GroupDetail({
               <h2 className={SECTION_TITLE_CLASS}>{group.name}</h2>
               <TypeBadge type={group.type} />
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 pointer-coarse:gap-4">
               <ActionForm
                 action={shiftGroupAction.bind(null, group.id, -1)}
                 label={`Move ${group.name} up`}
@@ -234,7 +234,7 @@ function GroupEditDrawer({ group, period }: GroupEditDrawerProps) {
             label={`Delete group ${name}`}
             confirmMessage={`Delete the group "${name}"?`}
           >
-            <button type="submit" className={`touch-target ${DANGER_BUTTON_CLASS}`}>
+            <button type="submit" className={DANGER_BUTTON_CLASS}>
               Delete group
             </button>
           </ActionForm>

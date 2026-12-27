@@ -143,7 +143,7 @@ export function TransactionDrawerContent({
           >
             <Icon name="close" className="size-4" />
             Close
-            <kbd aria-hidden="true" className={`${KEY_HINT_CLASS}`}>
+            <kbd aria-hidden="true" className={KEY_HINT_CLASS}>
               esc
             </kbd>
           </GuardedLink>

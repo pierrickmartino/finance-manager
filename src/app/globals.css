@@ -413,6 +413,11 @@ body {
 summary:not(.list-none) {
   list-style: none;
 
+  /* 44px tall on a touch screen (ADR-0034), whatever its text's size. */
+  @media (pointer: coarse) {
+    padding-block: calc((2.75rem - 1lh) / 2);
+  }
+
   &::-webkit-details-marker {
     display: none;
   }

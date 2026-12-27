@@ -1,5 +1,6 @@
 'use client';
 
+import { CHECK_LABEL_CLASS } from '@/components/surface';
 import { useId, type ReactNode } from 'react';
 import { TextField } from '@/components/form';
 import { ChoiceField } from '@/components/choice-field';
@@ -43,7 +44,7 @@ interface CheckFieldProps {
 /** A shadcn Checkbox named by the words beside it. */
 function CheckField({ checked, onCheckedChange, children }: CheckFieldProps) {
   return (
-    <label className="flex items-center gap-1.5 text-sm">
+    <label className={CHECK_LABEL_CLASS}>
       <Checkbox checked={checked} onCheckedChange={(state) => onCheckedChange(state === true)} />
       {children}
     </label>

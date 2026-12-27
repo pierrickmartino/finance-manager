@@ -60,7 +60,7 @@ export function CategoryNameLink({
         aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
         title="Alt+↑ or Alt+↓ moves it in the group"
         onKeyDown={onKeyDown}
-        className={`text-sm font-medium break-words ${ROW_LINK_CLASS} ${isPending ? 'opacity-50' : ''}`}
+        className={`text-sm font-medium break-words pointer-coarse:py-3 ${ROW_LINK_CLASS} ${isPending ? 'opacity-50' : ''}`}
       >
         {name}
       </Link>

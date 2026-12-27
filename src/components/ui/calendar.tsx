@@ -23,7 +23,10 @@ export function Calendar({
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
-      className={cn('w-fit text-ink [--cell-size:--spacing(8)]', className)}
+      className={cn(
+        'w-fit text-ink [--cell-size:--spacing(8)] pointer-coarse:[--cell-size:--spacing(11)]',
+        className,
+      )}
       classNames={{
         root: cn('w-fit', defaults.root),
         months: cn('relative flex flex-col gap-4', defaults.months),

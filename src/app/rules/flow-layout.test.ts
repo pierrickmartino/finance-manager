@@ -68,6 +68,15 @@ describe('layOutFlow', () => {
   test('is empty without Rules', () => {
     expect(layOutFlow([], 'category')).toEqual({ rules: [], targets: [], height: 0 });
   });
+
+  test('gives every row the height asked for, to be touched', () => {
+    const { rules, targets } = layOutFlow(
+      [rule('a', 40, food), rule('b', 0, fuel)],
+      'category',
+      44,
+    );
+    expect([...rules, ...targets].every(({ height }) => height >= 44)).toBe(true);
+  });
 });
 
 describe('ribbonPath', () => {

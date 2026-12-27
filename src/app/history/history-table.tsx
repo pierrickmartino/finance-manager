@@ -2,6 +2,7 @@ import {
   DATA_DATE_CLASS,
   DATA_CELL_CLASS,
   DATA_HEAD_CLASS,
+  DATA_LINK_CLASS,
   DATA_WIDE_CLASS,
   DATA_PHONE_LINE_CLASS,
   DataTable,
@@ -134,7 +135,7 @@ function HistoryRow({ entry, items, batch, fmt }: HistoryRowProps) {
         <div className={DATA_PHONE_LINE_CLASS}>
           <Link
             href={historyHref({ batchId: entry.batchId })}
-            className={`tabular-nums ${TEXT_LINK_CLASS}`}
+            className={`tabular-nums ${DATA_LINK_CLASS} ${TEXT_LINK_CLASS}`}
           >
             {when}
           </Link>{' '}
@@ -146,7 +147,10 @@ function HistoryRow({ entry, items, batch, fmt }: HistoryRowProps) {
       <td className={WIDE_CELL_CLASS}>{describeValue(entry.after, context)}</td>
       <td className={WIDE_CELL_CLASS}>{actor}</td>
       <td className={WIDE_CELL_CLASS}>
-        <Link href={historyHref({ batchId: entry.batchId })} className={TEXT_LINK_CLASS}>
+        <Link
+          href={historyHref({ batchId: entry.batchId })}
+          className={`${DATA_LINK_CLASS} ${TEXT_LINK_CLASS}`}
+        >
           {batchLabel(batch)}
         </Link>
       </td>
@@ -172,7 +176,7 @@ function EntryItem({ entry, items, fmt }: HistoryChangeProps) {
       {name && (
         <div>
           {href ? (
-            <Link href={href} className={`font-medium ${ROW_LINK_CLASS}`}>
+            <Link href={href} className={`font-medium ${DATA_LINK_CLASS} ${ROW_LINK_CLASS}`}>
               {name}
             </Link>
           ) : (
@@ -184,7 +188,7 @@ function EntryItem({ entry, items, fmt }: HistoryChangeProps) {
         <Link
           href={historyHref({ entityType, entityId })}
           title={`Every change to this ${ENTITY_LABELS[entityType]}`}
-          className={TEXT_LINK_CLASS}
+          className={`${DATA_LINK_CLASS} ${TEXT_LINK_CLASS}`}
         >
           {ENTITY_LABELS[entityType]}
         </Link>

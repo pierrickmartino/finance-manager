@@ -62,7 +62,7 @@ export function DeleteRealEstateButton({ realEstate }: { realEstate: RealEstate 
       label={`Delete ${realEstate.name}`}
       confirmMessage={`Delete ${realEstate.name} and its Valuations?`}
     >
-      <button type="submit" className={`touch-target ${DANGER_BUTTON_CLASS}`}>
+      <button type="submit" className={DANGER_BUTTON_CLASS}>
         Delete Real Estate
       </button>
     </ActionForm>

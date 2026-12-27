@@ -5,7 +5,9 @@ import { groupRules, type RuleGroup, type RuleGroupBy, type RuleSummary } from '
  * or Category it sets stands, and how thick the ribbon between them is. Pure.
  */
 
-const MIN_ROW_HEIGHT = 32;
+/** A row's height at least: for a mouse, and to touch (ADR-0034). */
+export const ROW_HEIGHT = 32;
+export const TOUCH_ROW_HEIGHT = 44;
 const RULE_GAP = 4;
 const TARGET_GAP = 14;
 /** The thickest ribbon: the busiest Rule's. */
@@ -59,11 +61,12 @@ function placeGroup<T extends FlowRule>(
   group: RuleGroup<T>,
   start: number,
   ribbonOf: (rule: T) => number,
+  rowHeight: number,
 ): { rules: PlacedRule<T>[]; target: PlacedTarget<T>; end: number } {
   const ribbons = group.rules.map(ribbonOf);
-  const heights = ribbons.map((ribbon) => Math.max(MIN_ROW_HEIGHT, ribbon));
+  const heights = ribbons.map((ribbon) => Math.max(rowHeight, ribbon));
   const span = sum(heights) + RULE_GAP * (heights.length - 1);
-  const height = Math.max(MIN_ROW_HEIGHT, sum(ribbons));
+  const height = Math.max(rowHeight, sum(ribbons));
   const top = start + (span - height) / 2;
   const firstRibbon = top + (height - sum(ribbons)) / 2;
   return {
@@ -79,10 +82,14 @@ function placeGroup<T extends FlowRule>(
   };
 }
 
-/** The Rules stacked by the Payee or the Category they set, so no two ribbons cross. */
+/**
+ * The Rules stacked by the Payee or the Category they set, so no two ribbons cross, each row at least
+ * `rowHeight` tall.
+ */
 export function layOutFlow<T extends FlowRule>(
   rules: readonly T[],
   by: RuleGroupBy,
+  rowHeight = ROW_HEIGHT,
 ): FlowLayout<T> {
   const busiest = Math.max(1, ...rules.map((rule) => rule.matchCount));
   const ribbonOf = ({ matchCount }: T) =>
@@ -92,7 +99,7 @@ export function layOutFlow<T extends FlowRule>(
     .reduce<FlowLayout<T>>(
       (layout, group) => {
         const start = layout.targets.length === 0 ? 0 : layout.height + TARGET_GAP;
-        const placed = placeGroup(group, start, ribbonOf);
+        const placed = placeGroup(group, start, ribbonOf, rowHeight);
         return {
           rules: [...layout.rules, ...placed.rules],
           targets: [...layout.targets, placed.target],

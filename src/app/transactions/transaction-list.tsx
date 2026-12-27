@@ -215,7 +215,7 @@ function Row({
           aria-keyshortcuts="ArrowDown ArrowUp j k x"
           tabIndex={isTabbable ? 0 : -1}
           {...{ [ROW_LINK_ATTRIBUTE]: transaction.id }}
-          className={`flex items-center gap-2 font-medium ${ROW_LINK_CLASS}`}
+          className={`touch-target flex items-center gap-2 font-medium ${ROW_LINK_CLASS}`}
         >
           {/* Two lines on a phone, where one would cut a name to a few letters. */}
           <span
