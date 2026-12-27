@@ -62,7 +62,7 @@ The class names in `src/components/surface.ts`, and the components drawn with th
 
 ## Form fields
 
-- **One set of fields.** They are shadcn's, everywhere, create and edit alike: `src/components/form.tsx` (`TextField`, drawn with shadcn's `Label` and `Input`; `SubmitButton`, shadcn's `Button` (primary by default; `tone="secondary"` where another form on the view holds its one primary action, as on an Account's Manage tab); `FieldError`).
+- **One set of fields.** They are shadcn's, everywhere, create and edit alike: `src/components/form.tsx` (`TextField`, drawn with shadcn's `Label` and `Input`; `SubmitButton`, shadcn's `Button` (primary by default; `tone="secondary"` where another form on the view holds its one primary action, as Pledge on a Mortgage page); `FieldError`).
 - **Choices.** `ChoiceField` in `src/components/choice-field.tsx` (a labelled shadcn `Select` that submits like a native select, a real "none" option included, its options optionally grouped under a quiet heading, its label optionally for assistive technology only (a Split line's, a Rule condition's), its hint and error beside it as `TextField` has; held in its form's state with `value` and `onValueChange`, and inside a modal `<dialog>` its list is drawn in the dialog).
 - **Dates and the rest.** `DateInputField` in `src/components/date-field.tsx` (a `Label` over the date field, with hint and error), the Category field, and shadcn's `Input`, `Textarea` and `Checkbox` for a control a form lays out itself.
 - **Nothing by hand.** No field is styled by hand: a control's look is `INPUT_CLASS`, which only `src/components/ui/` and the Category field's button draw. A list's search box is an `Input`; a Bulk edit picker's Category list is the Category field's own (`CategoryList`).

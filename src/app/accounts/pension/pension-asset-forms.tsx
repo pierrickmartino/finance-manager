@@ -1,9 +1,9 @@
 'use client';
 
-import { ActionForm } from '@/components/action-form';
 import { AddDrawerForm, useCreateAction } from '@/components/add-drawer';
 import { ChoiceField } from '@/components/choice-field';
-import { FieldError, SubmitButton } from '@/components/form';
+import { EditDrawerForm, useSaveAction } from '@/components/edit-drawer';
+import { FieldError } from '@/components/form';
 import { PENSION_ASSET_TYPE_LABELS, PENSION_ASSET_TYPES } from '@/lib/pension/types';
 import type { Holder, PensionAsset } from '@/server/services/pension';
 import { createPensionAssetAction, updatePensionAssetAction } from './actions';
@@ -63,17 +63,16 @@ interface EditPensionAssetFormProps {
   holders: readonly Holder[];
 }
 
+/** The Edit drawer's Pension asset form, with the fields it was added with. */
 export function EditPensionAssetForm({ pensionAsset, holders }: EditPensionAssetFormProps) {
+  const [state, formAction, isPending] = useSaveAction(
+    updatePensionAssetAction.bind(null, pensionAsset.id),
+    (saved) => ({ announce: `Pension asset ${saved.name} saved.` }),
+  );
   return (
-    <ActionForm
-      action={updatePensionAssetAction.bind(null, pensionAsset.id)}
-      label="Edit Pension asset"
-      successMessage="Pension asset saved."
-    >
+    <EditDrawerForm action={formAction} isPending={isPending}>
       <PensionAssetFields holders={holders} pensionAsset={pensionAsset} />
-      <SubmitButton isPending={false} tone="secondary">
-        Save Pension asset
-      </SubmitButton>
-    </ActionForm>
+      {state && !state.ok && <FieldError message={state.error} />}
+    </EditDrawerForm>
   );
 }

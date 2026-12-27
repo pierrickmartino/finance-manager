@@ -5,11 +5,13 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
+import { EditButton } from '@/components/edit-button';
+import { EditDrawer } from '@/components/edit-drawer';
 import { RecordDatedValueForm } from '@/components/dated-values/dated-value-forms';
 import { DatedValuesSection } from '@/components/dated-values/dated-values-section';
 import { DateField } from '@/components/date-field';
 import { Button } from '@/components/ui/button';
-import { BADGE_CLASS, LINK_BUTTON_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
+import { BADGE_CLASS, LINK_BUTTON_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { wholeChf } from '@/lib/real-estate/format';
 import { realEstatePath } from '@/lib/real-estate/links';
@@ -22,7 +24,7 @@ import { swissToday } from '@/server/services/fx/dates';
 import { getRealEstateSummary, type RealEstateSummary } from '@/server/services/mortgages';
 import { getRealEstate } from '@/server/services/real-estate';
 import { deleteValuationAction, recordValuationAction, updateValuationAction } from '../actions';
-import { DeleteRealEstateButton, RenameRealEstateForm } from '../real-estate-forms';
+import { DeleteRealEstateButton, EditRealEstateForm } from '../real-estate-forms';
 import { realEstateDateOf, realEstateHref, VALUATION_NOUN, type RealEstateParams } from '../view';
 import { EquityFigures, SecuredMortgagesSection } from './secured-mortgages';
 import { NavTransition } from '@/components/nav-transition';
@@ -67,6 +69,11 @@ export default async function RealEstatePage({ params, searchParams }: RealEstat
         <PageHeader
           title={summary.name}
           period={<DateControl id={summary.id} date={date} today={today} />}
+          secondary={
+            <EditButton kind="real-estate" isInHeader label={`Edit ${summary.name}`}>
+              Edit
+            </EditButton>
+          }
           primary={<AddButton choices={[{ kind: 'valuation', item: 'Valuation' }]} />}
         />
         <KeyFigures>
@@ -82,13 +89,13 @@ export default async function RealEstatePage({ params, searchParams }: RealEstat
           isWhole
           fmt={fmt}
         />
-        <section aria-labelledby="manage" className="flex flex-col gap-3">
-          <h2 id="manage" className={SECTION_TITLE_CLASS}>
-            Manage
-          </h2>
-          <RenameRealEstateForm realEstate={summary} />
-          <DeleteRealEstateButton realEstate={summary} />
-        </section>
+        <EditDrawer
+          kind="real-estate"
+          title="Edit Real Estate"
+          deletion={<DeleteRealEstateButton realEstate={summary} />}
+        >
+          <EditRealEstateForm realEstate={summary} />
+        </EditDrawer>
         <AddDrawer
           kind="valuation"
           title="Add Valuation"

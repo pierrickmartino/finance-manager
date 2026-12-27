@@ -4,8 +4,10 @@
  * browser's Back closes it. Every other parameter is kept, both on opening and on closing. Pure, so
  * the server and the client read and write them alike (`add-param.ts`, `edit-param.ts`).
  */
-const DRAWER_PARAMS = ['add', 'edit'] as const;
-export type DrawerParam = (typeof DRAWER_PARAMS)[number];
+export type DrawerParam = 'add' | 'edit';
+/** The item an Edit drawer edits, where the page shows several of its kind (Pension's Holders). */
+export const ITEM_PARAM = 'item';
+const DRAWER_PARAMS: readonly string[] = ['add', 'edit', ITEM_PARAM];
 
 /** A query: a string (with or without its `?`) or search params (`useSearchParams()` fits). */
 export type QueryLike = string | URLSearchParams;
@@ -40,6 +42,7 @@ export function closeDrawerHref(
 ): string {
   const params = new URLSearchParams(query);
   params.delete(param);
+  params.delete(ITEM_PARAM);
   for (const [name, value] of Object.entries(changes)) {
     if (value === null) params.delete(name);
     else params.set(name, value);

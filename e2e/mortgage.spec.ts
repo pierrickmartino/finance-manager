@@ -1,3 +1,4 @@
+import { editDrawer } from './support/edit-drawer';
 import { chooseOption } from './support/accounts';
 import { createFormatter, DEFAULT_DISPLAY_SETTINGS } from '../src/lib/format';
 import { addDrawer, openAddFromMenu } from './support/add-drawer';
@@ -128,12 +129,14 @@ async function openAddMenu(page: Page, item: 'Mortgage' | 'Real Estate'): Promis
   await openAddFromMenu(page, item);
 }
 
-/** Opens the Mortgage page's folded forms, unless already open. */
-async function openManage(page: Page): Promise<void> {
-  const manage = page.locator('details#manage');
-  if (!(await manage.evaluate((details: HTMLDetailsElement) => details.open))) {
-    await page.getByText('Manage this Mortgage', { exact: true }).click();
-  }
+/** Opens a Tranche's Edit drawer from its row. Its name says its loan Account and its terms. */
+async function openTrancheEdit(page: Page, tranche: string): Promise<Locator> {
+  await page
+    .getByRole('table', { name: 'Tranches', exact: true })
+    .getByRole('row', { name: new RegExp(tranche) })
+    .getByRole('link', { name: /^Edit / })
+    .click();
+  return editDrawer(page, 'Tranche');
 }
 
 async function addTranche(page: Page, fields: TrancheFields): Promise<void> {
@@ -220,7 +223,6 @@ test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest
     startDate: SARON_START,
   });
 
-  await openManage(page);
   const pledge = page.getByRole('form', { name: 'Pledge a 3a' });
   await chooseOption(pledge.getByLabel('3a Account'), `Pillar 3a ${suffix} · ${bankName} (CHF)`);
   await pledge.getByRole('button', { name: 'Pledge' }).click();
@@ -260,11 +262,9 @@ test('a Mortgage page shows the Tranches of one loan Account, Net debt, interest
   await expect(figure(debtReduction, 'Principal repayments')).toContainText("CHF 5'000.00");
   await expect(figure(debtReduction, 'Indirect amortisation')).toContainText("CHF 7'000.00");
 
-  await openManage(page);
-  await page.getByText(`Edit ${saron} terms`).click();
-  const edit = page.getByRole('form', { name: `Edit ${saron} terms` });
+  const edit = await openTrancheEdit(page, saron);
   await edit.getByLabel('Rate (%)').fill('0.90');
-  await edit.getByRole('button', { name: 'Save terms' }).click();
+  await edit.getByRole('button', { name: 'Save' }).click();
   await expect(row(saron)).toContainText('SARON + 0.90%');
 });
 
@@ -370,13 +370,11 @@ test('editing a Tranche in a Currency without decimals keeps its amount borrowed
   });
 
   await page.goto(`/mortgages/${mortgageId}`);
-  await openManage(page);
-  await page.getByText(`Edit ${loan} terms`).click();
-  const edit = page.getByRole('form', { name: `Edit ${loan} terms` });
+  const edit = await openTrancheEdit(page, loan);
   // JPY has no minor unit: 50'000'000 yen, not 500'000.00.
   await expect(edit.getByLabel('Amount borrowed')).toHaveValue("50'000'000");
-  await edit.getByRole('button', { name: 'Save terms' }).click();
-  await expect(edit.getByText('Terms saved.')).toBeVisible();
+  await edit.getByRole('button', { name: 'Save' }).click();
+  await expect(edit).toBeHidden();
 });
 
 /** A Mortgage holding one fixed Tranche of a fresh loan Account; returns its id and the Tranche's name. */
@@ -410,31 +408,63 @@ async function seedOneTranche(suffix: number): Promise<{ mortgageId: string; tra
   });
 }
 
-test('opening Manage this Mortgage at the foot of the page brings its forms into view', async ({
+test('edits a Mortgage from its header: its name and the Real Estate it is secured on', async ({
   page,
 }) => {
-  const { mortgageId } = await seedOneTranche(Date.now());
-  await page.setViewportSize({ width: 1440, height: 900 });
+  const suffix = Date.now();
+  const { mortgageId } = await seedOneTranche(suffix);
+  await withServices((ctx) => createRealEstate(ctx, { name: `Chalet ${suffix}` }));
+
+  await page.goto(`/mortgages/${mortgageId}?period=year-to-date`);
+  await page.getByRole('link', { name: `Edit Flat ${suffix}`, exact: true }).click();
+  const drawer = editDrawer(page, 'Mortgage');
+  await expect(drawer.getByLabel('Mortgage name')).toHaveValue(`Flat ${suffix}`);
+  await drawer.getByLabel('Mortgage name').fill(`Mountain ${suffix}`);
+  await chooseOption(drawer.getByLabel('Real Estate'), `Chalet ${suffix}`);
+  await drawer.getByRole('button', { name: 'Save' }).click();
+
+  await expect(drawer).toBeHidden();
+  await expect(page.getByRole('heading', { name: `Mountain ${suffix}`, level: 1 })).toBeVisible();
+  await expect(page.getByTestId('page-header')).toContainText(`Secured on Chalet ${suffix}`);
+  await expect(page).toHaveURL(/\?period=year-to-date$/);
+});
+
+test('a Mortgage naming no Real Estate links to choosing one, and can be renamed without it', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  const { mortgageId } = await seedOneTranche(suffix);
+  await withServices((ctx) =>
+    ctx.db.query('UPDATE mortgage SET real_estate_id = NULL WHERE id = $1', [mortgageId]),
+  );
 
   await page.goto(`/mortgages/${mortgageId}`);
-  await page.getByText('Manage this Mortgage', { exact: true }).click();
+  const choose = page.getByRole('link', { name: 'Choose the Real Estate it is secured on' });
+  await choose.click();
+  const drawer = editDrawer(page, 'Mortgage');
+  await drawer.getByLabel('Mortgage name').fill(`Unlinked ${suffix}`);
+  await drawer.getByRole('button', { name: 'Save' }).click();
+  await expect(drawer).toBeHidden();
+  await expect(page.getByRole('heading', { name: `Unlinked ${suffix}`, level: 1 })).toBeVisible();
 
-  await expect(page.getByRole('form', { name: 'Pledge a 3a' })).toBeInViewport();
+  await choose.click();
+  await chooseOption(drawer.getByLabel('Real Estate'), `Flat ${suffix}`);
+  await drawer.getByRole('button', { name: 'Save' }).click();
+  await expect(drawer).toBeHidden();
+  await expect(page.getByTestId('page-header')).toContainText(`Secured on Flat ${suffix}`);
 });
 
 test('deletes a Tranche entered by mistake', async ({ page }) => {
   const { mortgageId, tranche } = await seedOneTranche(Date.now());
 
   await page.goto(`/mortgages/${mortgageId}`);
-  await openManage(page);
-  await page.getByText(`Edit ${tranche} terms`).click();
+  const drawer = await openTrancheEdit(page, tranche);
   page.once('dialog', (dialog) => void dialog.accept());
-  await page
-    .getByRole('form', { name: `Delete ${tranche}` })
-    .getByRole('button', { name: 'Delete Tranche' })
-    .click();
+  await drawer.getByRole('button', { name: 'Delete Tranche' }).click();
 
   await expect(page.getByText('No Tranche yet.')).toBeVisible();
+  await expect(drawer).toBeHidden();
+  await expect(page).not.toHaveURL(/edit=/);
   await expect(page.getByRole('table', { name: 'Tranches', exact: true })).toHaveCount(0);
 });
 
@@ -728,4 +758,25 @@ test('edits and deletes a Valuation from the icon buttons on its line', async ({
   page.once('dialog', (dialog) => void dialog.accept());
   await valuations.getByRole('button', { name: /^Delete the Valuation of / }).click();
   await expect(valuations).toHaveCount(0);
+});
+
+test('renames, then deletes a Real Estate from its Edit drawer', async ({ page }) => {
+  const suffix = Date.now();
+  const { id } = await withServices((ctx) => createRealEstate(ctx, { name: `Shed ${suffix}` }));
+  await page.goto(`/mortgages/real-estate/${id}?date=2025-01-01`);
+
+  const edit = page.getByRole('link', { name: /^Edit / });
+  await edit.click();
+  const editing = page.getByRole('dialog', { name: 'Edit Real Estate' });
+  await editing.getByLabel('Real Estate name').fill(`Cabin ${suffix}`);
+  await editing.getByRole('button', { name: 'Save' }).click();
+  await expect(editing).toBeHidden();
+  await expect(page.getByRole('heading', { name: `Cabin ${suffix}`, level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\?date=2025-01-01$/);
+
+  await edit.click();
+  page.once('dialog', (dialog) => void dialog.accept());
+  await editing.getByRole('button', { name: 'Delete Real Estate' }).click();
+  await expect(page.getByRole('heading', { name: 'Mortgages', level: 1 })).toBeVisible();
+  await expect(page.getByText(`Cabin ${suffix}`)).toHaveCount(0);
 });

@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { TILE_RADIUS } from '@/components/surface';
 import { barsLayoutId, tileLayoutId } from './motion';
 
-/** By when the tile has grown: its Edit Payee menu may then reach past its foot. */
+/** By when the tile has grown: its Merge menu may then reach past its foot. */
 const GROWN_MS = 500;
 /** What handles its own Escape before the open Payee does. */
 const OPEN_LAYER_SELECTOR = 'details[open], dialog[open], [role="dialog"], [role="listbox"]';

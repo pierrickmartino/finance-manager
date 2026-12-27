@@ -8,8 +8,7 @@ import {
   createPayee,
   deletePayee,
   mergePayees,
-  renamePayee,
-  updatePayeeWebsite,
+  updatePayee,
   type Payee,
 } from '@/server/services/payees';
 import { payeesHrefAfterForm } from './form-location';
@@ -32,22 +31,17 @@ export async function createPayeeAction(
   return run(async () => createPayee(await getServiceContext(), formText(formData, 'name')));
 }
 
-export async function renamePayeeAction(
+/** Saves a Payee's name and website, which its logo on Payees and Recurring payments comes from. */
+export async function updatePayeeAction(
   id: string,
-  _previous: ActionResult<unknown> | null,
+  _previous: ActionResult<Payee> | null,
   formData: FormData,
-): Promise<ActionResult<unknown>> {
-  return run(async () => renamePayee(await getServiceContext(), id, formText(formData, 'name')));
-}
-
-/** Sets or clears a Payee's website, which its logo on Payees and Recurring payments comes from. */
-export async function updatePayeeWebsiteAction(
-  id: string,
-  _previous: ActionResult<unknown> | null,
-  formData: FormData,
-): Promise<ActionResult<unknown>> {
+): Promise<ActionResult<Payee>> {
   return run(async () =>
-    updatePayeeWebsite(await getServiceContext(), id, { website: formText(formData, 'website') }),
+    updatePayee(await getServiceContext(), id, {
+      name: formText(formData, 'name'),
+      website: formText(formData, 'website'),
+    }),
   );
 }
 

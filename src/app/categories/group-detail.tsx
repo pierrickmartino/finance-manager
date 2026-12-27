@@ -2,8 +2,8 @@ import { TotalAmount } from '@/components/total-amount';
 import { Icon } from '@/components/app-shell/icon';
 import { GoLink } from '@/components/links';
 import { ActionForm } from '@/components/action-form';
-import { TextField } from '@/components/form';
-import { Button } from '@/components/ui/button';
+import { EditButton } from '@/components/edit-button';
+import { EditDrawer } from '@/components/edit-drawer';
 import Link from 'next/link';
 import type { Formatter } from '@/lib/format';
 import { transactionCountLabel } from '@/lib/text';
@@ -15,17 +15,16 @@ import type {
 } from '@/server/services/categories';
 import type { TransactionListItem } from '@/server/services/transactions';
 import { RecentRow } from '@/app/transactions/recent-row';
-import { deleteGroupAction, shiftGroupAction, updateGroupAction } from './actions';
+import { deleteGroupAction, shiftGroupAction } from './actions';
+import { EditCategoryGroupForm } from './category-forms';
 import { CategoryRow, ROW_COLUMN_CLASS } from './category-row';
 import { EscapeTo } from './escape-to';
 import { ScrollIntoViewOnPhone } from '@/components/scroll-into-view-on-phone';
 import { periodDays } from './edits';
-import { Menu } from '@/components/menu';
 import {
   CARD_CLASS,
   DETAIL_GRID_CLASS,
   DANGER_BUTTON_CLASS,
-  GHOST_BUTTON_CLASS,
   GROUP_LABEL_CLASS,
   SECTION_TITLE_CLASS,
   TEXT_LINK_CLASS,
@@ -35,7 +34,7 @@ import { CategoryIntervalChart } from './category-interval-chart';
 import { categoryTransactionsHref, groupTransactionsHref } from './category-links';
 import { categoriesHref, type CategoriesPageLocation } from './location';
 import { seriesColor } from './stacked-bars';
-import { TypeBadge, TypeSelect } from './styles';
+import { TYPE_OPTIONS, TypeBadge } from './styles';
 
 interface GroupDetailProps {
   group: CategoryGroup;
@@ -138,41 +137,10 @@ export function GroupDetail({
                   <Icon name="arrowDown" />
                 </button>
               </ActionForm>
-              <Menu trigger="Edit group" triggerClassName={GHOST_BUTTON_CLASS}>
-                <ActionForm
-                  action={updateGroupAction.bind(null, group.id)}
-                  label={`Edit ${group.name}`}
-                  className="flex flex-col gap-2"
-                  isClosingMenuOnSuccess
-                  successMessage="Group saved."
-                >
-                  <TextField
-                    label="Group name"
-                    name="name"
-                    defaultValue={group.name}
-                    required
-                    maxLength={100}
-                    autoComplete="off"
-                  />
-                  <TypeSelect value={group.type} />
-                  <Button type="submit">Save</Button>
-                </ActionForm>
-                {group.categories.length === 0 && (
-                  <div className="border-t border-rule pt-3">
-                    <ActionForm
-                      action={deleteGroupAction.bind(null, group.id, location.period)}
-                      label={`Delete group ${group.name}`}
-                      confirmMessage={`Delete the group "${group.name}"?`}
-                    >
-                      <button type="submit" className={DANGER_BUTTON_CLASS}>
-                        Delete group
-                      </button>
-                    </ActionForm>
-                  </div>
-                )}
-              </Menu>
+              <EditButton kind="category-group">Edit group</EditButton>
             </div>
           </div>
+          <GroupEditDrawer group={group} period={location.period} />
 
           <TotalLine
             totalMinor={shown?.totalMinor ?? null}
@@ -227,6 +195,7 @@ export function GroupDetail({
                     ? groupHref
                     : categoriesHref({ ...location, groupId: group.id, categoryId: category.id })
                 }
+                period={location.period}
                 isFirst={index === 0}
                 isLast={index === group.categories.length - 1}
                 fmt={fmt}
@@ -243,6 +212,41 @@ export function GroupDetail({
         <RecentCard group={group} focus={focus} recent={recent} fmt={fmt} />
       </div>
     </section>
+  );
+}
+
+interface GroupEditDrawerProps {
+  group: CategoryGroup;
+  period: CategoriesPageLocation['period'];
+}
+
+/** The group's name and type, in the Edit drawer (ADR-0058), and Delete while it is empty. */
+function GroupEditDrawer({ group, period }: GroupEditDrawerProps) {
+  const { id, name, type, categories } = group;
+  return (
+    <EditDrawer
+      kind="category-group"
+      title="Edit Category group"
+      deletion={
+        categories.length === 0 ? (
+          <ActionForm
+            action={deleteGroupAction.bind(null, id, period)}
+            label={`Delete group ${name}`}
+            confirmMessage={`Delete the group "${name}"?`}
+          >
+            <button type="submit" className={`touch-target ${DANGER_BUTTON_CLASS}`}>
+              Delete group
+            </button>
+          </ActionForm>
+        ) : (
+          <p className="text-xs text-muted">
+            A group with Categories can&apos;t be deleted; move or merge them first.
+          </p>
+        )
+      }
+    >
+      <EditCategoryGroupForm group={{ id, name, type }} types={TYPE_OPTIONS} />
+    </EditDrawer>
   );
 }
 

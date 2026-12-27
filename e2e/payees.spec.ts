@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { openEditDrawer, openMergeMenu } from './support/edit-drawer';
 import { expect, test } from '@playwright/test';
 import { addDays } from '../src/lib/dates';
 import { createAccount } from '../src/server/services/accounts';
@@ -112,7 +113,7 @@ test('manages Payees from the map, with each Payee’s latest Transactions', asy
   // Merging moves the Transactions and opens the Payee merged into
   await page.goto('/payees?q=' + suffix);
   await list.getByRole('link', { name: new RegExp(telecom) }).click();
-  await telecomPane.getByText('Edit Payee', { exact: true }).click();
+  await openMergeMenu(telecomPane);
   await chooseOption(telecomPane.getByLabel(`Merge ${telecom} into`), swisscom);
   await telecomPane.getByRole('button', { name: 'Merge' }).click();
   const swisscomPane = page.getByRole('region', { name: `Payee ${swisscom}` });
@@ -122,10 +123,11 @@ test('manages Payees from the map, with each Payee’s latest Transactions', asy
       .getByRole('listitem'),
   ).toHaveCount(1);
 
-  // Rename from the menu
-  await swisscomPane.getByText('Edit Payee', { exact: true }).click();
-  await swisscomPane.getByLabel(`Name of ${swisscom}`).fill(`${swisscom} AG`);
-  await swisscomPane.getByRole('button', { name: 'Rename' }).click();
+  // Rename in the Edit drawer
+  const edit = await openEditDrawer(page, swisscomPane, 'Payee');
+  await edit.getByLabel('Payee name').fill(`${swisscom} AG`);
+  await edit.getByRole('button', { name: 'Save' }).click();
+  await expect(edit).toBeHidden();
   await expect(page.getByRole('region', { name: `Payee ${swisscom} AG` })).toBeVisible();
 
   // The merged Payee is gone from the map
@@ -136,8 +138,8 @@ test('manages Payees from the map, with each Payee’s latest Transactions', asy
   // Only an unused Payee can be deleted
   await addPayee(page, unused);
   const unusedPane = page.getByRole('region', { name: `Payee ${unused}` });
-  await unusedPane.getByText('Edit Payee', { exact: true }).click();
-  await unusedPane.getByRole('button', { name: 'Delete Payee' }).click();
+  await openEditDrawer(page, unusedPane, 'Payee');
+  await edit.getByRole('button', { name: 'Delete Payee' }).click();
   await expect(page.getByRole('region', { name: `Payee ${unused}` })).toHaveCount(0);
   await expect(list.getByRole('link', { name: new RegExp(unused) })).toHaveCount(0);
   // The map shows again, without the deleted Payee in the URL
@@ -410,11 +412,19 @@ test('draws the Payees by what they cost, and grows a tile into its Payee and ba
   await expect(tileOf(names.large)).toHaveCount(0);
 
   // Escape closes an open menu first, then the Payee; focus returns to its tile.
-  await smallPane.getByText('Edit Payee', { exact: true }).click();
-  await expect(smallPane.getByLabel(`Name of ${names.small}`)).toBeVisible();
+  const mergeInto = smallPane.getByLabel(`Merge ${names.small} into`);
+  await openMergeMenu(smallPane);
+  await expect(mergeInto).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(smallPane.getByLabel(`Name of ${names.small}`)).toBeHidden();
+  await expect(mergeInto).toBeHidden();
   await expect(smallPane).toBeVisible();
+  // So does its Edit drawer, focus going back to its button.
+  const edit = await openEditDrawer(page, smallPane, 'Payee');
+  await expect(edit.getByLabel('Payee name')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(edit).toBeHidden();
+  await expect(smallPane).toBeVisible();
+  await expect(smallPane.getByRole('link', { name: 'Edit Payee' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(smallPane).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`/payees\\?q=${suffix}$`));
@@ -446,7 +456,7 @@ test('draws the Payees by what they cost, and grows a tile into its Payee and ba
   await expect(page).toHaveURL(new RegExp(`[?&]q=${suffix}(&|$)`));
   await expect(page).not.toHaveURL(/add=/);
   page.on('dialog', (dialog) => dialog.accept());
-  await addedPane.getByText('Edit Payee', { exact: true }).click();
+  await openMergeMenu(addedPane);
   await chooseOption(addedPane.getByLabel(`Merge ${added} into`), names.small);
   await addedPane.getByRole('button', { name: 'Merge' }).click();
   await expect(smallPane).toBeVisible();
@@ -486,13 +496,13 @@ test('zooms into the Payees too small to read on the first map', async ({ page }
   await expect(list.getByRole('link', { name: /^Tiny/ })).toHaveCount(4);
 });
 
-test('the Edit Payee menu stays on a phone’s screen', async ({ page }) => {
+test('a Payee’s Merge menu stays on a phone’s screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const name = `Phone ${Date.now().toString(36)}`;
   await addPayee(page, name);
   const pane = page.getByRole('region', { name: `Payee ${name}` });
-  await pane.getByText('Edit Payee', { exact: true }).click();
-  const field = (await pane.getByLabel(`Name of ${name}`).boundingBox())!;
+  await openMergeMenu(pane);
+  const field = (await pane.getByLabel(`Merge ${name} into`).boundingBox())!;
   expect(field.x).toBeGreaterThanOrEqual(0);
   expect(field.x + field.width).toBeLessThanOrEqual(390);
 });
@@ -627,18 +637,17 @@ test('reads the Payees page over the Period picked in its header, keeping it as 
 
   // Renaming keeps the Period.
   const renamed = `Renamed ${suffix}`;
-  await recentPane.getByText('Edit Payee', { exact: true }).click();
-  await recentPane.getByLabel(`Name of ${recent}`).fill(renamed);
-  await recentPane.getByRole('button', { name: 'Rename' }).click();
+  const edit = await openEditDrawer(page, recentPane, 'Payee');
+  await edit.getByLabel('Payee name').fill(renamed);
+  await edit.getByRole('button', { name: 'Save' }).click();
+  await expect(edit).toBeHidden();
   const renamedPane = page.getByRole('region', { name: `Payee ${renamed}` });
   await expect(renamedPane).toBeVisible();
   await expect(page).toHaveURL(/period=rolling-30-days/);
 
   // A merge opens the Payee merged into over the same Period.
-  // The rename closed its menu: open it again.
   page.on('dialog', (dialog) => dialog.accept());
-  await expect(renamedPane.getByLabel(`Merge ${renamed} into`)).toBeHidden();
-  await renamedPane.getByText('Edit Payee', { exact: true }).click();
+  await openMergeMenu(renamedPane);
   await chooseOption(renamedPane.getByLabel(`Merge ${renamed} into`), former);
   await renamedPane.getByRole('button', { name: 'Merge' }).click();
   await expect(formerPane).toBeVisible();
@@ -661,27 +670,28 @@ test('shows a Payee’s logo from its website, and its initials without one', as
   await expect(pane.getByTestId('logo-monogram')).toHaveText('SM');
 
   // A website as typed is kept as its bare host name, and its logo is served by the app
-  await pane.getByText('Edit Payee', { exact: true }).click();
-  await pane
-    .getByRole('textbox', { name: `Website of ${name}` })
-    .fill('https://www.Netflix.com/ch-en/');
-  await pane.getByRole('button', { name: 'Save website' }).click();
+  const edit = await openEditDrawer(page, pane, 'Payee');
+  const website = edit.getByLabel('Website (optional)');
+  const save = edit.getByRole('button', { name: 'Save' });
+  await website.fill('https://www.Netflix.com/ch-en/');
+  await save.click();
+  await expect(edit).toBeHidden();
   await expect(pane.getByTestId('logo-monogram')).toHaveCount(0);
   const logo = pane.locator('img');
   await expect(logo).toHaveAttribute('src', '/api/logos/netflix.com');
   await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
   expect([...origins]).toEqual([new URL(baseURL!).origin]);
 
-  // The menu stays open; what is not a web address is refused
-  await expect(pane.getByRole('textbox', { name: `Website of ${name}` })).toHaveValue(
-    'netflix.com',
-  );
-  await pane.getByRole('textbox', { name: `Website of ${name}` }).fill('not a site');
-  await pane.getByRole('button', { name: 'Save website' }).click();
-  await expect(pane.getByText('Website must be a web address, like ubs.com')).toBeVisible();
+  // Opened again it shows the website as kept; what is not a web address is refused
+  await openEditDrawer(page, pane, 'Payee');
+  await expect(website).toHaveValue('netflix.com');
+  await website.fill('not a site');
+  await save.click();
+  await expect(edit.getByText('Website must be a web address, like ubs.com')).toBeVisible();
 
   // Cleared, the initials come back
-  await pane.getByRole('textbox', { name: `Website of ${name}` }).fill('');
-  await pane.getByRole('button', { name: 'Save website' }).click();
+  await website.fill('');
+  await save.click();
+  await expect(edit).toBeHidden();
   await expect(pane.getByTestId('logo-monogram')).toHaveText('SM');
 });

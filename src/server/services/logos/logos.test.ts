@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
-import { createPayee, updatePayeeWebsite } from '../payees';
+import { createPayee, updatePayee } from '../payees';
 import { getLogo, LOGO_FETCH_BUDGET_MS, type SiteFetcher, type SiteFetchResult } from '.';
 
 const t = setupTestDatabase();
@@ -63,7 +63,7 @@ function fakeSites(icons: Record<string, IconAnswer> = {}, pages: Record<string,
 
 async function payeeWithWebsite(name: string, website: string) {
   const payee = await createPayee(t.ctx, name);
-  return updatePayeeWebsite(t.ctx, payee.id, { website });
+  return updatePayee(t.ctx, payee.id, { website });
 }
 
 async function isStored(host: string): Promise<boolean> {
@@ -143,7 +143,7 @@ describe('getLogo', () => {
     const payees = [await createPayee(t.ctx, 'Netflix'), await createPayee(t.ctx, 'Netflix CH')];
     const websites = await Promise.all(
       payees.map(async (payee) => {
-        const updated = await updatePayeeWebsite(t.ctx, payee.id, { website: 'www.netflix.com' });
+        const updated = await updatePayee(t.ctx, payee.id, { website: 'www.netflix.com' });
         return updated.website!;
       }),
     );
@@ -247,7 +247,7 @@ describe('getLogo', () => {
     const sites = fakeSites();
     sites.fetcher.fetchIcon = async (url) => {
       sites.requests.push(url);
-      await updatePayeeWebsite(t.ctx, payee.id, { website: null });
+      await updatePayee(t.ctx, payee.id, { website: null });
       return image(PNG);
     };
 

@@ -3,10 +3,11 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
+import { EditButton } from '@/components/edit-button';
+import { EditDrawer } from '@/components/edit-drawer';
 import { RecordDatedValueForm } from '@/components/dated-values/dated-value-forms';
 import { DatedValuesSection } from '@/components/dated-values/dated-values-section';
 import { NavTransition } from '@/components/nav-transition';
-import { SECTION_TITLE_CLASS } from '@/components/surface';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
 import { tiedTo3aLabel } from '@/lib/pension/types';
@@ -75,6 +76,11 @@ export default async function LifePolicyPage({ params }: LifePolicyPageProps) {
               Life policy, {tiedTo3aLabel(lifePolicy.isTiedTo3a)} · {lifePolicy.holderName}
             </p>
           }
+          secondary={
+            <EditButton kind="life-policy" isInHeader label={`Edit ${lifePolicy.name}`}>
+              Edit
+            </EditButton>
+          }
           primary={
             <AddButton choices={[{ kind: 'life-policy-value', item: SURRENDER_VALUE_NOUN }]} />
           }
@@ -87,18 +93,20 @@ export default async function LifePolicyPage({ params }: LifePolicyPageProps) {
           remove={deleteLifePolicyValueAction}
           fmt={fmt}
         />
-        <section aria-labelledby="manage" className="flex flex-col items-start gap-3">
-          <h2 id="manage" className={SECTION_TITLE_CLASS}>
-            Manage
-          </h2>
+        <EditDrawer
+          kind="life-policy"
+          title="Edit Life policy"
+          deletion={
+            <DeleteHeldAssetButton
+              item="Life policy"
+              name={lifePolicy.name}
+              noun={SURRENDER_VALUE_NOUN}
+              action={deleteLifePolicyAction.bind(null, lifePolicy.id)}
+            />
+          }
+        >
           <EditLifePolicyForm lifePolicy={lifePolicy} holders={holders} />
-          <DeleteHeldAssetButton
-            item="Life policy"
-            name={lifePolicy.name}
-            noun={SURRENDER_VALUE_NOUN}
-            action={deleteLifePolicyAction.bind(null, lifePolicy.id)}
-          />
-        </section>
+        </EditDrawer>
         <AddDrawer
           kind="life-policy-value"
           title={`Add ${SURRENDER_VALUE_NOUN}`}

@@ -1,4 +1,3 @@
-import { ChoiceField } from '@/components/choice-field';
 import { BADGE_CLASS } from '@/components/surface';
 import {
   CATEGORY_GROUP_TYPE_LABELS,
@@ -11,17 +10,6 @@ export const TYPE_OPTIONS = CATEGORY_GROUP_TYPES.map((type) => ({
   value: type,
   label: CATEGORY_GROUP_TYPE_LABELS[type],
 }));
-
-export function TypeSelect({ value }: { value?: CategoryGroupType }) {
-  return (
-    <ChoiceField
-      label="Type"
-      name="type"
-      options={TYPE_OPTIONS}
-      defaultValue={value ?? 'expense'}
-    />
-  );
-}
 
 /**
  * A group's type, as a plain fact: never a status colour, since an Expense is not an error and a

@@ -1,9 +1,10 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { parseRate } from '@/lib/format/parse-rate';
 import { TAX_FX_RATE_NAMES, type TaxFxRateKind } from '@/lib/tax/fx-rates';
-import { TAX_PATH } from '@/lib/tax/links';
+import { TAX_PATH, taxHref } from '@/lib/tax/links';
 import { formText, runAction, type ActionResult } from '@/server/actions';
 import { getServiceContext } from '@/server/app-context';
 import { getRequestDisplaySettings } from '@/server/formatter';
@@ -43,8 +44,11 @@ export async function renameTaxGroupAction(
   );
 }
 
-export async function deleteTaxGroupAction(id: string): Promise<ActionResult<void>> {
-  return runAndRevalidate(async () => deleteTaxGroup(await getServiceContext(), id));
+/** Deletes a Tax group, then opens the Tax file of the same Tax year, its Edit drawer closed. */
+export async function deleteTaxGroupAction(id: string, year: number): Promise<ActionResult<void>> {
+  const result = await runAndRevalidate(async () => deleteTaxGroup(await getServiceContext(), id));
+  if (!result.ok) return result;
+  redirect(taxHref(year));
 }
 
 /** Marks a Category with a Tax group, or removes its mark (null). */

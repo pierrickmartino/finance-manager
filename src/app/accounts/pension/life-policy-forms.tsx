@@ -1,9 +1,9 @@
 'use client';
 
-import { ActionForm } from '@/components/action-form';
 import { AddDrawerForm, useCreateAction } from '@/components/add-drawer';
 import { ChoiceField } from '@/components/choice-field';
-import { FieldError, SubmitButton } from '@/components/form';
+import { EditDrawerForm, useSaveAction } from '@/components/edit-drawer';
+import { FieldError } from '@/components/form';
 import type { Holder, LifePolicy } from '@/server/services/pension';
 import { createLifePolicyAction, updateLifePolicyAction } from './actions';
 import { HeldAssetFields } from './held-asset-forms';
@@ -69,17 +69,16 @@ interface EditLifePolicyFormProps {
   holders: readonly Holder[];
 }
 
+/** The Edit drawer's Life policy form, with the fields it was added with. */
 export function EditLifePolicyForm({ lifePolicy, holders }: EditLifePolicyFormProps) {
+  const [state, formAction, isPending] = useSaveAction(
+    updateLifePolicyAction.bind(null, lifePolicy.id),
+    (saved) => ({ announce: `Life policy ${saved.name} saved.` }),
+  );
   return (
-    <ActionForm
-      action={updateLifePolicyAction.bind(null, lifePolicy.id)}
-      label="Edit Life policy"
-      successMessage="Life policy saved."
-    >
+    <EditDrawerForm action={formAction} isPending={isPending}>
       <LifePolicyFields holders={holders} lifePolicy={lifePolicy} />
-      <SubmitButton isPending={false} tone="secondary">
-        Save Life policy
-      </SubmitButton>
-    </ActionForm>
+      {state && !state.ok && <FieldError message={state.error} />}
+    </EditDrawerForm>
   );
 }

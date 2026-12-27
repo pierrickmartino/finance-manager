@@ -1,6 +1,8 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import type { PeriodPreset } from '@/lib/analytics/period';
 import type { NumberFormat } from '@/lib/format';
 import { parseAmount } from '@/lib/format/parse-amount';
 import { parseBasisPoints } from '@/lib/mortgages/basis-points';
@@ -11,12 +13,11 @@ import { getAccount } from '@/server/services/accounts';
 import { ValidationError } from '@/server/services/errors';
 import {
   addTranche,
-  changeMortgageRealEstate,
   deleteTranche,
   createMortgage,
   pledgeAccount,
-  renameMortgage,
   unpledgeAccount,
+  updateMortgage,
   updateTrancheTerms,
   type Mortgage,
   type Pledge,
@@ -24,7 +25,7 @@ import {
   type TrancheTerms,
   type TrancheTermsInput,
 } from '@/server/services/mortgages';
-import { MORTGAGES_PATH, mortgagePath } from './view';
+import { MORTGAGES_PATH, mortgagePath, mortgagePeriodHref } from './view';
 
 /** A path to revalidate once a write succeeds, as `revalidatePath` takes it. */
 type Revalidation = [path: string, type?: 'layout' | 'page'];
@@ -55,28 +56,19 @@ export async function createMortgageAction(
   );
 }
 
-/** Changes the Real Estate a Mortgage is secured on; its page and the Real Estate pages show it. */
-export async function changeMortgageRealEstateAction(
-  id: string,
-  _previous: unknown,
-  formData: FormData,
-): Promise<ActionResult<void>> {
-  return runAndRevalidate(
-    async () =>
-      changeMortgageRealEstate(await getServiceContext(), id, {
-        realEstateId: formText(formData, 'realEstateId'),
-      }),
-    [MORTGAGES_PATH, 'layout'],
-  );
-}
-
-export async function renameMortgageAction(
+/** Saves a Mortgage's name and Real Estate; its page and the Real Estate pages show them. */
+export async function updateMortgageAction(
   id: string,
   _previous: unknown,
   formData: FormData,
 ): Promise<ActionResult<Mortgage>> {
   return runAndRevalidate(
-    async () => renameMortgage(await getServiceContext(), id, { name: formText(formData, 'name') }),
+    async () =>
+      updateMortgage(await getServiceContext(), id, {
+        name: formText(formData, 'name'),
+        // Blank only for a Mortgage naming none yet, which then stays so.
+        realEstateId: formText(formData, 'realEstateId') || undefined,
+      }),
     [MORTGAGES_PATH, 'layout'],
   );
 }
@@ -183,19 +175,23 @@ export async function updateTrancheTermsAction(
 
 /**
  * Deletes a Tranche entered by mistake, refused while a Transaction, Split line or Refinancing
- * still names it. Its loan Account's pages show it in no Tranche from then on.
+ * still names it, then opens the Mortgage page without it, over the same Period. Its loan Account's
+ * pages show it in no Tranche from then on.
  */
 export async function deleteTrancheAction(
   mortgageId: string,
   trancheId: string,
+  period: PeriodPreset,
   _previous: unknown,
   _formData: FormData,
 ): Promise<ActionResult<void>> {
-  return runAndRevalidate(
+  const result = await runAndRevalidate(
     async () => deleteTranche(await getServiceContext(), trancheId),
     [mortgagePath(mortgageId)],
     ['/accounts', 'layout'],
   );
+  if (!result.ok) return result;
+  redirect(mortgagePeriodHref(mortgageId, period));
 }
 
 /** Pledges the chosen 3a Account to the Mortgage: Net worth stays as it is. */

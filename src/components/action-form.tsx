@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useRef, type ReactNode } from 'react';
+import { useActionState, type ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
 import { FieldError } from '@/components/form';
 import type { ActionResult } from '@/server/actions';
@@ -17,8 +17,6 @@ interface ActionFormProps {
   confirmMessage?: string;
   /** Asked for the value chosen in one field, in place of `confirmMessage` when it names one. */
   confirmByValue?: ConfirmByValue;
-  /** Whether a success closes the `Menu` the form sits in; an error keeps it open to show. */
-  isClosingMenuOnSuccess?: boolean;
   /** Announced to a screen reader when the action succeeds: "Renamed." */
   successMessage?: string;
   className?: string;
@@ -35,27 +33,14 @@ export function ActionForm({
   label,
   confirmMessage,
   confirmByValue,
-  isClosingMenuOnSuccess = false,
   successMessage,
   className,
   children,
 }: ActionFormProps) {
   const [state, formAction] = useActionState(action, null);
-  const ref = useRef<HTMLFormElement>(null);
-
-  useEffect(() => {
-    if (!state?.ok || !isClosingMenuOnSuccess) return;
-    const menu = ref.current?.closest('details');
-    if (!menu?.open) return;
-    // Focus would be lost with the panel: it goes back to the menu's toggle.
-    const hadFocus = menu.contains(document.activeElement);
-    menu.open = false;
-    if (hadFocus) menu.querySelector('summary')?.focus();
-  }, [state, isClosingMenuOnSuccess]);
 
   return (
     <form
-      ref={ref}
       action={formAction}
       aria-label={label}
       onSubmit={(event) => {

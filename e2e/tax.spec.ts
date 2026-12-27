@@ -1,3 +1,4 @@
+import { openEditDrawer } from './support/edit-drawer';
 import { expect, test, type Page } from '@playwright/test';
 import { createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
@@ -84,18 +85,19 @@ test('creates a Tax group, marks a Category and sees its total, then renames and
   await expect(markField(page, costs)).toHaveText(name);
   expect((await textContrastFailures(page)).failures).toEqual([]);
 
-  const edit = row.getByRole('button', { name: `Edit ${name}`, exact: true });
-  await expect(edit).toHaveAttribute('aria-expanded', 'false');
-  await edit.click();
-  await expect(edit).toHaveAttribute('aria-expanded', 'true');
-  await row.getByLabel('Name', { exact: true }).fill(renamed);
-  await row.getByRole('button', { name: 'Rename' }).click();
+  const edit = await openEditDrawer(page, row, 'Tax group', `Edit ${name}`);
+  await edit.getByLabel('Tax group name').fill(renamed);
+  await edit.getByRole('button', { name: 'Save' }).click();
+  await expect(edit).toBeHidden();
   const renamedRow = taxGroupRow(page, renamed);
   await expect(renamedRow).toBeVisible();
 
   page.once('dialog', (dialog) => dialog.accept());
-  await renamedRow.getByRole('button', { name: `Delete ${renamed}`, exact: true }).click();
+  await openEditDrawer(page, renamedRow, 'Tax group', `Edit ${renamed}`);
+  await edit.getByRole('button', { name: 'Delete Tax group' }).click();
   await expect(renamedRow).toHaveCount(0);
+  await expect(edit).toBeHidden();
+  await expect(page).not.toHaveURL(/edit=/);
 });
 
 test('marks a Category with the keyboard alone', async ({ page }) => {

@@ -18,7 +18,7 @@ import { LeftOutNotices } from './left-out-notices';
 import type { TagsPageLocation } from '@/lib/tags/location';
 import { RecentTransactions } from './recent-transactions';
 import { TagCategories } from './tag-categories';
-import { TagMenu } from './tag-menu';
+import { TagEdits } from './tag-edits';
 import { TagTrend } from './tag-trend';
 
 interface TagDetailProps {
@@ -61,9 +61,9 @@ export function TagDetail({
         <div className="flex min-w-0 flex-col">
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-3">
             <TagFacts tag={tag} dates={dates} transactionsHref={transactionsHref} fmt={fmt} />
-            {/* At the right even on a line of its own: its panel hangs from its right edge. */}
+            {/* At the right even on a line of its own: Merge's panel hangs from its right edge. */}
             <div className="ml-auto">
-              <TagMenu tag={tag} tags={tags} location={location} />
+              <TagEdits tag={tag} tags={tags} location={location} />
             </div>
           </div>
           <Total report={report} periodLabel={periodLabel} location={location} fmt={fmt} />

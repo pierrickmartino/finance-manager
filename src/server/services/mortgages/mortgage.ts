@@ -14,26 +14,22 @@ const MAX_NAME_LENGTH = 100;
 const MORTGAGE_NOT_FOUND = 'Mortgage not found';
 const mortgageId = z.uuid();
 
-const nameInput = z.object({
+const mortgageInput = z.object({
   name: z
     .string()
     .trim()
     .min(1, 'Mortgage name is required')
     .max(MAX_NAME_LENGTH, `Mortgage name must be at most ${MAX_NAME_LENGTH} characters`),
-});
-
-const realEstateInput = z.object({
   realEstateId: z.uuid({ error: 'Choose the Real Estate the Mortgage is secured on' }),
 });
 
-const mortgageInput = nameInput.extend(realEstateInput.shape);
-
 /** What creating a Mortgage takes: its name and the Real Estate it is secured on. */
 export type MortgageInput = z.input<typeof mortgageInput>;
-/** A Mortgage's new name. */
-export type MortgageNameInput = z.input<typeof nameInput>;
-/** The Real Estate a Mortgage is secured on, as changed. */
-export type MortgageRealEstateInput = z.input<typeof realEstateInput>;
+
+const updateMortgageInput = mortgageInput.partial();
+
+/** A Mortgage's new name, the Real Estate it is now secured on, or both. */
+export type UpdateMortgageInput = z.input<typeof updateMortgageInput>;
 
 /** Runs a write that may reuse another Mortgage's name, mapping that to a user message. */
 async function withUniqueName<T>(name: string, write: () => Promise<T>): Promise<T> {
@@ -85,37 +81,35 @@ export async function createMortgage(ctx: ServiceContext, input: MortgageInput):
   );
 }
 
-/** Changes the Real Estate a Mortgage is secured on, or links one created before it had one. */
-export async function changeMortgageRealEstate(
+/**
+ * Changes a Mortgage's name and the Real Estate it is secured on, or links one created before it had
+ * one. What `input` leaves out stays.
+ */
+export async function updateMortgage(
   ctx: ServiceContext,
   id: string,
-  input: MortgageRealEstateInput,
-): Promise<void> {
-  const { realEstateId } = parseInput(realEstateInput, input);
-  await mutate(ctx, async ({ tx, history }) => {
-    const before = await findMortgage(tx, id, true);
-    await findRealEstate(tx, realEstateId, true);
-    await tx.query('UPDATE mortgage SET real_estate_id = $1 WHERE id = $2', [realEstateId, id]);
-    await history.record('mortgage', id, { realEstateId: before.realEstateId }, { realEstateId });
-  });
-}
-
-export async function renameMortgage(
-  ctx: ServiceContext,
-  id: string,
-  input: MortgageNameInput,
+  input: UpdateMortgageInput,
 ): Promise<Mortgage> {
-  const { name } = parseInput(nameInput, input);
-  return withUniqueName(name, () =>
+  const changes = parseInput(updateMortgageInput, input);
+  return withUniqueName(changes.name ?? '', () =>
     mutate(ctx, async ({ tx, history }) => {
       const before = await findMortgage(tx, id, true);
-      const result = await tx.query<Mortgage>(
-        'UPDATE mortgage SET name = $1 WHERE id = $2 RETURNING id, name',
-        [name, id],
+      const name = changes.name ?? before.name;
+      const realEstateId = changes.realEstateId ?? before.realEstateId;
+      // Locked so it can't be deleted before the Mortgage names it.
+      if (changes.realEstateId) await findRealEstate(tx, changes.realEstateId, true);
+      await tx.query('UPDATE mortgage SET name = $1, real_estate_id = $2 WHERE id = $3', [
+        name,
+        realEstateId,
+        id,
+      ]);
+      await history.record(
+        'mortgage',
+        id,
+        { name: before.name, realEstateId: before.realEstateId },
+        { name, realEstateId },
       );
-      const after = result.rows[0]!;
-      await history.record('mortgage', id, { name: before.name }, { name: after.name });
-      return after;
+      return { id, name };
     }),
   );
 }

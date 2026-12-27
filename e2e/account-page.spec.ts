@@ -4,7 +4,7 @@ import { recordBalanceSnapshot } from '../src/server/services/balance-snapshots'
 import { createBank } from '../src/server/services/banks';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
 import { swissToday } from '../src/lib/dates';
-import { openTile } from './support/accounts';
+import { openAccountSettings, openTile } from './support/accounts';
 import { openAccountAdd } from './support/manual-transactions';
 import { withServices } from './support/services';
 import { PHONE, transactionDrawer } from './support/transactions';
@@ -171,7 +171,7 @@ test('a long Ledger keeps its heads in view, jumps to the latest and opens a row
   await expect(page).toHaveURL(/[?&]selected=/);
 });
 
-test('Manage lists the latest Manual transactions, every one on request, and opens Settings', async ({
+test('Manage lists the latest Manual transactions, every one on request; Edit opens the settings over either tab', async ({
   page,
 }) => {
   const { path } = await seedAccount('Manage', { transactions: 12 });
@@ -182,11 +182,15 @@ test('Manage lists the latest Manual transactions, every one on request, and ope
   await section.getByRole('link', { name: 'Show all 12 Manual transactions' }).click();
   await expect(section.locator('tbody tr')).toHaveCount(12);
 
-  await page
-    .getByRole('navigation', { name: 'Manage sections' })
-    .getByRole('link', { name: 'Settings' })
-    .click();
-  await expect(page.getByRole('button', { name: 'Save' })).toBeVisible();
+  for (const url of [`${path}?tab=manage`, path]) {
+    await page.goto(url);
+    const drawer = await openAccountSettings(page);
+    await expect(drawer.getByLabel('Bank')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await expect(page.getByRole('link', { name: /^Edit Manage/ })).toBeFocused();
+    expect(new URL(page.url()).search).toBe(new URL(url, page.url()).search);
+  }
 });
 
 test('a phone shows every button whole', async ({ page }) => {

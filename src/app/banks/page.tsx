@@ -4,7 +4,7 @@ import { getServiceContext } from '@/server/app-context';
 import { listAccountBalances } from '@/server/services/accounts/balances';
 import { listBanks } from '@/server/services/banks';
 import { BankSkyline } from './bank-skyline';
-import { CreateBankForm } from './create-bank-form';
+import { CreateBankForm } from './bank-forms';
 import { summarizeBanks } from './view';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';

@@ -17,7 +17,7 @@ import {
   type TagTotal,
 } from '@/server/services/tags';
 import { listTransactions } from '@/server/services/transactions';
-import { CreateTagForm } from './create-tag-form';
+import { CreateTagForm } from './tag-forms';
 import { tagsLocationOf, type TagOrder } from '@/lib/tags/location';
 import { TagDetail } from './tag-detail';
 import { TagTimeline } from './tag-timeline';

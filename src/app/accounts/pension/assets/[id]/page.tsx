@@ -3,10 +3,11 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
+import { EditButton } from '@/components/edit-button';
+import { EditDrawer } from '@/components/edit-drawer';
 import { RecordDatedValueForm } from '@/components/dated-values/dated-value-forms';
 import { DatedValuesSection } from '@/components/dated-values/dated-values-section';
 import { NavTransition } from '@/components/nav-transition';
-import { SECTION_TITLE_CLASS } from '@/components/surface';
 import { BASE_CURRENCY } from '@/lib/currency';
 import { PENSION_ASSET_TYPE_LABELS } from '@/lib/pension/types';
 import { getServiceContext } from '@/server/app-context';
@@ -72,6 +73,11 @@ export default async function PensionAssetPage({ params }: PensionAssetPageProps
               {PENSION_ASSET_TYPE_LABELS[pensionAsset.type]} · {pensionAsset.holderName}
             </p>
           }
+          secondary={
+            <EditButton kind="pension-asset" isInHeader label={`Edit ${pensionAsset.name}`}>
+              Edit
+            </EditButton>
+          }
           primary={
             <AddButton choices={[{ kind: 'pension-asset-value', item: PENSION_VALUE_NOUN }]} />
           }
@@ -84,18 +90,20 @@ export default async function PensionAssetPage({ params }: PensionAssetPageProps
           remove={deletePensionAssetValueAction}
           fmt={fmt}
         />
-        <section aria-labelledby="manage" className="flex flex-col items-start gap-3">
-          <h2 id="manage" className={SECTION_TITLE_CLASS}>
-            Manage
-          </h2>
+        <EditDrawer
+          kind="pension-asset"
+          title="Edit Pension asset"
+          deletion={
+            <DeleteHeldAssetButton
+              item="Pension asset"
+              name={pensionAsset.name}
+              noun={PENSION_VALUE_NOUN}
+              action={deletePensionAssetAction.bind(null, pensionAsset.id)}
+            />
+          }
+        >
           <EditPensionAssetForm pensionAsset={pensionAsset} holders={holders} />
-          <DeleteHeldAssetButton
-            item="Pension asset"
-            name={pensionAsset.name}
-            noun={PENSION_VALUE_NOUN}
-            action={deletePensionAssetAction.bind(null, pensionAsset.id)}
-          />
-        </section>
+        </EditDrawer>
         <AddDrawer
           kind="pension-asset-value"
           title={`Add ${PENSION_VALUE_NOUN}`}

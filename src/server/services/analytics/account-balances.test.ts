@@ -5,7 +5,7 @@ import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
 import { seedLifePolicy, seedPensionAsset } from '@test/support/pension';
 import { archiveAccount, createAccount } from '@/server/services/accounts';
-import { createBank, updateBankWebsite } from '@/server/services/banks';
+import { createBank, updateBank } from '@/server/services/banks';
 import { createRealEstate, recordValuation } from '@/server/services/real-estate';
 
 /** Analytics' Account balances in CHF, a share Card grouped by Bank (spec #170). */
@@ -101,7 +101,7 @@ describe('Account balances in CHF', () => {
       openingBalanceMinor: 0,
     });
     await archiveAccount(t.ctx, archived.id);
-    await updateBankWebsite(t.ctx, savings.bankId, { website: 'ubs.com' });
+    await updateBank(t.ctx, savings.bankId, { website: 'ubs.com' });
     await seedClassified(t.ctx, savings, [{ bookingDate: '2025-03-01', amountMinor: 3_000 }]);
     await seedClassified(t.ctx, current, [{ bookingDate: '2025-03-01', amountMinor: 2_000 }]);
 

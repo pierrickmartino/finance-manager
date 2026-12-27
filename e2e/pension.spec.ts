@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
 import {
@@ -14,9 +14,16 @@ import { withServices } from './support/services';
 
 /** Saves the Account's settings and waits for the answer, so leaving the page loses nothing. */
 async function saveSettings(page: Page): Promise<void> {
-  const answered = page.waitForResponse((response) => response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Save' }).click();
-  await (await answered).finished();
+  await expect(page.getByRole('dialog', { name: 'Edit Account' })).toBeHidden();
+}
+
+/** Opens one Holder's Edit drawer from its card on the Pension page. */
+async function editHolder(page: Page, holder: string): Promise<Locator> {
+  await page.getByRole('link', { name: `Edit ${holder}` }).click();
+  const drawer = page.getByRole('dialog', { name: 'Edit Holder' });
+  await expect(drawer.getByLabel('Holder name')).toHaveValue(holder);
+  return drawer;
 }
 
 test('adds a Holder, names it on a 3a Account and sees that Account in its total', async ({
@@ -65,7 +72,6 @@ test('adds a Holder, names it on a 3a Account and sees that Account in its total
   await openAccountSettings(page);
   await chooseOption(page.getByLabel('Holder (optional)'), holder);
   await saveSettings(page);
-  await expect(page.getByLabel('Holder (optional)')).toHaveText(holder);
 
   await page.goto('/accounts/pension');
   const section = page.getByRole('region', { name: holder });
@@ -74,10 +80,10 @@ test('adds a Holder, names it on a 3a Account and sees that Account in its total
   expect((await textContrastFailures(page)).failures).toEqual([]);
 
   // Kept while the Account names it, saying why
-  await section.getByLabel(`Edit ${holder}`).click();
   page.on('dialog', (dialog) => dialog.accept());
-  await section.getByRole('button', { name: 'Delete Holder' }).click();
-  await expect(section.getByRole('alert')).toContainText(accountName);
+  const editing = await editHolder(page, holder);
+  await editing.getByRole('button', { name: 'Delete Holder' }).click();
+  await expect(editing.getByRole('alert')).toContainText(accountName);
 
   // Narrowed to one kind, the Accounts page leaves the link out
   await page.goto('/accounts');
@@ -92,14 +98,16 @@ test('adds a Holder, names it on a 3a Account and sees that Account in its total
   await chooseOption(page.getByLabel('Kind'), 'Savings');
   await expect(page.getByLabel('Holder (optional)')).toHaveCount(0);
   await saveSettings(page);
-  await expect(page.getByLabel('Kind')).toHaveText('Savings');
   await page.goto('/accounts/pension');
   await expect(section).toContainText('Total CHF 0');
 
   // Then it can go
-  await section.getByLabel(`Edit ${holder}`).click();
-  await section.getByRole('button', { name: 'Delete Holder' }).click();
+  await (await editHolder(page, holder)).getByRole('button', { name: 'Delete Holder' }).click();
   await expect(section).toHaveCount(0);
+  await expect(page).toHaveURL(/\/accounts\/pension$/);
+  // Nothing of the drawer is left over the page
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByRole('menuitem', { name: 'Add Holder' })).toBeVisible();
 });
 
 test('adds a Holder and a Pension asset with a value, then sees Net worth including pension', async ({
@@ -213,9 +221,11 @@ test('adds a Pension asset, enters its values and closes it with a final zero', 
   expect((await textContrastFailures(page)).failures).toEqual([]);
 
   // Its Holder is kept while it names it, saying why
-  await section.getByLabel(`Edit ${holder}`).click();
-  await section.getByRole('button', { name: 'Delete Holder' }).click();
-  await expect(section.getByRole('alert')).toContainText(name);
+  const editing = await editHolder(page, holder);
+  await editing.getByRole('button', { name: 'Delete Holder' }).click();
+  await expect(editing.getByRole('alert')).toContainText(name);
+  await editing.getByRole('button', { name: 'Cancel' }).click();
+  await expect(editing).toBeHidden();
 
   // Closed, it stands apart and adds nothing, its values kept
   await section.getByRole('link', { name }).click();
@@ -228,6 +238,7 @@ test('adds a Pension asset, enters its values and closes it with a final zero', 
 
   // Deleted, it is gone, and the Pension page opens
   await section.getByRole('link', { name }).click();
+  await page.getByRole('link', { name: `Edit ${name}` }).click();
   await page.getByRole('button', { name: 'Delete Pension asset' }).click();
   await expect(page).toHaveURL(/\/accounts\/pension$/);
   await expect(section.getByRole('link', { name })).toHaveCount(0);
@@ -333,9 +344,15 @@ test('adds a Life policy, enters its surrender values and closes it with a final
 
   // Edited, then deleted, it is gone and the Pension page opens
   await row.click();
-  await chooseOption(page.getByLabel('Tied to 3a'), 'No, it can be surrendered freely');
-  await page.getByRole('button', { name: 'Save Life policy' }).click();
+  const edit = page.getByRole('link', { name: `Edit ${name}` });
+  await edit.click();
+  const editing = page.getByRole('dialog', { name: 'Edit Life policy' });
+  await chooseOption(editing.getByLabel('Tied to 3a'), 'No, it can be surrendered freely');
+  await editing.getByRole('button', { name: 'Save' }).click();
+  await expect(editing).toBeHidden();
   await expect(page.getByText('Life policy, not tied to 3a')).toBeVisible();
+  await expect(edit).toBeFocused();
+  await edit.click();
   await page.getByRole('button', { name: 'Delete Life policy' }).click();
   await expect(page).toHaveURL(/\/accounts\/pension$/);
   await expect(row).toHaveCount(0);
@@ -374,4 +391,28 @@ test('the bell says a Pension asset was last valued long ago and opens its page'
     // The bell is every later test's too.
     await withServices((ctx) => deletePensionAsset(ctx, assetId));
   }
+});
+
+test('renames one Holder of several from its own Edit drawer', async ({ page }) => {
+  const suffix = Date.now();
+  const [first, second] = [`Ada ${suffix}`, `Ben ${suffix}`];
+  await withServices(async (ctx) => {
+    await createHolder(ctx, { name: first });
+    await createHolder(ctx, { name: second });
+  });
+  await page.goto('/accounts/pension');
+
+  const editing = await editHolder(page, second);
+  await expect(page).toHaveURL(/\?edit=holder&item=[0-9a-f-]+$/);
+  await editing.getByLabel('Holder name').fill(`Benoit ${suffix}`);
+  await editing.getByRole('button', { name: 'Save' }).click();
+
+  await expect(editing).toBeHidden();
+  await expect(page).toHaveURL(/\/accounts\/pension$/);
+  await expect(page.getByRole('region', { name: `Benoit ${suffix}` })).toBeVisible();
+  await expect(page.getByRole('region', { name: first })).toBeVisible();
+  await expect(page.getByRole('link', { name: `Edit Benoit ${suffix}` })).toBeFocused();
+  await expect(
+    page.getByRole('status').filter({ hasText: `Holder Benoit ${suffix} saved.` }),
+  ).toHaveCount(1);
 });

@@ -301,14 +301,13 @@ test("editing an Account's settings uses the same fields as the Add drawer", asy
   const { current } = await seed(Date.now());
   await page.goto('/accounts');
   await openAccountManage(page, current);
-  await openAccountSettings(page);
+  const drawer = await openAccountSettings(page);
 
   await expect(page.getByLabel('Kind')).toHaveText('Current');
   await chooseOption(page.getByLabel('Kind'), 'Savings');
   await chooseOption(page.getByLabel('Import format'), 'UBS CSV');
-  const saved = page.waitForResponse((response) => response.request().method() === 'POST');
-  await page.getByRole('button', { name: 'Save' }).click();
-  await saved;
+  await drawer.getByRole('button', { name: 'Save' }).click();
+  await expect(drawer).toBeHidden();
 
   await page.reload();
   await openAccountSettings(page);

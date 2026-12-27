@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
-import { createBank, updateBankWebsite } from '../banks';
-import { createPayee, deletePayee, mergePayees, updatePayeeWebsite } from '../payees';
+import { createBank, updateBank } from '../banks';
+import { createPayee, deletePayee, mergePayees, updatePayee } from '../payees';
 import { getLogo, type SiteFetcher } from '.';
 
 const t = setupTestDatabase();
@@ -33,7 +33,7 @@ async function isStored(host: string): Promise<boolean> {
 
 async function payeeWithLogo(sites: ReturnType<typeof fakeSites>, name: string, website: string) {
   const payee = await createPayee(t.ctx, name);
-  await updatePayeeWebsite(t.ctx, payee.id, { website });
+  await updatePayee(t.ctx, payee.id, { website });
   await getLogo(t.ctx, sites.fetcher, website, NOW);
   return payee;
 }
@@ -43,7 +43,7 @@ describe('logos nothing uses any more', () => {
     const sites = fakeSites();
     const payee = await payeeWithLogo(sites, 'Netflix', 'netflix.com');
 
-    await updatePayeeWebsite(t.ctx, payee.id, { website: 'netflix.ch' });
+    await updatePayee(t.ctx, payee.id, { website: 'netflix.ch' });
 
     expect(await isStored('netflix.com')).toBe(false);
   });
@@ -52,7 +52,7 @@ describe('logos nothing uses any more', () => {
     const sites = fakeSites();
     const payee = await payeeWithLogo(sites, 'Netflix', 'netflix.com');
 
-    await updatePayeeWebsite(t.ctx, payee.id, { website: '' });
+    await updatePayee(t.ctx, payee.id, { website: '' });
 
     expect(await isStored('netflix.com')).toBe(false);
   });
@@ -62,7 +62,7 @@ describe('logos nothing uses any more', () => {
     const payee = await payeeWithLogo(sites, 'UBS card fees', 'ubs.com');
     await createBank(t.ctx, { name: 'UBS', website: 'ubs.com' });
 
-    await updatePayeeWebsite(t.ctx, payee.id, { website: null });
+    await updatePayee(t.ctx, payee.id, { website: null });
 
     expect(await isStored('ubs.com')).toBe(true);
   });
@@ -72,7 +72,7 @@ describe('logos nothing uses any more', () => {
     const bank = await createBank(t.ctx, { name: 'Credit Suisse', website: 'credit-suisse.com' });
     await getLogo(t.ctx, sites.fetcher, 'credit-suisse.com', NOW);
 
-    await updateBankWebsite(t.ctx, bank.id, { website: 'ubs.com' });
+    await updateBank(t.ctx, bank.id, { website: 'ubs.com' });
 
     expect(await isStored('credit-suisse.com')).toBe(false);
   });
@@ -82,7 +82,7 @@ describe('logos nothing uses any more', () => {
     const bank = await createBank(t.ctx, { name: 'UBS', website: 'ubs.com' });
     await payeeWithLogo(sites, 'UBS card fees', 'ubs.com');
 
-    await updateBankWebsite(t.ctx, bank.id, { website: null });
+    await updateBank(t.ctx, bank.id, { website: null });
 
     expect(await isStored('ubs.com')).toBe(true);
   });

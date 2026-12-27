@@ -21,7 +21,7 @@ import { GroupDetail } from './group-detail';
 import { CategoryFlow } from './category-flow';
 import { categoryFlow } from './flow';
 import { categoriesHref, categoriesLocationOf, categoriesSearchParams } from './location';
-import { CreateCategoryForm, CreateCategoryGroupForm } from './add-forms';
+import { CreateCategoryForm, CreateCategoryGroupForm } from './category-forms';
 import { TYPE_OPTIONS } from './styles';
 import { groupsByType, selectCategory, selectGroup } from './view';
 import { AddButton } from '@/components/add-button';
@@ -118,8 +118,8 @@ export default async function CategoriesPage({ searchParams }: CategoriesPagePro
             <p className="text-sm text-muted">No Category groups yet.</p>
           )}
           {selected && (
-            // Keyed by group: its forms' fields (the Edit group menu's name and Type) start from
-            // this group's values, never the group read before it.
+            // Keyed by group: its Edit drawer's name and Type start from this group's values, never
+            // the group read before it.
             <GroupDetail
               key={selected.id}
               group={selected}

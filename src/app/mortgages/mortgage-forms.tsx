@@ -4,8 +4,11 @@ import { ActionForm } from '@/components/action-form';
 import { AddDrawerForm, useCreateAction } from '@/components/add-drawer';
 import { ChoiceField } from '@/components/choice-field';
 import { DateInputField } from '@/components/date-field';
+import { EditDrawerForm, useSaveAction } from '@/components/edit-drawer';
 import { FieldError, SubmitButton, TextField } from '@/components/form';
+import { DANGER_BUTTON_CLASS } from '@/components/surface';
 import { Button } from '@/components/ui/button';
+import type { PeriodPreset } from '@/lib/analytics/period';
 import { useFormatter } from '@/components/formatter-provider';
 import { addAccountHref } from '@/lib/accounts/links';
 import { addHref } from '@/lib/add-param';
@@ -20,12 +23,11 @@ import type {
 import type { RealEstate } from '@/server/services/real-estate';
 import {
   addTrancheAction,
-  changeMortgageRealEstateAction,
   createMortgageAction,
   deleteTrancheAction,
   pledgeAccountAction,
-  renameMortgageAction,
   unpledgeAccountAction,
+  updateMortgageAction,
   updateTrancheTermsAction,
 } from './actions';
 import { MissingPrerequisite } from '@/components/missing-prerequisite';
@@ -58,94 +60,79 @@ export function CreateMortgageForm({ realEstate }: { realEstate: readonly RealEs
   return <CreateMortgageFields realEstate={realEstate} />;
 }
 
-function CreateMortgageFields({ realEstate }: { realEstate: readonly RealEstate[] }) {
-  const [state, formAction, isPending] = useCreateAction(createMortgageAction, (mortgage) => ({
-    announce: `Mortgage ${mortgage.name} added.`,
-  }));
+interface MortgageFieldsProps {
+  realEstate: readonly RealEstate[];
+  /** The Mortgage edited; its Real Estate is null while it names none. */
+  mortgage?: { name: string; realEstateId: string | null };
+}
+
+/** A Mortgage's fields, the same to add one and to edit it. */
+function MortgageFields({ realEstate, mortgage }: MortgageFieldsProps) {
   return (
-    <AddDrawerForm action={formAction} isPending={isPending}>
+    <>
       <TextField
         label="Mortgage name"
         name="name"
         required
         maxLength={NAME_MAX_LENGTH}
         autoComplete="off"
+        defaultValue={mortgage?.name}
       />
-      <ChoiceField
-        label="Real Estate"
-        name="realEstateId"
-        required
-        placeholder="Choose the Real Estate it is secured on"
-        options={realEstateOptions(realEstate)}
-      />
+      {realEstate.length > 0 && (
+        <ChoiceField
+          label="Real Estate"
+          name="realEstateId"
+          // One naming none yet can still be renamed without choosing it.
+          required={mortgage?.realEstateId !== null}
+          defaultValue={mortgage?.realEstateId ?? undefined}
+          placeholder="Choose the Real Estate it is secured on"
+          options={realEstateOptions(realEstate)}
+        />
+      )}
+    </>
+  );
+}
+
+function CreateMortgageFields({ realEstate }: { realEstate: readonly RealEstate[] }) {
+  const [state, formAction, isPending] = useCreateAction(createMortgageAction, (mortgage) => ({
+    announce: `Mortgage ${mortgage.name} added.`,
+  }));
+  return (
+    <AddDrawerForm action={formAction} isPending={isPending}>
+      <MortgageFields realEstate={realEstate} />
       {state && !state.ok && <FieldError message={state.error} />}
     </AddDrawerForm>
   );
 }
 
-interface ChangeRealEstateFormProps {
-  mortgageId: string;
-  /** The Real Estate it names now; null for a Mortgage that names none yet. */
-  currentId: string | null;
+interface EditMortgageFormProps {
+  mortgage: { id: string; name: string; realEstateId: string | null };
   realEstate: readonly RealEstate[];
 }
 
-/** Chooses the Real Estate a Mortgage is secured on, or links one that names none yet. */
-export function ChangeRealEstateForm({
-  mortgageId,
-  currentId,
-  realEstate,
-}: ChangeRealEstateFormProps) {
-  if (realEstate.length === 0) {
-    return (
-      <MissingPrerequisite
-        href={addHref(MORTGAGES_PATH, '', 'real-estate')}
-        action="Add Real Estate"
-        after="first."
-      >
-        There is no Real Estate yet to secure it on.
-      </MissingPrerequisite>
-    );
-  }
-  return (
-    <ActionForm
-      action={changeMortgageRealEstateAction.bind(null, mortgageId)}
-      label="Real Estate of the Mortgage"
-      successMessage={currentId === null ? 'Linked.' : 'Changed.'}
-    >
-      <ChoiceField
-        label="Real Estate"
-        name="realEstateId"
-        required
-        defaultValue={currentId ?? ''}
-        placeholder="Choose the Real Estate"
-        options={realEstateOptions(realEstate)}
-      />
-      <SubmitButton isPending={false} tone="secondary">
-        {currentId === null ? 'Link' : 'Change'}
-      </SubmitButton>
-    </ActionForm>
+/**
+ * The Edit drawer's Mortgage form: its name and the Real Estate it is secured on. With no Real Estate
+ * yet, it links to adding one.
+ */
+export function EditMortgageForm({ mortgage, realEstate }: EditMortgageFormProps) {
+  const [state, formAction, isPending] = useSaveAction(
+    updateMortgageAction.bind(null, mortgage.id),
+    (saved) => ({ announce: `Mortgage ${saved.name} saved.` }),
   );
-}
-
-export function RenameMortgageForm({ mortgage }: { mortgage: Mortgage }) {
   return (
-    <ActionForm
-      action={renameMortgageAction.bind(null, mortgage.id)}
-      label="Rename Mortgage"
-      successMessage="Renamed."
-    >
-      <TextField
-        label="Name"
-        name="name"
-        required
-        maxLength={NAME_MAX_LENGTH}
-        defaultValue={mortgage.name}
-      />
-      <SubmitButton isPending={false} tone="secondary">
-        Rename
-      </SubmitButton>
-    </ActionForm>
+    <EditDrawerForm action={formAction} isPending={isPending}>
+      <MortgageFields realEstate={realEstate} mortgage={mortgage} />
+      {realEstate.length === 0 && (
+        <MissingPrerequisite
+          href={addHref(MORTGAGES_PATH, '', 'real-estate')}
+          action="Add Real Estate"
+          after="first."
+        >
+          There is no Real Estate yet to secure it on.
+        </MissingPrerequisite>
+      )}
+      {state && !state.ok && <FieldError message={state.error} />}
+    </EditDrawerForm>
   );
 }
 
@@ -190,8 +177,71 @@ export function AddTrancheForm({ mortgage, candidates, tranches }: AddTrancheFor
   return <AddTrancheFields mortgage={mortgage} candidates={candidates} tranches={tranches} />;
 }
 
-function AddTrancheFields({ mortgage, candidates, tranches }: AddTrancheFormProps) {
+interface TrancheTermsFieldsProps {
+  /** The Tranche edited, its current terms filled in. */
+  tranche?: TrancheTerms & { currency: string };
+  amountHint?: string;
+}
+
+/** A Tranche's terms, the same to add one and to edit it. */
+function TrancheTermsFields({ tranche, amountHint }: TrancheTermsFieldsProps) {
   const fmt = useFormatter();
+  const { numberFormat } = fmt.settings;
+  return (
+    <>
+      <ChoiceField
+        label="Rate type"
+        name="rateType"
+        required
+        defaultValue={tranche?.rateType ?? RATE_TYPE_OPTIONS[0]?.value}
+        options={RATE_TYPE_OPTIONS}
+      />
+      <TextField
+        label="Rate (%)"
+        name="rate"
+        required
+        inputMode="decimal"
+        placeholder={basisPointsText(125, numberFormat)}
+        defaultValue={tranche && basisPointsText(tranche.rateBasisPoints, numberFormat)}
+        hint="The fixed rate, or for SARON the bank's margin."
+      />
+      <TextField
+        label="Amount borrowed"
+        name="amountBorrowed"
+        // Blank only for a new Tranche, which may take over another's balance.
+        required={tranche !== undefined}
+        inputMode="decimal"
+        // Whole units: valid in any loan Account's Currency.
+        placeholder={fmt.amount(50_000_000, { isWhole: true })}
+        // In the Tranche's Currency's decimals, as the action reads it back.
+        defaultValue={
+          tranche &&
+          fmt.amount(tranche.amountBorrowedMinor, {
+            currency: tranche.currency,
+            hasCurrencyCode: false,
+          })
+        }
+        hint={amountHint}
+      />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <DateInputField
+          label="Start date"
+          name="startDate"
+          required
+          defaultValue={tranche?.startDate}
+        />
+        <DateInputField
+          label="Maturity date"
+          name="maturityDate"
+          defaultValue={tranche?.maturityDate ?? undefined}
+          hint="Optional for SARON."
+        />
+      </div>
+    </>
+  );
+}
+
+function AddTrancheFields({ mortgage, candidates, tranches }: AddTrancheFormProps) {
   const [state, formAction, isPending] = useCreateAction(
     addTrancheAction.bind(null, mortgage.id),
     (tranche) => ({
@@ -215,37 +265,13 @@ function AddTrancheFields({ mortgage, candidates, tranches }: AddTrancheFormProp
         defaultValue={accountOptions[0]?.value}
         options={accountOptions}
       />
-      <ChoiceField
-        label="Rate type"
-        name="rateType"
-        required
-        defaultValue={RATE_TYPE_OPTIONS[0]?.value}
-        options={RATE_TYPE_OPTIONS}
-      />
-      <TextField
-        label="Rate (%)"
-        name="rate"
-        required
-        inputMode="decimal"
-        placeholder={basisPointsText(125, fmt.settings.numberFormat)}
-        hint="The fixed rate, or for SARON the bank's margin."
-      />
-      <TextField
-        label="Amount borrowed"
-        name="amountBorrowed"
-        inputMode="decimal"
-        // Whole units: valid in any loan Account's Currency, chosen above.
-        placeholder={fmt.amount(50_000_000, { isWhole: true })}
-        hint={
+      <TrancheTermsFields
+        amountHint={
           open.length > 0
             ? 'In the loan Account’s Currency. Blank when it replaces a Tranche: it takes over that one’s balance.'
             : 'In the loan Account’s Currency.'
         }
       />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <DateInputField label="Start date" name="startDate" required />
-        <DateInputField label="Maturity date" name="maturityDate" hint="Optional for SARON." />
-      </div>
       {open.length > 0 && (
         <ChoiceField
           label="Replaces Tranche (optional)"
@@ -262,69 +288,25 @@ function AddTrancheFields({ mortgage, candidates, tranches }: AddTrancheFormProp
   );
 }
 
-interface EditTrancheTermsFormProps {
+interface EditTrancheFormProps {
   mortgageId: string;
-  tranche: TrancheTerms & { name: string; currency: string };
+  tranche: TrancheTerms & { currency: string };
 }
 
-/**
- * Edits a Tranche's terms, its current ones filled in: rate type, rate, start and Maturity dates
- * and amount borrowed.
- */
-export function EditTrancheTermsForm({ mortgageId, tranche }: EditTrancheTermsFormProps) {
-  const fmt = useFormatter();
-  const { numberFormat } = fmt.settings;
+/** The Edit drawer's Tranche form: its terms. Its loan Account and its Mortgage stay. */
+export function EditTrancheForm({ mortgageId, tranche }: EditTrancheFormProps) {
+  const [state, formAction, isPending] = useSaveAction(
+    updateTrancheTermsAction.bind(null, mortgageId, tranche.id, tranche.currency),
+    () => ({ announce: 'Tranche saved.' }),
+  );
   return (
-    <ActionForm
-      action={updateTrancheTermsAction.bind(null, mortgageId, tranche.id, tranche.currency)}
-      label={`Edit ${tranche.name} terms`}
-      successMessage="Terms saved."
-      className="grid gap-3 sm:grid-cols-2"
-    >
-      <ChoiceField
-        label="Rate type"
-        name="rateType"
-        required
-        options={RATE_TYPE_OPTIONS}
-        defaultValue={tranche.rateType}
+    <EditDrawerForm action={formAction} isPending={isPending}>
+      <TrancheTermsFields
+        tranche={tranche}
+        amountHint={`In ${tranche.currency}, the loan Account’s Currency.`}
       />
-      <TextField
-        label="Rate (%)"
-        name="rate"
-        required
-        inputMode="decimal"
-        defaultValue={basisPointsText(tranche.rateBasisPoints, numberFormat)}
-        hint="The fixed rate, or for SARON the bank's margin."
-      />
-      <TextField
-        label="Amount borrowed"
-        name="amountBorrowed"
-        required
-        inputMode="decimal"
-        // In the Tranche's Currency's decimals, as the action reads it back.
-        defaultValue={fmt.amount(tranche.amountBorrowedMinor, {
-          currency: tranche.currency,
-          hasCurrencyCode: false,
-        })}
-      />
-      <DateInputField
-        label="Start date"
-        name="startDate"
-        required
-        defaultValue={tranche.startDate}
-      />
-      <DateInputField
-        label="Maturity date"
-        name="maturityDate"
-        defaultValue={tranche.maturityDate ?? ''}
-        hint="Optional for SARON."
-      />
-      <div className="self-end">
-        <SubmitButton isPending={false} tone="secondary">
-          Save terms
-        </SubmitButton>
-      </div>
-    </ActionForm>
+      {state && !state.ok && <FieldError message={state.error} />}
+    </EditDrawerForm>
   );
 }
 
@@ -384,6 +366,8 @@ export function UnpledgeButton({ mortgageId, account }: UnpledgeButtonProps) {
 
 interface DeleteTrancheButtonProps {
   mortgageId: string;
+  /** The page's Period, which the delete keeps. */
+  period: PeriodPreset;
   tranche: { id: string; name: string };
 }
 
@@ -391,16 +375,16 @@ interface DeleteTrancheButtonProps {
  * Deletes a Tranche entered by mistake, after a confirmation; says why when something still
  * names it.
  */
-export function DeleteTrancheButton({ mortgageId, tranche }: DeleteTrancheButtonProps) {
+export function DeleteTrancheButton({ mortgageId, period, tranche }: DeleteTrancheButtonProps) {
   return (
     <ActionForm
-      action={deleteTrancheAction.bind(null, mortgageId, tranche.id)}
+      action={deleteTrancheAction.bind(null, mortgageId, tranche.id, period)}
       label={`Delete ${tranche.name}`}
       confirmMessage={`Delete the Tranche ${tranche.name}? Its loan Account and Transactions stay as they are.`}
     >
-      <Button type="submit" variant="destructive">
+      <button type="submit" className={`touch-target ${DANGER_BUTTON_CLASS}`}>
         Delete Tranche
-      </Button>
+      </button>
     </ActionForm>
   );
 }

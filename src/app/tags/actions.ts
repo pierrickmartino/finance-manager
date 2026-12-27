@@ -26,9 +26,9 @@ export async function createTagAction(
 
 export async function renameTagAction(
   id: string,
-  _previous: ActionResult<unknown> | null,
+  _previous: ActionResult<Tag> | null,
   formData: FormData,
-): Promise<ActionResult<unknown>> {
+): Promise<ActionResult<Tag>> {
   return run(async () => renameTag(await getServiceContext(), id, formText(formData, 'name')));
 }
 

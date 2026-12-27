@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, type ReactNode } from 'react';
+import { EDIT_BUTTON_ATTRIBUTE } from './edit-button';
 import { FLOATING_CLASS } from './surface';
 
 /** Where Radix draws a floating layer (a Select's list) outside the menu, in a portal. */
@@ -35,7 +36,7 @@ interface MenuProps {
 
 /**
  * A disclosure that drops a panel under its toggle. It closes on a click outside it or on
- * Escape, which leaves focus on the toggle; it stays open after a form inside it is submitted,
+ * Escape, which leaves focus on the toggle, and as an Edit button in it opens its drawer; it stays open after a form inside it is submitted,
  * so its error shows there.
  */
 export function Menu({
@@ -87,6 +88,10 @@ export function Menu({
         {trigger}
       </summary>
       <div
+        onClick={(event) => {
+          const isEdit = (event.target as Element).closest(`[${EDIT_BUTTON_ATTRIBUTE}]`);
+          if (isEdit && ref.current) ref.current.open = false;
+        }}
         className={`absolute z-10 mt-1 flex flex-col gap-3 rounded-lg ${FLOATING_CLASS} p-3 shadow-xl ${
           shouldSpanContainerOnPhone
             ? 'inset-x-0 sm:right-0 sm:left-auto sm:w-72'

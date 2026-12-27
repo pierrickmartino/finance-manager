@@ -41,7 +41,7 @@ export function addAccountHref(kind?: AccountKind): string {
 /** A link to an Account's page, with or without a query. */
 export type AccountPageHref = `/accounts/${string}`;
 
-/** The tabs of an Account's page: its Ledger (the default) and Manage (Imports, settings…). */
+/** The tabs of an Account's page: its Ledger (the default) and Manage (Imports, Balance snapshots…). */
 export type AccountTab = 'ledger' | 'manage';
 
 /** The tab `?tab=` names: the Ledger for none, or for one it doesn't know. */

@@ -10,7 +10,7 @@ interface PageHeaderProps {
   context?: ReactNode;
   /** What the page has to say of its own state, after the context: a pin, a warning, a badge. */
   notes?: ReactNode;
-  /** The page's other action, first on the right (Import a file, Apply all Rules). */
+  /** The page's other actions, first on the right (Import a file, Edit, Apply all Rules). */
   secondary?: ReactNode;
   /** The page's Period control, or the date it reads on: always left of the main action. */
   period?: ReactNode;
@@ -68,7 +68,7 @@ export function PageHeader({
           )}
         </div>
         <div className="contents sm:flex sm:max-w-full sm:flex-wrap sm:items-center sm:justify-end sm:gap-2">
-          {secondary && <div className={`flex max-sm:order-2 ${wide}`}>{secondary}</div>}
+          {secondary && <div className={`flex gap-2 max-sm:order-2 ${wide}`}>{secondary}</div>}
           {period && (
             <div className="flex max-w-full min-w-0 max-sm:order-4 max-sm:col-span-3">{period}</div>
           )}

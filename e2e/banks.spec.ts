@@ -1,3 +1,5 @@
+import { openEditDrawer } from './support/edit-drawer';
+import { seedLogo } from './support/logos';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { chooseOption, openAddAccount } from './support/accounts';
 import { addDrawer, addInDrawer } from './support/add-drawer';
@@ -263,22 +265,37 @@ test('with no Bank yet, the page says so beside Add Bank and opens no form', asy
   }
 });
 
-test("saves a Bank's website from its detail", async ({ page }) => {
+test("saves a Bank's name and website from its Edit drawer, the Bank staying open", async ({
+  page,
+}) => {
   const name = `PostFinance ${Date.now()}`;
+  // Stored before it is asked for, so the app never fetches from the real site.
+  await seedLogo('postfinance.ch', 'png');
   await addBank(page, name);
 
   const detail = page.getByRole('article', { name });
-  await detail.getByLabel('Website').fill('postfinance.ch');
-  await detail.getByRole('button', { name: 'Save website' }).click();
-  await expect(bankListEntry(page, name).locator('img')).toHaveAttribute(
+  const edit = await openEditDrawer(page, detail, 'Bank');
+  await expect(edit.getByLabel('Bank name')).toHaveValue(name);
+  await page.keyboard.press('Escape');
+  await expect(edit).toBeHidden();
+  await expect(detail).toBeVisible();
+
+  const renamed = `${name} AG`;
+  await openEditDrawer(page, detail, 'Bank');
+  await edit.getByLabel('Bank name').fill(renamed);
+  await edit.getByLabel('Website (optional)').fill('postfinance.ch');
+  await edit.getByRole('button', { name: 'Save' }).click();
+  await expect(edit).toBeHidden();
+  const renamedDetail = page.getByRole('article', { name: renamed });
+  await expect(renamedDetail).toBeVisible();
+  await expect(bankListEntry(page, renamed).locator('img')).toHaveAttribute(
     'src',
     '/api/logos/postfinance.ch',
   );
 
   await page.reload();
-  await expect(page.getByRole('article', { name }).getByLabel('Website')).toHaveValue(
-    'postfinance.ch',
-  );
+  await openEditDrawer(page, renamedDetail, 'Bank');
+  await expect(edit.getByLabel('Website (optional)')).toHaveValue('postfinance.ch');
 });
 
 test("lists a Bank's Accounts with their balances and its CHF total", async ({ page }) => {

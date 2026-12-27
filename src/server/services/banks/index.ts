@@ -15,29 +15,18 @@ const MAX_NAME_LENGTH = 100;
 const BANK_NOT_FOUND = 'Bank not found';
 const BANK_COLUMNS = 'id, name, website';
 
-const createBankInput = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, 'Bank name is required')
-    .max(MAX_NAME_LENGTH, `Bank name must be at most ${MAX_NAME_LENGTH} characters`),
-  website: websiteInput,
-});
+const bankName = z
+  .string()
+  .trim()
+  .min(1, 'Bank name is required')
+  .max(MAX_NAME_LENGTH, `Bank name must be at most ${MAX_NAME_LENGTH} characters`);
 
-export type CreateBankInput = z.input<typeof createBankInput>;
+const createBankInput = z.object({ name: bankName, website: websiteInput });
 
-export async function createBank(ctx: ServiceContext, input: CreateBankInput): Promise<Bank> {
-  const { name, website } = parseInput(createBankInput, input);
+/** Maps the name uniqueness violation to a user message. */
+async function uniqueBankName<T>(name: string, write: () => Promise<T>): Promise<T> {
   try {
-    return await mutate(ctx, async ({ tx, history }) => {
-      const result = await tx.query<Bank>(
-        `INSERT INTO bank (name, website) VALUES ($1, $2) RETURNING ${BANK_COLUMNS}`,
-        [name, website],
-      );
-      const bank = result.rows[0]!;
-      await history.record('bank', bank.id, null, { name: bank.name, website: bank.website });
-      return bank;
-    });
+    return await write();
   } catch (error: unknown) {
     if (isUniqueViolation(error, 'bank_name_unique')) {
       throw new ConflictError(`A Bank named "${name}" already exists`);
@@ -46,19 +35,36 @@ export async function createBank(ctx: ServiceContext, input: CreateBankInput): P
   }
 }
 
+export type CreateBankInput = z.input<typeof createBankInput>;
+
+export async function createBank(ctx: ServiceContext, input: CreateBankInput): Promise<Bank> {
+  const { name, website } = parseInput(createBankInput, input);
+  return uniqueBankName(name, () =>
+    mutate(ctx, async ({ tx, history }) => {
+      const result = await tx.query<Bank>(
+        `INSERT INTO bank (name, website) VALUES ($1, $2) RETURNING ${BANK_COLUMNS}`,
+        [name, website],
+      );
+      const bank = result.rows[0]!;
+      await history.record('bank', bank.id, null, { name: bank.name, website: bank.website });
+      return bank;
+    }),
+  );
+}
+
 const bankId = z.uuid();
-const updateWebsiteInput = z.object({ website: websiteInput });
+const updateBankInput = z.object({ name: bankName.optional(), website: websiteInput });
 
-export type UpdateBankWebsiteInput = z.input<typeof updateWebsiteInput>;
+export type UpdateBankInput = z.input<typeof updateBankInput>;
 
-/** Sets a Bank's website, or clears it when blank. */
-export async function updateBankWebsite(
+/** Changes a Bank's name and its website, cleared when blank. What `input` leaves out stays. */
+export async function updateBank(
   ctx: ServiceContext,
   id: string,
-  input: UpdateBankWebsiteInput,
+  input: UpdateBankInput,
 ): Promise<Bank> {
   if (!bankId.safeParse(id).success) throw new NotFoundError(BANK_NOT_FOUND);
-  const { website } = parseInput(updateWebsiteInput, input);
+  const changes = parseInput(updateBankInput, input);
   return mutate(ctx, async ({ tx, history }) => {
     const before = await tx.query<Bank>(
       `SELECT ${BANK_COLUMNS} FROM bank WHERE id = $1 FOR UPDATE`,
@@ -66,9 +72,13 @@ export async function updateBankWebsite(
     );
     const bank = before.rows[0];
     if (!bank) throw new NotFoundError(BANK_NOT_FOUND);
-    const after = await tx.query<Bank>(
-      `UPDATE bank SET website = $1 WHERE id = $2 RETURNING ${BANK_COLUMNS}`,
-      [website, id],
+    const name = changes.name ?? bank.name;
+    const website = input.website === undefined ? bank.website : changes.website;
+    const after = await uniqueBankName(name, () =>
+      tx.query<Bank>(
+        `UPDATE bank SET name = $1, website = $2 WHERE id = $3 RETURNING ${BANK_COLUMNS}`,
+        [name, website, id],
+      ),
     );
     const updated = after.rows[0]!;
     await forgetUnusedLogos(tx, [bank.website]);

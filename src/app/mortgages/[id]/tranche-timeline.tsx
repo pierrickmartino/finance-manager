@@ -1,11 +1,14 @@
 import Link from 'next/link';
 import { FigureLink } from '@/app/analytics/card/figure-link';
+import { EditButton } from '@/components/edit-button';
+import { EditDrawer } from '@/components/edit-drawer';
 import {
   BADGE_CLASS,
   GROUP_LABEL_CLASS,
   SECTION_TITLE_CLASS,
   ROW_LINK_CLASS,
 } from '@/components/surface';
+import type { PeriodPreset } from '@/lib/analytics/period';
 import { accountHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
 import { owedOf } from '@/lib/mortgages/owed';
@@ -18,6 +21,7 @@ import {
   type TimelineAxis,
 } from '@/lib/mortgages/timeline';
 import type { MortgageSummary, NotInTranche, TrancheSummary } from '@/server/services/mortgages';
+import { DeleteTrancheButton, EditTrancheForm } from '../mortgage-forms';
 import { timeLeftLabel } from '../view';
 import { ContractRate } from './table-cells';
 
@@ -28,6 +32,8 @@ const percent = (value: number): string => `${value.toFixed(2)}%`;
 
 interface TrancheTimelineProps {
   summary: MortgageSummary;
+  /** The page's Period, which deleting a Tranche keeps. */
+  period: PeriodPreset;
   fmt: Formatter;
 }
 
@@ -36,9 +42,10 @@ interface TrancheTimelineProps {
  * balance and rate, then its term as a bar on one time axis shared by all, from its start date
  * to its Maturity date, filled up to today and marked at today. Under them what of their loan
  * Accounts' balances no Tranche accounts for (ADR-0043), so the rows add up to the Outstanding
- * balance. Every bar is said in words too.
+ * balance. Every bar is said in words too. Each
+ * Tranche's Edit opens its terms in its own Edit drawer.
  */
-export function TrancheTimeline({ summary, fmt }: TrancheTimelineProps) {
+export function TrancheTimeline({ summary, period, fmt }: TrancheTimelineProps) {
   return (
     <section aria-labelledby="tranches" className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
@@ -54,8 +61,22 @@ export function TrancheTimeline({ summary, fmt }: TrancheTimelineProps) {
       {summary.tranches.length === 0 ? (
         <p className="text-sm text-muted">No Tranche yet. Add one with Add Tranche.</p>
       ) : (
-        <TimelineTable summary={summary} fmt={fmt} />
+        <TimelineTable summary={summary} period={period} fmt={fmt} />
       )}
+      {summary.tranches.map((tranche) => (
+        <EditDrawer
+          key={tranche.id}
+          kind="tranche"
+          itemId={tranche.id}
+          title="Edit Tranche"
+          description={tranche.name}
+          deletion={
+            <DeleteTrancheButton mortgageId={summary.id} period={period} tranche={tranche} />
+          }
+        >
+          <EditTrancheForm mortgageId={summary.id} tranche={tranche} />
+        </EditDrawer>
+      ))}
     </section>
   );
 }
@@ -131,7 +152,7 @@ function TrancheRow({ tranche, axis, today, date, fmt }: TrancheRowProps) {
       className={`${ROW_CLASS} border-t border-rule ${tranche.isClosed ? 'text-muted' : ''}`}
     >
       <div role="cell" className="flex flex-col py-3">
-        <span className="flex items-center gap-1.5">
+        <span className="flex items-start gap-1.5">
           <Link
             href={accountHref(tranche.accountId)}
             className={`text-sm font-medium ${ROW_LINK_CLASS}`}
@@ -139,6 +160,11 @@ function TrancheRow({ tranche, axis, today, date, fmt }: TrancheRowProps) {
             {tranche.name}
           </Link>
           {tranche.isClosed && <span className={BADGE_CLASS.neutral}>Closed</span>}
+          <span className="-my-1.5 ml-auto flex">
+            <EditButton kind="tranche" itemId={tranche.id} label={`Edit ${tranche.name}`}>
+              Edit
+            </EditButton>
+          </span>
         </span>
         <span className="text-sm tabular-nums">
           <FigureLink href={accountHref(tranche.accountId)}>

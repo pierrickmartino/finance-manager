@@ -25,6 +25,7 @@ import { categoriesHref } from './location';
 import { shifted, shiftedAmongKind } from './order';
 
 type Result = ActionResult<unknown>;
+type SavedGroup = Pick<CategoryGroup, 'id' | 'name' | 'type'>;
 
 async function run<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
   const result = await runAction(fn);
@@ -48,7 +49,11 @@ export async function createGroupAction(
   );
 }
 
-export async function updateGroupAction(id: string, _previous: Result | null, formData: FormData) {
+export async function updateGroupAction(
+  id: string,
+  _previous: ActionResult<SavedGroup> | null,
+  formData: FormData,
+): Promise<ActionResult<SavedGroup>> {
   return run(async () =>
     updateCategoryGroup(await getServiceContext(), id, {
       name: formText(formData, 'name'),
@@ -95,9 +100,9 @@ export async function createCategoryAction(
 
 export async function renameCategoryAction(
   id: string,
-  _previous: Result | null,
+  _previous: ActionResult<Category> | null,
   formData: FormData,
-) {
+): Promise<ActionResult<Category>> {
   return run(async () => renameCategory(await getServiceContext(), id, formText(formData, 'name')));
 }
 
@@ -117,8 +122,16 @@ export async function mergeCategoryAction(
   );
 }
 
-export async function deleteCategoryAction(id: string, _previous: Result | null) {
-  return run(async () => deleteCategory(await getServiceContext(), id));
+/** Deletes a Category, then opens its group without it, over the same Period. */
+export async function deleteCategoryAction(
+  id: string,
+  groupId: string,
+  period: PeriodPreset,
+  _previous: Result | null,
+) {
+  const result = await run(async () => deleteCategory(await getServiceContext(), id));
+  if (!result.ok) return result;
+  redirect(categoriesHref({ period, groupId }));
 }
 
 export async function shiftCategoryAction(
