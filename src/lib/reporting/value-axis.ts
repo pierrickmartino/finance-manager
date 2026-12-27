@@ -39,3 +39,9 @@ export function valueAxisOf(values: readonly number[]): ValueAxis {
   const ticks = Array.from({ length: count + 1 }, (_, i) => min + i * step);
   return { min, max, ticks };
 }
+
+/** A tick's short label: whole francs, in thousands from 1000 ("500", "1.5k", "100k"). */
+export function axisTickLabel(tick: number): string {
+  const francs = Math.round(tick / 100);
+  return Math.abs(francs) >= 1000 ? `${Math.round(francs / 100) / 10}k` : String(francs);
+}
