@@ -40,7 +40,7 @@ export function SelectTrigger({
       data-slot="select-trigger"
       className={cn(
         INPUT_CLASS,
-        'flex items-center justify-between gap-2 text-left whitespace-nowrap data-[placeholder]:text-muted *:data-[slot=select-value]:line-clamp-1',
+        'touch-target flex items-center justify-between gap-2 text-left whitespace-nowrap data-[placeholder]:text-muted *:data-[slot=select-value]:line-clamp-1',
         className,
       )}
       {...props}

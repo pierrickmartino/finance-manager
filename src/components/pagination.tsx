@@ -31,7 +31,7 @@ export function Pagination({ page, pageCount, hrefOf }: PaginationProps): ReactE
             href={hrefOf(number)}
             aria-label={`Page ${number}`}
             aria-current={number === page ? 'page' : undefined}
-            className={`grid min-w-8 place-items-center rounded-md px-2 py-1 tabular-nums pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${
+            className={`touch-target grid min-h-8 min-w-8 place-items-center rounded-md px-2 py-1 tabular-nums pointer-coarse:min-w-11 ${
               number === page
                 ? 'bg-accent-tint font-medium text-accent-ink'
                 : 'text-ink-soft hover:bg-sunken hover:text-ink'
@@ -46,7 +46,7 @@ export function Pagination({ page, pageCount, hrefOf }: PaginationProps): ReactE
   );
 }
 
-const STEP_CLASS = `${GHOST_BUTTON_CLASS} pointer-coarse:min-h-11 pointer-coarse:min-w-11`;
+const STEP_CLASS = `${GHOST_BUTTON_CLASS} min-h-8 pointer-coarse:min-w-11`;
 
 interface PageStepProps {
   href: string | null;

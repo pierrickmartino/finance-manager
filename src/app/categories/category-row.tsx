@@ -236,7 +236,7 @@ function CategoryMenu({ category, groups, categories, isFirst, isLast }: Categor
                 })),
             )}
           />
-          <button type="submit" className={`${GHOST_BUTTON_CLASS} pointer-coarse:min-h-11`}>
+          <button type="submit" className={GHOST_BUTTON_CLASS}>
             Move
           </button>
         </ActionForm>
@@ -270,7 +270,7 @@ function CategoryMenu({ category, groups, categories, isFirst, isLast }: Categor
               ),
             )}
           />
-          <button type="submit" className={`${GHOST_BUTTON_CLASS} pointer-coarse:min-h-11`}>
+          <button type="submit" className={GHOST_BUTTON_CLASS}>
             Merge
           </button>
         </ActionForm>

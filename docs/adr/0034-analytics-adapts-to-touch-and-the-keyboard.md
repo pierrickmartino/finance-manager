@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted (ADR-0060: the target never grows the button)
 ---
 
 # Analytics adapts to touch and to the keyboard without changing what a mouse sees

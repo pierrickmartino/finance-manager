@@ -151,8 +151,6 @@ function isPlainClick(event: MouseEvent): boolean {
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 }
 
-// The fields and the button share a height; on a touch screen they grow to 44px tall (ADR-0034).
-const TOUCH_HEIGHT = 'pointer-coarse:min-h-11';
 /** A filter's field beside its quiet label, on one line. */
 const INLINE_FIELD = 'flex-row items-center gap-2';
 const INLINE_LABEL = 'font-normal text-muted';
@@ -216,7 +214,6 @@ export function BalanceFilters({ date, since, kind, today, onShowDate }: Balance
         label="Balances date"
         name="date"
         value={date}
-        className={TOUCH_HEIGHT}
       />
       <ChoiceField
         label="Kind"
@@ -224,13 +221,12 @@ export function BalanceFilters({ date, since, kind, today, onShowDate }: Balance
         defaultValue={kind ?? ''}
         className={INLINE_FIELD}
         labelClassName={INLINE_LABEL}
-        triggerClassName={TOUCH_HEIGHT}
         options={[
           { value: '', label: 'All kinds' },
           ...ACCOUNT_KINDS.map((option) => ({ value: option, label: ACCOUNT_KIND_LABELS[option] })),
         ]}
       />
-      <Button type="submit" variant="secondary" className={TOUCH_HEIGHT}>
+      <Button type="submit" variant="secondary">
         Show balances
       </Button>
       {date !== today && (

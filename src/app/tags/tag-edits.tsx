@@ -80,7 +80,7 @@ function MergeForm({ tag: { id, name }, others, location }: MergeFormProps) {
           ))}
         </SelectContent>
       </Select>
-      <Button type="submit" variant="ghost" className="pointer-coarse:min-h-11">
+      <Button type="submit" variant="ghost">
         Merge
       </Button>
     </ActionForm>

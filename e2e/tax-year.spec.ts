@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { swissToday } from '../src/server/services/fx/dates';
 import { defaultTaxYear, yearOf } from '../src/lib/tax/year';
+import { touchHeight } from './support/touch';
 import { chooseOption } from './support/accounts';
 
 /** Choosing the Tax year of the Tax file (ticket #543). */
@@ -55,7 +56,7 @@ test.describe('on a touch screen', () => {
 
   test('chooses the year through a target at least 44px tall', async ({ page }) => {
     await page.goto('/tax');
-    expect((await yearField(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await touchHeight(yearField(page))).toBeGreaterThanOrEqual(44);
     await yearField(page).tap();
     await page.getByRole('option', { name: `${CURRENT} to date` }).tap();
 

@@ -22,7 +22,7 @@ export function MoneyDirectionField({ value, onChange }: MoneyDirectionFieldProp
       {CHOICES.map((choice) => (
         <label
           key={choice.value}
-          className={`${SEGMENT_CLASS[choice.value === value ? 'on' : 'off']} cursor-pointer pointer-coarse:py-3`}
+          className={`touch-target ${SEGMENT_CLASS[choice.value === value ? 'on' : 'off']} cursor-pointer`}
         >
           <input
             type="radio"

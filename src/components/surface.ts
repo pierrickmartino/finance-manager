@@ -90,7 +90,7 @@ export const DOCK_ROOM_CLASS = 'pb-24 max-sm:pb-36';
  * open (`aria-expanded`), and the global accent-ink focus ring, which passes on the dock.
  */
 export const DOCK_BUTTON_CLASS =
-  'flex items-center gap-2 rounded-md px-3 py-1.5 font-medium pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center hover:bg-ink/10 aria-expanded:bg-ink/15 disabled:opacity-50';
+  'touch-target flex items-center gap-2 rounded-md px-3 py-1.5 font-medium pointer-coarse:min-w-11 pointer-coarse:justify-center hover:bg-ink/10 aria-expanded:bg-ink/15 disabled:opacity-50';
 /**
  * What every drawer looks like, whatever it holds (ADR-0058): opaque paper at the screen's right,
  * edged in the accent, with a deep shadow. The Add drawer wears it over `BACKDROP_CLASS`.
@@ -215,11 +215,11 @@ export const TITLE_ROW_CLASS = 'flex flex-wrap items-center justify-between gap-
 /**
  * A form control's look (`Input`, `Textarea`, `SelectTrigger` in `src/components/ui/`): solid
  * `surface` in a control border, `negative` while it is invalid. Every control takes one height
- * (`min-h-8`, a button's own, 44px on a touch screen), so a select or a date input beside a text
+ * (`min-h-8`, a button's own, on a touch screen too), so a select or a date input beside a text
  * input lines up.
  */
 export const INPUT_CLASS =
-  'min-h-8 pointer-coarse:min-h-11 rounded-md border border-rule-strong bg-surface px-3 py-1 text-sm text-ink placeholder:text-muted aria-invalid:border-negative disabled:cursor-not-allowed disabled:text-faint disabled:placeholder:text-faint';
+  'min-h-8 rounded-md border border-rule-strong bg-surface px-3 py-1 text-sm text-ink placeholder:text-muted aria-invalid:border-negative disabled:cursor-not-allowed disabled:text-faint disabled:placeholder:text-faint';
 
 /**
  * A native checkbox drawn as `Checkbox` (`src/components/ui/`) is, where a list needs the browser's
@@ -233,13 +233,13 @@ export const NATIVE_CHECKBOX_CLASS =
 /*
  * What an action does decides its look, never the page it is on (docs/design-system.md, Buttons
  * and links). Two heights, borders included: 32px on the page, 28px inside a card, row or toolbar.
- * On a touch screen (ADR-0034) the first grows to 44px, as the fields beside it do; the second keeps
- * its size, for the row it stands in, and takes a 44px hit area.
+ * Both keep their height on a touch screen, level with the Period selector and the fields beside them,
+ * and take an invisible 44px hit area there (`touch-target`, ADR-0060).
  */
 const BUTTON_BASE =
-  'inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border font-medium';
-const PAGE_BUTTON = `${BUTTON_BASE} min-h-8 px-3 py-1 text-sm pointer-coarse:min-h-11`;
-const ROW_BUTTON = `${BUTTON_BASE} touch-target min-h-7 px-2 py-0.5`;
+  'touch-target inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border font-medium';
+const PAGE_BUTTON = `${BUTTON_BASE} min-h-8 px-3 py-1 text-sm`;
+const ROW_BUTTON = `${BUTTON_BASE} min-h-7 px-2 py-0.5`;
 
 /** The page's main action, one per view where possible: a near-white ink fill under dark `paper` text. */
 export const PRIMARY_BUTTON_CLASS = `${PAGE_BUTTON} border-transparent bg-ink text-paper hover:bg-ink-hover disabled:opacity-50`;

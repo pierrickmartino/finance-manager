@@ -113,10 +113,6 @@ export default async function RealEstatePage({ params, searchParams }: RealEstat
   );
 }
 
-// The date field and its button share a height; on a touch screen they grow to 44px tall
-// (ADR-0034).
-const TOUCH_HEIGHT = 'pointer-coarse:min-h-11';
-
 interface DateControlProps {
   id: string;
   date: string;
@@ -135,15 +131,8 @@ function DateControl({ id, date, today }: DateControlProps) {
       <label htmlFor="value-date" className="text-muted">
         Value on
       </label>
-      <DateField
-        id="value-date"
-        label="Value date"
-        name="date"
-        value={date}
-        required
-        className={TOUCH_HEIGHT}
-      />
-      <Button type="submit" variant="secondary" className={TOUCH_HEIGHT}>
+      <DateField id="value-date" label="Value date" name="date" value={date} required />
+      <Button type="submit" variant="secondary">
         Show value
       </Button>
       {date !== today && (

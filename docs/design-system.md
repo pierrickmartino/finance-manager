@@ -18,7 +18,7 @@ The app is dark only (ADR-0017): light ink and one desaturated blue accent on gr
 | Page title | 24px, in `PageHeader`, with the Period and the main action at its right |
 | Main figure | 30px, 20px on a phone; its label 14px |
 | Section title | 18px, display face. A group's label 12px, `muted`. Nothing between |
-| Controls | 32px on the page, 28px in a card's head, a row or a toolbar; 44px to touch, which the primitives see to |
+| Controls | 32px on the page, 28px in a card's head, a row or a toolbar; the same on a touch screen, with an invisible 44px target the primitives add (ADR-0060) |
 | Space | 24px between sections, 12px from a title to its content, 8px within a group |
 | Inset | 16px in a card, 20px in an Analytics tile |
 | Width | Data takes the full width; a form at most 576px |

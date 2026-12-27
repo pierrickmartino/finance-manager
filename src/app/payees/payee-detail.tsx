@@ -195,7 +195,7 @@ function MergeMenu({ payee, payees, location }: PayeeEditsProps) {
           className="min-w-0 flex-1"
           options={others.map((other) => ({ value: other.id, label: other.name }))}
         />
-        <Button type="submit" variant="ghost" className="pointer-coarse:min-h-11">
+        <Button type="submit" variant="ghost">
           Merge
         </Button>
       </ActionForm>

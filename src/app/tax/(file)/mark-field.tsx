@@ -45,7 +45,7 @@ export function MarkField({ category, taxGroups }: MarkFieldProps) {
         onValueChange={save}
         error={result && !result.ok ? result.error : undefined}
         className="w-36 sm:w-56"
-        triggerClassName="w-full pointer-coarse:min-h-11"
+        triggerClassName="w-full"
       />
       <p role="status" className="sr-only">
         {result?.ok ? 'Saved.' : ''}
