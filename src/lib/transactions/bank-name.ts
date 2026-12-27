@@ -125,3 +125,23 @@ export function readableBankName(text: string): string {
   name = name.replace(ADDRESS, '').replace(/\s+/g, ' ').trim();
   return name === '' ? original : titleCase(name);
 }
+
+/** What a Transaction is named from. */
+interface NamedTransaction {
+  payeeName: string | null;
+  counterpartyName: string | null;
+  rawDescription: string;
+  isManual: boolean;
+}
+
+/**
+ * The name a Transaction goes by: its Payee; else, for an imported one, the bank's text made
+ * readable; else, for a Manual transaction, its text as typed.
+ */
+export function nameOfTransaction(transaction: NamedTransaction): string {
+  const { payeeName, counterpartyName, rawDescription, isManual } = transaction;
+  if (payeeName) return payeeName;
+  const text = bankNameSource(counterpartyName, rawDescription);
+  if (!text) return '(no description)';
+  return isManual ? text : readableBankName(text);
+}

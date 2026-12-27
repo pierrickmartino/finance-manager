@@ -3,7 +3,13 @@ import { setupTestDatabase } from '@test/support/db';
 import { createBank } from '../banks';
 import { mutate } from '../context';
 import { updateDisplaySettings } from '../settings';
-import { getBatchSummaries, listHistory } from '.';
+import {
+  describeBatches,
+  getBatchSummaries,
+  HISTORY_PAGE_SIZE,
+  listHistory,
+  listHistoryPage,
+} from '.';
 
 const t = setupTestDatabase();
 
@@ -182,6 +188,43 @@ describe('History', () => {
       await expect(listHistory(t.ctx, { actorType: 'robot' })).rejects.toMatchObject({
         code: 'validation',
       });
+    });
+  });
+
+  it('lists the entries by page, newest first, a page past the end reading as the last', async () => {
+    const batchId = await mutate(t.ctx, async ({ history }) => {
+      await history.recordMany(
+        'tag',
+        Array.from({ length: HISTORY_PAGE_SIZE + 1 }, (_, n) => ({
+          entityId: `t${n}`,
+          before: null,
+          after: { name: `Tag ${n}` },
+        })),
+      );
+      await history.record('transaction', 'x', null, { fingerprint: 'internal' });
+      await history.summarize('Added many Tags');
+      return history.batchId;
+    });
+
+    const first = await listHistoryPage(t.ctx, {}, 1);
+    const beyond = await listHistoryPage(t.ctx, { entityType: 'tag' }, 9);
+
+    expect(first).toMatchObject({ total: HISTORY_PAGE_SIZE + 1, page: 1, pageCount: 2 });
+    expect(first.entries).toHaveLength(HISTORY_PAGE_SIZE);
+    expect(first.entries[0]!.after).toBe(`Tag ${HISTORY_PAGE_SIZE}`);
+    expect(beyond.page).toBe(2);
+    expect(beyond.entries.map((entry) => entry.after)).toEqual(['Tag 0']);
+    expect(await describeBatches(t.ctx, [batchId])).toEqual({
+      [batchId]: { count: HISTORY_PAGE_SIZE + 1, summary: 'Added many Tags' },
+    });
+  });
+
+  it('lists an empty first page when nothing matches', async () => {
+    expect(await listHistoryPage(t.ctx, { entityType: 'tag' }, 1)).toEqual({
+      entries: [],
+      total: 0,
+      page: 1,
+      pageCount: 1,
     });
   });
 

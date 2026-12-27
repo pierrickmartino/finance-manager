@@ -82,8 +82,10 @@ test('searches imported Transactions and opens one with its bank fields and Hist
   await expect(historyList).toBeHidden();
   await drawer.getByText(/^History \(\d+\)$/).click();
   const history = historyList.locator(':scope > li');
-  await expect(history.filter({ hasText: 'amountMinor' })).toContainText('import');
-  await expect(history.filter({ hasText: 'bankReference' })).toContainText('9930288TI0000107');
+  await expect(history.filter({ hasText: 'Amount' })).toContainText('Import ubs-chf-2025-10.csv');
+  await expect(history.filter({ hasText: 'Bank reference' })).toContainText('9930288TI0000107');
+  // In words: no field as the code names it, no id
+  await expect(historyList).not.toContainText(/Minor|Id |ingerprint|[0-9a-f]{8}-[0-9a-f]{4}-/);
 
   // Its own page has two columns: what to do with it on the left, what is known on the right
   await drawer.getByRole('link', { name: 'Full page' }).click();

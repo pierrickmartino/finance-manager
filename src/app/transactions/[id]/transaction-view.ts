@@ -1,8 +1,10 @@
+import { isTelling } from '@/app/history/describe';
 import type { CategoryGroup } from '@/server/services/categories';
 import type { ServiceContext } from '@/server/services/context';
 import { NotFoundError } from '@/server/services/errors';
 import { listCategoryGroups } from '@/server/services/categories';
 import { listHistory, type HistoryEntry } from '@/server/services/history';
+import { loadHistoryItems, type HistoryItems } from '@/server/services/history/items';
 import { listTrancheChoices, type TrancheChoice } from '@/server/services/mortgages';
 import { listPayees, type Payee } from '@/server/services/payees';
 import { listTags, type Tag } from '@/server/services/tags';
@@ -33,6 +35,8 @@ export interface TransactionView<Place extends ListPlace = ListPlace> {
   transaction: TransactionDetail;
   classification: Classification;
   history: HistoryEntry[];
+  /** Every item its History names. */
+  historyItems: HistoryItems;
   /** The other side of its Transfer, when it is one as a whole. */
   counterpart: TransferSideView | null;
   /** What it may be linked with as a whole: none once linked, or once split (ADR-0005). */
@@ -65,6 +69,16 @@ async function loadLineTransfers(
   return Object.fromEntries(entries);
 }
 
+/** The Transaction's History entries that say something, and the items they name. */
+async function loadHistory(
+  ctx: ServiceContext,
+  id: string,
+): Promise<Pick<TransactionView, 'history' | 'historyItems'>> {
+  const entries = await listHistory(ctx, { entityType: 'transaction', entityId: id });
+  const history = entries.filter(isTelling);
+  return { history, historyItems: await loadHistoryItems(ctx, history) };
+}
+
 /**
  * Loads the Transaction `id` with what its detail shows, placed in `list` (the Transactions list
  * or the Ledger it was opened from). Null when there is no such Transaction.
@@ -93,7 +107,7 @@ export async function loadTransactionView<Place extends ListPlace>(
     counterpart,
     lineTransfers,
   ] = await Promise.all([
-    listHistory(ctx, { entityType: 'transaction', entityId: id }),
+    loadHistory(ctx, id),
     list.locate(ctx, id),
     getClassification(ctx, id),
     listCategoryGroups(ctx),
@@ -109,7 +123,7 @@ export async function loadTransactionView<Place extends ListPlace>(
   return {
     transaction,
     classification,
-    history,
+    ...history,
     counterpart,
     linkOptions: canLinkWhole ? await listLinkOptions(ctx, side) : [],
     lineTransfers,

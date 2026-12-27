@@ -85,6 +85,7 @@ A table of records is a `DataTable` (`src/components/data-table.tsx`), and its c
 - **Columns in one order**: the date first, `muted` (`DATA_DATE_CLASS`); then what the row is; then the rest; amounts right-aligned (`DATA_NUMBER_CLASS`); a row's actions last, as icons. Cells are centred on their row's height.
 - **On a phone** it never scrolls sideways: the columns that don't tell rows apart wear `DATA_WIDE_CLASS` and hide, and a second line under the row's name (`DATA_PHONE_LINE_CLASS`) says what they held.
 - **A row that opens its record** opens it wherever it is pressed: `DATA_LINK_ROW_CLASS` on the row, `DATA_ROW_LINK_CLASS` on its link. It is `sunken` on hover; a selected or ticked row is `accent-tint` (ADR-0044).
+- **A long table is read by page**, 50 rows each, under `Pagination` (`src/components/pagination.tsx`), the page in the URL (`?page=`): the Transactions list and History.
 - **With no row** it says so in the table's place (`empty`, required).
 - **A Transaction is named one way** in every list: its Payee, or the bank's text made readable, over its Category, the bank's text, its Account and its Tags (`TransactionSummary` and `TransactionMeta`, `src/app/transactions/transaction-summary.tsx`), in the Transactions list, a Drill-down and the Recent Transactions of a Payee, Category or Tag. Analytics' Recent transactions keeps its logo and leaves the bank's text out.
 
