@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { createPayee } from '../src/server/services/payees';
+import { withServices } from './support/services';
 import { seedUbsAccount } from './support/transactions';
 
 /**
@@ -41,6 +43,10 @@ async function controlHeights(page: Page): Promise<{ name: string; height: numbe
 test('buttons and fields come in two heights on every page', async ({ page }) => {
   test.slow();
   const { id } = await seedUbsAccount('Controls');
+  // A Payee nothing was spent at stands under the map, in a chip of its own.
+  // Named to come first: a strip shows its first 24.
+  const idlePayee = `0 Controls ${Date.now()}`;
+  await withServices((ctx) => createPayee(ctx, idlePayee));
   for (const path of [
     '/analytics',
     '/accounts',
@@ -61,6 +67,10 @@ test('buttons and fields come in two heights on every page', async ({ page }) =>
     '/history',
   ]) {
     await page.goto(path);
+    if (path === '/payees') {
+      // Drawn once the map has measured itself in the browser.
+      await expect(page.getByRole('main').getByRole('link', { name: idlePayee })).toBeVisible();
+    }
     const odd = (await controlHeights(page)).filter(({ height }) => !HEIGHTS.includes(height));
     expect.soft(odd, path).toEqual([]);
   }
