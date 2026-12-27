@@ -1,5 +1,5 @@
-import { Icon, type IconName } from '@/components/app-shell/icon';
 import { PageHeader } from '@/components/page-header';
+import { Pagination } from '@/components/pagination';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { FieldError } from '@/components/form';
@@ -15,7 +15,7 @@ import {
   type TransactionPage,
   type TransactionQuery,
 } from '@/server/services/transactions';
-import { bulkFilterOf, readTransactionSearch, transactionsHref, type SearchValues } from './search';
+import { bulkFilterOf, readTransactionSearch, transactionsHref } from './search';
 import { transactionsDetailList } from './[id]/detail-list';
 import { loadTransactionView } from './[id]/transaction-view';
 import { emptyState, type WithoutDates } from './empty-state';
@@ -23,9 +23,8 @@ import { TransactionDrawerPanel } from './transaction-drawer-panel';
 import { isAccountNameShown } from './transaction-display';
 import { TransactionList } from './transaction-list';
 import { TransactionToolbar } from './transaction-toolbar';
-import { pageNumbers } from './toolbar';
 import { totalsLabel } from './totals';
-import { GHOST_BUTTON_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
+import { TEXT_LINK_CLASS } from '@/components/surface';
 import { AddButton } from '@/components/add-button';
 import { swissToday } from '@/lib/dates';
 import { ManualTransactionDrawer } from '../accounts/[id]/add-drawers';
@@ -160,7 +159,11 @@ export default async function TransactionsPage({ searchParams }: TransactionsPag
               accountFilter: search.values.accountId,
             })}
           >
-            <Pagination values={search.values} page={page} />
+            <Pagination
+              page={page.page}
+              pageCount={page.pageCount}
+              hrefOf={(number) => transactionsHref(search.values, number)}
+            />
           </TransactionList>
         )}
       </div>
@@ -179,64 +182,5 @@ export default async function TransactionsPage({ searchParams }: TransactionsPag
         today={swissToday()}
       />
     </section>
-  );
-}
-
-interface PaginationProps {
-  values: SearchValues;
-  page: TransactionPage;
-}
-
-/** Numbered pages, with Previous and Next as arrows either side, under the list. */
-function Pagination({ values, page }: PaginationProps) {
-  if (page.pageCount <= 1) return null;
-  const href = (number: number) => transactionsHref(values, number);
-  return (
-    <nav aria-label="Pages" className="flex flex-wrap items-center justify-center gap-1 text-sm">
-      <PageStep
-        href={page.page > 1 ? href(page.page - 1) : null}
-        label="Previous"
-        icon="collapse"
-      />
-      {pageNumbers(page.page, page.pageCount).map((number, index) =>
-        number === 'gap' ? (
-          <span key={`gap-${index}`} aria-hidden="true" className="px-1 text-faint">
-            …
-          </span>
-        ) : (
-          <Link
-            key={number}
-            href={href(number)}
-            aria-label={`Page ${number}`}
-            aria-current={number === page.page ? 'page' : undefined}
-            className={`min-w-8 rounded-md px-2 py-1 text-center tabular-nums ${
-              number === page.page
-                ? 'bg-accent-tint font-medium text-accent-ink'
-                : 'text-ink-soft hover:bg-sunken hover:text-ink'
-            }`}
-          >
-            {number}
-          </Link>
-        ),
-      )}
-      <PageStep
-        href={page.page < page.pageCount ? href(page.page + 1) : null}
-        label="Next"
-        icon="expand"
-      />
-    </nav>
-  );
-}
-
-/** Previous or Next: a link while there is a page that way, faint at an end. */
-function PageStep({ href, label, icon }: { href: string | null; label: string; icon: IconName }) {
-  return href ? (
-    <Link href={href} aria-label={label} className={GHOST_BUTTON_CLASS}>
-      <Icon name={icon} className="size-4" />
-    </Link>
-  ) : (
-    <span aria-hidden="true" className={`${GHOST_BUTTON_CLASS} text-faint`}>
-      <Icon name={icon} className="size-4" />
-    </span>
   );
 }

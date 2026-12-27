@@ -1,5 +1,5 @@
 import { BADGE_CLASS } from '@/components/surface';
-import { bankNameSource, readableBankName } from '@/lib/transactions/bank-name';
+import { bankNameSource, nameOfTransaction } from '@/lib/transactions/bank-name';
 import type { TransactionListItem } from '@/server/services/transactions';
 
 type Named = Pick<
@@ -7,15 +7,9 @@ type Named = Pick<
   'payee' | 'counterpartyName' | 'rawDescription' | 'isManual'
 >;
 
-/**
- * The name a Transaction goes by: its Payee; else, for an imported one, the bank's text made
- * readable (`readableBankName`); else, for a Manual transaction, its text as typed.
- */
-export function transactionName(transaction: Named): string {
-  if (transaction.payee) return transaction.payee.name;
-  const text = bankText(transaction);
-  if (!text) return '(no description)';
-  return transaction.isManual ? text : readableBankName(text);
+/** The name a Transaction goes by (`nameOfTransaction`). */
+export function transactionName({ payee, ...transaction }: Named): string {
+  return nameOfTransaction({ ...transaction, payeeName: payee?.name ?? null });
 }
 
 /** The bank's text a Transaction without a Payee is named from, as the bank wrote it. */

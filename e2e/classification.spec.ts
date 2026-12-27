@@ -77,7 +77,7 @@ test('categorises a Transaction from its detail view, locking and unlocking the 
   await page.getByText(/^History \(\d+\)$/).click();
   const history = page.getByRole('list', { name: 'Transaction History' }).locator(':scope > li');
   await expect(history.filter({ hasText: `${groupName} › ${categoryName}` })).toContainText(
-    'manual',
+    'Manual edit',
   );
 
   // Hand the Category back to the Rules: it keeps its value

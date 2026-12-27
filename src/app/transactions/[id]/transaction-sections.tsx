@@ -121,7 +121,7 @@ interface HistoryPanelProps {
 
 /** The Transaction's History, and a link to it in the History page. */
 export function HistoryPanel({ view, fmt, isOpen }: HistoryPanelProps) {
-  const { history, transaction } = view;
+  const { history, historyItems, transaction } = view;
   return (
     <details open={isOpen} className={`${CARD_CLASS} flex flex-col gap-3 px-5 py-4`}>
       <summary className="cursor-pointer text-sm font-semibold text-muted">
@@ -131,7 +131,12 @@ export function HistoryPanel({ view, fmt, isOpen }: HistoryPanelProps) {
         {history.length === 0 ? (
           <p className="text-sm text-muted">No History for this Transaction.</p>
         ) : (
-          <HistoryTimeline entries={history} fmt={fmt} label="Transaction History" />
+          <HistoryTimeline
+            entries={history}
+            items={historyItems}
+            fmt={fmt}
+            label="Transaction History"
+          />
         )}
         <GoLink
           href={historyHref({ entityType: 'transaction', entityId: transaction.id })}

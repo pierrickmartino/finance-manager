@@ -1,12 +1,16 @@
 import { TEXT_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
+import type { ReactElement } from 'react';
 import type { Formatter } from '@/lib/format';
 import type { HistoryEntry } from '@/server/services/history';
+import type { HistoryItems } from '@/server/services/history/items';
 import { groupHistoryBatches } from './history-batches';
-import { HistoryActor, historyHref, renderValue } from './history-table';
+import { HistoryActor, HistoryChange, historyHref } from './history-table';
 
 interface HistoryTimelineProps {
-  entries: HistoryEntry[];
+  entries: readonly HistoryEntry[];
+  /** Every item the entries name. */
+  items: HistoryItems;
   fmt: Formatter;
   /** Accessible name of the list. */
   label: string;
@@ -16,7 +20,12 @@ interface HistoryTimelineProps {
  * History as a timeline: one point per change (Batch), with when, who, and each field it
  * changed from its old value to its new one. The compact sibling of HistoryTable.
  */
-export function HistoryTimeline({ entries, fmt, label }: HistoryTimelineProps) {
+export function HistoryTimeline({
+  entries,
+  items,
+  fmt,
+  label,
+}: HistoryTimelineProps): ReactElement {
   return (
     <ol aria-label={label} className="flex flex-col gap-4 border-l border-rule pl-5">
       {groupHistoryBatches(entries).map((batch, index) => (
@@ -29,19 +38,18 @@ export function HistoryTimeline({ entries, fmt, label }: HistoryTimelineProps) {
             <Link href={historyHref({ batchId: batch.batchId })} className={TEXT_LINK_CLASS}>
               {fmt.dateTime(batch.at)}
             </Link>{' '}
-            · <HistoryActor actorType={batch.actorType} actorId={batch.actorId} />
+            ·{' '}
+            <HistoryActor
+              actorType={batch.actorType}
+              actorId={batch.actorId}
+              items={items}
+              fmt={fmt}
+            />
           </p>
           <ul className="mt-1 flex flex-col gap-0.5 text-sm">
             {batch.entries.map((entry) => (
-              <li key={entry.id} className="break-words">
-                <span className="text-muted">{entry.field}</span>{' '}
-                {entry.before !== null && (
-                  <>
-                    <del className="text-muted">{renderValue(entry.field, entry.before, fmt)}</del>{' '}
-                    →{' '}
-                  </>
-                )}
-                {renderValue(entry.field, entry.after, fmt)}
+              <li key={entry.id} className="wrap-anywhere">
+                <HistoryChange entry={entry} items={items} fmt={fmt} />
               </li>
             ))}
           </ul>
