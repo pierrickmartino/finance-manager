@@ -133,6 +133,32 @@ describe('ringSlices', () => {
     expect(slices.map((slice) => slice.label)).toEqual(['A', 'B', 'C', 'D', 'E', 'Other']);
   });
 
+  it('keeps what "Other" folds, largest first by magnitude, on "Other" alone', () => {
+    const slices = ringSlices(
+      parts([
+        ['F', -5],
+        ['A', -100],
+        ['B', -90],
+        ['G', 10],
+        ['C', -80],
+        ['D', -70],
+        ['E', -60],
+        ['H', -20],
+      ]),
+    );
+
+    expect(slices.at(-1)).toMatchObject({
+      isOther: true,
+      value: -15,
+      folded: [
+        { label: 'H', value: -20 },
+        { label: 'G', value: 10 },
+        { label: 'F', value: -5 },
+      ],
+    });
+    expect(slices.slice(0, -1).every((slice) => slice.folded === undefined)).toBe(true);
+  });
+
   it('ranks a part merely named "Other" by its size, as any part, when nothing is folded', () => {
     const slices = ringSlices(
       parts([

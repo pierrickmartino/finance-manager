@@ -586,6 +586,39 @@ describe('Critique prompt', () => {
     expect(card.total.value).toBe(-40_060);
   });
 
+  it('says which Categories "Other" folds, largest first, a refund among them negative', async () => {
+    fixToday('2025-05-20');
+    const account = await household();
+    const group = await createCategoryGroup(t.ctx, { name: 'Home', type: 'expense' });
+    const amounts = { Rent: 90_000, Power: 80_000, Repairs: 70_000, Garden: 60_000 };
+    const folded = { Tools: 1_000, Decor: 5_000, Returns: -2_000 };
+    for (const [name, spent] of Object.entries({ ...amounts, ...folded })) {
+      const category = await createCategory(t.ctx, { groupId: group.id, name });
+      await seedClassified(t.ctx, account, [
+        {
+          bookingDate: '2025-04-01',
+          amountMinor: -spent,
+          classify: { categoryId: category.id, payeeName: 'Zyx Shop' },
+        },
+      ]);
+    }
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY);
+
+    // Groceries' 300.60 is the fifth and last named; 50.00 - 20.00 + 10.00 is Other's 40.00.
+    expect(section(text, 'Spending by Category')).toContain(
+      [
+        '- Living › Groceries: CHF 301 (9.0%)',
+        '- Other, 3 smaller Categories together: CHF 40 (1.2%)',
+        '  - Home › Decor: CHF 50',
+        '  - Home › Returns: CHF -20',
+        '  - Home › Tools: CHF 10',
+        '',
+        "Spent in total: CHF 3'341",
+      ].join('\n'),
+    );
+  });
+
   it('reads the spending by Category over its Card Period when pinned, and says so', async () => {
     fixToday('2025-05-20');
     await household();
