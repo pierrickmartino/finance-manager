@@ -89,7 +89,7 @@ function MergeForm({ tag: { id, name }, others, location }: MergeFormProps) {
           ))}
         </SelectContent>
       </Select>
-      <Button type="submit" variant="ghost">
+      <Button type="submit" variant="ghost" className="pointer-coarse:min-h-11">
         Merge
       </Button>
     </ActionForm>
@@ -109,7 +109,7 @@ function DeleteForm({ tag, location }: Pick<TagEditsProps, 'tag' | 'location'>) 
       }
     >
       <LocationFields location={location} omit={['tag']} />
-      <button type="submit" className={`touch-target ${DANGER_BUTTON_CLASS}`}>
+      <button type="submit" className={DANGER_BUTTON_CLASS}>
         Delete Tag
       </button>
     </ActionForm>

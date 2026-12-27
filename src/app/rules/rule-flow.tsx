@@ -6,10 +6,13 @@ import { useState } from 'react';
 import { LIST_ITEM_CLASS, SEGMENTED_CONTROL_CLASS, SEGMENT_CLASS } from '@/components/surface';
 import { Toolbar } from '@/components/toolbar';
 import { FilterBox } from '@/components/filter-box';
+import { useIsTouch } from '@/components/use-is-touch';
 import { useTypedFilter } from '@/components/use-typed-filter';
 import {
   layOutFlow,
   ribbonPath,
+  ROW_HEIGHT,
+  TOUCH_ROW_HEIGHT,
   type FlowRule,
   type PlacedRule,
   type PlacedTarget,
@@ -93,7 +96,7 @@ export function RuleFlow({ rules, groupBy, total, selectedId, query, drag }: Rul
 
 function Flow({ rules, groupBy, selectedId, query, drag }: Omit<RuleFlowProps, 'total'>) {
   const [pointed, setPointed] = useState<Pointed>(null);
-  const layout = layOutFlow(rules, groupBy);
+  const layout = layOutFlow(rules, groupBy, useIsTouch() ? TOUCH_ROW_HEIGHT : ROW_HEIGHT);
   const isLit = (rule: FlowRule) => {
     if (!pointed) return rule.id === selectedId;
     return pointed.key === (pointed.type === 'rule' ? rule.id : targetKeyOf(rule, groupBy));
@@ -303,7 +306,7 @@ function GroupByToggle({ groupBy, selectedId, query }: ViewState) {
           href={ruleHref(selectedId, query, by)}
           scroll={false}
           aria-current={by === groupBy ? 'true' : undefined}
-          className={SEGMENT_CLASS[by === groupBy ? 'on' : 'off']}
+          className={`touch-target ${SEGMENT_CLASS[by === groupBy ? 'on' : 'off']}`}
         >
           {GROUP_BY_LABELS[by].option}
         </Link>

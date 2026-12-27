@@ -87,7 +87,7 @@ export default async function ImportPage({ params }: ImportPageProps) {
                 {found.duplicateCount} skipped
                 {found.undoneAt && <> · Undone on {fmt.date(found.undoneAt)}</>}
               </p>
-              <Link href={historyHref} className={TEXT_LINK_CLASS}>
+              <Link href={historyHref} className={`touch-target ${TEXT_LINK_CLASS}`}>
                 History of this Import
               </Link>
             </>

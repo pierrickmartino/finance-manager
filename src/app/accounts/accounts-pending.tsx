@@ -237,7 +237,7 @@ export function BalanceFilters({ date, since, kind, today, onShowDate }: Balance
         <Link
           href={accountsHref({ kind: kind ?? undefined })}
           onClick={onToday}
-          className={`touch-target ${LINK_BUTTON_CLASS}`}
+          className={LINK_BUTTON_CLASS}
         >
           Today
         </Link>

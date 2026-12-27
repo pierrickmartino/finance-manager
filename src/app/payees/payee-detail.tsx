@@ -204,7 +204,7 @@ function MergeMenu({ payee, payees, location }: PayeeEditsProps) {
           className="min-w-0 flex-1"
           options={others.map((other) => ({ value: other.id, label: other.name }))}
         />
-        <Button type="submit" variant="ghost">
+        <Button type="submit" variant="ghost" className="pointer-coarse:min-h-11">
           Merge
         </Button>
       </ActionForm>
@@ -227,7 +227,7 @@ function PayeeEditDrawer({ payee, location }: Omit<PayeeEditsProps, 'payees'>) {
             confirmMessage={`Delete "${name}"?`}
           >
             <LocationFields location={location} omit={['payee']} />
-            <button type="submit" className={`touch-target ${DANGER_BUTTON_CLASS}`}>
+            <button type="submit" className={DANGER_BUTTON_CLASS}>
               Delete Payee
             </button>
           </ActionForm>

@@ -129,7 +129,7 @@ export function AccountsTimeline(props: AccountsTimelineProps) {
               <button
                 type="button"
                 onClick={() => setSolo(null)}
-                className={`touch-target ${LINK_BUTTON_CLASS} text-sm`}
+                className={`${LINK_BUTTON_CLASS} text-sm`}
               >
                 Show every Bank
               </button>
@@ -144,7 +144,7 @@ export function AccountsTimeline(props: AccountsTimelineProps) {
             <button
               type="button"
               onClick={replay.toggle}
-              className={`touch-target motion-reduce:hidden ${SECONDARY_BUTTON_CLASS}`}
+              className={`motion-reduce:hidden ${SECONDARY_BUTTON_CLASS}`}
             >
               {replay.isPlaying ? 'Stop' : 'Replay'}
             </button>

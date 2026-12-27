@@ -44,7 +44,7 @@ export function AddButton({ choices }: AddButtonProps) {
   if (choices.length === 1) {
     const [{ kind, item }] = choices;
     return (
-      <Button asChild className="touch-target">
+      <Button asChild>
         <Link href={addHref(pathname, searchParams, kind)} scroll={false} {...marker}>
           <Icon name="plus" className="size-4" />
           Add {item}
@@ -56,7 +56,7 @@ export function AddButton({ choices }: AddButtonProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button className="touch-target" {...marker}>
+        <Button {...marker}>
           <Icon name="plus" className="size-4" />
           Add
           <Icon name="chevronDown" className="size-4" />

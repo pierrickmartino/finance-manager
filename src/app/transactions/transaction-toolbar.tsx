@@ -7,6 +7,7 @@ import {
   FILTER_CHIP_CLASS,
   GHOST_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
+  CHECK_LABEL_CLASS,
   SEGMENT_CLASS,
   SEGMENTED_CONTROL_CLASS,
 } from '@/components/surface';
@@ -253,7 +254,7 @@ function MoreFilters({ values, amountErrors, lists }: MoreFiltersProps) {
           ['exclude', 'Excluded'],
         ]}
       />
-      <label className="flex items-center gap-2 text-sm">
+      <label className={CHECK_LABEL_CLASS}>
         <Checkbox
           name="unclassified"
           value="true"
@@ -261,7 +262,7 @@ function MoreFilters({ values, amountErrors, lists }: MoreFiltersProps) {
         />
         Unclassified only
       </label>
-      <label className="flex items-center gap-2 text-sm">
+      <label className={CHECK_LABEL_CLASS}>
         <Checkbox name="fxRate" value="missing" defaultChecked={values.fxRate === 'missing'} />
         No FX rate yet
       </label>

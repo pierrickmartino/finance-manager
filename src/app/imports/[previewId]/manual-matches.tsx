@@ -139,7 +139,7 @@ export function ManualMatches({ entries, currency }: ManualMatchesProps) {
           type="button"
           onClick={() => chooseManualMatches(sameDateLinks)}
           disabled={sameDateCount === 0}
-          className={`touch-target ${SECONDARY_BUTTON_CLASS} self-start`}
+          className={`${SECONDARY_BUTTON_CLASS} self-start`}
         >
           Link every match with the same date{sameDateCount > 0 && ` (${sameDateCount})`}
         </button>

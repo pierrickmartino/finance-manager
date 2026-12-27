@@ -297,7 +297,6 @@ function SuggestionLine({ offer, onUse }: SuggestionLineProps) {
         size="sm"
         onClick={onUse}
         aria-label={`Use ${parts}`}
-        className="touch-target"
       >
         Use
       </Button>

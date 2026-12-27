@@ -188,7 +188,7 @@ export const SEGMENT_CLASS = {
  * selection; `off` quiet `ink-soft` until hovered.
  */
 export const TAB_LIST_CLASS = 'flex items-end gap-4 border-b border-rule';
-const TAB_BASE = '-mb-px border-b-2 px-0.5 pb-2 text-sm font-medium';
+const TAB_BASE = 'touch-target -mb-px border-b-2 px-0.5 pb-2 text-sm font-medium';
 export const TAB_CLASS = {
   on: `${TAB_BASE} border-accent-ink text-ink`,
   off: `${TAB_BASE} border-transparent text-ink-soft hover:border-rule-strong hover:text-ink`,
@@ -197,7 +197,7 @@ export const TAB_CLASS = {
  * An active filter as a chip that removes it (the Transactions toolbar): its label and a ×, in
  * the accent since it marks a choice, turning quiet on hover as the hint it goes on a click.
  */
-export const FILTER_CHIP_CLASS = `rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap inline-flex items-center gap-1.5 bg-accent-tint text-accent-ink hover:bg-sunken hover:text-ink`;
+export const FILTER_CHIP_CLASS = `touch-target rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap inline-flex items-center gap-1.5 bg-accent-tint text-accent-ink hover:bg-sunken hover:text-ink`;
 /**
  * A title with something beside it (an Analytics Card's Period mark and dropdown): the title on
  * the left, the aside on the right, wrapping onto two lines when narrow. `TitleRow` draws it.
@@ -209,10 +209,11 @@ export const TITLE_ROW_CLASS = 'flex flex-wrap items-center justify-between gap-
 /**
  * A form control's look (`Input`, `Textarea`, `SelectTrigger` in `src/components/ui/`): solid
  * `surface` in a control border, `negative` while it is invalid. Every control takes one height
- * (`min-h-8`, a button's own), so a select or a date input beside a text input lines up.
+ * (`min-h-8`, a button's own, 44px on a touch screen), so a select or a date input beside a text
+ * input lines up.
  */
 export const INPUT_CLASS =
-  'min-h-8 rounded-md border border-rule-strong bg-surface px-3 py-1 text-sm text-ink placeholder:text-muted aria-invalid:border-negative disabled:cursor-not-allowed disabled:text-faint disabled:placeholder:text-faint';
+  'min-h-8 pointer-coarse:min-h-11 rounded-md border border-rule-strong bg-surface px-3 py-1 text-sm text-ink placeholder:text-muted aria-invalid:border-negative disabled:cursor-not-allowed disabled:text-faint disabled:placeholder:text-faint';
 
 /**
  * A native checkbox drawn as `Checkbox` (`src/components/ui/`) is, where a list needs the browser's
@@ -226,11 +227,13 @@ export const NATIVE_CHECKBOX_CLASS =
 /*
  * What an action does decides its look, never the page it is on (docs/design-system.md, Buttons
  * and links). Two heights, borders included: 32px on the page, 28px inside a card, row or toolbar.
+ * On a touch screen (ADR-0034) the first grows to 44px, as the fields beside it do; the second keeps
+ * its size, for the row it stands in, and takes a 44px hit area.
  */
 const BUTTON_BASE =
   'inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border font-medium';
-const PAGE_BUTTON = `${BUTTON_BASE} min-h-8 px-3 py-1 text-sm`;
-const ROW_BUTTON = `${BUTTON_BASE} min-h-7 px-2 py-0.5`;
+const PAGE_BUTTON = `${BUTTON_BASE} min-h-8 px-3 py-1 text-sm pointer-coarse:min-h-11`;
+const ROW_BUTTON = `${BUTTON_BASE} touch-target min-h-7 px-2 py-0.5`;
 
 /** The page's main action, one per view where possible: a near-white ink fill under dark `paper` text. */
 export const PRIMARY_BUTTON_CLASS = `${PAGE_BUTTON} border-transparent bg-ink text-paper hover:bg-ink-hover disabled:opacity-50`;
@@ -264,6 +267,8 @@ export const STEP_LINK_DISABLED_CLASS =
  */
 export const CHOICE_LABEL_CLASS =
   'flex items-baseline gap-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center';
+/** A checkbox and the words naming it, one label: 44px tall on a touch screen, for the same reason. */
+export const CHECK_LABEL_CLASS = 'flex items-center gap-2 text-sm pointer-coarse:min-h-11';
 /** A keyboard shortcut's hint beside the control it triggers (`j`, `k`): a small key cap. */
 export const KEY_HINT_CLASS =
   'rounded-md border border-rule bg-sunken px-1 font-mono text-xs leading-4 font-normal text-muted';
@@ -273,7 +278,7 @@ export const KEY_HINT_CLASS =
  */
 export const TEXT_LINK_CLASS = 'cursor-pointer underline hover:no-underline';
 /** A button that reads as such a link (Select all N matching). */
-export const LINK_BUTTON_CLASS = `font-medium text-ink ${TEXT_LINK_CLASS}`;
+export const LINK_BUTTON_CLASS = `touch-target font-medium text-ink ${TEXT_LINK_CLASS}`;
 /**
  * The name in a row that opens it: a row of its own look, so the underline shows on hover only.
  * Not for a link among words, which would not look like one.

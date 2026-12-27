@@ -94,7 +94,10 @@ function TagFacts({ tag, dates, transactionsHref, fmt }: TagFactsProps) {
   const { transactionCount } = tag;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-3">
-      <Link href={transactionsHref} className={`text-sm text-muted ${TEXT_LINK_CLASS}`}>
+      <Link
+        href={transactionsHref}
+        className={`touch-target text-sm text-muted ${TEXT_LINK_CLASS}`}
+      >
         {transactionCountLabel(transactionCount)}
       </Link>
       {dates && (

@@ -382,7 +382,7 @@ export function DeleteTrancheButton({ mortgageId, period, tranche }: DeleteTranc
       label={`Delete ${tranche.name}`}
       confirmMessage={`Delete the Tranche ${tranche.name}? Its loan Account and Transactions stay as they are.`}
     >
-      <button type="submit" className={`touch-target ${DANGER_BUTTON_CLASS}`}>
+      <button type="submit" className={DANGER_BUTTON_CLASS}>
         Delete Tranche
       </button>
     </ActionForm>

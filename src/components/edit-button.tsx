@@ -34,7 +34,7 @@ export function EditButton({ kind, itemId, isInHeader = false, label, children }
       href={editHref(pathname, searchParams, { kind, itemId })}
       scroll={false}
       aria-label={label}
-      className={`touch-target ${isInHeader ? SECONDARY_BUTTON_CLASS : GHOST_BUTTON_CLASS}`}
+      className={`${isInHeader ? SECONDARY_BUTTON_CLASS : GHOST_BUTTON_CLASS}`}
       {...{ [EDIT_BUTTON_ATTRIBUTE]: editKey({ kind, itemId }) }}
     >
       {children}

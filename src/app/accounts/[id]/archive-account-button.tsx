@@ -32,7 +32,7 @@ export function ArchiveAccountButton({ accountId }: { accountId: string }) {
         An archived Account keeps its Transactions, its History and its place in past reports, but
         takes no new Imports or Manual transactions. Archiving can&apos;t be undone.
       </p>
-      <button type="submit" disabled={isPending} className={`touch-target ${DANGER_BUTTON_CLASS}`}>
+      <button type="submit" disabled={isPending} className={DANGER_BUTTON_CLASS}>
         Archive Account
       </button>
       {state && !state.ok && <FieldError message={state.error} />}

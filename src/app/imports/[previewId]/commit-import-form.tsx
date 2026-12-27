@@ -1,6 +1,6 @@
 'use client';
 
-import { WARNING_NOTICE_CLASS } from '@/components/surface';
+import { CHECK_LABEL_CLASS, WARNING_NOTICE_CLASS } from '@/components/surface';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { useActionState, type ReactNode } from 'react';
@@ -42,7 +42,7 @@ export function CommitImportForm({
       >
         {children}
         {proposedOpening && (
-          <label className="flex items-center gap-2 text-sm">
+          <label className={CHECK_LABEL_CLASS}>
             <Checkbox name="acceptOpeningBalance" defaultChecked />
             Use {proposedOpening} as the Account&apos;s opening balance
           </label>

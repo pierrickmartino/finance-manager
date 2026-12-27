@@ -147,10 +147,7 @@ function DateControl({ id, date, today }: DateControlProps) {
         Show value
       </Button>
       {date !== today && (
-        <Link
-          href={realEstateHref(id, today, today)}
-          className={`touch-target ${LINK_BUTTON_CLASS}`}
-        >
+        <Link href={realEstateHref(id, today, today)} className={LINK_BUTTON_CLASS}>
           Today
         </Link>
       )}

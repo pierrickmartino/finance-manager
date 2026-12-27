@@ -60,7 +60,7 @@ export function DeleteHolderButton({ holder }: { holder: Holder }) {
       label={`Delete ${holder.name}`}
       confirmMessage={`Delete the Holder ${holder.name}?`}
     >
-      <button type="submit" className={`touch-target ${DANGER_BUTTON_CLASS}`}>
+      <button type="submit" className={DANGER_BUTTON_CLASS}>
         Delete Holder
       </button>
     </ActionForm>

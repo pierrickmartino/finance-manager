@@ -76,7 +76,7 @@ function StalePreview({ message, accountId }: { message: string; accountId: stri
       </p>
       <Link
         href={accountHref(accountId, { tab: 'manage' })}
-        className={`touch-target ${SECONDARY_BUTTON_CLASS} self-start`}
+        className={`${SECONDARY_BUTTON_CLASS} self-start`}
       >
         Go to the Account
       </Link>

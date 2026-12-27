@@ -92,7 +92,7 @@ export default async function RulesPage({ searchParams }: RulesPageProps) {
         }
         secondary={
           rows.length > 0 && (
-            <Link href="/rules/apply" className={`touch-target ${SECONDARY_BUTTON_CLASS}`}>
+            <Link href="/rules/apply" className={SECONDARY_BUTTON_CLASS}>
               Apply all Rules
             </Link>
           )

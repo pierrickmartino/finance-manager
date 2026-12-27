@@ -21,6 +21,9 @@ export const DATA_PHONE_LINE_CLASS = 'text-xs text-muted sm:hidden';
 export const DATA_LINK_ROW_CLASS = 'group relative hover:bg-sunken';
 export const DATA_ROW_LINK_CLASS = 'after:absolute after:inset-0';
 
+/** A link among others in a row, 24px tall at least on a touch screen: 44px would reach the next one. */
+export const DATA_LINK_CLASS = 'pointer-coarse:inline-block pointer-coarse:py-1';
+
 interface DataTableProps {
   /** The table's accessible name. */
   label: string;

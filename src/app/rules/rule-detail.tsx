@@ -149,7 +149,7 @@ function EnabledSwitch({ rule }: { rule: RuleDetailRule }) {
         type="submit"
         role="switch"
         aria-checked={rule.enabled}
-        className="flex items-center gap-2 text-sm"
+        className="touch-target flex items-center gap-2 text-sm"
       >
         {rule.enabled ? 'Enabled' : 'Disabled'}
         <span

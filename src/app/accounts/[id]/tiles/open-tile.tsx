@@ -100,7 +100,7 @@ export function OpenTile({ id, title, control, onClose, children }: OpenTileProp
               <button
                 type="button"
                 onClick={close}
-                className={`touch-target ml-auto sm:order-last sm:ml-0 ${GHOST_BUTTON_CLASS}`}
+                className={`ml-auto sm:order-last sm:ml-0 ${GHOST_BUTTON_CLASS}`}
               >
                 Close
               </button>

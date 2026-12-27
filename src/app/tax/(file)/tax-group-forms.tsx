@@ -62,7 +62,7 @@ export function DeleteTaxGroupButton({ taxGroup, year }: TaxGroupProps & { year:
       label={`Delete ${taxGroup.name}`}
       confirmMessage={`Delete the Tax group ${taxGroup.name}? Its Categories stay, with no Tax group.`}
     >
-      <button type="submit" className={`touch-target ${DANGER_BUTTON_CLASS}`}>
+      <button type="submit" className={DANGER_BUTTON_CLASS}>
         Delete Tax group
       </button>
     </ActionForm>

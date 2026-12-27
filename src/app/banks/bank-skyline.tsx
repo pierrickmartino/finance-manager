@@ -197,7 +197,7 @@ function LoansToggle({ summaries, hasLoans, onChange }: LoansToggleProps) {
         type="button"
         aria-pressed={hasLoans}
         onClick={() => onChange(!hasLoans)}
-        className={`touch-target ${SMALL_BUTTON_CLASS}`}
+        className={SMALL_BUTTON_CLASS}
       >
         Draw loans
       </button>
