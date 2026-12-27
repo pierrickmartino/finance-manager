@@ -337,6 +337,32 @@ test('a Split line of a loan Account linked as a Transfer names the Tranche it r
   await expect(form.getByLabel('Tranche of line 1')).toHaveText(fixed);
 });
 
+// Before the Tranche in a Currency with no FX rate below, which leaves no total debt to try a rate on.
+test('the Rate stress test tries another rate on the whole debt, and forgets it on reload', async ({
+  page,
+}) => {
+  await seedSection(Date.now());
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/mortgages');
+  const stress = page.getByRole('region', { name: 'Rate stress test' });
+  const slider = stress.getByRole('slider', { name: 'Simulated rate' });
+  const francs = async (label: string) =>
+    Number((await figure(stress, label).innerText()).split('CHF')[1]!.replace(/[^0-9]/g, ''));
+  const opened = await slider.inputValue();
+
+  await slider.fill('500');
+
+  await expect(slider).toHaveAttribute('aria-valuetext', '5.00%');
+  const debt = await francs('Outstanding balance today');
+  expect(await francs('Yearly interest')).toBeCloseTo(debt * 0.05, -1);
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveAttribute('aria-valuetext', '5.05%');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+  await page.reload();
+  await expect(slider).toHaveValue(opened);
+});
+
 test('editing a Tranche in a Currency without decimals keeps its amount borrowed', async ({
   page,
 }) => {

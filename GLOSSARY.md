@@ -141,12 +141,20 @@ _Avoid_: Amortisation, paydown
 Over a Period, the Mortgage interest paid on a Tranche or a Mortgage divided by its average Outstanding balance, as a yearly rate.
 _Avoid_: Real rate, actual rate, APR
 
+**Rate stress test**:
+What the Mortgage interest and the Profit would be if every Mortgage cost one Simulated rate, everything else unchanged. It is only tried, never recorded, and counts in no other figure.
+_Avoid_: Simulation, scenario, affordability check
+
+**Simulated rate**:
+The yearly rate tried in a Rate stress test, all in: for a SARON Tranche, the bank's margin is part of it.
+_Avoid_: Effective rate, stress rate, imputed rate
+
 **Mortgage page**:
 The page of one Mortgage: each Tranche with its balance, rate type, rate, Maturity date and time left, drawn from its start to its Maturity date on one time axis with today marked; what is not in any Tranche; the Outstanding balance, Net debt and the time left to the next Maturity date of an open Tranche; and over a Period its Mortgage interest against its Debt reduction and its Effective rate.
 _Avoid_: Loan page, debt dashboard
 
 **Mortgages page**:
-The page of every Real Estate and Mortgage together, on today: their totals (the Real Estate's value, the Mortgages' Outstanding balance and Net debt, and the Loan-to-value of the Mortgages secured on Real Estate against that value) and their Equity; then each Real Estate drawn to one scale, the debt secured on it stacked by Tranche under its Equity. One opens in place into its own figures and the Mortgages secured on it, each with its Outstanding balance, Net debt, open Tranches and next Maturity date.
+The page of every Real Estate and Mortgage together, on today: their totals (the Real Estate's value, the Mortgages' Outstanding balance and Net debt, and the Loan-to-value of the Mortgages secured on Real Estate against that value) and their Equity; then each Real Estate drawn to one scale, the debt secured on it stacked by Tranche under its Equity. One opens in place into its own figures and the Mortgages secured on it, each with its Outstanding balance, Net debt, open Tranches and next Maturity date. Under them stands the Rate stress test.
 _Avoid_: Mortgage list, debt overview, portfolio
 
 ### Transactions
