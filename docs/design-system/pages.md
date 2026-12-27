@@ -159,3 +159,9 @@ Signed out, there is no bar: the brand sits above a narrow column, centred on th
 - **Technical ids** show only once the page is narrowed to one item or one Batch, in `muted` monospace beside what it is narrowed to.
 - **On a phone** a row is one column: the item, the field with its old and new value, then when, a link to its Batch, and by whom.
 - **A Transaction's own History** is the same, as a timeline of its Batches (`history-timeline.tsx`), without the fields that began empty.
+
+## Unclassified
+
+- **A queue.** The groups stand on the left, largest first, and the open one on the right: its facts, then its Transactions.
+- **Bulk edit is the dock** the Transactions list has, so no row moves as a selection starts. Ticked rows are edited at once; a whole group ("Select all N", every row ticked, or `c` with nothing ticked) is asked about first, naming how many, and that question also offers "Apply and go to next group" (Cmd/Ctrl+Enter).
+- **The last edit's report** and its Undo stay in the dock as the next group opens (`BulkEditRunProvider`).

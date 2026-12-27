@@ -74,17 +74,19 @@ export const WARNING_NOTICE_CLASS = `${NOTICE_BASE} border-warning-rule bg-warni
 export const INFO_NOTICE_CLASS = `${NOTICE_BASE} border-rule bg-sunken text-ink-soft`;
 /**
  * A floating toolbar over the page's bottom edge while something is selected (the Transactions
- * list's Bulk edit dock): ringed in the accent above a deep shadow, so it reads as a tool above the
+ * list's and Unclassified's Bulk edit dock): ringed in the accent above a deep shadow, so it reads as a tool above the
  * page, not part of it.
  */
 export const DOCK_CLASS =
   'rounded-lg border border-accent/60 floating-surface p-1.5 text-sm text-ink shadow-2xl';
+/** The room a page leaves at its foot, so the dock never hides its last row: two rows tall on a phone. */
+export const DOCK_ROOM_CLASS = 'pb-24 max-sm:pb-36';
 /**
  * An action on DOCK_CLASS: ink text, a translucent ink fill on hover or while its popover is
  * open (`aria-expanded`), and the global accent-ink focus ring, which passes on the dock.
  */
 export const DOCK_BUTTON_CLASS =
-  'flex items-center gap-2 rounded-md px-3 py-1.5 font-medium hover:bg-ink/10 aria-expanded:bg-ink/15 disabled:opacity-50';
+  'flex items-center gap-2 rounded-md px-3 py-1.5 font-medium pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center hover:bg-ink/10 aria-expanded:bg-ink/15 disabled:opacity-50';
 /**
  * What every drawer looks like, whatever it holds (ADR-0058): opaque paper at the screen's right,
  * edged in the accent, with a deep shadow. The Add drawer wears it over `BACKDROP_CLASS`.

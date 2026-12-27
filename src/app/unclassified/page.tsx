@@ -10,7 +10,7 @@ import {
 } from '@/server/services/transactions/unclassified';
 import { BulkEditRunProvider } from '@/components/bulk-edit/use-bulk-edit-run';
 import { ListStepKeys } from '@/components/list-step-keys';
-import { BADGE_CLASS } from '@/components/surface';
+import { BADGE_CLASS, DOCK_ROOM_CLASS } from '@/components/surface';
 import { plural } from '@/lib/reporting/drill-summary';
 import { GroupDetail } from './group-detail';
 import { GroupList } from './group-list';
@@ -38,8 +38,8 @@ function pageNumber(value: string | undefined): number {
  * is left against the 2% target, and why 2%. Once no group is left, the list's place reports the
  * final figure; a just-emptied group's pane stays beside it, keeping the last edit's Undo.
  *
- * Keyboard: `j` / `k` move between groups, `c` opens Set Category (selecting the whole group if
- * nothing is), and Cmd/Ctrl+Enter applies and goes to the next group. The last edit's report
+ * Keyboard: `j` / `k` move between groups, `c` opens the Category picker (selecting the whole
+ * group if nothing is), and Cmd/Ctrl+Enter applies to it and goes to the next group. The last edit's report
  * and its Undo live above the detail pane (`BulkEditRunProvider`), so they stay as the next
  * group opens.
  */
@@ -59,7 +59,8 @@ export default async function UnclassifiedPage({ searchParams }: UnclassifiedPag
   });
 
   return (
-    <section className="flex flex-col gap-6">
+    // Bottom room, so the Bulk edit dock never hides the last row.
+    <section className={`flex flex-col gap-6 ${DOCK_ROOM_CLASS}`}>
       <PageHeader
         title="Unclassified"
         context={<Progress progress={progress} groupCount={groupPage.totalGroups} fmt={fmt} />}

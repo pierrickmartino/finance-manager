@@ -2,8 +2,6 @@
 
 import { NATIVE_CHECKBOX_CLASS } from '@/components/surface';
 import { useEffect, useRef, useState } from 'react';
-import type { Tag } from '@/server/services/tags';
-import type { TransactionListItem } from '@/server/services/transactions';
 
 /**
  * The checkbox column, header and rows: its label (CHECK_LABEL_CLASS) fills it, the row's full
@@ -145,12 +143,4 @@ export function RowCheckboxCell({
       </label>
     </td>
   );
-}
-
-/** The Tags on these Transactions (their own, not their Split lines'), by name. */
-export function tagsOf(transactions: readonly TransactionListItem[]): Pick<Tag, 'id' | 'name'>[] {
-  const tags = new Map(transactions.flatMap((t) => t.tags).map((tag) => [tag.id, tag]));
-  return [...tags.values()]
-    .map(({ id, name }) => ({ id, name }))
-    .sort((a, b) => a.name.localeCompare(b.name));
 }

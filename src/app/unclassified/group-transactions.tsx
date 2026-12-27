@@ -4,13 +4,12 @@ import { TransactionAmount } from '@/components/transaction-amount';
 import { GoLink } from '@/components/links';
 import Link from 'next/link';
 import { Icon } from '@/components/app-shell/icon';
-import { BulkActionBar, type BulkEditLists } from '@/components/bulk-edit/bulk-action-bar';
+import { BulkActionDock, type BulkEditLists } from '@/components/bulk-edit/bulk-action-dock';
 import type { BulkScope } from '@/components/bulk-edit/scope';
 import {
   CHECK_CELL_CLASS,
   HeaderCheckbox,
   RowCheckboxCell,
-  tagsOf,
   useRowSelection,
 } from '@/components/bulk-edit/row-selection';
 import { useFormatter } from '@/components/formatter-provider';
@@ -31,6 +30,7 @@ import {
   DataTable,
 } from '@/components/data-table';
 import type { TransactionListItem } from '@/server/services/transactions';
+import { rowTotals, totalsLabel } from '../transactions/totals';
 import { ruleFromTransactionHref } from '../rules/view';
 import { unclassifiedHref } from './view';
 
@@ -42,17 +42,17 @@ interface GroupTransactionsProps {
   transactions: TransactionListItem[];
   /** Every member of the group still Unclassified, including those not shown. */
   groupCount: number;
-  /** What the Bulk edit bar offers. */
+  /** What the Bulk edit dock offers. */
   lists: BulkEditLists;
   /** The next group, for "Apply and go to next group"; null for the last one. */
   nextHref: string | null;
 }
 
 /**
- * The group's Transactions, ticked for a Bulk edit through the shared action bar like the
+ * The group's Transactions, ticked for a Bulk edit through the Bulk edit dock, like the
  * Transactions list: one by one, a shift-click range, every row shown from the header, or
  * "Select all N", which scopes the edit to the whole group (its members still Unclassified
- * when it applies, shown or not). Stays mounted once the group is emptied, so the bar can
+ * when it applies, shown or not). Stays mounted once the group is emptied, so the dock can
  * report the last edit.
  */
 export function GroupTransactions({
@@ -74,27 +74,36 @@ export function GroupTransactions({
   // Only listed rows count: classified ones leave the group.
   const selected = transactions.filter((transaction) => ticked.has(transaction.id));
 
-  const scope: BulkScope = isWholeGroup
+  const hasMore = groupCount > transactions.length;
+  const isShownTicked = transactions.length > 0 && selected.length === transactions.length;
+  // Every row of a group shown whole is the group: ticked one by one, it is asked about as one.
+  const isAll = isWholeGroup || (isShownTicked && !hasMore);
+
+  const scope: BulkScope = isAll
     ? { groupKey }
     : { transactionIds: selected.map((transaction) => transaction.id) };
 
   return (
     <div className="flex flex-col gap-3">
-      <BulkActionBar
+      <BulkActionDock
         scope={scope}
-        count={isWholeGroup ? groupCount : selected.length}
-        isWholeScope={isWholeGroup}
-        onSelectAll={() => setWholeScope(true)}
+        count={isAll ? groupCount : selected.length}
+        whole="group"
+        // Beyond the rows shown neither the sum nor the selection's Tags are known.
+        sum={
+          hasMore && isAll
+            ? ''
+            : totalsLabel(rowTotals(selected), (minor, currency) => fmt.amount(minor, { currency }))
+        }
+        selectedTags={hasMore && isAll ? null : selected.map((transaction) => transaction.tags)}
+        widen={
+          hasMore && isShownTicked ? { total: groupCount, isAll, onChange: setWholeScope } : null
+        }
+        onSelectAll={transactions.length > 0 ? () => setWholeScope(true) : undefined}
         nextHref={nextHref}
         groups={lists.groups}
         payeeNames={lists.payeeNames}
         tags={lists.tags}
-        // Beyond the rows shown the selection's Tags aren't known: every Tag is offered.
-        removableTags={
-          isWholeGroup && groupCount > transactions.length
-            ? lists.tags
-            : tagsOf(isWholeGroup ? transactions : selected)
-        }
         onClear={() => tickAll(false)}
       />
       {transactions.length === 0 ? (
@@ -109,9 +118,9 @@ export function GroupTransactions({
           <div>
             <button
               type="button"
-              aria-pressed={isWholeGroup}
+              aria-pressed={isAll}
               onClick={() => setWholeScope(true)}
-              className={`${SECONDARY_BUTTON_CLASS} ${isWholeGroup ? 'bg-accent-tint' : ''}`}
+              className={`${SECONDARY_BUTTON_CLASS} ${isAll ? 'bg-accent-tint' : ''}`}
             >
               Select all {groupCount}
             </button>
