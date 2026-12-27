@@ -123,7 +123,7 @@ interface HistoryPanelProps {
 export function HistoryPanel({ view, fmt, isOpen }: HistoryPanelProps) {
   const { history, historyItems, transaction } = view;
   return (
-    <details open={isOpen} className={`${CARD_CLASS} flex flex-col gap-3 px-5 py-4`}>
+    <details open={isOpen} className={`${CARD_CLASS} flex flex-col gap-3 p-4`}>
       <summary className="cursor-pointer text-sm font-semibold text-muted">
         History ({history.length})
       </summary>

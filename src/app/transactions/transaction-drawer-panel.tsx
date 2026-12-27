@@ -157,7 +157,7 @@ export function TransactionDrawerContent({
             <Icon name="external" className="size-4 text-muted" />
           </GuardedLink>
         </div>
-        <div className="flex flex-col gap-5 p-5 pb-10">
+        <div className="flex flex-col gap-6 p-5 pb-10">
           <TransactionHeader
             transaction={transaction}
             badges={transactionBadges(transaction, view.classification)}
@@ -173,7 +173,7 @@ export function TransactionDrawerContent({
             </p>
           )}
           {/* Keyed: stepping to another Transaction starts its forms afresh, drafts and all. */}
-          <div key={transaction.id} className="flex flex-col gap-5">
+          <div key={transaction.id} className="flex flex-col gap-6">
             <ClassificationPanel view={view} nextHref={nextHref} />
             {isLinkedOrSplit ? (
               <>

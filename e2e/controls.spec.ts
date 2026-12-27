@@ -81,3 +81,9 @@ test('Delete in a table row is a trash can named for its row, and asks first', a
   await remove.click();
   await expect(rows).toHaveCount(14);
 });
+
+test('what opens a menu in words shows a chevron after them', async ({ page }) => {
+  await page.goto('/transactions');
+  const filters = page.locator('summary', { hasText: 'More filters' });
+  await expect(filters.locator('svg')).toHaveCount(1);
+});

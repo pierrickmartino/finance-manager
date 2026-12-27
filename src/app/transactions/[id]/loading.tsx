@@ -28,7 +28,7 @@ export default function Loading(): ReactElement {
   const params = useSearchParams();
   const hasList = params.has(DETAIL_LIST_MARKER) || params.has(LEDGER_LIST_PARAM);
   return (
-    <section aria-label="Loading the Transaction" aria-busy="true" className="flex flex-col gap-5">
+    <section aria-label="Loading the Transaction" aria-busy="true" className="flex flex-col gap-6">
       <span className="sr-only">Loading</span>
       <div className={DETAIL_TOP_LINE_CLASS}>
         <div className={`${PLACEHOLDER_CLASS} h-5 w-28`} />

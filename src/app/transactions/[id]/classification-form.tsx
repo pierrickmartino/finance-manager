@@ -92,7 +92,7 @@ function serialise(valueOf: (name: (typeof FIELDS)[number]) => string): string {
   return JSON.stringify(FIELDS.map(valueOf));
 }
 
-const LOCKED = <span className="text-xs font-normal text-warning">locked</span>;
+const LOCKED = <span className="text-xs font-normal text-muted">locked</span>;
 
 /** Payee, Category, Tags and notes of one Transaction (spec 63). Saving locks what changed. */
 export function ClassificationForm({

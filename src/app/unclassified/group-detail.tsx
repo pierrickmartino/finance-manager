@@ -29,7 +29,7 @@ export async function GroupDetail({ groupKey, fmt, nextHref }: GroupDetailProps)
   return (
     <article
       aria-label={`Group ${description}`}
-      className={`${CARD_CLASS} flex flex-col gap-5 p-5`}
+      className={`${CARD_CLASS} flex flex-col gap-5 p-4`}
     >
       {members.total > 0 && <GroupHeader description={description} members={members} fmt={fmt} />}
       {/* Rendered for an emptied group too, so the dock keeps the last edit's result. */}

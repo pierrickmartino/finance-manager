@@ -35,7 +35,7 @@ interface TotalRowProps extends TotalLinkProps {
 /** A row of a card of totals: its name, its total, and how many amounts the total leaves out. */
 export function TotalRow({ total, name, href, fmt, children }: TotalRowProps): ReactElement {
   return (
-    <li className="flex flex-col gap-1 px-4 py-3">
+    <li className="flex flex-col gap-1 px-4 py-3 text-sm">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 font-medium">
         <h3 className="min-w-0 break-words">{name}</h3>
         <TotalLink total={total} name={name} href={href} fmt={fmt} />

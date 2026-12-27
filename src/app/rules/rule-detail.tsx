@@ -40,7 +40,7 @@ const CHIP_CLASS = `${BADGE_CLASS.neutral} break-words`;
 /** The selected Rule spelled out: when it matches, what it sets, and everything to do with it. */
 export function RuleDetail({ rule, position, total, isPending, moveBy }: RuleDetailProps) {
   return (
-    <article aria-label={rule.name} className={`${CARD_CLASS} flex flex-col gap-5 p-5`}>
+    <article aria-label={rule.name} className={`${CARD_CLASS} flex flex-col gap-5 p-4`}>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className={`${SECTION_TITLE_CLASS} break-words`}>{rule.name}</h2>

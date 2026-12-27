@@ -29,7 +29,7 @@ export function ReconciliationSummary({
 }: ReconciliationSummaryProps) {
   const money = (minor: number) => fmt.amount(minor, { currency });
   if (reconciliation.status === 'ok') {
-    return <p className="text-sm text-positive">Reconciled: the balances in the file add up.</p>;
+    return <p className="text-sm text-ink-soft">Reconciled: the balances in the file add up.</p>;
   }
   const warnings = [
     isOpeningBalanceDerived

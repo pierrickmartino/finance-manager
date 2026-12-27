@@ -899,7 +899,10 @@ test("Income vs. expense draws the Period day by day as running totals, and a da
   // Always by day: one point per day of Last 12 months, today to date.
   const days = (Date.parse(TODAY) - Date.parse(ROLLING_START)) / 86_400_000 + 1;
   await expect(plot).toHaveAccessibleName(
-    new RegExp(`^Income and expense, ${days} points from .+ to date\\.`),
+    // Its days are full dates, written as Settings does.
+    new RegExp(
+      `^Income and expense, ${days} points from \\d{2}\\.\\d{2}\\.\\d{4} to \\d{2}\\.\\d{2}\\.\\d{4} to date\\.`,
+    ),
   );
   // No sentence over its lead figure, only the legend.
   await expect(card.getByText('Profit', { exact: true })).toHaveCount(0);

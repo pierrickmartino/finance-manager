@@ -6,7 +6,7 @@ import { gradientFill, RampGradient, useRampGradientIds } from '@/components/ram
 import { useFormatter } from '@/components/formatter-provider';
 import { RAMP_FILLS, type RampFill } from '@/lib/color/ramp-fills';
 import type { FlowPoint } from '@/lib/reporting/line-flow';
-import { intervalLabel } from '@/lib/reporting/interval-label';
+import { intervalLabel, isDayKey } from '@/lib/reporting/interval-label';
 import { flowSeriesAt, type FlowSeries } from '@/lib/reporting/line-flow';
 import { scaleOf, type Scale } from '@/lib/reporting/plot-scale';
 import { valueAxisOf } from '@/lib/reporting/value-axis';
@@ -316,7 +316,12 @@ interface FlowAreasProps {
  * area under the pointer, and Enter moves to the figures' links, one per column, each summing
  * to its point (`usePlotPointer`).
  */
-export function FlowAreas({ points, hasLegendElsewhere = false }: FlowAreasProps) {
+export function FlowAreas({ points: read, hasLegendElsewhere = false }: FlowAreasProps) {
+  const fmt = useFormatter();
+  // A day is a full date, written as Settings asks; a month, a quarter or a year keeps its name.
+  const points = read.map((point) =>
+    point.key !== null && isDayKey(point.key) ? { ...point, label: fmt.date(point.key) } : point,
+  );
   const money = useMoney();
   const values = points.flatMap((point) => [point.income, point.expense]);
   const scale = scaleOf(points.length, values);
