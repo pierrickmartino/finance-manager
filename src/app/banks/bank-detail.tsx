@@ -90,7 +90,7 @@ function AccountRow({ row, block, isPointed, onPoint }: AccountRowProps) {
           aria-hidden
           className={`mt-1 size-3 shrink-0 rounded-sm ${block ? blockClass(block) : ''}`}
         />
-        <span className="min-w-0">
+        <span className="min-w-0 wrap-anywhere">
           <Link
             href={accountHref(account.id)}
             onFocus={() => onPoint(pointed)}

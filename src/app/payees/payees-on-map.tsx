@@ -49,9 +49,16 @@ export function PayeesOnMap(props: PayeesOnMapProps) {
   /** The map zoomed to, under the filter it was zoomed for: another filter starts over. */
   const [zoom, setZoom] = useState<{ level: number; query: string } | null>(null);
 
+  /** The Payee last open under this filter: closing it leaves the map it is drawn on. */
+  const [lastOpen, setLastOpen] = useState<{ id: string; query: string } | null>(null);
+  if (openId !== undefined && (lastOpen?.id !== openId || lastOpen.query !== query)) {
+    setLastOpen({ id: openId, query });
+  }
+  const shownId = openId ?? (lastOpen?.query === query ? lastOpen.id : undefined);
+
   const { out, into, even, idle } = payeesBySide(payees);
   const levels = mapLevels(out, size.smallestShare);
-  const asked = zoom?.query === query ? zoom.level : levelOfPayee(levels, openId);
+  const asked = zoom?.query === query ? zoom.level : levelOfPayee(levels, shownId);
   const level = Math.min(asked, Math.max(0, levels.length - 1));
   const goTo = (next: number) => {
     setPointedId(null);

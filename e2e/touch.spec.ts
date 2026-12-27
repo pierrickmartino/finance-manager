@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createAccount } from '../src/server/services/accounts';
+import { recordBalanceSnapshot } from '../src/server/services/balance-snapshots';
 import { createBank } from '../src/server/services/banks';
 import { createCategory, createCategoryGroup } from '../src/server/services/categories';
 import { addTranche, createMortgage } from '../src/server/services/mortgages';
@@ -32,6 +33,27 @@ async function seedItems(suffix: number) {
       openingBalanceMinor: -400_000_00,
       openingDate: '2024-01-01',
     });
+    // A name with no place to break, on an Account whose Balance snapshot differs: a notice names it.
+    const long = await createAccount(ctx, {
+      bankId: bank.id,
+      kind: 'current',
+      importFormat: null,
+      name: `${suffix}${'x'.repeat(80)}`,
+      currency: 'CHF',
+      openingBalanceMinor: 0,
+      openingDate: '2024-01-01',
+    });
+    await createManualTransaction(ctx, {
+      accountId: long.id,
+      bookingDate: '2024-06-01',
+      amountMinor: -50_00,
+      description: 'y'.repeat(80),
+    });
+    await recordBalanceSnapshot(ctx, {
+      accountId: long.id,
+      date: '2025-01-01',
+      balanceMinor: 100_00,
+    });
     const realEstate = await createRealEstate(ctx, { name });
     await recordValuation(ctx, realEstate.id, { date: '2025-01-01', amountMinor: 900_000_00 });
     const mortgage = await createMortgage(ctx, { name, realEstateId: realEstate.id });
@@ -62,7 +84,7 @@ async function seedItems(suffix: number) {
       conditions: [{ type: 'text', field: 'description', operator: 'contains', value: name }],
       actions: { payeeId: null, categoryId: category.id, tagIds: [] },
     });
-    return { bank, realEstate, mortgage, tranche, group, payee, tag, rule };
+    return { bank, long, realEstate, mortgage, tranche, group, payee, tag, rule };
   });
 }
 
@@ -77,6 +99,7 @@ test('every page offers controls large enough to touch, and none scrolls sideway
     `/accounts/${accountId}`,
     `/accounts/${accountId}?tab=manage`,
     `/accounts/${accountId}?edit=account`,
+    `/accounts/${seeded.long.id}`,
     '/accounts/pension',
     `/banks?bank=${seeded.bank.id}`,
     '/mortgages',
