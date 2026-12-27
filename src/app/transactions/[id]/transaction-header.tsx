@@ -6,7 +6,7 @@ import {
   HEADLINE_AMOUNT_CLASS,
   SECTION_TITLE_CLASS,
 } from '@/components/surface';
-import Link from 'next/link';
+import { GuardedLink } from '@/components/unsaved-changes';
 import type { ReactNode } from 'react';
 import type { Formatter } from '@/lib/format';
 import type { TransactionDetail } from '@/server/services/transactions';
@@ -48,9 +48,9 @@ export function TransactionHeader({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted">
             <span>
               {fmt.date(transaction.bookingDate)} ·{' '}
-              <Link href={`/accounts/${transaction.accountId}`} className={TEXT_LINK_CLASS}>
+              <GuardedLink href={`/accounts/${transaction.accountId}`} className={TEXT_LINK_CLASS}>
                 {transaction.accountName}
-              </Link>
+              </GuardedLink>
             </span>
             <ul aria-label="Status" className="flex flex-wrap gap-1.5">
               {badges.map((badge) => (

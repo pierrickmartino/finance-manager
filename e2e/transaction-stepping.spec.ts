@@ -267,6 +267,67 @@ test('unsaved classification edits are never lost or saved by stepping through t
   await expect(notes).toHaveValue('');
 });
 
+test('the app bar and the links of the page ask before discarding an unsaved edit', async ({
+  page,
+}) => {
+  const { name: accountName } = await seedUbsAccount('Bar');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const rows = await listAccount(page, accountName);
+  await openFullPage(page, rows.nth(0));
+  await detailShown(page);
+  await page.waitForLoadState('networkidle');
+  const detailUrl = page.url();
+  const notes = page.getByRole('form', { name: 'Classification' }).getByLabel('Notes');
+  const bar = page.getByRole('banner');
+  const main = page.getByRole('main');
+  await notes.fill('Half-written note');
+
+  const ways: Record<string, () => Promise<void>> = {
+    brand: () => bar.getByRole('link', { name: 'Finance Manager' }).click(),
+    History: () => bar.getByRole('link', { name: 'History' }).click(),
+    'the trail': () => bar.getByRole('link', { name: 'Transactions', exact: true }).click(),
+    'the Pages menu': async () => {
+      await bar.getByRole('button', { name: 'Switch page', exact: true }).click();
+      await page
+        .getByRole('navigation', { name: 'Main' })
+        .getByRole('link', { name: 'Banks' })
+        .click();
+    },
+    'the search': async () => {
+      await page.keyboard.press('Control+k');
+      await page.getByRole('combobox', { name: /Search/ }).fill('Settings');
+      await page
+        .getByRole('option', { name: /^Settings/ })
+        .first()
+        .click();
+    },
+    'sign out': () => bar.getByRole('button', { name: 'Sign out' }).click(),
+    'its Account': () => main.getByRole('link', { name: accountName }).first().click(),
+    'Create Rule': () =>
+      main.getByRole('link', { name: 'Create Rule from this Transaction' }).click(),
+    'its History': () => main.getByRole('link', { name: 'Open in History' }).click(),
+  };
+  for (const [way, leave] of Object.entries(ways)) {
+    const asked = nextDialog(page, 'dismiss');
+    await leave();
+    expect(await asked, way).toBe('Discard unsaved changes?');
+    await expect(page, way).toHaveURL(detailUrl);
+    await expect(notes, way).toHaveValue('Half-written note');
+  }
+
+  // Agreeing leaves
+  const accepted = nextDialog(page, 'accept');
+  await ways.History!();
+  expect(await accepted).toBe('Discard unsaved changes?');
+  await expect(page).toHaveURL(/\/history$/);
+
+  // Nothing unsaved any more: the bar asks nothing
+  const quiet = recordDialogs(page);
+  await bar.getByRole('link', { name: 'Finance Manager' }).click();
+  await expect(page).not.toHaveURL(/\/history$/);
+  expect(quiet).toEqual([]);
+});
+
 test('a note typed while the detail is still morphing in counts as unsaved', async ({ page }) => {
   const { name: accountName } = await seedUbsAccount('Morphing');
   await page.setViewportSize(NARROW);

@@ -2,16 +2,20 @@ import Link from 'next/link';
 import type { ComponentProps } from 'react';
 import { Icon } from './app-shell/icon';
 import { GO_LINK_CLASS } from './surface';
+import { GuardedLink } from './unsaved-changes';
 
 type LinkProps = ComponentProps<typeof Link>;
 
-/** A link alone on its line, going deeper: "All 12 Transactions", its arrow drawn after it. */
+/**
+ * A link alone on its line, going deeper: "All 12 Transactions", its arrow drawn after it. It asks
+ * before leaving unsaved edits.
+ */
 export function GoLink({ className = '', children, ...props }: LinkProps) {
   return (
-    <Link className={`${GO_LINK_CLASS} ${className}`} {...props}>
+    <GuardedLink className={`${GO_LINK_CLASS} ${className}`} {...props}>
       {children}
       <Icon name="arrowRight" className="size-4 shrink-0 text-muted" />
-    </Link>
+    </GuardedLink>
   );
 }
 

@@ -9,6 +9,7 @@ import {
 } from '@/components/data-table';
 import { ROW_LINK_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
+import { GuardedLink } from '@/components/unsaved-changes';
 import type { ReactElement } from 'react';
 import type { Formatter } from '@/lib/format';
 import type { BatchDescription, HistoryEntry } from '@/server/services/history';
@@ -33,9 +34,9 @@ export function HistoryActor({ actorType, actorId, items, fmt }: HistoryActorPro
     <>
       {label}{' '}
       {href ? (
-        <Link href={href} className={TEXT_LINK_CLASS}>
+        <GuardedLink href={href} className={TEXT_LINK_CLASS}>
           {name}
-        </Link>
+        </GuardedLink>
       ) : (
         name
       )}

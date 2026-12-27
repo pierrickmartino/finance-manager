@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { GuardedLink } from '@/components/unsaved-changes';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Suspense, use, type ComponentProps } from 'react';
 import { NAV_BACK } from '@/components/nav-transition';
@@ -126,13 +126,13 @@ function CrumbLink({ href, label, page }: CrumbLinkProps) {
   const isLeaving = href.split('?')[0] !== usePathname();
   const isSliding = isLeaving && SLIDING_PAGES.includes(page.href);
   return (
-    <Link
+    <GuardedLink
       href={href}
       transitionTypes={isSliding ? NAV_BACK : undefined}
       className={`${BAR_BUTTON_CLASS} pr-1 text-ink-soft hover:text-ink`}
     >
       <span className="truncate">{label}</span>
-    </Link>
+    </GuardedLink>
   );
 }
 

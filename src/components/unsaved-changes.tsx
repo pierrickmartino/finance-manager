@@ -28,8 +28,12 @@ interface UnsavedChanges {
 
 const UnsavedChangesContext = createContext<UnsavedChanges | null>(null);
 
-/** Leaving is always fine outside a guard: nothing reports unsaved edits there. */
-const alwaysLeave = () => true;
+/** Whether each guard on the page holds unsaved edits. Replaced, never edited. */
+let guardsOnPage: readonly (() => boolean)[] = [];
+
+/** `confirmLeave` from outside every guard (the app bar): it leaves whatever the page holds. */
+const confirmLeavePage = (): boolean =>
+  !guardsOnPage.some((isDirty) => isDirty()) || window.confirm(DISCARD_UNSAVED_MESSAGE);
 
 /** The part of the browser's Navigation API's `navigate` event the guard reads. */
 interface NavigateEventLike extends Event {
@@ -79,8 +83,9 @@ function useGuardHistoryTraversal(confirmLeave: () => boolean): void {
 /**
  * Keeps unsaved edits from being lost silently (spec #152, stories 27-31). Forms inside report
  * whether they are dirty with `useUnsavedDraft`; while any is, the guarded links and navigations
- * below, and the browser's back and forward, ask "Discard unsaved changes?" first, and the
- * browser warns on reload, close or leaving the app. Nothing is ever saved on the way out.
+ * below, inside it or in the app bar, and the browser's back and forward, ask "Discard unsaved
+ * changes?" first, and the browser warns on reload, close or leaving the app. Nothing is ever saved
+ * on the way out.
  */
 export function UnsavedChangesGuard({ children }: { children: ReactNode }): ReactElement {
   const dirtySources = useRef<ReadonlySet<string>>(new Set());
@@ -103,11 +108,16 @@ export function UnsavedChangesGuard({ children }: { children: ReactNode }): Reac
   // a running view transition ends, so a guard left by the morph back to the list would still
   // warn, for edits the user already agreed to discard, until the morph was over.
   useLayoutEffect(() => {
+    const isDirty = () => dirtySources.current.size > 0;
     function onBeforeUnload(event: BeforeUnloadEvent) {
-      if (dirtySources.current.size > 0) event.preventDefault();
+      if (isDirty()) event.preventDefault();
     }
+    guardsOnPage = [...guardsOnPage, isDirty];
     window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      guardsOnPage = guardsOnPage.filter((guardOnPage) => guardOnPage !== isDirty);
+      window.removeEventListener('beforeunload', onBeforeUnload);
+    };
   }, []);
 
   return <UnsavedChangesContext value={guard}>{children}</UnsavedChangesContext>;
@@ -146,9 +156,12 @@ export function useUnsavedDraft(
   return () => setSubmitted(draft);
 }
 
-/** Asks before leaving while edits are unsaved; true when it is fine to go. */
+/**
+ * Asks before leaving while edits are unsaved, in the enclosing guard or, outside any, anywhere on the
+ * page; true when it is fine to go.
+ */
 export function useConfirmLeave(): () => boolean {
-  return useContext(UnsavedChangesContext)?.confirmLeave ?? alwaysLeave;
+  return useContext(UnsavedChangesContext)?.confirmLeave ?? confirmLeavePage;
 }
 
 /**
