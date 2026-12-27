@@ -42,7 +42,7 @@ export function TaxYearField({ year, years, currentYear }: TaxYearFieldProps) {
         value={String(shown)}
         onValueChange={open}
         className="w-36"
-        triggerClassName="w-full pointer-coarse:min-h-11"
+        triggerClassName="w-full"
       />
     </div>
   );

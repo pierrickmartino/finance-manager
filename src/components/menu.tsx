@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, type ReactNode } from 'react';
+import { Icon } from './app-shell/icon';
 import { EDIT_BUTTON_ATTRIBUTE } from './edit-button';
 import { FLOATING_CLASS } from './surface';
 
@@ -18,7 +19,7 @@ function isSubmitOf(target: Element, menu: HTMLElement): boolean {
 }
 
 interface MenuProps {
-  /** What the toggle shows. */
+  /** What the toggle shows: words, drawn with a chevron after them, or a symbol named by `label`. */
   trigger: ReactNode;
   /** The toggle's accessible name, when `trigger` is only a symbol. */
   label?: string;
@@ -86,6 +87,7 @@ export function Menu({
     >
       <summary aria-label={label} className={`cursor-pointer list-none ${triggerClassName}`}>
         {trigger}
+        {label === undefined && <Icon name="chevronDown" className="size-4 shrink-0" />}
       </summary>
       <div
         onClick={(event) => {

@@ -2,7 +2,6 @@ import { TotalAmount } from '@/components/total-amount';
 import { GoLink } from '@/components/links';
 import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
-import { Icon } from '@/components/app-shell/icon';
 import { EditButton } from '@/components/edit-button';
 import { EditDrawer } from '@/components/edit-drawer';
 import { IntervalBarChart } from '@/components/interval-bar-chart';
@@ -179,15 +178,7 @@ function MergeMenu({ payee, payees, location }: PayeeEditsProps) {
   const others = payees.filter((other) => other.id !== id);
   if (others.length === 0) return null;
   return (
-    <Menu
-      trigger={
-        <>
-          Merge
-          <Icon name="chevronDown" />
-        </>
-      }
-      triggerClassName={GHOST_BUTTON_CLASS}
-    >
+    <Menu trigger="Merge" triggerClassName={GHOST_BUTTON_CLASS}>
       <ActionForm
         action={mergePayeeAction.bind(null, id)}
         label={`Merge ${name}`}
@@ -204,7 +195,7 @@ function MergeMenu({ payee, payees, location }: PayeeEditsProps) {
           className="min-w-0 flex-1"
           options={others.map((other) => ({ value: other.id, label: other.name }))}
         />
-        <Button type="submit" variant="ghost" className="pointer-coarse:min-h-11">
+        <Button type="submit" variant="ghost">
           Merge
         </Button>
       </ActionForm>

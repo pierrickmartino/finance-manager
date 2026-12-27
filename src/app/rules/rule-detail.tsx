@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { historyHref } from '@/app/history/history-table';
 import { ActionForm } from '@/components/action-form';
 import { EditButton } from '@/components/edit-button';
+import { Fact, Facts } from '@/components/facts';
 import {
   CARD_CLASS,
   DANGER_BUTTON_CLASS,
@@ -40,7 +41,7 @@ const CHIP_CLASS = `${BADGE_CLASS.neutral} break-words`;
 /** The selected Rule spelled out: when it matches, what it sets, and everything to do with it. */
 export function RuleDetail({ rule, position, total, isPending, moveBy }: RuleDetailProps) {
   return (
-    <article aria-label={rule.name} className={`${CARD_CLASS} flex flex-col gap-5 p-5`}>
+    <article aria-label={rule.name} className={`${CARD_CLASS} flex flex-col gap-5 p-4`}>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className={`${SECTION_TITLE_CLASS} break-words`}>{rule.name}</h2>
@@ -51,11 +52,11 @@ export function RuleDetail({ rule, position, total, isPending, moveBy }: RuleDet
         <EnabledSwitch rule={rule} />
       </header>
 
-      <dl className="grid grid-cols-3 gap-3 text-sm">
-        <Stat label="Matches now" value={rule.matchCount} />
-        <Stat label="Conditions" value={rule.conditions.length} />
-        <Stat label="Sets" value={rule.actions.length} />
-      </dl>
+      <Facts>
+        <Fact label="Matches now">{rule.matchCount}</Fact>
+        <Fact label="Conditions">{rule.conditions.length}</Fact>
+        <Fact label="Sets">{rule.actions.length}</Fact>
+      </Facts>
 
       <div className="flex flex-col gap-3">
         <h3 className={GROUP_LABEL_CLASS}>When a Transaction matches all of</h3>
@@ -162,14 +163,5 @@ function EnabledSwitch({ rule }: { rule: RuleDetailRule }) {
         </span>
       </button>
     </ActionForm>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-lg bg-paper px-2 py-3">
-      <dt className="text-xs text-muted">{label}</dt>
-      <dd className="text-lg font-semibold tabular-nums">{value}</dd>
-    </div>
   );
 }

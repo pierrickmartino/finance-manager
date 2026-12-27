@@ -9,6 +9,7 @@ import {
   DATA_NUMBER_HEAD_CLASS,
   DataTable,
 } from '@/components/data-table';
+import { Fact, Facts } from '@/components/facts';
 import { BackLink } from '@/components/links';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
@@ -94,24 +95,22 @@ function PreviewSummary({ preview, money }: PreviewSummaryProps) {
   const { statement, counts, entries } = preview;
   const manualMatchCount = entries.filter((entry) => entry.status === 'manual_match').length;
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
-      <dt className="text-muted">
-        {preview.isOpeningBalanceDerived
-          ? 'Opening balance (derived from the closing balance)'
-          : 'Opening balance'}
-      </dt>
-      <dd className="tabular-nums">{money(statement.openingBalanceMinor)}</dd>
-      <dt className="text-muted">Closing balance</dt>
-      <dd className="tabular-nums">{money(statement.closingBalanceMinor)}</dd>
-      <dt className="text-muted">New</dt>
-      <dd>{counts.new}</dd>
-      <dt className="text-muted">Already imported (skipped)</dt>
-      <dd>{counts.duplicate}</dd>
-      <dt className="text-muted">Possible Manual transactions</dt>
-      <dd>{manualMatchCount}</dd>
-      <dt className="text-muted">Possible duplicates</dt>
-      <dd>{counts.nearDuplicate}</dd>
-    </dl>
+    <Facts label="The file">
+      <Fact
+        label={
+          preview.isOpeningBalanceDerived
+            ? 'Opening balance (derived from the closing balance)'
+            : 'Opening balance'
+        }
+      >
+        {money(statement.openingBalanceMinor)}
+      </Fact>
+      <Fact label="Closing balance">{money(statement.closingBalanceMinor)}</Fact>
+      <Fact label="New">{counts.new}</Fact>
+      <Fact label="Already imported (skipped)">{counts.duplicate}</Fact>
+      <Fact label="Possible Manual transactions">{manualMatchCount}</Fact>
+      <Fact label="Possible duplicates">{counts.nearDuplicate}</Fact>
+    </Facts>
   );
 }
 

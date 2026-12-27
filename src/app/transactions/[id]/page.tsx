@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: TransactionPageProps): Promis
  * The padding keeps the cards' shadows from being clipped by the overflow.
  */
 const EDITS_COLUMN =
-  'flex min-w-0 flex-col gap-5 lg:sticky lg:top-6 lg:-m-1 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:p-1';
+  'flex min-w-0 flex-col gap-6 lg:sticky lg:top-6 lg:-m-1 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:p-1';
 
 interface TransactionPageProps {
   params: Promise<{ id: string }>;
@@ -65,7 +65,7 @@ export default async function TransactionPage({ params, searchParams }: Transact
   const counterpartHref = (counterpartId: string) => list.detailHref(counterpartId);
 
   return (
-    <section className="flex flex-col gap-5">
+    <section className="flex flex-col gap-6">
       <div className={DETAIL_TOP_LINE_CLASS}>
         <BackToList href={list.backHref(transaction.id, place)} label={list.backLabel} />
         {place && (
@@ -102,7 +102,7 @@ export default async function TransactionPage({ params, searchParams }: Transact
           />
           <TransferPanel view={view} fmt={fmt} counterpartHref={counterpartHref} />
         </aside>
-        <div className="flex min-w-0 flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-6">
           <BankDetails transaction={transaction} fmt={fmt} className={DETAIL_PANEL_CLASS} />
           <HistoryPanel view={view} fmt={fmt} isOpen />
         </div>

@@ -1,3 +1,4 @@
+import { touchHeight } from './support/touch';
 import { openEditDrawer } from './support/edit-drawer';
 import { expect, test, type Page } from '@playwright/test';
 import { createAccount } from '../src/server/services/accounts';
@@ -134,7 +135,7 @@ test.describe('on a touch screen', () => {
     await page.goto('/tax');
     const field = markField(page, costs);
     await field.scrollIntoViewIfNeeded();
-    expect((await field.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await touchHeight(field)).toBeGreaterThanOrEqual(44);
     await field.tap();
     await page.getByRole('option', { name: `Touch ${suffix}` }).tap();
 

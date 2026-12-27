@@ -86,7 +86,8 @@ export default async function UnclassifiedPage({ searchParams }: UnclassifiedPag
         </div>
       </BulkEditRunProvider>
       <p className="text-xs text-muted">
-        Under the target, Analytics&apos; Category figures account for nearly every Transaction.
+        Under the target, Analytics&apos; Category figures account for nearly every Transaction. The
+        largest groups come first: classify those to get there soonest.
       </p>
     </section>
   );
@@ -136,7 +137,7 @@ function QueueDone({ total }: { total: number }) {
 function TargetBadge({ isTargetMet }: { isTargetMet: boolean }) {
   return (
     <p role="status" className={BADGE_CLASS[isTargetMet ? 'positive' : 'warning']}>
-      {isTargetMet ? 'Target met' : 'Above target · classify the largest groups first'}
+      {isTargetMet ? 'Target met' : 'Above target'}
     </p>
   );
 }

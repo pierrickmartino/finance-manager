@@ -31,7 +31,7 @@ interface GroupSectionProps {
 /** A card headed by a name and its total in CHF, with a row per 3a Account, then `assets`. */
 function GroupSection({ id, title, group, fmt, note, assets, children }: GroupSectionProps) {
   return (
-    <section aria-labelledby={id} className={`${CARD_CLASS} flex flex-col gap-2 p-5`}>
+    <section aria-labelledby={id} className={`${CARD_CLASS} flex flex-col gap-2 p-4`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 id={id} className={`${SECTION_TITLE_CLASS} min-w-0 break-words`}>
           {title}

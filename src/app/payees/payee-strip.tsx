@@ -33,7 +33,7 @@ export function PayeeStrip({ label, payees, hrefOf }: PayeeStripProps) {
               scroll={false}
               prefetch={false}
               data-payee={id}
-              className="flex gap-2 rounded-md border border-rule px-2 py-1 pointer-coarse:py-3 hover:border-accent hover:bg-sunken"
+              className="touch-target flex min-h-8 items-center gap-2 rounded-md border border-rule px-2 py-1 hover:border-accent hover:bg-sunken"
             >
               <span className="truncate">{name}</span>
               <span className={totalMinor === null ? 'sr-only' : 'text-muted tabular-nums'}>

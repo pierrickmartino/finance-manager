@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { createAccount } from '../src/server/services/accounts';
 import { recordBalanceSnapshot } from '../src/server/services/balance-snapshots';
 import { createBank } from '../src/server/services/banks';
@@ -142,4 +142,27 @@ test('a menu of filters and a list of choices are large enough to touch', async 
   await page.getByLabel('Made by').tap();
   const option = (await page.getByRole('option', { name: 'Manual edit' }).boundingBox())!;
   expect(Math.round(option.height)).toBeGreaterThanOrEqual(44);
+});
+
+test('buttons and fields stay as tall as the Period selector', async ({ page }) => {
+  const { id } = await seedUbsAccount('Touch size');
+  const heightOf = async (control: Locator) => (await control.boundingBox())!.height;
+
+  await page.goto(`/accounts/${id}`);
+  const header = page.getByTestId('page-header');
+  const period = await heightOf(header.getByRole('form', { name: 'Period' }));
+  expect(period).toBe(32);
+  expect(await heightOf(header.getByRole('link', { name: /^Edit/ }))).toBe(period);
+  expect(await heightOf(header.getByRole('button', { name: 'Add' }))).toBe(period);
+
+  await page.goto('/transactions');
+  const main = page.getByRole('main');
+  for (const control of [
+    main.getByRole('textbox', { name: 'Search' }),
+    main.getByRole('button', { name: 'Search', exact: true }),
+    main.locator('summary', { hasText: 'More filters' }),
+    main.getByRole('link', { name: 'Export CSV' }),
+  ]) {
+    expect(await heightOf(control)).toBe(period);
+  }
 });

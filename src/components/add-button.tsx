@@ -33,7 +33,7 @@ interface AddButtonProps {
 
 /**
  * The Add button (ADR-0046): the page's one way to create its items, at the right of its title
- * row on every width (`TitleRow`'s `aside`; 44px on a touch screen), opening the Add drawer through `?add=<kind>` while
+ * row on every width (`TitleRow`'s `aside`), opening the Add drawer through `?add=<kind>` while
  * keeping the page's other query parameters. The view's primary action, with a "+".
  */
 export function AddButton({ choices }: AddButtonProps) {

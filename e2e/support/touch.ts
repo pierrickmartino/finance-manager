@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 /** A control and what a finger hits: its own box, or its larger invisible hit area. */
 export interface TouchTarget {
@@ -7,6 +7,8 @@ export interface TouchTarget {
   height: number;
   /** Among others in a table's row, where 24px is enough (ADR-0034). */
   isInRow: boolean;
+  /** Typed in: it keeps a button's height, and a tap on its label reaches it too (ADR-0060). */
+  isTyped: boolean;
 }
 
 /**
@@ -41,11 +43,9 @@ export async function touchTargets(page: Page): Promise<TouchTarget[]> {
         })
         .map((element) => {
           // A tick's words are part of it: a tap anywhere on its label ticks it.
-          const box = (
-            (isTick(element) && element.closest('label')) ||
-            element
-          ).getBoundingClientRect();
-          const after = getComputedStyle(element, '::after');
+          const target = (isTick(element) && element.closest('label')) || element;
+          const box = target.getBoundingClientRect();
+          const after = getComputedStyle(target, '::after');
           const hasArea = after.content !== 'none' && after.position === 'absolute';
           return {
             name: (
@@ -57,6 +57,7 @@ export async function touchTargets(page: Page): Promise<TouchTarget[]> {
             width: Math.round(Math.max(box.width, hasArea ? parseFloat(after.width) : 0)),
             height: Math.round(Math.max(box.height, hasArea ? parseFloat(after.height) : 0)),
             isInRow: element.closest(ROW) !== null,
+            isTyped: element.matches('input, textarea') && !isTick(element),
           };
         })
     );
@@ -65,11 +66,23 @@ export async function touchTargets(page: Page): Promise<TouchTarget[]> {
 
 const TARGET = 44;
 const ROW_TARGET = 24;
+const FIELD_HEIGHT = 32;
 
-/** The controls too small to touch: under 44px either way, or under 24px in a table's row. */
+/**
+ * The controls too small to touch: under 44px either way, or under 24px in a table's row. A field to
+ * type in is at least as tall as a button.
+ */
 export async function smallTargets(page: Page): Promise<TouchTarget[]> {
-  return (await touchTargets(page)).filter(({ width, height, isInRow }) => {
+  return (await touchTargets(page)).filter(({ width, height, isInRow, isTyped }) => {
     const least = isInRow ? ROW_TARGET : TARGET;
-    return width < least || height < least;
+    return width < least || height < (isTyped && !isInRow ? FIELD_HEIGHT : least);
   });
 }
+
+/** What a finger hits of one control, its invisible hit area counted, in px. */
+export const touchHeight = (control: Locator): Promise<number> =>
+  control.evaluate((element) => {
+    const after = getComputedStyle(element, '::after');
+    const area = after.position === 'absolute' ? parseFloat(after.height) : 0;
+    return Math.max(element.getBoundingClientRect().height, area);
+  });

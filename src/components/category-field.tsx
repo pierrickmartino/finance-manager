@@ -101,7 +101,7 @@ export function CategoryField({
             disabled={disabledLabel !== null}
             className={cn(
               INPUT_CLASS,
-              'flex w-full items-center justify-between gap-2 text-left font-normal',
+              'touch-target flex w-full items-center justify-between gap-2 text-left font-normal',
             )}
           >
             <span className={cn('truncate', !current && 'text-ink-soft')}>

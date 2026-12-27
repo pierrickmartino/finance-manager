@@ -1,6 +1,5 @@
 import type { ReactElement } from 'react';
 import { ActionForm } from '@/components/action-form';
-import { Icon } from '@/components/app-shell/icon';
 import { EditButton } from '@/components/edit-button';
 import { EditDrawer } from '@/components/edit-drawer';
 import { Menu } from '@/components/menu';
@@ -39,15 +38,7 @@ export function TagEdits({ tag, tags, location }: TagEditsProps): ReactElement {
     <div className="flex items-center gap-1">
       <EditButton kind="tag">Edit Tag</EditButton>
       {others.length > 0 && (
-        <Menu
-          trigger={
-            <>
-              Merge
-              <Icon name="chevronDown" />
-            </>
-          }
-          triggerClassName={GHOST_BUTTON_CLASS}
-        >
+        <Menu trigger="Merge" triggerClassName={GHOST_BUTTON_CLASS}>
           <MergeForm tag={tag} others={others} location={location} />
         </Menu>
       )}
@@ -89,7 +80,7 @@ function MergeForm({ tag: { id, name }, others, location }: MergeFormProps) {
           ))}
         </SelectContent>
       </Select>
-      <Button type="submit" variant="ghost" className="pointer-coarse:min-h-11">
+      <Button type="submit" variant="ghost">
         Merge
       </Button>
     </ActionForm>

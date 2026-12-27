@@ -10,14 +10,14 @@ import { CARD_CLASS } from '@/components/surface';
 export const DETAIL_TOP_LINE_CLASS = 'flex min-h-5 flex-wrap items-center justify-between gap-3';
 
 /** One of the page's cards: the Split section, Classification, Transfer, bank fields. */
-export const DETAIL_PANEL_CLASS = `${CARD_CLASS} flex flex-col gap-3 p-5`;
+export const DETAIL_PANEL_CLASS = `${CARD_CLASS} flex flex-col gap-3 p-4`;
 
 /** The two columns under the header: the edits on the left, the bank fields and History right. */
 export const DETAIL_COLUMNS_CLASS =
-  'grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]';
+  'grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]';
 
 /** The header strip (`TransactionHeader`). */
-export const DETAIL_HEADER_CLASS = `${CARD_CLASS} flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4`;
+export const DETAIL_HEADER_CLASS = `${CARD_CLASS} flex flex-wrap items-center gap-x-5 gap-y-3 p-4`;
 
 /** The header's initial: its box, the page's `Logo`. */
 export const DETAIL_HEADER_INITIAL_CLASS = 'size-8 shrink-0 rounded-lg';

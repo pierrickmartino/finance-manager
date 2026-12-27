@@ -110,7 +110,7 @@ export function DateField({
           <PopoverTrigger
             type="button"
             aria-label={`${label} on a calendar`}
-            className="absolute inset-y-0 right-0 grid w-9 cursor-pointer place-items-center rounded-r-md text-muted hover:text-ink pointer-coarse:w-11"
+            className="absolute inset-y-0 right-0 grid w-9 cursor-pointer place-items-center rounded-r-md text-muted hover:text-ink pointer-coarse:w-11 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:content-['']"
           >
             <Icon name="calendar" />
           </PopoverTrigger>

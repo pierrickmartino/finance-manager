@@ -22,7 +22,7 @@ export default async function SettingsPage() {
               key={section.id}
               href={`#${section.id}`}
               aria-current={index === 0 ? 'location' : undefined}
-              className="rounded-md px-3 py-2 text-sm pointer-coarse:py-3 text-ink-soft hover:bg-sunken aria-[current]:bg-rule aria-[current]:font-medium aria-[current]:text-ink"
+              className="rounded-md px-3 py-2 text-sm pointer-coarse:py-3 text-ink-soft hover:bg-sunken aria-[current]:bg-accent-tint aria-[current]:font-medium aria-[current]:text-accent-ink"
             >
               {section.label}
             </a>

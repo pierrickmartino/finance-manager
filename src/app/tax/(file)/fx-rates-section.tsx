@@ -32,7 +32,7 @@ export function FxRatesSection({
       <ul aria-label="Tax FX rates by Currency" className={`${CARD_CLASS} divide-y divide-rule`}>
         {rates.currencies.map(({ currency, average, yearEnd }) => (
           <li key={currency} className="flex flex-col gap-2 px-4 py-3">
-            <h3 className="font-medium">{currency}</h3>
+            <h3 className="text-sm font-medium">{currency}</h3>
             <TaxFxRatesForm
               // Fields left as typed would otherwise carry over to another Tax year
               key={year}

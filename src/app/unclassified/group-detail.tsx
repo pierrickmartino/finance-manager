@@ -1,3 +1,4 @@
+import { Fact, Facts } from '@/components/facts';
 import { CARD_CLASS, SECTION_TITLE_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { getServiceContext } from '@/server/app-context';
@@ -29,7 +30,7 @@ export async function GroupDetail({ groupKey, fmt, nextHref }: GroupDetailProps)
   return (
     <article
       aria-label={`Group ${description}`}
-      className={`${CARD_CLASS} flex flex-col gap-5 p-5`}
+      className={`${CARD_CLASS} flex flex-col gap-5 p-4`}
     >
       {members.total > 0 && <GroupHeader description={description} members={members} fmt={fmt} />}
       {/* Rendered for an emptied group too, so the dock keeps the last edit's result. */}
@@ -64,16 +65,14 @@ function GroupHeader({ description, members, fmt }: GroupHeaderProps) {
   return (
     <header className="flex flex-col gap-3">
       <h2 className={`${SECTION_TITLE_CLASS} break-words`}>{description}</h2>
-      <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-        <Fact term="Transactions" value={String(members.total)} />
-        <Fact term={isPartial ? 'Total of those shown' : 'Total'} value={total} />
-        <Fact term="Dates" value={dates[0] === dates[1] ? dates[0]! : dates.join(' – ')} />
-        <Fact
-          term="Counterparties"
-          value={facts.counterparties.slice(0, 2).join(', ') || '—'}
-          title={facts.counterparties.join(', ')}
-        />
-      </dl>
+      <Facts>
+        <Fact label="Transactions">{members.total}</Fact>
+        <Fact label={isPartial ? 'Total of those shown' : 'Total'}>{total}</Fact>
+        <Fact label="Dates">{dates[0] === dates[1] ? dates[0] : dates.join(' – ')}</Fact>
+        <Fact label="Counterparties" title={facts.counterparties.join(', ')}>
+          {facts.counterparties.slice(0, 2).join(', ') || '—'}
+        </Fact>
+      </Facts>
       {isPartial && (
         <p className="text-sm text-muted">
           Showing the {members.transactions.length} newest of {members.total}. Select all{' '}
@@ -81,16 +80,5 @@ function GroupHeader({ description, members, fmt }: GroupHeaderProps) {
         </p>
       )}
     </header>
-  );
-}
-
-function Fact({ term, value, title }: { term: string; value: string; title?: string }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <dt className="text-xs text-muted">{term}</dt>
-      <dd className="font-medium break-words tabular-nums" title={title}>
-        {value}
-      </dd>
-    </div>
   );
 }
