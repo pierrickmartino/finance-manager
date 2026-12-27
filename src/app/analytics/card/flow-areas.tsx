@@ -9,7 +9,7 @@ import type { FlowPoint } from '@/lib/reporting/line-flow';
 import { intervalLabel, isDayKey } from '@/lib/reporting/interval-label';
 import { flowSeriesAt, type FlowSeries } from '@/lib/reporting/line-flow';
 import { scaleOf, type Scale } from '@/lib/reporting/plot-scale';
-import { valueAxisOf } from '@/lib/reporting/value-axis';
+import { axisTickLabel, valueAxisOf } from '@/lib/reporting/value-axis';
 import { pathThrough, type Spot } from '@/lib/reporting/smooth-path';
 import { CHART_TOOLTIP_CLASS, tooltipSideClass } from './chart-tooltip';
 import { useMoney } from './marks';
@@ -159,7 +159,6 @@ const ticksOf = (values: readonly number[]): number[] => {
 
 /** Each tick's hairline, its value written in the gutter at the plot's left. */
 function PlotTicks({ ticks, scale }: { ticks: readonly number[]; scale: Scale }) {
-  const fmt = useFormatter();
   return (
     <div className="pointer-events-none absolute inset-0" aria-hidden data-testid="plot-ticks">
       {[0, ...ticks].map((tick) => (
@@ -169,7 +168,7 @@ function PlotTicks({ ticks, scale }: { ticks: readonly number[]; scale: Scale })
           style={{ top: `${scale.y(tick)}%` }}
         >
           <span className="absolute right-full mr-2 -translate-y-1/2 text-xs whitespace-nowrap text-muted tabular-nums">
-            {fmt.amount(tick, { isWhole: true })}
+            {axisTickLabel(tick)}
           </span>
         </div>
       ))}
