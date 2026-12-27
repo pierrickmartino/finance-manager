@@ -493,6 +493,9 @@ test('zooms into the Payees too small to read on the first map', async ({ page }
   const back = page.getByRole('link', { name: 'Back to the map' });
   await hydrated(back);
   await back.click();
+  // Told by the map's own button: tiles leaving the map stay on the page while they move.
+  await expect(list.getByRole('button', { name: /Larger Payees/ })).toBeVisible();
+  await expect(list.getByRole('link', { name: /^Large/ })).toHaveCount(0);
   await expect(list.getByRole('link', { name: /^Tiny/ })).toHaveCount(4);
 });
 

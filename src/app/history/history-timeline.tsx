@@ -1,5 +1,5 @@
 import { TEXT_LINK_CLASS } from '@/components/surface';
-import Link from 'next/link';
+import { GuardedLink } from '@/components/unsaved-changes';
 import type { ReactElement } from 'react';
 import type { Formatter } from '@/lib/format';
 import type { HistoryEntry } from '@/server/services/history';
@@ -35,9 +35,9 @@ export function HistoryTimeline({
             className="absolute top-1.5 -left-[25px] h-2.5 w-2.5 rounded-full bg-faint ring-4 ring-paper"
           />
           <p className="text-xs text-muted">
-            <Link href={historyHref({ batchId: batch.batchId })} className={TEXT_LINK_CLASS}>
+            <GuardedLink href={historyHref({ batchId: batch.batchId })} className={TEXT_LINK_CLASS}>
               {fmt.dateTime(batch.at)}
-            </Link>{' '}
+            </GuardedLink>{' '}
             ·{' '}
             <HistoryActor
               actorType={batch.actorType}

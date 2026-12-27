@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useGuardedPush } from '@/components/unsaved-changes';
 import { useState, type ReactNode } from 'react';
 import {
   Command,
@@ -49,7 +49,7 @@ interface SiblingListProps extends Omit<SiblingMenuProps, 'children'> {
 
 /** Mounts on each opening, so the box starts empty and the open item highlighted. */
 function SiblingList({ item, items, onPick }: SiblingListProps) {
-  const router = useRouter();
+  const push = useGuardedPush();
   const [query, setQuery] = useState('');
   const siblings = siblingsOf(item, items);
   const label = `Filter ${kindPlural(item.kind)}`;
@@ -75,7 +75,7 @@ function SiblingList({ item, items, onPick }: SiblingListProps) {
               value={sibling.id}
               onSelect={() => {
                 onPick();
-                router.push(itemHref(sibling));
+                push(itemHref(sibling));
               }}
             >
               <span className="max-w-[70%] shrink-0 truncate">{sibling.name}</span>

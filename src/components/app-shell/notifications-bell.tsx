@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { GuardedLink } from '@/components/unsaved-changes';
 import { Suspense, useEffect, useId, useRef, useState } from 'react';
 import type { Formatter } from '@/lib/format';
 import { transactionCountLabel } from '@/lib/text';
@@ -219,7 +219,7 @@ function BellList({ source, titleId, markSeen, onFollow }: BellListProps) {
             const line = itemLine(item, fmt);
             return (
               <li key={item.key}>
-                <Link
+                <GuardedLink
                   href={item.href}
                   onClick={onFollow}
                   aria-label={isUnread ? `${line}, unread` : line}
@@ -234,7 +234,7 @@ function BellList({ source, titleId, markSeen, onFollow }: BellListProps) {
                   <span aria-hidden="true" className={BADGE_CLASS[item.tone]}>
                     {BADGES[item.kind]}
                   </span>
-                </Link>
+                </GuardedLink>
               </li>
             );
           })}

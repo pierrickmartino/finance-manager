@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
 import { createCategory, createCategoryGroup } from '../src/server/services/categories';
@@ -12,7 +12,17 @@ import {
 } from '../src/server/services/transfers';
 import { addExpenseCategory } from './support/categories';
 import { withServices } from './support/services';
-import { openTransaction, pickCategory } from './support/transactions';
+import { openTransaction } from './support/transactions';
+
+/** The search box of the dock's Category picker. */
+const categorySearch = (dock: Locator): Locator =>
+  dock.getByRole('dialog', { name: 'Set Category' }).getByRole('combobox');
+
+/** Picks a Category in the dock's open picker. */
+async function chooseInDock(dock: Locator, categoryName: string): Promise<void> {
+  await categorySearch(dock).fill(categoryName);
+  await dock.getByRole('option', { name: categoryName }).click();
+}
 
 /** A Bank and a manual Account holding these Manual transactions, seeded: only the view is under test. */
 async function seedManualAccount(
@@ -77,8 +87,8 @@ test('classifies a whole group and selected Transactions from the Unclassified v
   await cafe.getByRole('button', { name: 'Select all 2' }).click();
   await expect(bar).toContainText('2 selected');
   await expect(cafe.getByRole('table').getByRole('checkbox', { checked: true })).toHaveCount(3);
-  await bar.getByRole('button', { name: 'Set Category' }).click();
-  await pickCategory(bar.getByLabel('Category'), categoryName);
+  await bar.getByRole('button', { name: 'Category' }).click();
+  await chooseInDock(bar, categoryName);
   await bar.getByRole('button', { name: 'Apply to 2 Transactions' }).click();
   await expect(bar.getByRole('status')).toHaveText(`Set ${categoryName}: 2 Transactions changed.`);
   await expect(page.getByText('This group has no Unclassified Transactions left.')).toBeVisible();
@@ -107,9 +117,9 @@ test('classifies a whole group and selected Transactions from the Unclassified v
 
   await tick(0).check();
   await expect(bar).toContainText('1 selected');
-  await bar.getByRole('button', { name: 'Add Tag' }).click();
-  await bar.getByLabel('Tag', { exact: true }).fill(snacks);
-  await bar.getByRole('button', { name: 'Apply to 1 Transaction', exact: true }).click();
+  await bar.getByRole('button', { name: 'Tags' }).click();
+  await bar.getByLabel('Find or create a Tag').fill(snacks);
+  await bar.getByRole('button', { name: `Add new Tag #${snacks}` }).click();
   await expect(bar.getByRole('status')).toHaveText(`Added ${snacks}: 1 Transaction changed.`);
   await expect(tick(0)).not.toBeChecked();
 
@@ -121,9 +131,9 @@ test('classifies a whole group and selected Transactions from the Unclassified v
   await tick(2).uncheck();
   await expect(bar).toContainText('2 selected');
   await expect(header).toBeChecked({ indeterminate: true });
-  await bar.getByRole('button', { name: 'Add Tag' }).click();
-  await bar.getByLabel('Tag', { exact: true }).fill(treats);
-  await bar.getByRole('button', { name: 'Apply to 2 Transactions' }).click();
+  await bar.getByRole('button', { name: 'Tags' }).click();
+  await bar.getByLabel('Find or create a Tag').fill(treats);
+  await bar.getByRole('button', { name: `Add new Tag #${treats}` }).click();
   await expect(bar.getByRole('status')).toHaveText(`Added ${treats}: 2 Transactions changed.`);
   await expect(kioskRows).toHaveCount(3);
 
@@ -189,8 +199,8 @@ test('a group Category edit leaves a split member out and says so', async ({ pag
   await expect(ordre.getByRole('table').locator('tbody tr')).toHaveCount(2);
   await page.waitForLoadState('networkidle');
   await ordre.getByRole('button', { name: 'Select all 2' }).click();
-  await bar.getByRole('button', { name: 'Set Category' }).click();
-  await pickCategory(bar.getByLabel('Category'), rentName);
+  await bar.getByRole('button', { name: 'Category' }).click();
+  await chooseInDock(bar, rentName);
   await bar.getByRole('button', { name: 'Apply to 2 Transactions' }).click();
 
   await expect(bar.getByRole('status')).toHaveText(
@@ -241,13 +251,17 @@ test('classifies a group from the keyboard, moves on, and undoes it', async ({ p
   // c selects the whole group and focuses the Category picker
   await page.keyboard.press('c');
   await expect(bar).toContainText('2 selected');
-  const picker = bar.getByLabel('Category');
-  await expect(picker).toBeFocused();
-  await pickCategory(picker, categoryName);
+  await expect(categorySearch(bar)).toBeFocused();
+  await categorySearch(bar).fill(categoryName);
+  await page.keyboard.press('Enter');
+
+  // A whole group is asked about first, naming how many
+  const question = bar.getByRole('alertdialog', { name: 'Confirm Bulk edit' });
+  await expect(question).toContainText(`Set ${categoryName} on all 2 Transactions in this group?`);
 
   // Cmd/Ctrl+Enter applies to the count shown, then opens the next group
   await expect(bar.getByRole('button', { name: 'Apply to 2 Transactions' })).toBeVisible();
-  await picker.press('ControlOrMeta+Enter');
+  await page.keyboard.press('ControlOrMeta+Enter');
   await expect(page).not.toHaveURL(new RegExp(`group=${encodeURIComponent(alpha)}`));
   await expect(
     page.getByRole('article', { name: new RegExp(`^Group (?!Alpha ${suffix})`) }),
@@ -288,4 +302,41 @@ test('the target badge is a status', async ({ page }) => {
       .getByRole('status')
       .filter({ hasText: /^(Target met|Above target · classify the largest groups first)$/ }),
   ).toBeVisible();
+});
+
+test('selecting moves no row, and the dock leaves the last one and the next group in reach', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedTwoGroups(suffix);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/unclassified?group=${encodeURIComponent(`alpha ${suffix}`)}`);
+  const article = page.getByRole('article', { name: `Group Alpha ${suffix}` });
+  const last = article.getByRole('table').locator('tbody tr').last();
+  await page.waitForLoadState('networkidle');
+  await last.scrollIntoViewIfNeeded();
+  const before = (await last.boundingBox())!;
+
+  await last.getByRole('checkbox').check();
+  const dock = page.getByRole('region', { name: 'Bulk edit' });
+  await expect(dock).toContainText('1 selected');
+  await expect(dock).toContainText('CHF -10.00');
+  expect((await last.boundingBox())!.y).toBe(before.y);
+
+  // At the page's foot the last row stands clear of the dock
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const row = (await last.boundingBox())!;
+  const clear = (await dock.getByRole('button', { name: 'Clear selection' }).boundingBox())!;
+  expect(row.y + row.height).toBeLessThanOrEqual(clear.y);
+
+  // Ticking the rest makes it the whole group, whose question offers the next one, on the screen
+  await article.getByRole('table').locator('tbody tr').first().getByRole('checkbox').check();
+  await dock.getByRole('button', { name: 'Payee' }).click();
+  await dock.getByLabel('Find or create a Payee').fill(`Alpha payee ${suffix}`);
+  await page.keyboard.press('Enter');
+  await expect(dock.getByRole('button', { name: 'Apply and go to next group' })).toBeInViewport({
+    ratio: 1,
+  });
+  await dock.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dock).toContainText('2 selected');
 });

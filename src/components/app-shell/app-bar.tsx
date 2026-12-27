@@ -1,12 +1,12 @@
 'use client';
 
-import Link from 'next/link';
+import { GuardedLink } from '@/components/unsaved-changes';
 import { usePathname } from 'next/navigation';
-import { logoutAction } from '@/app/login/actions';
 import { BAR_ICON_BUTTON_CLASS } from './bar-styles';
 import { BrandMark } from './brand-mark';
 import { Breadcrumbs } from './breadcrumbs';
 import { Icon } from './icon';
+import { SignOutForm } from './sign-out-form';
 import { FOOTER_LINKS, isActive } from './navigation';
 import { NotificationsBell } from './notifications-bell';
 import { SearchButton } from './search-button';
@@ -48,7 +48,7 @@ function BarLinks() {
       {FOOTER_LINKS.map((link) => {
         const isCurrent = isActive(pathname, link.href);
         return (
-          <Link
+          <GuardedLink
             key={link.href}
             href={link.href}
             aria-label={link.label}
@@ -57,10 +57,10 @@ function BarLinks() {
             className={BAR_ICON_BUTTON_CLASS[isCurrent ? 'on' : 'off']}
           >
             <Icon name={link.icon} />
-          </Link>
+          </GuardedLink>
         );
       })}
-      <form action={logoutAction}>
+      <SignOutForm>
         <button
           type="submit"
           aria-label="Sign out"
@@ -69,7 +69,7 @@ function BarLinks() {
         >
           <Icon name="signOut" />
         </button>
-      </form>
+      </SignOutForm>
     </div>
   );
 }

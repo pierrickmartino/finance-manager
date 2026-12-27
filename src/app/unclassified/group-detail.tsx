@@ -15,7 +15,7 @@ interface GroupDetailProps {
   nextHref: string | null;
 }
 
-/** The detail pane: the selected group's key facts, its Transactions and the Bulk edit bar. */
+/** The detail pane: the selected group's key facts, its Transactions and the Bulk edit dock. */
 export async function GroupDetail({ groupKey, fmt, nextHref }: GroupDetailProps) {
   const ctx = await getServiceContext();
   const [members, categoryGroups, payees, tags] = await Promise.all([
@@ -32,7 +32,7 @@ export async function GroupDetail({ groupKey, fmt, nextHref }: GroupDetailProps)
       className={`${CARD_CLASS} flex flex-col gap-5 p-5`}
     >
       {members.total > 0 && <GroupHeader description={description} members={members} fmt={fmt} />}
-      {/* Rendered for an emptied group too, so the bar keeps the last edit's result. */}
+      {/* Rendered for an emptied group too, so the dock keeps the last edit's result. */}
       <GroupTransactions
         groupKey={groupKey}
         description={description}

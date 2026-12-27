@@ -1,13 +1,13 @@
 'use client';
 
-import Link from 'next/link';
+import { GuardedLink } from '@/components/unsaved-changes';
 import { usePathname } from 'next/navigation';
 import { useId, useState, type ReactNode } from 'react';
-import { logoutAction } from '@/app/login/actions';
 import { GROUP_LABEL_CLASS } from '@/components/surface';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { MENU_LINK_CLASS } from './bar-styles';
 import { Icon } from './icon';
+import { SignOutForm } from './sign-out-form';
 import { FOOTER_LINKS, NAV_GROUPS, isActive, type NavLink } from './navigation';
 
 interface PagesMenuProps {
@@ -28,7 +28,7 @@ export function PagesMenu({ children }: PagesMenuProps) {
     const isCurrent = isActive(pathname, link.href);
     return (
       <li key={link.href}>
-        <Link
+        <GuardedLink
           href={link.href}
           onClick={() => setIsOpen(false)}
           aria-current={isCurrent ? 'page' : undefined}
@@ -36,7 +36,7 @@ export function PagesMenu({ children }: PagesMenuProps) {
         >
           <Icon name={link.icon} className="size-4 shrink-0" />
           {link.label}
-        </Link>
+        </GuardedLink>
       </li>
     );
   };
@@ -65,12 +65,12 @@ export function PagesMenu({ children }: PagesMenuProps) {
         </nav>
         <div className="mt-3 border-t border-rule pt-3 sm:hidden">
           <ul>{FOOTER_LINKS.map(pageLink)}</ul>
-          <form action={logoutAction}>
+          <SignOutForm>
             <button type="submit" className={MENU_LINK_CLASS.off}>
               <Icon name="signOut" className="size-4 shrink-0" />
               Sign out
             </button>
-          </form>
+          </SignOutForm>
         </div>
       </PopoverContent>
     </Popover>

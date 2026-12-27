@@ -17,7 +17,7 @@ export interface DockEdit {
 }
 
 const OPTION_CLASS =
-  'flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left text-sm hover:bg-sunken focus-visible:bg-sunken';
+  'flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left text-sm pointer-coarse:py-3 hover:bg-sunken focus-visible:bg-sunken';
 const LIST_CLASS = 'flex max-h-72 flex-col overflow-y-auto';
 const EMPTY_CLASS = 'px-2 py-1.5 text-sm text-muted';
 

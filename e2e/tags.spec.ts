@@ -384,7 +384,10 @@ test('says what a Tag total leaves out, even all of it, and opens the Transactio
 
     await expect(pane).toContainText('Nothing counted in the Period');
     await expect(pane).toContainText('1 tagged Transfer side is not counted.');
-    await expect(pane.getByRole('status')).toContainText('1 Transaction left out: no FX rate yet');
+    // Not the only status: the Edit drawer keeps one of its own, empty until it has something to say.
+    await expect(
+      pane.getByRole('status').filter({ hasText: '1 Transaction left out: no FX rate yet' }),
+    ).toBeVisible();
     const name = `Left out ${suffix}`;
     await expect(tagLaneRow(page, name)).toContainText('Nothing counted');
     await expect(tagLane(page, name)).toHaveAccessibleDescription(

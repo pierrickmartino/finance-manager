@@ -3,8 +3,7 @@
 import { TransactionAmount } from '@/components/transaction-amount';
 import Link, { useLinkStatus } from 'next/link';
 import { useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
-import type { BulkEditLists } from '@/components/bulk-edit/bulk-action-bar';
-import { BulkActionDock } from '@/components/bulk-edit/bulk-action-dock';
+import { BulkActionDock, type BulkEditLists } from '@/components/bulk-edit/bulk-action-dock';
 import {
   CHECK_CELL_CLASS,
   HeaderCheckbox,
@@ -12,7 +11,7 @@ import {
   useRowSelection,
 } from '@/components/bulk-edit/row-selection';
 import { useFormatter } from '@/components/formatter-provider';
-import { CARD_CLASS, KEY_HINT_CLASS, ROW_LINK_CLASS } from '@/components/surface';
+import { CARD_CLASS, DOCK_ROOM_CLASS, KEY_HINT_CLASS, ROW_LINK_CLASS } from '@/components/surface';
 import { keyPressOf } from '@/lib/list-step-keys';
 import { rowKeyAction } from '@/lib/transactions/row-keys';
 import type { BulkFilter } from '@/server/services/transactions/bulk-edit';
@@ -99,7 +98,7 @@ export function TransactionList({
 
   return (
     // Bottom room, so the dock never hides the last row or the pagination.
-    <div className="flex flex-col gap-3 pb-24">
+    <div className={`flex flex-col gap-3 ${DOCK_ROOM_CLASS}`}>
       <BulkActionDock
         scope={
           isAll ? { filter } : { transactionIds: selected.map((transaction) => transaction.id) }

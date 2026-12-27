@@ -1,7 +1,7 @@
 'use client';
 
 import { TransactionAmount } from '@/components/transaction-amount';
-import { useRouter } from 'next/navigation';
+import { useGuardedPush } from '@/components/unsaved-changes';
 import { useEffect, useRef, useState } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
 import { SEARCH_DIALOG_CLASS } from '@/components/surface';
@@ -45,7 +45,7 @@ const transactionKey = (hit: TransactionHit): string => `transaction:${hit.id}`;
  */
 export function SearchPalette({ served, onClose }: SearchPaletteProps) {
   const items = useServedItems(served);
-  const router = useRouter();
+  const push = useGuardedPush();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
@@ -77,7 +77,7 @@ export function SearchPalette({ served, onClose }: SearchPaletteProps) {
   const close = () => dialogRef.current?.close();
   const go = (href: string) => {
     close();
-    router.push(href);
+    push(href);
   };
 
   return (
