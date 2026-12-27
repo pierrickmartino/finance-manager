@@ -109,6 +109,12 @@ export function periodSumDrill(
   return isTimeAxis(rows) ? { drill, period: rows as TimeAxis } : null;
 }
 
+/** One part folded into "Other", its value signed. */
+export interface FoldedPart {
+  label: string;
+  value: number;
+}
+
 /** One donut slice: sized by magnitude, labelled with the signed value. */
 export interface DonutSlice {
   label: string;
@@ -120,6 +126,8 @@ export interface DonutSlice {
   isOther: boolean;
   /** What is still Unclassified (GLOSSARY), set apart from the Categories. */
   isUnclassified: boolean;
+  /** On "Other" alone: the parts it folds, largest first by magnitude. */
+  folded?: FoldedPart[];
 }
 
 export interface DonutOptions {
@@ -192,7 +200,10 @@ export function toDonutSlices(data: ChartSource, options: DonutOptions = {}): Do
     const kept = [...shown, ...unclassifiedParts].map((part) => part.header);
     const href = foldedHref(data, byRows ? 'rows' : 'columns', kept);
     const other = { label: OTHER_LABEL, signedValue, href, isUnclassified: false };
-    slices.push(slice(other, slices.length, true));
+    const folded = rest
+      .map(({ label, signedValue: value }) => ({ label, value }))
+      .sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
+    slices.push({ ...slice(other, slices.length, true), folded });
   }
   return [...slices, ...unclassifiedParts.map((part, i) => slice(part, slices.length + i))];
 }

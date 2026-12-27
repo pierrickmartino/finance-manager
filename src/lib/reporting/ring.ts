@@ -1,4 +1,10 @@
-import { toDonutSlices, type ChartSource, type DonutOptions, type DonutSlice } from './chart-data';
+import {
+  toDonutSlices,
+  type ChartSource,
+  type DonutOptions,
+  type DonutSlice,
+  type FoldedPart,
+} from './chart-data';
 
 /**
  * The ring a Donut Card draws (ADR-0009): its parts as slices, largest first and
@@ -23,6 +29,8 @@ export interface RingSlice {
   isOther: boolean;
   /** What is still Unclassified (GLOSSARY): drawn last, in the warning colour. */
   isUnclassified: boolean;
+  /** On "Other" alone: the parts it folds, largest first by magnitude. */
+  folded?: FoldedPart[];
   /** Its sign goes against the whole's: a refund among expenses, a fee among income. */
   isCounter: boolean;
   /** Its place on the ring's tones, 0 (`ramp-1`) for the largest; unused for "Other" and Unclassified. */
@@ -38,7 +46,7 @@ const sum = (values: number[]): number => values.reduce((total, value) => total 
 
 type RingPart = Pick<
   RingSlice,
-  'label' | 'value' | 'share' | 'href' | 'isOther' | 'isUnclassified'
+  'label' | 'value' | 'share' | 'href' | 'isOther' | 'isUnclassified' | 'folded'
 >;
 
 /** The order of the ring's kinds of part: the Categories, then "Other", then Unclassified. */
@@ -65,6 +73,7 @@ export function shareParts(data: ChartSource, options: DonutOptions = {}): RingP
       href: slice.href,
       isOther: slice.isOther,
       isUnclassified: slice.isUnclassified,
+      ...(slice.folded && { folded: slice.folded }),
     }));
 }
 
