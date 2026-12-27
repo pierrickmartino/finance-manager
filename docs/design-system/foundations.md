@@ -16,8 +16,8 @@ Values live in `src/app/globals.css` only; every token has one value, as the app
 | `ink-soft` | Tertiary headings and quiet controls. |
 | `muted` | Secondary text: labels, hints, metadata, input placeholders. The lightest colour for words. |
 | `faint` | Disabled controls and decorative marks only (too light for words: 3:1 on `surface`). An empty list's sentence, a count, a date, an archived row or an input's placeholder is words, so it takes `muted`. |
-| `accent` | The accent's fill (a desaturated blue, `oklch(0.72 0.12 250)`): chart points and the accent button's hover. Never decoration: the brand mark is monochrome. |
-| `accent-ink` | The accent for text, links, the focus ring and controls such as an on toggle, and the accent button's fill; AA on `paper`, `surface`, `sunken` and `accent-tint`. |
+| `accent` | The accent's fill (a desaturated blue, `oklch(0.72 0.12 250)`): the point of a chart, a playhead, a dot that marks what is new. Never decoration: the brand mark is monochrome. |
+| `accent-ink` | The accent for text on `accent-tint`, the focus ring and controls such as an on toggle. Never a link, which keeps its text's colour under an underline. AA on `paper`, `surface`, `sunken` and `accent-tint`. |
 | `accent-tint` | Selected navigation (the Pages menu's and the app bar's current link), a master list's selected row (ADR-0044), highlighted rows. |
 | `ramp-1` … `ramp-5` | The ramp: five flat steps of a teal slate, light (`ramp-1`) to deep (`ramp-5`): a lightness scale at low chroma, each clearly apart from the accent (at least ΔE 15, CIEDE2000, from `accent` and `accent-ink`, checked by `design-tokens.test.ts`) so a ramp mark never reads as a state. The marks of Analytics' Cards, the heatmap and the sparklines (see Rules). `bg-ramp-*` is a flat step; the ramp's gradients (light → deep, fills only) live in `RAMP_FILLS` (`src/lib/color/ramp-fills.ts`, see Rules). |
 | `ramp-below` | The ramp's other side: a clay (`oklch(0.64 0.05 50)`) as quiet as the teal, used only by Categories per interval's heatmap for a Category below its own average (the teal is above). Neither a state nor the accent: at least ΔE 15 from `accent`, `accent-ink`, every status colour and every ramp step, and at least ΔE 15 from `ramp-3` under simulated protan, deutan and tritan vision, so above and below never merge (`design-tokens.test.ts`). |
@@ -29,7 +29,7 @@ Values live in `src/app/globals.css` only; every token has one value, as the app
 
 ## Colour
 
-- **One accent.** The desaturated blue accent marks what is selected, focused or the point of a chart (as `accent-ink` for text, rings and controls). Amber is no longer an accent anywhere. Status colours carry meaning and stay apart from it. The ramp is atmosphere, not a second accent: it never marks a state, and it appears only in Analytics' Cards (their marks, the insight's bars) and an Account's tiles (ADR-0050). Its steps are kept clearly apart from the accent, so the marks drawn in `ramp-1` (a sparkline's line, the heatmap's running-period outline) never read as selected.
+- **One accent.** The desaturated blue accent marks what is selected, focused or the point of a chart (as `accent-ink` for text, rings and controls). Amber is no longer an accent anywhere. Status colours carry meaning and stay apart from it. The ramp is atmosphere, not a second accent: it never marks a state, and it appears only where a drawing compares sizes: Analytics' Cards (their marks, the insight's bars), an Account's tiles (ADR-0050), a Bank's blocks and a Mortgage's layers. The other pages draw in neutral `ink-soft`. Its steps are kept clearly apart from the accent, so the marks drawn in `ramp-1` (a sparkline's line, the heatmap's running-period outline) never read as selected.
 - **Status colours carry meaning only.** See `positive`, `negative`, `warning` and `info` above.
 
 ## Type

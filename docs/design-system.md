@@ -68,6 +68,7 @@ What an action does decides its look, never the page it is on. **If it changes s
 One rule for every amount and date the app states.
 
 - **Key figures.** A page with several leads with one ruled row of them (`KeyFigures` and `KeyFigure`, `src/components/key-figures.tsx`): a `rule` above and below, hairlines between from `lg`, two by two below it. Each is its label (`FIGURE_LABEL_CLASS`), its amount (`HEADLINE_AMOUNT_CLASS`), then a `muted` note. Analytics' row is drawn the same way, with sparklines. A page with one figure sets it without rules. No page has a size of its own; ESLint refuses one written by hand.
+- **Facts.** The small facts of an item or a file (a Rule's counts, an Unclassified group's dates, what an Import holds, a Ledger's money in and out) are `Facts` and `Fact` (`src/components/facts.tsx`): a row that wraps, two by two on a phone, each its label (`GROUP_LABEL_CLASS`) over its value in 14px, with no box. The fields of one record, read one under the other, stay a list (a Transaction's bank fields).
 - **Cents.** A total is in whole units, its cents in its tooltip (`TotalAmount`, `src/components/total-amount.tsx`): Net worth, a Bank, a Category, a Payee, a Tag, a Holder, a yearly cost. One balance, one Transaction and one Recurring payment keep their cents (`fmt.amount`), as they are checked against a statement. Real Estate is always whole (ADR-0045).
 - **The code first.** "CHF -250.00", and in a change "CHF +250.00" (ADR-0044).
 - **One Transaction's amount** is a `TransactionAmount` (`src/components/transaction-amount.tsx`) in every list and detail: money in with a plus, in `positive` ("CHF +8'500.00"); money out with its minus, in the text's colour (ADR-0059). A Split line's and an Import's row are written the same way; in a sentence, `fmt.amount` with `hasPlus`. A balance or a total carries no plus, nor does a column that says the direction.
@@ -99,9 +100,15 @@ One row over a list or a drawing (`Toolbar`, `src/components/toolbar.tsx`), with
 - **A search the server answers** over everything (Transactions, History, Apply all Rules) waits for its button, always Secondary: the page's main action is not a search.
 - **Choices** of a few exclusive values are the segmented control: the Period, an order, the Rules' grouping, the Transactions' dates.
 
+## Saving
+
+- **One choice that stands alone saves at once**: a Settings choice, a Category's Tax group, a Rule's switch or its place in the order. It has no Save button. When it could not be saved, the control shows the saved choice again, with the reason.
+- **Fields that belong together are saved together**, by a button that says so: every Add and Edit drawer, a Transaction's classification and its Split. Leaving them unsaved asks first (see Editing an item).
+- **Never both in one form**: a choice inside a form with a Save button waits for it.
+
 ## Notices, badges and loading
 
-- **Anything that asks for action is a notice** in its box (`WARNING_NOTICE_CLASS`), whichever page it is on: Stale FX rates, a Balance snapshot mismatch, an Import whose balances don't add up, rows still to decide. Amber text alone only marks a value: "Unclassified", an amount left out, a figure that differs.
+- **Anything that asks for action is a notice** in its box (`WARNING_NOTICE_CLASS`), whichever page it is on: Stale FX rates, a Balance snapshot mismatch, an Import whose balances don't add up, rows still to decide. It is a `role="status"` when it stands on the page as it loads, a `role="alert"` when an action just raised it. Amber text or an amber badge only marks a value and asks nothing: "Unclassified", an amount left out, a figure that differs, "Above target".
 - **A plain fact is a neutral badge**: a Category, a Payee, a Tag, "Imported". Green is kept for a goal met and for income, `info` for a Transfer.
 - **A page of the Pages menu shows its skeleton** the moment it is opened (`PageSkeleton`, `src/components/page-skeleton.tsx`, in each route's `loading.tsx`): its header where it will stand over one quiet block. Analytics, Categories per interval and a Transaction draw their own, with their layout. It covers the list alone (`(list)/loading.tsx`), never the pages of its items: a skeleton is sent before the item is looked up, so an unknown one could no longer answer 404. The Transactions list has none, as a Transaction's header morphs back into its row (ADR-0012).
 - **An empty list** says so in one `muted` line where the list would stand, and names the way on when there is one.
@@ -120,7 +127,7 @@ An item is created in one place only, the Add drawer, opened by the page's one A
 
 ## Editing an item
 
-An item is edited in the drawer it is added in (ADR-0058). Manual transaction, Rule, Real Estate, Pension asset, Life policy and Holder are; the other items move to it one by one, and until then stay as they were. A new edit form is built here.
+An item is edited in the drawer it is added in (ADR-0058). Two forms stand on the page instead: a Transaction's classification and its Split.
 
 - **The Edit button** (`EditButton`, `src/components/edit-button.tsx`) is a quiet button where the item is shown ("Edit Rule"), a link to the page's URL with `?edit=<kind>`. On the item's own page it is the header's `secondary` action (`isInHeader`), reading "Edit" and named in full ("Edit Flat in Carouge"). The item is the one the page has open (`?rule=`, the Transaction shown), so the URL names it once; where the page shows several of the kind (Pension's Holders), `&item=<id>` says which.
 - **Unsaved edits are never lost silently.** A form outside a drawer (a Transaction's classification and Split) reports them with `useUnsavedDraft` inside an `UnsavedChangesGuard` (`src/components/unsaved-changes.tsx`), and every way out asks "Discard unsaved changes?": the browser's back and forward, the whole app bar, sign out included, and the links on the page. A link beside such a form is a `GuardedLink` (a `GoLink` is one already), and a move in code goes through `useGuardedPush`; one that only opens a drawer over the page asks nothing.

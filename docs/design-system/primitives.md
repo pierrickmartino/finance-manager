@@ -52,7 +52,7 @@ The class names in `src/components/surface.ts`, and the components drawn with th
 | --- | --- |
 | `PageHeader` | Every page's title area. |
 | `Toolbar`, `FilterBox` | The row of controls over a list. |
-| `KeyFigures`, `KeyFigure`, `TotalAmount`, `TransactionAmount`, `FigureChange`, `SignedChange`, `RollingAmount` | Figures. |
+| `KeyFigures`, `KeyFigure`, `Facts`, `Fact`, `TotalAmount`, `TransactionAmount`, `FigureChange`, `SignedChange`, `RollingAmount` | Figures. |
 | `DataTable`, `TransactionSummary`, `TransactionMeta` | Tables of records. |
 | `GoLink`, `BackLink`, `FigureLink` | Links that stand alone, and amounts that open what is behind them. |
 | `AddButton`, `AddDrawer`, `AddDrawerForm`, `MissingPrerequisite` | Creating an item. |

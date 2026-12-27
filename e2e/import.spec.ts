@@ -35,7 +35,7 @@ test('uploads a UBS CSV, previews it, commits it, and skips it when uploaded aga
   await page.getByLabel('Bank file (UBS CSV)').setInputFiles(UBS_MISSING_ROW);
   await page.getByRole('button', { name: 'Preview import' }).click();
   await expect(page.getByRole('heading', { name: 'Import preview' })).toBeVisible();
-  await expect(page.getByRole('alert').filter({ hasText: 'Reconciliation failed' })).toContainText(
+  await expect(page.getByRole('status').filter({ hasText: 'Reconciliation failed' })).toContainText(
     'Running balance breaks between 9930287TI0000106 (14.10.2025) and 9930290TI0000108 (17.10.2025)',
   );
   await page.getByRole('button', { name: 'Discard' }).click();

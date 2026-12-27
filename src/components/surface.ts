@@ -59,12 +59,15 @@ export const CARD_CLASS = `rounded-lg ${SURFACE_CLASS}`;
  */
 export const DETAIL_GRID_CLASS =
   'grid items-start gap-6 @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]';
-/** Every notice's shape, whatever its tone: one corner, one edge, one inset. */
-/** Breaks a long word (an item's name with no space), which would widen the page on a phone. */
+/**
+ * Every notice's shape, whatever its tone: one corner, one edge, one inset. It breaks a long word
+ * (an item's name with no space), which would widen the page on a phone.
+ */
 const NOTICE_BASE = 'rounded-lg border px-3 py-2 text-sm wrap-anywhere';
 /**
  * A notice that asks for attention (stale FX rates, a Balance snapshot mismatch): warning text
- * on the warning tint, inside a warning rule. Give the element `role="alert"`.
+ * on the warning tint, inside a warning rule. Give the element `role="status"`, or `role="alert"`
+ * when an action just raised it.
  */
 export const WARNING_NOTICE_CLASS = `${NOTICE_BASE} border-warning-rule bg-warning-tint text-warning`;
 /**

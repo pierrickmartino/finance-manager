@@ -298,9 +298,7 @@ test('j and k move between the groups listed', async ({ page }) => {
 test('the target badge is a status', async ({ page }) => {
   await page.goto('/unclassified');
   await expect(
-    page
-      .getByRole('status')
-      .filter({ hasText: /^(Target met|Above target · classify the largest groups first)$/ }),
+    page.getByRole('status').filter({ hasText: /^(Target met|Above target)$/ }),
   ).toBeVisible();
 });
 

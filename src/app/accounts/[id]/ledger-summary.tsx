@@ -1,3 +1,4 @@
+import { Fact, Facts } from '@/components/facts';
 import type { Formatter } from '@/lib/format';
 import type { Ledger } from '@/server/services/accounts/ledger';
 import type { ChfValue } from '@/server/services/fx';
@@ -68,16 +69,13 @@ export function LedgerSummary({ ledger, fmt }: LedgerSummaryProps) {
     },
   ];
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:flex sm:flex-wrap sm:gap-x-10">
+    <Facts>
       {figures.map(({ label, minor, tone, chf: value, isWideOnly: isHiddenOnPhone }) => (
-        <div key={label} className={`flex-col ${isHiddenOnPhone ? 'hidden sm:flex' : 'flex'}`}>
-          <dt className="text-xs text-muted">{label}</dt>
-          <dd className={`font-semibold tabular-nums ${tone}`}>
-            {fmt.amount(minor, { currency })}
-            {value !== undefined && <ChfLine chf={value} fmt={fmt} />}
-          </dd>
-        </div>
+        <Fact key={label} label={label} tone={tone} isWideOnly={isHiddenOnPhone}>
+          {fmt.amount(minor, { currency })}
+          {value !== undefined && <ChfLine chf={value} fmt={fmt} />}
+        </Fact>
       ))}
-    </dl>
+    </Facts>
   );
 }

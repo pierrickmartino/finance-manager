@@ -1,5 +1,6 @@
 'use client';
 
+import { Fact, Facts } from '@/components/facts';
 import { TotalAmount } from '@/components/total-amount';
 import Link from 'next/link';
 import { EditButton } from '@/components/edit-button';
@@ -30,16 +31,13 @@ export function BankDetail({ summary, blocks, pointedAccount, onPointAccount }: 
     <article aria-label={bank.name} className="flex flex-col gap-4">
       <h2 className={SECTION_TITLE_CLASS}>{bank.name}</h2>
       {hasForeign && (
-        <dl aria-label="Totals by Currency" className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+        <Facts label="Totals by Currency">
           {byCurrency.map(({ currency, amountMinor }) => (
-            <div key={currency}>
-              <dt className="text-xs text-muted">In {currency}</dt>
-              <dd className="font-medium tabular-nums">
-                <TotalAmount minor={amountMinor} currency={currency} fmt={fmt} />
-              </dd>
-            </div>
+            <Fact key={currency} label={`In ${currency}`}>
+              <TotalAmount minor={amountMinor} currency={currency} fmt={fmt} />
+            </Fact>
           ))}
-        </dl>
+        </Facts>
       )}
       {accounts.length === 0 ? (
         <p className="text-sm text-muted">No Accounts at this Bank yet.</p>
