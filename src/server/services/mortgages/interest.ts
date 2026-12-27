@@ -9,13 +9,13 @@ export interface InterestRow {
 }
 
 /**
- * The Mortgage interest paid for the Mortgage's Tranches from `from` to `to`, by booking date
+ * The Mortgage interest paid for the Mortgages' Tranches from `from` to `to`, by booking date
  * (cash basis), newest first: each Transaction, or the sum of its Split lines, under an Expense
  * Category naming a Tranche (GLOSSARY: Mortgage interest). One row per Transaction and Tranche.
  */
 export async function loadMortgageInterest(
   db: Queryable,
-  mortgageId: string,
+  mortgageIds: readonly string[],
   range: { from: string; to: string },
 ): Promise<InterestRow[]> {
   const result = await db.query<InterestRow>(
@@ -36,11 +36,11 @@ export async function loadMortgageInterest(
        JOIN category c ON c.id = n.category_id
        JOIN category_group g ON g.id = c.group_id AND g.type = 'expense'
        JOIN "transaction" t ON t.id = n.transaction_id
-      WHERE tr.mortgage_id = $1
+      WHERE tr.mortgage_id = ANY($1::uuid[])
         AND t.booking_date BETWEEN $2 AND $3
       GROUP BY t.id, n.tranche_id
       ORDER BY t.booking_date DESC, t.created_at DESC, t.id DESC`,
-    [mortgageId, range.from, range.to],
+    [mortgageIds, range.from, range.to],
   );
   return result.rows;
 }

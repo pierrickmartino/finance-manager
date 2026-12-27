@@ -195,9 +195,9 @@ interface PeriodReads {
  * Each loan Account holding a Tranche, with its balance at the end of every day of the Period,
  * as the Account's balance is computed everywhere else (GLOSSARY: Outstanding balance).
  */
-async function loanAccountDailyBalances(
+export async function loanAccountDailyBalances(
   ctx: ServiceContext,
-  tranches: readonly TrancheRow[],
+  tranches: readonly { accountId: string }[],
   range: { from: string; to: string },
 ): Promise<PeriodReads['accountDaily']> {
   if (tranches.length === 0) return [];
@@ -224,7 +224,7 @@ async function readPeriod(
       tranches.map((tranche) => tranche.id),
       { from: null, to: range.to },
     ),
-    loadMortgageInterest(ctx.db, id, range),
+    loadMortgageInterest(ctx.db, [id], range),
     loadPledgedAccounts(ctx.db, id),
     loadIndirectAmortisation(ctx.db, id, range),
     loadRateTable(ctx, range),

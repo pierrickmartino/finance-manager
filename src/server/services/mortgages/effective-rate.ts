@@ -45,37 +45,43 @@ export function dailyBalances(
   });
 }
 
+/** The average of the daily balances; null with no day, or when one is unknown. */
+function averageOf(dailyBalances: readonly (number | null)[]): number | null {
+  const total = sumOrNull(dailyBalances);
+  return total === null || dailyBalances.length === 0 ? null : total / dailyBalances.length;
+}
+
 /**
- * Interest over the Period's average balance, as a yearly rate in basis points; null when the
+ * Interest over an average balance of `days` days, as a yearly rate in basis points; null when the
  * average balance owes nothing, or when either figure is unknown.
  */
 function annualised(
   interestMinor: number | null,
-  dailyBalances: readonly (number | null)[],
+  average: number | null,
+  days: number,
 ): number | null {
-  if (interestMinor === null || dailyBalances.length === 0) return null;
-  if (dailyBalances.some((balance) => balance === null)) return null;
-  const average =
-    (dailyBalances as number[]).reduce((sum, balance) => sum + balance, 0) / dailyBalances.length;
+  if (interestMinor === null || average === null) return null;
   // A Tranche owes a negative balance: nothing owed on average leaves nothing to rate.
   if (average >= 0) return null;
-  const yearly = (interestMinor / -average) * (DAYS_PER_YEAR / dailyBalances.length);
+  const yearly = (interestMinor / -average) * (DAYS_PER_YEAR / days);
   return Math.round(yearly * BASIS_POINTS);
 }
 
 /** A Tranche's Effective rate: its interest over its average balance, in its own Currency. */
 export function trancheEffectiveRate(interestMinor: number, daily: DailyBalances): number | null {
-  return annualised(interestMinor, daily.balances);
+  return annualised(interestMinor, averageOf(daily.balances), daily.balances.length);
 }
 
+/** Each loan Account's balance at the end of every day of a Period, in its own Currency. */
+type AccountDaily = readonly { currency: string; balances: readonly number[] }[];
+
 /**
- * The Mortgage's Effective rate: all its interest in CHF over its average Outstanding balance,
- * the balances of its loan Accounts (GLOSSARY: Outstanding balance), each day's in CHF at that
- * day's rate. `accounts` holds each loan Account's balance at the end of every day of the Period.
+ * The average Outstanding balance over the Period (negative: owed): the loan Accounts' balances
+ * (GLOSSARY: Outstanding balance), each day's in CHF at that day's rate; null with no Account, or
+ * when a day's balance has no rate.
  */
-export function mortgageEffectiveRate(
-  interestChfMinor: number | null,
-  accounts: readonly { currency: string; balances: readonly number[] }[],
+export function averageOutstanding(
+  accounts: AccountDaily,
   range: { from: string; to: string },
   rates: RateTable,
 ): number | null {
@@ -88,5 +94,24 @@ export function mortgageEffectiveRate(
       ),
     ),
   );
-  return annualised(interestChfMinor, outstanding);
+  return averageOf(outstanding);
+}
+
+/** An Effective rate from interest in CHF and the average Outstanding balance it was paid on. */
+export function effectiveRateOf(
+  interestChfMinor: number | null,
+  average: number | null,
+  range: { from: string; to: string },
+): number | null {
+  return annualised(interestChfMinor, average, periodDays(range).length);
+}
+
+/** The Mortgage's Effective rate: all its interest in CHF over its average Outstanding balance. */
+export function mortgageEffectiveRate(
+  interestChfMinor: number | null,
+  accounts: AccountDaily,
+  range: { from: string; to: string },
+  rates: RateTable,
+): number | null {
+  return effectiveRateOf(interestChfMinor, averageOutstanding(accounts, range, rates), range);
 }

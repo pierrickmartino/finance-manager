@@ -72,6 +72,7 @@ Signed out, there is no bar: the brand sits above a narrow column, centred on th
 - **Opening one.** The drawing is decorative: each column is a button named for its Real Estate and described by its amounts. Pressed, it widens into its Mortgages and Tranches (`section-detail.tsx`) while the others narrow and step back (hidden on a phone), and the figures roll to its own (`RollingAmount`); a row and its layer point at each other. The open one is in the URL (`?open=`); the back button and Escape close it.
 - **Motion.** It moves with `motion/react` under one `MotionConfig`, still under reduced motion.
 - **Amounts and limits.** Every amount is in whole CHF, and what is owed reads positive. A Loan-to-value above two thirds (first-rank lending) is `warning`, above 80% `negative` (`LOAN_TO_VALUE_TONE_CLASS`, `src/lib/mortgages/loan-to-value.ts`); within them it keeps `ink`.
+- **The Rate stress test.** Under the drawing, one card (`src/app/mortgages/rate-stress/`): today's debt, a native range input from 0% to 6% with 5% marked, and the figures a year at that rate gives, in `STATEMENT_HEADLINE_CLASS` so the page's own lead. An additional cost is written as a change, `negative` when it rises. Figures it cannot compare show a dash and say why. The rate is never saved (ADR-0050). With no debt the section is not there.
 - **Missing or sold.** A balance with no FX rate leaves its figures at a dash and its debt undrawn, and the page says so. A sold Real Estate is badged Sold.
 
 ## A Mortgage
