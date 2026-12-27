@@ -204,6 +204,28 @@ describe('readRateStress', () => {
     });
   });
 
+  it.each([
+    ['withholds it when an expense has no FX rate, as the Profit leaves it out', true],
+    ['still compares when only Unclassified money has none, as it is not in Profit', false],
+  ])('%s', async (_, isClassified) => {
+    const { book, food, interest } = await household();
+    const home = await createSecuredMortgage(t.ctx, { name: 'Home' });
+    const tranche = await seedTranche(home.id, 'Loan', 500_000_00);
+    await book('2026-01-31', -6_000_00, { categoryId: interest.id, trancheId: tranche.id });
+    const euros = await seedAccount('Euros', { kind: 'current', currency: 'EUR' });
+    const { id } = await createManualTransaction(t.ctx, {
+      accountId: euros,
+      bookingDate: '2026-02-01',
+      amountMinor: -900_00,
+      description: 'Holiday',
+    });
+    if (isClassified) await editClassification(t.ctx, id, { categoryId: food.id });
+
+    expect(await read()).toMatchObject({
+      year: { withheld: isClassified ? { kind: 'noFxRate' } : null },
+    });
+  });
+
   it('still compares after a Refinancing, though the new Tranche has no interest yet', async () => {
     const { book, interest } = await household();
     const home = await createSecuredMortgage(t.ctx, { name: 'Home' });

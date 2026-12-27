@@ -7,13 +7,14 @@ import type {
   RateStressYear,
   WithheldReason,
 } from '@/lib/mortgages/rate-stress';
-import { byGroupType, typeTotal } from '../analytics/by-group-type';
+import { byGroupType, cellCount, typeTotal } from '../analytics/by-group-type';
 import { loadDataStart } from '../analytics/data-start';
 import { flowFigures } from '../analytics/flow-figures';
 import { MIN_FLOWS_COVERAGE } from '../analytics/key-figure-change';
 import type { ServiceContext } from '../context';
 import { loadRateTable } from '../fx';
 import { runReportQuery } from '../reporting';
+import type { CellRef } from '../reporting/cell-ref';
 import { sumOrNull } from './chf';
 import { averageOutstanding, effectiveRateOf } from './effective-rate';
 import { loadMortgageInterest } from './interest';
@@ -27,6 +28,9 @@ import { loanAccountDailyBalances } from './period';
 
 /** How far above its average over the 12 months the debt may stand: a tenth. */
 const MAX_DEBT_GROWTH = 1.1;
+
+/** The Profit's Transactions in a report by Category group type: Income and Expense. */
+const PROFIT_CELL: CellRef = { row: { except: ['capital', null] } };
 
 interface TrancheAccount {
   trancheId: string;
@@ -58,13 +62,17 @@ interface WithheldFacts {
   /** The average debt over the 12 months; null when a day's has no FX rate. */
   averageOwedMinor: number | null;
   interestMinor: number | null;
+  /** Whether the Profit counts every Income and Expense: none left out for want of an FX rate. */
+  isProfitComplete: boolean;
   /** The Mortgages owing something with no interest booked, by name. */
   withoutInterest: string[];
 }
 
 function withheldReason(facts: WithheldFacts): WithheldReason | null {
   if (!facts.isCovered) return { kind: 'shortData' };
-  if (facts.interestMinor === null || facts.averageOwedMinor === null) return { kind: 'noFxRate' };
+  if (facts.interestMinor === null || facts.averageOwedMinor === null || !facts.isProfitComplete) {
+    return { kind: 'noFxRate' };
+  }
   if (facts.owedMinor > facts.averageOwedMinor * MAX_DEBT_GROWTH) return { kind: 'debtGrew' };
   if (facts.withoutInterest.length > 0) {
     return { kind: 'noInterest', mortgages: facts.withoutInterest };
@@ -92,6 +100,7 @@ async function readYear(
     runReportQuery(ctx, byGroupType({ kind: 'fixed', ...range })),
     loadDataStart(ctx),
   ]);
+  const { unconverted } = await cellCount(ctx, report, PROFIT_CELL);
   const byTranche = new Map(tranches.map((tranche) => [tranche.trancheId, tranche]));
   const interestMinor = sumOrNull(
     interest.map(
@@ -113,6 +122,7 @@ async function readYear(
       owedMinor,
       averageOwedMinor: average === null ? null : owedOf(average),
       interestMinor,
+      isProfitComplete: unconverted === 0,
       withoutInterest: mortgages
         .filter(({ id, outstandingBalanceMinor }) => outstandingBalanceMinor! < 0 && !paid.has(id))
         .map(({ name }) => name),
