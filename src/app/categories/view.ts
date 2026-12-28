@@ -6,7 +6,7 @@ import type {
 } from '@/server/services/categories';
 
 import type { PayeeSparklineInterval } from '@/app/payees/payee-sparkline';
-import { upward } from './stacked-bars';
+import { upward } from '@/lib/reporting/stacked-bars';
 
 /** The order the group list sections the types in. */
 export const TYPE_ORDER: readonly CategoryGroupType[] = ['income', 'expense', 'capital'];

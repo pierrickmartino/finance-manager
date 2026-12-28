@@ -33,7 +33,7 @@ import {
 import { CategoryIntervalChart } from './category-interval-chart';
 import { categoryTransactionsHref, groupTransactionsHref } from './category-links';
 import { categoriesHref, type CategoriesPageLocation } from './location';
-import { seriesColor } from './stacked-bars';
+import { seriesColor } from '@/lib/reporting/stacked-bars';
 import { TYPE_OPTIONS, TypeBadge } from './styles';
 
 interface GroupDetailProps {

@@ -313,6 +313,7 @@ export function legacyPeriod({ period, span, from }: LegacyPeriodParams): Period
  */
 export const PINNABLE_SECTIONS = [
   'income-vs-expense',
+  'capital-movements',
   'income-by-category',
   'spending-by-category',
   'profit-and-loss',

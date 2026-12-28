@@ -335,9 +335,12 @@ export function FlowAreas({ points: read, hasLegendElsewhere = false }: FlowArea
   const last = intervalLabel(points.at(-1)!);
 
   return (
-    // Its Card spans the page, no Card beside it to set its height: taller from `xl`, where it is widest.
-    <figure className="flex flex-col">
-      <div className="relative mt-2 mr-2 ml-14 h-48 xl:h-64" onBlur={pointer.onBlur}>
+    // The plot takes the height its Card has, up to a limit: the Card beside it may be the taller.
+    <figure className="flex flex-1 flex-col">
+      <div
+        className="relative mt-2 mr-2 ml-14 min-h-48 flex-1 xl:max-h-120 xl:min-h-64"
+        onBlur={pointer.onBlur}
+      >
         <PlotTicks ticks={ticksOf(values)} scale={scale} />
         <FlowPlot points={points} scale={scale} />
         {point && <ActivePoint point={point} index={active!} scale={scale} />}

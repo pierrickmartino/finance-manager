@@ -1,0 +1,95 @@
+'use client';
+
+import Link from 'next/link';
+import { useFormatter } from '@/components/formatter-provider';
+import { GROUP_LABEL_CLASS, ROW_LINK_CLASS } from '@/components/surface';
+import type {
+  CapitalDirection,
+  CapitalMovementsCard as Card,
+  CapitalSeries,
+  LinkedTotal,
+} from '@/lib/analytics/cards';
+import { CapitalBars, capitalColor } from './capital-bars';
+import type { CardProps } from './card-declaration';
+import { CardTile } from './card-tile';
+import { useMoney } from './marks';
+import { ownName, percent } from './ring';
+
+/**
+ * Capital movements (GLOSSARY): its bars by Interval, then money out by Category, money in (when
+ * there is any) and the net, each opening its Drill-down. Amounts are positive under their
+ * direction's name; only the net is signed, as the Profit and loss's Capital is, and is neither
+ * good nor bad, so it takes no colour.
+ */
+export function CapitalMovementsCard({ card, className, titleAside }: CardProps<Card>) {
+  const money = useMoney();
+  return (
+    <CardTile id={card.id} card={card} className={className} titleAside={titleAside}>
+      <CapitalBars intervals={card.intervals} series={card.series} />
+      <div className="flex flex-col gap-3">
+        <DirectionList name="Money out" direction="out" total={card.out} series={card.series} />
+        <DirectionList name="Money in" direction="in" total={card.in} series={card.series} />
+        <Link
+          href={card.net.href}
+          className={`flex items-baseline justify-between gap-3 border-t border-rule-strong px-2 pt-2 text-sm font-semibold pointer-coarse:py-3 ${ROW_LINK_CLASS}`}
+        >
+          <span>Net</span>
+          <span className="tabular-nums">{money(card.net.value ?? 0)}</span>
+        </Link>
+      </div>
+    </CardTile>
+  );
+}
+
+interface DirectionListProps {
+  name: string;
+  direction: CapitalDirection;
+  total: LinkedTotal;
+  series: readonly CapitalSeries[];
+}
+
+/** One direction: its total beside its name, then a row per Category with its amount and share. */
+function DirectionList({ name, direction, total, series }: DirectionListProps) {
+  const money = useMoney();
+  const fmt = useFormatter();
+  if (!total.value) return null;
+  return (
+    <div>
+      <Link
+        href={total.href}
+        className={`flex items-baseline justify-between gap-3 px-2 py-1 pointer-coarse:py-3 ${ROW_LINK_CLASS}`}
+      >
+        <span className={GROUP_LABEL_CLASS}>{name}</span>
+        <span className="text-sm font-medium tabular-nums">{money(total.value)}</span>
+      </Link>
+      <ul aria-label={name}>
+        {series.map((item) => {
+          const flow = item[direction];
+          if (!flow) return null;
+          const amount = fmt.amount(flow.total, { isWhole: true });
+          return (
+            <li key={item.key}>
+              <Link
+                href={flow.href}
+                title={item.label}
+                aria-label={`${item.label} ${amount} ${percent(flow.share)}`}
+                className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-sunken pointer-coarse:py-3"
+              >
+                <span
+                  aria-hidden
+                  className="size-2.5 rounded-full"
+                  style={{ backgroundColor: capitalColor(item) }}
+                />
+                <span className="truncate">{ownName(item.label)}</span>
+                <span className="tabular-nums">{amount}</span>
+                <span className="w-9 text-right text-muted tabular-nums">
+                  {percent(flow.share)}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

@@ -153,8 +153,67 @@ export interface EurFxRateCard extends CardBase {
   staleReason: string | null;
 }
 
+/** The two ways Capital moves: money out leads (GLOSSARY: Capital movements). */
+export type CapitalDirection = 'out' | 'in';
+
+/** One Interval of the Card's Period, as its chart and the prompt name it. */
+export interface CapitalInterval {
+  key: string;
+  label: string;
+  isPartial: boolean;
+  /** Partial for starting after its first day; a partial one that isn't is still running. */
+  isCutShort?: boolean;
+}
+
+/** An amount in one direction, positive whichever it is, opening the Transactions behind it. */
+export interface CapitalFigure {
+  /** CHF minor units; 0 where nothing was booked. */
+  value: number;
+  href: string;
+}
+
+/** What a Category moved in one direction: its total, its share of that direction, by Interval. */
+export interface CapitalFlow {
+  total: number;
+  /** 0–1. */
+  share: number;
+  href: string;
+  /** One per Interval of the Card, in their order. */
+  cells: CapitalFigure[];
+}
+
+/** A Capital Category, or "Other"; null in a direction it never moved in. */
+export interface CapitalSeries {
+  key: string;
+  label: string;
+  /** Its step of the ramp, 0 (`ramp-1`) for the largest, the same both ways; null for "Other". */
+  slot: number | null;
+  out: CapitalFlow | null;
+  in: CapitalFlow | null;
+  /** On "Other" alone: the Categories it folds, largest movement first. */
+  folded?: CapitalSeries[];
+}
+
+/**
+ * Capital movements: the Capital of its Period as bars per Interval stacked by Category, money out
+ * above the zero line and money in below, then each direction's Categories and total, and the net.
+ * Each amount goes by its own sign, so a sale and a purchase in one Category never net.
+ */
+export interface CapitalMovementsCard extends CardBase {
+  id: 'capital-movements';
+  intervals: CapitalInterval[];
+  /** Largest movement (out plus in) first, the five largest named, then "Other". */
+  series: CapitalSeries[];
+  /** Each direction's total, positive; null when nothing moved that way. */
+  out: LinkedTotal;
+  in: LinkedTotal;
+  /** Money in less money out, signed: the Profit and loss's Capital over the same Period. */
+  net: LinkedTotal;
+}
+
 export type AnalyticsCard =
   | IncomeVsExpenseCard
+  | CapitalMovementsCard
   | IncomeByCategoryCard
   | SpendingByCategoryCard
   | ProfitPerIntervalCard

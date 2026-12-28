@@ -127,6 +127,7 @@ describe('Critique prompt', () => {
       'Account balances in CHF',
       'Income by Category',
       'Spending by Category',
+      'Capital movements',
       'Profit per interval',
       'EUR FX rate',
     ]);
@@ -637,6 +638,103 @@ describe('Critique prompt', () => {
     );
     const card = await loadSection(t.ctx, MONTHLY, 'spendingByCategory');
     expect(card.total.value).toBe(-40_060);
+  });
+
+  /** Books Capital on an Account, each Category's amounts by booking date. */
+  async function seedCapital(
+    account: Account,
+    bookings: Record<string, [string, number][]>,
+  ): Promise<void> {
+    const wealth = await createCategoryGroup(t.ctx, { name: 'Wealth', type: 'capital' });
+    for (const [name, rows] of Object.entries(bookings)) {
+      const category = await createCategory(t.ctx, { groupId: wealth.id, name });
+      await seedClassified(
+        t.ctx,
+        account,
+        rows.map(([bookingDate, amountMinor]) => ({
+          bookingDate,
+          amountMinor,
+          rawDescription: 'ZYX CAPITAL 0099',
+          classify: { categoryId: category.id, payeeName: 'Zyx Notary' },
+        })),
+      );
+    }
+  }
+
+  it('states the Capital movements by direction, Category and Interval, with no date or Payee', async () => {
+    fixToday('2025-05-20');
+    const account = await household();
+    await seedCapital(account, {
+      Property: [
+        ['2024-09-12', -8_000_000],
+        ['2025-02-14', 30_000_000],
+      ],
+      Notary: [['2024-09-13', -500_000]],
+    });
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY);
+
+    // 80'000 and 5'000 out, 300'000 in.
+    expect(section(text, 'Capital movements')).toBe(
+      [
+        '## Capital movements',
+        '',
+        'Period: Last 12 months, 21 May 2024 – 20 May 2025 (today).',
+        'Capital is large one-off movements of wealth, such as a property sale or a pension buy-in. It is neither income nor expense. Transfers between our own Accounts, such as mortgage principal repaid or a 3a contribution, are not in it.',
+        "Amounts are shown positive under Money out and Money in, with each part's share of its direction. Money in is never netted against money out; only the net is signed.",
+        '',
+        "Money out: CHF 85'000",
+        "- Wealth › Property: CHF 80'000 (94.1%)",
+        "- Wealth › Notary: CHF 5'000 (5.9%)",
+        '',
+        "Money in: CHF 300'000",
+        "- Wealth › Property: CHF 300'000 (100.0%)",
+        '',
+        "Net: CHF 215'000",
+        '',
+        '| Interval | Category | Money out | Money in |',
+        '| --- | --- | ---: | ---: |',
+        "| Sep 2024 | Wealth › Property | CHF 80'000 | CHF 0 |",
+        "| Sep 2024 | Wealth › Notary | CHF 5'000 | CHF 0 |",
+        "| Feb 2025 | Wealth › Property | CHF 0 | CHF 300'000 |",
+        '',
+        'Intervals with no Capital are left out.',
+      ].join('\n'),
+    );
+    expect(text).not.toMatch(/zyx/i);
+  });
+
+  it('names every Capital Category, those the Card folds into "Other" included', async () => {
+    fixToday('2025-05-20');
+    const account = await household();
+    await seedCapital(
+      account,
+      Object.fromEntries(
+        ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'].map(
+          (name, i): [string, [string, number][]] => [name, [['2025-02-03', -(9 - i) * 10_000]]],
+        ),
+      ),
+    );
+
+    const capital = section(await buildCritiquePrompt(t.ctx, MONTHLY), 'Capital movements');
+
+    expect(capital).toContain('- Wealth › I: CHF 100 (2.2%)');
+    expect(capital).toContain('| Feb 2025 | Wealth › I | CHF 100 | CHF 0 |');
+    expect(capital).not.toContain('Other');
+    expect(capital).not.toContain('Money in:');
+  });
+
+  it('says when no Capital moved, over its Card Period when pinned', async () => {
+    fixToday('2025-05-20');
+    await household();
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY, {
+      'capital-movements': 'year-to-date',
+    });
+
+    const capital = section(text, 'Capital movements');
+    expect(capital).toContain('Card Period: Year to date, 1 Jan – 20 May 2025 (today), pinned');
+    expect(capital).toContain('No Capital moved.');
   });
 
   it('says which Categories "Other" folds, largest first, a refund among them negative', async () => {

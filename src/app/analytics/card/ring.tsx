@@ -77,7 +77,8 @@ function lookOf(slice: RingSlice): SliceLook {
   return { fill, edge: counterOr(NO_EDGE), swatchEdge: NO_EDGE };
 }
 
-function percent(share: number): string {
+/** A share in whole percents, a sliver never read as nothing: "94%", "<1%". */
+export function percent(share: number): string {
   const value = share * 100;
   return value > 0 && value < 1 ? '<1%' : `${Math.round(value)}%`;
 }
@@ -85,7 +86,7 @@ function percent(share: number): string {
 type Money = (minor: number) => string;
 
 /** A part's own name: the last step of "Group › Category". */
-function ownName(label: string): string {
+export function ownName(label: string): string {
   return label.split(' › ').at(-1) ?? label;
 }
 

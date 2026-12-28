@@ -1,9 +1,10 @@
 import { CHART_PALETTE } from '@/components/chart-palette';
-import type { CategoryGroupType, CategoryTotalInterval } from '@/server/services/categories';
+import type { CategoryGroupType } from '@/server/services/categories';
 
 /**
- * The Categories page's chart (docs/design-system/charts.md, "Charts"): one bar per Interval of the
- * Period, stacked by the group's Categories in their order, each in its series colour. Drawn in the
+ * The stacked bars of the Categories page and of Analytics' Capital movements
+ * (docs/design-system/charts.md, "Charts"): one bar per Interval of the
+ * Period, stacked by its Categories in their order, each in its series colour. Drawn in the
  * group's own direction (GLOSSARY, Category total): money out up for Expense and Capital, money in
  * up for Income; what runs the other way (a refund) hangs below the zero line, stacking down.
  * Positions are % of the plot's height, from its top. Amounts in CHF minor units.
@@ -31,33 +32,38 @@ export interface StackedSegment {
   valueMinor: number;
 }
 
-export interface StackedBar {
-  interval: CategoryTotalInterval;
+/** What the bars read of an Interval: a series' net in it, signed as booked. */
+interface StackedInterval {
+  valueMinor: number;
+}
+
+export interface StackedBar<Interval extends StackedInterval> {
+  interval: Interval;
   /** The Categories with something in the Interval, in their order. */
   segments: StackedSegment[];
   /** The net of every Category in the Interval, signed as booked. */
   totalMinor: number;
 }
 
-export interface StackedBarsPlot {
+export interface StackedBarsPlot<Interval extends StackedInterval> {
   /** Where the zero line sits, in % of the plot from its top. */
   zeroTop: number;
   /** The tallest stack in the group's direction, in minor units: what the plot's top stands for. */
   topMinor: number;
-  bars: StackedBar[];
+  bars: StackedBar<Interval>[];
 }
 
-export interface StackedSeries {
+export interface StackedSeries<Interval extends StackedInterval> {
   id: string;
   /** The same Intervals for every series, oldest first. */
-  intervals: readonly CategoryTotalInterval[];
+  intervals: readonly Interval[];
 }
 
 /** Each Interval's bar, on one scale spanning the tallest stack up and the deepest down. */
-export function stackedBars(
+export function stackedBars<Interval extends StackedInterval>(
   type: CategoryGroupType,
-  series: readonly StackedSeries[],
-): StackedBarsPlot {
+  series: readonly StackedSeries<Interval>[],
+): StackedBarsPlot<Interval> {
   const intervals = series[0]?.intervals ?? [];
   const sums = intervals.map((_, i) => {
     const values = series.map((s) => upward(type, s.intervals[i]!.valueMinor));
@@ -73,7 +79,7 @@ export function stackedBars(
   const zeroTop = range === 0 ? 100 : (up / range) * 100;
   const scale = (minor: number) => (range === 0 ? 0 : (minor / range) * 100);
 
-  const bars = intervals.map((interval, i): StackedBar => {
+  const bars = intervals.map((interval, i): StackedBar<Interval> => {
     let above = zeroTop;
     let below = zeroTop;
     const segments = series.flatMap((s): StackedSegment[] => {
