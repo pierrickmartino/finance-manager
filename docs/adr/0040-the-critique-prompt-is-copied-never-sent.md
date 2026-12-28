@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted (amended by ADR-0062: the prompt also carries Financial health, over the page's Period)
 ---
 
 # The Critique prompt is copied, never sent
