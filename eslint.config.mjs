@@ -91,6 +91,9 @@ const config = [
       // Standalone packages and fixture scripts with their own tooling.
       'tools/**',
       'test/fixtures/**',
+      // Tinka, a local design canvas, and the experiments on its boards (TINKA.md).
+      'tinka/**',
+      'design/boards/**',
       // Agent tooling, including other agents' worktrees under .claude/worktrees, and the
       // skills vendored for other agents (their bundled scripts are not the app's code).
       '.claude/**',

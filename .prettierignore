@@ -9,6 +9,9 @@ next-env.d.ts
 test/fixtures
 # Standalone packages keep their own formatting.
 tools
+# Tinka writes its own files, and its boards hold experiments (TINKA.md).
+tinka
+design/boards
 # Markdown docs and skills are hand-formatted.
 *.md
 .agents
