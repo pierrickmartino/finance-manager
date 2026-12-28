@@ -24,9 +24,8 @@ import { flowTone } from './flow-tones';
 import { useMoney } from './marks';
 import { ownName, percent } from './part-words';
 
-/** A swatch, a name, then the figures: an amount and its share, or Now, Then and Change. */
-const SINGLE_COLUMNS = 'grid-cols-[auto_minmax(0,1fr)_auto_auto]';
-const COMPARED_COLUMNS = 'grid-cols-[auto_minmax(0,1fr)_auto_auto_auto]';
+/** A swatch, a name, then an amount and its change or, when not compared, its share. */
+const COLUMNS = 'grid-cols-[auto_minmax(0,1fr)_auto_auto]';
 const SUBGRID_CLASS = 'col-span-full grid grid-cols-subgrid';
 const ROW_CLASS = `${SUBGRID_CLASS} items-center rounded-md px-2 py-1.5 pointer-coarse:py-3`;
 
@@ -43,21 +42,18 @@ function spokenEarlier(earlier: EarlierAmount | null, fmt: Formatter): string {
 
 /**
  * Capital movements as a statement (docs/design-system/charts.md, "Capital movements"): money out
- * by Category, money in, then the net, each over the Period and, when compared, over the
- * Comparison period with its change. Every row is on one grid, so each column reads down.
+ * by Category, money in, then the net, each over the Period and, when compared, with its change
+ * against the Comparison period. Every row is on one grid, so each column reads down.
  */
 export function CapitalList({ card }: { card: CapitalMovementsCard }) {
   const { changes } = card.comparison;
   return (
-    <div
-      className={`grid gap-x-2 text-sm @lg:gap-x-4 ${changes ? COMPARED_COLUMNS : SINGLE_COLUMNS}`}
-    >
+    <div className={`grid gap-x-2 text-sm @lg:gap-x-4 ${COLUMNS}`}>
       {changes && (
-        // Each row's own words name both stretches.
+        // Each row's own words name both stretches, the earlier amount included.
         <div aria-hidden className={`${SUBGRID_CLASS} px-2 pb-1 text-right ${GROUP_LABEL_CLASS}`}>
           <span className="col-span-2 text-left">in {BASE_CURRENCY}</span>
           <span>Now</span>
-          <span>Then</span>
           <span>Change</span>
         </div>
       )}
@@ -168,17 +164,13 @@ function CategoryRow({ row, direction }: { row: CapitalRow; direction: CapitalDi
   );
 }
 
-/** Now, Then and Change; a dash where nothing was booked. */
+/** Now, a dash where nothing was booked, and Change. */
 function ComparedCells({ now, earlier }: { now: number; earlier: EarlierAmount }) {
   const fmt = useFormatter();
-  const written = (minor: number) => (minor === 0 ? '–' : wholeAmount(minor, fmt));
   return (
     <>
-      <span className="text-right tabular-nums">{written(now)}</span>
+      <span className="text-right tabular-nums">{now === 0 ? '–' : wholeAmount(now, fmt)}</span>
       <span className="text-right font-normal text-muted tabular-nums">
-        {written(earlier.value)}
-      </span>
-      <span className="text-right font-normal tabular-nums">
         {rowChangeText(earlier.change, fmt)}
       </span>
     </>

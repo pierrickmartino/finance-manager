@@ -112,12 +112,12 @@ for (const width of [1440, 390]) {
         await expect(breakdown.locator('[data-ring="then"]')).toBeVisible();
         await expect(breakdown.getByTestId('ring')).toContainText(/then [\d']+$/);
       }
-      // Capital movements states both stretches: Now, Then and Change, the net included.
+      // Capital movements shows Now and Change, and says what it was then.
       const capital = region(page, 'Capital movements');
       const out = capital.getByRole('list', { name: 'Money out' });
       await expect(
         out.getByRole('link', { name: /› Property 80'000 .+, then 20'000, change \+60'000$/ }),
-      ).toHaveText("Property80'00020'000+60'000");
+      ).toHaveText("Property80'000+60'000");
       // What has nothing now is a row of its own, opening nothing.
       const notary = out.getByRole('listitem').last();
       await expect(notary).toContainText(/› Notary none now, then 5'000, change -5'000/);
