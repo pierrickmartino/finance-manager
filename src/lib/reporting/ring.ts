@@ -77,18 +77,23 @@ export function shareParts(data: ChartSource, options: DonutOptions = {}): RingP
     }));
 }
 
+/** Where each share of a whole turn starts and ends, one after the other, clockwise from the top. */
+export function turnArcs(shares: number[]): { start: number; end: number }[] {
+  return shares.map((share, i) => {
+    const start = shares.slice(0, i).reduce((angle, earlier) => angle + earlier * TURN, 0);
+    return { start, end: start + share * TURN };
+  });
+}
+
 export function ringSlices(data: ChartSource, options: DonutOptions = {}): RingSlice[] {
   const ordered = shareParts(data, { namedParts: RING_TONES, ...options });
   const wholeSign = Math.sign(data.total ?? ordered.reduce((sum, part) => sum + part.value, 0));
-  const starts = ordered.map((_, i) =>
-    ordered.slice(0, i).reduce((angle, part) => angle + part.share * TURN, 0),
-  );
+  const arcs = turnArcs(ordered.map(({ share }) => share));
   return ordered.map((part, i) => ({
     ...part,
     isCounter: wholeSign !== 0 && Math.sign(part.value) === -wholeSign,
     tone: Math.min(i, RING_TONES - 1),
-    start: starts[i]!,
-    end: starts[i]! + part.share * TURN,
+    ...arcs[i]!,
   }));
 }
 

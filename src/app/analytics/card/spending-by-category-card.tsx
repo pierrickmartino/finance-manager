@@ -3,12 +3,11 @@ import type { CardDeclaration, CardProps } from './card-declaration';
 import { CardChange, EmptyCardChange } from './card-change';
 import { CardTile } from './card-tile';
 import { MoneyRing } from './money-ring';
-import { SpendingVariants } from './prototype/spending-variants';
 import { UnclassifiedNote } from './unclassified-note';
 
 /**
- * Spending by Category: a large ring, half the Card beside its list, each Category by its own
- * name, amount and share. Its title and ring say what it shows, so it has no lead or facts. Its
+ * Spending by Category: a ring beside its list, the Comparison period's inside it, each Category by
+ * its own name, with its amount and share now and then. Its title and ring say what it shows, so it has no lead or facts. Its
  * amounts read as spending, positive, as the Profit and loss's Expense does; the money out
  * still Unclassified counts in its total, so a line under the ring says how much, and the total
  * reconciles with Expense: Spent = Expense + Unclassified money out. Unclassified money in is no
@@ -24,17 +23,13 @@ export function SpendingByCategoryCard({ card, className, titleAside }: CardProp
       titleAside={titleAside}
       header={<CardChange change={changes?.total ?? null} note={note} />}
     >
-      {/* PROTOTYPE: `?variant=` swaps the ring for another drawing. */}
-      <SpendingVariants card={card}>
-        <MoneyRing
-          slices={card.slices}
-          changes={changes}
-          total={card.total}
-          totalLabel="Spent"
-          isOutflow
-          isLarge
-        />
-      </SpendingVariants>
+      <MoneyRing
+        slices={card.slices}
+        changes={changes}
+        total={card.total}
+        totalLabel="Spent"
+        isOutflow
+      />
       <UnclassifiedNote
         slices={card.slices}
         leftOut={{ value: card.unclassifiedIn, direction: 'in' }}

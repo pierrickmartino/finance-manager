@@ -20,7 +20,7 @@ test("Spending by Category's ring lays out from its Card's width: list beside on
   await seedPurchase(Date.now());
   const spending = card(page, 'Spending by Category');
 
-  // A third of a 1920px window is past the Card's `@md` (28rem); a third of 1280px is not.
+  // Half of a 1920px window is past the Card's `@lg` (32rem); a phone is not.
   await page.setViewportSize({ width: 1920, height: 900 });
   await page.goto('/analytics');
   await expect(spending.getByTestId('ring-list')).toBeVisible();

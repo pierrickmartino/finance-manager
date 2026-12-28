@@ -2,8 +2,8 @@ import type { CapitalDirection } from '@/lib/analytics/cards';
 
 /**
  * The flat tones of the parts of a flow (docs/design-system/charts.md, "Capital movements" and
- * "Rings"), the largest part first, `RING_TONES` long: money in takes the ramp, money out the red
- * of Profit per interval's losses. Variables are written out, as Tailwind only emits a theme
+ * "Rings"), the largest part first, `RING_TONES` long: money in takes the ramp, as every ring
+ * does, and the Capital movements' money out the red of Profit per interval's losses. Variables are written out, as Tailwind only emits a theme
  * variable a source file names.
  */
 
@@ -30,6 +30,9 @@ const TONES: Record<CapitalDirection, readonly string[]> = { in: IN_TONES, out: 
 
 /** "Other"'s tone, in either direction. */
 const OTHER_TONE = 'var(--color-rule-strong)';
+
+/** The tone of the part at `slot` of a ring, whichever way its money moved; null for "Other". */
+export const ringTone = (slot: number | null): string => flowTone('in', slot);
 
 /** The tone of the part at `slot` of a flow, null for "Other". */
 export function flowTone(direction: CapitalDirection, slot: number | null): string {

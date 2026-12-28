@@ -95,14 +95,23 @@ for (const width of [1440, 390]) {
 
       // More income is good, more spending is not, and Capital is neither.
       const income = region(page, 'Income by Category');
-      await expect(income.getByRole('link', { name: /› Salary .+, change \+500$/ })).toBeVisible();
+      await expect(
+        income.getByRole('link', { name: /› Salary 8'500 .+, then 8'000 .+, change \+500$/ }),
+      ).toBeVisible();
       const spending = region(page, 'Spending by Category');
       await expect(
-        spending.getByRole('link', { name: /› Groceries .+, change \+250$/ }),
+        spending.getByRole('link', { name: /› Groceries 1'250 .+, then 1'000 .+, change \+250$/ }),
       ).toBeVisible();
-      await expect(spending.getByRole('listitem').filter({ hasText: 'None now' })).toContainText(
-        `Living ${suffix} › Travel -2'400`,
-      );
+      await expect(
+        spending.getByRole('listitem').filter({ hasText: `Living ${suffix} › Travel` }),
+      ).toContainText(/none now, then [\d']+ .+, change -[\d']+/);
+
+      // The Comparison period is a ring of its own inside the Period's.
+      for (const breakdown of [income, spending]) {
+        await expect(breakdown.locator('[data-ring="now"]')).toBeVisible();
+        await expect(breakdown.locator('[data-ring="then"]')).toBeVisible();
+        await expect(breakdown.getByTestId('ring')).toContainText(/then [\d']+$/);
+      }
       const capital = region(page, 'Capital movements');
       const out = capital.getByRole('list', { name: 'Money out' });
       await expect(

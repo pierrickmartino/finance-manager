@@ -20,13 +20,7 @@ export function IncomeByCategoryCard({ card, className, titleAside }: CardProps<
       titleAside={titleAside}
       header={<CardChange change={changes?.total ?? null} note={note} />}
     >
-      <MoneyRing
-        slices={card.slices}
-        changes={changes}
-        total={card.total}
-        totalLabel="Received"
-        isLarge
-      />
+      <MoneyRing slices={card.slices} changes={changes} total={card.total} totalLabel="Received" />
       <UnclassifiedNote
         slices={card.slices}
         leftOut={{ value: -card.unclassifiedOut, direction: 'out' }}

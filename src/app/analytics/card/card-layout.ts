@@ -4,20 +4,21 @@
  * module, so the server-rendered placeholder can read them too.
  */
 
-/** The ring's geometry, in px: its box (and viewBox), and its outer and inner radii. */
-export const RING = { size: 160, outer: 78, inner: 52 } as const;
-
-/** The ring's box at its own size. */
-export const RING_SIZE_CLASS = 'size-40';
+/**
+ * The rings' geometry, in SVG units: the box (and viewBox) they share, and each one's outer and
+ * inner radii. The Comparison period's stands inside the Period's, thinner.
+ */
+export const RING = { size: 160, outer: 78, inner: 60 } as const;
+export const EARLIER_RING = { size: RING.size, outer: 56, inner: 49 } as const;
 
 /**
- * A large ring's box (Analytics' Spending by Category): half the Card's width beside its list
- * from `@md`; below, as wide as a phone allows. The SVG scales with it.
+ * The rings' box: two fifths of the Card's width beside the list from `@lg`, which leaves its
+ * columns of amounts room; below, as wide as a phone allows. The SVG scales with it.
  */
-export const RING_LARGE_CLASS = 'aspect-square w-full max-w-64 @md:w-1/2 @md:max-w-none';
+export const RING_SIZE_CLASS = 'aspect-square w-full max-w-64 @lg:w-2/5 @lg:max-w-none';
 
-/** A ring and its list: the list below the ring under `@md`, beside it from `@md`. */
-export const RING_LAYOUT_CLASS = 'flex flex-col items-center gap-6 @md:flex-row';
+/** The rings and their list: the list below them under `@lg`, beside them from `@lg`. */
+export const RING_LAYOUT_CLASS = 'flex flex-col items-center gap-6 @lg:flex-row';
 
 /** A ring's list: the Card's width below the ring, the rest of the row beside it. */
-export const RING_LIST_CLASS = 'flex w-full flex-col @md:w-auto @md:flex-1';
+export const RING_LIST_CLASS = 'w-full @lg:w-auto @lg:min-w-0 @lg:flex-1';
