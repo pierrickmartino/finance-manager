@@ -112,12 +112,22 @@ for (const width of [1440, 390]) {
         await expect(breakdown.locator('[data-ring="then"]')).toBeVisible();
         await expect(breakdown.getByTestId('ring')).toContainText(/then [\d']+$/);
       }
+      // Capital movements states both stretches: Now, Then and Change, the net included.
       const capital = region(page, 'Capital movements');
       const out = capital.getByRole('list', { name: 'Money out' });
       await expect(
-        out.getByRole('link', { name: /› Property .+, change \+60'000$/ }),
-      ).toBeVisible();
-      await expect(out.getByRole('listitem').last()).toContainText('None now (1)');
+        out.getByRole('link', { name: /› Property 80'000 .+, then 20'000, change \+60'000$/ }),
+      ).toHaveText("Property80'00020'000+60'000");
+      // What has nothing now is a row of its own, opening nothing.
+      const notary = out.getByRole('listitem').last();
+      await expect(notary).toContainText(/› Notary none now, then 5'000, change -5'000/);
+      await expect(notary.getByRole('link')).toHaveCount(0);
+      await expect(capital.getByRole('link', { name: /^Money out / })).toHaveAccessibleName(
+        "Money out CHF 80'000, then 25'000, change +55'000",
+      );
+      await expect(capital.getByRole('link', { name: /^Net / })).toHaveAccessibleName(
+        "Net CHF -80'000, then -25'000, change -55'000",
+      );
 
       // The rows never push the page sideways.
       const overflow = await page.evaluate(
