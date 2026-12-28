@@ -407,7 +407,7 @@ On Analytics, a stretch's Income plus the money in still Unclassified: the total
 _Avoid_: Income total, earned, inflow
 
 **Capital movements**:
-The Card of Analytics that shows what the Capital of its Period is made of and when it moved: money out by Capital Category first, then money in, then the net of the two, which is the Profit and loss's Capital over the same Period. It counts no Transfer, so neither a Principal repayment nor a 3a contribution made as one is in it, and nothing still Unclassified.
+The Card of Analytics that shows what the Capital of its Period is made of and when it moved: money out by Capital Category first, then money in, then the net of the two, which is the Profit and loss's Capital over the same Period. Each amount counts as out or in by its own sign, a Split line's own: unlike a Category total, a sale and a purchase in one Category never net, and a refund is money in. It counts no Transfer, so neither a Principal repayment nor a 3a contribution made as one is in it, and nothing still Unclassified.
 _Avoid_: Capital outflow, capital flow, investments
 
 **EUR FX rate Card**:
