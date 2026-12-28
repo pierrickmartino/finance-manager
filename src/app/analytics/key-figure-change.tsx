@@ -6,7 +6,7 @@ import type { KeyFigureChange } from '@/server/services/analytics';
 import { BASE_CURRENCY } from '@/lib/currency';
 
 /** Good in `positive`, bad in `negative`: more spending never shows in green. */
-function toneOf(isGood: boolean | null): string {
+export function toneOf(isGood: boolean | null): string {
   if (isGood === null) return 'text-muted';
   return isGood ? 'text-positive' : 'text-negative';
 }

@@ -68,11 +68,15 @@ test('Capital movements states money out and in apart, beside Income vs. expense
     await page.goto('/analytics');
     const card = region(page, 'Capital movements');
 
+    // Each with its change, when the Transactions reach back far enough to compare.
     // The purchase shows whole, though a larger sale came in under the same Category.
     const out = card.getByRole('list', { name: 'Money out' }).getByRole('link');
-    await expect(out).toHaveText([/^Property80'000\d+%$/, /^Notary5'000\d+%$/]);
+    await expect(out).toHaveText([
+      /^Property80'000(\+80'000)?\d+%$/,
+      /^Notary5'000(\+5'000)?\d+%$/,
+    ]);
     const moneyIn = card.getByRole('list', { name: 'Money in' }).getByRole('link');
-    await expect(moneyIn).toHaveText([/^Property300'000100%$/]);
+    await expect(moneyIn).toHaveText([/^Property300'000(\+300'000)?100%$/]);
     await expect(card.getByRole('link', { name: /^Net/ })).toHaveText("NetCHF 215'000");
 
     // Beside Income vs. expense from `xl`, half the page each.

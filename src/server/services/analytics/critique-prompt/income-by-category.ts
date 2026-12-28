@@ -8,6 +8,6 @@ export async function incomeByCategorySection({ sections }: AnalyticsView): Prom
     empty: 'No income to break down by Category.',
     amounts: 'Money received',
     total: 'Received',
-    leftOut: { value: -card.unclassifiedOut, direction: 'out' },
+    leftOut: { value: 0 - card.unclassifiedOut, direction: 'out' },
   });
 }

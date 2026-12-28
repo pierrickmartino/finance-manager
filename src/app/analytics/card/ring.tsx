@@ -1,9 +1,15 @@
 'use client';
 
+import { useFormatter } from '@/components/formatter-provider';
 import { ROW_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
 import { useId, useState } from 'react';
-import type { CapitalDirection, LinkedTotal } from '@/lib/analytics/cards';
+import type {
+  AmountChange,
+  CapitalDirection,
+  LinkedTotal,
+  RingChanges,
+} from '@/lib/analytics/cards';
 import { ringArcPath, type RingSlice } from '@/lib/reporting/ring';
 import {
   RING,
@@ -12,6 +18,7 @@ import {
   RING_LIST_CLASS,
   RING_SIZE_CLASS,
 } from './card-layout';
+import { GoneRow, RowChange, spokenChange } from './card-change';
 import { flowTone } from './flow-tones';
 
 /**
@@ -129,6 +136,8 @@ interface DonutRingProps {
   slices: RingSlice[];
   /** Which way its money moved: the tones it is drawn in. */
   direction: CapitalDirection;
+  /** Each part's change against the Comparison period, in its row; null when not compared. */
+  changes: RingChanges | null;
   /** In the hole, opening every Transaction in the ring. */
   total: LinkedTotal;
   money: Money;
@@ -143,6 +152,7 @@ interface DonutRingProps {
 export function DonutRing({
   slices,
   direction,
+  changes,
   total,
   money,
   bareMoney,
@@ -218,6 +228,7 @@ export function DonutRing({
             <LegendRow
               slice={slice}
               direction={direction}
+              change={changes?.parts[slice.label]}
               money={isLarge ? bareMoney : money}
               isActive={active === i}
               isPlain={isLarge}
@@ -225,6 +236,7 @@ export function DonutRing({
             />
           </li>
         ))}
+        {changes && <GoneRow gone={changes.gone} />}
       </ul>
     </figure>
   );
@@ -233,6 +245,8 @@ export function DonutRing({
 interface LegendRowProps {
   slice: RingSlice;
   direction: CapitalDirection;
+  /** Against the Comparison period; undefined when not compared. */
+  change: AmountChange | undefined;
   money: Money;
   isActive: boolean;
   /** By its own name, the full name in its accessible name and tooltip. */
@@ -241,18 +255,27 @@ interface LegendRowProps {
 }
 
 /**
- * A part's swatch, name, signed amount and share; a link to its Transactions when it has one.
+ * A part's swatch, name, signed amount, its change when compared, and share; a link to its Transactions when it has one.
  */
-function LegendRow({ slice, direction, money, isActive, isPlain, onFocus }: LegendRowProps) {
+function LegendRow({
+  slice,
+  direction,
+  change,
+  money,
+  isActive,
+  isPlain,
+  onFocus,
+}: LegendRowProps) {
+  const fmt = useFormatter();
   const { fill, swatchEdge } = lookOf(slice, direction);
   const fullName = isPlain
-    ? `${slice.label} ${money(slice.value)} ${percent(slice.share)}`
+    ? `${slice.label} ${money(slice.value)} ${percent(slice.share)}${spokenChange(change, fmt)}`
     : undefined;
   const row = (
     <span
       title={isPlain ? slice.label : undefined}
       aria-label={slice.href ? undefined : fullName}
-      className={`grid grid-cols-[auto_1fr_auto_auto] items-center gap-2 rounded-md px-2 py-1.5 text-sm pointer-coarse:py-3 ${isActive ? 'bg-sunken' : ''}`}
+      className={`grid ${change ? 'grid-cols-[auto_1fr_auto_auto_auto]' : 'grid-cols-[auto_1fr_auto_auto]'} items-center gap-2 rounded-md px-2 py-1.5 text-sm pointer-coarse:py-3 ${isActive ? 'bg-sunken' : ''}`}
     >
       {/* An SVG dot, so it takes the slice's own look, edge included. */}
       <svg viewBox="0 0 10 10" className="h-2.5 w-2.5" aria-hidden>
@@ -268,6 +291,7 @@ function LegendRow({ slice, direction, money, isActive, isPlain, onFocus }: Lege
       </svg>
       <span className="truncate">{isPlain ? ownName(slice.label) : slice.label}</span>
       <span className={`tabular-nums ${isPlain ? '' : 'text-muted'}`}>{money(slice.value)}</span>
+      {change && <RowChange change={change} />}
       <span className={`w-9 text-right tabular-nums ${isPlain ? 'text-muted' : ''}`}>
         {percent(slice.share)}
       </span>

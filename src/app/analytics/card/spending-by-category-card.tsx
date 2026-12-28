@@ -1,5 +1,6 @@
 import type { SpendingByCategoryCard as Card } from '@/lib/analytics/cards';
 import type { CardDeclaration, CardProps } from './card-declaration';
+import { CardChange, EmptyCardChange } from './card-change';
 import { CardTile } from './card-tile';
 import { MoneyRing } from './money-ring';
 import { UnclassifiedNote } from './unclassified-note';
@@ -13,9 +14,23 @@ import { UnclassifiedNote } from './unclassified-note';
  * spending: it is left out, and said so (ADR-0047).
  */
 export function SpendingByCategoryCard({ card, className, titleAside }: CardProps<Card>) {
+  const { changes, note } = card.comparison;
   return (
-    <CardTile id={card.id} card={card} className={className} titleAside={titleAside}>
-      <MoneyRing slices={card.slices} total={card.total} totalLabel="Spent" isOutflow isLarge />
+    <CardTile
+      id={card.id}
+      card={card}
+      className={className}
+      titleAside={titleAside}
+      header={<CardChange change={changes?.total ?? null} note={note} />}
+    >
+      <MoneyRing
+        slices={card.slices}
+        changes={changes}
+        total={card.total}
+        totalLabel="Spent"
+        isOutflow
+        isLarge
+      />
       <UnclassifiedNote
         slices={card.slices}
         leftOut={{ value: card.unclassifiedIn, direction: 'in' }}
@@ -28,5 +43,6 @@ export function SpendingByCategoryCard({ card, className, titleAside }: CardProp
 /** SpendingByCategory's declaration: its empty line and how it is drawn. */
 export const SPENDING_BY_CATEGORY_CARD: CardDeclaration<Card> = {
   empty: (when) => `No spending ${when} to break down by Category.`,
+  notice: ({ comparison }) => <EmptyCardChange change={comparison.changes?.total ?? null} />,
   draw: (props) => <SpendingByCategoryCard {...props} />,
 };

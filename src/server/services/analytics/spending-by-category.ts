@@ -14,7 +14,7 @@ export const SPENDING_BY_CATEGORY = 'Spending by Category';
 export async function spendingByCategory(
   ctx: ServiceContext,
   reading: AnalyticsReading,
-): Promise<SpendingByCategoryCard> {
+): Promise<Omit<SpendingByCategoryCard, 'comparison'>> {
   const { unclassifiedLeftOut, ...ring } = await categoryRing(ctx, reading, 'expense');
   return {
     id: 'spending-by-category',

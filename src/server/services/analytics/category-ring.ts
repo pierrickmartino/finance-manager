@@ -11,6 +11,13 @@ const UNCLASSIFIED = {
   expense: { counted: 'out', leftOut: 'in' },
 } as const;
 
+/** The Transactions a ring counts: its type's, and the Unclassified money going their way. */
+export const categoryRingFilters = (type: keyof typeof UNCLASSIFIED) => ({
+  categoryGroupTypes: [type],
+  includeUnclassified: true,
+  unclassifiedDirection: UNCLASSIFIED[type].counted,
+});
+
 export interface CategoryRing {
   isEmpty: boolean;
   unconvertedCount: number;
@@ -35,14 +42,10 @@ export async function categoryRing(
   reading: AnalyticsReading,
   type: keyof typeof UNCLASSIFIED,
 ): Promise<CategoryRing> {
-  const { counted, leftOut } = UNCLASSIFIED[type];
+  const { leftOut } = UNCLASSIFIED[type];
   const [report, otherWay] = await Promise.all([
     runReportQuery(ctx, {
-      filters: {
-        categoryGroupTypes: [type],
-        includeUnclassified: true,
-        unclassifiedDirection: counted,
-      },
+      filters: categoryRingFilters(type),
       dateRange: reading.range,
       rows: 'category',
       columns: null,
