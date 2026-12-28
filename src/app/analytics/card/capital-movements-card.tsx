@@ -9,9 +9,10 @@ import type {
   CapitalSeries,
   LinkedTotal,
 } from '@/lib/analytics/cards';
-import { CapitalBars, capitalColor } from './capital-bars';
+import { CapitalBars } from './capital-bars';
 import type { CardProps } from './card-declaration';
 import { CardTile } from './card-tile';
+import { flowTone } from './flow-tones';
 import { useMoney } from './marks';
 import { ownName, percent } from './ring';
 
@@ -78,7 +79,7 @@ function DirectionList({ name, direction, total, series }: DirectionListProps) {
                 <span
                   aria-hidden
                   className="size-2.5 rounded-full"
-                  style={{ backgroundColor: capitalColor(item) }}
+                  style={{ backgroundColor: flowTone(direction, item.slot) }}
                 />
                 <span className="truncate">{ownName(item.label)}</span>
                 <span className="tabular-nums">{amount}</span>

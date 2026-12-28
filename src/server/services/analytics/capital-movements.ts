@@ -104,7 +104,7 @@ function flowOf(
 }
 
 /**
- * The named Categories, one step of the ramp each as on a ring (ADR-0036), then "Other", which
+ * The named Categories, one tone each as on a ring (ADR-0036), then "Other", which
  * keeps those it folds.
  */
 function seriesOf(reports: Reports, reading: AnalyticsReading): CapitalSeries[] {

@@ -15,6 +15,7 @@ interface MoneyRingProps {
   /**
    * Its amounts are money out, booked negative: shown the other way round, spending positive
    * as the Profit and loss's Expense reads, so a refund outweighing its spending reads negative.
+   * Its parts are drawn in money out's reds.
    */
   isOutflow?: boolean;
 }
@@ -27,6 +28,7 @@ export function MoneyRing({ isOutflow = false, ...props }: MoneyRingProps) {
   return (
     <DonutRing
       {...props}
+      direction={isOutflow ? 'out' : 'in'}
       money={(minor) => money(signed(minor))}
       bareMoney={(minor) => fmt.amount(signed(minor), { isWhole: true })}
     />

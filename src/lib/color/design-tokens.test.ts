@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { OUT_MIXES } from '@/app/analytics/card/flow-tones';
 import { CHART_PALETTE } from '@/components/chart-palette';
 import {
   BELOW_HUE,
@@ -351,5 +352,23 @@ describe('the categorical chart palette', () => {
     const surface = resolveVar(CHART_PALETTE.surface);
     expect(contrastRatio(resolveVar(CHART_PALETTE.text), surface)).toBeGreaterThanOrEqual(AA_TEXT);
     expect(contrastRatio(resolveVar(CHART_PALETTE.grid), surface)).toBeGreaterThan(1);
+  });
+});
+
+describe("money out's tones", () => {
+  /** Far enough apart to match a slice to its swatch. */
+  const MIN_TONE_DELTA = 5;
+  const tones = OUT_MIXES.map((mix) => mixSrgb(token(LOSS_HUE), token('surface'), mix / 100));
+
+  it('keeps neighbouring tones, and "Other" after them, apart', () => {
+    const marks = [...tones, token('rule-strong')];
+    marks.slice(1).forEach((mark, i) => {
+      expect(deltaE(marks[i]!, mark)).toBeGreaterThanOrEqual(MIN_TONE_DELTA);
+    });
+  });
+
+  it('stands off the card at least as well as the deepest ramp step', () => {
+    const deepestRamp = contrastRatio(token('ramp-5'), token('surface'));
+    expect(contrastRatio(tones.at(-1)!, token('surface'))).toBeGreaterThanOrEqual(deepestRamp);
   });
 });

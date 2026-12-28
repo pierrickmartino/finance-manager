@@ -186,7 +186,7 @@ export interface CapitalFlow {
 export interface CapitalSeries {
   key: string;
   label: string;
-  /** Its step of the ramp, 0 (`ramp-1`) for the largest, the same both ways; null for "Other". */
+  /** Its place among the tones, 0 for the largest, the same both ways; null for "Other". */
   slot: number | null;
   out: CapitalFlow | null;
   in: CapitalFlow | null;
