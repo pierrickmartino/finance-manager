@@ -1,3 +1,5 @@
+import type { GrossAssets, NetWorthBridge } from './wealth';
+
 /**
  * What Financial health returns (GLOSSARY: Financial health, Financial indicator; ADR-0062): the
  * contract its page and the Critique prompt read. Every figure is worked out in the service
@@ -128,6 +130,10 @@ export interface HealthDimension {
   label: string;
   indicators: readonly FinancialIndicator[];
   keyIndicatorId: string | null;
+  /** Wealth accumulation's bridge from opening to closing Net worth; null when it has no value. */
+  netWorthBridge?: NetWorthBridge | null;
+  /** Wealth accumulation's gross assets, by side; null when nothing counts in them. */
+  grossAssets?: GrossAssets | null;
 }
 
 /** Everything Financial health says over its Period. */

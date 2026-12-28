@@ -15,6 +15,7 @@ import { type AnalyticsReading, readingOf } from '../analytics/reading';
 import { checkCompleteness } from '../completeness';
 import type { ServiceContext } from '../context';
 import { swissToday } from '../fx/dates';
+import { listMortgagesOverview } from '../mortgages';
 import { balanceConfidence } from './balance-confidence';
 import { debt } from './debt';
 import { flowConfidence } from './flow-confidence';
@@ -60,6 +61,8 @@ function startReading(
   writeDate?: DateWriter,
 ): HealthReading {
   const heldBalances = loadHeldBalances(ctx, reading.to);
+  const comparison = loadComparison(ctx, reading, dataStart, writeDate);
+  const trend = netWorthTrend(ctx, reading, writeDate);
   const completeness = checkCompleteness(ctx, { today: reading.to });
   return {
     ctx,
@@ -69,10 +72,10 @@ function startReading(
     dataStart,
     accountBalances: accountBalances(ctx, reading.to, heldBalances),
     heldBalances,
-    profitAndLoss: profitAndLoss(ctx, reading, {
-      comparison: loadComparison(ctx, reading, dataStart, writeDate),
-      trend: netWorthTrend(ctx, reading, writeDate),
-    }),
+    mortgages: listMortgagesOverview(ctx, { date: reading.to }),
+    comparison,
+    netWorthTrend: trend,
+    profitAndLoss: profitAndLoss(ctx, reading, { comparison, trend }),
     flowConfidence: flowConfidence(ctx, completeness, writeDate),
     balanceConfidence: balanceConfidence(ctx, {
       today: reading.to,

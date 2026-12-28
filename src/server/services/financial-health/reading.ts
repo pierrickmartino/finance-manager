@@ -7,9 +7,12 @@ import type {
 import type { AccountBalancesCard } from '@/lib/analytics/cards';
 import type { HeldBalances } from '../analytics/account-balances';
 import type { DataStart } from '../analytics/data-start';
+import type { Comparison } from '../analytics/key-figure-change';
 import type { AnalyticsProfitAndLoss } from '../analytics/profit-and-loss';
 import type { AnalyticsReading } from '../analytics/reading';
 import type { ServiceContext } from '../context';
+import type { MortgagesOverview } from '../mortgages';
+import type { ReportTable } from '../reporting';
 import type { BalanceConfidence } from './balance-confidence';
 import type { FlowConfidence } from './flow-confidence';
 
@@ -25,6 +28,10 @@ export interface HealthReading {
   reading: AnalyticsReading;
   /** How the page writes its dates; in words without one. */
   writeDate?: DateWriter;
+  /** What changes are compared with: the Comparison period, and how far back the data goes. */
+  comparison: Promise<Comparison>;
+  /** Analytics' Net worth trend: at the end of the day before the Period first, today last. */
+  netWorthTrend: Promise<ReportTable>;
   /** Analytics' own statement over the Period, against its Comparison period. */
   profitAndLoss: Promise<AnalyticsProfitAndLoss>;
   /** When the Transactions start: what says how many complete months there are. */
@@ -33,6 +40,8 @@ export interface HealthReading {
   accountBalances: Promise<AccountBalancesCard>;
   /** What that Card counts, Account by Account and Life policy by Life policy. */
   heldBalances: Promise<HeldBalances>;
+  /** What the Mortgages page shows, today. */
+  mortgages: Promise<MortgagesOverview>;
   /** Data confidence of an indicator read from Transactions, over the dates it reads. */
   flowConfidence: FlowConfidence;
   /** Data confidence of an indicator read from today's balances, over the sides it reads. */

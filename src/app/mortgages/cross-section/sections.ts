@@ -1,3 +1,4 @@
+import { totalEquity } from '@/lib/mortgages/equity';
 import { MORTGAGES_PATH } from '@/lib/mortgages/links';
 import type {
   MortgageOverview,
@@ -138,7 +139,7 @@ export function totalFigures({ realEstate, totals }: MortgagesOverview): Figures
   return {
     valueMinor: totals.valueMinor,
     owedMinor: owedOf(totals.outstandingBalanceMinor),
-    equityMinor: sumOrNull(realEstate.map((item) => item.equityMinor)),
+    equityMinor: totalEquity(realEstate),
     netDebtMinor: owedOf(totals.netDebtMinor),
     loanToValue: totals.loanToValue,
   };

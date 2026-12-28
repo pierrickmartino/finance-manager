@@ -21,6 +21,8 @@ export interface RealEstate {
 export interface RealEstateValue extends RealEstate {
   /** The latest Valuation on or before the date, in CHF minor units; zero before the first. */
   valueMinor: number;
+  /** When that Valuation is dated; null before the first. */
+  valueDate: string | null;
   /** The latest Valuation on or before the date is zero: the Real Estate was sold. */
   isSold: boolean;
 }
@@ -132,9 +134,10 @@ async function refuseIfReferenced<T>(realEstate: RealEstate, write: () => Promis
 const SELECT_VALUES = `
   SELECT r.id, r.name,
          COALESCE(v.amount_minor, 0)::bigint AS "valueMinor",
+         v.date AS "valueDate",
          COALESCE(v.amount_minor = 0, false) AS "isSold"
   FROM real_estate r
-  CROSS JOIN LATERAL (SELECT ${VALUATIONS.latestOn('r.id', '$1')} AS amount_minor) v`;
+  LEFT JOIN LATERAL ${VALUATIONS.latestOn('r.id', '$1', 'date, amount_minor')} v ON true`;
 
 /**
  * The value of every Real Estate together on each of `dates`, in CHF minor units, in the order

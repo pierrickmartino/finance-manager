@@ -36,10 +36,10 @@ interface LiquidAssets {
 
 const BALANCES_NOT_COMPARED = "Not compared: it reads today's balances";
 
-const chf = (amount: number) => ({ unit: 'chf', amount }) as const;
+export const chf = (amount: number) => ({ unit: 'chf', amount }) as const;
 
 /** An amount no share or number of months can be read on, in a word. */
-const emptyWord = (amount: number): string => (amount === 0 ? 'zero' : 'negative');
+export const emptyWord = (amount: number): string => (amount === 0 ? 'zero' : 'negative');
 
 const liquidAssetsInput = ({ totalMinor, href }: LiquidAssets): CalculationInput => ({
   label: 'Liquid assets',

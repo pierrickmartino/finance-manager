@@ -84,6 +84,7 @@ describe('listMortgagesOverview', () => {
         id: homeId,
         name: 'Home',
         valueMinor: 100_000_000,
+        valueDate: '2023-01-01',
         isSold: false,
         equityMinor: 30_000_000,
         loanToValue: 0.7,

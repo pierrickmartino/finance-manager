@@ -32,7 +32,7 @@ const rateOf = (profit: number, income: number): number | null =>
 const emptyIncome = (income: number): string => (income === 0 ? 'zero' : 'negative');
 
 /** A CHF amount's change, as the Profit and loss gives it. */
-const chfChange = ({ amount, percent, direction, isGood, label, href }: KeyFigureChange) =>
+export const chfChange = ({ amount, percent, direction, isGood, label, href }: KeyFigureChange) =>
   ({ unit: 'chf', amount, percent, direction, isGood, label, href }) satisfies IndicatorChange;
 
 /** The Profit rate's change in percentage points, over the Transactions Profit's own compares. */

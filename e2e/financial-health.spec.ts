@@ -123,6 +123,35 @@ test('Liquidity says its Liquid assets are not necessarily available at once, an
   await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
 });
 
+test('Wealth accumulation bridges Net worth over the Period and splits gross assets', async ({
+  page,
+}) => {
+  await seedSalary(Date.now());
+  await page.goto('/financial-health?period=rolling-90-days');
+  const wealth = region(page, 'Wealth accumulation');
+
+  await expect(
+    region(page, 'Key indicators').getByRole('group', { name: 'Change in Net worth' }),
+  ).toBeVisible();
+  const steps = wealth.getByRole('list', { name: 'What moved Net worth' }).getByRole('listitem');
+  await expect(steps).toHaveText([
+    /^Net worth at the end of /,
+    /^Net cash flow/,
+    /^FX effect/,
+    /^Valuation effect/,
+    /^Other balance changes/,
+    /^Net worth today/,
+  ]);
+  await expect(
+    wealth.getByRole('list', { name: 'Where gross assets sit' }).getByRole('listitem').first(),
+  ).toHaveText(/^Liquid assets/);
+
+  await steps.last().getByRole('link').click();
+  await expect(page).toHaveURL(/\/accounts\?date=.*origin=financialHealth/);
+  await page.getByRole('link', { name: `Back to ${NAME}` }).click();
+  await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
+});
+
 test('a value opens its Drill-down, which leads back to the page over its Period', async ({
   page,
 }) => {
