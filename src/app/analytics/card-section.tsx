@@ -6,7 +6,7 @@ import {
 import type { AnalyticsCard, CardId } from '@/lib/analytics/cards';
 import type { Pinnable, SectionReading } from '@/server/services/analytics';
 import { ACCOUNT_BALANCES_CARD } from './card/account-balances-card';
-import { CapitalMovementsPrototype } from './card/capital-movements-prototype';
+import { CapitalMovementsCard } from './card/capital-movements-card';
 import { EmptyCardChange } from './card/card-change';
 import type { CardDeclaration } from './card/card-declaration';
 import { EUR_FX_RATE_CARD } from './card/eur-fx-rate-card';
@@ -25,7 +25,7 @@ const CAPITAL_MOVEMENTS_CARD: CardDeclaration<Extract<AnalyticsCard, { id: 'capi
     notice: ({ comparison }) => (
       <EmptyCardChange change={comparison.changes?.net ?? null} name="Net" />
     ),
-    draw: (props) => <CapitalMovementsPrototype {...props} />,
+    draw: (props) => <CapitalMovementsCard {...props} />,
   };
 
 /** Every Card's declaration, by its id. */

@@ -1,9 +1,9 @@
 'use client';
 
 import { useFormatter } from '@/components/formatter-provider';
-import type { AmountChange, GoneChanges, TotalChange } from '@/lib/analytics/cards';
+import type { AmountChange, TotalChange } from '@/lib/analytics/cards';
 import type { Formatter } from '@/lib/format';
-import { ChangeLine, toneOf } from '../key-figure-change';
+import { ChangeLine } from '../key-figure-change';
 
 /**
  * How a breakdown by Category (Income by Category, Spending by Category, Capital movements) says
@@ -46,37 +46,3 @@ export function rowChangeText(change: AmountChange, fmt: Formatter): string {
 /** The change as a row's accessible name ends with it: ", change +500"; nothing when not compared. */
 export const spokenChange = (change: AmountChange | undefined, fmt: Formatter): string =>
   change ? `, change ${rowChangeText(change, fmt)}` : '';
-
-/** A row's change beside its amount. */
-export function RowChange({ change }: { change: AmountChange }) {
-  const fmt = useFormatter();
-  return (
-    <span className={`min-w-14 text-right text-xs tabular-nums ${toneOf(change.isGood)}`}>
-      {rowChangeText(change, fmt)}
-    </span>
-  );
-}
-
-/**
- * The last row of a list: what had money over the Comparison period and has none now, together, so
- * the rows' changes add up to the total's. Its tooltip names each.
- */
-export function GoneRow({ gone }: { gone: GoneChanges }) {
-  const fmt = useFormatter();
-  const { parts, change } = gone;
-  if (parts.length === 0) return null;
-  const names = parts.map((part) => `${part.label} ${rowChangeText(part.change, fmt)}`);
-  return (
-    <li
-      title={names.join('\n')}
-      className="grid grid-cols-[1fr_auto_auto] items-baseline gap-2 px-2 py-1.5 text-sm text-muted pointer-coarse:py-3"
-    >
-      <span>
-        None now ({parts.length})<span className="sr-only">: {names.join(', ')}</span>
-      </span>
-      <RowChange change={change} />
-      {/* The shares' column, left blank: the changes stay under each other. */}
-      <span aria-hidden className="w-9" />
-    </li>
-  );
-}
