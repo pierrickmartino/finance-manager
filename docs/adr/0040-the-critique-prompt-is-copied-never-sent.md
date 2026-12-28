@@ -4,7 +4,7 @@ status: accepted
 
 # The Critique prompt is copied, never sent
 
-The reader can ask an AI assistant to critique the household's finances. The app does not call any assistant: it builds a Critique prompt from Analytics as read and the reader copies it into the assistant of their choice (ChatGPT, Claude or any other). The reader, not the app, decides that the data leaves, and to whom. The prompt carries figures only: Key figures with their Comparison period, Profit and loss, the spending insight, spending by Category, Account balances today in CHF, and the per-Interval figures, each with the Period it was read over, in whole francs. It never carries a Transaction, a Payee, a Bank, an IBAN or an account number. Income vs. expense day by day is left out: over a long Period it is thousands of rows, and the per-Interval figures already carry its trend.
+The reader can ask an AI assistant to critique the household's finances. The app does not call any assistant: it builds a Critique prompt from Analytics as read and the reader copies it into the assistant of their choice (ChatGPT, Claude or any other). The reader, not the app, decides that the data leaves, and to whom. The prompt carries figures only: Key figures with their Comparison period, Profit and loss, the spending insight, spending by Category, Capital movements by Category and Interval, Account balances today in CHF, and the per-Interval figures, each with the Period it was read over, in whole francs. It never carries a Transaction, a Payee, a Bank, an IBAN or an account number. Income vs. expense day by day is left out: over a long Period it is thousands of rows, and the per-Interval figures already carry its trend.
 
 ## Considered Options
 
@@ -18,3 +18,4 @@ The reader can ask an AI assistant to critique the household's finances. The app
 - The reader sees the whole text, read-only, before copying it. Changes to the request are made in the assistant after pasting.
 - `navigator.clipboard` works only over HTTPS or on localhost, so on a plain-HTTP self-hosted address the preview selects its whole text and asks the reader to copy it with the keyboard.
 - The preamble is fixed and in English; no part of it can be set in the app.
+- Capital is booked rarely, so a Category's Capital movements in one Interval are often a single Transaction's amount. They are kept all the same, as an assistant needs them to tell a one-off purchase from a steady drain: they name an Interval, never a date, a Payee or a Bank.

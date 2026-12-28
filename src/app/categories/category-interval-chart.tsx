@@ -11,7 +11,7 @@ import { isIntervalLabelled } from '@/lib/reporting/interval-bars';
 import { intervalName, intervalNoun } from '@/lib/reporting/interval-scale';
 import { axisLabels } from '@/lib/reporting/axis-labels';
 import { ROVING_BARS_HINT, ScaleLine, useRovingBars } from '@/components/interval-bars-parts';
-import { stackedBars, type StackedBar } from './stacked-bars';
+import { stackedBars, type StackedBar } from '@/lib/reporting/stacked-bars';
 
 /**
  * A Category group's net by Interval over the Categories page's Period (docs/design-system/charts.md,
@@ -135,7 +135,7 @@ export function CategoryIntervalChart({
 }
 
 interface IntervalPlateProps {
-  bar: StackedBar;
+  bar: StackedBar<CategoryTotalInterval>;
   series: readonly ChartSeries[];
   /** The Category in focus: the plate names it alone. */
   focusId: string | undefined;

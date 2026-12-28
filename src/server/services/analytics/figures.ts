@@ -146,7 +146,7 @@ export function intervalRow(reading: AnalyticsReading, spec: IntervalRowSpec): I
 }
 
 /** A reading's intervals as a card's column headers, a partial or to-date one partial. */
-function intervalHeaders(reading: AnalyticsReading): ReportHeader[] {
+export function intervalHeaders(reading: AnalyticsReading): ReportHeader[] {
   return reading.intervals.map((interval) => ({
     key: interval.key,
     label: interval.label,

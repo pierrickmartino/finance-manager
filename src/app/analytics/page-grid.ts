@@ -26,8 +26,8 @@ export const ASIDE_CLASS =
 /** The Cards, under the spine and the aside, the page's full width. */
 export const CARD_GROUPS_CLASS = 'flex min-w-0 flex-col gap-10 xl:col-span-3';
 /**
- * Two Cards abreast from `xl` up, each as tall as the taller (Income by Category,
- * Spending by Category); one column below.
+ * Two Cards abreast from `xl` up, each as tall as the taller (Income by Category beside
+ * Spending by Category, Income vs. expense beside Capital movements); one column below.
  */
 export const CARD_PAIR_CLASS = 'grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-2';
 
@@ -49,6 +49,11 @@ export const PLACEHOLDER_BLOCK_CLASS = {
   accountBalances: 'h-36',
   /** Income by Category's and Spending by Category's: the ring and its list. */
   categoryRing: 'h-135 @md:h-66',
+  /**
+   * As tall as Income vs. expense beside it, so nothing under the pair moves when no Capital was
+   * booked, the usual case; a Card with several Categories grows past it.
+   */
+  capitalMovements: 'h-78',
   /** Five rows of cells, the key and the facts under them, stacked on a narrow Card. */
   profitPerInterval: 'h-102 @md:h-72',
   /** Its subtitle, its three figures in a row and its line, beside them on a wide Card. */

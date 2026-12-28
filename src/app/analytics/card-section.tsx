@@ -6,6 +6,7 @@ import {
 import type { AnalyticsCard, CardId } from '@/lib/analytics/cards';
 import type { Pinnable, SectionReading } from '@/server/services/analytics';
 import { ACCOUNT_BALANCES_CARD } from './card/account-balances-card';
+import { CapitalMovementsCard } from './card/capital-movements-card';
 import type { CardDeclaration } from './card/card-declaration';
 import { EUR_FX_RATE_CARD } from './card/eur-fx-rate-card';
 import { INCOME_BY_CATEGORY_CARD } from './card/income-by-category-card';
@@ -16,9 +17,17 @@ import { CardPeriod } from './card-period';
 import type { SectionTitleLevel } from './section-title';
 import { SectionCard, SectionEmpty } from './section';
 
+/** Capital movements' declaration, kept here: its component's module is a client one. */
+const CAPITAL_MOVEMENTS_CARD: CardDeclaration<Extract<AnalyticsCard, { id: 'capital-movements' }>> =
+  {
+    empty: (when) => `No Capital moved ${when}.`,
+    draw: (props) => <CapitalMovementsCard {...props} />,
+  };
+
 /** Every Card's declaration, by its id. */
 const CARDS: { [Id in CardId]: CardDeclaration<Extract<AnalyticsCard, { id: Id }>> } = {
   'income-vs-expense': INCOME_VS_EXPENSE_CARD,
+  'capital-movements': CAPITAL_MOVEMENTS_CARD,
   'income-by-category': INCOME_BY_CATEGORY_CARD,
   'spending-by-category': SPENDING_BY_CATEGORY_CARD,
   'profit-per-interval': PROFIT_PER_INTERVAL_CARD,

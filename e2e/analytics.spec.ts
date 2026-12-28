@@ -954,15 +954,17 @@ test("Income vs. expense draws the Period day by day as running totals, and a da
   // No lead under its title: its legend alone.
   await expect(card.getByTestId('card-lead')).toHaveCount(0);
 
-  // Under Profit and loss and Spending by Category, across the whole page.
+  // Under Profit and loss and Spending by Category, half the page beside Capital movements.
   const statement = region(page, 'Profit and loss');
   await expect(statement).not.toHaveAttribute('aria-busy', 'true');
   const cardBox = (await card.boundingBox())!;
   const statementBox = (await statement.boundingBox())!;
   const spendingBox = (await region(page, 'Spending by Category').boundingBox())!;
   expect(cardBox.x).toBe(statementBox.x);
-  expect(cardBox.width).toBeGreaterThan(statementBox.width);
-  // Its plot keeps a readable height with no Card beside it to set one.
+  const capitalBox = (await region(page, 'Capital movements').boundingBox())!;
+  expect(cardBox.x + cardBox.width).toBeLessThan(capitalBox.x);
+  expect(Math.round(cardBox.width)).toBe(Math.round(capitalBox.width));
+  // Its plot keeps a readable height even when the Card beside it is a short one.
   expect((await plot.boundingBox())!.height).toBeGreaterThan(200);
   expect(statementBox.y + statementBox.height).toBeLessThan(spendingBox.y);
   expect(spendingBox.y + spendingBox.height).toBeLessThan(cardBox.y);
@@ -1020,10 +1022,13 @@ function section(page: Page, name: string): Locator {
 const ANALYTICS_SPINE = ['Profit and loss', 'Spending insights'];
 /** The aside beside the spine: what stands today, whatever the Period. */
 const ANALYTICS_ASIDE = ['Recent transactions', 'Account balances in CHF'];
-/** Under both, the page's full width: a pair of Cards, left to right. */
-const ANALYTICS_CARD_ROWS = [['Income by Category', 'Spending by Category']];
+/** Under both, the page's full width: pairs of Cards, left to right. */
+const ANALYTICS_CARD_ROWS = [
+  ['Income by Category', 'Spending by Category'],
+  ['Income vs. expense', 'Capital movements'],
+];
 /** Then the Cards across the whole page, one above the other. */
-const ANALYTICS_STACKED_CARDS = ['Income vs. expense', 'Profit per interval'];
+const ANALYTICS_STACKED_CARDS = ['Profit per interval'];
 
 test('on a wide screen Profit and loss is the spine, two thirds wide with the insight under it, what stands today in the last third beside it, and the Cards across the page under both; one column on a phone', async ({
   page,

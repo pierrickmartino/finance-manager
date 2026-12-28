@@ -4,7 +4,7 @@ import type {
   CategoryGroupType,
   CategoryTotal,
 } from '@/server/services/categories';
-import { seriesColor, upward } from './stacked-bars';
+import { seriesColor, upward } from '@/lib/reporting/stacked-bars';
 
 /**
  * The Categories page's flow (docs/design-system/pages.md, "Categories"): the Period's money in,

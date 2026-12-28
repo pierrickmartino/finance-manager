@@ -236,6 +236,7 @@ describe('the Card Periods in the URL', () => {
   it('reserves one parameter per pinnable section, named after it', () => {
     expect(PINNABLE_SECTIONS).toEqual([
       'income-vs-expense',
+      'capital-movements',
       'income-by-category',
       'spending-by-category',
       'profit-and-loss',

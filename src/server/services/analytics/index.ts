@@ -15,10 +15,12 @@ import { categoriesPerIntervalDrillOrigin } from '@/lib/reporting/drill-origin';
 import type { ServiceContext } from '../context';
 import { swissToday } from '../fx/dates';
 import { accountBalances } from './account-balances';
+import { capitalMovements } from './capital-movements';
 import { categoriesPerInterval, type CategoriesPerIntervalTable } from './categories-per-interval';
 import { loadDataStart, type DataStart } from './data-start';
 import type {
   AccountBalancesCard,
+  CapitalMovementsCard,
   EurFxRateCard,
   IncomeByCategoryCard,
   IncomeVsExpenseCard,
@@ -77,6 +79,7 @@ export interface AnalyticsSections {
   spendingInsights: Promise<SpendingInsights>;
   recentTransactions: Promise<RecentTransactions>;
   incomeVsExpense: Promise<Pinnable<IncomeVsExpenseCard>>;
+  capitalMovements: Promise<Pinnable<CapitalMovementsCard>>;
   accountBalances: Promise<AccountBalancesCard>;
   incomeByCategory: Promise<Pinnable<IncomeByCategoryCard>>;
   spendingByCategory: Promise<Pinnable<SpendingByCategoryCard>>;
@@ -137,6 +140,7 @@ async function pinnable<Result>(
 type PinnableSections = Pick<
   AnalyticsSections,
   | 'incomeVsExpense'
+  | 'capitalMovements'
   | 'incomeByCategory'
   | 'spendingByCategory'
   | 'profitAndLoss'
@@ -159,6 +163,9 @@ function loadPinnableSections(
   return {
     incomeVsExpense: pinnable(readingFor('income-vs-expense'), ({ reading }) =>
       incomeVsExpense(ctx, reading),
+    ),
+    capitalMovements: pinnable(readingFor('capital-movements'), ({ reading }) =>
+      capitalMovements(ctx, reading),
     ),
     incomeByCategory: pinnable(readingFor('income-by-category'), ({ reading }) =>
       incomeByCategory(ctx, reading),
@@ -297,6 +304,7 @@ export type {
 export type { RecentTransaction, RecentTransactions } from './recent-transactions';
 export { ACCOUNT_BALANCES } from './account-balances';
 export { buildCritiquePrompt, CRITIQUE_PREAMBLE } from './critique-prompt';
+export { CAPITAL_MOVEMENTS } from './capital-movements';
 export {
   CATEGORIES_PER_INTERVAL,
   type CategoriesPerIntervalTable,

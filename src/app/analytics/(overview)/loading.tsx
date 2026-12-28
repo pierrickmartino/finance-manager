@@ -4,6 +4,7 @@ import { PLACEHOLDER_CLASS } from '@/components/surface';
 import { RECENT_TRANSACTIONS } from '@/lib/reporting/recent-transactions';
 import {
   ACCOUNT_BALANCES,
+  CAPITAL_MOVEMENTS,
   EUR_FX_RATE,
   INCOME_BY_CATEGORY,
   INCOME_VS_EXPENSE,
@@ -87,7 +88,14 @@ export default function Loading(): ReactElement {
                   blockClassName={PLACEHOLDER_BLOCK_CLASS.categoryRing}
                 />
               </div>
-              <IncomeVsExpensePlaceholder name={INCOME_VS_EXPENSE} />
+              <div className={CARD_PAIR_CLASS}>
+                <IncomeVsExpensePlaceholder name={INCOME_VS_EXPENSE} />
+                <SectionPlaceholder
+                  name={CAPITAL_MOVEMENTS}
+                  frame="card"
+                  blockClassName={PLACEHOLDER_BLOCK_CLASS.capitalMovements}
+                />
+              </div>
               <SectionPlaceholder
                 name={PROFIT_PER_INTERVAL}
                 frame="card"

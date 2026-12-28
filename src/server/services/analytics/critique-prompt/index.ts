@@ -3,6 +3,7 @@ import { listAccountBalances, type AccountBalance } from '../../accounts/balance
 import type { ServiceContext } from '../../context';
 import { loadAnalytics, type AnalyticsView } from '..';
 import { accountBalancesSection } from './account-balances';
+import { capitalMovementsSection } from './capital-movements';
 import { eurFxRateSection } from './eur-fx-rate';
 import { incomeByCategorySection } from './income-by-category';
 import { keyFiguresSection } from './key-figures';
@@ -54,6 +55,7 @@ const SECTIONS: readonly CritiqueSection[] = [
   accountBalancesSection,
   incomeByCategorySection,
   spendingByCategorySection,
+  capitalMovementsSection,
   profitPerIntervalSection,
   eurFxRateSection,
 ];
