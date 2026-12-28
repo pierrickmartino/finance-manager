@@ -3,7 +3,7 @@
 import { ROW_LINK_CLASS } from '@/components/surface';
 import Link from 'next/link';
 import { useId, useState } from 'react';
-import type { LinkedTotal } from '@/lib/analytics/cards';
+import type { CapitalDirection, LinkedTotal } from '@/lib/analytics/cards';
 import { ringArcPath, type RingSlice } from '@/lib/reporting/ring';
 import {
   RING,
@@ -12,10 +12,11 @@ import {
   RING_LIST_CLASS,
   RING_SIZE_CLASS,
 } from './card-layout';
+import { flowTone } from './flow-tones';
 
 /**
  * A Donut Card's mark on its card (docs/design-system/charts.md, "Charts"): a ring of its parts in
- * the ramp (light through deep), what is still Unclassified last in `warning-tint` edged in
+ * their flow's tones (`flowTone`: money in the ramp, money out reds), what is still Unclassified last in `warning-tint` edged in
  * `warning`, the total in the hole, and below or beside it (by the
  * Card's width) a list of every part with its amount and share. Pointing at a slice or a row,
  * or focusing a row, shows that part in the hole.
@@ -30,12 +31,6 @@ import {
 const SLICE_GAP = 0.012;
 /** At or above this share a part is the whole ring, drawn as a circle. */
 const WHOLE = 0.999;
-
-/**
- * The ramp, `ramp-1` (the lightest) for the largest part through `ramp-5`, one flat step per
- * named part (`RING_TONES` long); full class names for Tailwind.
- */
-const FILLS = ['fill-ramp-1', 'fill-ramp-2', 'fill-ramp-3', 'fill-ramp-4', 'fill-ramp-5'];
 
 /** The width of a part's edge, on the ring and on its swatch, in SVG units. */
 const EDGE_WIDTH = 1.5;
@@ -54,26 +49,37 @@ const NO_EDGE: Edge = { className: '', width: 0 };
 /** Unclassified's solid `warning` edge. */
 const WARNING_EDGE: Edge = { className: 'stroke-warning', width: EDGE_WIDTH };
 
-/** A counter part's (a refund among expenses) dashed `negative` outline. */
-const COUNTER_EDGE: Edge = { className: 'stroke-negative', width: EDGE_WIDTH, dashes: '3 2' };
+/**
+ * A counter part's dashed outline, by the ring's direction: `negative` for money out among money
+ * in, `positive` for a refund among expenses, whose reds would hide a `negative` one.
+ */
+const COUNTER_EDGE: Record<CapitalDirection, Edge> = {
+  in: { className: 'stroke-negative', width: EDGE_WIDTH, dashes: '3 2' },
+  out: { className: 'stroke-positive', width: EDGE_WIDTH, dashes: '3 2' },
+};
 
 /** How a part is drawn: its fill, its edge on the ring, and its swatch's edge in the list. */
 interface SliceLook {
-  fill: string | undefined;
+  /** A CSS colour. */
+  fill: string;
   edge: Edge;
   swatchEdge: Edge;
 }
 
 /**
- * A part's look: a step of the ramp, "Other" in `rule-strong`, Unclassified in `warning-tint`
- * edged in `warning` (on its swatch too); a counter part is outlined in dashed `negative`
- * instead of any other edge.
+ * A part's look: a tone of its flow, "Other" in `rule-strong`, Unclassified in `warning-tint`
+ * edged in `warning` (on its swatch too); a counter part takes its dashed outline instead of any
+ * other edge.
  */
-function lookOf(slice: RingSlice): SliceLook {
-  const counterOr = (edge: Edge) => (slice.isCounter ? COUNTER_EDGE : edge);
+function lookOf(slice: RingSlice, direction: CapitalDirection): SliceLook {
+  const counterOr = (edge: Edge) => (slice.isCounter ? COUNTER_EDGE[direction] : edge);
   if (slice.isUnclassified)
-    return { fill: 'fill-warning-tint', edge: counterOr(WARNING_EDGE), swatchEdge: WARNING_EDGE };
-  const fill = slice.isOther ? 'fill-rule-strong' : FILLS[slice.tone];
+    return {
+      fill: 'var(--color-warning-tint)',
+      edge: counterOr(WARNING_EDGE),
+      swatchEdge: WARNING_EDGE,
+    };
+  const fill = flowTone(direction, slice.isOther ? null : slice.tone);
   return { fill, edge: counterOr(NO_EDGE), swatchEdge: NO_EDGE };
 }
 
@@ -92,15 +98,17 @@ export function ownName(label: string): string {
 
 interface SliceMarkProps {
   slice: RingSlice;
+  direction: CapitalDirection;
   isDimmed: boolean;
   onPoint: (isPointing: boolean) => void;
 }
 
 /** One slice, in its look (see `lookOf`). */
-function SliceMark({ slice, isDimmed, onPoint }: SliceMarkProps) {
-  const { fill, edge } = lookOf(slice);
+function SliceMark({ slice, direction, isDimmed, onPoint }: SliceMarkProps) {
+  const { fill, edge } = lookOf(slice, direction);
   const common = {
-    className: `${fill} transition-opacity ${edge.className}`,
+    className: `transition-opacity ${edge.className}`,
+    style: { fill },
     opacity: isDimmed ? 0.25 : 1,
     strokeWidth: edge.width,
     strokeDasharray: edge.dashes,
@@ -119,6 +127,8 @@ function SliceMark({ slice, isDimmed, onPoint }: SliceMarkProps) {
 
 interface DonutRingProps {
   slices: RingSlice[];
+  /** Which way its money moved: the tones it is drawn in. */
+  direction: CapitalDirection;
   /** In the hole, opening every Transaction in the ring. */
   total: LinkedTotal;
   money: Money;
@@ -132,6 +142,7 @@ interface DonutRingProps {
 
 export function DonutRing({
   slices,
+  direction,
   total,
   money,
   bareMoney,
@@ -161,6 +172,7 @@ export function DonutRing({
               <SliceMark
                 key={slice.label}
                 slice={slice}
+                direction={direction}
                 isDimmed={active !== null && active !== i}
                 onPoint={point(i)}
               />
@@ -205,6 +217,7 @@ export function DonutRing({
           >
             <LegendRow
               slice={slice}
+              direction={direction}
               money={isLarge ? bareMoney : money}
               isActive={active === i}
               isPlain={isLarge}
@@ -219,6 +232,7 @@ export function DonutRing({
 
 interface LegendRowProps {
   slice: RingSlice;
+  direction: CapitalDirection;
   money: Money;
   isActive: boolean;
   /** By its own name, the full name in its accessible name and tooltip. */
@@ -229,8 +243,8 @@ interface LegendRowProps {
 /**
  * A part's swatch, name, signed amount and share; a link to its Transactions when it has one.
  */
-function LegendRow({ slice, money, isActive, isPlain, onFocus }: LegendRowProps) {
-  const { fill, swatchEdge } = lookOf(slice);
+function LegendRow({ slice, direction, money, isActive, isPlain, onFocus }: LegendRowProps) {
+  const { fill, swatchEdge } = lookOf(slice, direction);
   const fullName = isPlain
     ? `${slice.label} ${money(slice.value)} ${percent(slice.share)}`
     : undefined;
@@ -240,14 +254,15 @@ function LegendRow({ slice, money, isActive, isPlain, onFocus }: LegendRowProps)
       aria-label={slice.href ? undefined : fullName}
       className={`grid grid-cols-[auto_1fr_auto_auto] items-center gap-2 rounded-md px-2 py-1.5 text-sm pointer-coarse:py-3 ${isActive ? 'bg-sunken' : ''}`}
     >
-      {/* An SVG dot, so it takes the slice's own fill class (some are translucent ramp steps). */}
+      {/* An SVG dot, so it takes the slice's own look, edge included. */}
       <svg viewBox="0 0 10 10" className="h-2.5 w-2.5" aria-hidden>
         {/* An edged dot shrinks by half its edge, so the edge stays inside the box. */}
         <circle
           cx={SWATCH_RADIUS}
           cy={SWATCH_RADIUS}
           r={SWATCH_RADIUS - swatchEdge.width / 2}
-          className={`${fill} ${swatchEdge.className}`}
+          className={swatchEdge.className}
+          style={{ fill }}
           strokeWidth={swatchEdge.width}
         />
       </svg>

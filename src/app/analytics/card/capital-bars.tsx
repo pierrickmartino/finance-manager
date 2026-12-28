@@ -13,13 +13,14 @@ import { isIntervalLabelled } from '@/lib/reporting/interval-bars';
 import { intervalLabel } from '@/lib/reporting/interval-label';
 import { stackedBars, type StackedBar } from '@/lib/reporting/stacked-bars';
 import { CHART_TOOLTIP_CLASS, tooltipSideClass } from './chart-tooltip';
+import { flowTone } from './flow-tones';
 import { useMoney } from './marks';
 import { useTapToShow } from './use-plot-pointer';
 
 /**
  * Capital movements' bars (docs/design-system/charts.md, "Capital movements"): one per Interval,
- * money out stacked by Category above a `rule-strong` zero line and money in below it, a Category
- * in one step of the ramp both ways. Each segment opens its Transactions; hovering, focusing or tapping one
+ * money out stacked by Category above a `rule-strong` zero line, in reds, and money in below it, in
+ * the ramp (`flowTone`). Each segment opens its Transactions; hovering, focusing or tapping one
  * shows its Interval's amounts on a plate. The segments take Tab once and the arrow keys walk
  * them (ADR-0034). A partial Interval is hatched.
  */
@@ -37,19 +38,6 @@ const PARTIAL_STYLE = {
 
 /** The thinnest a segment is drawn: a small amount beside a large one can still be pointed at. */
 const MIN_SEGMENT_HEIGHT = 2;
-
-/** One flat step of the ramp per named Category, `ramp-1` for the largest, as on the rings. */
-const RAMP = [
-  'var(--color-ramp-1)',
-  'var(--color-ramp-2)',
-  'var(--color-ramp-3)',
-  'var(--color-ramp-4)',
-  'var(--color-ramp-5)',
-] as const;
-
-/** A Category's swatch and segment colour; "Other" is `rule-strong`, as on the rings. */
-export const capitalColor = ({ slot }: Pick<CapitalSeries, 'slot'>): string =>
-  (slot === null ? undefined : RAMP[slot]) ?? 'var(--color-rule-strong)';
 
 /** A Category in one direction: what the stack draws as one series. */
 interface DirectedSeries {
@@ -73,7 +61,7 @@ function directedSeries(series: readonly CapitalSeries[]): DirectedSeries[] {
         {
           id: `${item.key}-${direction}`,
           label: item.label,
-          color: capitalColor(item),
+          color: flowTone(direction, item.slot),
           direction,
           intervals: flow.cells.map((figure) => ({ valueMinor: sign * figure.value, figure })),
         },
