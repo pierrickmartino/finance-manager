@@ -7,6 +7,7 @@ import type {
 import type { AnalyticsProfitAndLoss } from '../analytics/profit-and-loss';
 import type { AnalyticsReading } from '../analytics/reading';
 import type { ServiceContext } from '../context';
+import type { FlowConfidence } from './flow-confidence';
 
 /**
  * What every dimension reads: the page's Period resolved on today, and what more than one of them
@@ -22,6 +23,8 @@ export interface HealthReading {
   writeDate?: DateWriter;
   /** Analytics' own statement over the Period, against its Comparison period. */
   profitAndLoss: Promise<AnalyticsProfitAndLoss>;
+  /** Data confidence of an indicator read from Transactions, over the dates it reads. */
+  flowConfidence: FlowConfidence;
 }
 
 /** What a dimension's module returns; the entry point names it. */

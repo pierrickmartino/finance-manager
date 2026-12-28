@@ -14,7 +14,7 @@ import { Fact, Facts } from '@/components/facts';
 import { useFormatter } from '@/components/formatter-provider';
 import { BADGE_CLASS, GROUP_LABEL_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
 import type { DataConfidence, FinancialIndicator } from '@/lib/financial-health/indicator';
-import { referenceWords, valueWords } from '@/lib/financial-health/words';
+import { reasonWords, referenceWords, valueWords } from '@/lib/financial-health/words';
 import { IndicatorChangeLine, IndicatorFigure } from './indicator-figures';
 
 /** How many columns the indicators' table has: its details span them all. */
@@ -54,7 +54,10 @@ export function IndicatorRow({ indicator }: { indicator: FinancialIndicator }): 
             <span className="min-w-0">
               <span className="font-medium">{label}</span>
               {confidence.level === 'partial' && (
-                <span className={`${BADGE_CLASS.warning} ml-2`}>{CONFIDENCE_WORDS.partial}</span>
+                <>
+                  {' '}
+                  <span className={`${BADGE_CLASS.warning} ml-1`}>{CONFIDENCE_WORDS.partial}</span>
+                </>
               )}
               <span className="block text-xs text-muted">
                 {referenceWords(reference, fmt).name}
@@ -118,10 +121,11 @@ function IndicatorDetails({ indicator }: { indicator: FinancialIndicator }) {
       </Part>
       <Part title="Data confidence">
         <p>{CONFIDENCE_WORDS[confidence.level]}</p>
-        {confidence.reasons.map(({ text, link }) => (
-          <p key={text}>
-            {text}
-            {link && <InlineLink {...link} />}
+        {[...confidence.reasons, ...(confidence.note ? [confidence.note] : [])].map((reason) => (
+          // Two Accounts can share a name, at different Banks.
+          <p key={`${reason.text} ${reason.link?.href ?? ''}`}>
+            {reasonWords(reason, fmt)}
+            {reason.link && <InlineLink {...reason.link} />}
           </p>
         ))}
       </Part>

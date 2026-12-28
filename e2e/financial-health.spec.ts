@@ -9,6 +9,7 @@ import {
   setAsideTransactions,
 } from './support/analytics';
 import { hydrated } from './support/hydration';
+import { seedUbsAccount } from './support/transactions';
 
 /**
  * Financial health (GLOSSARY, ADR-0062): its one Period control, its key indicators, and its
@@ -18,9 +19,11 @@ import { hydrated } from './support/hydration';
 
 const NAME = 'Financial health';
 
-/** An indicator's row in its dimension's table, by the button that opens it. */
+/** An indicator's row in its dimension's table, by the button that opens it, Partial or not. */
 const indicatorButton = (page: Page, dimension: string, name: string) =>
-  region(page, dimension).getByRole('button', { name: new RegExp(`^${name} (Over|On|Last)`) });
+  region(page, dimension).getByRole('button', {
+    name: new RegExp(`^${name} (Partial )?(Over|On|Last)`),
+  });
 
 test('opens from the Pages menu right after Analytics, and reads the Period picked', async ({
   page,
@@ -74,6 +77,26 @@ test('a row opens by keyboard to how its indicator is worked out', async ({ page
 
   await page.keyboard.press('Space');
   await expect(details).toHaveCount(0);
+});
+
+test('a Partial indicator says so while closed, and why with the way to fix it once open', async ({
+  page,
+}) => {
+  await seedSalary(Date.now());
+  const { id, name } = await seedUbsAccount('Partial');
+  await page.goto('/financial-health?period=rolling-90-days');
+  const button = indicatorButton(page, 'Profitability', 'Profit');
+  await hydrated(button);
+  await expect(button).toHaveAccessibleName(/^Profit Partial /);
+
+  await button.click();
+
+  const reason = page
+    .getByRole('group', { name: 'How Profit is worked out' })
+    .getByRole('paragraph')
+    .filter({ hasText: `${name} is Stale: its data ends ` });
+  await reason.getByRole('link', { name: 'Import a file' }).click();
+  await expect(page).toHaveURL(new RegExp(`/accounts/${id}\\?tab=manage#import-file$`));
 });
 
 test('a value opens its Drill-down, which leads back to the page over its Period', async ({

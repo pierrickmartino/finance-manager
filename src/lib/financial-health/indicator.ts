@@ -65,6 +65,8 @@ export interface HealthLink {
 /** One reason a figure is Partial or Unavailable, with where it is fixed when there is a place. */
 export interface ConfidenceReason {
   text: string;
+  /** The figure the text ends on, when it has one (`reasonWords` writes both). */
+  value?: IndicatorValue;
   link?: HealthLink;
 }
 
@@ -72,6 +74,8 @@ export interface ConfidenceReason {
 export interface DataConfidence {
   level: 'complete' | 'partial' | 'unavailable';
   reasons: readonly ConfidenceReason[];
+  /** Something small enough not to count against it, stated all the same. */
+  note?: ConfidenceReason;
 }
 
 /** One figure an indicator is worked out from; its value is null when that is unavailable. */

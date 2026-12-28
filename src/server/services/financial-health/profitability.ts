@@ -1,7 +1,11 @@
-import type { IndicatorChange, IndicatorReference } from '@/lib/financial-health/indicator';
+import type {
+  DataConfidence,
+  IndicatorChange,
+  IndicatorReference,
+} from '@/lib/financial-health/indicator';
 import type { ProfitAndLossRow, ProfitAndLossRowId } from '../analytics/profit-and-loss';
 import type { KeyFigureChange } from '../analytics/key-figure-change';
-import { COMPLETE, unavailable } from './confidence';
+import { unavailable } from './confidence';
 import type { DimensionResult, HealthReading } from './reading';
 
 /**
@@ -50,6 +54,7 @@ function profitIndicator(
   { income, expense, profit }: ProfitRows,
   reference: IndicatorReference,
   comparisonNote: string | null,
+  confidence: DataConfidence,
 ): Indicator {
   return {
     id: 'profit',
@@ -61,7 +66,7 @@ function profitIndicator(
     change: profit.change && chfChange(profit.change),
     comparisonNote,
     assessment: 'neutral',
-    confidence: COMPLETE,
+    confidence,
     calculation: {
       formula: 'Income − Expense',
       inputs: [
@@ -79,6 +84,7 @@ function profitRateIndicator(
   { income, profit }: ProfitRows,
   reference: IndicatorReference,
   comparisonNote: string | null,
+  confidence: DataConfidence,
 ): Indicator {
   const rate = rateOf(profit.value, income.value);
   // Both are null together, when the Transactions cover too little of the Comparison period.
@@ -99,8 +105,8 @@ function profitRateIndicator(
     assessment: 'neutral',
     confidence:
       rate === null
-        ? unavailable(`Income is ${emptyIncome(income.value)} over this Period.`)
-        : COMPLETE,
+        ? unavailable(`Income is ${emptyIncome(income.value)} over this Period.`, confidence)
+        : confidence,
     calculation: {
       formula: 'Profit ÷ Income',
       inputs: [
@@ -115,7 +121,11 @@ function profitRateIndicator(
 }
 
 export async function profitability(health: HealthReading): Promise<DimensionResult> {
-  const { rows, comparisonNote } = await health.profitAndLoss;
+  const { from, to } = health.reading;
+  const [{ rows, comparisonNote }, confidence] = await Promise.all([
+    health.profitAndLoss,
+    health.flowConfidence({ from, to }),
+  ]);
   const row = (id: ProfitAndLossRowId): ProfitAndLossRow => {
     const found = rows.find((candidate) => candidate.id === id);
     if (!found) throw new Error(`The Profit and loss has no "${id}" row`);
@@ -126,13 +136,12 @@ export async function profitability(health: HealthReading): Promise<DimensionRes
     expense: row('expense'),
     profit: row('profit'),
   };
-  const { from, to } = health.reading;
   const reference: IndicatorReference = { kind: 'period', from, to };
   return {
     keyIndicatorId: 'profitRate',
     indicators: [
-      profitIndicator(read, reference, comparisonNote),
-      profitRateIndicator(read, reference, comparisonNote),
+      profitIndicator(read, reference, comparisonNote, confidence),
+      profitRateIndicator(read, reference, comparisonNote, confidence),
     ],
   };
 }

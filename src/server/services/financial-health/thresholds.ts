@@ -6,3 +6,9 @@
 
 /** Goes up with any change to a value in this file. */
 export const THRESHOLDS_VERSION = 1;
+
+/** Data confidence of the indicators read from Transactions. */
+export const FLOW_CONFIDENCE = {
+  /** Unclassified money, in plus out, as a share of Income plus Expense: Partial above it. */
+  maxUnclassifiedShare: 0.01,
+} as const;

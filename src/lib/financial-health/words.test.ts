@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createFormatter, DEFAULT_DISPLAY_SETTINGS } from '@/lib/format';
 import type { IndicatorChange } from './indicator';
-import { changeWords, referenceWords, valueWords } from './words';
+import { changeWords, reasonWords, referenceWords, valueWords } from './words';
 
 const fmt = createFormatter(DEFAULT_DISPLAY_SETTINGS);
 
@@ -60,5 +60,16 @@ describe('referenceWords', () => {
     expect(
       referenceWords({ kind: 'stretch', label: 'Last 12 complete months', ...days }, fmt).name,
     ).toBe('Last 12 complete months');
+  });
+});
+
+describe('reasonWords', () => {
+  it('ends on its figure when it has one', () => {
+    const value = { unit: 'chf', amount: 120_000 } as const;
+
+    expect(reasonWords({ text: 'Unclassified money is above 1%', value }, fmt)).toBe(
+      `Unclassified money is above 1%: ${valueWords(value, fmt)}.`,
+    );
+    expect(reasonWords({ text: 'UBS has no Import yet.' }, fmt)).toBe('UBS has no Import yet.');
   });
 });

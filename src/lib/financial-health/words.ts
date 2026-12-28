@@ -1,7 +1,12 @@
 import { periodDates } from '@/lib/analytics/period';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
-import type { IndicatorChange, IndicatorReference, IndicatorValue } from './indicator';
+import type {
+  ConfidenceReason,
+  IndicatorChange,
+  IndicatorReference,
+  IndicatorValue,
+} from './indicator';
 
 /**
  * How a Financial indicator is written, in the user's display settings. The only place its values
@@ -27,6 +32,11 @@ export function valueWords(value: IndicatorValue, fmt: Formatter): string {
     case 'date':
       return fmt.date(value.date);
   }
+}
+
+/** A Data confidence reason, with the figure it ends on: "Unclassified money is above …: CHF 15". */
+export function reasonWords({ text, value }: ConfidenceReason, fmt: Formatter): string {
+  return value ? `${text}: ${valueWords(value, fmt)}.` : text;
 }
 
 /** Its sign, as a change says it; a minus is already in what `valueWords` writes. */

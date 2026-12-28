@@ -14,6 +14,7 @@ import { type AnalyticsReading, readingOf } from '../analytics/reading';
 import type { ServiceContext } from '../context';
 import { swissToday } from '../fx/dates';
 import { debt } from './debt';
+import { flowConfidence } from './flow-confidence';
 import { incomeStability } from './income-stability';
 import { liquidity } from './liquidity';
 import { profitability } from './profitability';
@@ -64,6 +65,7 @@ function startReading(
       comparison: loadComparison(ctx, reading, dataStart, writeDate),
       trend: netWorthTrend(ctx, reading, writeDate),
     }),
+    flowConfidence: flowConfidence(ctx, reading.to, writeDate),
   };
 }
 
