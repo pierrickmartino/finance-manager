@@ -69,4 +69,4 @@ export {
   type RealEstateOverview,
   type TrancheOverview,
 } from './overview';
-export { readRateStress } from './rate-stress';
+export { PROFIT_CELL, rateStressDates, rateStressProfitQuery, readRateStress } from './rate-stress';

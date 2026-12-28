@@ -8,7 +8,12 @@ import {
   seedSalary,
   setAsideTransactions,
 } from './support/analytics';
+import { createAccount } from '../src/server/services/accounts';
+import { createBank } from '../src/server/services/banks';
+import { addTranche, createMortgage } from '../src/server/services/mortgages';
+import { createRealEstate, recordValuation } from '../src/server/services/real-estate';
 import { hydrated } from './support/hydration';
+import { withServices } from './support/services';
 import { seedUbsAccount } from './support/transactions';
 
 /**
@@ -119,6 +124,97 @@ test('Liquidity says its Liquid assets are not necessarily available at once, an
     .first()
     .click();
   await expect(page).toHaveURL(/\/accounts\?date=.*origin=financialHealth/);
+  await page.getByRole('link', { name: `Back to ${NAME}` }).click();
+  await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
+});
+
+/** A Mortgage in a SARON Tranche, on a valued Real Estate: the pages of both. */
+async function seedMortgage(): Promise<{ mortgagePage: string; realEstatePage: string }> {
+  const home = `Health chalet ${Date.now()}`;
+  return withServices(async (ctx) => {
+    const realEstate = await createRealEstate(ctx, { name: home });
+    await recordValuation(ctx, realEstate.id, { date: '2024-01-01', amountMinor: 900_000_00 });
+    const bank = await createBank(ctx, { name: `${home} bank` });
+    const loan = await createAccount(ctx, {
+      bankId: bank.id,
+      kind: 'loan',
+      importFormat: null,
+      name: `${home} loan`,
+      currency: 'CHF',
+      openingBalanceMinor: -600_000_00,
+      openingDate: '2024-01-01',
+    });
+    const { id } = await createMortgage(ctx, {
+      name: `${home} Mortgage`,
+      realEstateId: realEstate.id,
+    });
+    await addTranche(ctx, id, {
+      accountId: loan.id,
+      rateType: 'saron',
+      rateBasisPoints: 110,
+      startDate: '2024-01-01',
+      maturityDate: null,
+      amountBorrowedMinor: 600_000_00,
+    });
+    return {
+      mortgagePage: `/mortgages/${id}`,
+      realEstatePage: `/mortgages/real-estate/${realEstate.id}`,
+    };
+  });
+}
+
+test('Debt and financing says when there is no Mortgage, the Debt-to-asset ratio staying', async ({
+  page,
+}) => {
+  await seedSalary(Date.now());
+  await page.goto('/financial-health?period=rolling-90-days');
+  const debt = region(page, 'Debt and financing');
+
+  await expect(debt.getByRole('row', { name: /^Debt-to-asset ratio/ })).toBeVisible();
+  await expect(debt.getByText(/^No Mortgage, so there is no Outstanding balance/)).toBeVisible();
+  await expect(debt.getByRole('row', { name: /^Rate headroom/ })).toHaveCount(0);
+});
+
+test('Debt and financing says what a rise in rates assumes, and its Mortgages lead back', async ({
+  page,
+}) => {
+  await seedSalary(Date.now());
+  const { mortgagePage, realEstatePage } = await seedMortgage();
+  await page.goto('/financial-health?period=rolling-90-days');
+  const debt = region(page, 'Debt and financing');
+  await expect(
+    region(page, 'Key indicators').getByRole('group', { name: 'Debt-to-asset ratio' }),
+  ).toBeVisible();
+  await expect(debt.getByText(/^Interest sensitivity and Rate headroom both assume/)).toContainText(
+    /repriced at once\. .* in SARON Tranches today\. Neither is an affordability check\.$/,
+  );
+
+  await debt.getByRole('link', { name: 'Try a rate in the Rate stress test' }).last().click();
+  await expect(page).toHaveURL(/\/mortgages\?origin=financialHealth.*#rate-stress$/);
+  await expect(page.getByRole('region', { name: 'Rate stress test' })).toBeInViewport();
+  const back = page.getByRole('link', { name: `Back to ${NAME}` });
+  await expect(back).toHaveAttribute('href', '/financial-health?period=rolling-90-days');
+
+  const origin = 'origin=financialHealth&originPeriod=rolling-90-days';
+  await page.goto(`${mortgagePage}?${origin}`);
+  await page.getByRole('form', { name: 'Mortgage Period' }).getByRole('link').first().click();
+  await expect(page).toHaveURL(/period=rolling-30-days/);
+  await expect(back).toBeVisible();
+  await page.goto(`${realEstatePage}?${origin}`);
+  await page.getByRole('button', { name: 'Show value' }).click();
+  await expect(page).toHaveURL(/date=.*origin=financialHealth|origin=financialHealth.*date=/);
+  await back.click();
+  await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
+});
+
+test('the Pension page leads back to Financial health, and says nothing of it otherwise', async ({
+  page,
+}) => {
+  await page.goto('/accounts/pension');
+  await expect(page.getByRole('heading', { level: 1, name: 'Pension' })).toBeVisible();
+  await expect(page.getByRole('link', { name: `Back to ${NAME}` })).toHaveCount(0);
+
+  await page.goto('/accounts/pension?origin=financialHealth&originPeriod=rolling-90-days');
   await page.getByRole('link', { name: `Back to ${NAME}` }).click();
   await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
 });

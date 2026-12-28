@@ -314,7 +314,7 @@ describe('Net worth including pension', () => {
       value: chf(1_500_000),
       reference: { kind: 'date', date: '2025-05-20' },
       confidence: COMPLETE,
-      href: '/accounts/pension',
+      href: '/accounts/pension?origin=financialHealth&originPeriod=rolling-90-days',
     });
     expect(pension!.netWorthIncludingPensionMinor).toBe(1_500_000);
     expect(valueIn(health, 'netWorth')).toEqual(chf(1_000_000));
@@ -331,7 +331,10 @@ describe('Net worth including pension', () => {
       reasons: [
         {
           text: 'BVG was last valued 19 Feb 2024, more than 15 months ago.',
-          link: { label: 'Update its value', href: `/accounts/pension/assets/${id}` },
+          link: {
+            label: 'Update its value',
+            href: `/accounts/pension/assets/${id}?origin=financialHealth&originPeriod=rolling-90-days`,
+          },
         },
       ],
     });
@@ -447,7 +450,7 @@ describe('Equity', () => {
       value: chf(35_000_000),
       reference: { kind: 'date', date: '2025-05-20' },
       confidence: COMPLETE,
-      href: '/mortgages',
+      href: '/mortgages?origin=financialHealth&originPeriod=rolling-90-days',
     });
   });
 
@@ -464,7 +467,10 @@ describe('Equity', () => {
         reasons: [
           {
             text: 'Old loan names no Real Estate and is not counted.',
-            link: { label: 'Open the Mortgage', href: `/mortgages/${id}` },
+            link: {
+              label: 'Open the Mortgage',
+              href: `/mortgages/${id}?origin=financialHealth&originPeriod=rolling-90-days`,
+            },
           },
         ],
       },
@@ -512,11 +518,15 @@ describe('Data confidence', () => {
       reasons: [
         {
           text: 'Chalet was last valued 19 Feb 2024, more than 15 months ago.',
-          link: { label: 'Add a Valuation', href: `/mortgages/real-estate/${id}` },
+          link: {
+            label: 'Add a Valuation',
+            href: `/mortgages/real-estate/${id}?origin=financialHealth&originPeriod=rolling-90-days`,
+          },
         },
       ],
     });
     expect(await partialIds()).toEqual([
+      'debtToAssetRatio',
       'netWorth',
       'netWorthGrowth',
       'netWorthChange',

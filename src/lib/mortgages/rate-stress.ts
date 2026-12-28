@@ -26,6 +26,18 @@ export type WithheldReason =
   /** These Mortgages owe something, with no interest booked. */
   | { kind: 'noInterest'; mortgages: string[] };
 
+const WITHHELD_WORDS: Record<Exclude<WithheldReason['kind'], 'noInterest'>, string> = {
+  shortData: 'the Transactions do not cover the last 12 months',
+  noFxRate: 'an amount of the last 12 months has no FX rate to CHF',
+  debtGrew: 'today’s debt is over a tenth above its average over the last 12 months',
+};
+
+/** A reason in words, to end a sentence. */
+export const withheldWords = (reason: WithheldReason): string =>
+  reason.kind === 'noInterest'
+    ? `no Mortgage interest was booked in the last 12 months for ${reason.mortgages.join(', ')}`
+    : WITHHELD_WORDS[reason.kind];
+
 /** The last 12 months a Simulated rate is compared with. */
 export interface RateStressYear {
   from: string;

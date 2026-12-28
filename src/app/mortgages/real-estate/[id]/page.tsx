@@ -1,4 +1,5 @@
 import { KeyFigure, KeyFigures } from '@/components/key-figures';
+import { OpeningPageFields, OpeningPageLink } from '@/components/opening-page-link';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -15,6 +16,7 @@ import { BADGE_CLASS, LINK_BUTTON_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { wholeChf } from '@/lib/real-estate/format';
 import { realEstatePath } from '@/lib/real-estate/links';
+import { openingPageOf, withOrigin, type DrillOrigin } from '@/lib/reporting/drill-origin';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { namedMetadata } from '@/server/page-metadata';
@@ -60,7 +62,8 @@ async function loadRealEstate(id: string, date: string): Promise<RealEstateSumma
 export default async function RealEstatePage({ params, searchParams }: RealEstatePageProps) {
   const { id } = await params;
   const today = swissToday();
-  const date = realEstateDateOf(await searchParams, today);
+  const query = await searchParams;
+  const date = realEstateDateOf(query, today);
   const [summary, fmt] = await Promise.all([loadRealEstate(id, date), getFormatter()]);
 
   return (
@@ -68,7 +71,10 @@ export default async function RealEstatePage({ params, searchParams }: RealEstat
       <section className="flex flex-col gap-6">
         <PageHeader
           title={summary.name}
-          period={<DateControl id={summary.id} date={date} today={today} />}
+          back={<OpeningPageLink params={query} />}
+          period={
+            <DateControl id={summary.id} date={date} today={today} origin={openingPageOf(query)} />
+          }
           secondary={
             <EditButton kind="real-estate" isInHeader label={`Edit ${summary.name}`}>
               Edit
@@ -117,10 +123,12 @@ interface DateControlProps {
   id: string;
   date: string;
   today: string;
+  /** The page whose figure opened this one, which every date keeps the way back to. */
+  origin: DrillOrigin | null;
 }
 
 /** The `?date=` picker, a plain GET form; Today drops the date from the URL. */
-function DateControl({ id, date, today }: DateControlProps) {
+function DateControl({ id, date, today, origin }: DateControlProps) {
   return (
     <form
       method="get"
@@ -128,6 +136,7 @@ function DateControl({ id, date, today }: DateControlProps) {
       aria-label="Value date"
       className="flex flex-wrap items-center gap-2 text-sm"
     >
+      <OpeningPageFields origin={origin} />
       <label htmlFor="value-date" className="text-muted">
         Value on
       </label>
@@ -136,7 +145,10 @@ function DateControl({ id, date, today }: DateControlProps) {
         Show value
       </Button>
       {date !== today && (
-        <Link href={realEstateHref(id, today, today)} className={LINK_BUTTON_CLASS}>
+        <Link
+          href={withOrigin(realEstateHref(id, today, today), origin)}
+          className={LINK_BUTTON_CLASS}
+        >
           Today
         </Link>
       )}

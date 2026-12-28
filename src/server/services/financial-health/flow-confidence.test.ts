@@ -161,7 +161,10 @@ describe('an amount with no FX rate', () => {
       reasons: [
         {
           text: '2 Transactions have no FX rate and are not counted.',
-          link: { label: 'See the FX rates', href: '/accounts' },
+          link: {
+            label: 'See the FX rates',
+            href: '/accounts?origin=financialHealth&originPeriod=rolling-90-days',
+          },
         },
       ],
     });

@@ -4,9 +4,11 @@ import { DEFAULT_REPORT_QUERY, queryToParams } from './report-params';
 import {
   backLink,
   originFromParams,
+  openingPageOf,
   originToParams,
   RECURRING_PAYMENT,
   tagsDrillOrigin,
+  withOrigin,
   type DrillOrigin,
 } from './drill-origin';
 
@@ -258,5 +260,25 @@ describe('Drill-down origin', () => {
     const origin = originFromParams({ origin: 'tags', originTag: OLD_ID, tag: 'other', q: 'x' });
 
     expect(backLink(origin).href).toBe(`/tags?tag=${OLD_ID}`);
+  });
+});
+
+describe('a page opened from a figure of another', () => {
+  const origin: DrillOrigin = { kind: 'financialHealth', period: presetPeriod('year-to-date') };
+
+  it('keeps what its link carries, the origin before its section', () => {
+    expect(withOrigin('/mortgages?date=2025-05-20#rate-stress', origin)).toBe(
+      '/mortgages?date=2025-05-20&origin=financialHealth&originPeriod=year-to-date#rate-stress',
+    );
+    expect(withOrigin('/mortgages', null)).toBe('/mortgages');
+  });
+
+  it('leads back to Analytics and Financial health only', () => {
+    expect(openingPageOf({ origin: 'financialHealth', originPeriod: 'year-to-date' })).toEqual(
+      origin,
+    );
+    expect(openingPageOf({ origin: 'analytics' })).toEqual(DEFAULT_ANALYTICS);
+    expect(openingPageOf({ origin: 'tags' })).toBeNull();
+    expect(openingPageOf({})).toBeNull();
   });
 });

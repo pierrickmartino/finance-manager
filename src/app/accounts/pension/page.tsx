@@ -1,3 +1,4 @@
+import { OpeningPageLink } from '@/components/opening-page-link';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import { AddButton } from '@/components/add-button';
@@ -24,7 +25,12 @@ export const metadata: Metadata = { title: 'Pension · Finance Manager' };
  * and Life policies are added from the Add button's menu, each in its Add drawer (`?add=holder`,
  * `?add=pension-asset`, `?add=life-policy`, ADR-0046).
  */
-export default async function PensionPage() {
+export default async function PensionPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
   const ctx = await getServiceContext();
   const today = swissToday();
   const [summary, includingPension, fmt] = await Promise.all([
@@ -39,6 +45,7 @@ export default async function PensionPage() {
       <section className="flex flex-col gap-6">
         <PageHeader
           title="Pension"
+          back={<OpeningPageLink params={params} />}
           context={<p>On {fmt.date(summary.date)}</p>}
           primary={
             <AddButton

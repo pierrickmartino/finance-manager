@@ -1,6 +1,7 @@
 import type { DataConfidence } from '@/lib/financial-health/indicator';
 import { totalEquity } from '@/lib/mortgages/equity';
 import { mortgagePath, MORTGAGES_PATH } from '@/lib/mortgages/links';
+import { realEstatePath } from '@/lib/real-estate/links';
 import { listMortgageAccounts, type MortgagesOverview } from '../mortgages';
 import { bothConfidences, partialFor, unavailable } from './confidence';
 import { chf } from './liquidity';
@@ -10,11 +11,12 @@ import type { DimensionResult, HealthReading } from './reading';
 
 /**
  * Data confidence of a figure read from the Mortgages secured on Real Estate and its value (Equity,
- * Loan-to-value): the Mortgages naming no Real Estate, which it leaves out, then the problems of
- * the loan Accounts and Valuations it reads, and of no other.
+ * Loan-to-value): the Mortgages naming no Real Estate, which it leaves out, the Real Estate securing
+ * one with no Valuation yet, then the problems of the loan Accounts and Valuations it reads, and
+ * of no other.
  */
 export async function securedMortgagesConfidence(health: HealthReading): Promise<DataConfidence> {
-  const [{ unsecured }, accounts] = await Promise.all([
+  const [{ realEstate, unsecured }, accounts] = await Promise.all([
     health.mortgages,
     listMortgageAccounts(health.ctx),
   ]);
@@ -28,7 +30,13 @@ export async function securedMortgagesConfidence(health: HealthReading): Promise
     text: `${name} names no Real Estate and is not counted.`,
     link: { label: 'Open the Mortgage', href: mortgagePath(id) },
   }));
-  return bothConfidences(partialFor(leftOut), data);
+  const unvalued = realEstate
+    .filter(({ valueDate, mortgages }) => valueDate === null && mortgages.length > 0)
+    .map(({ id, name }) => ({
+      text: `${name} has no Valuation and counts for nothing.`,
+      link: { label: 'Add a Valuation', href: realEstatePath(id) },
+    }));
+  return bothConfidences(partialFor([...leftOut, ...unvalued]), data);
 }
 
 /** What the Mortgages secured on Real Estate owe, positive; null when one has no FX rate. */

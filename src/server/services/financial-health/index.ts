@@ -1,3 +1,4 @@
+import { analyticsDrillOrigin } from '@/lib/reporting/drill-origin';
 import {
   type DateWriter,
   type Period,
@@ -25,6 +26,7 @@ import { profitability } from './profitability';
 import type { DimensionLoaders, HealthReading } from './reading';
 import { spendingStructure } from './spending-structure';
 import { THRESHOLDS_VERSION } from './thresholds';
+import { leadingBackTo } from './way-back';
 import { wealth } from './wealth';
 
 /**
@@ -98,7 +100,10 @@ async function workOut(health: HealthReading): Promise<FinancialHealth> {
       };
     }),
   );
-  return { dimensions, thresholdsVersion: THRESHOLDS_VERSION };
+  return leadingBackTo(
+    { dimensions, thresholdsVersion: THRESHOLDS_VERSION },
+    analyticsDrillOrigin(health.reading.page),
+  );
 }
 
 /**

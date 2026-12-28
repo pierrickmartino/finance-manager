@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
 import {
   CARD_CLASS,
@@ -28,10 +28,16 @@ import { exposureSentences, withheldSentence } from './sentences';
  * as every what-if (ADR-0050). Nothing shows while nothing is owed.
  */
 export function RateStress({ stress }: { stress: RateStressData }) {
+  const title = useRef<HTMLHeadingElement>(null);
+  // Opened by its own link (Financial health): Next scrolls while the page's skeleton shows, before
+  // there is a test to scroll to.
+  useEffect(() => {
+    if (window.location.hash === `#${title.current?.id}`) title.current?.scrollIntoView();
+  }, []);
   if (stress.kind === 'noDebt') return null;
   return (
     <section aria-labelledby="rate-stress" className="flex flex-col gap-3">
-      <h2 id="rate-stress" className={SECTION_TITLE_CLASS}>
+      <h2 ref={title} id="rate-stress" className={`${SECTION_TITLE_CLASS} scroll-mt-4`}>
         Rate stress test
       </h2>
       {stress.kind === 'noFxRate' ? (

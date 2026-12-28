@@ -38,6 +38,8 @@ export interface BalancePart {
   readsAccount?: (held: HeldAccount) => boolean;
   /** Whether it reads the values entered by hand; it does unless told otherwise. */
   readsValues?: boolean;
+  /** Whether it needs the balances in CHF; it does unless told otherwise. */
+  convertsToChf?: boolean;
 }
 
 /** Data confidence over the sides of the Account balances Card an indicator reads. */
@@ -143,7 +145,7 @@ export function balanceConfidence(ctx: ServiceContext, sources: BalanceSources):
       ...entries
         .filter(({ account }) => ids.has(account.id))
         .flatMap((entry) => accountReasons(balanceProblems(entry), null, sources.writeDate)),
-      ...fxReasons(accounts, staleReason),
+      ...(part.convertsToChf === false ? [] : fxReasons(accounts, staleReason)),
       ...oldValueReasons(enteredValues(held, sides, part), sources),
     ]);
   };
