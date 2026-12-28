@@ -61,7 +61,7 @@ test.beforeEach(({ page }) => withoutSectionReveal(page));
 /**
  * Analytics (spec #170, #204): the Period control, and each section drawn as its own
  * card: Spending insights, Recent transactions, Income vs. expense, Account balances in CHF,
- * Spending by Category, and the Profit per interval heatmap.
+ * Income by Category, Spending by Category, and the Profit per interval heatmap.
  * Each Card's own Period is card-period.spec.ts; Categories per interval, a page of its own now,
  * is categories-per-interval.spec.ts.
  */
@@ -107,7 +107,12 @@ test('the Cards read over the Period stand under one heading, their titles a lev
 }) => {
   await seedPurchase(Date.now());
   const groups = {
-    Breakdown: ['Spending by Category', 'Income vs. expense', 'Profit per interval'],
+    Breakdown: [
+      'Income by Category',
+      'Spending by Category',
+      'Income vs. expense',
+      'Profit per interval',
+    ],
   };
 
   await page.goto('/analytics');
@@ -762,6 +767,27 @@ test('Recent transactions says which way each row moved money, a Transfer on bot
   await expect(page).toHaveURL(/\/transactions$/);
 });
 
+test('Income by Category is a ring with what was received in its hole, beside Spending by Category, a row opening its Drill-down', async ({
+  page,
+}) => {
+  const { description } = await seedSalary(Date.now());
+
+  await page.goto('/analytics?period=this-year-and-last-1');
+  const section = region(page, 'Income by Category');
+  const received = section.getByTestId('ring').getByRole('link', { name: /^Received/ });
+  await expect(received).toHaveAttribute('href', /^\/drill\?.*origin=analytics/);
+  await expect(received).toHaveText(/^ReceivedCHF [\d']+$/);
+
+  await received.click();
+  await expect(
+    page
+      .getByRole('table', { name: 'Drill-down Transactions' })
+      .getByText(description, { exact: true }),
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'Back to Analytics' }).click();
+  await expect(page).toHaveURL(/\/analytics\?period=this-year-and-last-1$/);
+});
+
 test('Spending by Category is a ring with its total in the hole, each Category listed with its share, a row opening its Drill-down', async ({
   page,
 }) => {
@@ -928,16 +954,18 @@ test("Income vs. expense draws the Period day by day as running totals, and a da
   // No lead under its title: its legend alone.
   await expect(card.getByTestId('card-lead')).toHaveCount(0);
 
-  // Under Profit and loss, beside Spending by Category on its right, in the same row.
+  // Under Profit and loss and Spending by Category, across the whole page.
   const statement = region(page, 'Profit and loss');
   await expect(statement).not.toHaveAttribute('aria-busy', 'true');
   const cardBox = (await card.boundingBox())!;
   const statementBox = (await statement.boundingBox())!;
   const spendingBox = (await region(page, 'Spending by Category').boundingBox())!;
-  expect(spendingBox.x).toBe(statementBox.x);
-  expect(cardBox.y).toBe(spendingBox.y);
-  expect(spendingBox.x + spendingBox.width).toBeLessThan(cardBox.x);
-  expect(statementBox.y + statementBox.height).toBeLessThan(cardBox.y);
+  expect(cardBox.x).toBe(statementBox.x);
+  expect(cardBox.width).toBeGreaterThan(statementBox.width);
+  // Its plot keeps a readable height with no Card beside it to set one.
+  expect((await plot.boundingBox())!.height).toBeGreaterThan(200);
+  expect(statementBox.y + statementBox.height).toBeLessThan(spendingBox.y);
+  expect(spendingBox.y + spendingBox.height).toBeLessThan(cardBox.y);
 
   // Hovering a day shows its running figures; clicking near the top of the plot, above the
   // lower line, opens the higher area's column through that day, which sums to its point. The
@@ -993,9 +1021,9 @@ const ANALYTICS_SPINE = ['Profit and loss', 'Spending insights'];
 /** The aside beside the spine: what stands today, whatever the Period. */
 const ANALYTICS_ASIDE = ['Recent transactions', 'Account balances in CHF'];
 /** Under both, the page's full width: a pair of Cards, left to right. */
-const ANALYTICS_CARD_ROWS = [['Spending by Category', 'Income vs. expense']];
+const ANALYTICS_CARD_ROWS = [['Income by Category', 'Spending by Category']];
 /** Then the Cards across the whole page, one above the other. */
-const ANALYTICS_STACKED_CARDS = ['Profit per interval'];
+const ANALYTICS_STACKED_CARDS = ['Income vs. expense', 'Profit per interval'];
 
 test('on a wide screen Profit and loss is the spine, two thirds wide with the insight under it, what stands today in the last third beside it, and the Cards across the page under both; one column on a phone', async ({
   page,

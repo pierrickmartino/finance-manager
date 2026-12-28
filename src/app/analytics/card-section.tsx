@@ -8,6 +8,7 @@ import type { Pinnable, SectionReading } from '@/server/services/analytics';
 import { ACCOUNT_BALANCES_CARD } from './card/account-balances-card';
 import type { CardDeclaration } from './card/card-declaration';
 import { EUR_FX_RATE_CARD } from './card/eur-fx-rate-card';
+import { INCOME_BY_CATEGORY_CARD } from './card/income-by-category-card';
 import { INCOME_VS_EXPENSE_CARD } from './card/income-vs-expense-card';
 import { PROFIT_PER_INTERVAL_CARD } from './card/profit-per-interval-card';
 import { SPENDING_BY_CATEGORY_CARD } from './card/spending-by-category-card';
@@ -18,6 +19,7 @@ import { SectionCard, SectionEmpty } from './section';
 /** Every Card's declaration, by its id. */
 const CARDS: { [Id in CardId]: CardDeclaration<Extract<AnalyticsCard, { id: Id }>> } = {
   'income-vs-expense': INCOME_VS_EXPENSE_CARD,
+  'income-by-category': INCOME_BY_CATEGORY_CARD,
   'spending-by-category': SPENDING_BY_CATEGORY_CARD,
   'profit-per-interval': PROFIT_PER_INTERVAL_CARD,
   'account-balances': ACCOUNT_BALANCES_CARD,

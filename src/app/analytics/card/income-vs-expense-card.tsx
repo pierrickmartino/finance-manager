@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { CARD_TILE_CLASS, PLACEHOLDER_CLASS } from '@/components/surface';
 import type { IncomeVsExpenseCard as Card } from '@/lib/analytics/cards';
 import type { CardDeclaration, CardProps } from './card-declaration';
@@ -36,8 +35,8 @@ const AREA_HILLS = [
   },
 ];
 
-/** Its height while loading, in px, where Cards read as one column: about a chart Card's. */
-const PLACEHOLDER_HEIGHT_PX = 340;
+/** Its height while loading: about the loaded Card's, its plot taller from `xl`. */
+const PLACEHOLDER_HEIGHT_CLASS = 'h-84 xl:h-100';
 
 /**
  * Income vs. expense while its query runs: its real name, the legend's line, and two quiet
@@ -48,8 +47,7 @@ export function IncomeVsExpensePlaceholder({ name }: { name: string }) {
     <section
       aria-label={name}
       aria-busy="true"
-      className={`${CARD_TILE_CLASS} flex h-(--placeholder-height) flex-col gap-4 overflow-hidden xl:h-full`}
-      style={{ '--placeholder-height': `${PLACEHOLDER_HEIGHT_PX}px` } as CSSProperties}
+      className={`${CARD_TILE_CLASS} ${PLACEHOLDER_HEIGHT_CLASS} flex flex-col gap-4 overflow-hidden`}
     >
       <div>
         <SectionTitle level="h3">{name}</SectionTitle>
