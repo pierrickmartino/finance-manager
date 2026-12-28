@@ -28,6 +28,8 @@ import {
   SPENDING_BY_CATEGORY,
   SPENDING_INSIGHTS,
 } from '@/server/services/analytics';
+import { PrototypeSwitcher } from '@/components/prototype-switcher';
+import { SPENDING_VARIANTS } from '../card/prototype/variants';
 import { CardGroup } from '../card-group';
 import { CardSection } from '../card-section';
 import { CritiquePrompt } from '../critique-prompt';
@@ -257,6 +259,8 @@ export default async function AnalyticsPage({
           </div>
         </PeriodPendingRegion>
       </section>
+      {/* PROTOTYPE: flips Spending by Category between its variants. */}
+      <PrototypeSwitcher variants={SPENDING_VARIANTS} />
     </PeriodPendingProvider>
   );
 }
