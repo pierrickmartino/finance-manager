@@ -1,4 +1,4 @@
-import type { AnalyticsView } from '..';
+import type { CritiqueInput } from '.';
 import { categoryRingSection } from './category-ring';
 
 /**
@@ -6,13 +6,19 @@ import { categoryRingSection } from './category-ring';
  * spending, positive, as the Card's do, so a Category whose refunds outweigh its spending reads
  * negative.
  */
-export async function spendingByCategorySection({ sections }: AnalyticsView): Promise<string> {
-  const card = await sections.spendingByCategory;
-  return categoryRingSection(card, {
+export async function spendingByCategorySection({
+  sections,
+  earlier,
+}: CritiqueInput): Promise<string> {
+  const [card, compared] = await Promise.all([
+    sections.spendingByCategory,
+    earlier.spendingByCategory,
+  ]);
+  return categoryRingSection(card, compared, {
     empty: 'No spending to break down by Category.',
     amounts: 'Money spent, shown positive',
     total: 'Spent',
-    leftOut: { value: card.unclassifiedIn, direction: 'in' },
+    leftOut: { value: (ring) => ring.unclassifiedIn, direction: 'in' },
     isOutflow: true,
   });
 }

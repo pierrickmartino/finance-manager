@@ -4,7 +4,7 @@ status: accepted
 
 # The Critique prompt is copied, never sent
 
-The reader can ask an AI assistant to critique the household's finances. The app does not call any assistant: it builds a Critique prompt from Analytics as read and the reader copies it into the assistant of their choice (ChatGPT, Claude or any other). The reader, not the app, decides that the data leaves, and to whom. The prompt carries figures only: Key figures with their Comparison period, Profit and loss, the spending insight, spending by Category, Capital movements by Category and Interval, Account balances today in CHF, and the per-Interval figures, each with the Period it was read over, in whole francs. It never carries a Transaction, a Payee, a Bank, an IBAN or an account number. Income vs. expense day by day is left out: over a long Period it is thousands of rows, and the per-Interval figures already carry its trend.
+The reader can ask an AI assistant to critique the household's finances. The app does not call any assistant: it builds a Critique prompt from Analytics as read and the reader copies it into the assistant of their choice (ChatGPT, Claude or any other). The reader, not the app, decides that the data leaves, and to whom. The prompt carries figures only: Key figures with their Comparison period, Profit and loss, the spending insight, income by Category, spending by Category and Capital movements by Category, each amount beside the same one over its Comparison period, Capital movements by Interval, Account balances today in CHF, and the per-Interval figures, each with the Period it was read over, in whole francs. It never carries a Transaction, a Payee, a Bank, an IBAN or an account number. Income vs. expense day by day is left out: over a long Period it is thousands of rows, and the per-Interval figures already carry its trend.
 
 ## Considered Options
 
@@ -15,6 +15,7 @@ The reader can ask an AI assistant to critique the household's finances. The app
 ## Consequences
 
 - The text is built on the server, from the same Analytics readings and the same Period and Card Period parameters as the page, when the reader opens the preview, so its figures match what the page shows.
+- The Comparison period's amounts by Category are the one thing the prompt says that the page does not show. They are read by the Cards' own services when the prompt is built, never on page load, and are left out, with the reason, when the Transactions cover too little of the Comparison period (ADR-0032).
 - The reader sees the whole text, read-only, before copying it. Changes to the request are made in the assistant after pasting.
 - `navigator.clipboard` works only over HTTPS or on localhost, so on a plain-HTTP self-hosted address the preview selects its whole text and asks the reader to copy it with the keyboard.
 - The preamble is fixed and in English; no part of it can be set in the app.

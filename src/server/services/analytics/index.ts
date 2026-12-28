@@ -98,6 +98,8 @@ export interface AnalyticsView {
    * so there is nothing for a Critique prompt (GLOSSARY) to critique yet.
    */
   hasTransactions: boolean;
+  /** Where the data starts: what decides whether a figure has an earlier one to compare with. */
+  dataStart: DataStart;
   /**
    * What every section reads unless pinned: the page's Period resolved on today, cut to the data,
    * on the page with its Cards' pins.
@@ -232,6 +234,7 @@ export async function loadAnalytics(
     today,
     presetDates: presetDates(today, dataStart.firstTransaction, writeDate),
     hasTransactions: dataStart.firstTransaction !== null,
+    dataStart,
     reading,
     readingFor,
     sections: {
