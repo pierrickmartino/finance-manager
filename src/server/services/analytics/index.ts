@@ -15,7 +15,7 @@ import { categoriesPerIntervalDrillOrigin } from '@/lib/reporting/drill-origin';
 import type { ServiceContext } from '../context';
 import { swissToday } from '../fx/dates';
 import { accountBalances } from './account-balances';
-import { capitalMovements } from './capital-movements';
+import { comparedCards } from './card-comparison';
 import { categoriesPerInterval, type CategoriesPerIntervalTable } from './categories-per-interval';
 import { loadDataStart, type DataStart } from './data-start';
 import type {
@@ -30,7 +30,6 @@ import type {
 import type { SharedSections } from './figures';
 import { eurFxRate } from './eur-fx-rate';
 import { profitPerInterval } from './profit-per-interval';
-import { incomeByCategory } from './income-by-category';
 import { incomeVsExpense } from './income-vs-expense';
 import { loadComparison } from './key-figure-change';
 import { keyFigures, type AnalyticsKeyFigures } from './key-figures';
@@ -38,7 +37,6 @@ import { netWorthTrend } from './net-worth';
 import { profitAndLoss, type AnalyticsProfitAndLoss } from './profit-and-loss';
 import type { BridgeLoads } from './profit-and-loss-bridge';
 import { recentTransactions, type RecentTransactions } from './recent-transactions';
-import { spendingByCategory } from './spending-by-category';
 import { lastCompleteMonthInsights, type SpendingInsights } from './spending-insights';
 import { cardReading, offeredIntervals, readingOf, type AnalyticsReading } from './reading';
 
@@ -98,8 +96,6 @@ export interface AnalyticsView {
    * so there is nothing for a Critique prompt (GLOSSARY) to critique yet.
    */
   hasTransactions: boolean;
-  /** Where the data starts: what decides whether a figure has an earlier one to compare with. */
-  dataStart: DataStart;
   /**
    * What every section reads unless pinned: the page's Period resolved on today, cut to the data,
    * on the page with its Cards' pins.
@@ -153,7 +149,7 @@ type PinnableSections = Pick<
 /**
  * Starts the pinnable sections, each over its reading (`sectionReadings`). Unpinned, Profit and
  * loss shares the Key figures' comparison and Net worth trend (`BridgeLoads`); pinned, it runs its
- * own.
+ * own. The breakdowns by Category are each compared over their own reading (`comparedCards`).
  */
 function loadPinnableSections(
   ctx: ServiceContext,
@@ -162,18 +158,19 @@ function loadPinnableSections(
   dataStart: DataStart,
   writeDate?: DateWriter,
 ): PinnableSections {
+  const compared = comparedCards(ctx, dataStart, writeDate);
   return {
     incomeVsExpense: pinnable(readingFor('income-vs-expense'), ({ reading }) =>
       incomeVsExpense(ctx, reading),
     ),
     capitalMovements: pinnable(readingFor('capital-movements'), ({ reading }) =>
-      capitalMovements(ctx, reading),
+      compared.capitalMovements(reading),
     ),
     incomeByCategory: pinnable(readingFor('income-by-category'), ({ reading }) =>
-      incomeByCategory(ctx, reading),
+      compared.incomeByCategory(reading),
     ),
     spendingByCategory: pinnable(readingFor('spending-by-category'), ({ reading }) =>
-      spendingByCategory(ctx, reading),
+      compared.spendingByCategory(reading),
     ),
     profitAndLoss: pinnable(readingFor('profit-and-loss'), ({ reading, isPinned }) =>
       profitAndLoss(
@@ -234,7 +231,6 @@ export async function loadAnalytics(
     today,
     presetDates: presetDates(today, dataStart.firstTransaction, writeDate),
     hasTransactions: dataStart.firstTransaction !== null,
-    dataStart,
     reading,
     readingFor,
     sections: {

@@ -52,6 +52,15 @@ How the app draws, and how Analytics reads. Start from [the design guide](../des
 - **Its list.** Under the bars, "Money out" then "Money in" (left out when there is none), each with its total and a row per Category: swatch, own name, amount and share of that direction. Amounts are positive; only the net at the foot is signed, in `ink`, as Capital is neither good nor bad.
 - **With no Capital** in its Period, the Card stays with one quiet line, so it can still be pinned to a longer one.
 
+## Changes in a breakdown
+
+Income by Category, Spending by Category and Capital movements each say their changes against the Comparison period (`card/card-change.tsx`, worked out in `src/server/services/analytics/card-comparison.ts`).
+
+- **The Card's own**, under its title: the change line of the Key figures with its dates ("↗ CHF +500 · +25.0% vs 30.10.2026 – 28.11.2026"), opening the Transactions of both stretches; on Capital movements it is the net's, and says "Net". When not compared, a `muted` line says why (ADR-0032).
+- **Each row's**, between its amount and its share: its signed amount alone, `text-xs`, whole and without the Currency, "±0" when unchanged. More income is `positive`, more spending `negative`; Capital and Unclassified are always `muted`.
+- **What has nothing now** but had something then closes the list as one `muted` row, "None now (3)", with what it comes to; its tooltip names each. The rows' changes then add up to the total's.
+- **An empty Card** keeps its quiet line, under its change line when it had money then.
+
 ## Rings
 
 - **Every ring.** A ring Card (`card/ring.tsx`): its parts in their flow's tones (`flowTone` in `card/flow-tones.ts`), at most five named, one flat step each (`RING_TONES`): money in takes the ramp, `ramp-1` for the largest; money out takes the red of Profit per interval's losses, `negative` mixed into `surface` at 100, 84, 69, 55 and 43%, the full hue for the largest; "Other" after them in `rule-strong`, a part whose sign goes against the total outlined in dashed `negative` on a money in ring and dashed `positive` on a money out one (a refund among expenses), the total in the hole; the list below it on a narrow Card and beside it from `@md` (see Breakpoints) carries every value as text.

@@ -1,7 +1,7 @@
 'use client';
 
 import { useFormatter } from '@/components/formatter-provider';
-import type { LinkedTotal } from '@/lib/analytics/cards';
+import type { LinkedTotal, RingChanges } from '@/lib/analytics/cards';
 import type { RingSlice } from '@/lib/reporting/ring';
 import { useMoney } from './marks';
 import { DonutRing } from './ring';
@@ -9,6 +9,8 @@ import { DonutRing } from './ring';
 interface MoneyRingProps {
   slices: RingSlice[];
   total: LinkedTotal;
+  /** Its parts' changes against the Comparison period; null when not compared. */
+  changes: RingChanges | null;
   isLarge?: boolean;
   /** What the hole names its total: "Total" unless said. */
   totalLabel?: string;

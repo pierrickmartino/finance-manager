@@ -1,3 +1,4 @@
+import type { AmountChange, Compared } from '@/lib/analytics/cards';
 import { periodDates, presetLabel } from '@/lib/analytics/period';
 import {
   formatAmount,
@@ -63,3 +64,20 @@ export function readingInWords({ period, from, to }: AnalyticsReading): string {
   const dates = `${periodDates({ from, to })} (today)`;
   return period.kind === 'preset' ? `${presetLabel(period.preset, to)}, ${dates}` : dates;
 }
+
+/**
+ * The line saying what a breakdown's changes are against, or why there are none. The dates are in
+ * words, as everywhere in the prompt.
+ */
+export function comparisonLine({
+  changes,
+  note,
+}: Compared<{ period: { from: string; to: string } }>): string {
+  return changes
+    ? `Comparison period: ${periodDates(changes.period)}. Each "change" is against the same figure over it, in CHF, then as a % of it.`
+    : `${note ?? 'Not compared'}.`;
+}
+
+/** A change after its amount: ", change CHF +701 (+70.1%)"; nothing when not compared. */
+export const withChange = (change: AmountChange | undefined): string =>
+  change ? `, change ${changeInWords(change)}` : '';

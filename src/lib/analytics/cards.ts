@@ -35,6 +35,73 @@ export interface LinkedTotal {
   href: string;
 }
 
+/** An amount's change against the same one over the Comparison period (GLOSSARY), as shown. */
+export interface AmountChange {
+  /** CHF minor units. */
+  amount: number;
+  /** As a share of the earlier amount (0.25 for +25%); null where a % says nothing. */
+  percent: number | null;
+  /** Whether it is good for its figure; null when neither good nor bad. */
+  isGood: boolean | null;
+}
+
+/** A Card's own change, as a Key figure's change line says it. */
+export interface TotalChange extends AmountChange {
+  direction: 'up' | 'down' | 'flat';
+  /** The dates it is compared with: "vs 1–22 Oct". */
+  label: string;
+  /** The Transactions of both stretches. */
+  href: string;
+}
+
+/** What had money over the Comparison period and has none now. */
+export interface GoneChange {
+  key: string;
+  label: string;
+  isUnclassified: boolean;
+  change: AmountChange;
+}
+
+/** All of it, and what it comes to: with the shown parts' changes, it adds up to the total's. */
+export interface GoneChanges {
+  parts: GoneChange[];
+  change: AmountChange;
+}
+
+/** A Card's changes, or why it has none (null when there is nothing to say). */
+export type Compared<Changes> =
+  { changes: Changes; note: null } | { changes: null; note: string | null };
+
+interface ComparedOver {
+  /** The Comparison period. */
+  period: { from: string; to: string };
+}
+
+/** A ring by Category's changes. */
+export interface RingChanges extends ComparedOver {
+  total: TotalChange;
+  /** By label: each slice's, and each part's that "Other" folds. */
+  parts: Record<string, AmountChange>;
+  gone: GoneChanges;
+  /** The Unclassified money left out of the ring. */
+  leftOut: AmountChange;
+}
+
+/** One direction of the Capital movements' changes. */
+export interface CapitalDirectionChanges {
+  total: AmountChange;
+  /** By key: each series', and each Category's that "Other" folds. */
+  parts: Record<string, AmountChange>;
+  gone: GoneChanges;
+}
+
+/** The Capital movements' changes: none is good or bad. */
+export interface CapitalChanges extends ComparedOver {
+  out: CapitalDirectionChanges;
+  in: CapitalDirectionChanges;
+  net: TotalChange;
+}
+
 /**
  * Spending by Category: a ring of the Expense Categories over the whole Period, the seven largest
  * named and the rest folded into "Other", then the Unclassified money out, the total in its hole.
@@ -45,6 +112,7 @@ export interface SpendingByCategoryCard extends CardBase {
   total: LinkedTotal;
   /** Unclassified money in over the Period, CHF minor units: said beside the ring, never in it. */
   unclassifiedIn: number;
+  comparison: Compared<RingChanges>;
 }
 
 /**
@@ -57,6 +125,7 @@ export interface IncomeByCategoryCard extends CardBase {
   total: LinkedTotal;
   /** Unclassified money out over the Period, CHF minor units, negative: said beside the ring. */
   unclassifiedOut: number;
+  comparison: Compared<RingChanges>;
 }
 
 /**
@@ -209,6 +278,7 @@ export interface CapitalMovementsCard extends CardBase {
   in: LinkedTotal;
   /** Money in less money out, signed: the Profit and loss's Capital over the same Period. */
   net: LinkedTotal;
+  comparison: Compared<CapitalChanges>;
 }
 
 export type AnalyticsCard =

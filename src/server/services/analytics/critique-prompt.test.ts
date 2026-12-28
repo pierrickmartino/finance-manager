@@ -578,15 +578,15 @@ describe('Critique prompt', () => {
         '## Income by Category',
         '',
         'Period: Last 12 months, 21 May 2024 – 20 May 2025 (today).',
-        'Comparison period: 22 May 2023 – 20 May 2024. The amount after "vs" is the same figure over it.',
+        'Comparison period: 22 May 2023 – 20 May 2024. Each "change" is against the same figure over it, in CHF, then as a % of it.',
         "Money received, with each part's share of it.",
         '',
-        "- Income › Salary: CHF 1'701 (85.0%), vs CHF 1'000",
+        "- Income › Salary: CHF 1'701 (85.0%), change CHF +701 (+70.1%)",
         '',
-        'Unclassified, not yet given a Category: CHF 300 (15.0%), vs CHF 0',
+        'Unclassified, not yet given a Category: CHF 300 (15.0%), change CHF +300',
         '',
-        "Received in total: CHF 2'000, vs CHF 1'000",
-        'Not counted: CHF 100 of Unclassified money out, vs CHF 0.',
+        "Received in total: CHF 2'000, change CHF +1'000 (+100.0%)",
+        'Not counted: CHF 100 of Unclassified money out, change CHF +100.',
       ].join('\n'),
     );
   });
@@ -628,14 +628,14 @@ describe('Critique prompt', () => {
         '## Spending by Category',
         '',
         'Period: Last 12 months, 21 May 2024 – 20 May 2025 (today).',
-        'Comparison period: 22 May 2023 – 20 May 2024. The amount after "vs" is the same figure over it.',
+        'Comparison period: 22 May 2023 – 20 May 2024. Each "change" is against the same figure over it, in CHF, then as a % of it.',
         "Money spent, shown positive, with each part's share of it.",
         '',
-        '- Living › Groceries: CHF 301 (75.0%), vs CHF 200',
+        '- Living › Groceries: CHF 301 (75.0%), change CHF +100 (+50.0%)',
         '',
-        'Unclassified, not yet given a Category: CHF 100 (25.0%), vs CHF 0',
+        'Unclassified, not yet given a Category: CHF 100 (25.0%), change CHF +100',
         '',
-        'Spent in total: CHF 401, vs CHF 200',
+        'Spent in total: CHF 401, change CHF +200 (+99.9%)',
       ].join('\n'),
     );
     const card = await loadSection(t.ctx, MONTHLY, 'spendingByCategory');
@@ -684,19 +684,19 @@ describe('Critique prompt', () => {
         '## Capital movements',
         '',
         'Period: Last 12 months, 21 May 2024 – 20 May 2025 (today).',
-        'Comparison period: 22 May 2023 – 20 May 2024. The amount after "vs" is the same figure over it.',
+        'Comparison period: 22 May 2023 – 20 May 2024. Each "change" is against the same figure over it, in CHF, then as a % of it.',
         'Capital is large one-off movements of wealth, such as a property sale or a pension buy-in. It is neither income nor expense. Transfers between our own Accounts, such as mortgage principal repaid or a 3a contribution, are not in it.',
         "Amounts are shown positive under Money out and Money in, with each part's share of its direction. Money in is never netted against money out; only the net is signed.",
         '',
-        "Money out: CHF 85'000, vs CHF 27'000",
-        "- Wealth › Property: CHF 80'000 (94.1%), vs CHF 20'000",
-        "- Wealth › Notary: CHF 5'000 (5.9%), vs CHF 0",
-        "- Wealth › Pension: CHF 0, vs CHF 7'000",
+        "Money out: CHF 85'000, change CHF +58'000 (+214.8%)",
+        "- Wealth › Property: CHF 80'000 (94.1%), change CHF +60'000 (+300.0%)",
+        "- Wealth › Notary: CHF 5'000 (5.9%), change CHF +5'000",
+        "- Wealth › Pension: CHF 0, change CHF -7'000 (-100.0%)",
         '',
-        "Money in: CHF 300'000, vs CHF 0",
-        "- Wealth › Property: CHF 300'000 (100.0%), vs CHF 0",
+        "Money in: CHF 300'000, change CHF +300'000",
+        "- Wealth › Property: CHF 300'000 (100.0%), change CHF +300'000",
         '',
-        "Net: CHF 215'000, vs CHF -27'000",
+        "Net: CHF 215'000, change CHF +242'000",
         '',
         '| Interval | Category | Money out | Money in |',
         '| --- | --- | ---: | ---: |',
@@ -765,13 +765,13 @@ describe('Critique prompt', () => {
     // Groceries' 300.60 is the fifth and last named; 50.00 - 20.00 + 10.00 is Other's 40.00.
     expect(section(text, 'Spending by Category')).toContain(
       [
-        '- Living › Groceries: CHF 301 (9.0%), vs CHF 200',
-        '- Other, 3 smaller Categories together: CHF 40 (1.2%), vs CHF 0',
-        '  - Home › Decor: CHF 50, vs CHF 0',
-        '  - Home › Returns: CHF -20, vs CHF 0',
-        '  - Home › Tools: CHF 10, vs CHF 0',
+        '- Living › Groceries: CHF 301 (9.0%), change CHF +100 (+50.0%)',
+        '- Other, 3 smaller Categories together: CHF 40 (1.2%), change CHF +40',
+        '  - Home › Decor: CHF 50, change CHF +50',
+        '  - Home › Returns: CHF -20, change CHF -20',
+        '  - Home › Tools: CHF 10, change CHF +10',
         '',
-        "Spent in total: CHF 3'341, vs CHF 200",
+        "Spent in total: CHF 3'341, change CHF +3'140",
       ].join('\n'),
     );
   });
@@ -795,21 +795,23 @@ describe('Critique prompt', () => {
     const capital = section(text, 'Capital movements');
     expect(capital).toContain('Comparison period: 22 Mar – 20 Apr 2025.');
     expect(capital).toContain('No Capital moved.');
-    expect(capital).toContain("Money out: CHF 0, vs CHF 80'000");
-    expect(capital).toContain("- Wealth › Property: CHF 0, vs CHF 80'000");
-    expect(capital).toContain("Net: CHF 0, vs CHF -80'000");
+    expect(capital).toContain("Money out: CHF 0, change CHF -80'000 (-100.0%)");
+    expect(capital).toContain("- Wealth › Property: CHF 0, change CHF -80'000 (-100.0%)");
+    expect(capital).toContain("Net: CHF 0, change CHF +80'000 (+100.0%)");
     expect(capital).not.toContain('| Interval |');
     // Pinned, each ring has its own Comparison period: the 60 days before 22 March.
     const spending = section(text, 'Spending by Category');
-    expect(spending).toContain('- Living › Groceries: CHF 0, vs CHF 301');
+    expect(spending).toContain('- Living › Groceries: CHF 0, change CHF -301 (-100.0%)');
     expect(spending).toContain(
-      'Unclassified, not yet given a Category: CHF 100 (100.0%), vs CHF 0',
+      'Unclassified, not yet given a Category: CHF 100 (100.0%), change CHF +100',
     );
-    expect(spending).toContain('Spent in total: CHF 100, vs CHF 301');
-    expect(section(text, 'Income by Category')).toContain('Received in total: CHF 551, vs CHF 0');
+    expect(spending).toContain('Spent in total: CHF 100, change CHF -201 (-66.7%)');
+    expect(section(text, 'Income by Category')).toContain(
+      'Received in total: CHF 551, change CHF +551',
+    );
   });
 
-  it('gives no earlier amounts, and says why, when Transactions start too late to compare', async () => {
+  it('gives no changes, and says why, when Transactions start too late to compare', async () => {
     fixToday('2025-05-20');
     const account = await household();
     await seedCapital(account, { Property: [['2024-09-12', -8_000_000]] });
@@ -818,7 +820,7 @@ describe('Critique prompt', () => {
 
     for (const name of ['Income by Category', 'Spending by Category', 'Capital movements']) {
       expect(section(text, name)).toMatch(/^Not compared: Transactions start .+\.$/m);
-      expect(section(text, name)).not.toContain(', vs ');
+      expect(section(text, name)).not.toContain(', change ');
     }
   });
 

@@ -7,6 +7,7 @@ import type { AnalyticsCard, CardId } from '@/lib/analytics/cards';
 import type { Pinnable, SectionReading } from '@/server/services/analytics';
 import { ACCOUNT_BALANCES_CARD } from './card/account-balances-card';
 import { CapitalMovementsCard } from './card/capital-movements-card';
+import { EmptyCardChange } from './card/card-change';
 import type { CardDeclaration } from './card/card-declaration';
 import { EUR_FX_RATE_CARD } from './card/eur-fx-rate-card';
 import { INCOME_BY_CATEGORY_CARD } from './card/income-by-category-card';
@@ -21,6 +22,9 @@ import { SectionCard, SectionEmpty } from './section';
 const CAPITAL_MOVEMENTS_CARD: CardDeclaration<Extract<AnalyticsCard, { id: 'capital-movements' }>> =
   {
     empty: (when) => `No Capital moved ${when}.`,
+    notice: ({ comparison }) => (
+      <EmptyCardChange change={comparison.changes?.net ?? null} name="Net" />
+    ),
     draw: (props) => <CapitalMovementsCard {...props} />,
   };
 

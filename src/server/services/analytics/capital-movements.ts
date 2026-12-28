@@ -139,7 +139,7 @@ function seriesOf(reports: Reports, reading: AnalyticsReading): CapitalSeries[] 
 export async function capitalMovements(
   ctx: ServiceContext,
   reading: AnalyticsReading,
-): Promise<CapitalMovementsCard> {
+): Promise<Omit<CapitalMovementsCard, 'comparison'>> {
   const [out, moneyIn, both] = await Promise.all([
     readDirection(ctx, reading, 'out'),
     readDirection(ctx, reading, 'in'),
