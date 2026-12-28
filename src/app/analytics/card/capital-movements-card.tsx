@@ -16,7 +16,7 @@ import { CardChange, GoneRow, RowChange, spokenChange } from './card-change';
 import { CardTile } from './card-tile';
 import { flowTone } from './flow-tones';
 import { useMoney } from './marks';
-import { ownName, percent } from './ring';
+import { ownName, percent } from './part-words';
 
 /**
  * Capital movements (GLOSSARY): its bars by Interval, then money out by Category, money in (when

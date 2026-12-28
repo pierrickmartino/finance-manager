@@ -6,8 +6,8 @@ import { MoneyRing } from './money-ring';
 import { UnclassifiedNote } from './unclassified-note';
 
 /**
- * Spending by Category: a large ring, half the Card beside its list, each Category by its own
- * name, amount and share. Its title and ring say what it shows, so it has no lead or facts. Its
+ * Spending by Category: a ring beside its list, the Comparison period's inside it, each Category by
+ * its own name, with its amount and share now and then. Its title and ring say what it shows, so it has no lead or facts. Its
  * amounts read as spending, positive, as the Profit and loss's Expense does; the money out
  * still Unclassified counts in its total, so a line under the ring says how much, and the total
  * reconciles with Expense: Spent = Expense + Unclassified money out. Unclassified money in is no
@@ -29,7 +29,6 @@ export function SpendingByCategoryCard({ card, className, titleAside }: CardProp
         total={card.total}
         totalLabel="Spent"
         isOutflow
-        isLarge
       />
       <UnclassifiedNote
         slices={card.slices}

@@ -47,8 +47,8 @@ export const PLACEHOLDER_BLOCK_CLASS = {
   recentTransactions: 'h-78',
   /** The Banks' strip, two Banks and the total. */
   accountBalances: 'h-36',
-  /** Income by Category's and Spending by Category's: the ring and its list. */
-  categoryRing: 'h-135 @md:h-66',
+  /** Income by Category's and Spending by Category's: the rings and their list. */
+  categoryRing: 'h-150 @lg:h-72',
   /**
    * As tall as Income vs. expense beside it, so nothing under the pair moves when no Capital was
    * booked, the usual case; a Card with several Categories grows past it.

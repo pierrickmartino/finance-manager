@@ -811,12 +811,12 @@ test('Spending by Category is a ring with its total in the hole, each Category l
     0,
   );
 
-  // Every part listed with its share, this test's Furniture among them.
+  // Every part listed with its share (a dash where a stretch has none), this test's Furniture among them.
   const rows = section.getByTestId('ring-list').getByRole('listitem');
   expect(await rows.count()).toBeGreaterThan(0);
-  for (const row of await rows.all()) await expect(row).toHaveText(/(<1|\d+)%$/);
+  for (const row of await rows.all()) await expect(row).toHaveText(/((<1|\d+)%|–)$/);
   const furniture = section.getByRole('link', { name: new RegExp(`^${group} › Furniture`) });
-  await expect(furniture).toHaveText(/(<1|\d+)%$/);
+  await expect(furniture).toHaveText(/(<1|\d+)%/);
 
   await furniture.click();
   await expect(page).toHaveURL(/\/drill\?.*origin=analytics/);
