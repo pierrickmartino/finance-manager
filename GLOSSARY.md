@@ -406,6 +406,10 @@ _Avoid_: Spending total, outflow
 On Analytics, a stretch's Income plus the money in still Unclassified: the total of Income by Category. Unclassified money out never nets against it, and neither Capital nor an expense's refund counts. The Profit and loss's Income leaves Unclassified out.
 _Avoid_: Income total, earned, inflow
 
+**Capital movements**:
+The Card of Analytics that shows what the Capital of its Period is made of and when it moved: money out by Capital Category first, then money in, then the net of the two, which is the Profit and loss's Capital over the same Period. It counts no Transfer, so neither a Principal repayment nor a 3a contribution made as one is in it, and nothing still Unclassified.
+_Avoid_: Capital outflow, capital flow, investments
+
 **EUR FX rate Card**:
 The Card of Analytics that draws the FX rate of EUR, in CHF per one EUR, on each day the rate was published over its Period, and states the rate in effect on the Period's first day (or, when none is, the first rate published in the Period, with its date), the newest rate on or before today with its date, and the change between the two as a percentage, neither good nor bad. With no rate in effect anywhere in the Period it draws nothing and says so. It explains part of the FX effect; it does not state the FX effect.
 _Avoid_: Exchange rate chart, currency chart, forex card
