@@ -452,7 +452,9 @@ test('keyboard focus walking back up the page never lands under the sticky heade
       if (header.contains(focused)) return null;
       return focused.getBoundingClientRect().top < header.getBoundingClientRect().bottom;
     });
-  const MAX_STOPS = 80;
+  // Only ends a walk that never reaches the header: the page's stops grow with the Banks and
+  // Accounts earlier specs seeded.
+  const MAX_STOPS = 200;
   let stops = 0;
   for (; stops < MAX_STOPS; stops += 1) {
     await page.keyboard.press('Shift+Tab');
