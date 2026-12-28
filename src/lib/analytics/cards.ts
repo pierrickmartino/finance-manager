@@ -186,7 +186,7 @@ export interface CapitalFlow {
 export interface CapitalSeries {
   key: string;
   label: string;
-  /** Its colour's place in the chart palette, the same both ways; null for "Other". */
+  /** Its step of the ramp, 0 (`ramp-1`) for the largest, the same both ways; null for "Other". */
   slot: number | null;
   out: CapitalFlow | null;
   in: CapitalFlow | null;
@@ -202,7 +202,7 @@ export interface CapitalSeries {
 export interface CapitalMovementsCard extends CardBase {
   id: 'capital-movements';
   intervals: CapitalInterval[];
-  /** Largest movement (out plus in) first, the seven largest named, then "Other". */
+  /** Largest movement (out plus in) first, the five largest named, then "Other". */
   series: CapitalSeries[];
   /** Each direction's total, positive; null when nothing moved that way. */
   out: LinkedTotal;

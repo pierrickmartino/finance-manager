@@ -8,7 +8,7 @@ How the app draws, and how Analytics reads. Start from [the design guide](../des
 - **Safe for every eye.** Every adjacent pair, the last against the first included, clears ΔE 8 (CIEDE2000) under simulated protan, deutan and tritan vision, and every hue reaches 3:1 against `surface`; `src/lib/color/design-tokens.test.ts` proves both, so re-run it after any change to the order or a hue.
 - **Never text.** No series is within ΔE 15 of the accent or of a ramp step, and text never takes a series colour: chart text and gridlines use `muted` and `rule`, on `surface`.
 - **Other categorical colours** read from it too, never copied hex values: a Transaction detail's Split lines and their allocation bar take `lineColor` (`src/app/transactions/[id]/allocation-bar.tsx`), so a palette change reaches them.
-- **Analytics' Cards draw in the ramp.** Analytics' Cards (`src/app/analytics/card/`) draw in the ramp, continuing the page's atmosphere into the cards (ADR-0017). Capital movements alone takes the series colours: its bars stack up to seven Categories and "Other", more than the ramp's five steps tell apart.
+- **Analytics' Cards draw in the ramp.** Analytics' Cards (`src/app/analytics/card/`) draw in the ramp, continuing the page's atmosphere into the cards (ADR-0017).
 - **Gradients in fills only:** the ramp's light → deep gradients (`RAMP_FILLS` in `src/lib/color/ramp-fills.ts`, drawn by `RampGradient` in SVG and `cssGradient` in HTML) fill the sparklines and a line flow's areas, and nothing else: never text, a line, a stroke or an outline, and never the heatmap (stepped flat shades). A gradient is atmosphere and never marks a state: hatching, dashed partial segments and a heatmap head's "partial" or "to date" still say "partial", and the accent still marks the point. No text sits on a gradient.
 
 ## Heatmaps
@@ -46,7 +46,7 @@ How the app draws, and how Analytics reads. Start from [the design guide](../des
 
 ## Capital movements
 
-- **Its bars.** Analytics' Capital movements (`card/capital-bars.tsx`, geometry in `src/lib/reporting/stacked-bars.ts`) draws one bar per Interval over a `rule-strong` zero line: money out stacked up by Category, money in stacked down, under a dashed line naming the tallest stack out. A Category keeps one series colour both ways; past seven, the rest fold into "Other" in `muted`. A partial Interval is hatched.
+- **Its bars.** Analytics' Capital movements (`card/capital-bars.tsx`, geometry in `src/lib/reporting/stacked-bars.ts`) draws one bar per Interval over a `rule-strong` zero line: money out stacked up by Category, money in stacked down, under a dashed line naming the tallest stack out. Its Categories take the ramp as a ring's do: `ramp-1` for the largest movement, at most five named, one flat step each and the same both ways, then "Other" in `rule-strong`. A partial Interval is hatched.
 - **Never netted.** Each amount goes by its own sign, so a sale and a purchase in one Category both show (GLOSSARY: Capital movements).
 - **Reading and opening it.** Each segment is a link to its Transactions; hovering, focusing or a first tap shows its Interval's amounts on the bars' plate, money out then money in. The segments take Tab once and the arrow keys walk them.
 - **Its list.** Under the bars, "Money out" then "Money in" (left out when there is none), each with its total and a row per Category: swatch, own name, amount and share of that direction. Amounts are positive; only the net at the foot is signed, in `ink`, as Capital is neither good nor bad.

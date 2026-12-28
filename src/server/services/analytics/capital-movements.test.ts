@@ -167,7 +167,7 @@ describe('Capital movements', () => {
     }
   });
 
-  it('names the seven largest Categories and folds the rest into Other, each still told apart', async () => {
+  it('names the five largest Categories and folds the rest into Other, each still told apart', async () => {
     const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
     await dataset({
       ...Object.fromEntries(
@@ -186,15 +186,17 @@ describe('Capital movements', () => {
     const card = await loadSection(t.ctx, MONTHLY, 'capitalMovements');
 
     expect(card.series.map(({ label, slot }) => [label, slot])).toEqual([
-      ...names.slice(0, 7).map((name, i) => [`Wealth › ${name}`, i]),
+      ...names.slice(0, 5).map((name, i) => [`Wealth › ${name}`, i]),
       ['Other', null],
     ]);
     const other = card.series.at(-1)!;
-    expect(other.out!.total).toBe(33_000);
+    expect(other.out!.total).toBe(103_000);
     expect(other.in!.total).toBe(4_000);
     expect(
       other.folded!.map((part) => [part.label, part.out?.total ?? null, part.in?.total ?? null]),
     ).toEqual([
+      ['Wealth › F', 40_000, null],
+      ['Wealth › G', 30_000, null],
       ['Wealth › H', 20_000, null],
       ['Wealth › I', 10_000, null],
       ['Wealth › J', 3_000, 4_000],

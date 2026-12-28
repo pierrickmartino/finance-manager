@@ -11,7 +11,7 @@ import type {
 import { axisLabels } from '@/lib/reporting/axis-labels';
 import { isIntervalLabelled } from '@/lib/reporting/interval-bars';
 import { intervalLabel } from '@/lib/reporting/interval-label';
-import { seriesColor, stackedBars, type StackedBar } from '@/lib/reporting/stacked-bars';
+import { stackedBars, type StackedBar } from '@/lib/reporting/stacked-bars';
 import { CHART_TOOLTIP_CLASS, tooltipSideClass } from './chart-tooltip';
 import { useMoney } from './marks';
 import { useTapToShow } from './use-plot-pointer';
@@ -19,7 +19,7 @@ import { useTapToShow } from './use-plot-pointer';
 /**
  * Capital movements' bars (docs/design-system/charts.md, "Capital movements"): one per Interval,
  * money out stacked by Category above a `rule-strong` zero line and money in below it, a Category
- * in one colour both ways. Each segment opens its Transactions; hovering, focusing or tapping one
+ * in one step of the ramp both ways. Each segment opens its Transactions; hovering, focusing or tapping one
  * shows its Interval's amounts on a plate. The segments take Tab once and the arrow keys walk
  * them (ADR-0034). A partial Interval is hatched.
  */
@@ -38,9 +38,18 @@ const PARTIAL_STYLE = {
 /** The thinnest a segment is drawn: a small amount beside a large one can still be pointed at. */
 const MIN_SEGMENT_HEIGHT = 2;
 
-/** A Category's swatch and segment colour; "Other" takes the muted tone. */
+/** One flat step of the ramp per named Category, `ramp-1` for the largest, as on the rings. */
+const RAMP = [
+  'var(--color-ramp-1)',
+  'var(--color-ramp-2)',
+  'var(--color-ramp-3)',
+  'var(--color-ramp-4)',
+  'var(--color-ramp-5)',
+] as const;
+
+/** A Category's swatch and segment colour; "Other" is `rule-strong`, as on the rings. */
 export const capitalColor = ({ slot }: Pick<CapitalSeries, 'slot'>): string =>
-  slot === null ? 'var(--color-muted)' : seriesColor(slot);
+  (slot === null ? undefined : RAMP[slot]) ?? 'var(--color-rule-strong)';
 
 /** A Category in one direction: what the stack draws as one series. */
 interface DirectedSeries {

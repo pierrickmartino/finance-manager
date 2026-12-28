@@ -8,6 +8,7 @@ import type {
 import { OTHER_LABEL } from '@/lib/reporting/chart-data';
 import { drillUrl } from '@/lib/reporting/drill-link';
 import { analyticsDrillOrigin } from '@/lib/reporting/drill-origin';
+import { RING_TONES } from '@/lib/reporting/ring';
 import type { ServiceContext } from '../context';
 import { runReportQuery, type ReportTable } from '../reporting';
 import type { AxisSelector, CellRef } from '../reporting/cell-ref';
@@ -23,9 +24,6 @@ import type { AnalyticsReading } from './reading';
  */
 
 export const CAPITAL_MOVEMENTS = 'Capital movements';
-
-/** How many Categories are named, one palette colour each; the rest fold into "Other". */
-const NAMED_CATEGORIES = 7;
 
 /** `OTHER_LABEL`'s key: no Category's, as theirs are UUIDs. */
 const OTHER_KEY = 'other';
@@ -105,7 +103,10 @@ function flowOf(
   return { total, share: whole.value ? total / whole.value : 0, href, cells };
 }
 
-/** The named Categories, each in its colour, then "Other", which keeps those it folds. */
+/**
+ * The named Categories, one step of the ramp each as on a ring (ADR-0036), then "Other", which
+ * keeps those it folds.
+ */
 function seriesOf(reports: Reports, reading: AnalyticsReading): CapitalSeries[] {
   const flows = (keys: readonly string[], selector: AxisSelector) => ({
     out: flowOf(reports.out, reading, keys, selector),
@@ -118,8 +119,8 @@ function seriesOf(reports: Reports, reading: AnalyticsReading): CapitalSeries[] 
     ...flows([key], key),
   });
   const categories = movedCategories(reports);
-  const named = categories.slice(0, NAMED_CATEGORIES);
-  const rest = categories.slice(NAMED_CATEGORIES);
+  const named = categories.slice(0, RING_TONES);
+  const rest = categories.slice(RING_TONES);
   const series = named.map((category, slot) => single(category, slot));
   if (rest.length === 0) return series;
   const other: CapitalSeries = {
