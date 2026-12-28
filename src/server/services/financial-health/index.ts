@@ -1,0 +1,110 @@
+import {
+  type DateWriter,
+  type Period,
+  type PeriodPreset,
+  presetDates,
+  unpinnedPage,
+} from '@/lib/analytics/period';
+import { type FinancialHealth, HEALTH_DIMENSIONS } from '@/lib/financial-health/indicator';
+import { type DataStart, loadDataStart } from '../analytics/data-start';
+import { loadComparison } from '../analytics/key-figure-change';
+import { netWorthTrend } from '../analytics/net-worth';
+import { profitAndLoss } from '../analytics/profit-and-loss';
+import { type AnalyticsReading, readingOf } from '../analytics/reading';
+import type { ServiceContext } from '../context';
+import { swissToday } from '../fx/dates';
+import { debt } from './debt';
+import { incomeStability } from './income-stability';
+import { liquidity } from './liquidity';
+import { profitability } from './profitability';
+import type { DimensionLoaders, HealthReading } from './reading';
+import { spendingStructure } from './spending-structure';
+import { THRESHOLDS_VERSION } from './thresholds';
+import { wealth } from './wealth';
+
+/**
+ * The Financial health service (GLOSSARY, ADR-0062): one entry point, `loadFinancialHealth`, which
+ * the page and the Critique prompt both read. It interprets the figures of the Analytics service
+ * and adds no accounting of its own. Each dimension is its own module (`./<dimension>.ts`) with
+ * its own test file, returning indicators to one contract (src/lib/financial-health/indicator.ts).
+ */
+
+const DIMENSIONS: DimensionLoaders = {
+  profitability,
+  liquidity,
+  incomeStability,
+  spendingStructure,
+  debt,
+  wealth,
+};
+
+export interface FinancialHealthView {
+  /** Today's Swiss date. */
+  today: string;
+  /** Each preset's dates, for the header to say at once when one is picked. */
+  presetDates: Record<PeriodPreset, string>;
+  /** The Period resolved on today, cut to the data. */
+  reading: AnalyticsReading;
+  /** Started but not awaited, so the page can stream it in; null with no Transactions. */
+  health: Promise<FinancialHealth> | null;
+}
+
+function startReading(
+  ctx: ServiceContext,
+  reading: AnalyticsReading,
+  dataStart: DataStart,
+  writeDate?: DateWriter,
+): HealthReading {
+  return {
+    ctx,
+    today: reading.to,
+    reading,
+    writeDate,
+    profitAndLoss: profitAndLoss(ctx, reading, {
+      comparison: loadComparison(ctx, reading, dataStart, writeDate),
+      trend: netWorthTrend(ctx, reading, writeDate),
+    }),
+  };
+}
+
+async function workOut(health: HealthReading): Promise<FinancialHealth> {
+  const dimensions = await Promise.all(
+    HEALTH_DIMENSIONS.map(async ({ id, label }) => {
+      const result = await DIMENSIONS[id](health);
+      return {
+        ...result,
+        id,
+        label,
+        indicators: result.indicators.map((indicator) => ({ ...indicator, dimension: id })),
+      };
+    }),
+  );
+  return { dimensions, thresholdsVersion: THRESHOLDS_VERSION };
+}
+
+/**
+ * Financial health over a Period, cut to the data as Analytics' is (`readingOf`). Every Drill-down
+ * leads back to the page with its Period.
+ */
+export async function loadFinancialHealth(
+  ctx: ServiceContext,
+  period: Period,
+  writeDate?: DateWriter,
+): Promise<FinancialHealthView> {
+  const today = swissToday();
+  const dataStart = await loadDataStart(ctx);
+  const resolved = readingOf(period, today, dataStart.firstTransaction);
+  const reading: AnalyticsReading = {
+    ...resolved,
+    page: { ...unpinnedPage(resolved.period), readOn: 'financialHealth' },
+  };
+  return {
+    today,
+    presetDates: presetDates(today, dataStart.firstTransaction, writeDate),
+    reading,
+    health:
+      dataStart.firstTransaction === null
+        ? null
+        : workOut(startReading(ctx, reading, dataStart, writeDate)),
+  };
+}

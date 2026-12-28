@@ -1,0 +1,134 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  expectPeriod,
+  pickPeriod,
+  region,
+  restoreTransactions,
+  seedGrocery,
+  seedSalary,
+  setAsideTransactions,
+} from './support/analytics';
+import { hydrated } from './support/hydration';
+
+/**
+ * Financial health (GLOSSARY, ADR-0062): its one Period control, its key indicators, and its
+ * dimensions' tables, whose rows open in place and whose values open their data and lead back.
+ * What each indicator says is tested at its service (src/server/services/financial-health).
+ */
+
+const NAME = 'Financial health';
+
+/** An indicator's row in its dimension's table, by the button that opens it. */
+const indicatorButton = (page: Page, dimension: string, name: string) =>
+  region(page, dimension).getByRole('button', { name: new RegExp(`^${name} (Over|On|Last)`) });
+
+test('opens from the Pages menu right after Analytics, and reads the Period picked', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  await seedGrocery(suffix);
+
+  await page.goto('/analytics');
+  await page.getByRole('button', { name: /, switch page$/ }).click();
+  const overview = page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('list', { name: 'Overview' });
+  await expect(overview.getByRole('link').nth(1)).toHaveText(NAME);
+  await overview.getByRole('link', { name: NAME }).click();
+
+  await expect(page).toHaveURL(/\/financial-health$/);
+  await expect(page.getByRole('heading', { level: 1, name: NAME })).toBeVisible();
+  await expectPeriod(page, 'rolling-12-months');
+  const rate = region(page, 'Key indicators').getByRole('group', { name: 'Profit rate' });
+  await expect(rate.getByRole('link').first()).toHaveText(/%$/);
+
+  await pickPeriod(page, 'rolling-90-days');
+  await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
+  await expectPeriod(page, 'rolling-90-days');
+});
+
+test('says when the URL names an unknown Period, and reads Last 12 months', async ({ page }) => {
+  await page.goto('/financial-health?period=30d');
+
+  await expect(page.getByText('Unknown Period “30d”: showing Last 12 months.')).toBeVisible();
+  await expectPeriod(page, 'rolling-12-months');
+});
+
+test('a row opens by keyboard to how its indicator is worked out', async ({ page }) => {
+  await seedSalary(Date.now());
+  await page.goto('/financial-health?period=rolling-90-days');
+  const button = indicatorButton(page, 'Profitability', 'Profit rate');
+  await hydrated(button);
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+
+  await button.focus();
+  await page.keyboard.press('Enter');
+
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  const details = page.getByRole('group', { name: 'How Profit rate is worked out' });
+  await expect(details.getByText('Profit ÷ Income')).toBeVisible();
+  for (const part of ['Income', 'Formula', 'Dates', 'Data confidence', 'Limits']) {
+    await expect(details.getByText(part, { exact: true })).toBeVisible();
+  }
+
+  await page.keyboard.press('Space');
+  await expect(details).toHaveCount(0);
+});
+
+test('a value opens its Drill-down, which leads back to the page over its Period', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  const { description } = await seedSalary(suffix);
+  await page.goto('/financial-health?period=rolling-90-days');
+
+  await region(page, 'Profitability')
+    .getByRole('row', { name: /^Profit rate/ })
+    .getByRole('link')
+    .first()
+    .click();
+
+  await expect(page).toHaveURL(/\/drill\?.*origin=financialHealth/);
+  await expect(
+    page.getByRole('table', { name: 'Drill-down Transactions' }).getByText(description),
+  ).toBeVisible();
+  await page.getByRole('link', { name: `Back to ${NAME}` }).click();
+  await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
+  await expectPeriod(page, 'rolling-90-days');
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('a row opens by touch, and nothing scrolls sideways', async ({ page }) => {
+    await seedSalary(Date.now());
+    await page.goto('/financial-health?period=rolling-90-days');
+    const button = indicatorButton(page, 'Profitability', 'Profit');
+    await hydrated(button);
+
+    await button.tap();
+
+    await expect(page.getByRole('group', { name: 'How Profit is worked out' })).toBeVisible();
+    const widths = await page.evaluate(() => ({
+      page: document.documentElement.scrollWidth,
+      tables: [...document.querySelectorAll('table')].map(
+        ({ parentElement }) => parentElement!.scrollWidth - parentElement!.clientWidth,
+      ),
+    }));
+    expect(widths.page).toBeLessThanOrEqual(390);
+    expect(widths.tables.every((overflow) => overflow <= 0)).toBe(true);
+  });
+});
+
+test('says there are no Transactions yet', async ({ page }) => {
+  await setAsideTransactions();
+  try {
+    await page.goto('/financial-health');
+
+    await expect(page.getByText(/^No Transactions yet\./)).toBeVisible();
+    await expect(region(page, 'Profitability')).toHaveCount(0);
+  } finally {
+    await restoreTransactions();
+  }
+});

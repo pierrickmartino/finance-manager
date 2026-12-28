@@ -20,6 +20,7 @@
   "design-system.spec.ts": 62,
   "drill-down.spec.ts": 9,
   "export.spec.ts": 10,
+  "financial-health.spec.ts": 12,
   "fx-balances.spec.ts": 4,
   "import-camt.spec.ts": 7,
   "import-cler.spec.ts": 20,

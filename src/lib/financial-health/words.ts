@@ -1,0 +1,63 @@
+import { periodDates } from '@/lib/analytics/period';
+import { BASE_CURRENCY } from '@/lib/currency';
+import type { Formatter } from '@/lib/format';
+import type { IndicatorChange, IndicatorReference, IndicatorValue } from './indicator';
+
+/**
+ * How a Financial indicator is written, in the user's display settings. The only place its values
+ * are rounded: whole CHF, one decimal for percentages and months, two for a ratio.
+ */
+
+/** A number with one decimal, in the user's number format. */
+const oneDecimal = (value: number, fmt: Formatter): string =>
+  fmt.percent(value / 100).replace('%', '');
+
+export function valueWords(value: IndicatorValue, fmt: Formatter): string {
+  switch (value.unit) {
+    case 'chf':
+      return fmt.amount(Math.round(value.amount), { currency: BASE_CURRENCY, isWhole: true });
+    case 'percent':
+      return fmt.percent(value.amount);
+    case 'percentagePoints':
+      return `${oneDecimal(value.amount * 100, fmt)} percentage points`;
+    case 'months':
+      return `${oneDecimal(value.amount, fmt)} months`;
+    case 'ratio':
+      return fmt.amount(Math.round(value.amount * 100));
+    case 'date':
+      return fmt.date(value.date);
+  }
+}
+
+/** Its sign, as a change says it; a minus is already in what `valueWords` writes. */
+const plusOf = (amount: number): string => (amount > 0 ? '+' : '');
+
+/** A change, signed: "+5.0 percentage points", or in CHF with its % when that says something. */
+export function changeWords(change: IndicatorChange, fmt: Formatter): string {
+  if (change.unit !== 'chf') return `${plusOf(change.amount)}${valueWords(change, fmt)}`;
+  const amount = fmt.amount(Math.round(change.amount), {
+    currency: BASE_CURRENCY,
+    isWhole: true,
+    hasPlus: true,
+  });
+  return change.percent === null
+    ? amount
+    : `${amount} · ${plusOf(change.percent)}${fmt.percent(change.percent)}`;
+}
+
+/** The days an indicator reads: how a closed row names them, and their dates in full. */
+export function referenceWords(
+  reference: IndicatorReference,
+  fmt: Formatter,
+): { name: string; dates: string } {
+  switch (reference.kind) {
+    case 'period':
+      return { name: 'Over the Period', dates: periodDates(reference, fmt.date) };
+    case 'date': {
+      const date = fmt.date(reference.date);
+      return { name: `On ${date}`, dates: date };
+    }
+    case 'stretch':
+      return { name: reference.label, dates: periodDates(reference, fmt.date) };
+  }
+}

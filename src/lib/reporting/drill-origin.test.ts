@@ -23,6 +23,28 @@ describe('Drill-down origin', () => {
     expect(originFromParams(params)).toEqual(RECURRING_PAYMENT);
   });
 
+  it('round-trips Financial health with its Period, and leads back to it', () => {
+    const origin: DrillOrigin = {
+      kind: 'financialHealth',
+      period: presetPeriod('year-to-date'),
+    };
+    const params = Object.fromEntries(originToParams(origin));
+
+    expect(params).toEqual({ origin: 'financialHealth', originPeriod: 'year-to-date' });
+    expect(originFromParams(params)).toEqual(origin);
+    expect(backLink(origin)).toEqual({
+      href: '/financial-health?period=year-to-date',
+      place: 'Financial health',
+    });
+  });
+
+  it('reads Financial health over the default Period when its Period is unknown', () => {
+    expect(originFromParams({ origin: 'financialHealth', originPeriod: 'soon' })).toEqual({
+      kind: 'financialHealth',
+      period: DEFAULT_PERIOD,
+    });
+  });
+
   it('never shares a parameter with the report query, so a fixed range keeps its dates', () => {
     const query = {
       ...DEFAULT_REPORT_QUERY,

@@ -46,7 +46,7 @@ test('the first crumb opens every page in its group and marks the current one', 
   await trail(page).getByRole('button', { name: 'Transactions, switch page' }).click();
 
   const groups = {
-    Overview: ['Analytics', 'Categories per interval'],
+    Overview: ['Analytics', 'Financial health', 'Categories per interval'],
     Money: [
       'Transactions',
       'Recurring payments',

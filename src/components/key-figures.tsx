@@ -18,11 +18,13 @@ interface KeyFigureProps {
   label: ReactNode;
   /** Said under the figure. */
   note?: string | null;
+  /** Said under the figure in full, where a line of words is not enough: its change, as a link. */
+  detail?: ReactNode;
   children: ReactNode;
 }
 
 /** One of them: a group, not a landmark, its label over its amount. */
-export function KeyFigure({ id, label, note, children }: KeyFigureProps) {
+export function KeyFigure({ id, label, note, detail, children }: KeyFigureProps) {
   return (
     <div
       role="group"
@@ -38,6 +40,7 @@ export function KeyFigure({ id, label, note, children }: KeyFigureProps) {
           {note}
         </span>
       )}
+      {detail && <span className="text-xs">{detail}</span>}
     </div>
   );
 }

@@ -330,6 +330,11 @@ export type CardPeriods = Partial<Readonly<Record<PinnableSection, PeriodPreset>
 export interface AnalyticsPage {
   period: Period;
   cardPeriods: CardPeriods;
+  /**
+   * Set when Analytics' figures are read on Financial health instead (GLOSSARY): every link made
+   * for this page then leads back there.
+   */
+  readOn?: 'financialHealth';
 }
 
 /** No pins: every Card follows the page's Period, as on a bare visit. */
