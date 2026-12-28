@@ -371,7 +371,7 @@ One section of Analytics: its mark (a strip of Banks, a ring, a heatmap, two ove
 _Avoid_: Chapter, tile
 
 **Analytics**:
-The landing page: a single fixed page of reports, read over one Period at a time, which some Cards may replace with their own Card Period: the Key figures (Net worth today; Net cash flow over the Period) and the Profit and loss, the page's spine, which stand on their own; then the spending insight, Recent transactions, Account balances today, spending by Category over the whole Period as a ring of its parts, what is still Unclassified, net, always its last part, set apart from the Categories and counted in every share, Income vs. expense day by day, Income, Expense, Profit and Net cash flow per Interval of the Period with Profit's best, weakest and average complete Interval, and the EUR FX rate day by day, each drawn as a Card. What stands today whatever the Period, Recent transactions and Account balances, stands beside the statement; the Cards read over the Period stand under it, across the page, under one heading: Over the Period (spending by Category, Income vs. expense, Profit per interval, EUR FX rate). Each figure opens its Drill-down, and each balance opens its Account.
+The landing page: a single fixed page of reports, read over one Period at a time, which some Cards may replace with their own Card Period: the Key figures (Net worth today; Net cash flow over the Period) and the Profit and loss, the page's spine, which stand on their own; then the spending insight, Recent transactions, Account balances today, income by Category and spending by Category over the whole Period, each as a ring of its parts, the Unclassified money going its way always its last part, set apart from the Categories and counted in every share, Income vs. expense day by day, Income, Expense, Profit and Net cash flow per Interval of the Period with Profit's best, weakest and average complete Interval, and the EUR FX rate day by day, each drawn as a Card. What stands today whatever the Period, Recent transactions and Account balances, stands beside the statement; the Cards read over the Period stand under it, across the page, under one heading: Over the Period (income by Category, spending by Category, Income vs. expense, Profit per interval, EUR FX rate). Each figure opens its Drill-down, and each balance opens its Account.
 _Avoid_: Analysis page, reports page, dashboard, widget
 
 **Critique prompt**:
@@ -401,6 +401,10 @@ _Avoid_: Card Span, override, local period
 **Spent**:
 On Analytics, a stretch's Expense, net of its refunds, plus the money out still Unclassified: the total of Spending by Category and of each month of the spending insight. Unclassified money in is no spending and never nets against it. The Profit and loss's Expense leaves Unclassified out.
 _Avoid_: Spending total, outflow
+
+**Received**:
+On Analytics, a stretch's Income plus the money in still Unclassified: the total of Income by Category. Unclassified money out never nets against it, and neither Capital nor an expense's refund counts. The Profit and loss's Income leaves Unclassified out.
+_Avoid_: Income total, earned, inflow
 
 **EUR FX rate Card**:
 The Card of Analytics that draws the FX rate of EUR, in CHF per one EUR, on each day the rate was published over its Period, and states the rate in effect on the Period's first day (or, when none is, the first rate published in the Period, with its date), the newest rate on or before today with its date, and the change between the two as a percentage, neither good nor bad. With no rate in effect anywhere in the Period it draws nothing and says so. It explains part of the FX effect; it does not state the FX effect.

@@ -20,6 +20,7 @@ import { loadDataStart, type DataStart } from './data-start';
 import type {
   AccountBalancesCard,
   EurFxRateCard,
+  IncomeByCategoryCard,
   IncomeVsExpenseCard,
   ProfitPerIntervalCard,
   SpendingByCategoryCard,
@@ -27,6 +28,7 @@ import type {
 import type { SharedSections } from './figures';
 import { eurFxRate } from './eur-fx-rate';
 import { profitPerInterval } from './profit-per-interval';
+import { incomeByCategory } from './income-by-category';
 import { incomeVsExpense } from './income-vs-expense';
 import { loadComparison } from './key-figure-change';
 import { keyFigures, type AnalyticsKeyFigures } from './key-figures';
@@ -76,6 +78,7 @@ export interface AnalyticsSections {
   recentTransactions: Promise<RecentTransactions>;
   incomeVsExpense: Promise<Pinnable<IncomeVsExpenseCard>>;
   accountBalances: Promise<AccountBalancesCard>;
+  incomeByCategory: Promise<Pinnable<IncomeByCategoryCard>>;
   spendingByCategory: Promise<Pinnable<SpendingByCategoryCard>>;
   profitAndLoss: Promise<Pinnable<AnalyticsProfitAndLoss>>;
   profitPerInterval: Promise<Pinnable<ProfitPerIntervalCard>>;
@@ -133,7 +136,12 @@ async function pinnable<Result>(
 /** The pinnable sections' promises. */
 type PinnableSections = Pick<
   AnalyticsSections,
-  'incomeVsExpense' | 'spendingByCategory' | 'profitAndLoss' | 'profitPerInterval' | 'eurFxRate'
+  | 'incomeVsExpense'
+  | 'incomeByCategory'
+  | 'spendingByCategory'
+  | 'profitAndLoss'
+  | 'profitPerInterval'
+  | 'eurFxRate'
 >;
 
 /**
@@ -151,6 +159,9 @@ function loadPinnableSections(
   return {
     incomeVsExpense: pinnable(readingFor('income-vs-expense'), ({ reading }) =>
       incomeVsExpense(ctx, reading),
+    ),
+    incomeByCategory: pinnable(readingFor('income-by-category'), ({ reading }) =>
+      incomeByCategory(ctx, reading),
     ),
     spendingByCategory: pinnable(readingFor('spending-by-category'), ({ reading }) =>
       spendingByCategory(ctx, reading),
@@ -295,5 +306,6 @@ export { INCOME_VS_EXPENSE } from './income-vs-expense';
 export { KEY_FIGURES } from './key-figures';
 export { PROFIT_AND_LOSS } from './profit-and-loss';
 export { PROFIT_PER_INTERVAL } from './profit-per-interval';
+export { INCOME_BY_CATEGORY } from './income-by-category';
 export { SPENDING_BY_CATEGORY } from './spending-by-category';
 export { SPENDING_INSIGHTS, type SpendingInsights } from './spending-insights';

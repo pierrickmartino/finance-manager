@@ -1,8 +1,8 @@
 import type { SpendingByCategoryCard as Card } from '@/lib/analytics/cards';
-import { Amount } from './amount';
 import type { CardDeclaration, CardProps } from './card-declaration';
 import { CardTile } from './card-tile';
 import { MoneyRing } from './money-ring';
+import { UnclassifiedNote } from './unclassified-note';
 
 /**
  * Spending by Category: a large ring, half the Card beside its list, each Category by its own
@@ -13,24 +13,14 @@ import { MoneyRing } from './money-ring';
  * spending: it is left out, and said so (ADR-0047).
  */
 export function SpendingByCategoryCard({ card, className, titleAside }: CardProps<Card>) {
-  const unclassified = card.slices.find((slice) => slice.isUnclassified && slice.value !== 0);
   return (
     <CardTile id={card.id} card={card} className={className} titleAside={titleAside}>
       <MoneyRing slices={card.slices} total={card.total} totalLabel="Spent" isOutflow isLarge />
-      {(unclassified || card.unclassifiedIn > 0) && (
-        <p className="text-xs text-muted">
-          {unclassified && (
-            <>
-              Includes <Amount value={-unclassified.value} /> still Unclassified.{' '}
-            </>
-          )}
-          {card.unclassifiedIn > 0 && (
-            <>
-              Leaves out <Amount value={card.unclassifiedIn} /> of Unclassified money in.
-            </>
-          )}
-        </p>
-      )}
+      <UnclassifiedNote
+        slices={card.slices}
+        leftOut={{ value: card.unclassifiedIn, direction: 'in' }}
+        isOutflow
+      />
     </CardTile>
   );
 }

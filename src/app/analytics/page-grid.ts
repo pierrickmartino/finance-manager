@@ -26,8 +26,8 @@ export const ASIDE_CLASS =
 /** The Cards, under the spine and the aside, the page's full width. */
 export const CARD_GROUPS_CLASS = 'flex min-w-0 flex-col gap-10 xl:col-span-3';
 /**
- * Two Cards abreast from `xl` up, each as tall as the taller (Spending by Category, Income vs.
- * expense); one column below.
+ * Two Cards abreast from `xl` up, each as tall as the taller (Income by Category,
+ * Spending by Category); one column below.
  */
 export const CARD_PAIR_CLASS = 'grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-2';
 
@@ -35,7 +35,7 @@ export const CARD_PAIR_CLASS = 'grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-2';
  * How tall each section's placeholder block stands, so the section it holds the place of arrives
  * at about its own height and nothing under it moves (measured loaded at 1440px and 390px wide:
  * the block is the section less its title and frame). A Card's block follows the Card's own width
- * as its content does (Spending by Category's list goes beside its ring, Profit per interval's
+ * as its content does (a ring by Category's list goes beside its ring, Profit per interval's
  * facts into one row, from `@md`); the other sections', the window's.
  */
 export const PLACEHOLDER_BLOCK_CLASS = {
@@ -47,7 +47,8 @@ export const PLACEHOLDER_BLOCK_CLASS = {
   recentTransactions: 'h-78',
   /** The Banks' strip, two Banks and the total. */
   accountBalances: 'h-36',
-  spendingByCategory: 'h-135 @md:h-66',
+  /** Income by Category's and Spending by Category's: the ring and its list. */
+  categoryRing: 'h-135 @md:h-66',
   /** Five rows of cells, the key and the facts under them, stacked on a narrow Card. */
   profitPerInterval: 'h-102 @md:h-72',
   /** Its subtitle, its three figures in a row and its line, beside them on a wide Card. */

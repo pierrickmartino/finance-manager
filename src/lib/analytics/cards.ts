@@ -48,6 +48,18 @@ export interface SpendingByCategoryCard extends CardBase {
 }
 
 /**
+ * Income by Category: Spending by Category's twin, a ring of the Income Categories, then the
+ * Unclassified money in, the total in its hole.
+ */
+export interface IncomeByCategoryCard extends CardBase {
+  id: 'income-by-category';
+  slices: RingSlice[];
+  total: LinkedTotal;
+  /** Unclassified money out over the Period, CHF minor units, negative: said beside the ring. */
+  unclassifiedOut: number;
+}
+
+/**
  * Profit per interval: Income, Expense and Capital per Interval of its Period, then Profit,
  * Unclassified (when there is any) and Net cash flow, each with its Total, as a heatmap. Under it,
  * its Profit read across the complete Intervals: the best, the weakest and their average (ADR-0030).
@@ -143,6 +155,7 @@ export interface EurFxRateCard extends CardBase {
 
 export type AnalyticsCard =
   | IncomeVsExpenseCard
+  | IncomeByCategoryCard
   | SpendingByCategoryCard
   | ProfitPerIntervalCard
   | AccountBalancesCard

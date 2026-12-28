@@ -5,6 +5,7 @@ import { RECENT_TRANSACTIONS } from '@/lib/reporting/recent-transactions';
 import {
   ACCOUNT_BALANCES,
   EUR_FX_RATE,
+  INCOME_BY_CATEGORY,
   INCOME_VS_EXPENSE,
   PROFIT_AND_LOSS,
   PROFIT_PER_INTERVAL,
@@ -76,12 +77,17 @@ export default function Loading(): ReactElement {
             <CardGroup title={BREAKDOWN_GROUP}>
               <div className={CARD_PAIR_CLASS}>
                 <SectionPlaceholder
+                  name={INCOME_BY_CATEGORY}
+                  frame="card"
+                  blockClassName={PLACEHOLDER_BLOCK_CLASS.categoryRing}
+                />
+                <SectionPlaceholder
                   name={SPENDING_BY_CATEGORY}
                   frame="card"
-                  blockClassName={PLACEHOLDER_BLOCK_CLASS.spendingByCategory}
+                  blockClassName={PLACEHOLDER_BLOCK_CLASS.categoryRing}
                 />
-                <IncomeVsExpensePlaceholder name={INCOME_VS_EXPENSE} />
               </div>
+              <IncomeVsExpensePlaceholder name={INCOME_VS_EXPENSE} />
               <SectionPlaceholder
                 name={PROFIT_PER_INTERVAL}
                 frame="card"

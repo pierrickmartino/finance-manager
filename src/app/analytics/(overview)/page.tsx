@@ -18,6 +18,7 @@ import { getFormatter } from '@/server/formatter';
 import {
   ACCOUNT_BALANCES,
   EUR_FX_RATE,
+  INCOME_BY_CATEGORY,
   INCOME_VS_EXPENSE,
   KEY_FIGURES,
   loadAnalytics,
@@ -52,6 +53,7 @@ import { IncomeVsExpensePlaceholder } from '../card/income-vs-expense-card';
 /** Each pinnable section's name, for the header to say whose pin it could not read. */
 const SECTION_NAMES: Record<PinnableSection, string> = {
   'income-vs-expense': INCOME_VS_EXPENSE,
+  'income-by-category': INCOME_BY_CATEGORY,
   'spending-by-category': SPENDING_BY_CATEGORY,
   'profit-and-loss': PROFIT_AND_LOSS,
   'profit-per-interval': PROFIT_PER_INTERVAL,
@@ -65,8 +67,8 @@ export const metadata: Metadata = { title: 'Analytics · Finance Manager' };
  * in the URL's `period` (Last 12 months when missing or unknown).
  *
  * Its URL: some Cards may be pinned to their own Card Period (GLOSSARY, ADR-0018), one parameter
- * each beside the Period: `income-vs-expense`, `spending-by-category`, `profit-and-loss`,
- * `profit-per-interval` and `eur-fx-rate`, each `=<slug>`. A bare visit has none. A former link redirects to its nearest Period, keeping any pins: a Period
+ * each beside the Period: `income-vs-expense`, `income-by-category`, `spending-by-category`,
+ * `profit-and-loss`, `profit-per-interval` and `eur-fx-rate`, each `=<slug>`. A bare visit has none. A former link redirects to its nearest Period, keeping any pins: a Period
  * view's `period`, a Span's `span`, or a custom start date's `from`. A former
  * `categories-per-interval` pin is dropped: that table is a page of its own (./categories,
  * GLOSSARY: Categories per interval). So are a former `income-and-expense-per-interval` or
@@ -77,7 +79,8 @@ export const metadata: Metadata = { title: 'Analytics · Finance Manager' };
  * figures as one ruled row; under them, Profit and loss ruled as a ledger with the spending
  * insight under it, and beside them what stands today: Recent transactions, then Account
  * balances. Under both, the page's full width, the Cards read over the Period (GLOSSARY: Card):
- * Spending by Category beside Income vs. expense, then Profit per interval (ADR-0030, ADR-0031),
+ * Income by Category beside Spending by Category, then Income vs. expense, then Profit per
+ * interval (ADR-0030, ADR-0031),
  * then the EUR FX rate, its figures beside its line (GLOSSARY: EUR FX rate Card).
  *
  * Its loading: the skeleton (./loading.tsx) draws that grid from the same classes and the
@@ -194,25 +197,33 @@ export default async function AnalyticsPage({
               <CardGroup title={BREAKDOWN_GROUP}>
                 <div className={CARD_PAIR_CLASS}>
                   <StreamedSection
+                    name={INCOME_BY_CATEGORY}
+                    transactions={pinnableTransactions('income-by-category')}
+                    frame="card"
+                    placeholderBlock={PLACEHOLDER_BLOCK_CLASS.categoryRing}
+                  >
+                    <CardSection card={sections.incomeByCategory} section="income-by-category" />
+                  </StreamedSection>
+                  <StreamedSection
                     name={SPENDING_BY_CATEGORY}
                     transactions={pinnableTransactions('spending-by-category')}
                     frame="card"
-                    placeholderBlock={PLACEHOLDER_BLOCK_CLASS.spendingByCategory}
+                    placeholderBlock={PLACEHOLDER_BLOCK_CLASS.categoryRing}
                   >
                     <CardSection
                       card={sections.spendingByCategory}
                       section="spending-by-category"
                     />
                   </StreamedSection>
-                  <StreamedSection
-                    name={INCOME_VS_EXPENSE}
-                    transactions={pinnableTransactions('income-vs-expense')}
-                    frame="card"
-                    placeholder={<IncomeVsExpensePlaceholder name={INCOME_VS_EXPENSE} />}
-                  >
-                    <CardSection card={sections.incomeVsExpense} section="income-vs-expense" />
-                  </StreamedSection>
                 </div>
+                <StreamedSection
+                  name={INCOME_VS_EXPENSE}
+                  transactions={pinnableTransactions('income-vs-expense')}
+                  frame="card"
+                  placeholder={<IncomeVsExpensePlaceholder name={INCOME_VS_EXPENSE} />}
+                >
+                  <CardSection card={sections.incomeVsExpense} section="income-vs-expense" />
+                </StreamedSection>
                 <StreamedSection
                   name={PROFIT_PER_INTERVAL}
                   transactions={pinnableTransactions('profit-per-interval')}

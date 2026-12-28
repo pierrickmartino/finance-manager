@@ -4,6 +4,7 @@ import type { ServiceContext } from '../../context';
 import { loadAnalytics, type AnalyticsView } from '..';
 import { accountBalancesSection } from './account-balances';
 import { eurFxRateSection } from './eur-fx-rate';
+import { incomeByCategorySection } from './income-by-category';
 import { keyFiguresSection } from './key-figures';
 import { profitAndLossSection } from './profit-and-loss';
 import { profitPerIntervalSection } from './profit-per-interval';
@@ -28,7 +29,7 @@ import { spendingInsightsSection } from './spending-insights';
 export const CRITIQUE_PREAMBLE = [
   'Please critique the finances of a Swiss household. The figures below come from its own finance app, as its Analytics page shows them; each section states the period it covers. Amounts are in Swiss francs (CHF), rounded to whole francs; money out is negative unless a section says otherwise.',
   '',
-  'Critique our spending, savings and trends: what looks healthy, what looks worrying, and what we could do differently. Flag anything that looks like a data gap, such as a missing month, an Account that seems out of date, or figures that do not add up.',
+  'Critique our income, spending, savings and trends: what looks healthy, what looks worrying, and what we could do differently. Flag anything that looks like a data gap, such as a missing month, an Account that seems out of date, or figures that do not add up.',
 ].join('\n');
 
 /**
@@ -51,6 +52,7 @@ const SECTIONS: readonly CritiqueSection[] = [
   profitAndLossSection,
   spendingInsightsSection,
   accountBalancesSection,
+  incomeByCategorySection,
   spendingByCategorySection,
   profitPerIntervalSection,
   eurFxRateSection,

@@ -118,13 +118,14 @@ describe('Critique prompt', () => {
     const preamble = text.slice(0, text.indexOf('\n## '));
     expect(preamble).toMatch(/^Please critique the finances of a Swiss household/);
     expect(preamble).toContain('Swiss francs (CHF), rounded to whole francs');
-    expect(preamble).toContain('spending, savings and trends');
+    expect(preamble).toContain('income, spending, savings and trends');
     expect(preamble).toContain('data gap');
     expect(headings(text)).toEqual([
       'Key figures',
       'Profit and loss',
       'Spending insights',
       'Account balances in CHF',
+      'Income by Category',
       'Spending by Category',
       'Profit per interval',
       'EUR FX rate',
@@ -558,6 +559,58 @@ describe('Critique prompt', () => {
       '2024',
       '2025 to date',
     ]);
+  });
+
+  it('lists the income by Category with its share, the Unclassified money in last', async () => {
+    fixToday('2025-05-20');
+    const account = await household();
+    await seedClassified(t.ctx, account, [
+      { bookingDate: '2025-04-01', amountMinor: 29_950 },
+      { bookingDate: '2025-04-02', amountMinor: -10_000 },
+    ]);
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY);
+
+    // Salary 1'200.00 + 500.50 and 299.50 Unclassified: 2'000.00 received.
+    expect(section(text, 'Income by Category')).toBe(
+      [
+        '## Income by Category',
+        '',
+        'Period: Last 12 months, 21 May 2024 – 20 May 2025 (today).',
+        "Money received, with each part's share of it.",
+        '',
+        "- Income › Salary: CHF 1'701 (85.0%)",
+        '',
+        'Unclassified, not yet given a Category: CHF 300 (15.0%)',
+        '',
+        "Received in total: CHF 2'000",
+        'Not counted: CHF 100 of Unclassified money out.',
+      ].join('\n'),
+    );
+  });
+
+  it('reads the income by Category over its Card Period when pinned, and says so', async () => {
+    fixToday('2025-05-20');
+    await household();
+
+    const pinned = await buildCritiquePrompt(t.ctx, MONTHLY, {
+      'income-by-category': 'year-to-date',
+    });
+
+    const income = section(pinned, 'Income by Category');
+    expect(income).toContain('Card Period: Year to date, 1 Jan – 20 May 2025 (today), pinned');
+    // Only the May bonus falls in 2025.
+    expect(income).toContain('- Income › Salary: CHF 501 (100.0%)');
+    expect(section(pinned, 'Spending by Category')).toContain('Period: Last 12 months,');
+  });
+
+  it('says when there is no income to break down by Category', async () => {
+    fixToday('2025-05-20');
+    await everyday();
+
+    const text = await buildCritiquePrompt(t.ctx, MONTHLY);
+
+    expect(section(text, 'Income by Category')).toContain('No income to break down by Category.');
   });
 
   it('lists the spending by Category with its share, what is still Unclassified last', async () => {
