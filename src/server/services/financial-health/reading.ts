@@ -4,9 +4,13 @@ import type {
   FinancialIndicator,
   HealthDimension,
 } from '@/lib/financial-health/indicator';
+import type { AccountBalancesCard } from '@/lib/analytics/cards';
+import type { HeldBalances } from '../analytics/account-balances';
+import type { DataStart } from '../analytics/data-start';
 import type { AnalyticsProfitAndLoss } from '../analytics/profit-and-loss';
 import type { AnalyticsReading } from '../analytics/reading';
 import type { ServiceContext } from '../context';
+import type { BalanceConfidence } from './balance-confidence';
 import type { FlowConfidence } from './flow-confidence';
 
 /**
@@ -23,8 +27,16 @@ export interface HealthReading {
   writeDate?: DateWriter;
   /** Analytics' own statement over the Period, against its Comparison period. */
   profitAndLoss: Promise<AnalyticsProfitAndLoss>;
+  /** When the Transactions start: what says how many complete months there are. */
+  dataStart: DataStart;
+  /** Analytics' Account balances Card, today. */
+  accountBalances: Promise<AccountBalancesCard>;
+  /** What that Card counts, Account by Account and Life policy by Life policy. */
+  heldBalances: Promise<HeldBalances>;
   /** Data confidence of an indicator read from Transactions, over the dates it reads. */
   flowConfidence: FlowConfidence;
+  /** Data confidence of an indicator read from today's balances, over the sides it reads. */
+  balanceConfidence: BalanceConfidence;
 }
 
 /** What a dimension's module returns; the entry point names it. */

@@ -14,7 +14,7 @@ import { REAL_ESTATE_SECTION_HREF, realEstatePath } from '@/lib/real-estate/link
 import { listAccountBalances, type AccountBalance } from '../accounts/balances';
 import { listBanks, type Bank } from '../banks';
 import { listLifePolicies, totalPensionAssets, type ValuedLifePolicy } from '../pension';
-import { listRealEstate } from '../real-estate';
+import { listRealEstate, type RealEstateValue } from '../real-estate';
 import type { ServiceContext } from '../context';
 import { BASE_CURRENCY } from '../fx/constants';
 import { BALANCE_COLUMN, isShown } from '../reporting/balances';
@@ -87,9 +87,9 @@ function bankTable(groups: readonly BankGroup[], date: string): ReportTable {
 }
 
 /** Where an Account counts on the Card, by its kind (GLOSSARY: Liquid assets, Locked, Debt). */
-type Side = 'liquidAssets' | 'locked' | 'debt';
+export type BalanceSide = 'liquidAssets' | 'locked' | 'debt';
 
-const SIDE_BY_KIND: Record<AccountKind, Side> = {
+const SIDE_BY_KIND: Record<AccountKind, BalanceSide> = {
   current: 'liquidAssets',
   savings: 'liquidAssets',
   credit_card: 'liquidAssets',
@@ -98,7 +98,7 @@ const SIDE_BY_KIND: Record<AccountKind, Side> = {
 };
 
 /** Where a Life policy counts on the Card (GLOSSARY: Liquid assets, Locked). */
-const sideOfLifePolicy = ({ isTiedTo3a }: ValuedLifePolicy): Side =>
+const sideOfLifePolicy = ({ isTiedTo3a }: ValuedLifePolicy): BalanceSide =>
   isTiedTo3a ? 'locked' : 'liquidAssets';
 
 /** One side's strip: its Banks and Life policies, largest first, its total the side's subtotal. */
@@ -125,25 +125,62 @@ function sideStrip(
   );
 }
 
+/** An Account the Card shows, with its balance and the side it counts on. */
+export type HeldAccount = AccountBalance & { side: BalanceSide };
+
+/** A Life policy the Card shows, with its value and the side it counts on. */
+export type HeldLifePolicy = ValuedLifePolicy & { side: BalanceSide };
+
+/** Everything the Card counts on a date, one by one, before it is drawn. */
+export interface HeldBalances {
+  banks: readonly Bank[];
+  accounts: readonly HeldAccount[];
+  /** Those worth more than zero. */
+  lifePolicies: readonly HeldLifePolicy[];
+  realEstate: readonly RealEstateValue[];
+  pensionAssetsMinor: number;
+}
+
+/** What the Card counts, for whoever reads the same balances one by one (Financial health). */
+export async function loadHeldBalances(ctx: ServiceContext, today: string): Promise<HeldBalances> {
+  const [banks, balances, realEstate, lifePolicies, pensionAssetsMinor] = await Promise.all([
+    listBanks(ctx),
+    listAccountBalances(ctx, { date: today }),
+    listRealEstate(ctx, { date: today }),
+    listLifePolicies(ctx, { date: today }),
+    totalPensionAssets(ctx, { date: today }),
+  ]);
+  return {
+    banks,
+    accounts: balances
+      .filter(isShown)
+      .map((balance) => ({ ...balance, side: SIDE_BY_KIND[balance.account.kind] })),
+    lifePolicies: lifePolicies
+      .filter(({ valueMinor }) => valueMinor > 0)
+      .map((policy) => ({ ...policy, side: sideOfLifePolicy(policy) })),
+    realEstate,
+    pensionAssetsMinor,
+  };
+}
+
+/** The Card on `today`, over the balances already `held` when the caller reads them too. */
 export async function accountBalances(
   ctx: ServiceContext,
   today: string,
+  held: Promise<HeldBalances> = loadHeldBalances(ctx, today),
 ): Promise<AccountBalancesCard> {
-  const [banks, balances, realEstateValues, lifePolicyValues, pensionAssetsMinor] =
-    await Promise.all([
-      listBanks(ctx),
-      listAccountBalances(ctx, { date: today }),
-      listRealEstate(ctx, { date: today }),
-      listLifePolicies(ctx, { date: today }),
-      totalPensionAssets(ctx, { date: today }),
-    ]);
-  const shown = balances.filter(isShown);
-  const lifePolicies = lifePolicyValues.filter(({ valueMinor }) => valueMinor > 0);
-  const strip = (side: Side): BankStripMark =>
+  const {
+    banks,
+    accounts: shown,
+    lifePolicies,
+    realEstate: realEstateValues,
+    pensionAssetsMinor,
+  } = await held;
+  const strip = (side: BalanceSide): BankStripMark =>
     sideStrip(
       banks,
-      shown.filter((balance) => SIDE_BY_KIND[balance.account.kind] === side),
-      lifePolicies.filter((policy) => sideOfLifePolicy(policy) === side),
+      shown.filter((balance) => balance.side === side),
+      lifePolicies.filter((policy) => policy.side === side),
       today,
     );
   const liquidAssets = strip('liquidAssets');

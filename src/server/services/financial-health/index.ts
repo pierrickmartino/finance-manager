@@ -6,13 +6,16 @@ import {
   unpinnedPage,
 } from '@/lib/analytics/period';
 import { type FinancialHealth, HEALTH_DIMENSIONS } from '@/lib/financial-health/indicator';
+import { accountBalances, loadHeldBalances } from '../analytics/account-balances';
 import { type DataStart, loadDataStart } from '../analytics/data-start';
 import { loadComparison } from '../analytics/key-figure-change';
 import { netWorthTrend } from '../analytics/net-worth';
 import { profitAndLoss } from '../analytics/profit-and-loss';
 import { type AnalyticsReading, readingOf } from '../analytics/reading';
+import { checkCompleteness } from '../completeness';
 import type { ServiceContext } from '../context';
 import { swissToday } from '../fx/dates';
+import { balanceConfidence } from './balance-confidence';
 import { debt } from './debt';
 import { flowConfidence } from './flow-confidence';
 import { incomeStability } from './income-stability';
@@ -56,16 +59,27 @@ function startReading(
   dataStart: DataStart,
   writeDate?: DateWriter,
 ): HealthReading {
+  const heldBalances = loadHeldBalances(ctx, reading.to);
+  const completeness = checkCompleteness(ctx, { today: reading.to });
   return {
     ctx,
     today: reading.to,
     reading,
     writeDate,
+    dataStart,
+    accountBalances: accountBalances(ctx, reading.to, heldBalances),
+    heldBalances,
     profitAndLoss: profitAndLoss(ctx, reading, {
       comparison: loadComparison(ctx, reading, dataStart, writeDate),
       trend: netWorthTrend(ctx, reading, writeDate),
     }),
-    flowConfidence: flowConfidence(ctx, reading.to, writeDate),
+    flowConfidence: flowConfidence(ctx, completeness, writeDate),
+    balanceConfidence: balanceConfidence(ctx, {
+      today: reading.to,
+      held: heldBalances,
+      completeness,
+      writeDate,
+    }),
   };
 }
 

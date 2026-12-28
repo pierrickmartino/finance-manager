@@ -1,12 +1,16 @@
 import { manageSectionHref, statementLedgerHref } from '@/lib/accounts/links';
 import { type DateWriter, periodDates } from '@/lib/analytics/period';
-import type { ConfidenceReason, DataConfidence } from '@/lib/financial-health/indicator';
+import type {
+  ConfidenceReason,
+  DataConfidence,
+  HealthLink,
+} from '@/lib/financial-health/indicator';
 import { plural } from '@/lib/reporting/drill-summary';
 import { searchValues, transactionsHref } from '@/lib/transactions/links';
 import { listAccounts } from '../accounts';
 import { typeTotal } from '../analytics/by-group-type';
 import { flowFigures } from '../analytics/flow-figures';
-import { checkCompleteness, type CompletenessEntry } from '../completeness';
+import type { CompletenessEntry } from '../completeness';
 import type { ServiceContext } from '../context';
 import { runReportQuery } from '../reporting';
 import type { DateSpan } from '../reporting/periods';
@@ -23,6 +27,9 @@ import { FLOW_CONFIDENCE } from './thresholds';
 /** Data confidence over the dates an indicator reads. */
 export type FlowConfidence = (dates: DateSpan) => Promise<DataConfidence>;
 
+/** Where the FX rates are fetched and their status shown. */
+export const FX_RATES_LINK: HealthLink = { label: 'See the FX rates', href: '/accounts' };
+
 /** Kinds of Account that never cast doubt on a flow (spec #572). */
 const LEFT_OUT_KINDS: readonly string[] = ['3a', 'loan'];
 
@@ -34,27 +41,29 @@ interface FlowAccounts {
   entries: readonly CompletenessEntry[];
 }
 
-async function loadFlowAccounts(ctx: ServiceContext, today: string): Promise<FlowAccounts> {
-  const [accounts, entries] = await Promise.all([
-    listAccounts(ctx),
-    checkCompleteness(ctx, { today }),
-  ]);
+async function loadFlowAccounts(
+  ctx: ServiceContext,
+  completeness: Promise<readonly CompletenessEntry[]>,
+): Promise<FlowAccounts> {
+  const [accounts, entries] = await Promise.all([listAccounts(ctx), completeness]);
   const ids = accounts.filter(({ kind }) => !LEFT_OUT_KINDS.includes(kind)).map(({ id }) => id);
   return { ids, entries: entries.filter(({ account }) => ids.includes(account.id)) };
 }
 
 const overlaps = (a: DateSpan, b: DateSpan): boolean => a.from <= b.to && b.from <= a.to;
 
-/** An Account's problems that touch the dates, a sentence each; its Gaps make one. */
-function accountReasons(
+/** An Account's problems that touch the dates, any with none, a sentence each; its Gaps make one. */
+export function accountReasons(
   { account, dataEnd, problems }: CompletenessEntry,
-  dates: DateSpan,
+  dates: DateSpan | null,
   writeDate?: DateWriter,
 ): ConfidenceReason[] {
   const { id, name } = account;
   const written = (date: string) => periodDates({ from: date, to: date }, writeDate);
   const importFile = { label: 'Import a file', href: manageSectionHref(id, 'import-file') };
-  const gaps = problems.filter((problem) => problem.kind === 'gap' && overlaps(problem, dates));
+  const gaps = problems.filter(
+    (problem) => problem.kind === 'gap' && (dates === null || overlaps(problem, dates)),
+  );
   return problems.flatMap((problem): ConfidenceReason[] => {
     switch (problem.kind) {
       case 'mismatch':
@@ -143,7 +152,7 @@ function unconvertedReasons({ unconvertedCount: count }: FlowMoney): ConfidenceR
   return [
     {
       text: `${plural(count, 'Transaction')} ${has} not counted.`,
-      link: { label: 'See the FX rates', href: '/accounts' },
+      link: FX_RATES_LINK,
     },
   ];
 }
@@ -175,10 +184,10 @@ function unclassifiedFinding(
  */
 export function flowConfidence(
   ctx: ServiceContext,
-  today: string,
+  completeness: Promise<readonly CompletenessEntry[]>,
   writeDate?: DateWriter,
 ): FlowConfidence {
-  const accounts = loadFlowAccounts(ctx, today);
+  const accounts = loadFlowAccounts(ctx, completeness);
   const read = async (dates: DateSpan): Promise<DataConfidence> => {
     const { ids, entries } = await accounts;
     const money = await loadFlowMoney(ctx, ids, dates);

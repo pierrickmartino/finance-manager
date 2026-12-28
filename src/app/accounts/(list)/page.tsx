@@ -57,6 +57,9 @@ interface AccountsPageProps {
 const param = (value: string | string[] | undefined) =>
   typeof value === 'string' ? value : undefined;
 
+/** The pages whose figures open the Accounts, as their links name them, that it leads back to. */
+const OPENING_PAGES: readonly string[] = ['analytics', 'financialHealth'];
+
 /** Why the date shown is not the requested one, when it isn't: it was read as today. */
 function dateNotice(requested: string, date: string, today: string, fmt: Formatter): string | null {
   if (!requested || requested === date) return null;
@@ -135,7 +138,9 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
             title="Accounts"
             // Opened from a figure of Analytics: the way back to it, as a Drill-down has.
             back={
-              params.origin === 'analytics' && <BackLink {...backLink(originFromParams(params))} />
+              OPENING_PAGES.includes(param(params.origin) ?? '') && (
+                <BackLink {...backLink(originFromParams(params))} />
+              )
             }
             context={notice && <p role="status">{notice}</p>}
             primary={<AddAccountButton />}

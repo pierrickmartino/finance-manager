@@ -12,3 +12,11 @@ export const FLOW_CONFIDENCE = {
   /** Unclassified money, in plus out, as a share of Income plus Expense: Partial above it. */
   maxUnclassifiedShare: 0.01,
 } as const;
+
+/** The complete calendar months Liquid asset coverage averages Expense over. */
+export const LIQUID_ASSET_COVERAGE = {
+  /** The last ones it reads; Partial with fewer. */
+  months: 12,
+  /** Unavailable under this many. */
+  minMonths: 6,
+} as const;

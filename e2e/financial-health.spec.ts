@@ -99,6 +99,30 @@ test('a Partial indicator says so while closed, and why with the way to fix it o
   await expect(page).toHaveURL(new RegExp(`/accounts/${id}\\?tab=manage#import-file$`));
 });
 
+test('Liquidity says its Liquid assets are not necessarily available at once, and opens its Accounts', async ({
+  page,
+}) => {
+  await seedSalary(Date.now());
+  await page.goto('/financial-health?period=rolling-90-days');
+  const liquidity = region(page, 'Liquidity and resilience');
+
+  await expect(
+    liquidity.getByText(/^Liquid assets are not necessarily available at once/),
+  ).toBeVisible();
+  await expect(
+    region(page, 'Key indicators').getByRole('group', { name: 'Liquid asset coverage' }),
+  ).toBeVisible();
+
+  await liquidity
+    .getByRole('row', { name: /^Liquid assets/ })
+    .getByRole('link')
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/accounts\?date=.*origin=financialHealth/);
+  await page.getByRole('link', { name: `Back to ${NAME}` }).click();
+  await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
+});
+
 test('a value opens its Drill-down, which leads back to the page over its Period', async ({
   page,
 }) => {
