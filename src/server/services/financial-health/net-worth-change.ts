@@ -13,7 +13,7 @@ import type {
   ProfitAndLossRow,
   ProfitAndLossRowId,
 } from '../analytics/profit-and-loss';
-import { chf, chfChange } from './figures';
+import { chf, chfChange, rowInput } from './figures';
 import { isForeign, NET_WORTH_SIDES } from './balance-confidence';
 import { bothEnds, dataStartNote, knownNetWorth, type NetWorthReading } from './net-worth';
 import { stretchConfidences, type StretchConfidences } from './stretch-confidences';
@@ -65,13 +65,6 @@ const PART_WORDS: Record<NetWorthStepId, PartWords> = {
   },
 };
 
-const inputOf = ({ id, label, value, href }: ProfitAndLossRow): CalculationInput => ({
-  id,
-  label,
-  value: chf(value),
-  href,
-});
-
 /** The figures a part is worked out from: other rows, or its own amount when it is measured. */
 function partInputs(statement: AnalyticsProfitAndLoss, id: NetWorthStepId): CalculationInput[] {
   const from: Record<NetWorthStepId, readonly ProfitAndLossRowId[]> = {
@@ -82,7 +75,7 @@ function partInputs(statement: AnalyticsProfitAndLoss, id: NetWorthStepId): Calc
   };
   return from[id].flatMap((rowId) => {
     const row = rowOf(statement, rowId);
-    return row ? [inputOf(row)] : [];
+    return row ? [rowInput(row)] : [];
   });
 }
 
@@ -94,14 +87,17 @@ const rowFigures = (row: ProfitAndLossRow, note: string | null, confidence: Data
   comparisonNote: row.change ? null : note,
 });
 
-export async function netWorthChangeIndicators(
+/** A figure read from balances: what casts doubt on one today does on its change too. */
+const ofBalances = (confidence: DataConfidence): StretchConfidences => ({
+  value: confidence,
+  change: confidence,
+});
+
+/** Each part answers only for what it reads: an old Valuation casts no doubt on the FX effect. */
+async function partConfidences(
   health: HealthReading,
   netWorth: NetWorthReading,
-  statement: AnalyticsProfitAndLoss,
-): Promise<Indicator[]> {
-  const { from, to } = health.reading;
-  const reference: IndicatorReference = { kind: 'period', from, to };
-  // Each part answers only for what it reads: an old Valuation casts no doubt on the FX effect.
+): Promise<Record<NetWorthStepId, StretchConfidences>> {
   const [netCashFlow, fxEffect, valuationEffect] = await Promise.all([
     stretchConfidences(health, { countsCapital: true }),
     health.balanceConfidence(NET_WORTH_SIDES, {
@@ -110,17 +106,22 @@ export async function netWorthChangeIndicators(
     }),
     health.balanceConfidence(NET_WORTH_SIDES, { readsAccount: () => false }),
   ]);
-  // The bridge's other parts read balances: what casts doubt on one today does on its change too.
-  const ofBalances = (confidence: DataConfidence): StretchConfidences => ({
-    value: confidence,
-    change: confidence,
-  });
-  const confidences: Record<NetWorthStepId, StretchConfidences> = {
+  return {
     netCashFlow,
     fxEffect: ofBalances(fxEffect),
     valuationEffect: ofBalances(valuationEffect),
     otherBalanceChanges: ofBalances(netWorth.confidence),
   };
+}
+
+export async function netWorthChangeIndicators(
+  health: HealthReading,
+  netWorth: NetWorthReading,
+  statement: AnalyticsProfitAndLoss,
+): Promise<Indicator[]> {
+  const { from, to } = health.reading;
+  const reference: IndicatorReference = { kind: 'period', from, to };
+  const confidences = await partConfidences(health, netWorth);
   const partOf = ({ id, label }: (typeof NET_WORTH_STEPS)[number]): Indicator => {
     const row = rowOf(statement, id);
     const note = id === 'netCashFlow' ? statement.comparisonNote : dataStartNote(netWorth);

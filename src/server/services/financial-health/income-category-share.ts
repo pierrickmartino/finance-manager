@@ -5,7 +5,7 @@ import type { AnalyticsReading } from '../analytics/reading';
 import type { ServiceContext } from '../context';
 import { runReportQuery } from '../reporting';
 import { FLOWS_LEFT_OUT } from './sentences';
-import { chf, emptyWord } from './figures';
+import { chf, emptyWord, rowInput } from './figures';
 import { unavailable } from './confidence';
 import type { Indicator } from './reading';
 
@@ -81,10 +81,7 @@ export function largestIncomeCategoryShareIndicator({
         : confidence,
     calculation: {
       formula: 'Largest Income Category total ÷ Income',
-      inputs: [
-        largestInput(largest),
-        { id: 'income', label: 'Income', value: chf(income.value), href: income.href },
-      ],
+      inputs: [largestInput(largest), rowInput(income)],
       limits: [
         FLOWS_LEFT_OUT,
         'It can pass 100% when another Income Category nets below zero.',

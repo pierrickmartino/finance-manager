@@ -1,10 +1,11 @@
 import { analyticsDrillUrl } from '@/lib/analytics/links';
+import type { Calculation } from '@/lib/financial-health/indicator';
 import { NO_FX_RATE_NOTE } from '../analytics/card-comparison';
 import type { ProfitAndLossRow } from '../analytics/profit-and-loss';
 import { runReportQuery, type ReportTable } from '../reporting';
 import type { ReportQueryInput } from '../reporting/query';
 import { FLOWS_LEFT_OUT } from './sentences';
-import { chf, emptyWord, chfChange } from './figures';
+import { chf, emptyWord, chfChange, rowInput } from './figures';
 import { unavailable } from './confidence';
 import type { HealthReading, Indicator } from './reading';
 
@@ -59,6 +60,31 @@ async function noComparison(
   return isUnknown ? NO_FX_RATE_NOTE : null;
 }
 
+/** `earlier` is null when the flow is not compared. */
+function growthCalculation(
+  flow: ProfitAndLossRow,
+  earlier: number | null,
+  earlierHref: string,
+): Calculation {
+  const { label } = flow;
+  return {
+    formula: `(${label} − ${label} over the Comparison period) ÷ ${label} over the Comparison period`,
+    inputs: [
+      rowInput(flow),
+      {
+        id: 'earlier',
+        label: `${label} over the Comparison period`,
+        value: earlier === null ? null : chf(earlier),
+        href: earlierHref,
+      },
+    ],
+    limits: [
+      FLOWS_LEFT_OUT,
+      `There is no growth when ${label} was zero or negative over the Comparison period, is negative now, or moved by over 1000%.`,
+    ],
+  };
+}
+
 /** `flow` is the Profit and loss's row of that `type`. */
 export async function flowGrowthIndicator(
   health: HealthReading,
@@ -83,6 +109,7 @@ export async function flowGrowthIndicator(
     from: flow.change === null ? from : comparison.period.from,
     to,
   });
+  const earlierHref = analyticsDrillUrl(page, comparison.earlier.query, { row: type });
   return {
     id: `${type}Growth`,
     label: `${label} growth`,
@@ -95,22 +122,7 @@ export async function flowGrowthIndicator(
     comparisonNote: note,
     assessment: 'neutral',
     confidence: reason === null ? confidence : unavailable(reason, confidence),
-    calculation: {
-      formula: `(${label} − ${label} over the Comparison period) ÷ ${label} over the Comparison period`,
-      inputs: [
-        { id: type, label, value: chf(value), href },
-        {
-          id: 'earlier',
-          label: `${label} over the Comparison period`,
-          value: earlier === null ? null : chf(earlier),
-          href: analyticsDrillUrl(page, comparison.earlier.query, { row: type }),
-        },
-      ],
-      limits: [
-        FLOWS_LEFT_OUT,
-        `There is no growth when ${label} was zero or negative over the Comparison period, is negative now, or moved by over 1000%.`,
-      ],
-    },
+    calculation: growthCalculation(flow, earlier, earlierHref),
     href: change?.href ?? href,
     links: [],
   };

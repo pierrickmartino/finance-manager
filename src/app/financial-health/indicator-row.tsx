@@ -13,7 +13,11 @@ import { Fact, Facts } from '@/components/facts';
 import { GoLink } from '@/components/links';
 import { useFormatter } from '@/components/formatter-provider';
 import { BADGE_CLASS } from '@/components/surface';
-import { doubtsOfChange, type FinancialIndicator } from '@/lib/financial-health/indicator';
+import {
+  type Calculation,
+  doubtsOfChange,
+  type FinancialIndicator,
+} from '@/lib/financial-health/indicator';
 import { ASSESSMENT_WORDS, CONFIDENCE_WORDS, referenceWords } from '@/lib/financial-health/words';
 import { ConfidencePart, Part } from './detail-parts';
 import { Figure } from './figure';
@@ -101,6 +105,26 @@ export function IndicatorRow({ indicator }: { indicator: FinancialIndicator }): 
   );
 }
 
+/** The figures the indicator is worked out from, each opening its data. */
+function Inputs({ inputs }: Pick<Calculation, 'inputs'>) {
+  const fmt = useFormatter();
+  return (
+    <Facts label="Inputs">
+      {inputs.map((input) => (
+        <Fact key={input.id} label={input.label}>
+          {input.value === null ? (
+            'Unavailable'
+          ) : (
+            <FigureLink href={input.href ?? null}>
+              <Figure value={input.value} fmt={fmt} />
+            </FigureLink>
+          )}
+        </Fact>
+      ))}
+    </Facts>
+  );
+}
+
 /** What an opened row says: the formula, its inputs, the dates, the confidence and the limits. */
 function IndicatorDetails({ indicator }: { indicator: FinancialIndicator }) {
   const fmt = useFormatter();
@@ -112,19 +136,7 @@ function IndicatorDetails({ indicator }: { indicator: FinancialIndicator }) {
       <Part title="Formula">
         <p>{calculation.formula}</p>
       </Part>
-      <Facts label="Inputs">
-        {calculation.inputs.map((input) => (
-          <Fact key={input.id} label={input.label}>
-            {input.value === null ? (
-              'Unavailable'
-            ) : (
-              <FigureLink href={input.href ?? null}>
-                <Figure value={input.value} fmt={fmt} />
-              </FigureLink>
-            )}
-          </Fact>
-        ))}
-      </Facts>
+      <Inputs inputs={calculation.inputs} />
       <Part title="Dates">
         <p className="tabular-nums">{referenceWords(reference, fmt).dates}</p>
       </Part>

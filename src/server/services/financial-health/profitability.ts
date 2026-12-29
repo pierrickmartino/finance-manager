@@ -1,7 +1,7 @@
 import type { IndicatorReference } from '@/lib/financial-health/indicator';
 import type { ProfitAndLossRow, ProfitAndLossRowId } from '../analytics/profit-and-loss';
 import { FLOWS_LEFT_OUT } from './sentences';
-import { emptyWord, chfChange, unitChange } from './figures';
+import { emptyWord, chfChange, unitChange, rowInput } from './figures';
 import { unavailable } from './confidence';
 import { monthlyProfitIndicators } from './monthly-profit';
 import { stretchConfidences, type StretchConfidences } from './stretch-confidences';
@@ -43,20 +43,7 @@ function profitIndicator(
     confidence: confidences.value,
     calculation: {
       formula: 'Income − Expense',
-      inputs: [
-        {
-          id: 'income',
-          label: 'Income',
-          value: { unit: 'chf', amount: income.value },
-          href: income.href,
-        },
-        {
-          id: 'expense',
-          label: 'Expense',
-          value: { unit: 'chf', amount: expense.value },
-          href: expense.href,
-        },
-      ],
+      inputs: [rowInput(income), rowInput(expense)],
       limits: [FLOWS_LEFT_OUT],
     },
     href: profit.href,
@@ -95,20 +82,7 @@ function profitRateIndicator(
         : confidences.value,
     calculation: {
       formula: 'Profit ÷ Income',
-      inputs: [
-        {
-          id: 'profit',
-          label: 'Profit',
-          value: { unit: 'chf', amount: profit.value },
-          href: profit.href,
-        },
-        {
-          id: 'income',
-          label: 'Income',
-          value: { unit: 'chf', amount: income.value },
-          href: income.href,
-        },
-      ],
+      inputs: [rowInput(profit), rowInput(income)],
       limits: [FLOWS_LEFT_OUT, 'There is no rate when Income is zero or negative.'],
     },
     href: profit.href,
@@ -150,20 +124,7 @@ function incomeToExpenseIndicator(
         : confidences.value,
     calculation: {
       formula: 'Income ÷ Expense',
-      inputs: [
-        {
-          id: 'income',
-          label: 'Income',
-          value: { unit: 'chf', amount: income.value },
-          href: income.href,
-        },
-        {
-          id: 'expense',
-          label: 'Expense',
-          value: { unit: 'chf', amount: expense.value },
-          href: expense.href,
-        },
-      ],
+      inputs: [rowInput(income), rowInput(expense)],
       limits: [FLOWS_LEFT_OUT, 'There is no ratio when Expense is zero or negative.'],
     },
     // Profit's Transactions are those of Income and of Expense.

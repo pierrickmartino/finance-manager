@@ -1,6 +1,7 @@
 import { analyticsAccountsHref, analyticsDrillUrl } from '@/lib/analytics/links';
 import { monthIndex, monthStart, addDays } from '@/lib/dates';
 import type {
+  Calculation,
   CalculationInput,
   DataConfidence,
   IndicatorReference,
@@ -107,6 +108,29 @@ function noCoverage(
   return null;
 }
 
+function coverageCalculation(
+  assets: LiquidAssets,
+  { expense, average, href }: { expense: number; average: number | null; href: string },
+): Calculation {
+  const { months, minMonths } = LIQUID_ASSET_COVERAGE;
+  return {
+    formula: 'Liquid assets ÷ average monthly Expense',
+    inputs: [
+      liquidAssetsInput(assets),
+      { id: 'expense', label: 'Expense over these months', value: chf(expense), href },
+      {
+        id: 'averageMonthlyExpense',
+        label: 'Average monthly Expense',
+        value: average === null ? null : chf(average),
+      },
+    ],
+    limits: [
+      LIQUID_ASSETS_CAVEAT,
+      `It reads the last ${months} complete calendar months, or the ${minMonths} to ${months - 1} there are, whatever the Period.`,
+    ],
+  };
+}
+
 async function coverageIndicator(
   health: HealthReading,
   assets: LiquidAssets,
@@ -145,34 +169,17 @@ async function coverageIndicator(
     comparisonNote: "Not compared: it reads today's Liquid assets",
     assessment: 'neutral',
     confidence: reason === null ? partialFor(short, data) : unavailable(reason, data),
-    calculation: {
-      formula: 'Liquid assets ÷ average monthly Expense',
-      inputs: [
-        liquidAssetsInput(assets),
-        { id: 'expense', label: 'Expense over these months', value: chf(expense), href },
-        {
-          id: 'averageMonthlyExpense',
-          label: 'Average monthly Expense',
-          value: average === null ? null : chf(average),
-        },
-      ],
-      limits: [
-        LIQUID_ASSETS_CAVEAT,
-        `It reads the last ${months} complete calendar months, or the ${minMonths} to ${months - 1} there are, whatever the Period.`,
-      ],
-    },
+    calculation: coverageCalculation(assets, { expense, average, href }),
     href: assets.href,
     links: assets.links,
   };
 }
 
-/** The largest Account's part of what Liquid assets hold, never saying which Account it is. */
-function concentrationIndicator(
-  { accounts, lifePolicies }: HeldBalances,
-  { href, links }: LiquidAssets,
-  today: string,
-  data: DataConfidence,
-): Indicator {
+/** What Liquid assets hold above zero: the largest Account's balance, and all of it. */
+function positiveBalances({ accounts, lifePolicies }: HeldBalances): {
+  largest: number;
+  positive: number;
+} {
   const isLiquid = ({ side }: { side: BalanceSide }) => side === 'liquidAssets';
   const inAccounts = accounts
     .filter(isLiquid)
@@ -181,6 +188,17 @@ function concentrationIndicator(
   const inPolicies = lifePolicies.filter(isLiquid).map(({ valueMinor }) => valueMinor);
   const largest = Math.max(0, ...inAccounts);
   const positive = [...inAccounts, ...inPolicies].reduce((sum, amount) => sum + amount, 0);
+  return { largest, positive };
+}
+
+/** The largest Account's part of what Liquid assets hold, never saying which Account it is. */
+function concentrationIndicator(
+  held: HeldBalances,
+  { href, links }: LiquidAssets,
+  today: string,
+  data: DataConfidence,
+): Indicator {
+  const { largest, positive } = positiveBalances(held);
   return {
     id: 'largestAccountConcentration',
     label: 'Largest Account concentration',

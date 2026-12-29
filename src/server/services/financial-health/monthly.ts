@@ -71,6 +71,14 @@ function tooFewMonths(count: number): string | null {
   return `It needs at least ${minCompleteMonths} complete months in the Period: there ${count === 1 ? 'is' : 'are'} ${count}.`;
 }
 
+/** From the first month's first day to the last one's last; null without one. */
+function datesOf(months: readonly HealthMonth[]): DateSpan | null {
+  const [first] = months;
+  const last = months.at(-1);
+  if (!first || !last) return null;
+  return { from: periodSpan(first.key, 'month').from, to: periodSpan(last.key, 'month').to };
+}
+
 export async function loadMonthly(
   ctx: ServiceContext,
   { period, page, from, to }: AnalyticsReading,
@@ -92,13 +100,7 @@ export async function loadMonthly(
   });
   const complete = months.filter(({ isPartial }) => !isPartial);
   const count = complete.length;
-  const dates: DateSpan =
-    count === 0
-      ? { from, to }
-      : {
-          from: periodSpan(complete[0]!.key, 'month').from,
-          to: periodSpan(complete[count - 1]!.key, 'month').to,
-        };
+  const dates = datesOf(complete) ?? { from, to };
   const completeQuery = { ...report.query, dateRange: { kind: 'fixed' as const, ...dates } };
   return {
     months,

@@ -1,8 +1,13 @@
 import { analyticsDrillUrl } from '@/lib/analytics/links';
-import type { DataConfidence } from '@/lib/financial-health/indicator';
+import type { Calculation, DataConfidence } from '@/lib/financial-health/indicator';
 import type { MortgageRisk } from '@/lib/financial-health/debt';
 import { RATE_STRESS_HREF } from '@/lib/mortgages/links';
-import { type RateStress, type WithheldReason, withheldWords } from '@/lib/mortgages/rate-stress';
+import {
+  type RateStress,
+  type RateStressBasis,
+  type WithheldReason,
+  withheldWords,
+} from '@/lib/mortgages/rate-stress';
 import { PROFIT_CELL, rateStressDates, rateStressProfitQuery } from '../mortgages';
 import { NO_FX_RATE } from './sentences';
 import { chf, emptyWord } from './figures';
@@ -66,6 +71,29 @@ function noHeadroom(stress: RateStress, naming: Naming): string | null {
   return null;
 }
 
+/** `ready` is null when the Rate stress test has nothing to try a rate on. */
+const headroomCalculation = (ready: RateStressBasis | null, profitHref: string): Calculation => ({
+  formula: 'Profit of the last 12 months ÷ Interest sensitivity',
+  inputs: [
+    {
+      id: 'profit',
+      label: 'Profit',
+      value: ready && chf(ready.year.profitMinor),
+      href: profitHref,
+    },
+    {
+      id: 'interestSensitivity',
+      label: 'Interest sensitivity',
+      value: ready && chf(ready.owedMinor * ONE_POINT),
+    },
+    owedInput(ready && ready.owedMinor),
+  ],
+  limits: [
+    ...LIMITS,
+    'It reads the 12 months of the Rate stress test, whatever the Period, and annualises nothing.',
+  ],
+});
+
 /** Points are shares here: the Profit over the balance is the rise, in points, that uses it up. */
 export async function rateHeadroomIndicator(
   health: HealthReading,
@@ -94,27 +122,7 @@ export async function rateHeadroomIndicator(
     reference: { kind: 'stretch', label: 'Last 12 months', ...dates },
     comparisonNote: "Not compared: it reads today's Outstanding balance",
     confidence: reason === null ? data : unavailable(reason, data),
-    calculation: {
-      formula: 'Profit of the last 12 months ÷ Interest sensitivity',
-      inputs: [
-        {
-          id: 'profit',
-          label: 'Profit',
-          value: ready && chf(ready.year.profitMinor),
-          href: profitHref,
-        },
-        {
-          id: 'interestSensitivity',
-          label: 'Interest sensitivity',
-          value: ready && chf(ready.owedMinor * ONE_POINT),
-        },
-        owedInput(ready && ready.owedMinor),
-      ],
-      limits: [
-        ...LIMITS,
-        'It reads the 12 months of the Rate stress test, whatever the Period, and annualises nothing.',
-      ],
-    },
+    calculation: headroomCalculation(ready, profitHref),
     links: [RATE_STRESS_LINK],
   };
 }

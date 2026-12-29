@@ -1,7 +1,11 @@
-import type { DataConfidence, IndicatorReference } from '@/lib/financial-health/indicator';
+import type {
+  Calculation,
+  DataConfidence,
+  IndicatorReference,
+} from '@/lib/financial-health/indicator';
 import type { ProfitAndLossRow } from '../analytics/profit-and-loss';
 import { FLOWS_LEFT_OUT } from './sentences';
-import { chf, emptyWord, unitChange } from './figures';
+import { chf, emptyWord, unitChange, rowInput } from './figures';
 import { unavailable } from './confidence';
 import {
   categoryChanges,
@@ -67,6 +71,27 @@ function largestOf(
   return { categories, total: categories.reduce((sum, one) => sum + one[stretch], 0) };
 }
 
+const largestCalculation = (
+  largest: ExpenseCategories['all'],
+  expense: ProfitAndLossRow,
+): Calculation => ({
+  formula: 'Expense of the five largest Categories ÷ Expense',
+  inputs: [
+    ...largest.map(({ key, label, now, nowHref }) => ({
+      id: `category:${key}` as const,
+      label,
+      value: chf(now),
+      href: nowHref,
+    })),
+    rowInput(expense),
+  ],
+  limits: [
+    FLOWS_LEFT_OUT,
+    'It is of Expense, not of Spent: Spending by Category on Analytics counts Unclassified money out too.',
+    'A Category refunded more than it spent is not among them but lowers Expense, so the share can go above 100%.',
+  ],
+});
+
 /** How concentrated Expense is: what its five largest Categories make up of it. */
 function largestCategories(
   reading: ExpenseReading,
@@ -100,23 +125,7 @@ function largestCategories(
     assessment: 'neutral',
     confidence:
       share === null ? unavailable(`Expense is ${emptyWord(value)} over this Period.`, data) : data,
-    calculation: {
-      formula: 'Expense of the five largest Categories ÷ Expense',
-      inputs: [
-        ...largest.categories.map(({ key, label, now, nowHref }) => ({
-          id: `category:${key}` as const,
-          label,
-          value: chf(now),
-          href: nowHref,
-        })),
-        { id: 'expense', label: 'Expense', value: chf(value), href },
-      ],
-      limits: [
-        FLOWS_LEFT_OUT,
-        'It is of Expense, not of Spent: Spending by Category on Analytics counts Unclassified money out too.',
-        'A Category refunded more than it spent is not among them but lowers Expense, so the share can go above 100%.',
-      ],
-    },
+    calculation: largestCalculation(largest.categories, expense),
     href,
     links: [],
   };
