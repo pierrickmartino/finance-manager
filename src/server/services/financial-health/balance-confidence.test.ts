@@ -123,7 +123,10 @@ describe('an Account problem', () => {
 describe('the FX rates', () => {
   const openEuros = (openingBalanceMinor = 10_000) =>
     openTestAccount(t.ctx, 'Euros', { currency: 'EUR', openingBalanceMinor });
-  const link = { label: 'See the FX rates', href: '/accounts' };
+  const link = {
+    label: 'See the FX rates',
+    href: '/accounts?origin=financialHealth&originPeriod=rolling-90-days',
+  };
 
   it('make a balance Partial when Stale and a foreign Currency is held', async () => {
     await seedEurRates(t.ctx, [['2025-04-01', '0.95']]);
@@ -172,7 +175,10 @@ describe("a Life policy's value", () => {
       reasons: [
         {
           text: 'Helvetia was last valued 19 Feb 2024, more than 15 months ago.',
-          link: { label: 'Update its value', href: `/accounts/pension/life-policies/${id}` },
+          link: {
+            label: 'Update its value',
+            href: `/accounts/pension/life-policies/${id}?origin=financialHealth&originPeriod=rolling-90-days`,
+          },
         },
       ],
     });

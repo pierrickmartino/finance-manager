@@ -15,6 +15,8 @@ import type { ServiceContext } from '../context';
 import { loadRateTable } from '../fx';
 import { runReportQuery } from '../reporting';
 import type { CellRef } from '../reporting/cell-ref';
+import type { DateSpan } from '../reporting/periods';
+import { type ReportQuery, reportQueryInput } from '../reporting/query';
 import { sumOrNull } from './chf';
 import { averageOutstanding, effectiveRateOf } from './effective-rate';
 import { loadMortgageInterest } from './interest';
@@ -30,7 +32,7 @@ import { loanAccountDailyBalances } from './period';
 const MAX_DEBT_GROWTH = 1.1;
 
 /** The Profit's Transactions in a report by Category group type: Income and Expense. */
-const PROFIT_CELL: CellRef = { row: { except: ['capital', null] } };
+export const PROFIT_CELL: CellRef = { row: { except: ['capital', null] } };
 
 interface TrancheAccount {
   trancheId: string;
@@ -80,6 +82,16 @@ function withheldReason(facts: WithheldFacts): WithheldReason | null {
   return null;
 }
 
+/** The 12 months up to `today` the test compares a rate with. */
+export const rateStressDates = (today: string): DateSpan => ({
+  from: periodStart(presetPeriod('rolling-12-months'), today),
+  to: today,
+});
+
+/** The report whose Income and Expense make those 12 months' Profit. */
+export const rateStressProfitQuery = (dates: DateSpan): ReportQuery =>
+  reportQueryInput.parse(byGroupType({ kind: 'fixed', ...dates }));
+
 /** The 12 months up to `today`: the interest and the Profit booked, and if they can be compared. */
 async function readYear(
   ctx: ServiceContext,
@@ -87,7 +99,7 @@ async function readYear(
   owedMinor: number,
   today: string,
 ): Promise<RateStressYear> {
-  const range = { from: periodStart(presetPeriod('rolling-12-months'), today), to: today };
+  const range = rateStressDates(today);
   const tranches = await loadTrancheAccounts(ctx);
   const [interest, daily, rates, report, { firstTransaction }] = await Promise.all([
     loadMortgageInterest(
@@ -97,7 +109,7 @@ async function readYear(
     ),
     loanAccountDailyBalances(ctx, tranches, range),
     loadRateTable(ctx, range),
-    runReportQuery(ctx, byGroupType({ kind: 'fixed', ...range })),
+    runReportQuery(ctx, rateStressProfitQuery(range)),
     loadDataStart(ctx),
   ]);
   const { unconverted } = await cellCount(ctx, report, PROFIT_CELL);

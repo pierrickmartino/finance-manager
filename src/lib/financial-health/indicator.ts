@@ -1,3 +1,4 @@
+import type { MortgageRisk } from './debt';
 import type { GrossAssets, NetWorthBridge, OtherBalanceCauses } from './wealth';
 
 /**
@@ -130,6 +131,8 @@ export interface HealthDimension {
   label: string;
   indicators: readonly FinancialIndicator[];
   keyIndicatorId: string | null;
+  /** Debt and financing's note on a rise in the Mortgages' rates; null with no Mortgage. */
+  mortgageRisk?: MortgageRisk | null;
   /** Wealth accumulation's bridge from opening to closing Net worth; null when it has no value. */
   netWorthBridge?: NetWorthBridge | null;
   /** What Other balance changes are traced to; null when nothing is, and they come to zero. */

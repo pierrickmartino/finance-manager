@@ -1,3 +1,4 @@
+import { OpeningPageLink } from '@/components/opening-page-link';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -29,6 +30,7 @@ import { PENSION_VALUE_NOUN } from '../../view';
 
 interface PensionAssetPageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export async function generateMetadata({ params }: PensionAssetPageProps): Promise<Metadata> {
@@ -55,8 +57,8 @@ async function loadPensionAsset(id: string): Promise<PensionAssetDetail> {
  * newest first, each with its change since the one before, to edit and delete. A value is added
  * from the Add button, in the Add drawer (`?add=pension-asset-value`, ADR-0046).
  */
-export default async function PensionAssetPage({ params }: PensionAssetPageProps) {
-  const { id } = await params;
+export default async function PensionAssetPage({ params, searchParams }: PensionAssetPageProps) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   const [pensionAsset, holders, fmt] = await Promise.all([
     loadPensionAsset(id),
     listHolders(await getServiceContext()),
@@ -68,6 +70,7 @@ export default async function PensionAssetPage({ params }: PensionAssetPageProps
       <section className="flex flex-col gap-6">
         <PageHeader
           title={pensionAsset.name}
+          back={<OpeningPageLink params={query} />}
           context={
             <p>
               {PENSION_ASSET_TYPE_LABELS[pensionAsset.type]} · {pensionAsset.holderName}

@@ -1,6 +1,6 @@
 import { TEXT_LINK_CLASS, GO_LINK_CLASS } from '@/components/surface';
-import { BackLink } from '@/components/links';
 import { PageHeader } from '@/components/page-header';
+import { OpeningPageLink } from '@/components/opening-page-link';
 import { MissingPrerequisite } from '@/components/missing-prerequisite';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -10,7 +10,6 @@ import { NavTransition } from '@/components/nav-transition';
 import { ACCOUNT_KIND_LABELS, type AccountKind } from '@/lib/accounts/kinds';
 import { addHref } from '@/lib/add-param';
 import type { Formatter } from '@/lib/format';
-import { backLink, originFromParams } from '@/lib/reporting/drill-origin';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { listSnapshotMismatches } from '@/server/services/balance-snapshots';
@@ -56,9 +55,6 @@ interface AccountsPageProps {
 
 const param = (value: string | string[] | undefined) =>
   typeof value === 'string' ? value : undefined;
-
-/** The pages whose figures open the Accounts, as their links name them, that it leads back to. */
-const OPENING_PAGES: readonly string[] = ['analytics', 'financialHealth'];
 
 /** Why the date shown is not the requested one, when it isn't: it was read as today. */
 function dateNotice(requested: string, date: string, today: string, fmt: Formatter): string | null {
@@ -137,11 +133,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
           <PageHeader
             title="Accounts"
             // Opened from a figure of Analytics: the way back to it, as a Drill-down has.
-            back={
-              OPENING_PAGES.includes(param(params.origin) ?? '') && (
-                <BackLink {...backLink(originFromParams(params))} />
-              )
-            }
+            back={<OpeningPageLink params={params} />}
             context={notice && <p role="status">{notice}</p>}
             primary={<AddAccountButton />}
           />

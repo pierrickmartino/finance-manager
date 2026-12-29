@@ -116,6 +116,25 @@ export function originToParams(origin: DrillOrigin): URLSearchParams {
   return params;
 }
 
+/** The pages whose figures open pages other than a Drill-down, as an origin names them. */
+const OPENING_PAGES: readonly string[] = ['analytics', 'financialHealth'];
+
+/** The page whose figure opened this one, read from its URL; null when none did. */
+export function openingPageOf(params: UrlParams): DrillOrigin | null {
+  const { origin } = params;
+  return typeof origin === 'string' && OPENING_PAGES.includes(origin)
+    ? originFromParams(params)
+    : null;
+}
+
+/** A link of the app with an origin, if any, added to its parameters, before its `#section`. */
+export function withOrigin(href: string, origin: DrillOrigin | null): string {
+  if (origin === null) return href;
+  const { pathname, searchParams, hash } = new URL(href, 'http://page');
+  const params = new URLSearchParams([...searchParams, ...originToParams(origin)]);
+  return `${pathname}?${params.toString()}${hash}`;
+}
+
 /** Reads an origin back; any other type is Analytics over the default Period. */
 export function originFromParams(params: UrlParams): DrillOrigin {
   if (first(params.origin) === 'recurringPayment') return RECURRING_PAYMENT;
