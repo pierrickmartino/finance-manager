@@ -1,4 +1,5 @@
 import type { MortgageRisk } from './debt';
+import type { FinancialInsight, RuleNotChecked } from './insight';
 import type { MonthlyAmount } from './monthly';
 import type { CategoryChanges } from './spending';
 import type { GrossAssets, NetWorthBridge, OtherBalanceCauses } from './wealth';
@@ -58,6 +59,8 @@ export interface IndicatorChange extends NumberValue {
   label: string;
   /** The Transactions of both stretches, or the Accounts then; null when nothing opens. */
   href: string | null;
+  /** Data confidence over both stretches, where the indicator's own covers the Period's only. */
+  confidence?: DataConfidence;
 }
 
 /** Set by the Financial insight an indicator gives rise to; neutral otherwise. */
@@ -157,6 +160,10 @@ export interface HealthDimension {
 export interface FinancialHealth {
   /** All six, in the page's order. */
   dimensions: readonly HealthDimension[];
+  /** Every Financial insight standing on its own, the most important first. */
+  insights: readonly FinancialInsight[];
+  /** The rules that could not be checked, by number. */
+  notChecked: readonly RuleNotChecked[];
   /** The version of the thresholds its rules and Data confidence are read by. */
   thresholdsVersion: number;
 }

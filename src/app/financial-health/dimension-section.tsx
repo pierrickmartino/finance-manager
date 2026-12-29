@@ -11,6 +11,8 @@ import { IndicatorRow } from './indicator-row';
 
 export interface DimensionProps {
   dimension: HealthDimension;
+  /** Its Financial insights that do not stand above the dimensions, when it has any. */
+  insights?: ReactNode;
 }
 
 interface DimensionSectionProps extends DimensionProps {
@@ -20,10 +22,11 @@ interface DimensionSectionProps extends DimensionProps {
 
 /**
  * One dimension of Financial health at full width: a table of its indicators, whose rows open in
- * place, then what its own section adds. Nothing at all while it has no indicator.
+ * place, its Financial insights that do not lead the page, then what its own section adds. Nothing at all while it has no indicator.
  */
 export function DimensionSection({
   dimension,
+  insights,
   children,
 }: DimensionSectionProps): ReactElement | null {
   const { label, indicators } = dimension;
@@ -45,6 +48,7 @@ export function DimensionSection({
           <IndicatorRow key={indicator.id} indicator={indicator} />
         ))}
       </DataTable>
+      {insights}
       {children}
     </SectionCard>
   );

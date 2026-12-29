@@ -2,16 +2,31 @@ import { periodDates } from '@/lib/analytics/period';
 import { BASE_CURRENCY } from '@/lib/currency';
 import type { Formatter } from '@/lib/format';
 import type {
+  Assessment,
   ConfidenceReason,
+  DataConfidence,
   IndicatorChange,
   IndicatorReference,
   IndicatorValue,
 } from './indicator';
+import type { HealthText } from './insight';
 
 /**
  * How a Financial indicator is written, in the user's display settings. The only place its values
  * are rounded: whole CHF, one decimal for percentages and months, two for a ratio.
  */
+
+export const CONFIDENCE_WORDS: Record<DataConfidence['level'], string> = {
+  complete: 'Complete',
+  partial: 'Partial',
+  unavailable: 'Unavailable',
+};
+
+export const ASSESSMENT_WORDS: Record<Assessment, string> = {
+  positive: 'Positive',
+  neutral: 'Neutral',
+  toWatch: 'To watch',
+};
 
 /** A number with one decimal, in the user's number format. */
 const oneDecimal = (value: number, fmt: Formatter): string =>
@@ -40,6 +55,10 @@ export function valueWords(value: IndicatorValue, fmt: Formatter): string {
 export function reasonWords({ text, value }: ConfidenceReason, fmt: Formatter): string {
   return value ? `${text}: ${valueWords(value, fmt)}.` : text;
 }
+
+/** A text with its figures written in place: an insight's message or its condition. */
+export const textWords = (text: HealthText, fmt: Formatter): string =>
+  text.map((part) => (typeof part === 'string' ? part : valueWords(part, fmt))).join('');
 
 /** Its sign, as a change says it; a minus is already in what `valueWords` writes. */
 const plusOf = (amount: number): string => (amount > 0 ? '+' : '');

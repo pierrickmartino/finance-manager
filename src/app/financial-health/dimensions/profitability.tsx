@@ -3,10 +3,10 @@ import { DimensionSection, type DimensionProps } from '../dimension-section';
 import { MonthlyChart } from '../monthly-chart';
 
 /** Financial health's Profitability: its indicators, then Profit in each month of the Period. */
-export function ProfitabilitySection({ dimension }: DimensionProps): ReactElement {
+export function ProfitabilitySection({ dimension, insights }: DimensionProps): ReactElement {
   const { monthlyProfit } = dimension;
   return (
-    <DimensionSection dimension={dimension}>
+    <DimensionSection dimension={dimension} insights={insights}>
       {monthlyProfit && (
         <div className="mt-6">
           <MonthlyChart

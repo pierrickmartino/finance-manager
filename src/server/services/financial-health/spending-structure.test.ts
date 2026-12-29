@@ -89,7 +89,8 @@ describe('Expense growth', () => {
       change: { unit: 'chf', amount: 50_000, percent: null, isGood: false },
       comparisonNote: null,
       reference: { kind: 'period', from: '2025-02-20', to: '2025-05-20' },
-      assessment: 'neutral',
+      // FH-005 fires on it, from 15%.
+      assessment: 'toWatch',
       confidence: { level: 'complete' },
     });
     expect(growth.calculation.inputs.map(({ value }) => value)).toEqual([

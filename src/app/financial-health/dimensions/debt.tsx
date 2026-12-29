@@ -27,10 +27,10 @@ function RateRiseNote({ risk: { saron, rateStressHref } }: { risk: MortgageRisk 
 }
 
 /** Financial health's Debt and financing, with what its figures of a rise in rates assume. */
-export function DebtSection({ dimension }: DimensionProps): ReactElement {
+export function DebtSection({ dimension, insights }: DimensionProps): ReactElement {
   const { mortgageRisk } = dimension;
   return (
-    <DimensionSection dimension={dimension}>
+    <DimensionSection dimension={dimension} insights={insights}>
       {mortgageRisk ? (
         <RateRiseNote risk={mortgageRisk} />
       ) : (

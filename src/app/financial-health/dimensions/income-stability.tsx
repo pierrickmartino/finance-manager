@@ -8,10 +8,10 @@ import { MonthlyChart } from '../monthly-chart';
  * Financial health's Income stability: its indicators, then Income in each month of the Period.
  * What Income is made of is Analytics' to draw, so it links there.
  */
-export function IncomeStabilitySection({ dimension }: DimensionProps): ReactElement {
+export function IncomeStabilitySection({ dimension, insights }: DimensionProps): ReactElement {
   const { monthlyIncome, incomeByCategoryHref } = dimension;
   return (
-    <DimensionSection dimension={dimension}>
+    <DimensionSection dimension={dimension} insights={insights}>
       {monthlyIncome && (
         <div className="mt-6">
           <MonthlyChart

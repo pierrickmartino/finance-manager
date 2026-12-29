@@ -1,7 +1,6 @@
 'use client';
 
-import Link from 'next/link';
-import { useId, useState, type ReactElement, type ReactNode } from 'react';
+import { useId, useState, type ReactElement } from 'react';
 import { FigureLink } from '@/app/analytics/card/figure-link';
 import { Icon } from '@/components/app-shell/icon';
 import {
@@ -12,19 +11,19 @@ import {
 } from '@/components/data-table';
 import { Fact, Facts } from '@/components/facts';
 import { useFormatter } from '@/components/formatter-provider';
-import { BADGE_CLASS, GROUP_LABEL_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
-import type { DataConfidence, FinancialIndicator } from '@/lib/financial-health/indicator';
-import { reasonWords, referenceWords, valueWords } from '@/lib/financial-health/words';
+import { BADGE_CLASS } from '@/components/surface';
+import type { FinancialIndicator } from '@/lib/financial-health/indicator';
+import {
+  ASSESSMENT_WORDS,
+  CONFIDENCE_WORDS,
+  referenceWords,
+  valueWords,
+} from '@/lib/financial-health/words';
+import { ConfidencePart, InlineLink, Part } from './detail-parts';
 import { IndicatorChangeLine, IndicatorFigure } from './indicator-figures';
 
 /** How many columns the indicators' table has: its details span them all. */
 const COLUMN_COUNT = 3;
-
-const CONFIDENCE_WORDS: Record<DataConfidence['level'], string> = {
-  complete: 'Complete',
-  partial: 'Partial',
-  unavailable: 'Unavailable',
-};
 
 /**
  * One Financial indicator: its name with the days it reads, its value and its change. Its name is
@@ -86,19 +85,10 @@ export function IndicatorRow({ indicator }: { indicator: FinancialIndicator }): 
   );
 }
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <h3 className={GROUP_LABEL_CLASS}>{title}</h3>
-      {children}
-    </div>
-  );
-}
-
 /** What an opened row says: the formula, its inputs, the dates, the confidence and the limits. */
 function IndicatorDetails({ indicator }: { indicator: FinancialIndicator }) {
   const fmt = useFormatter();
-  const { label, description, calculation, reference, confidence, links } = indicator;
+  const { label, description, calculation, reference, assessment, confidence, links } = indicator;
   return (
     <div role="group" aria-label={`How ${label} is worked out`} className="flex flex-col gap-4">
       <p className="text-ink-soft">{description}</p>
@@ -119,16 +109,10 @@ function IndicatorDetails({ indicator }: { indicator: FinancialIndicator }) {
       <Part title="Dates">
         <p className="tabular-nums">{referenceWords(reference, fmt).dates}</p>
       </Part>
-      <Part title="Data confidence">
-        <p>{CONFIDENCE_WORDS[confidence.level]}</p>
-        {[...confidence.reasons, ...(confidence.note ? [confidence.note] : [])].map((reason) => (
-          // Two Accounts can share a name, at different Banks.
-          <p key={`${reason.text} ${reason.link?.href ?? ''}`}>
-            {reasonWords(reason, fmt)}
-            {reason.link && <InlineLink {...reason.link} />}
-          </p>
-        ))}
+      <Part title="Assessment">
+        <p>{ASSESSMENT_WORDS[assessment]}</p>
       </Part>
+      <ConfidencePart confidence={confidence} fmt={fmt} />
       <Part title="Limits">
         <ul className="flex flex-col gap-1">
           {calculation.limits.map((limit) => (
@@ -144,16 +128,5 @@ function IndicatorDetails({ indicator }: { indicator: FinancialIndicator }) {
         </p>
       )}
     </div>
-  );
-}
-
-function InlineLink({ href, label }: { href: string; label: string }) {
-  return (
-    <>
-      {' '}
-      <Link href={href} className={`touch-target ${TEXT_LINK_CLASS}`}>
-        {label}
-      </Link>
-    </>
   );
 }

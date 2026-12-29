@@ -90,6 +90,7 @@ function profitRateIndicator(
   reference: IndicatorReference,
   comparisonNote: string | null,
   confidence: DataConfidence,
+  changeConfidence: DataConfidence,
 ): Indicator {
   const rate = rateOf(profit.value, income.value);
   // Both are null together, when the Transactions cover too little of the Comparison period.
@@ -104,7 +105,12 @@ function profitRateIndicator(
     value: rate === null ? null : { unit: 'percent', amount: rate },
     reference,
     earlier: hasChange ? { unit: 'percent', amount: earlier } : null,
-    change: hasChange ? unitChange('percentagePoints', rate, earlier, profit.change!) : null,
+    change: hasChange
+      ? {
+          ...unitChange('percentagePoints', rate, earlier, profit.change!),
+          confidence: changeConfidence,
+        }
+      : null,
     comparisonNote:
       isCompared && rate !== null && earlier === null ? noEarlierRate : comparisonNote,
     assessment: 'neutral',
@@ -171,12 +177,16 @@ function incomeToExpenseIndicator(
 
 export async function profitability(health: HealthReading): Promise<DimensionResult> {
   const { from, to } = health.reading;
-  const [{ rows, comparisonNote }, confidence, monthly] = await Promise.all([
+  const [{ rows, comparisonNote }, confidence, monthly, { period }] = await Promise.all([
     health.profitAndLoss,
     health.flowConfidence({ from, to }),
     health.monthly,
+    health.comparison,
   ]);
-  const monthlyConfidence = await health.flowConfidence(monthly.dates);
+  const [monthlyConfidence, changeConfidence] = await Promise.all([
+    health.flowConfidence(monthly.dates),
+    health.flowConfidence({ from: period.from, to }),
+  ]);
   const row = (id: ProfitAndLossRowId): ProfitAndLossRow => {
     const found = rows.find((candidate) => candidate.id === id);
     if (!found) throw new Error(`The Profit and loss has no "${id}" row`);
@@ -192,7 +202,7 @@ export async function profitability(health: HealthReading): Promise<DimensionRes
     keyIndicatorId: 'profitRate',
     indicators: [
       profitIndicator(read, reference, comparisonNote, confidence),
-      profitRateIndicator(read, reference, comparisonNote, confidence),
+      profitRateIndicator(read, reference, comparisonNote, confidence, changeConfidence),
       incomeToExpenseIndicator(read, reference, comparisonNote, confidence),
       ...monthlyProfitIndicators(monthly, monthlyConfidence),
     ],

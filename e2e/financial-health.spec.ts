@@ -14,6 +14,12 @@ import { createBank } from '../src/server/services/banks';
 import { swissToday } from '../src/server/services/fx/dates';
 import { addTranche, createMortgage } from '../src/server/services/mortgages';
 import { createRealEstate, recordValuation } from '../src/server/services/real-estate';
+import { editClassification } from '../src/server/services/transactions';
+import { createCategory, createCategoryGroup } from '../src/server/services/categories';
+import {
+  createManualTransaction,
+  deleteManualTransaction,
+} from '../src/server/services/transactions/manual';
 import { hydrated } from './support/hydration';
 import { withServices } from './support/services';
 import { seedUbsAccount } from './support/transactions';
@@ -121,6 +127,70 @@ test('a Partial indicator says so while closed, and why with the way to fix it o
     .filter({ hasText: `${name} is Stale: its data ends ` });
   await reason.getByRole('link', { name: 'Import a file' }).click();
   await expect(page).toHaveURL(new RegExp(`/accounts/${id}\\?tab=manage#import-file$`));
+});
+
+/** Books an Expense past any Income of the run's, so Profit is negative; how to take it back. */
+async function seedDeficit(): Promise<() => Promise<void>> {
+  const { id: accountId } = await seedUbsAccount('Deficit');
+  const id = await withServices(async (ctx) => {
+    const group = await createCategoryGroup(ctx, { name: `Works ${Date.now()}`, type: 'expense' });
+    const { id: categoryId } = await createCategory(ctx, { groupId: group.id, name: 'Roof' });
+    const { id } = await createManualTransaction(ctx, {
+      accountId,
+      bookingDate: swissToday(),
+      amountMinor: -9_000_000_00,
+      description: 'New roof',
+    });
+    await editClassification(ctx, id, { categoryId });
+    return id;
+  });
+  return () => withServices((ctx) => deleteManualTransaction(ctx, id));
+}
+
+test('Financial insights lead with what to watch, its figures, condition and data', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  await seedOldPurchase(suffix);
+  const takeBack = await seedDeficit();
+  try {
+    await page.goto('/financial-health?period=rolling-90-days');
+    const insights = region(page, 'Financial insights');
+    const first = insights
+      .getByRole('list', { name: 'Financial insights' })
+      .getByRole('listitem')
+      .first();
+
+    await expect(first.getByRole('heading', { name: 'Operating deficit' })).toBeVisible();
+    await expect(first.getByText('To watch', { exact: true }).first()).toBeVisible();
+    await expect(first.getByText(/leaves a Profit of CHF.-/)).toBeVisible();
+    await expect(first.getByText('Rule FH-001. Profit is negative.')).toBeVisible();
+    await expect(insights.getByText(/thresholds, version 1, are heuristics/)).toBeVisible();
+
+    await first.getByText('What it rests on').first().click();
+    await expect(first.getByRole('heading', { name: 'Assumptions' }).first()).toBeVisible();
+
+    await first.getByRole('link', { name: 'See the data behind Profit', exact: true }).click();
+    await expect(page).toHaveURL(/\/drill\?.*origin=financialHealth/);
+  } finally {
+    await takeBack();
+  }
+});
+
+test('says when no rule found anything, and which were not checked', async ({ page }) => {
+  await seedSalary(Date.now());
+  await page.goto('/financial-health?period=rolling-30-days');
+  const insights = region(page, 'Financial insights');
+
+  await expect(
+    insights.getByText('No rule found anything to report over this Period.'),
+  ).toBeVisible();
+  await expect(
+    insights
+      .getByRole('list', { name: 'Rules not checked' })
+      .getByText(/It needs a Period of at least 90 days: this one has \d+\./),
+  ).toBeVisible();
 });
 
 test('Liquidity says its Liquid assets are not necessarily available at once, and opens its Accounts', async ({

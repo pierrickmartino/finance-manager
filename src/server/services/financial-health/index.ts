@@ -21,6 +21,7 @@ import { balanceConfidence } from './balance-confidence';
 import { debt } from './debt';
 import { flowConfidence } from './flow-confidence';
 import { incomeStability } from './income-stability';
+import { withInsights } from './insights';
 import { liquidity } from './liquidity';
 import { loadMonthly } from './monthly';
 import { profitability } from './profitability';
@@ -103,7 +104,7 @@ async function workOut(health: HealthReading): Promise<FinancialHealth> {
     }),
   );
   return leadingBackTo(
-    { dimensions, thresholdsVersion: THRESHOLDS_VERSION },
+    { ...withInsights(dimensions), thresholdsVersion: THRESHOLDS_VERSION },
     analyticsDrillOrigin(health.reading.page),
   );
 }
