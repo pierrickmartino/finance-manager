@@ -33,6 +33,8 @@ export const SPENDING_STRUCTURE = {
   largestCategories: 5,
   /** The increases drawn, and the decreases, at most. */
   changesEachWay: 5,
+  /** The Categories FH-014 names, at most. */
+  namedIncreases: 3,
 } as const;
 
 /**
@@ -52,10 +54,21 @@ export const RULE_THRESHOLDS = {
   incomeFall: 0.15,
   /** FH-005: a rise in Expense of this or more. */
   expenseRise: 0.15,
+  /** FH-006: a Liquid asset coverage under it, in months. */
+  lowCoverageMonths: 3,
   /** FH-007: a largest Income Category above it. */
   incomeCategoryShare: 0.8,
   /** FH-008: a share of profitable months under it. */
   profitableMonths: 0.5,
+  /** FH-009: a Rate headroom under it, so that one more point costs more than the Profit. */
+  rateHeadroom: 0.01,
+  /** FH-011: Other balance changes above it, either way, as a share of opening Net worth. */
+  otherBalanceChanges: 0.05,
+  /** FH-013: a Liquid asset coverage above it, in months. */
+  highCoverageMonths: 12,
+  /** FH-014: a Category's Expense rising by more than both, over 12 months, in centimes. */
+  categoryRise: 0.2,
+  categoryRiseMinor: 100_000,
 } as const;
 
 /** The one severity every neutral rule has. */
@@ -68,8 +81,14 @@ export const INSIGHT_SEVERITY = {
   'FH-003': 2,
   'FH-004': 2,
   'FH-005': 2,
+  'FH-006': 1,
   'FH-007': NEUTRAL_SEVERITY,
   'FH-008': 3,
+  'FH-009': 1,
+  'FH-010': NEUTRAL_SEVERITY,
+  'FH-011': NEUTRAL_SEVERITY,
   /** The only positive rule: it is ranked against no other. */
   'FH-012': 1,
+  'FH-013': NEUTRAL_SEVERITY,
+  'FH-014': NEUTRAL_SEVERITY,
 } as const;

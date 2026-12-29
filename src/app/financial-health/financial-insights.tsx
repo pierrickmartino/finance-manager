@@ -55,13 +55,15 @@ function InsightDetails({ insight, health, fmt, isCause = false }: InsightProps)
         What it rests on<span className="sr-only">: {title}</span>
       </summary>
       <div className="mt-3 flex flex-col gap-4">
-        <Facts label="Financial indicators">
-          {indicators.map(({ id, label, value, href }) => (
-            <Fact key={id} label={label}>
-              {value && <FigureLink href={href}>{valueWords(value, fmt)}</FigureLink>}
-            </Fact>
-          ))}
-        </Facts>
+        {indicators.length > 0 && (
+          <Facts label="Financial indicators">
+            {indicators.map(({ id, label, value, href }) => (
+              <Fact key={id} label={label}>
+                {value && <FigureLink href={href}>{valueWords(value, fmt)}</FigureLink>}
+              </Fact>
+            ))}
+          </Facts>
+        )}
         <ConfidencePart confidence={confidence} heading={heading} fmt={fmt} />
         <Part title="Assumptions" heading={heading}>
           <ul className="flex flex-col gap-1">

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   expectPeriod,
   pickPeriod,
@@ -11,7 +11,7 @@ import {
 } from './support/analytics';
 import { createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
-import { swissToday } from '../src/server/services/fx/dates';
+import { addDays, swissToday } from '../src/server/services/fx/dates';
 import { addTranche, createMortgage } from '../src/server/services/mortgages';
 import { createRealEstate, recordValuation } from '../src/server/services/real-estate';
 import { editClassification } from '../src/server/services/transactions';
@@ -216,18 +216,116 @@ test('Financial insights lead with what to watch, its figures, condition and dat
 });
 
 test('says when no rule found anything, and which were not checked', async ({ page }) => {
-  await seedSalary(Date.now());
-  await page.goto('/financial-health?period=rolling-30-days');
-  const insights = region(page, 'Financial insights');
+  // Some rules read a year whatever the Period, and earlier specs may have booked one that fires
+  // them: this reads a household whose first Transaction is today's.
+  const { id: accountId } = await seedUbsAccount('Nothing to report');
+  await setAsideTransactions();
+  try {
+    await withServices((ctx) =>
+      createManualTransaction(ctx, {
+        accountId,
+        bookingDate: swissToday(),
+        amountMinor: 10_00,
+        description: 'The first Transaction',
+      }),
+    );
+    await page.goto('/financial-health?period=rolling-30-days');
+    const insights = region(page, 'Financial insights');
 
-  await expect(
-    insights.getByText('No rule found anything to report over this Period.'),
-  ).toBeVisible();
-  await expect(
-    insights
-      .getByRole('list', { name: 'Rules not checked' })
-      .getByText(/It needs a Period of at least 90 days: this one has \d+\./),
-  ).toBeVisible();
+    await expect(
+      insights.getByText('No rule found anything to report over this Period.'),
+    ).toBeVisible();
+    await expect(
+      insights
+        .getByRole('list', { name: 'Rules not checked' })
+        .getByText(/It needs a Period of at least 90 days: this one has \d+\./),
+    ).toBeVisible();
+  } finally {
+    await restoreTransactions();
+  }
+});
+
+/**
+ * Two years of money far above any other spec's, on which six rules fire on their own over the
+ * last 12 months; how to take it back.
+ */
+async function seedEventfulYear(suffix: number): Promise<() => Promise<void>> {
+  const { id: accountId } = await seedUbsAccount('Eventful');
+  const ids = await withServices(async (ctx) => {
+    const categoryOf = async (type: 'income' | 'expense' | 'capital') => {
+      const group = await createCategoryGroup(ctx, { name: `Eventful ${type} ${suffix}`, type });
+      return (await createCategory(ctx, { groupId: group.id, name: 'All of it' })).id;
+    };
+    const income = await categoryOf('income');
+    const expense = await categoryOf('expense');
+    const capital = await categoryOf('capital');
+    const rows = [
+      { daysAgo: 400, categoryId: income, amountMinor: 10_000_000_00 },
+      { daysAgo: 400, categoryId: expense, amountMinor: -1_000_000_00 },
+      { daysAgo: 100, categoryId: income, amountMinor: 10_000_000_00 },
+      { daysAgo: 70, categoryId: expense, amountMinor: -2_000_000_00 },
+      { daysAgo: 60, categoryId: capital, amountMinor: -8_500_000_00 },
+    ];
+    const booked: string[] = [];
+    for (const { daysAgo, categoryId, amountMinor } of rows) {
+      const { id } = await createManualTransaction(ctx, {
+        accountId,
+        bookingDate: addDays(swissToday(), -daysAgo),
+        amountMinor,
+        description: `Eventful year ${suffix}`,
+      });
+      await editClassification(ctx, id, { categoryId });
+      booked.push(id);
+    }
+    return booked;
+  });
+  return () =>
+    withServices(async (ctx) => {
+      for (const id of ids) await deleteManualTransaction(ctx, id);
+    });
+}
+
+/** Each insight `seedEventfulYear` gives, with the dimension it stands in past the first five. */
+const EVENTFUL_INSIGHTS = [
+  { title: 'Deteriorating profitability', dimension: 'Profitability' },
+  { title: 'Irregular monthly Profit', dimension: 'Profitability' },
+  { title: 'Income Category concentration', dimension: 'Income stability' },
+  { title: 'Capital-driven negative cash flow', dimension: 'Wealth accumulation' },
+  { title: 'High liquid asset coverage', dimension: 'Liquidity and resilience' },
+  { title: 'Significant Category increase', dimension: 'Spending structure' },
+];
+
+test('leads with five Financial insights, and tells the others in their dimension', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  await seedOldPurchase(suffix);
+  const takeBack = await seedEventfulYear(suffix);
+  try {
+    await page.goto('/financial-health');
+    const leading = region(page, 'Financial insights');
+    const itemsIn = (section: Locator) =>
+      section.getByRole('list', { name: 'Financial insights', exact: true }).locator('> li');
+    await expect(itemsIn(leading)).toHaveCount(5);
+
+    // Which comes last depends on the Data confidence earlier specs leave: each has one place.
+    const overflowing: string[] = [];
+    for (const { title, dimension } of EVENTFUL_INSIGHTS) {
+      const heading = page.getByRole('heading', { name: title, exact: true, level: 3 });
+      const isLeading = (await itemsIn(leading).filter({ has: heading }).count()) === 1;
+      await expect(itemsIn(region(page, dimension)).filter({ has: heading })).toHaveCount(
+        isLeading ? 0 : 1,
+      );
+      if (!isLeading) overflowing.push(title);
+    }
+    expect(overflowing.length).toBeGreaterThan(0);
+    await expect(
+      leading.getByText(/^\d+ more stands? in (its|their) dimension below\.$/),
+    ).toBeVisible();
+  } finally {
+    await takeBack();
+  }
 });
 
 test('Liquidity says its Liquid assets are not necessarily available at once, and opens its Accounts', async ({

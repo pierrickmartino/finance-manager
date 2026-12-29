@@ -1,87 +1,34 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fixToday, openDrill, originOf, seedClassified } from '@test/support/analytics';
+import { describe, expect, it } from 'vitest';
+import { openDrill, originOf } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { indicatorOf, readHealth } from '@test/support/financial-health';
+import {
+  BEFORE,
+  firedIn,
+  insightOf,
+  NOW,
+  reasonOf,
+  rulesOf,
+  setupInsightHousehold,
+  SINCE_BEFORE,
+  TWO_YEARS_AGO,
+  type Row,
+} from '@test/support/insights';
 import { openTestAccount } from '@test/support/tax';
 import { presetPeriod } from '@/lib/analytics/period';
-import type { FinancialHealth } from '@/lib/financial-health/indicator';
 import { textWords } from '@/lib/financial-health/words';
 import { createFormatter, DEFAULT_DISPLAY_SETTINGS } from '@/lib/format';
-import type { Account } from '../accounts';
-import { createCategory, createCategoryGroup } from '../categories';
 import { loadFinancialHealth } from '.';
 
 /**
- * Financial health's Financial insights on Profit, Income and Expense (GLOSSARY, ADR-0062). Today
- * is 20 May 2025: Last 90 days starts on 20 February, its Comparison period on 22 November 2024.
- * Each rule is read at its threshold and one centime on either side of it.
+ * Financial health's Financial insights (GLOSSARY, ADR-0062): the rules on Profit, Income and
+ * Expense, each at its threshold and one centime on either side of it, then what every rule needs,
+ * what is told inside what, and the order. The others are in `insights-beyond-profit.test.ts`.
  */
 
 const t = setupTestDatabase();
 const fmt = createFormatter(DEFAULT_DISPLAY_SETTINGS);
-
-type CategoryName = 'salary' | 'rent' | 'groceries';
-type Row = readonly [bookingDate: string, category: CategoryName | null, amountMinor: number];
-
-const BEFORE = '2024-11-22';
-const NOW = '2025-03-25';
-/** The Transactions reach back to the Comparison period, with nothing in it to compare. */
-const SINCE_BEFORE: Row = [BEFORE, null, -1];
-
-let account: Account;
-let categoryIds: Record<CategoryName, string>;
-
-beforeEach(async () => {
-  fixToday('2025-05-20');
-  account = await openTestAccount(t.ctx, 'UBS');
-  const { id: pay } = await createCategoryGroup(t.ctx, { name: 'Pay', type: 'income' });
-  const { id: living } = await createCategoryGroup(t.ctx, { name: 'Living', type: 'expense' });
-  const category = async (groupId: string, name: string) =>
-    (await createCategory(t.ctx, { groupId, name })).id;
-  categoryIds = {
-    salary: await category(pay, 'Salary'),
-    rent: await category(pay, 'Rent received'),
-    groceries: await category(living, 'Groceries'),
-  };
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-});
-
-const seed = (rows: readonly Row[]) =>
-  seedClassified(
-    t.ctx,
-    account,
-    rows
-      .filter(([, , amountMinor]) => amountMinor !== 0)
-      .map(([bookingDate, category, amountMinor]) => ({
-        bookingDate,
-        amountMinor,
-        ...(category && { classify: { categoryId: categoryIds[category] } }),
-      })),
-  );
-
-/** The rules that stand on their own, in order, each with those told inside it. */
-const rulesOf = ({ insights }: FinancialHealth): string[] =>
-  insights.map(({ rule, causes }) =>
-    causes.length === 0 ? rule : `${rule} (${causes.map((cause) => cause.rule).join(', ')})`,
-  );
-
-/** Every rule that fired, on its own or told inside another. */
-const firedIn = ({ insights }: FinancialHealth): string[] =>
-  insights.flatMap(({ rule, causes }) => [rule, ...causes.map((cause) => cause.rule)]);
-
-const insightOf = ({ insights }: FinancialHealth, rule: string) => {
-  const found = insights
-    .flatMap((insight) => [insight, ...insight.causes])
-    .find((insight) => insight.rule === rule);
-  if (!found) throw new Error(`No Financial insight "${rule}"`);
-  return found;
-};
-
-const reasonOf = ({ notChecked }: FinancialHealth, rule: string): string | undefined =>
-  notChecked.find((unchecked) => unchecked.rule === rule)?.reason.text;
+const { seed, seedHome, seedInterest } = setupInsightHousehold(t);
 
 describe('FH-001, Operating deficit', () => {
   it('states a negative Profit with its figures, condition, assumptions and data', async () => {
@@ -362,7 +309,7 @@ describe('what each rule needs', () => {
   const readFrom = async (from: string) =>
     (await loadFinancialHealth(t.ctx, { kind: 'custom', from })).health!;
 
-  it('is a Period of 90 days for all but FH-008', async () => {
+  it('is a Period of 90 days for what reads the Period, FH-008 needing its months', async () => {
     await seed(DEFICIT);
 
     const [of90, of89] = [await readFrom('2025-02-20'), await readFrom('2025-02-21')];
@@ -375,10 +322,19 @@ describe('what each rule needs', () => {
       'FH-003',
       'FH-004',
       'FH-005',
+      'FH-006',
       'FH-007',
       'FH-008',
+      'FH-010',
+      'FH-011',
       'FH-012',
+      'FH-013',
+      'FH-014',
     ]);
+    for (const rule of ['FH-010', 'FH-011'])
+      expect(reasonOf(of89, rule)).toBe(reasonOf(of89, 'FH-001'));
+    for (const rule of ['FH-006', 'FH-013', 'FH-014'])
+      expect(reasonOf(of89, rule)).toBe(reasonOf(of90, rule));
     expect(reasonOf(of89, 'FH-001')).toBe(
       'It needs a Period of at least 90 days: this one has 89.',
     );
@@ -424,7 +380,12 @@ describe('what each rule needs', () => {
     const health = await readHealth(t.ctx);
 
     expect(health.insights).toEqual([]);
-    expect(health.notChecked.map(({ rule }) => rule)).toEqual(['FH-008']);
+    expect(health.notChecked.map(({ rule }) => rule)).toEqual([
+      'FH-006',
+      'FH-008',
+      'FH-013',
+      'FH-014',
+    ]);
   });
 });
 
@@ -508,6 +469,63 @@ describe('the order', () => {
     ]);
 
     expect(rulesOf(await readHealth(t.ctx))).toEqual(['FH-004', 'FH-002', 'FH-007']);
+  });
+
+  it('puts a deficit, a point of interest and a thin coverage before what is neutral', async () => {
+    await seed([
+      TWO_YEARS_AGO,
+      ['2023-08-01', 'salary', 1_000_000],
+      ['2023-08-01', 'groceries', -1_000_000],
+      [BEFORE, 'salary', 3_000_000],
+      [BEFORE, 'groceries', -1_000_000],
+      [NOW, 'salary', 1_000_000],
+      [NOW, 'groceries', -1_500_000],
+    ]);
+    await seedInterest(await seedHome());
+    await openTestAccount(t.ctx, 'Car', {
+      kind: 'loan',
+      openingBalanceMinor: -5_000_000,
+      openingDate: NOW,
+    });
+
+    // At stake, in CHF: 17'000, 8'000 and 3'000 to watch; 50'000, 15'000 and 10'000 neutral.
+    expect(rulesOf(await readHealth(t.ctx))).toEqual([
+      'FH-001 (FH-003, FH-004, FH-005)',
+      'FH-009',
+      'FH-006',
+      'FH-011',
+      'FH-014',
+      'FH-007',
+    ]);
+  });
+
+  it('puts every neutral rule by its CHF at stake, and what is positive last', async () => {
+    await openTestAccount(t.ctx, 'Savings', {
+      openingBalanceMinor: 50_000_000,
+      openingDate: '2023-01-01',
+    });
+    await openTestAccount(t.ctx, 'New', { openingBalanceMinor: 3_000_000, openingDate: NOW });
+    await seed([
+      TWO_YEARS_AGO,
+      ['2023-08-01', 'salary', 1_000_000],
+      ['2023-08-01', 'groceries', -990_000],
+      ['2025-03-01', 'salary', 2_000_000],
+      ['2025-04-01', 'groceries', -1_940_000],
+      ['2025-04-01', 'gift', -100_000],
+    ]);
+
+    // Neutral, in CHF: 529'700, 30'000, 20'000, 9'500 and 400.
+    expect(rulesOf(await readHealth(t.ctx, 'rolling-12-months'))).toEqual([
+      'FH-005',
+      'FH-002',
+      'FH-008',
+      'FH-013',
+      'FH-011',
+      'FH-007',
+      'FH-014',
+      'FH-010',
+      'FH-012',
+    ]);
   });
 
   /** All of Income in one month of four, so FH-002 and FH-008, of one severity, both fire. */

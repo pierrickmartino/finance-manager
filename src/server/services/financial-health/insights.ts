@@ -8,11 +8,18 @@ import type {
 } from '@/lib/financial-health/indicator';
 import type { FinancialInsight, RuleNotChecked } from '@/lib/financial-health/insight';
 import { bothConfidences } from './confidence';
-import { type InsightRule, RULES, type ReadIndicator, type Rule } from './insight-rules';
+import {
+  type Basis,
+  type BesideIndicators,
+  type InsightRule,
+  RULES,
+  type ReadIndicator,
+  type Rule,
+} from './insight-rules';
 import { RULE_THRESHOLDS, INSIGHT_SEVERITY } from './thresholds';
 
 /**
- * Runs Financial health's rules (ADR-0062) over the indicators worked out: what each finds, in
+ * Runs Financial health's rules (ADR-0062) over what the dimensions worked out: what each finds, in
  * order, a cause inside its result, and which could not be checked. It reads nothing else.
  */
 
@@ -20,6 +27,13 @@ type Checked =
   | { kind: 'fired'; insight: FinancialInsight }
   | { kind: 'notChecked'; notChecked: RuleNotChecked }
   | { kind: 'silent' };
+
+/** What the dimensions worked out, as the rules read it. */
+interface Worked {
+  read: ReadIndicator;
+  has: (id: string) => boolean;
+  beside: BesideIndicators;
+}
 
 /** Why a rule can't be checked, before it reads a figure; null when it can. */
 function obstacle(
@@ -48,27 +62,48 @@ const confidenceOf = (
   { confidence, change }: FinancialIndicator,
 ): DataConfidence => (readsChange && change?.confidence) || confidence;
 
-function check([id, rule]: Rule, read: ReadIndicator): Checked {
+/** What a rule's insight stands on, from the indicators it judges; null when it does not apply. */
+function basisOf(rule: InsightRule, { read, has, beside }: Worked): Basis | null {
+  if (rule.basis) return rule.basis(beside);
+  if (rule.mayNotApply && !rule.judges.every(has)) return null;
   const judged = rule.judges.map(read);
-  const { title } = rule;
   const reason = obstacle(rule, judged);
-  if (reason) return { kind: 'notChecked', notChecked: { rule: id, title, reason } };
-  const finding = rule.find(read);
-  if (finding === null) return { kind: 'silent' };
-  const insight: FinancialInsight = {
-    rule: id,
+  if (reason) return { reason };
+  const lacking = rule.lacks?.(read);
+  if (lacking) return { reason: { text: lacking } };
+  return {
+    reason: null,
     dimension: judged[0]!.dimension,
-    title,
-    message: finding.message,
-    assessment: rule.assessment,
     confidence: judged.map((indicator) => confidenceOf(rule, indicator)).reduce(bothConfidences),
     indicatorIds: rule.judges,
-    condition: rule.condition,
     assumptions: [...new Set(judged.flatMap(({ calculation }) => calculation.limits))],
     links: judged.flatMap(({ label, href, change }) => {
       const opened = (rule.readsChange && change?.href) || href;
       return opened ? [{ label: `See the data behind ${label}`, href: opened }] : [];
     }),
+  };
+}
+
+function check([id, rule]: Rule, worked: Worked): Checked {
+  const { title, assessment, condition } = rule;
+  const basis = basisOf(rule, worked);
+  if (basis === null) return { kind: 'silent' };
+  if (basis.reason !== null) {
+    return { kind: 'notChecked', notChecked: { rule: id, title, reason: basis.reason } };
+  }
+  const finding = rule.find(worked.read, worked.beside);
+  if (finding === null) return { kind: 'silent' };
+  const insight: FinancialInsight = {
+    rule: id,
+    dimension: basis.dimension,
+    title,
+    message: finding.message,
+    assessment,
+    confidence: basis.confidence,
+    indicatorIds: basis.indicatorIds,
+    condition,
+    assumptions: basis.assumptions,
+    links: finding.links ?? basis.links,
     chfAtStake: Math.abs(finding.chfAtStake),
     causes: [],
   };
@@ -138,7 +173,16 @@ export function withInsights(
     if (!found) throw new Error(`No Financial indicator "${id}" for a rule to read`);
     return found;
   };
-  const checked = RULES.map((rule) => check(rule, read));
+  const worked: Worked = {
+    read,
+    has: (id) => indicators.has(id),
+    beside: {
+      mortgageRisk: dimensions.find(({ id }) => id === 'debt')?.mortgageRisk,
+      yearlyCategoryIncreases: dimensions.find(({ id }) => id === 'spendingStructure')
+        ?.yearlyCategoryIncreases,
+    },
+  };
+  const checked = RULES.map((rule) => check(rule, worked));
   const fired = checked.flatMap((one) => (one.kind === 'fired' ? [one.insight] : []));
   return {
     dimensions: assessed(dimensions, fired),

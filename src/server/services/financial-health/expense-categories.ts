@@ -1,12 +1,19 @@
 import { analyticsDrillUrl } from '@/lib/analytics/links';
-import type { CategoryChange, CategoryChanges } from '@/lib/financial-health/spending';
+import type {
+  CategoryChange,
+  CategoryChanges,
+  YearlyCategoryIncreases,
+} from '@/lib/financial-health/spending';
 import { percentOf } from '@/lib/reporting/percent-of';
 import { NO_FX_RATE_NOTE } from '../analytics/card-comparison';
+import { comparisonLabel } from '../analytics/comparison-period';
 import {
   bothStretchesQuery,
   comparesFlows,
   flowsComparisonNote,
+  loadComparison,
 } from '../analytics/key-figure-change';
+import { cardReading } from '../analytics/reading';
 import { runReportQuery, type ReportTable } from '../reporting';
 import { reportQueryInput, type ReportQueryInput } from '../reporting/query';
 import { isUnknownTotal } from './flow-growth';
@@ -90,35 +97,60 @@ export async function loadExpenseCategories({
   return { all, note: hasUnknown ? NO_FX_RATE_NOTE : null };
 }
 
+/** Each Category's Expense against its earlier one, unmoved ones included. */
+const changesOf = (all: ExpenseCategories['all']): CategoryChange[] =>
+  all.map(({ key, label, now, earlier, bothHref }) => ({
+    key,
+    label,
+    earlier,
+    now,
+    amount: now - earlier,
+    percent: percentOf(now - earlier, earlier),
+    href: bothHref,
+  }));
+
+/** Those that rose, the largest rise first. */
+const increasesOf = (changes: readonly CategoryChange[]): CategoryChange[] =>
+  changes.filter(({ amount }) => amount > 0).toSorted((a, b) => b.amount - a.amount);
+
 /** The Categories that rose and fell most, `label` naming what they are compared with. */
 export function categoryChanges(
   { all, note }: ExpenseCategories,
   label: string | null,
 ): CategoryChanges {
   if (note !== null) return { label: null, note, increases: [], decreases: [] };
-  const changes = all.map(({ key, label: name, now, earlier, bothHref }): CategoryChange => {
-    const amount = now - earlier;
-    return {
-      key,
-      label: name,
-      earlier,
-      now,
-      amount,
-      percent: percentOf(amount, earlier),
-      href: bothHref,
-    };
-  });
+  const changes = changesOf(all);
   const { changesEachWay } = SPENDING_STRUCTURE;
   return {
     label,
     note: null,
-    increases: changes
-      .filter(({ amount }) => amount > 0)
-      .toSorted((a, b) => b.amount - a.amount)
-      .slice(0, changesEachWay),
+    increases: increasesOf(changes).slice(0, changesEachWay),
     decreases: changes
       .filter(({ amount }) => amount < 0)
       .toSorted((a, b) => a.amount - b.amount)
       .slice(0, changesEachWay),
+  };
+}
+
+/**
+ * What rose over the last 12 months against the 12 before, whatever the Period. The Drill-downs
+ * still lead back to the page over its own.
+ */
+export async function yearlyCategoryIncreases(
+  health: HealthReading,
+): Promise<YearlyCategoryIncreases> {
+  const { ctx, today, dataStart, writeDate } = health;
+  const reading = cardReading(health.reading, 'rolling-12-months', dataStart.firstTransaction);
+  const comparison = loadComparison(ctx, reading, dataStart, writeDate);
+  const { period } = await comparison;
+  const [{ all, note }, confidence] = await Promise.all([
+    loadExpenseCategories({ ctx, reading, comparison }),
+    health.flowConfidence({ from: period.from, to: today }),
+  ]);
+  return {
+    label: comparisonLabel(period, today, writeDate),
+    note,
+    increases: note === null ? increasesOf(changesOf(all)) : [],
+    confidence,
   };
 }

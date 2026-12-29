@@ -5,6 +5,7 @@ import {
   categoryChanges,
   loadExpenseCategories,
   type ExpenseCategories,
+  yearlyCategoryIncreases,
 } from './expense-categories';
 import { flowGrowthIndicator } from './flow-growth';
 import { chf, emptyWord } from './liquidity';
@@ -118,10 +119,11 @@ function largestCategories(reading: ExpenseReading, data: DataConfidence): Indic
 
 export async function spendingStructure(health: HealthReading): Promise<DimensionResult> {
   const { from, to } = health.reading;
-  const [{ rows }, categories, monthly] = await Promise.all([
+  const [{ rows }, categories, monthly, yearly] = await Promise.all([
     health.profitAndLoss,
     loadExpenseCategories(health),
     health.monthly,
+    yearlyCategoryIncreases(health),
   ]);
   const expense = rows.find(({ id }) => id === 'expense');
   if (!expense) throw new Error('The Profit and loss has no "expense" row');
@@ -143,5 +145,6 @@ export async function spendingStructure(health: HealthReading): Promise<Dimensio
       largestCategories(reading, periodData),
     ],
     categoryChanges: categoryChanges(categories, expense.change?.label ?? null),
+    yearlyCategoryIncreases: yearly,
   };
 }

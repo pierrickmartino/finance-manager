@@ -1,7 +1,7 @@
 import type { MortgageRisk } from './debt';
 import type { FinancialInsight, RuleNotChecked } from './insight';
 import type { MonthlyAmount } from './monthly';
-import type { CategoryChanges } from './spending';
+import type { CategoryChanges, YearlyCategoryIncreases } from './spending';
 import type { GrossAssets, NetWorthBridge, OtherBalanceCauses } from './wealth';
 
 /**
@@ -146,6 +146,8 @@ export interface HealthDimension {
   incomeByCategoryHref?: string;
   /** Spending structure's Categories that rose and fell most. */
   categoryChanges?: CategoryChanges;
+  /** Its Categories that rose in a year, which a rule reads: the page draws the insight only. */
+  yearlyCategoryIncreases?: YearlyCategoryIncreases;
   /** Debt and financing's note on a rise in the Mortgages' rates; null with no Mortgage. */
   mortgageRisk?: MortgageRisk | null;
   /** Wealth accumulation's bridge from opening to closing Net worth; null when it has no value. */
