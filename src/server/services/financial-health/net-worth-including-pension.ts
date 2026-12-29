@@ -1,17 +1,17 @@
 import { NET_WORTH_INCLUDING_PENSION, PENSION_PATH, pensionAssetPath } from '@/lib/pension/links';
 import { listPensionAssets } from '../pension';
+import { chf } from './figures';
 import { oldValueReasons } from './balance-confidence';
 import { bothConfidences, partialFor } from './confidence';
-import { chf } from './liquidity';
 import { knownNetWorth, type NetWorthReading } from './net-worth';
-import type { DimensionResult, HealthReading } from './reading';
+import type { HealthReading, Indicator } from './reading';
 
 /** Net worth including pension (GLOSSARY), as Analytics' Account balances Card gives it, always
  * named in full; null when no Pension asset is worth anything today. */
 export async function netWorthIncludingPensionIndicator(
   { ctx, today, naming, writeDate }: HealthReading,
   netWorth: NetWorthReading,
-): Promise<DimensionResult['indicators'][number] | null> {
+): Promise<Indicator | null> {
   const { pension } = netWorth.card;
   if (pension === null) return null;
   const assets = await listPensionAssets(ctx, { date: today });
@@ -41,11 +41,17 @@ export async function netWorthIncludingPensionIndicator(
       formula: 'Net worth + Pension assets',
       inputs: [
         {
+          id: 'netWorth',
           label: 'Net worth',
           value: isKnown ? chf(netWorth.closing.amount) : null,
           href: netWorth.closing.href,
         },
-        { label: 'Pension assets', value: chf(pension.assetsMinor), href: PENSION_PATH },
+        {
+          id: 'pensionAssets',
+          label: 'Pension assets',
+          value: chf(pension.assetsMinor),
+          href: PENSION_PATH,
+        },
       ],
       limits: [
         'Pension assets are before tax, and mostly locked until retirement.',

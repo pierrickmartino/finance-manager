@@ -13,18 +13,15 @@ import type {
   ProfitAndLossRow,
   ProfitAndLossRowId,
 } from '../analytics/profit-and-loss';
+import { chf, chfChange } from './figures';
 import { isForeign, NET_WORTH_SIDES } from './balance-confidence';
-import { chf } from './liquidity';
 import { bothEnds, dataStartNote, knownNetWorth, type NetWorthReading } from './net-worth';
-import { chfChange } from './profitability';
-import type { DimensionResult, HealthReading } from './reading';
+import type { HealthReading, Indicator } from './reading';
 
 /**
  * Financial health's Change in Net worth and the four things that make it up, each the Profit and
  * loss's row, so the two pages agree and the parts add up to the whole.
  */
-
-type Indicator = DimensionResult['indicators'][number];
 
 /** The statement's row; none for a part it leaves out, which moved nothing. */
 const rowOf = ({ rows }: AnalyticsProfitAndLoss, id: ProfitAndLossRowId) =>
@@ -67,7 +64,8 @@ const PART_WORDS: Record<NetWorthStepId, PartWords> = {
   },
 };
 
-const inputOf = ({ label, value, href }: ProfitAndLossRow): CalculationInput => ({
+const inputOf = ({ id, label, value, href }: ProfitAndLossRow): CalculationInput => ({
+  id,
   label,
   value: chf(value),
   href,

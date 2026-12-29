@@ -88,8 +88,48 @@ export interface DataConfidence {
   note?: ConfidenceReason;
 }
 
+/**
+ * What a figure is to the indicator it is worked out from. Stable, unlike its label: what the insight
+ * rules find it by.
+ */
+export type CalculationInputId =
+  | 'income'
+  | 'expense'
+  | 'profit'
+  | 'capital'
+  | 'unclassified'
+  | 'netCashFlow'
+  | 'fxEffect'
+  | 'valuationEffect'
+  | 'otherBalanceChanges'
+  | 'netWorthChange'
+  /** The flow itself, over the Comparison period. */
+  | 'earlier'
+  | 'overCompleteMonths'
+  | 'completeMonths'
+  | 'profitableMonths'
+  | 'averageMonthlyExpense'
+  | 'largestCategory'
+  | `category:${string}`
+  | 'liquidAssets'
+  | 'locked'
+  | 'realEstate'
+  | 'debt'
+  | 'largestAccount'
+  | 'positiveBalances'
+  | 'openingNetWorth'
+  | 'closingNetWorth'
+  | 'netWorth'
+  | 'pensionAssets'
+  | 'outstandingBalance'
+  | 'securedBalance'
+  | 'realEstateValue'
+  | 'interestSensitivity';
+
 /** One figure an indicator is worked out from; its value is null when that is unavailable. */
 export interface CalculationInput {
+  /** Unique among the indicator's. */
+  id: CalculationInputId;
   label: string;
   value: IndicatorValue | null;
   /** Its Drill-down or its page, when it has one. */
@@ -130,33 +170,62 @@ export interface FinancialIndicator {
 }
 
 /**
- * One dimension: its indicators in order, and the one that stands in the key indicator row. With
- * no indicator it is left out of the page.
+ * What every dimension has: its indicators in order, and the one that stands in the key indicator
+ * row. With no indicator it is left out of the page.
  */
-export interface HealthDimension {
-  id: DimensionId;
+interface Dimension<Id extends DimensionId> {
+  id: Id;
   label: string;
   indicators: readonly FinancialIndicator[];
   keyIndicatorId: string | null;
-  /** Profitability's Profit in each calendar month of the Period, oldest first. */
-  monthlyProfit?: readonly MonthlyAmount[];
-  /** Income stability's Income in each month of the Period, the lowest and the highest marked. */
-  monthlyIncome?: readonly MonthlyAmount[];
-  /** What Income is made of: Analytics' Income by Category over the Period. */
-  incomeByCategoryHref?: string;
-  /** Spending structure's Categories that rose and fell most. */
-  categoryChanges?: CategoryChanges;
-  /** Its Categories that rose in a year, which a rule reads: the page draws the insight only. */
-  yearlyCategoryIncreases?: YearlyCategoryIncreases;
-  /** Debt and financing's note on a rise in the Mortgages' rates; null with no Mortgage. */
-  mortgageRisk?: MortgageRisk | null;
-  /** Wealth accumulation's bridge from opening to closing Net worth; null when it has no value. */
-  netWorthBridge?: NetWorthBridge | null;
-  /** What Other balance changes are traced to; null when nothing is, and they come to zero. */
-  otherBalanceCauses?: OtherBalanceCauses | null;
-  /** Wealth accumulation's gross assets, by side; null when nothing counts in them. */
-  grossAssets?: GrossAssets | null;
 }
+
+export interface ProfitabilityDimension extends Dimension<'profitability'> {
+  /** Profit in each calendar month of the Period, oldest first. */
+  monthlyProfit: readonly MonthlyAmount[];
+}
+
+export type LiquidityDimension = Dimension<'liquidity'>;
+
+export interface IncomeStabilityDimension extends Dimension<'incomeStability'> {
+  /** Income in each month of the Period, the lowest and the highest marked. */
+  monthlyIncome: readonly MonthlyAmount[];
+  /** What Income is made of: Analytics' Income by Category over the Period. */
+  incomeByCategoryHref: string;
+}
+
+export interface SpendingStructureDimension extends Dimension<'spendingStructure'> {
+  /** The Categories that rose and fell most. */
+  categoryChanges: CategoryChanges;
+  /** The Categories that rose in a year, which a rule reads: the page draws the insight only. */
+  yearlyCategoryIncreases: YearlyCategoryIncreases;
+}
+
+export interface DebtDimension extends Dimension<'debt'> {
+  /** What a rise in the Mortgages' rates reaches; null with no Mortgage. */
+  mortgageRisk: MortgageRisk | null;
+}
+
+export interface WealthDimension extends Dimension<'wealth'> {
+  /** From opening to closing Net worth; null when it has no value. */
+  netWorthBridge: NetWorthBridge | null;
+  /** What Other balance changes are traced to; null when nothing is, and they come to zero. */
+  otherBalanceCauses: OtherBalanceCauses | null;
+  /** The gross assets, by side; null when nothing counts in them. */
+  grossAssets: GrossAssets | null;
+}
+
+/** One dimension, with what it alone draws beside its indicators. */
+export type HealthDimension =
+  | ProfitabilityDimension
+  | LiquidityDimension
+  | IncomeStabilityDimension
+  | SpendingStructureDimension
+  | DebtDimension
+  | WealthDimension;
+
+/** The dimension of that identifier. */
+export type DimensionOf<Id extends DimensionId> = Extract<HealthDimension, { id: Id }>;
 
 /** Everything Financial health says over its Period. */
 export interface FinancialHealth {
@@ -175,4 +244,15 @@ export function keyIndicators({ dimensions }: FinancialHealth): FinancialIndicat
   return dimensions.flatMap(({ indicators, keyIndicatorId }) =>
     indicators.filter(({ id }) => id === keyIndicatorId),
   );
+}
+
+/** One dimension by its identifier: all six are always there. */
+export function dimensionOf<Id extends DimensionId>(
+  { dimensions }: Pick<FinancialHealth, 'dimensions'>,
+  id: Id,
+): DimensionOf<Id> {
+  const isAsked = (one: HealthDimension): one is DimensionOf<Id> => one.id === id;
+  const found = dimensions.find(isAsked);
+  if (!found) throw new Error(`Financial health has no "${id}" dimension`);
+  return found;
 }

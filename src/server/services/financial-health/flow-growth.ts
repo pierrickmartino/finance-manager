@@ -3,10 +3,10 @@ import { NO_FX_RATE_NOTE } from '../analytics/card-comparison';
 import type { ProfitAndLossRow } from '../analytics/profit-and-loss';
 import { runReportQuery, type ReportTable } from '../reporting';
 import type { ReportQueryInput } from '../reporting/query';
+import { FLOWS_LEFT_OUT } from './sentences';
+import { chf, emptyWord, chfChange } from './figures';
 import { unavailable } from './confidence';
-import { chf, emptyWord } from './liquidity';
-import { chfChange } from './profitability';
-import type { DimensionResult, HealthReading } from './reading';
+import type { HealthReading, Indicator } from './reading';
 
 /**
  * Income growth and Expense growth, by one rule: the % the Profit and loss gives beside the flow's
@@ -64,7 +64,7 @@ export async function flowGrowthIndicator(
   health: HealthReading,
   type: GrowingFlow,
   flow: ProfitAndLossRow,
-): Promise<DimensionResult['indicators'][number]> {
+): Promise<Indicator> {
   const label = LABELS[type];
   const { from, to, page } = health.reading;
   const { value, href } = flow;
@@ -98,15 +98,16 @@ export async function flowGrowthIndicator(
     calculation: {
       formula: `(${label} − ${label} over the Comparison period) ÷ ${label} over the Comparison period`,
       inputs: [
-        { label, value: chf(value), href },
+        { id: type, label, value: chf(value), href },
         {
+          id: 'earlier',
           label: `${label} over the Comparison period`,
           value: earlier === null ? null : chf(earlier),
           href: analyticsDrillUrl(page, comparison.earlier.query, { row: type }),
         },
       ],
       limits: [
-        'Capital, Transfers and what is still Unclassified are left out.',
+        FLOWS_LEFT_OUT,
         `There is no growth when ${label} was zero or negative over the Comparison period, is negative now, or moved by over 1000%.`,
       ],
     },

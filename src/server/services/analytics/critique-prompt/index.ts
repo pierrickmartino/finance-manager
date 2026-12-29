@@ -82,15 +82,18 @@ export async function buildCritiquePrompt(
   cardPeriods: CardPeriods = NO_PINS,
 ): Promise<string> {
   const view = await loadAnalytics(ctx, period, cardPeriods);
-  const settled = [Promise.allSettled(Object.values(view.sections))];
+  const loadedHealth = loadFinancialHealth(ctx, period, undefined, BY_KIND);
+  const settled = Promise.allSettled([
+    ...Object.values(view.sections),
+    loadedHealth.then(({ health }) => health),
+  ]);
   try {
-    const financialHealth = await loadFinancialHealth(ctx, period, undefined, BY_KIND);
-    settled.push(Promise.allSettled([financialHealth.health]));
+    const financialHealth = await loadedHealth;
     const accountBalances = await listAccountBalances(ctx, { date: view.today });
     const input: CritiqueInput = { ...view, accountBalances, financialHealth };
     const sections = await Promise.all(SECTIONS.map((build) => build(input)));
     return `${[CRITIQUE_PREAMBLE, ...sections].join('\n\n')}\n`;
   } finally {
-    await Promise.all(settled);
+    await settled;
   }
 }

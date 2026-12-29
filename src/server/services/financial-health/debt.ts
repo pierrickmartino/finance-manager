@@ -1,19 +1,18 @@
 import { owedOf } from '@/lib/mortgages/owed';
 import { analyticsAccountsHref } from '@/lib/analytics/links';
+import { BALANCES_NOT_COMPARED, NO_GROSS_ASSETS } from './sentences';
+import { chf, emptyWord } from './figures';
 import { NET_WORTH_SIDES } from './balance-confidence';
 import { unavailable } from './confidence';
 import { readGrossAssets } from './gross-assets';
-import { chf, emptyWord } from './liquidity';
 import { mortgageFigures } from './mortgage-figures';
-import type { DimensionResult, HealthReading } from './reading';
+import type { DimensionResult, HealthReading, Indicator } from './reading';
 
 /**
  * Financial health's Debt and financing: how indebted the household is, over every loan, then what
  * its Mortgages owe and what a rise of their rates would cost, over the Mortgages alone
  * (`./mortgage-figures.ts`). None of it follows the Period.
  */
-
-type Indicator = DimensionResult['indicators'][number];
 
 /** What Debt and the gross assets come to today; null when nothing in them can be counted. */
 interface DebtAndAssets {
@@ -27,8 +26,7 @@ interface DebtAndAssets {
 /** Why there is no ratio; null when there is one. */
 function noRatio({ owedMinor, assetsMinor, negativePart }: DebtAndAssets): string | null {
   if (owedMinor === null) return 'No loan has an FX rate to convert what it owes to CHF.';
-  if (assetsMinor === null)
-    return 'No balance counts in Liquid assets, Locked or Real Estate today.';
+  if (assetsMinor === null) return NO_GROSS_ASSETS;
   if (negativePart !== null) return `The ${negativePart} subtotal is negative.`;
   if (assetsMinor <= 0)
     return `Liquid assets, Locked and Real Estate add up to ${emptyWord(assetsMinor)}.`;
@@ -59,14 +57,19 @@ async function debtToAssetRatio(health: HealthReading): Promise<Indicator> {
     reference: { kind: 'date', date: health.today },
     earlier: null,
     change: null,
-    comparisonNote: "Not compared: it reads today's balances",
+    comparisonNote: BALANCES_NOT_COMPARED,
     assessment: 'neutral',
     confidence: reason === null ? data : unavailable(reason, data),
     calculation: {
       formula: 'Debt ÷ (Liquid assets + Locked + Real Estate)',
       inputs: [
-        { label: 'Debt', value: owedMinor === null ? null : chf(owedMinor), href },
-        ...parts.map((part) => ({ label: part.label, value: chf(part.amount), href: part.href })),
+        { id: 'debt', label: 'Debt', value: owedMinor === null ? null : chf(owedMinor), href },
+        ...parts.map(({ id, label, amount, href: partHref }) => ({
+          id,
+          label,
+          value: chf(amount),
+          href: partHref,
+        })),
       ],
       limits: [
         'Debt is every loan Account, Mortgages and other loans alike.',
@@ -79,7 +82,7 @@ async function debtToAssetRatio(health: HealthReading): Promise<Indicator> {
   };
 }
 
-export async function debt(health: HealthReading): Promise<DimensionResult> {
+export async function debt(health: HealthReading): Promise<DimensionResult<'debt'>> {
   const [ratio, mortgages] = await Promise.all([debtToAssetRatio(health), mortgageFigures(health)]);
   return {
     keyIndicatorId: ratio.id,

@@ -1,16 +1,19 @@
 import type {
   Assessment,
+  CalculationInput,
+  CalculationInputId,
   ConfidenceReason,
+  DebtDimension,
   FinancialIndicator,
-  HealthDimension,
   HealthLink,
   IndicatorValue,
   NumberValue,
+  SpendingStructureDimension,
 } from '@/lib/financial-health/indicator';
 import type { FinancialInsight, HealthText } from '@/lib/financial-health/insight';
 import type { CategoryChange } from '@/lib/financial-health/spending';
+import { emptyWord, chf } from './figures';
 import { isAbove, isAtLeast, isBelow } from './at-threshold';
-import { emptyWord } from './liquidity';
 import { RULE_THRESHOLDS, SPENDING_STRUCTURE, type INSIGHT_SEVERITY } from './thresholds';
 
 /**
@@ -23,7 +26,8 @@ import { RULE_THRESHOLDS, SPENDING_STRUCTURE, type INSIGHT_SEVERITY } from './th
 export type ReadIndicator = (id: string) => FinancialIndicator;
 
 /** What the dimensions work out beside their indicators, for the rules that state it. */
-export type BesideIndicators = Pick<HealthDimension, 'mortgageRisk' | 'yearlyCategoryIncreases'>;
+export type BesideIndicators = Pick<DebtDimension, 'mortgageRisk'> &
+  Pick<SpendingStructureDimension, 'yearlyCategoryIncreases'>;
 
 /** What a rule's insight stands on, or why it can't be checked. */
 export type Basis =
@@ -70,7 +74,6 @@ export type Rule = readonly [RuleNumber, InsightRule];
 const percent = (amount: number): NumberValue => ({ unit: 'percent', amount });
 const months = (amount: number): NumberValue => ({ unit: 'months', amount });
 const points = (amount: number): NumberValue => ({ unit: 'percentagePoints', amount });
-const chf = (amount: number): NumberValue => ({ unit: 'chf', amount });
 
 function numberOf(value: IndicatorValue | null | undefined, what: string): number {
   if (!value || value.unit === 'date') throw new Error(`${what} has no number to judge`);
@@ -80,9 +83,20 @@ function numberOf(value: IndicatorValue | null | undefined, what: string): numbe
 const valueOf = ({ id, value }: FinancialIndicator): number => numberOf(value, id);
 const changeOf = ({ id, change }: FinancialIndicator): number => numberOf(change, id);
 
-/** The figure an indicator is worked out from, by its label. */
-const inputOf = ({ id, calculation }: FinancialIndicator, label: string): number =>
-  numberOf(calculation.inputs.find((input) => input.label === label)?.value, `${id}: ${label}`);
+type NumberInput = Pick<CalculationInput, 'label'> & { amount: number };
+
+/** The figure an indicator is worked out from, by its identifier; one that is not there is an error. */
+function inputOf(
+  { id, calculation }: FinancialIndicator,
+  inputId: CalculationInputId,
+): NumberInput {
+  const input = calculation.inputs.find((one) => one.id === inputId);
+  if (!input) throw new Error(`${id} is worked out from no "${inputId}"`);
+  return { label: input.label, amount: numberOf(input.value, `${id}: ${inputId}`) };
+}
+
+const inputAmount = (indicator: FinancialIndicator, inputId: CalculationInputId): number =>
+  inputOf(indicator, inputId).amount;
 
 /** "from 30.0% to 27.0% (vs 22 Nov – 19 Feb)". */
 const movedFrom = ({ earlier, change }: FinancialIndicator, now: IndicatorValue): HealthText => [
@@ -98,22 +112,23 @@ function profitRateMoved(verb: 'fell' | 'rose', rate: FinancialIndicator): Findi
   const moved = Math.abs(changeOf(rate));
   return {
     message: [`The Profit rate ${verb} by `, points(moved), ', ', ...movedFrom(rate, rate.value!)],
-    chfAtStake: moved * inputOf(rate, 'Income'),
+    chfAtStake: moved * inputAmount(rate, 'income'),
   };
 }
 
 /** Income or Expense, moved against the Comparison period. */
 function flowMoved(
-  label: 'Income' | 'Expense',
+  flow: 'income' | 'expense',
   verb: 'fell' | 'rose',
   growth: FinancialIndicator,
 ): Finding {
+  const { label, amount } = inputOf(growth, flow);
   return {
     message: [
       `${label} ${verb} by `,
       percent(Math.abs(valueOf(growth))),
       ', ',
-      ...movedFrom(growth, chf(inputOf(growth, label))),
+      ...movedFrom(growth, chf(amount)),
     ],
     chfAtStake: changeOf(growth),
   };
@@ -132,9 +147,9 @@ const operatingDeficit: InsightRule = {
     return {
       message: [
         'Expense was ',
-        chf(inputOf(profit, 'Expense')),
+        chf(inputAmount(profit, 'expense')),
         ' and Income ',
-        chf(inputOf(profit, 'Income')),
+        chf(inputAmount(profit, 'income')),
         ', which leaves a Profit of ',
         chf(amount),
         ' over the Period.',
@@ -160,7 +175,7 @@ const lowProfitRate: InsightRule = {
     const rate = read('profitRate');
     const amount = valueOf(rate);
     if (amount < 0 || !isBelow(amount, RULE_THRESHOLDS.lowProfitRate)) return null;
-    const profit = inputOf(rate, 'Profit');
+    const profit = inputAmount(rate, 'profit');
     return {
       message: [
         'Profit was ',
@@ -168,7 +183,7 @@ const lowProfitRate: InsightRule = {
         ' of Income over the Period: ',
         chf(profit),
         ' of ',
-        chf(inputOf(rate, 'Income')),
+        chf(inputAmount(rate, 'income')),
         '.',
       ],
       chfAtStake: profit,
@@ -211,7 +226,7 @@ const incomeReduction: InsightRule = {
   find: (read) => {
     const growth = read('incomeGrowth');
     return isAtLeast(-valueOf(growth), RULE_THRESHOLDS.incomeFall)
-      ? flowMoved('Income', 'fell', growth)
+      ? flowMoved('income', 'fell', growth)
       : null;
   },
 };
@@ -231,14 +246,14 @@ const expenseIncrease: InsightRule = {
   find: (read) => {
     const growth = read('expenseGrowth');
     return isAtLeast(valueOf(growth), RULE_THRESHOLDS.expenseRise)
-      ? flowMoved('Expense', 'rose', growth)
+      ? flowMoved('expense', 'rose', growth)
       : null;
   },
 };
 
 /** What Liquid asset coverage comes to, low or high; what is at stake is Liquid assets. */
 function coverageFound(coverage: FinancialIndicator): Finding {
-  const assets = inputOf(coverage, 'Liquid assets');
+  const assets = inputAmount(coverage, 'liquidAssets');
   const { reference } = coverage;
   const read = reference.kind === 'stretch' ? ` (${reference.label.toLowerCase()})` : '';
   return {
@@ -248,7 +263,7 @@ function coverageFound(coverage: FinancialIndicator): Finding {
       ' would cover ',
       coverage.value!,
       ' of Expense, at ',
-      chf(inputOf(coverage, 'Average monthly Expense')),
+      chf(inputAmount(coverage, 'averageMonthlyExpense')),
       ` a month on average${read}.`,
     ],
     chfAtStake: assets,
@@ -283,16 +298,15 @@ const incomeConcentration: InsightRule = {
     const amount = valueOf(share);
     if (!isAbove(amount, RULE_THRESHOLDS.incomeCategoryShare)) return null;
     // Its label names the Category: "Largest Income Category: Pay › Salary".
-    const [largest] = share.calculation.inputs;
-    const income = numberOf(largest!.value, largest!.label);
+    const { label, amount: income } = inputOf(share, 'largestCategory');
     return {
       message: [
-        `${largest!.label}. It brought in `,
+        `${label}. It brought in `,
         percent(amount),
         ' of Income over the Period: ',
         chf(income),
         ' of ',
-        chf(inputOf(share, 'Income')),
+        chf(inputAmount(share, 'income')),
         '.',
       ],
       chfAtStake: income,
@@ -316,14 +330,14 @@ const irregularProfit: InsightRule = {
     return {
       message: [
         'Profit was above zero in ',
-        { unit: 'count', amount: inputOf(profitable, 'Months with a Profit above zero') },
+        { unit: 'count', amount: inputAmount(profitable, 'profitableMonths') },
         ' of the ',
-        { unit: 'count', amount: inputOf(profitable, 'Complete months') },
+        { unit: 'count', amount: inputAmount(profitable, 'completeMonths') },
         ' complete months, or ',
         percent(share),
         '.',
       ],
-      chfAtStake: inputOf(read('averageMonthlyProfit'), 'Profit over the complete months'),
+      chfAtStake: inputAmount(read('averageMonthlyProfit'), 'overCompleteMonths'),
     };
   },
 };
@@ -360,7 +374,7 @@ const mortgageInterest: InsightRule = {
         'One more percentage point on every Mortgage would cost ',
         chf(cost),
         ' a year, against a Profit of ',
-        chf(inputOf(headroom, 'Profit')),
+        chf(inputAmount(headroom, 'profit')),
         ' over the last 12 months.',
         ...saronWords(beside),
       ],
@@ -368,6 +382,18 @@ const mortgageInterest: InsightRule = {
     };
   },
 };
+
+/**
+ * The statement leaves Capital out when there is none: nothing then for a cash flow to be driven by.
+ * The other figures must then add up to it, or Capital was missed.
+ */
+function hasNoCapital(cashFlow: FinancialIndicator): boolean {
+  const { inputs } = cashFlow.calculation;
+  if (inputs.some(({ id }) => id === 'capital')) return false;
+  const others = inputs.reduce((sum, { id, value }) => sum + numberOf(value, id), 0);
+  if (others !== valueOf(cashFlow)) throw new Error('Net cash flow has Capital it does not list');
+  return true;
+}
 
 const capitalDriven: InsightRule = {
   title: 'Capital-driven negative cash flow',
@@ -380,10 +406,9 @@ const capitalDriven: InsightRule = {
   find: (read) => {
     const cashFlow = read('netCashFlow');
     const amount = valueOf(cashFlow);
-    const profit = inputOf(cashFlow, 'Profit');
-    // The statement leaves Capital out when there is none: nothing then to be driven by.
-    if (!cashFlow.calculation.inputs.some(({ label }) => label === 'Capital')) return null;
-    const capital = inputOf(cashFlow, 'Capital');
+    const profit = inputAmount(cashFlow, 'profit');
+    if (hasNoCapital(cashFlow)) return null;
+    const capital = inputAmount(cashFlow, 'capital');
     const without = amount - capital;
     if (profit <= 0 || amount >= 0 || without < 0) return null;
     return {
@@ -403,11 +428,9 @@ const capitalDriven: InsightRule = {
   },
 };
 
-/** Net worth the Period opened with, as the Change in Net worth lists it first. */
-const openingOf = (read: ReadIndicator): { label: string; amount: number } => {
-  const [opening] = read('netWorthChange').calculation.inputs;
-  return { label: opening!.label, amount: numberOf(opening!.value, opening!.label) };
-};
+/** Net worth the Period opened with. */
+const openingOf = (read: ReadIndicator): NumberInput =>
+  inputOf(read('netWorthChange'), 'openingNetWorth');
 
 const balanceChanges: InsightRule = {
   title: 'Material balance changes',
@@ -491,17 +514,11 @@ const riseWords = ({ label, amount, percent: share, earlier, now }: CategoryChan
   chf(now),
 ];
 
-const yearlyIncreases = ({ yearlyCategoryIncreases }: BesideIndicators) => {
-  if (!yearlyCategoryIncreases) throw new Error('No yearly Category increases for a rule to read');
-  return yearlyCategoryIncreases;
-};
-
 const categoryIncrease: InsightRule = {
   title: 'Significant Category increase',
   assessment: 'neutral',
   judges: [],
-  basis: (beside) => {
-    const { note, confidence } = yearlyIncreases(beside);
+  basis: ({ yearlyCategoryIncreases: { note, confidence } }) => {
     if (note !== null) return { reason: { text: `${note}.` } };
     return {
       reason: null,
@@ -523,8 +540,7 @@ const categoryIncrease: InsightRule = {
     chf(RULE_THRESHOLDS.categoryRiseMinor),
     ' in a year.',
   ],
-  find: (_read, beside) => {
-    const { label, increases } = yearlyIncreases(beside);
+  find: (_read, { yearlyCategoryIncreases: { label, increases } }) => {
     const risen = increases.filter(isLargeRise);
     if (risen.length === 0) return null;
     const named = risen.slice(0, SPENDING_STRUCTURE.namedIncreases);

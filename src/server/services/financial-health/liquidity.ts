@@ -12,8 +12,10 @@ import { byGroupType, typeTotal } from '../analytics/by-group-type';
 import { flowFigures } from '../analytics/flow-figures';
 import { runReportQuery } from '../reporting';
 import type { DateSpan } from '../reporting/periods';
+import { BALANCES_NOT_COMPARED } from './sentences';
+import { chf, emptyWord } from './figures';
 import { bothConfidences, partialFor, unavailable } from './confidence';
-import type { DimensionResult, HealthReading } from './reading';
+import type { DimensionResult, HealthReading, Indicator } from './reading';
 import { LIQUID_ASSET_COVERAGE } from './thresholds';
 
 /**
@@ -21,8 +23,6 @@ import { LIQUID_ASSET_COVERAGE } from './thresholds';
  * balances Card gives them, and how many months of Expense they come to (GLOSSARY: Liquid asset
  * coverage), and how much of them sits in one Account. None of it follows the Period.
  */
-
-type Indicator = DimensionResult['indicators'][number];
 
 /** Today's Liquid assets, and the ways to them. */
 interface LiquidAssets {
@@ -34,14 +34,8 @@ interface LiquidAssets {
   links: Indicator['links'];
 }
 
-const BALANCES_NOT_COMPARED = "Not compared: it reads today's balances";
-
-export const chf = (amount: number) => ({ unit: 'chf', amount }) as const;
-
-/** An amount no share or number of months can be read on, in a word. */
-export const emptyWord = (amount: number): string => (amount === 0 ? 'zero' : 'negative');
-
 const liquidAssetsInput = ({ totalMinor, href }: LiquidAssets): CalculationInput => ({
+  id: 'liquidAssets',
   label: 'Liquid assets',
   value: totalMinor === null ? null : chf(totalMinor),
   href,
@@ -155,8 +149,12 @@ async function coverageIndicator(
       formula: 'Liquid assets ÷ average monthly Expense',
       inputs: [
         liquidAssetsInput(assets),
-        { label: 'Expense over these months', value: chf(expense), href },
-        { label: 'Average monthly Expense', value: average === null ? null : chf(average) },
+        { id: 'expense', label: 'Expense over these months', value: chf(expense), href },
+        {
+          id: 'averageMonthlyExpense',
+          label: 'Average monthly Expense',
+          value: average === null ? null : chf(average),
+        },
       ],
       limits: [
         LIQUID_ASSETS_CAVEAT,
@@ -200,8 +198,18 @@ function concentrationIndicator(
     calculation: {
       formula: 'Largest positive Account balance ÷ sum of the positive balances in Liquid assets',
       inputs: [
-        { label: 'Largest Account balance', value: largest === 0 ? null : chf(largest), href },
-        { label: 'Sum of the positive balances', value: chf(positive), href },
+        {
+          id: 'largestAccount',
+          label: 'Largest Account balance',
+          value: largest === 0 ? null : chf(largest),
+          href,
+        },
+        {
+          id: 'positiveBalances',
+          label: 'Sum of the positive balances',
+          value: chf(positive),
+          href,
+        },
       ],
       limits: [
         'Life policies not tied to 3a count in the sum, never as the largest Account.',
@@ -213,7 +221,7 @@ function concentrationIndicator(
   };
 }
 
-export async function liquidity(health: HealthReading): Promise<DimensionResult> {
+export async function liquidity(health: HealthReading): Promise<DimensionResult<'liquidity'>> {
   const { today, reading } = health;
   const [card, held, balances] = await Promise.all([
     health.accountBalances,

@@ -85,10 +85,11 @@ function indicatorLine(indicator: FinancialIndicator): string {
   ].join(' ');
 }
 
-function dimensionBlock({ label, indicators, mortgageRisk }: HealthDimension): string[] {
+function dimensionBlock(dimension: HealthDimension): string[] {
+  const { id, label, indicators } = dimension;
   const lines = [
     ...indicators.map(indicatorLine),
-    ...(mortgageRisk === null
+    ...(id === 'debt' && dimension.mortgageRisk === null
       ? ['No Mortgage is recorded, so there is no figure of one, nor a Rate headroom.']
       : []),
   ];

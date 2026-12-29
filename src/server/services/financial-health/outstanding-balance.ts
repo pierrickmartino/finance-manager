@@ -1,16 +1,13 @@
-import type { DataConfidence } from '@/lib/financial-health/indicator';
+import type { CalculationInput, DataConfidence } from '@/lib/financial-health/indicator';
 import { MORTGAGES_PATH } from '@/lib/mortgages/links';
 import { owedOf } from '@/lib/mortgages/owed';
 import type { MortgagesOverview } from '../mortgages';
+import { BALANCES_NOT_COMPARED, MORTGAGES_ONLY, NO_FX_RATE } from './sentences';
+import { chf } from './figures';
 import { unavailable } from './confidence';
-import { chf } from './liquidity';
-import type { DimensionResult } from './reading';
+import type { Indicator } from './reading';
 
 /** Financial health's Outstanding balance (GLOSSARY), which every figure of a rise in rates reads. */
-
-type Indicator = DimensionResult['indicators'][number];
-
-export const NO_FX_RATE = 'A Mortgage has no FX rate to convert what it owes to CHF.';
 
 /** What every figure read from the Mortgages today shares. */
 export const onToday = (today: string) =>
@@ -18,7 +15,7 @@ export const onToday = (today: string) =>
     reference: { kind: 'date', date: today },
     earlier: null,
     change: null,
-    comparisonNote: "Not compared: it reads today's balances",
+    comparisonNote: BALANCES_NOT_COMPARED,
     assessment: 'neutral',
     href: MORTGAGES_PATH,
     links: [],
@@ -40,7 +37,8 @@ export function readOwed({ totals }: MortgagesOverview, balances: DataConfidence
 }
 
 /** The Outstanding balance as a figure another one is worked out from. */
-export const owedInput = (owedMinor: number | null) => ({
+export const owedInput = (owedMinor: number | null): CalculationInput => ({
+  id: 'outstandingBalance',
   label: 'Outstanding balance',
   value: owedMinor === null ? null : chf(owedMinor),
   href: MORTGAGES_PATH,
@@ -60,7 +58,7 @@ export function outstandingBalanceIndicator(
     calculation: {
       formula: "Sum of the balances of the Mortgages' loan Accounts",
       inputs: [owedInput(owedMinor)],
-      limits: ['It counts Mortgages only, never another loan.'],
+      limits: [MORTGAGES_ONLY],
     },
   };
 }

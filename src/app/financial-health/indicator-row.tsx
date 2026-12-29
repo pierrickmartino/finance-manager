@@ -97,7 +97,7 @@ function IndicatorDetails({ indicator }: { indicator: FinancialIndicator }) {
       </Part>
       <Facts label="Inputs">
         {calculation.inputs.map((input) => (
-          <Fact key={input.label} label={input.label}>
+          <Fact key={input.id} label={input.label}>
             {input.value === null ? (
               'Unavailable'
             ) : (

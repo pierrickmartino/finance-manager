@@ -7,20 +7,19 @@ import {
   type MortgagesOverview,
   readRateStress,
 } from '../mortgages';
+import { MORTGAGES_ONLY, NO_FX_RATE, UNSECURED_LEFT_OUT } from './sentences';
+import { chf } from './figures';
 import { unavailable } from './confidence';
 import { equityIndicator, securedMortgagesConfidence } from './equity';
-import { chf } from './liquidity';
-import { NO_FX_RATE, onToday, outstandingBalanceIndicator, readOwed } from './outstanding-balance';
+import { onToday, outstandingBalanceIndicator, readOwed } from './outstanding-balance';
 import { interestSensitivityIndicator, mortgageRiskOf, rateHeadroomIndicator } from './rate-rise';
-import type { DimensionResult, HealthReading } from './reading';
+import type { HealthReading, Indicator } from './reading';
 
 /**
  * Financial health's figures of the household's Mortgages: what they owe today, against what, and
  * until when, as the Mortgages page's totals give them. They come from the Mortgages and the loan
  * Accounts linked to them, never from Debt or an Account's name: a car loan is in none of them.
  */
-
-type Indicator = DimensionResult['indicators'][number];
 
 /** Every Mortgage, one naming no Real Estate included. */
 const allMortgages = ({ realEstate, unsecured }: MortgagesOverview): MortgageOverview[] => [
@@ -47,16 +46,19 @@ function loanToValueIndicator(
       formula: 'Outstanding balance of the Mortgages secured on Real Estate ÷ Real Estate value',
       inputs: [
         {
+          id: 'securedBalance',
           label: 'Outstanding balance secured on it',
           value: securedMinor === null ? null : chf(securedMinor),
           href: MORTGAGES_PATH,
         },
-        { label: 'Real Estate value', value: chf(valueMinor), href: MORTGAGES_PATH },
+        {
+          id: 'realEstateValue',
+          label: 'Real Estate value',
+          value: chf(valueMinor),
+          href: MORTGAGES_PATH,
+        },
       ],
-      limits: [
-        'It counts Mortgages only, never another loan.',
-        'A Mortgage naming no Real Estate is left out.',
-      ],
+      limits: [MORTGAGES_ONLY, UNSECURED_LEFT_OUT],
     },
   };
 }

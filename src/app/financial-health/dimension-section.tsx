@@ -9,13 +9,13 @@ import {
 import type { HealthDimension } from '@/lib/financial-health/indicator';
 import { IndicatorRow } from './indicator-row';
 
-export interface DimensionProps {
-  dimension: HealthDimension;
+export interface DimensionProps<Dimension extends HealthDimension> {
+  dimension: Dimension;
   /** Its Financial insights that do not stand above the dimensions, when it has any. */
   insights?: ReactNode;
 }
 
-interface DimensionSectionProps extends DimensionProps {
+interface DimensionSectionProps extends DimensionProps<HealthDimension> {
   /** What stands under the table: the dimension's charts and notes. */
   children?: ReactNode;
 }

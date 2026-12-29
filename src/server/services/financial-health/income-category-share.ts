@@ -4,9 +4,10 @@ import type { ProfitAndLossRow } from '../analytics/profit-and-loss';
 import type { AnalyticsReading } from '../analytics/reading';
 import type { ServiceContext } from '../context';
 import { runReportQuery } from '../reporting';
+import { FLOWS_LEFT_OUT } from './sentences';
+import { chf, emptyWord } from './figures';
 import { unavailable } from './confidence';
-import { chf, emptyWord } from './liquidity';
-import type { DimensionResult } from './reading';
+import type { Indicator } from './reading';
 
 /**
  * How much of Income depends on one Category: the largest positive Income Category total over the
@@ -48,8 +49,9 @@ interface IncomeCategoryShareReading {
 
 const largestInput = (largest: LargestCategory | null): CalculationInput =>
   largest === null
-    ? { label: 'Largest Income Category', value: null }
+    ? { id: 'largestCategory', label: 'Largest Income Category', value: null }
     : {
+        id: 'largestCategory',
         label: `Largest Income Category: ${largest.name}`,
         value: chf(largest.amount),
         href: largest.href,
@@ -60,7 +62,7 @@ export function largestIncomeCategoryShareIndicator({
   largest,
   reading: { from, to },
   confidence,
-}: IncomeCategoryShareReading): DimensionResult['indicators'][number] {
+}: IncomeCategoryShareReading): Indicator {
   // With Income above zero, some Category is too.
   const share = largest !== null && income.value > 0 ? largest.amount / income.value : null;
   return {
@@ -81,10 +83,10 @@ export function largestIncomeCategoryShareIndicator({
       formula: 'Largest Income Category total ÷ Income',
       inputs: [
         largestInput(largest),
-        { label: 'Income', value: chf(income.value), href: income.href },
+        { id: 'income', label: 'Income', value: chf(income.value), href: income.href },
       ],
       limits: [
-        'Capital, Transfers and what is still Unclassified are left out.',
+        FLOWS_LEFT_OUT,
         'It can pass 100% when another Income Category nets below zero.',
         'There is no share when Income is zero or negative.',
       ],

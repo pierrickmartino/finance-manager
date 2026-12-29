@@ -1,5 +1,7 @@
 import type { DataConfidence, IndicatorReference } from '@/lib/financial-health/indicator';
 import type { ProfitAndLossRow } from '../analytics/profit-and-loss';
+import { FLOWS_LEFT_OUT } from './sentences';
+import { chf, emptyWord, unitChange } from './figures';
 import { unavailable } from './confidence';
 import {
   categoryChanges,
@@ -8,11 +10,9 @@ import {
   yearlyCategoryIncreases,
 } from './expense-categories';
 import { flowGrowthIndicator } from './flow-growth';
-import { chf, emptyWord } from './liquidity';
 import { count, monthlyIndicator, MONTHLY_LIMITS } from './monthly-profit';
 import type { MonthlyFigures } from './monthly';
-import { unitChange } from './profitability';
-import type { DimensionResult, HealthReading } from './reading';
+import type { DimensionResult, HealthReading, Indicator } from './reading';
 import { SPENDING_STRUCTURE } from './thresholds';
 
 /**
@@ -21,10 +21,6 @@ import { SPENDING_STRUCTURE } from './thresholds';
  * Categories that rose and fell most. Expense is the Profit and loss's: net of refunds, Split lines
  * under their own Category, Unclassified left out.
  */
-
-type Indicator = DimensionResult['indicators'][number];
-
-const LEFT_OUT = 'Capital, Transfers and what is still Unclassified are left out.';
 
 /** What the indicators over the Period read. */
 interface ExpenseReading {
@@ -46,11 +42,12 @@ function averageMonthlyExpense(monthly: MonthlyFigures, data: DataConfidence): I
       formula: 'Expense over the complete months ÷ number of complete months',
       inputs: [
         {
+          id: 'overCompleteMonths',
           label: 'Expense over the complete months',
           value: chf(totals.expense),
           href: totalHref('expense'),
         },
-        { label: 'Complete months', value: count(complete.length) },
+        { id: 'completeMonths', label: 'Complete months', value: count(complete.length) },
       ],
       limits: MONTHLY_LIMITS,
     },
@@ -99,15 +96,16 @@ function largestCategories(reading: ExpenseReading, data: DataConfidence): Indic
     calculation: {
       formula: 'Expense of the five largest Categories ÷ Expense',
       inputs: [
-        ...largest.categories.map(({ label, now, nowHref }) => ({
+        ...largest.categories.map(({ key, label, now, nowHref }) => ({
+          id: `category:${key}` as const,
           label,
           value: chf(now),
           href: nowHref,
         })),
-        { label: 'Expense', value: chf(value), href },
+        { id: 'expense', label: 'Expense', value: chf(value), href },
       ],
       limits: [
-        LEFT_OUT,
+        FLOWS_LEFT_OUT,
         'It is of Expense, not of Spent: Spending by Category on Analytics counts Unclassified money out too.',
         'A Category refunded more than it spent is not among them but lowers Expense, so the share can go above 100%.',
       ],
@@ -117,7 +115,9 @@ function largestCategories(reading: ExpenseReading, data: DataConfidence): Indic
   };
 }
 
-export async function spendingStructure(health: HealthReading): Promise<DimensionResult> {
+export async function spendingStructure(
+  health: HealthReading,
+): Promise<DimensionResult<'spendingStructure'>> {
   const { from, to } = health.reading;
   const [{ rows }, categories, monthly, yearly] = await Promise.all([
     health.profitAndLoss,

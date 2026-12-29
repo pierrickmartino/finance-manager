@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixToday, openDrill, originOf, seedClassified } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { indicatorOf, readHealth } from '@test/support/financial-health';
+import { dimensionOf } from '@/lib/financial-health/indicator';
 import { openTestAccount } from '@test/support/tax';
 import { presetPeriod } from '@/lib/analytics/period';
 import { type FinancialHealth, keyIndicators } from '@/lib/financial-health/indicator';
@@ -340,8 +341,7 @@ describe('Lowest and highest monthly Income', () => {
   });
 });
 
-const chartOf = (health: FinancialHealth) =>
-  health.dimensions.find(({ id }) => id === 'incomeStability')!.monthlyIncome!;
+const chartOf = (health: FinancialHealth) => dimensionOf(health, 'incomeStability').monthlyIncome;
 
 describe('Income per month', () => {
   it('gives every month of the Period, its lowest and highest complete ones marked', async () => {
@@ -379,7 +379,7 @@ describe('Income composition', () => {
 
     const { dimensions } = await readHealth(t.ctx);
 
-    expect(dimensions.find(({ id }) => id === 'incomeStability')!.incomeByCategoryHref).toBe(
+    expect(dimensionOf({ dimensions }, 'incomeStability').incomeByCategoryHref).toBe(
       '/analytics?period=rolling-90-days#card-analytics-income-by-category',
     );
   });

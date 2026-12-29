@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixToday, openDrill, seedClassified } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { indicatorOf, readHealth } from '@test/support/financial-health';
+import { dimensionOf } from '@/lib/financial-health/indicator';
 import { createSecuredMortgage, seedOwingMortgage } from '@test/support/mortgages';
 import { openTestAccount } from '@test/support/tax';
 import { seedTransactions } from '@test/support/transactions';
@@ -48,7 +49,7 @@ async function seedRealEstate(name: string, valueMinor?: number): Promise<string
   return id;
 }
 
-const debtOf = (health: FinancialHealth) => health.dimensions.find(({ id }) => id === 'debt')!;
+const debtOf = (health: FinancialHealth) => dimensionOf(health, 'debt');
 
 describe('Debt-to-asset ratio', () => {
   it("is the Account balances Card's Debt over its Liquid assets, Locked and Real Estate", async () => {

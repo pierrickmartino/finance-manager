@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixToday, openDrill, originOf, seedClassified } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { indicatorOf, readHealth } from '@test/support/financial-health';
+import { dimensionOf } from '@/lib/financial-health/indicator';
 import { openTestAccount } from '@test/support/tax';
 import { presetPeriod } from '@/lib/analytics/period';
 import type { FinancialHealth } from '@/lib/financial-health/indicator';
@@ -70,7 +71,7 @@ const NOW = '2025-04-10';
 const EARLY: Row = ['2024-11-01', 'salary', 100_000];
 
 const spendingOf = ({ dimensions }: FinancialHealth) =>
-  dimensions.find(({ id }) => id === 'spendingStructure')!;
+  dimensionOf({ dimensions }, 'spendingStructure');
 
 describe('Expense growth', () => {
   it('is the change in Expense as a share of the Comparison period, and a key indicator', async () => {

@@ -1,3 +1,5 @@
+import { CURRENT_VALUE_MONTHS } from '../attention/pension';
+
 /**
  * Every threshold and minimum Financial health judges by, in one place (ADR-0062): product
  * heuristics, not financial standards, and not editable in the app. Each part of the page keeps
@@ -11,6 +13,15 @@ export const THRESHOLDS_VERSION = 1;
 export const FLOW_CONFIDENCE = {
   /** Unclassified money, in plus out, as a share of Income plus Expense: Partial above it. */
   maxUnclassifiedShare: 0.01,
+} as const;
+
+/** Data confidence of the indicators read from today's balances. */
+export const BALANCE_CONFIDENCE = {
+  /**
+   * A Valuation, or a value of a Life policy or Pension asset, older than this many months: Partial.
+   * It is Attention's own limit, one for the app, so a change made there changes the version too.
+   */
+  maxValueMonths: CURRENT_VALUE_MONTHS,
 } as const;
 
 /** The complete calendar months Liquid asset coverage averages Expense over. */

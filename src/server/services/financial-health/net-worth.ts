@@ -2,14 +2,11 @@ import { type DateWriter, periodDates } from '@/lib/analytics/period';
 import type { AccountBalancesCard } from '@/lib/analytics/cards';
 import type { CalculationInput, DataConfidence } from '@/lib/financial-health/indicator';
 import type { KeyFigureChange } from '../analytics/key-figure-change';
+import { chf, emptyWord, chfChange } from './figures';
 import { unavailable } from './confidence';
-import { chf, emptyWord } from './liquidity';
-import { chfChange } from './profitability';
-import type { DimensionResult } from './reading';
+import type { Indicator } from './reading';
 
 /** Financial health's Net worth today and its growth over the Period (GLOSSARY: Net worth). */
-
-type Indicator = DimensionResult['indicators'][number];
 
 /** Net worth on a day, and the Accounts then. */
 interface NetWorthPoint {
@@ -62,17 +59,18 @@ export const dataStartNote = ({ dataStart, writeDate }: NetWorthReading): string
 /** The Card's subtotals Net worth adds up; a side nothing counts on is left out. */
 function sideInputs({ card, closing }: NetWorthReading): CalculationInput[] {
   const sides = [
-    { label: 'Liquid assets', side: card.liquidAssets },
-    { label: 'Locked', side: card.locked },
-    { label: 'Real Estate', side: card.realEstate },
-    { label: 'Debt', side: card.debt },
-  ];
+    { id: 'liquidAssets', label: 'Liquid assets', side: card.liquidAssets },
+    { id: 'locked', label: 'Locked', side: card.locked },
+    { id: 'realEstate', label: 'Real Estate', side: card.realEstate },
+    { id: 'debt', label: 'Debt', side: card.debt },
+  ] as const;
   return sides
     .filter(({ side }) => side.items.length > 0)
-    .map(({ label, side }) => ({
+    .map(({ id, label, side }) => ({
+      id,
       label,
       value: side.total === null ? null : chf(side.total),
-      href: label === 'Real Estate' ? side.totalHref : closing.href,
+      href: id === 'realEstate' ? side.totalHref : closing.href,
     }));
 }
 
@@ -110,11 +108,17 @@ export function bothEnds(netWorth: NetWorthReading): CalculationInput[] {
   const { isKnown } = knownNetWorth(netWorth);
   return [
     {
+      id: 'openingNetWorth',
       label: `Net worth at the end of ${dayWords(start, writeDate)}`,
       value: chf(opening.amount),
       href: opening.href,
     },
-    { label: 'Net worth today', value: isKnown ? chf(closing.amount) : null, href: closing.href },
+    {
+      id: 'closingNetWorth',
+      label: 'Net worth today',
+      value: isKnown ? chf(closing.amount) : null,
+      href: closing.href,
+    },
   ];
 }
 

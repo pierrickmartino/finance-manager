@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixToday, loadSection } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { indicatorOf, readHealth } from '@test/support/financial-health';
+import { dimensionOf } from '@/lib/financial-health/indicator';
 import { seedEurRates } from '@test/support/fx';
 import { openTestAccount } from '@test/support/tax';
 import { seedTransactions } from '@test/support/transactions';
@@ -61,7 +62,7 @@ async function causesRead(): Promise<OtherBalanceCauses | null> {
   const health = await readHealth(t.ctx);
   const { rows } = await loadSection(t.ctx, presetPeriod('rolling-90-days'), 'profitAndLoss');
   const onAnalytics = rows.find(({ id }) => id === 'otherBalanceChanges')?.value ?? 0;
-  const traced = health.dimensions.find(({ id }) => id === 'wealth')!.otherBalanceCauses ?? null;
+  const traced = dimensionOf(health, 'wealth').otherBalanceCauses;
   expect(indicatorOf(health, 'otherBalanceChanges').value).toEqual({
     unit: 'chf',
     amount: onAnalytics,

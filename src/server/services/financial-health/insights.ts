@@ -6,6 +6,7 @@ import type {
   FinancialIndicator,
   HealthDimension,
 } from '@/lib/financial-health/indicator';
+import { dimensionOf } from '@/lib/financial-health/indicator';
 import type { FinancialInsight, RuleNotChecked } from '@/lib/financial-health/insight';
 import { bothConfidences } from './confidence';
 import {
@@ -177,9 +178,9 @@ export function withInsights(
     read,
     has: (id) => indicators.has(id),
     beside: {
-      mortgageRisk: dimensions.find(({ id }) => id === 'debt')?.mortgageRisk,
-      yearlyCategoryIncreases: dimensions.find(({ id }) => id === 'spendingStructure')
-        ?.yearlyCategoryIncreases,
+      mortgageRisk: dimensionOf({ dimensions }, 'debt').mortgageRisk,
+      yearlyCategoryIncreases: dimensionOf({ dimensions }, 'spendingStructure')
+        .yearlyCategoryIncreases,
     },
   };
   const checked = RULES.map((rule) => check(rule, worked));

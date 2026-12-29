@@ -4,19 +4,18 @@ import type { MortgageRisk } from '@/lib/financial-health/debt';
 import { RATE_STRESS_HREF } from '@/lib/mortgages/links';
 import { type RateStress, type WithheldReason, withheldWords } from '@/lib/mortgages/rate-stress';
 import { PROFIT_CELL, rateStressDates, rateStressProfitQuery } from '../mortgages';
+import { NO_FX_RATE } from './sentences';
+import { chf, emptyWord } from './figures';
 import { bothConfidences, unavailable } from './confidence';
-import { chf, emptyWord } from './liquidity';
 import type { Naming } from './naming';
-import { NO_FX_RATE, onToday, type Owed, owedInput } from './outstanding-balance';
-import type { DimensionResult, HealthReading } from './reading';
+import { onToday, type Owed, owedInput } from './outstanding-balance';
+import type { HealthReading, Indicator } from './reading';
 
 /**
  * Financial health's figures of a rise in rates over every Mortgage: what one more percentage
  * point would cost, and how many the last 12 months' Profit would cover (GLOSSARY: Rate headroom),
  * read off the Rate stress test's own basis.
  */
-
-type Indicator = DimensionResult['indicators'][number];
 
 /** One percentage point, as a share. */
 const ONE_POINT = 0.01;
@@ -99,11 +98,13 @@ export async function rateHeadroomIndicator(
       formula: 'Profit of the last 12 months ÷ Interest sensitivity',
       inputs: [
         {
+          id: 'profit',
           label: 'Profit',
           value: ready && chf(ready.year.profitMinor),
           href: profitHref,
         },
         {
+          id: 'interestSensitivity',
           label: 'Interest sensitivity',
           value: ready && chf(ready.owedMinor * ONE_POINT),
         },

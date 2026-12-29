@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixToday, loadSection, openDrill, seedClassified } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { indicatorOf, readHealth } from '@test/support/financial-health';
+import { dimensionOf } from '@/lib/financial-health/indicator';
 import { seedEurRates } from '@test/support/fx';
 import { seedLifePolicy, seedPensionAsset } from '@test/support/pension';
 import { openTestAccount } from '@test/support/tax';
@@ -97,7 +98,7 @@ async function seedEveryMove(): Promise<void> {
   ]);
 }
 
-const wealthOf = (health: FinancialHealth) => health.dimensions.find(({ id }) => id === 'wealth')!;
+const wealthOf = (health: FinancialHealth) => dimensionOf(health, 'wealth');
 
 const valueIn = (health: FinancialHealth, id: string) => indicatorOf(health, id).value;
 

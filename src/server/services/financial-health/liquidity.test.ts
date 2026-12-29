@@ -8,6 +8,7 @@ import {
 } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { indicatorOf, readHealth } from '@test/support/financial-health';
+import { dimensionOf } from '@/lib/financial-health/indicator';
 import { seedLifePolicy } from '@test/support/pension';
 import { openTestAccount } from '@test/support/tax';
 import { seedTransactions } from '@test/support/transactions';
@@ -231,9 +232,7 @@ describe('Liquid asset coverage', () => {
 
     const { dimensions } = await readHealth(t.ctx);
 
-    expect(dimensions.find(({ id }) => id === 'liquidity')!.keyIndicatorId).toBe(
-      'liquidAssetCoverage',
-    );
+    expect(dimensionOf({ dimensions }, 'liquidity').keyIndicatorId).toBe('liquidAssetCoverage');
   });
 });
 

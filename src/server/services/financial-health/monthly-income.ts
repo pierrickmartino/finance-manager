@@ -1,9 +1,10 @@
 import type { DataConfidence } from '@/lib/financial-health/indicator';
 import type { MonthlyAmount, MonthMark } from '@/lib/financial-health/monthly';
+import { COMPLETE_MONTHS_NOT_COMPARED, FLOWS_LEFT_OUT, ONLY_COMPLETE_MONTHS } from './sentences';
+import { chf } from './figures';
 import { unavailable } from './confidence';
-import { chf } from './liquidity';
 import type { MonthlyFigures } from './monthly';
-import type { DimensionResult } from './reading';
+import type { Indicator } from './reading';
 
 /**
  * The range of Income from month to month: its lowest and its highest complete calendar month,
@@ -32,7 +33,7 @@ const WORDS: Record<
 export interface MonthlyIncome {
   /** Every month of the Period, the lowest and the highest complete ones marked. */
   months: MonthlyAmount[];
-  indicators: DimensionResult['indicators'];
+  indicators: readonly Indicator[];
 }
 
 /** The latest complete month at the extreme; undefined when there are too few to say. */
@@ -53,7 +54,7 @@ function extremeIndicator(
   month: MonthlyAmount | undefined,
   { complete, reference, tooFew, totalHref }: MonthlyFigures,
   data: DataConfidence,
-): DimensionResult['indicators'][number] {
+): Indicator {
   const { formula, ...words } = WORDS[mark];
   return {
     ...words,
@@ -61,21 +62,32 @@ function extremeIndicator(
     reference,
     earlier: null,
     change: null,
-    comparisonNote: 'Not compared: it reads complete months only',
+    comparisonNote: COMPLETE_MONTHS_NOT_COMPARED,
     assessment: 'neutral',
     confidence: tooFew === null ? data : unavailable(tooFew, data),
     calculation: {
       formula,
       inputs: [
         ...(month
-          ? [{ label: `Income in ${month.label}`, value: chf(month.amount), href: month.href }]
+          ? [
+              {
+                id: 'income' as const,
+                label: `Income in ${month.label}`,
+                value: chf(month.amount),
+                href: month.href,
+              },
+            ]
           : []),
-        { label: 'Complete months', value: { unit: 'count', amount: complete.length } },
+        {
+          id: 'completeMonths',
+          label: 'Complete months',
+          value: { unit: 'count', amount: complete.length },
+        },
       ],
       limits: [
-        'Only complete calendar months count, one with nothing booked included.',
+        ONLY_COMPLETE_MONTHS,
         'When several months share the amount, the latest is given.',
-        'Capital, Transfers and what is still Unclassified are left out.',
+        FLOWS_LEFT_OUT,
       ],
     },
     href: month?.href ?? totalHref('income'),

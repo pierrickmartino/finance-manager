@@ -6,7 +6,11 @@ import {
   presetDates,
   unpinnedPage,
 } from '@/lib/analytics/period';
-import { type FinancialHealth, HEALTH_DIMENSIONS } from '@/lib/financial-health/indicator';
+import {
+  type FinancialHealth,
+  HEALTH_DIMENSIONS,
+  type HealthDimension,
+} from '@/lib/financial-health/indicator';
 import { accountBalances, loadHeldBalances } from '../analytics/account-balances';
 import { type DataStart, loadDataStart } from '../analytics/data-start';
 import { loadComparison } from '../analytics/key-figure-change';
@@ -98,12 +102,9 @@ async function workOut(health: HealthReading): Promise<FinancialHealth> {
   const dimensions = await Promise.all(
     HEALTH_DIMENSIONS.map(async ({ id, label }) => {
       const result = await DIMENSIONS[id](health);
-      return {
-        ...result,
-        id,
-        label,
-        indicators: result.indicators.map((indicator) => ({ ...indicator, dimension: id })),
-      };
+      const indicators = result.indicators.map((indicator) => ({ ...indicator, dimension: id }));
+      // `DimensionLoaders` types each result by its `id`, which a lookup by one of several loses.
+      return { ...result, id, label, indicators } as HealthDimension;
     }),
   );
   return leadingBackTo(

@@ -8,13 +8,14 @@ import type {
 import { lifePolicyPath } from '@/lib/pension/links';
 import { realEstatePath } from '@/lib/real-estate/links';
 import type { BalanceSide, HeldAccount, HeldBalances } from '../analytics/account-balances';
-import { CURRENT_VALUE_MONTHS, isOldValue } from '../attention/pension';
+import { isOldValue } from '../attention/pension';
 import type { CompletenessEntry } from '../completeness';
 import type { ServiceContext } from '../context';
 import { getRateStatus } from '../fx';
 import { partialFor } from './confidence';
 import { accountReasons, FX_RATES_LINK } from './flow-confidence';
 import type { NamedKind, Naming } from './naming';
+import { BALANCE_CONFIDENCE } from './thresholds';
 
 /**
  * Data confidence (GLOSSARY) of an indicator read from today's balances: what is missing or in
@@ -109,7 +110,7 @@ export function oldValueReasons(
     const valued = periodDates({ from: valueDate, to: valueDate }, writeDate);
     return [
       {
-        text: `${naming.one(kind, name)} was last valued ${valued}, more than ${CURRENT_VALUE_MONTHS} months ago.`,
+        text: `${naming.one(kind, name)} was last valued ${valued}, more than ${BALANCE_CONFIDENCE.maxValueMonths} months ago.`,
         link,
       },
     ];

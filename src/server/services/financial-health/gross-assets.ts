@@ -1,10 +1,11 @@
 import { analyticsAccountsHref } from '@/lib/analytics/links';
 import type { GrossAssets, GrossAssetsPart } from '@/lib/financial-health/wealth';
 import type { HeldBalances } from '../analytics/account-balances';
+import { BALANCES_NOT_COMPARED, NO_GROSS_ASSETS } from './sentences';
+import { chf } from './figures';
 import type { HeldSide } from './balance-confidence';
 import { unavailable } from './confidence';
-import { chf } from './liquidity';
-import type { DimensionResult, HealthReading } from './reading';
+import type { HealthReading, Indicator } from './reading';
 
 /**
  * Financial health's gross assets: what the household holds before Debt, as the subtotals of
@@ -52,7 +53,7 @@ export async function readGrossAssets(health: HealthReading): Promise<GrossAsset
 export async function grossAssetsIndicator(
   health: HealthReading,
   assets: GrossAssets | null,
-): Promise<DimensionResult['indicators'][number]> {
+): Promise<Indicator> {
   const { reading, today } = health;
   const data = await health.balanceConfidence(SIDES.map(({ id }) => id));
   return {
@@ -63,15 +64,13 @@ export async function grossAssetsIndicator(
     reference: { kind: 'date', date: today },
     earlier: null,
     change: null,
-    comparisonNote: "Not compared: it reads today's balances",
+    comparisonNote: BALANCES_NOT_COMPARED,
     assessment: 'neutral',
-    confidence:
-      assets === null
-        ? unavailable('No balance counts in Liquid assets, Locked or Real Estate today.', data)
-        : data,
+    confidence: assets === null ? unavailable(NO_GROSS_ASSETS, data) : data,
     calculation: {
       formula: 'Liquid assets + Locked + Real Estate',
-      inputs: (assets?.parts ?? []).map(({ label, amount, href }) => ({
+      inputs: (assets?.parts ?? []).map(({ id, label, amount, href }) => ({
+        id,
         label,
         value: chf(amount),
         href,

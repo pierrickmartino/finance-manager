@@ -48,7 +48,7 @@ import {
   SPINE_CLASS,
 } from '../page-grid';
 import { PeriodControl } from '../period-control';
-import { LandOn } from '../land-on';
+import { LandOn } from '@/components/land-on';
 import { PeriodPendingProvider, PeriodPendingRegion } from '../period-pending';
 import { SpendingInsightsSection } from '../spending-insights';
 import { IncomeVsExpensePlaceholder } from '../card/income-vs-expense-card';

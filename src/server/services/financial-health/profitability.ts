@@ -1,22 +1,16 @@
-import type {
-  DataConfidence,
-  IndicatorChange,
-  IndicatorReference,
-} from '@/lib/financial-health/indicator';
+import type { DataConfidence, IndicatorReference } from '@/lib/financial-health/indicator';
 import type { ProfitAndLossRow, ProfitAndLossRowId } from '../analytics/profit-and-loss';
-import type { KeyFigureChange } from '../analytics/key-figure-change';
+import { FLOWS_LEFT_OUT } from './sentences';
+import { emptyWord, chfChange, unitChange } from './figures';
 import { unavailable } from './confidence';
-import { emptyWord } from './liquidity';
 import { monthlyProfitIndicators } from './monthly-profit';
-import type { DimensionResult, HealthReading } from './reading';
+import type { DimensionResult, HealthReading, Indicator } from './reading';
 
 /**
  * Financial health's Profitability: Profit, the Profit rate (GLOSSARY) and Income divided by
  * Expense over the Period, read off Analytics' Profit and loss, so the two pages agree; then how
  * regular Profit is, month by month.
  */
-
-type Indicator = DimensionResult['indicators'][number];
 
 /** The rows Profitability reads, over the Period. */
 interface ProfitRows {
@@ -25,35 +19,9 @@ interface ProfitRows {
   profit: ProfitAndLossRow;
 }
 
-const LEFT_OUT = 'Capital, Transfers and what is still Unclassified are left out.';
-
 /** Profit as a share of Income; none when Income is zero or negative (GLOSSARY: Profit rate). */
 const rateOf = (profit: number, income: number): number | null =>
   income > 0 ? profit / income : null;
-
-/** A CHF amount's change, as the Profit and loss gives it. */
-export const chfChange = ({ amount, percent, direction, isGood, label, href }: KeyFigureChange) =>
-  ({ unit: 'chf', amount, percent, direction, isGood, label, href }) satisfies IndicatorChange;
-
-/** A rate's or a ratio's change, over the Transactions Profit's own compares; up is good for both. */
-export function unitChange(
-  unit: 'percentagePoints' | 'ratio',
-  now: number,
-  before: number,
-  profit: KeyFigureChange,
-): IndicatorChange {
-  const amount = now - before;
-  const direction = amount > 0 ? 'up' : amount < 0 ? 'down' : 'flat';
-  return {
-    unit,
-    amount,
-    percent: null,
-    direction,
-    isGood: direction === 'flat' ? null : direction === 'up',
-    label: profit.label,
-    href: profit.href,
-  };
-}
 
 function profitIndicator(
   { income, expense, profit }: ProfitRows,
@@ -75,10 +43,20 @@ function profitIndicator(
     calculation: {
       formula: 'Income − Expense',
       inputs: [
-        { label: 'Income', value: { unit: 'chf', amount: income.value }, href: income.href },
-        { label: 'Expense', value: { unit: 'chf', amount: expense.value }, href: expense.href },
+        {
+          id: 'income',
+          label: 'Income',
+          value: { unit: 'chf', amount: income.value },
+          href: income.href,
+        },
+        {
+          id: 'expense',
+          label: 'Expense',
+          value: { unit: 'chf', amount: expense.value },
+          href: expense.href,
+        },
       ],
-      limits: [LEFT_OUT],
+      limits: [FLOWS_LEFT_OUT],
     },
     href: profit.href,
     links: [],
@@ -121,10 +99,20 @@ function profitRateIndicator(
     calculation: {
       formula: 'Profit ÷ Income',
       inputs: [
-        { label: 'Profit', value: { unit: 'chf', amount: profit.value }, href: profit.href },
-        { label: 'Income', value: { unit: 'chf', amount: income.value }, href: income.href },
+        {
+          id: 'profit',
+          label: 'Profit',
+          value: { unit: 'chf', amount: profit.value },
+          href: profit.href,
+        },
+        {
+          id: 'income',
+          label: 'Income',
+          value: { unit: 'chf', amount: income.value },
+          href: income.href,
+        },
       ],
-      limits: [LEFT_OUT, 'There is no rate when Income is zero or negative.'],
+      limits: [FLOWS_LEFT_OUT, 'There is no rate when Income is zero or negative.'],
     },
     href: profit.href,
     links: [],
@@ -164,10 +152,20 @@ function incomeToExpenseIndicator(
     calculation: {
       formula: 'Income ÷ Expense',
       inputs: [
-        { label: 'Income', value: { unit: 'chf', amount: income.value }, href: income.href },
-        { label: 'Expense', value: { unit: 'chf', amount: expense.value }, href: expense.href },
+        {
+          id: 'income',
+          label: 'Income',
+          value: { unit: 'chf', amount: income.value },
+          href: income.href,
+        },
+        {
+          id: 'expense',
+          label: 'Expense',
+          value: { unit: 'chf', amount: expense.value },
+          href: expense.href,
+        },
       ],
-      limits: [LEFT_OUT, 'There is no ratio when Expense is zero or negative.'],
+      limits: [FLOWS_LEFT_OUT, 'There is no ratio when Expense is zero or negative.'],
     },
     // Profit's Transactions are those of Income and of Expense.
     href: profit.href,
@@ -175,7 +173,9 @@ function incomeToExpenseIndicator(
   };
 }
 
-export async function profitability(health: HealthReading): Promise<DimensionResult> {
+export async function profitability(
+  health: HealthReading,
+): Promise<DimensionResult<'profitability'>> {
   const { from, to } = health.reading;
   const [{ rows, comparisonNote }, confidence, monthly, { period }] = await Promise.all([
     health.profitAndLoss,

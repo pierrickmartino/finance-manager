@@ -5,6 +5,7 @@ import { useFormatter } from '@/components/formatter-provider';
 import { GoLink } from '@/components/links';
 import type { MortgageRisk } from '@/lib/financial-health/debt';
 import { valueWords } from '@/lib/financial-health/words';
+import type { DebtDimension } from '@/lib/financial-health/indicator';
 import { DimensionSection, type DimensionProps } from '../dimension-section';
 
 /** What a rise in rates assumes, how much of the debt it would reach now, and where to try one. */
@@ -27,7 +28,7 @@ function RateRiseNote({ risk: { saron, rateStressHref } }: { risk: MortgageRisk 
 }
 
 /** Financial health's Debt and financing, with what its figures of a rise in rates assume. */
-export function DebtSection({ dimension, insights }: DimensionProps): ReactElement {
+export function DebtSection({ dimension, insights }: DimensionProps<DebtDimension>): ReactElement {
   const { mortgageRisk } = dimension;
   return (
     <DimensionSection dimension={dimension} insights={insights}>

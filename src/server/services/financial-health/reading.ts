@@ -1,8 +1,8 @@
 import type { DateWriter } from '@/lib/analytics/period';
 import type {
   DimensionId,
+  DimensionOf,
   FinancialIndicator,
-  HealthDimension,
 } from '@/lib/financial-health/indicator';
 import type { AccountBalancesCard } from '@/lib/analytics/cards';
 import type { HeldBalances } from '../analytics/account-balances';
@@ -54,12 +54,16 @@ export interface HealthReading {
   balanceConfidence: BalanceConfidence;
 }
 
+/** An indicator as its module returns it: the entry point names its dimension. */
+export type Indicator = Omit<FinancialIndicator, 'dimension'>;
+
 /** What a dimension's module returns; the entry point names it. */
-export type DimensionResult = Omit<HealthDimension, 'id' | 'label' | 'indicators'> & {
-  indicators: readonly Omit<FinancialIndicator, 'dimension'>[];
+export type DimensionResult<Id extends DimensionId> = Omit<
+  DimensionOf<Id>,
+  'id' | 'label' | 'indicators'
+> & { indicators: readonly Indicator[] };
+
+/** Each dimension's module: its indicators over a reading, and what it alone draws. */
+export type DimensionLoaders = {
+  readonly [Id in DimensionId]: (health: HealthReading) => Promise<DimensionResult<Id>>;
 };
-
-/** A dimension's module: its indicators over a reading. */
-export type DimensionLoader = (health: HealthReading) => Promise<DimensionResult>;
-
-export type DimensionLoaders = Readonly<Record<DimensionId, DimensionLoader>>;

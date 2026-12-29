@@ -40,7 +40,7 @@ async function readNetWorth(health: HealthReading): Promise<NetWorthReading> {
   };
 }
 
-export async function wealth(health: HealthReading): Promise<DimensionResult> {
+export async function wealth(health: HealthReading): Promise<DimensionResult<'wealth'>> {
   const [netWorth, statement] = await Promise.all([readNetWorth(health), health.profitAndLoss]);
   const [pension, changes, causes, grossAssets, equity] = await Promise.all([
     netWorthIncludingPensionIndicator(health, netWorth),

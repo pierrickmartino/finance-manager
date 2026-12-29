@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixToday, openDrill, originOf, seedClassified } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { indicatorOf, readHealth } from '@test/support/financial-health';
+import { dimensionOf } from '@/lib/financial-health/indicator';
 import { openTestAccount } from '@test/support/tax';
 import { presetPeriod } from '@/lib/analytics/period';
 import type { FinancialHealth } from '@/lib/financial-health/indicator';
@@ -268,8 +269,7 @@ describe('Income-to-expense ratio', () => {
 });
 
 describe('Profit per month', () => {
-  const chartOf = (health: FinancialHealth) =>
-    health.dimensions.find(({ id }) => id === 'profitability')!.monthlyProfit!;
+  const chartOf = (health: FinancialHealth) => dimensionOf(health, 'profitability').monthlyProfit;
 
   it('gives every month of the Period, partial ones set apart, adding up to Profit', async () => {
     await seed(THREE_COMPLETE);

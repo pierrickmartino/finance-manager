@@ -1,20 +1,16 @@
 import type { DataConfidence, IndicatorValue } from '@/lib/financial-health/indicator';
 import type { FlowFigureId } from '../analytics/flow-figures';
+import { COMPLETE_MONTHS_NOT_COMPARED, FLOWS_LEFT_OUT, ONLY_COMPLETE_MONTHS } from './sentences';
 import { unavailable } from './confidence';
 import type { MonthlyFigures } from './monthly';
-import type { DimensionResult } from './reading';
+import type { Indicator } from './reading';
 
 /**
  * How regular Profit is, for Financial health's Profitability: what a complete calendar month of
  * the Period leaves on average, and how many of them leave something.
  */
 
-type Indicator = DimensionResult['indicators'][number];
-
-export const MONTHLY_LIMITS = [
-  'Only complete calendar months count, one with nothing booked included.',
-  'Capital, Transfers and what is still Unclassified are left out.',
-] as const;
+export const MONTHLY_LIMITS = [ONLY_COMPLETE_MONTHS, FLOWS_LEFT_OUT] as const;
 
 export const count = (amount: number): IndicatorValue => ({ unit: 'count', amount });
 
@@ -27,7 +23,7 @@ export const monthlyIndicator = (
   reference,
   earlier: null,
   change: null,
-  comparisonNote: 'Not compared: it reads complete months only',
+  comparisonNote: COMPLETE_MONTHS_NOT_COMPARED,
   assessment: 'neutral' as const,
   confidence: tooFew === null ? data : unavailable(tooFew, data),
   href: totalHref(figure),
@@ -46,11 +42,12 @@ function averageMonthlyProfit(monthly: MonthlyFigures, data: DataConfidence): In
       formula: 'Profit over the complete months ÷ number of complete months',
       inputs: [
         {
+          id: 'overCompleteMonths',
           label: 'Profit over the complete months',
           value: { unit: 'chf', amount: totals.profit },
           href: totalHref('profit'),
         },
-        { label: 'Complete months', value: count(complete.length) },
+        { id: 'completeMonths', label: 'Complete months', value: count(complete.length) },
       ],
       limits: MONTHLY_LIMITS,
     },
@@ -69,8 +66,12 @@ function profitableMonths(monthly: MonthlyFigures, data: DataConfidence): Indica
     calculation: {
       formula: 'Complete months with a Profit above zero ÷ complete months',
       inputs: [
-        { label: 'Months with a Profit above zero', value: count(profitable) },
-        { label: 'Complete months', value: count(complete.length) },
+        {
+          id: 'profitableMonths',
+          label: 'Months with a Profit above zero',
+          value: count(profitable),
+        },
+        { id: 'completeMonths', label: 'Complete months', value: count(complete.length) },
       ],
       limits: [...MONTHLY_LIMITS, 'A month at exactly zero is not a profitable one.'],
     },

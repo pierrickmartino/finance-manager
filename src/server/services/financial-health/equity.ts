@@ -3,9 +3,10 @@ import { totalEquity } from '@/lib/mortgages/equity';
 import { mortgagePath, MORTGAGES_PATH } from '@/lib/mortgages/links';
 import { realEstatePath } from '@/lib/real-estate/links';
 import { listMortgageAccounts, type MortgagesOverview } from '../mortgages';
+import { BALANCES_NOT_COMPARED, MORTGAGES_ONLY, NO_FX_RATE, UNSECURED_LEFT_OUT } from './sentences';
+import { chf } from './figures';
 import { bothConfidences, partialFor, unavailable } from './confidence';
-import { chf } from './liquidity';
-import type { DimensionResult, HealthReading } from './reading';
+import type { HealthReading, Indicator } from './reading';
 
 /** Financial health's Equity (GLOSSARY), the Mortgages page's own figure. */
 
@@ -44,9 +45,7 @@ const securedOwedMinor = ({ realEstate, totals }: MortgagesOverview, equityMinor
   realEstate.length === 0 || equityMinor === null ? null : totals.valueMinor - equityMinor;
 
 /** Null with neither Real Estate nor a Mortgage: there is nothing it could be of. */
-export async function equityIndicator(
-  health: HealthReading,
-): Promise<DimensionResult['indicators'][number] | null> {
+export async function equityIndicator(health: HealthReading): Promise<Indicator | null> {
   const overview = await health.mortgages;
   if (overview.realEstate.length + overview.unsecured.length === 0) return null;
   const data = await securedMortgagesConfidence(health);
@@ -60,30 +59,26 @@ export async function equityIndicator(
     reference: { kind: 'date', date: health.today },
     earlier: null,
     change: null,
-    comparisonNote: "Not compared: it reads today's balances",
+    comparisonNote: BALANCES_NOT_COMPARED,
     assessment: 'neutral',
-    confidence:
-      equityMinor === null
-        ? unavailable('A Mortgage has no FX rate to convert what it owes to CHF.', data)
-        : data,
+    confidence: equityMinor === null ? unavailable(NO_FX_RATE, data) : data,
     calculation: {
       formula: 'Real Estate value − Outstanding balance of the Mortgages secured on it',
       inputs: [
         {
+          id: 'realEstateValue',
           label: 'Real Estate value',
           value: chf(overview.totals.valueMinor),
           href: MORTGAGES_PATH,
         },
         {
+          id: 'securedBalance',
           label: 'Outstanding balance secured on it',
           value: owedMinor === null ? null : chf(owedMinor),
           href: MORTGAGES_PATH,
         },
       ],
-      limits: [
-        'It counts Mortgages only, never another loan.',
-        'A Mortgage naming no Real Estate is left out.',
-      ],
+      limits: [MORTGAGES_ONLY, UNSECURED_LEFT_OUT],
     },
     href: MORTGAGES_PATH,
     links: [],
