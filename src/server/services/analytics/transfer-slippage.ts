@@ -28,19 +28,22 @@ interface SideRow {
   currency: string;
 }
 
+/** SQL: every side of every Transfer, a whole Transaction or a Split line. */
+export const TRANSFER_SIDES = `SELECT t.transfer_id, t.booking_date, t.amount_minor, t.account_id, a.currency
+       FROM "transaction" t JOIN account a ON a.id = t.account_id
+       WHERE t.transfer_id IS NOT NULL
+       UNION ALL
+       SELECT l.transfer_id, t.booking_date, l.amount_minor, t.account_id, a.currency
+       FROM split_line l
+       JOIN "transaction" t ON t.id = l.transaction_id
+       JOIN account a ON a.id = t.account_id
+       WHERE l.transfer_id IS NOT NULL`;
+
 /** Both sides of every cross-currency Transfer whose later side is after `from`, up to `to`. */
 async function crossCurrencySides(ctx: ServiceContext, { from, to }: DateSpan): Promise<SideRow[]> {
   const result = await ctx.db.query<SideRow>(
     `WITH side AS (
-       SELECT t.transfer_id, t.booking_date, t.amount_minor, a.currency
-       FROM "transaction" t JOIN account a ON a.id = t.account_id
-       WHERE t.transfer_id IS NOT NULL
-       UNION ALL
-       SELECT l.transfer_id, t.booking_date, l.amount_minor, a.currency
-       FROM split_line l
-       JOIN "transaction" t ON t.id = l.transaction_id
-       JOIN account a ON a.id = t.account_id
-       WHERE l.transfer_id IS NOT NULL
+       ${TRANSFER_SIDES}
      ),
      crossing AS (
        SELECT transfer_id FROM side GROUP BY transfer_id

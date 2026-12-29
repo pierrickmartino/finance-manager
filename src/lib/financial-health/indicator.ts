@@ -1,6 +1,6 @@
 import type { MortgageRisk } from './debt';
 import type { MonthlyAmount } from './monthly';
-import type { GrossAssets, NetWorthBridge } from './wealth';
+import type { GrossAssets, NetWorthBridge, OtherBalanceCauses } from './wealth';
 
 /**
  * What Financial health returns (GLOSSARY: Financial health, Financial indicator; ADR-0062): the
@@ -140,6 +140,8 @@ export interface HealthDimension {
   mortgageRisk?: MortgageRisk | null;
   /** Wealth accumulation's bridge from opening to closing Net worth; null when it has no value. */
   netWorthBridge?: NetWorthBridge | null;
+  /** What Other balance changes are traced to; null when nothing is, and they come to zero. */
+  otherBalanceCauses?: OtherBalanceCauses | null;
   /** Wealth accumulation's gross assets, by side; null when nothing counts in them. */
   grossAssets?: GrossAssets | null;
 }

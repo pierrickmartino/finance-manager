@@ -35,6 +35,34 @@ export interface NetWorthBridge {
   closing: BridgeEnd;
 }
 
+/** What Other balance changes are traced to, in the order they are told. */
+export const BALANCE_CAUSES = [
+  { kind: 'openingBalance', label: 'Opening balance' },
+  { kind: 'balanceSnapshots', label: 'Balance snapshots' },
+  { kind: 'noFxRate', label: 'No FX rate' },
+  { kind: 'inTransit', label: 'Transfers in transit' },
+] as const;
+
+export type BalanceCauseKind = (typeof BALANCE_CAUSES)[number]['kind'];
+
+/** What one kind of cause did to Net worth on one Account over the Period. */
+export interface BalanceCause {
+  kind: BalanceCauseKind;
+  accountName: string;
+  /** Never zero. */
+  amount: number;
+  /** The Account's page, over the same Period. */
+  href: string;
+}
+
+/** Every cause, plus what is not traced, is Other balance changes. */
+export interface OtherBalanceCauses {
+  /** Other balance changes, the Profit and loss's row. */
+  total: number;
+  causes: readonly BalanceCause[];
+  notTraced: number;
+}
+
 export interface GrossAssetsPart {
   id: 'liquidAssets' | 'locked' | 'realEstate';
   label: string;
