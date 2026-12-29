@@ -15,6 +15,8 @@ import { getFormatter } from '@/server/formatter';
 import { loadFinancialHealth } from '@/server/services/financial-health';
 import { HealthPlaceholder } from './health-placeholder';
 import { HealthSections } from './health-sections';
+import { PrototypeSwitcher } from './prototype/switcher';
+import { variantFrom } from './prototype/variants';
 
 export const metadata: Metadata = { title: `${FINANCIAL_HEALTH} · Finance Manager` };
 
@@ -27,10 +29,11 @@ export const metadata: Metadata = { title: `${FINANCIAL_HEALTH} · Finance Manag
 export default async function FinancialHealthPage({
   searchParams,
 }: {
-  searchParams: Promise<{ period?: string | string[] }>;
+  searchParams: Promise<{ period?: string | string[]; variant?: string | string[] }>;
 }): Promise<ReactElement> {
   const params = await searchParams;
   const period = periodFromParams(params);
+  const variant = variantFrom(params.variant);
   const [ctx, fmt] = await Promise.all([getServiceContext(), getFormatter()]);
   const { reading, today, presetDates, health } = await loadFinancialHealth(ctx, period, fmt.date);
 
@@ -60,10 +63,11 @@ export default async function FinancialHealthPage({
               frame="ledger"
               placeholder={<HealthPlaceholder />}
             >
-              <HealthSections health={health} fmt={fmt} />
+              <HealthSections health={health} fmt={fmt} variant={variant} />
             </StreamedSection>
           )}
         </PeriodPendingRegion>
+        <PrototypeSwitcher current={variant} />
       </section>
     </PeriodPendingProvider>
   );
