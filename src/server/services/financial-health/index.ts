@@ -24,6 +24,7 @@ import { incomeStability } from './income-stability';
 import { withInsights } from './insights';
 import { liquidity } from './liquidity';
 import { loadMonthly } from './monthly';
+import { BY_NAME, type Naming } from './naming';
 import { profitability } from './profitability';
 import type { DimensionLoaders, HealthReading } from './reading';
 import { spendingStructure } from './spending-structure';
@@ -62,7 +63,7 @@ function startReading(
   ctx: ServiceContext,
   reading: AnalyticsReading,
   dataStart: DataStart,
-  writeDate?: DateWriter,
+  { naming, writeDate }: { naming: Naming; writeDate?: DateWriter },
 ): HealthReading {
   const heldBalances = loadHeldBalances(ctx, reading.to);
   const comparison = loadComparison(ctx, reading, dataStart, writeDate);
@@ -73,6 +74,7 @@ function startReading(
     today: reading.to,
     reading,
     writeDate,
+    naming,
     dataStart,
     accountBalances: accountBalances(ctx, reading.to, heldBalances),
     heldBalances,
@@ -81,11 +83,12 @@ function startReading(
     netWorthTrend: trend,
     profitAndLoss: profitAndLoss(ctx, reading, { comparison, trend }),
     monthly: loadMonthly(ctx, reading),
-    flowConfidence: flowConfidence(ctx, completeness, writeDate),
+    flowConfidence: flowConfidence(ctx, completeness, { naming, writeDate }),
     balanceConfidence: balanceConfidence(ctx, {
       today: reading.to,
       held: heldBalances,
       completeness,
+      naming,
       writeDate,
     }),
   };
@@ -111,12 +114,14 @@ async function workOut(health: HealthReading): Promise<FinancialHealth> {
 
 /**
  * Financial health over a Period, cut to the data as Analytics' is (`readingOf`). Every Drill-down
- * leads back to the page with its Period.
+ * leads back to the page with its Period. Its texts name Accounts and the rest unless `naming` says
+ * otherwise; Other balance changes' causes (`accountName`) always do.
  */
 export async function loadFinancialHealth(
   ctx: ServiceContext,
   period: Period,
   writeDate?: DateWriter,
+  naming: Naming = BY_NAME,
 ): Promise<FinancialHealthView> {
   const today = swissToday();
   const dataStart = await loadDataStart(ctx);
@@ -132,6 +137,6 @@ export async function loadFinancialHealth(
     health:
       dataStart.firstTransaction === null
         ? null
-        : workOut(startReading(ctx, reading, dataStart, writeDate)),
+        : workOut(startReading(ctx, reading, dataStart, { naming, writeDate })),
   };
 }

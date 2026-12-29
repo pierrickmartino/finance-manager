@@ -16,6 +16,7 @@ import { runReportQuery } from '../reporting';
 import type { DateSpan } from '../reporting/periods';
 import type { ReportQueryInput } from '../reporting/query';
 import { COMPLETE } from './confidence';
+import type { Naming } from './naming';
 import { FLOW_CONFIDENCE } from './thresholds';
 
 /**
@@ -56,9 +57,10 @@ const overlaps = (a: DateSpan, b: DateSpan): boolean => a.from <= b.to && b.from
 export function accountReasons(
   { account, dataEnd, problems }: CompletenessEntry,
   dates: DateSpan | null,
-  writeDate?: DateWriter,
+  { naming, writeDate }: { naming: Naming; writeDate?: DateWriter },
 ): ConfidenceReason[] {
-  const { id, name } = account;
+  const { id } = account;
+  const name = naming.one('Account', account.name);
   const written = (date: string) => periodDates({ from: date, to: date }, writeDate);
   const importFile = { label: 'Import a file', href: manageSectionHref(id, 'import-file') };
   const gaps = problems.filter(
@@ -185,7 +187,7 @@ function unclassifiedFinding(
 export function flowConfidence(
   ctx: ServiceContext,
   completeness: Promise<readonly CompletenessEntry[]>,
-  writeDate?: DateWriter,
+  words: { naming: Naming; writeDate?: DateWriter },
 ): FlowConfidence {
   const accounts = loadFlowAccounts(ctx, completeness);
   const read = async (dates: DateSpan): Promise<DataConfidence> => {
@@ -193,7 +195,7 @@ export function flowConfidence(
     const money = await loadFlowMoney(ctx, ids, dates);
     const unclassified = unclassifiedFinding(money, dates);
     const reasons = [
-      ...entries.flatMap((entry) => accountReasons(entry, dates, writeDate)),
+      ...entries.flatMap((entry) => accountReasons(entry, dates, words)),
       ...unconvertedReasons(money),
       ...unclassified.reasons,
     ];

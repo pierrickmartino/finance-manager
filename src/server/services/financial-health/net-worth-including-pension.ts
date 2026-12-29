@@ -9,7 +9,7 @@ import type { DimensionResult, HealthReading } from './reading';
 /** Net worth including pension (GLOSSARY), as Analytics' Account balances Card gives it, always
  * named in full; null when no Pension asset is worth anything today. */
 export async function netWorthIncludingPensionIndicator(
-  { ctx, today, writeDate }: HealthReading,
+  { ctx, today, naming, writeDate }: HealthReading,
   netWorth: NetWorthReading,
 ): Promise<DimensionResult['indicators'][number] | null> {
   const { pension } = netWorth.card;
@@ -19,9 +19,10 @@ export async function netWorthIncludingPensionIndicator(
   const old = oldValueReasons(
     assets.map((asset) => ({
       ...asset,
+      kind: 'Pension asset' as const,
       link: { label: 'Update its value', href: pensionAssetPath(asset.id) },
     })),
-    { today, writeDate },
+    { today, naming, writeDate },
   );
   return {
     id: 'netWorthIncludingPension',

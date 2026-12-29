@@ -2,10 +2,11 @@ import { analyticsDrillUrl } from '@/lib/analytics/links';
 import type { DataConfidence } from '@/lib/financial-health/indicator';
 import type { MortgageRisk } from '@/lib/financial-health/debt';
 import { RATE_STRESS_HREF } from '@/lib/mortgages/links';
-import { type RateStress, withheldWords } from '@/lib/mortgages/rate-stress';
+import { type RateStress, type WithheldReason, withheldWords } from '@/lib/mortgages/rate-stress';
 import { PROFIT_CELL, rateStressDates, rateStressProfitQuery } from '../mortgages';
 import { bothConfidences, unavailable } from './confidence';
 import { chf, emptyWord } from './liquidity';
+import type { Naming } from './naming';
 import { NO_FX_RATE, onToday, type Owed, owedInput } from './outstanding-balance';
 import type { DimensionResult, HealthReading } from './reading';
 
@@ -48,12 +49,20 @@ export function interestSensitivityIndicator(
   };
 }
 
+/** Why the Rate stress test compares nothing, naming its Mortgages as `naming` does. */
+const withheldBy = (withheld: WithheldReason, naming: Naming): string =>
+  withheldWords(
+    withheld.kind === 'noInterest'
+      ? { ...withheld, mortgages: [naming.several('Mortgage', withheld.mortgages)] }
+      : withheld,
+  );
+
 /** Why there is no headroom; null when there is one. */
-function noHeadroom(stress: RateStress): string | null {
+function noHeadroom(stress: RateStress, naming: Naming): string | null {
   if (stress.kind === 'noFxRate') return NO_FX_RATE;
   if (stress.kind === 'noDebt') return 'The Mortgages owe nothing today.';
   const { withheld, profitMinor } = stress.year;
-  if (withheld) return `The Rate stress test withholds it: ${withheldWords(withheld)}.`;
+  if (withheld) return `The Rate stress test withholds it: ${withheldBy(withheld, naming)}.`;
   if (profitMinor <= 0) return `Profit over the last 12 months is ${emptyWord(profitMinor)}.`;
   return null;
 }
@@ -67,7 +76,7 @@ export async function rateHeadroomIndicator(
   const dates = rateStressDates(health.today);
   const data = bothConfidences(balances, await health.flowConfidence(dates));
   const ready = stress.kind === 'ready' ? stress : null;
-  const reason = noHeadroom(stress);
+  const reason = noHeadroom(stress, health.naming);
   const profitHref = analyticsDrillUrl(
     health.reading.page,
     rateStressProfitQuery(dates),

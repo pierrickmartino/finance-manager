@@ -16,6 +16,7 @@ import type { ReportTable } from '../reporting';
 import type { BalanceConfidence } from './balance-confidence';
 import type { FlowConfidence } from './flow-confidence';
 import type { MonthlyFigures } from './monthly';
+import type { Naming } from './naming';
 
 /**
  * What every dimension reads: the page's Period resolved on today, and what more than one of them
@@ -29,6 +30,8 @@ export interface HealthReading {
   reading: AnalyticsReading;
   /** How the page writes its dates; in words without one. */
   writeDate?: DateWriter;
+  /** How its texts call the household's Accounts, Mortgages and the rest. */
+  naming: Naming;
   /** What changes are compared with: the Comparison period, and how far back the data goes. */
   comparison: Promise<Comparison>;
   /** Analytics' Net worth trend: at the end of the day before the Period first, today last. */

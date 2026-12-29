@@ -1,10 +1,13 @@
 import { NO_PINS, type CardPeriods, type Period } from '@/lib/analytics/period';
 import { listAccountBalances, type AccountBalance } from '../../accounts/balances';
 import type { ServiceContext } from '../../context';
+import { type FinancialHealthView, loadFinancialHealth } from '../../financial-health';
+import { BY_KIND } from '../../financial-health/naming';
 import { loadAnalytics, type AnalyticsView } from '..';
 import { accountBalancesSection } from './account-balances';
 import { capitalMovementsSection } from './capital-movements';
 import { eurFxRateSection } from './eur-fx-rate';
+import { financialHealthSection } from './financial-health';
 import { incomeByCategorySection } from './income-by-category';
 import { keyFiguresSection } from './key-figures';
 import { profitAndLossSection } from './profit-and-loss';
@@ -16,9 +19,13 @@ import { spendingInsightsSection } from './spending-insights';
  * The Critique prompt (GLOSSARY, ADR-0040): text built from Analytics as read, for the
  * reader to copy into an AI assistant of their choice. It is built from `loadAnalytics` over the
  * page's Period and Card Periods, and the existing `listAccountBalances` for the Account rows the
- * page's Card sums by Bank: no queries of its own, so its figures and Periods are the page's. It carries figures only: no Transaction, Payee, Bank, IBAN or account number.
+ * page's Card sums by Bank: no queries of its own, so its figures and Periods are the page's. Its
+ * last section is Financial health over the page's Period, from `loadFinancialHealth`, its page's
+ * own service (ADR-0062). It carries figures only: no Transaction, Payee, Bank, IBAN or account
+ * number.
  *
- * The text is English Markdown: the fixed preamble, then one `##` section per Card, in page order.
+ * The text is English Markdown: the fixed preamble, then one `##` section per Card, in page order,
+ * then Financial health.
  * Each section is built by its own `CritiqueSection` (`./<section>.ts`) from what was read, with
  * no reads of its own; adding a section is that module and its line in `SECTIONS`.
  */
@@ -34,11 +41,13 @@ export const CRITIQUE_PREAMBLE = [
 ].join('\n');
 
 /**
- * What every section is built from: the page's view, and each Account's balance today (Account
- * balances' per-Account lines, which the page's Card only sums by Bank), read once for the prompt.
+ * What every section is built from: the page's view, each Account's balance today (Account
+ * balances' per-Account lines, which the page's Card only sums by Bank), and Financial health over
+ * the page's Period with nothing named, read once for the prompt.
  */
 export interface CritiqueInput extends AnalyticsView {
   accountBalances: readonly AccountBalance[];
+  financialHealth: FinancialHealthView;
 }
 
 /**
@@ -47,7 +56,7 @@ export interface CritiqueInput extends AnalyticsView {
  */
 export type CritiqueSection = (input: CritiqueInput) => Promise<string>;
 
-/** The prompt's sections, in the order the page shows their Cards. */
+/** The prompt's sections, in the order the page shows their Cards, then Financial health. */
 const SECTIONS: readonly CritiqueSection[] = [
   keyFiguresSection,
   profitAndLossSection,
@@ -58,13 +67,14 @@ const SECTIONS: readonly CritiqueSection[] = [
   capitalMovementsSection,
   profitPerIntervalSection,
   eurFxRateSection,
+  financialHealthSection,
 ];
 
 /**
  * Builds the Critique prompt over a Period and its Card Periods (none by default), as Analytics
- * reads them, with each Account's balance today. Every section `loadAnalytics` starts is settled
- * before the text is returned or a failure thrown, those the prompt leaves out included, so no
- * query outlives the request.
+ * reads them, with each Account's balance today and Financial health over the Period. Every section
+ * `loadAnalytics` starts, and Financial health, is settled before the text is returned or a failure
+ * thrown, those the prompt leaves out included, so no query outlives the request.
  */
 export async function buildCritiquePrompt(
   ctx: ServiceContext,
@@ -72,13 +82,15 @@ export async function buildCritiquePrompt(
   cardPeriods: CardPeriods = NO_PINS,
 ): Promise<string> {
   const view = await loadAnalytics(ctx, period, cardPeriods);
-  const settled = Promise.allSettled(Object.values(view.sections));
+  const settled = [Promise.allSettled(Object.values(view.sections))];
   try {
+    const financialHealth = await loadFinancialHealth(ctx, period, undefined, BY_KIND);
+    settled.push(Promise.allSettled([financialHealth.health]));
     const accountBalances = await listAccountBalances(ctx, { date: view.today });
-    const input: CritiqueInput = { ...view, accountBalances };
+    const input: CritiqueInput = { ...view, accountBalances, financialHealth };
     const sections = await Promise.all(SECTIONS.map((build) => build(input)));
     return `${[CRITIQUE_PREAMBLE, ...sections].join('\n\n')}\n`;
   } finally {
-    await settled;
+    await Promise.all(settled);
   }
 }

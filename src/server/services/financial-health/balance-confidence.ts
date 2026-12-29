@@ -14,6 +14,7 @@ import type { ServiceContext } from '../context';
 import { getRateStatus } from '../fx';
 import { partialFor } from './confidence';
 import { accountReasons, FX_RATES_LINK } from './flow-confidence';
+import type { NamedKind, Naming } from './naming';
 
 /**
  * Data confidence (GLOSSARY) of an indicator read from today's balances: what is missing or in
@@ -53,6 +54,7 @@ interface BalanceSources {
   today: string;
   held: Promise<HeldBalances>;
   completeness: Promise<readonly CompletenessEntry[]>;
+  naming: Naming;
   writeDate?: DateWriter;
 }
 
@@ -68,7 +70,11 @@ export const isForeign = ({ account }: HeldAccount): boolean => account.currency
 /** Accounts whose balance needs an FX rate: an empty one is zero at any rate. */
 const needsRate = (held: HeldAccount): boolean => isForeign(held) && held.balanceMinor !== 0;
 
-function fxReasons(accounts: readonly HeldAccount[], staleReason: string | null) {
+function fxReasons(
+  accounts: readonly HeldAccount[],
+  staleReason: string | null,
+  naming: Naming,
+): ConfidenceReason[] {
   const foreign = accounts.filter(needsRate);
   const stale: ConfidenceReason[] =
     foreign.length > 0 && staleReason !== null
@@ -77,7 +83,7 @@ function fxReasons(accounts: readonly HeldAccount[], staleReason: string | null)
   const missing = foreign
     .filter(({ chf }) => chf === null)
     .map(({ account }): ConfidenceReason => ({
-      text: `${account.name} has no FX rate and is not counted.`,
+      text: `${naming.one('Account', account.name)} has no FX rate and is not counted.`,
       link: FX_RATES_LINK,
     }));
   return [...stale, ...missing];
@@ -85,6 +91,7 @@ function fxReasons(accounts: readonly HeldAccount[], staleReason: string | null)
 
 /** A value entered by hand, with where its next one is entered. */
 interface EnteredValue {
+  kind: NamedKind;
   name: string;
   valueDate: string | null;
   valueMinor: number;
@@ -94,15 +101,15 @@ interface EnteredValue {
 /** A reason for each value too old to stand today (`isOldValue`); reads nothing, writes nothing. */
 export function oldValueReasons(
   values: readonly EnteredValue[],
-  { today, writeDate }: { today: string; writeDate?: DateWriter },
+  { today, naming, writeDate }: { today: string; naming: Naming; writeDate?: DateWriter },
 ): ConfidenceReason[] {
   return values.flatMap((value) => {
-    const { name, valueDate, link } = value;
+    const { kind, name, valueDate, link } = value;
     if (valueDate === null || !isOldValue(value, today)) return [];
     const valued = periodDates({ from: valueDate, to: valueDate }, writeDate);
     return [
       {
-        text: `${name} was last valued ${valued}, more than ${CURRENT_VALUE_MONTHS} months ago.`,
+        text: `${naming.one(kind, name)} was last valued ${valued}, more than ${CURRENT_VALUE_MONTHS} months ago.`,
         link,
       },
     ];
@@ -121,12 +128,14 @@ function enteredValues(
       .filter(({ side }) => sides.includes(side))
       .map((policy) => ({
         ...policy,
+        kind: 'Life policy' as const,
         link: { label: 'Update its value', href: lifePolicyPath(policy.id) },
       })),
     ...realEstate
       .filter(() => sides.includes('realEstate'))
       .map((valued) => ({
         ...valued,
+        kind: 'Real Estate' as const,
         link: { label: 'Add a Valuation', href: realEstatePath(valued.id) },
       })),
   ];
@@ -144,8 +153,8 @@ export function balanceConfidence(ctx: ServiceContext, sources: BalanceSources):
     return partialFor([
       ...entries
         .filter(({ account }) => ids.has(account.id))
-        .flatMap((entry) => accountReasons(balanceProblems(entry), null, sources.writeDate)),
-      ...(part.convertsToChf === false ? [] : fxReasons(accounts, staleReason)),
+        .flatMap((entry) => accountReasons(balanceProblems(entry), null, sources)),
+      ...(part.convertsToChf === false ? [] : fxReasons(accounts, staleReason, sources.naming)),
       ...oldValueReasons(enteredValues(held, sides, part), sources),
     ]);
   };

@@ -27,13 +27,13 @@ export async function securedMortgagesConfidence(health: HealthReading): Promise
     readsAccount: ({ account }) => secured.has(account.id),
   });
   const leftOut = unsecured.map(({ id, name }) => ({
-    text: `${name} names no Real Estate and is not counted.`,
+    text: `${health.naming.one('Mortgage', name)} names no Real Estate and is not counted.`,
     link: { label: 'Open the Mortgage', href: mortgagePath(id) },
   }));
   const unvalued = realEstate
     .filter(({ valueDate, mortgages }) => valueDate === null && mortgages.length > 0)
     .map(({ id, name }) => ({
-      text: `${name} has no Valuation and counts for nothing.`,
+      text: `${health.naming.one('Real Estate', name)} has no Valuation and counts for nothing.`,
       link: { label: 'Add a Valuation', href: realEstatePath(id) },
     }));
   return bothConfidences(partialFor([...leftOut, ...unvalued]), data);
