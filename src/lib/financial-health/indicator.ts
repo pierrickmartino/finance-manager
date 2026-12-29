@@ -59,8 +59,8 @@ export interface IndicatorChange extends NumberValue {
   label: string;
   /** The Transactions of both stretches, or the Accounts then; null when nothing opens. */
   href: string | null;
-  /** Data confidence over both stretches, where the indicator's own covers the Period's only. */
-  confidence?: DataConfidence;
+  /** Data confidence of the change, over all it compares: the indicator's own is its value's. */
+  confidence: DataConfidence;
 }
 
 /** Set by the Financial insight an indicator gives rise to; neutral otherwise. */
@@ -255,4 +255,19 @@ export function dimensionOf<Id extends DimensionId>(
   const found = dimensions.find(isAsked);
   if (!found) throw new Error(`Financial health has no "${id}" dimension`);
   return found;
+}
+
+/**
+ * What casts doubt on an indicator's change and not on its value: its reasons less the value's own.
+ * Null when nothing does.
+ */
+export function doubtsOfChange({
+  confidence,
+  change,
+}: Pick<FinancialIndicator, 'confidence' | 'change'>): DataConfidence | null {
+  if (change === null || change.confidence.level === 'complete') return null;
+  const { level, reasons } = change.confidence;
+  const own = confidence.reasons.map(({ text }) => text);
+  const doubts = reasons.filter(({ text }) => !own.includes(text));
+  return doubts.length === 0 ? null : { level, reasons: doubts };
 }

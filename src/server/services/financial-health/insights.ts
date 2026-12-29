@@ -61,7 +61,7 @@ function obstacle(
 const confidenceOf = (
   { readsChange }: InsightRule,
   { confidence, change }: FinancialIndicator,
-): DataConfidence => (readsChange && change?.confidence) || confidence;
+): DataConfidence => (readsChange && change ? change.confidence : confidence);
 
 /** What a rule's insight stands on, from the indicators it judges; null when it does not apply. */
 function basisOf(rule: InsightRule, { read, has, beside }: Worked): Basis | null {

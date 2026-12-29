@@ -85,7 +85,7 @@ export function netWorthIndicator(netWorth: NetWorthReading): Indicator {
     value: isKnown ? chf(closing.amount) : null,
     reference: { kind: 'date', date: today },
     earlier: change && chf(opening.amount),
-    change: change && chfChange(change),
+    change: change && chfChange(change, confidence),
     comparisonNote: change ? null : dataStartNote(netWorth),
     assessment: 'neutral',
     confidence,

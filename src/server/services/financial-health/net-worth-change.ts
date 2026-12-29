@@ -16,6 +16,7 @@ import type {
 import { chf, chfChange } from './figures';
 import { isForeign, NET_WORTH_SIDES } from './balance-confidence';
 import { bothEnds, dataStartNote, knownNetWorth, type NetWorthReading } from './net-worth';
+import { stretchConfidences, type StretchConfidences } from './stretch-confidences';
 import type { HealthReading, Indicator } from './reading';
 
 /**
@@ -86,10 +87,10 @@ function partInputs(statement: AnalyticsProfitAndLoss, id: NetWorthStepId): Calc
 }
 
 /** An amount of the statement over the Period, against its Comparison period. */
-const rowFigures = (row: ProfitAndLossRow, note: string | null) => ({
+const rowFigures = (row: ProfitAndLossRow, note: string | null, confidence: DataConfidence) => ({
   value: chf(row.value),
   earlier: row.earlier === null ? null : chf(row.earlier),
-  change: row.change && chfChange(row.change),
+  change: row.change && chfChange(row.change, confidence),
   comparisonNote: row.change ? null : note,
 });
 
@@ -102,18 +103,23 @@ export async function netWorthChangeIndicators(
   const reference: IndicatorReference = { kind: 'period', from, to };
   // Each part answers only for what it reads: an old Valuation casts no doubt on the FX effect.
   const [netCashFlow, fxEffect, valuationEffect] = await Promise.all([
-    health.flowConfidence({ from, to }),
+    stretchConfidences(health, { countsCapital: true }),
     health.balanceConfidence(NET_WORTH_SIDES, {
       readsAccount: isForeign,
       readsValues: false,
     }),
     health.balanceConfidence(NET_WORTH_SIDES, { readsAccount: () => false }),
   ]);
-  const confidences: Record<NetWorthStepId, DataConfidence> = {
+  // The bridge's other parts read balances: what casts doubt on one today does on its change too.
+  const ofBalances = (confidence: DataConfidence): StretchConfidences => ({
+    value: confidence,
+    change: confidence,
+  });
+  const confidences: Record<NetWorthStepId, StretchConfidences> = {
     netCashFlow,
-    fxEffect,
-    valuationEffect,
-    otherBalanceChanges: netWorth.confidence,
+    fxEffect: ofBalances(fxEffect),
+    valuationEffect: ofBalances(valuationEffect),
+    otherBalanceChanges: ofBalances(netWorth.confidence),
   };
   const partOf = ({ id, label }: (typeof NET_WORTH_STEPS)[number]): Indicator => {
     const row = rowOf(statement, id);
@@ -125,10 +131,10 @@ export async function netWorthChangeIndicators(
       description,
       reference,
       ...(row
-        ? rowFigures(row, note)
+        ? rowFigures(row, note, confidences[id].change)
         : { value: chf(0), earlier: null, change: null, comparisonNote: null }),
       assessment: 'neutral',
-      confidence: confidences[id],
+      confidence: confidences[id].value,
       calculation: { formula, inputs: partInputs(statement, id), limits },
       href: row?.href ?? netWorth.closing.href,
       links: [],
@@ -146,7 +152,7 @@ function changeIndicator(
   reference: IndicatorReference,
 ): Indicator {
   const { isKnown, confidence } = knownNetWorth(netWorth);
-  const figures = rowFigures(row, dataStartNote(netWorth));
+  const figures = rowFigures(row, dataStartNote(netWorth), confidence);
   return {
     id: 'netWorthChange',
     label: row.label,

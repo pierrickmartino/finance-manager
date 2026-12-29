@@ -7,7 +7,7 @@ import { seedOwingMortgage } from '@test/support/mortgages';
 import { seedLifePolicy, seedPensionAsset } from '@test/support/pension';
 import { openTestAccount, seedStatement } from '@test/support/tax';
 import { presetPeriod } from '@/lib/analytics/period';
-import type { FinancialHealth } from '@/lib/financial-health/indicator';
+import type { DataConfidence, FinancialHealth } from '@/lib/financial-health/indicator';
 import { createCategory, createCategoryGroup } from '../../categories';
 import { recordBalanceSnapshot } from '../../balance-snapshots';
 import { createRealEstate, recordValuation } from '../../real-estate';
@@ -261,7 +261,11 @@ describe('of a household whose data is in doubt', () => {
   const reasonsOf = ({ dimensions, notChecked }: FinancialHealth): string[] => [
     ...dimensions
       .flatMap(({ indicators }) => indicators)
-      .flatMap(({ confidence }) => confidence.reasons.map(({ text }) => text)),
+      .flatMap(({ confidence, change }) => [
+        ...confidence.reasons,
+        ...(change?.confidence.reasons ?? []),
+      ])
+      .map(({ text }) => text),
     ...notChecked.map(({ reason }) => reason.text),
   ];
 
@@ -292,6 +296,27 @@ describe('of a household whose data is in doubt', () => {
     expect(confidence.reasons.map(({ text }) => text)).toContain(`Qwv Dollars ${reason}`);
     expect(section).toContain(`An Account ${reason}`);
     expect(section).not.toMatch(/qwv|USD/i);
+  });
+
+  it('gives what casts doubt on a change alone, naming nothing', async () => {
+    await seedDoubts();
+    const { id } = await seedAccount(t.ctx, 'Qwv Past');
+    await seedStatement(t.ctx.db, id, { from: '2024-11-01', to: '2024-12-10' });
+    await seedStatement(t.ctx.db, id, { from: '2024-12-20', to: '2025-05-19' });
+    const { confidence, change } = indicatorOf(await readHealth(t.ctx), 'profit');
+    const gap = 'has a Gap: no Import covers 11 Dec – 19 Dec 2024.';
+
+    const section = await healthSection();
+
+    const textsOf = ({ reasons }: DataConfidence) => reasons.map(({ text }) => text);
+    expect(textsOf(confidence)).not.toContain(`Qwv Past ${gap}`);
+    expect(textsOf(change!.confidence)).toContain(`Qwv Past ${gap}`);
+    for (const start of ['- Profit:', '- Net cash flow:']) {
+      const [own, ofChange] = lineOf(section, start).split('Data confidence of the change: ');
+      expect(own).not.toContain(gap);
+      expect(ofChange).toContain(`An Account ${gap}`);
+    }
+    expect(section).not.toMatch(/qwv|0042/i);
   });
 
   it("tells reasons alike once, and gives the largest Account's share without its name", async () => {

@@ -91,7 +91,7 @@ export async function flowGrowthIndicator(
     reference: { kind: 'period', from, to },
     earlier: earlier === null ? null : chf(earlier),
     // Its % is the value itself.
-    change: change && { ...chfChange(change), percent: null },
+    change: change && { ...chfChange(change, confidence), percent: null },
     comparisonNote: note,
     assessment: 'neutral',
     confidence: reason === null ? confidence : unavailable(reason, confidence),

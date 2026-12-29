@@ -26,6 +26,8 @@ export interface CategoryChanges {
   label: string | null;
   /** Why they are not compared; null when they are. */
   note: string | null;
+  /** Over both stretches. */
+  confidence: DataConfidence;
   /** The largest first. */
   increases: readonly CategoryChange[];
   /** The largest fall first. */

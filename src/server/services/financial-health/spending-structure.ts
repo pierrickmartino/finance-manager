@@ -12,6 +12,7 @@ import {
 import { flowGrowthIndicator } from './flow-growth';
 import { count, monthlyIndicator, MONTHLY_LIMITS } from './monthly-profit';
 import type { MonthlyFigures } from './monthly';
+import { stretchConfidences, type StretchConfidences } from './stretch-confidences';
 import type { DimensionResult, HealthReading, Indicator } from './reading';
 import { SPENDING_STRUCTURE } from './thresholds';
 
@@ -67,7 +68,10 @@ function largestOf(
 }
 
 /** How concentrated Expense is: what its five largest Categories make up of it. */
-function largestCategories(reading: ExpenseReading, data: DataConfidence): Indicator {
+function largestCategories(
+  reading: ExpenseReading,
+  { value: data, change: changeData }: StretchConfidences,
+): Indicator {
   const { expense, categories, reference } = reading;
   const { value, earlier, change, href } = expense;
   const largest = largestOf(categories, 'now');
@@ -86,7 +90,10 @@ function largestCategories(reading: ExpenseReading, data: DataConfidence): Indic
     earlier: hasChange ? { unit: 'percent', amount: earlierShare } : null,
     // More or less concentrated is neither good nor bad.
     change: hasChange
-      ? { ...unitChange('percentagePoints', share, earlierShare, change!), isGood: null }
+      ? {
+          ...unitChange('percentagePoints', share, earlierShare, change!, changeData),
+          isGood: null,
+        }
       : null,
     comparisonNote:
       isCompared && share !== null && earlierShare === null ? noEarlierShare : categories.note,
@@ -132,9 +139,9 @@ export async function spendingStructure(
     categories,
     reference: { kind: 'period', from, to },
   };
-  const [growth, periodData, monthlyData] = await Promise.all([
+  const [growth, confidences, monthlyData] = await Promise.all([
     flowGrowthIndicator(health, 'expense', expense),
-    health.flowConfidence({ from, to }),
+    stretchConfidences(health),
     health.flowConfidence(monthly.dates),
   ]);
   return {
@@ -142,9 +149,9 @@ export async function spendingStructure(
     indicators: [
       growth,
       averageMonthlyExpense(monthly, monthlyData),
-      largestCategories(reading, periodData),
+      largestCategories(reading, confidences),
     ],
-    categoryChanges: categoryChanges(categories, expense.change?.label ?? null),
+    categoryChanges: categoryChanges(categories, expense.change?.label ?? null, confidences.change),
     yearlyCategoryIncreases: yearly,
   };
 }

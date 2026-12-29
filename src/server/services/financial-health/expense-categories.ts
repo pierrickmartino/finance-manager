@@ -4,6 +4,7 @@ import type {
   CategoryChanges,
   YearlyCategoryIncreases,
 } from '@/lib/financial-health/spending';
+import type { DataConfidence } from '@/lib/financial-health/indicator';
 import { percentOf } from '@/lib/reporting/percent-of';
 import { NO_FX_RATE_NOTE } from '../analytics/card-comparison';
 import { comparisonLabel } from '../analytics/comparison-period';
@@ -113,17 +114,22 @@ const changesOf = (all: ExpenseCategories['all']): CategoryChange[] =>
 const increasesOf = (changes: readonly CategoryChange[]): CategoryChange[] =>
   changes.filter(({ amount }) => amount > 0).toSorted((a, b) => b.amount - a.amount);
 
-/** The Categories that rose and fell most, `label` naming what they are compared with. */
+/**
+ * The Categories that rose and fell most, `label` naming what they are compared with, `confidence`
+ * over both stretches.
+ */
 export function categoryChanges(
   { all, note }: ExpenseCategories,
   label: string | null,
+  confidence: DataConfidence,
 ): CategoryChanges {
-  if (note !== null) return { label: null, note, increases: [], decreases: [] };
+  if (note !== null) return { label: null, note, confidence, increases: [], decreases: [] };
   const changes = changesOf(all);
   const { changesEachWay } = SPENDING_STRUCTURE;
   return {
     label,
     note: null,
+    confidence,
     increases: increasesOf(changes).slice(0, changesEachWay),
     decreases: changes
       .filter(({ amount }) => amount < 0)

@@ -25,8 +25,14 @@ import { FLOW_CONFIDENCE } from './thresholds';
  * 3a and loan Accounts never count, and no Valuation does.
  */
 
+/** What an indicator reads of the Transactions, beside Income, Expense and Unclassified money. */
+export interface FlowPart {
+  /** Whether it counts Capital too, whose amounts with no FX rate then cast doubt on it. */
+  countsCapital?: boolean;
+}
+
 /** Data confidence over the dates an indicator reads. */
-export type FlowConfidence = (dates: DateSpan) => Promise<DataConfidence>;
+export type FlowConfidence = (dates: DateSpan, part?: FlowPart) => Promise<DataConfidence>;
 
 /** Where the FX rates are fetched and their status shown. */
 export const FX_RATES_LINK: HealthLink = { label: 'See the FX rates', href: '/accounts' };
@@ -107,7 +113,7 @@ interface FlowMoney {
   incomePlusExpenseMinor: number;
   /** Unclassified money in plus out, on the Accounts that count. */
   unclassifiedMinor: number;
-  /** The Transactions with no FX rate on those Accounts, Capital left aside. */
+  /** The Transactions with no FX rate on those Accounts, Capital's only where it counts. */
   unconvertedCount: number;
 }
 
@@ -121,6 +127,7 @@ async function loadFlowMoney(
   ctx: ServiceContext,
   accountIds: readonly string[],
   dates: DateSpan,
+  { countsCapital = false }: FlowPart,
 ): Promise<FlowMoney> {
   // An empty Account filter would keep every Account.
   if (accountIds.length === 0) return NO_MONEY;
@@ -130,12 +137,15 @@ async function loadFlowMoney(
       rows: 'categoryGroupType',
       filters,
     });
-  const categoryGroupTypes: ('income' | 'expense')[] = ['income', 'expense'];
   const ids = [...accountIds];
   const [flows, counted, unclassifiedIn] = await Promise.all([
     // Over every Account: the Income and Expense the Profit and loss gives.
-    report({ categoryGroupTypes }),
-    report({ categoryGroupTypes, includeUnclassified: true, accountIds: ids }),
+    report({ categoryGroupTypes: ['income', 'expense'] }),
+    report({
+      categoryGroupTypes: ['income', 'expense', ...(countsCapital ? ['capital' as const] : [])],
+      includeUnclassified: true,
+      accountIds: ids,
+    }),
     report({ includeUnclassified: true, direction: 'in', accountIds: ids }),
   ]);
   const { income, expense } = flowFigures(typeTotal(flows, 'income'), typeTotal(flows, 'expense'));
@@ -190,9 +200,9 @@ export function flowConfidence(
   words: { naming: Naming; writeDate?: DateWriter },
 ): FlowConfidence {
   const accounts = loadFlowAccounts(ctx, completeness);
-  const read = async (dates: DateSpan): Promise<DataConfidence> => {
+  const read = async (dates: DateSpan, part: FlowPart): Promise<DataConfidence> => {
     const { ids, entries } = await accounts;
-    const money = await loadFlowMoney(ctx, ids, dates);
+    const money = await loadFlowMoney(ctx, ids, dates, part);
     const unclassified = unclassifiedFinding(money, dates);
     const reasons = [
       ...entries.flatMap((entry) => accountReasons(entry, dates, words)),
@@ -206,9 +216,9 @@ export function flowConfidence(
     };
   };
   const known = new Map<string, Promise<DataConfidence>>();
-  return ({ from, to }) => {
-    const key = `${from} ${to}`;
-    const confidence = known.get(key) ?? read({ from, to });
+  return ({ from, to }, { countsCapital = false } = {}) => {
+    const key = `${from} ${to} ${countsCapital}`;
+    const confidence = known.get(key) ?? read({ from, to }, { countsCapital });
     known.set(key, confidence);
     return confidence;
   };

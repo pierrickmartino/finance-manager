@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixToday, seedAccount, seedClassified } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { indicatorOf, readHealth } from '@test/support/financial-health';
+import { dimensionOf } from '@/lib/financial-health/indicator';
 import { openTestAccount, seedStatement } from '@test/support/tax';
 import type { DataConfidence } from '@/lib/financial-health/indicator';
 import { type Account, getAccount } from '../accounts';
@@ -307,5 +308,90 @@ describe('reading Financial health', () => {
     await editClassification(t.ctx, id!, { categoryId: null });
 
     expect(await unread()).toEqual([false]);
+  });
+});
+
+describe('Capital with no FX rate', () => {
+  it('casts doubt on Net cash flow, which counts Capital, and none on Profit', async () => {
+    const dollars = await openTestAccount(t.ctx, 'Dollars', { currency: 'USD' });
+    const wealth = await createCategoryGroup(t.ctx, { name: 'Wealth', type: 'capital' });
+    const { id: categoryId } = await createCategory(t.ctx, { groupId: wealth.id, name: 'Shares' });
+    await seedClassified(t.ctx, dollars, [
+      { bookingDate: '2025-04-01', amountMinor: -40_000, classify: { categoryId } },
+    ]);
+
+    const health = await readHealth(t.ctx);
+
+    expect(indicatorOf(health, 'netCashFlow').confidence).toMatchObject({
+      level: 'partial',
+      reasons: [{ text: '1 Transaction has no FX rate and is not counted.' }],
+    });
+    for (const id of ['profit', 'profitRate', 'incomeToExpenseRatio']) {
+      expect(indicatorOf(health, id).confidence.level, id).toBe('complete');
+    }
+  });
+});
+
+describe('a problem over the Comparison period only', () => {
+  /** A Gap before the Period, and an Income and an Expense then to compare with. */
+  async function seedEarlierGap(): Promise<void> {
+    await seedClassified(t.ctx, household, [
+      { bookingDate: '2024-12-10', amountMinor: 80_000, classify: { categoryId: salaryId } },
+      { bookingDate: '2024-12-11', amountMinor: -45_000, classify: { categoryId: groceriesId } },
+    ]);
+    const { id } = await seedAccount(t.ctx, 'UBS');
+    await seedStatement(t.ctx.db, id, { from: '2024-11-01', to: '2024-12-31' });
+    await seedStatement(t.ctx.db, id, { from: '2025-01-11', to: '2025-05-19' });
+  }
+
+  it.each([
+    'profit',
+    'profitRate',
+    'incomeToExpenseRatio',
+    'largestExpenseCategories',
+    'netCashFlow',
+  ])('makes the change of %s Partial, its own value staying Complete', async (id) => {
+    await seedEarlierGap();
+
+    const { confidence, change } = indicatorOf(await readHealth(t.ctx), id);
+
+    expect(confidence.level).toBe('complete');
+    expect(change!.confidence).toMatchObject({
+      level: 'partial',
+      reasons: [{ text: 'UBS has a Gap: no Import covers 1 Jan – 10 Jan 2025.' }],
+    });
+  });
+
+  it.each(['incomeGrowth', 'expenseGrowth'])(
+    'makes %s Partial itself, its value reading both stretches',
+    async (id) => {
+      await seedEarlierGap();
+
+      const { confidence, change } = indicatorOf(await readHealth(t.ctx), id);
+
+      expect(confidence.level).toBe('partial');
+      expect(change!.confidence).toEqual(confidence);
+    },
+  );
+
+  it('makes the Category increases and decreases Partial', async () => {
+    await seedEarlierGap();
+
+    const { dimensions } = await readHealth(t.ctx);
+
+    const { categoryChanges } = dimensionOf({ dimensions }, 'spendingStructure');
+    expect(categoryChanges.confidence.level).toBe('partial');
+  });
+
+  it('gives every change of the page its Data confidence', async () => {
+    await seedEarlierGap();
+
+    const { dimensions } = await readHealth(t.ctx);
+
+    const changes = dimensions.flatMap(({ indicators }) =>
+      indicators.flatMap(({ id, change }) => (change ? [{ id, ...change }] : [])),
+    );
+    expect(changes.length).toBeGreaterThan(7);
+    for (const { id, confidence } of changes) expect(confidence, id).toBeDefined();
   });
 });

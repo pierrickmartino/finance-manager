@@ -126,6 +126,7 @@ describe('Expense growth', () => {
     expect(spendingOf(health).categoryChanges).toEqual({
       label: null,
       note: 'Not compared: Transactions start 20 Jan 2025',
+      confidence: { level: 'complete', reasons: [] },
       increases: [],
       decreases: [],
     });

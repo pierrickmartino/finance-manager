@@ -75,12 +75,12 @@ function indicatorLine(indicator: FinancialIndicator): string {
   const stated = value ? valueWords(value, FMT) : CONFIDENCE_WORDS.unavailable;
   const compared = change ? changeSentence(change, earlier) : '';
   const own = confidenceInWords(indicator.confidence);
-  const both = change?.confidence && confidenceInWords(change.confidence);
+  const ofChange = change && confidenceInWords(change.confidence);
   return [
     `- ${label}: ${stated}, ${readOver(reference)}${compared}.`,
     ...(comparisonNote ? [`${comparisonNote}.`] : []),
     `Data confidence: ${own}`,
-    ...(both && both !== own ? [`Data confidence of the change: ${both}`] : []),
+    ...(ofChange && ofChange !== own ? [`Data confidence of the change: ${ofChange}`] : []),
     `Meaning: ${description}`,
   ].join(' ');
 }

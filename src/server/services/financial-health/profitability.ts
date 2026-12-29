@@ -1,9 +1,10 @@
-import type { DataConfidence, IndicatorReference } from '@/lib/financial-health/indicator';
+import type { IndicatorReference } from '@/lib/financial-health/indicator';
 import type { ProfitAndLossRow, ProfitAndLossRowId } from '../analytics/profit-and-loss';
 import { FLOWS_LEFT_OUT } from './sentences';
 import { emptyWord, chfChange, unitChange } from './figures';
 import { unavailable } from './confidence';
 import { monthlyProfitIndicators } from './monthly-profit';
+import { stretchConfidences, type StretchConfidences } from './stretch-confidences';
 import type { DimensionResult, HealthReading, Indicator } from './reading';
 
 /**
@@ -27,7 +28,7 @@ function profitIndicator(
   { income, expense, profit }: ProfitRows,
   reference: IndicatorReference,
   comparisonNote: string | null,
-  confidence: DataConfidence,
+  confidences: StretchConfidences,
 ): Indicator {
   return {
     id: 'profit',
@@ -36,10 +37,10 @@ function profitIndicator(
     value: { unit: 'chf', amount: profit.value },
     reference,
     earlier: profit.earlier === null ? null : { unit: 'chf', amount: profit.earlier },
-    change: profit.change && chfChange(profit.change),
+    change: profit.change && chfChange(profit.change, confidences.change),
     comparisonNote,
     assessment: 'neutral',
-    confidence,
+    confidence: confidences.value,
     calculation: {
       formula: 'Income − Expense',
       inputs: [
@@ -67,8 +68,7 @@ function profitRateIndicator(
   { income, profit }: ProfitRows,
   reference: IndicatorReference,
   comparisonNote: string | null,
-  confidence: DataConfidence,
-  changeConfidence: DataConfidence,
+  confidences: StretchConfidences,
 ): Indicator {
   const rate = rateOf(profit.value, income.value);
   // Both are null together, when the Transactions cover too little of the Comparison period.
@@ -84,18 +84,15 @@ function profitRateIndicator(
     reference,
     earlier: hasChange ? { unit: 'percent', amount: earlier } : null,
     change: hasChange
-      ? {
-          ...unitChange('percentagePoints', rate, earlier, profit.change!),
-          confidence: changeConfidence,
-        }
+      ? unitChange('percentagePoints', rate, earlier, profit.change!, confidences.change)
       : null,
     comparisonNote:
       isCompared && rate !== null && earlier === null ? noEarlierRate : comparisonNote,
     assessment: 'neutral',
     confidence:
       rate === null
-        ? unavailable(`Income is ${emptyWord(income.value)} over this Period.`, confidence)
-        : confidence,
+        ? unavailable(`Income is ${emptyWord(income.value)} over this Period.`, confidences.value)
+        : confidences.value,
     calculation: {
       formula: 'Profit ÷ Income',
       inputs: [
@@ -127,7 +124,7 @@ function incomeToExpenseIndicator(
   { income, expense, profit }: ProfitRows,
   reference: IndicatorReference,
   comparisonNote: string | null,
-  confidence: DataConfidence,
+  confidences: StretchConfidences,
 ): Indicator {
   const ratio = ratioOf(income.value, expense.value);
   const isCompared = income.earlier !== null && expense.earlier !== null;
@@ -141,14 +138,16 @@ function incomeToExpenseIndicator(
     value: ratio === null ? null : { unit: 'ratio', amount: ratio },
     reference,
     earlier: hasChange ? { unit: 'ratio', amount: earlier } : null,
-    change: hasChange ? unitChange('ratio', ratio, earlier, profit.change!) : null,
+    change: hasChange
+      ? unitChange('ratio', ratio, earlier, profit.change!, confidences.change)
+      : null,
     comparisonNote:
       isCompared && ratio !== null && earlier === null ? noEarlierRatio : comparisonNote,
     assessment: 'neutral',
     confidence:
       ratio === null
-        ? unavailable(`Expense is ${emptyWord(expense.value)} over this Period.`, confidence)
-        : confidence,
+        ? unavailable(`Expense is ${emptyWord(expense.value)} over this Period.`, confidences.value)
+        : confidences.value,
     calculation: {
       formula: 'Income ÷ Expense',
       inputs: [
@@ -177,16 +176,12 @@ export async function profitability(
   health: HealthReading,
 ): Promise<DimensionResult<'profitability'>> {
   const { from, to } = health.reading;
-  const [{ rows, comparisonNote }, confidence, monthly, { period }] = await Promise.all([
+  const [{ rows, comparisonNote }, confidences, monthly] = await Promise.all([
     health.profitAndLoss,
-    health.flowConfidence({ from, to }),
+    stretchConfidences(health),
     health.monthly,
-    health.comparison,
   ]);
-  const [monthlyConfidence, changeConfidence] = await Promise.all([
-    health.flowConfidence(monthly.dates),
-    health.flowConfidence({ from: period.from, to }),
-  ]);
+  const monthlyConfidence = await health.flowConfidence(monthly.dates);
   const row = (id: ProfitAndLossRowId): ProfitAndLossRow => {
     const found = rows.find((candidate) => candidate.id === id);
     if (!found) throw new Error(`The Profit and loss has no "${id}" row`);
@@ -201,9 +196,9 @@ export async function profitability(
   return {
     keyIndicatorId: 'profitRate',
     indicators: [
-      profitIndicator(read, reference, comparisonNote, confidence),
-      profitRateIndicator(read, reference, comparisonNote, confidence, changeConfidence),
-      incomeToExpenseIndicator(read, reference, comparisonNote, confidence),
+      profitIndicator(read, reference, comparisonNote, confidences),
+      profitRateIndicator(read, reference, comparisonNote, confidences),
+      incomeToExpenseIndicator(read, reference, comparisonNote, confidences),
       ...monthlyProfitIndicators(monthly, monthlyConfidence),
     ],
     monthlyProfit: monthly.amounts('profit'),
