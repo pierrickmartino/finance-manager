@@ -8,7 +8,11 @@ import {
   seedSalary,
   setAsideTransactions,
 } from './support/analytics';
+import { createAccount } from '../src/server/services/accounts';
+import { createBank } from '../src/server/services/banks';
+import { swissToday } from '../src/server/services/fx/dates';
 import { hydrated } from './support/hydration';
+import { withServices } from './support/services';
 import { seedUbsAccount } from './support/transactions';
 
 /**
@@ -24,6 +28,23 @@ const indicatorButton = (page: Page, dimension: string, name: string) =>
   region(page, dimension).getByRole('button', {
     name: new RegExp(`^${name} (Partial )?(Over|On|Last)`),
   });
+
+/** An Account opened today with money on it, which Net worth gains all at once; its id. */
+async function seedOpenedToday(name: string, openingBalanceMinor: number): Promise<string> {
+  return withServices(async (ctx) => {
+    const bank = await createBank(ctx, { name: `Bank ${name}` });
+    const account = await createAccount(ctx, {
+      bankId: bank.id,
+      kind: 'savings',
+      importFormat: null,
+      name,
+      currency: 'CHF',
+      openingBalanceMinor,
+      openingDate: swissToday(),
+    });
+    return account.id;
+  });
+}
 
 test('opens from the Pages menu right after Analytics, and reads the Period picked', async ({
   page,
@@ -150,6 +171,24 @@ test('Wealth accumulation bridges Net worth over the Period and splits gross ass
   await expect(page).toHaveURL(/\/accounts\?date=.*origin=financialHealth/);
   await page.getByRole('link', { name: `Back to ${NAME}` }).click();
   await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
+});
+
+test('Wealth accumulation traces Other balance changes to an Account opened within the Period', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  const name = `Newly opened ${suffix}`;
+  const id = await seedOpenedToday(name, 2_500_00);
+  await page.goto('/financial-health?period=rolling-90-days');
+  const causes = region(page, 'Wealth accumulation')
+    .getByRole('list', { name: 'What is behind Other balance changes' })
+    .getByRole('listitem')
+    .filter({ hasText: name });
+
+  await expect(causes).toHaveText(/Opening balance.*2'500\.00/);
+  await causes.getByRole('link').click();
+  await expect(page).toHaveURL(new RegExp(`/accounts/${id}\\?period=rolling-90-days$`));
 });
 
 test('a value opens its Drill-down, which leads back to the page over its Period', async ({

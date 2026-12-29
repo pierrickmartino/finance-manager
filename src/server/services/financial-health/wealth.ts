@@ -6,6 +6,7 @@ import { equityIndicator } from './equity';
 import { grossAssetsIndicator, readGrossAssets } from './gross-assets';
 import { netWorthIncludingPensionIndicator } from './net-worth-including-pension';
 import { NET_WORTH_SIDES } from './balance-confidence';
+import { otherBalanceCauses } from './other-balance-changes';
 import type { DimensionResult, HealthReading } from './reading';
 import { netWorthGrowthIndicator, netWorthIndicator, type NetWorthReading } from './net-worth';
 
@@ -41,9 +42,10 @@ async function readNetWorth(health: HealthReading): Promise<NetWorthReading> {
 
 export async function wealth(health: HealthReading): Promise<DimensionResult> {
   const [netWorth, statement] = await Promise.all([readNetWorth(health), health.profitAndLoss]);
-  const [pension, changes, grossAssets, equity] = await Promise.all([
+  const [pension, changes, causes, grossAssets, equity] = await Promise.all([
     netWorthIncludingPensionIndicator(health, netWorth),
     netWorthChangeIndicators(health, netWorth, statement),
+    otherBalanceCauses(health, statement),
     readGrossAssets(health),
     equityIndicator(health),
   ]);
@@ -58,6 +60,7 @@ export async function wealth(health: HealthReading): Promise<DimensionResult> {
       ...(equity ? [equity] : []),
     ],
     netWorthBridge: netWorthBridge(netWorth, statement),
+    otherBalanceCauses: causes,
     grossAssets,
   };
 }
