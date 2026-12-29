@@ -349,20 +349,20 @@ describe('Spending by Category', () => {
     it('pinned, reads it and its Drill-down over the Card Period', async () => {
       fixToday('2025-03-20');
       const { ubs } = await dataset(['Rent']);
-      // Only the March one falls in the last 30 days.
+      // Only the March one falls in Year to date.
       await seedUnclassified(ubs, [
-        ['2025-01-05', -40_000],
+        ['2024-12-05', -40_000],
         ['2025-03-10', -25_000],
       ]);
-      const pins = { 'spending-by-category': 'rolling-30-days' } as const;
+      const pins = { 'spending-by-category': 'year-to-date' } as const;
 
       const card = await loadSection(t.ctx, MONTHLY, 'spendingByCategory', pins);
 
       expect(parts(card)).toEqual([
-        { label: 'Living › Rent', value: -50_000, share: 50_000 / 75_000 },
-        { label: 'Unclassified', value: -25_000, share: 25_000 / 75_000 },
+        { label: 'Living › Rent', value: -100_000, share: 100_000 / 125_000 },
+        { label: 'Unclassified', value: -25_000, share: 25_000 / 125_000 },
       ]);
-      expect(await opensEachLink(card, pins)).toEqual([-75_000, -50_000, -25_000]);
+      expect(await opensEachLink(card, pins)).toEqual([-125_000, -100_000, -25_000]);
     });
   });
 
@@ -379,23 +379,24 @@ describe('Spending by Category', () => {
 
   it('pinned, reads its parts, total and Drill-downs over its own Period and returns to the page', async () => {
     fixToday('2025-03-20');
-    await dataset(['Rent', 'Dining', 'Phone']);
-    const pins = { 'spending-by-category': 'rolling-30-days' } as const;
+    const { ubs } = await dataset(['Rent', 'Dining', 'Phone']);
+    await seedUnclassified(ubs, [['2024-12-05', -30_000]]);
+    const pins = { 'spending-by-category': 'year-to-date' } as const;
 
     const card = await loadSection(t.ctx, MONTHLY, 'spendingByCategory', pins);
 
     expect(card.isPinned).toBe(true);
     expect(card.reading).toMatchObject({
-      period: presetPeriod('rolling-30-days'),
+      period: presetPeriod('year-to-date'),
       to: '2025-03-20',
     });
-    // The last 30 days only: Rent's March half, Phone, Dining's February 22nd.
+    // Year to date only: the Unclassified payment of December is left out.
     expect(parts(card)).toEqual([
-      { label: 'Living › Rent', value: -50_000, share: 50_000 / 110_000 },
-      { label: 'Living › Phone', value: -40_000, share: 40_000 / 110_000 },
-      { label: 'Living › Dining', value: -20_000, share: 20_000 / 110_000 },
+      { label: 'Living › Rent', value: -100_000, share: 100_000 / 190_000 },
+      { label: 'Living › Dining', value: -50_000, share: 50_000 / 190_000 },
+      { label: 'Living › Phone', value: -40_000, share: 40_000 / 190_000 },
     ]);
-    expect(card.total.value).toBe(-110_000);
+    expect(card.total.value).toBe(-190_000);
     await opensEachLink(card, pins);
   });
 

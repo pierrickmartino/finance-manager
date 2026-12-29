@@ -61,7 +61,7 @@ interface PeriodControlProps {
 /**
  * The header of a page read over a Period (GLOSSARY: Period, ADR-0016, ADR-0021, ADR-0025): the
  * page's title and the Period's dates on the left, and on the right the Period control, a
- * segmented control of the common presets as links (30D, 90D, YTD, 12M, All), then More, a
+ * segmented control of the common presets as links (YTD, 12M, 24M, 36M, All), then More, a
  * dropdown of every other preset that names the chosen one when it is one of them. Picking a
  * preset reads the page over it at once. The Cards' pins ride along, in each link and in the
  * dropdown's hidden fields, so a pinned Card keeps its own Period (GLOSSARY: Card Period). It

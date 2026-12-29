@@ -3,19 +3,17 @@ import {
   fixToday,
   loadSection,
   openDrill,
-  originOf,
   seedAccount,
   seedClassified,
 } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
-import { indicatorOf, readHealth } from '@test/support/financial-health';
-import { presetPeriod } from '@/lib/analytics/period';
+import { indicatorOf, readHealth, SINCE_20_FEBRUARY } from '@test/support/financial-health';
 import type { Account } from '../accounts';
 import { createCategory, createCategoryGroup } from '../categories';
 
 /**
- * Financial health's Profitability (GLOSSARY: Profit, Profit rate). Today is 20 May 2025: Last 90
- * days reads 20 February to 20 May, compared with 22 November to 19 February.
+ * Financial health's Profitability (GLOSSARY: Profit, Profit rate). Today is 20 May 2025: the
+ * Period reads 20 February to 20 May, compared with 22 November to 19 February.
  */
 
 const t = setupTestDatabase();
@@ -64,7 +62,7 @@ describe('Profit', () => {
     await seed(TWO_STRETCHES);
 
     const profit = indicatorOf(await readHealth(t.ctx), 'profit');
-    const { rows } = await loadSection(t.ctx, presetPeriod('rolling-90-days'), 'profitAndLoss');
+    const { rows } = await loadSection(t.ctx, SINCE_20_FEBRUARY, 'profitAndLoss');
 
     expect(profit).toMatchObject({
       dimension: 'profitability',
@@ -120,10 +118,7 @@ describe('Profit rate', () => {
     expect((await openDrill(t.ctx, rate.href)).sumChfMinor).toBe(30_000);
     expect((await openDrill(t.ctx, rate.change!.href)).total).toBe(4);
     for (const href of [rate.href!, rate.change!.href!]) {
-      expect(originOf(href)).toEqual({
-        kind: 'financialHealth',
-        period: presetPeriod('rolling-90-days'),
-      });
+      expect(href).toContain('origin=financialHealth&originFrom=2025-02-20');
     }
   });
 

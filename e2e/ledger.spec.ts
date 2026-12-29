@@ -28,16 +28,16 @@ test("reads an Account's Ledger over its Period, opens a row and keeps the Perio
   const ledger = page.getByRole('table', { name: 'Ledger' });
   const rows = ledger.locator('[data-transaction-row]');
 
-  // It opens on the shortest Period holding the file's latest Transaction: all 14 of them,
-  // oldest first, by month, each with its balance
+  // It opens on All time, no shorter Period holding the file's latest Transaction: all 14 of
+  // them, oldest first, by month, each with its balance
   await expect(rows).toHaveCount(14);
   await expect(ledger.getByRole('rowheader', { name: 'Oct 2025', exact: true })).toBeVisible();
   // The Account opens within it: its opening balance is a figure of its own, so the summary adds up
   await expect(page.getByRole('definition').filter({ hasText: "8'450.35" })).toBeVisible();
   await expect(ledger.getByRole('row', { name: /Account opened/ })).toBeVisible();
 
-  // Last 30 days, long after the file: no Transactions, and the way back to them
-  await ledgerPeriod(page).getByRole('link', { name: /^30D,/ }).click();
+  // Year to date, long after the file: no Transactions, and the way back to them
+  await ledgerPeriod(page).getByRole('link', { name: /^YTD,/ }).click();
   await expect(
     ledger.getByRole('cell', { name: /^No Transactions in this Period\./ }),
   ).toBeVisible();

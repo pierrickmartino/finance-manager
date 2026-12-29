@@ -1,13 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixToday, loadSection, openDrill, seedClassified } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
-import { indicatorOf, readHealth } from '@test/support/financial-health';
+import { indicatorOf, readHealth, SINCE_20_FEBRUARY } from '@test/support/financial-health';
 import { dimensionOf } from '@/lib/financial-health/indicator';
 import { seedEurRates } from '@test/support/fx';
 import { seedLifePolicy, seedPensionAsset } from '@test/support/pension';
 import { openTestAccount } from '@test/support/tax';
 import { seedTransactions } from '@test/support/transactions';
-import { presetPeriod } from '@/lib/analytics/period';
 import type { FinancialHealth } from '@/lib/financial-health/indicator';
 import type { Account } from '../accounts';
 import { listAttentionItems } from '../attention';
@@ -28,7 +27,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const QUARTER = presetPeriod('rolling-90-days');
 const chf = (amount: number) => ({ unit: 'chf', amount });
 const COMPLETE = { level: 'complete', reasons: [] };
 
@@ -107,7 +105,7 @@ describe('Net worth', () => {
     await seedEveryMove();
 
     const health = await readHealth(t.ctx);
-    const { figures } = await loadSection(t.ctx, QUARTER, 'keyFigures');
+    const { figures } = await loadSection(t.ctx, SINCE_20_FEBRUARY, 'keyFigures');
     const onAnalytics = figures.find(({ id }) => id === 'netWorth')!;
 
     expect(indicatorOf(health, 'netWorth')).toMatchObject({
@@ -176,7 +174,7 @@ describe('the change in Net worth', () => {
     await seedEveryMove();
 
     const health = await readHealth(t.ctx);
-    const { rows } = await loadSection(t.ctx, QUARTER, 'profitAndLoss');
+    const { rows } = await loadSection(t.ctx, SINCE_20_FEBRUARY, 'profitAndLoss');
 
     const parts = {
       netCashFlow: 20_000,
@@ -308,14 +306,14 @@ describe('Net worth including pension', () => {
     await seedPensionAsset(t.ctx, 'BVG', [['2024-02-20', 500_000]]);
 
     const health = await readHealth(t.ctx);
-    const { pension } = await loadSection(t.ctx, QUARTER, 'accountBalances');
+    const { pension } = await loadSection(t.ctx, SINCE_20_FEBRUARY, 'accountBalances');
 
     expect(indicatorOf(health, 'netWorthIncludingPension')).toMatchObject({
       label: 'Net worth including pension',
       value: chf(1_500_000),
       reference: { kind: 'date', date: '2025-05-20' },
       confidence: COMPLETE,
-      href: '/accounts/pension?origin=financialHealth&originPeriod=rolling-90-days',
+      href: '/accounts/pension?origin=financialHealth&originFrom=2025-02-20',
     });
     expect(pension!.netWorthIncludingPensionMinor).toBe(1_500_000);
     expect(valueIn(health, 'netWorth')).toEqual(chf(1_000_000));
@@ -334,7 +332,7 @@ describe('Net worth including pension', () => {
           text: 'BVG was last valued 19 Feb 2024, more than 15 months ago.',
           link: {
             label: 'Update its value',
-            href: `/accounts/pension/assets/${id}?origin=financialHealth&originPeriod=rolling-90-days`,
+            href: `/accounts/pension/assets/${id}?origin=financialHealth&originFrom=2025-02-20`,
           },
         },
       ],
@@ -451,7 +449,7 @@ describe('Equity', () => {
       value: chf(35_000_000),
       reference: { kind: 'date', date: '2025-05-20' },
       confidence: COMPLETE,
-      href: '/mortgages?origin=financialHealth&originPeriod=rolling-90-days',
+      href: '/mortgages?origin=financialHealth&originFrom=2025-02-20',
     });
   });
 
@@ -470,7 +468,7 @@ describe('Equity', () => {
             text: 'Old loan names no Real Estate and is not counted.',
             link: {
               label: 'Open the Mortgage',
-              href: `/mortgages/${id}?origin=financialHealth&originPeriod=rolling-90-days`,
+              href: `/mortgages/${id}?origin=financialHealth&originFrom=2025-02-20`,
             },
           },
         ],
@@ -521,7 +519,7 @@ describe('Data confidence', () => {
           text: 'Chalet was last valued 19 Feb 2024, more than 15 months ago.',
           link: {
             label: 'Add a Valuation',
-            href: `/mortgages/real-estate/${id}?origin=financialHealth&originPeriod=rolling-90-days`,
+            href: `/mortgages/real-estate/${id}?origin=financialHealth&originFrom=2025-02-20`,
           },
         },
       ],

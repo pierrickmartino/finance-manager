@@ -152,7 +152,7 @@ describe('A Mortgage over a Period', () => {
     const current = await seedAccount('Current', 'current');
     const fixed = await seedTranche(mortgage.id, 'Fixed 10y');
     const saron = await seedTranche(mortgage.id, 'SARON');
-    await repayWhole(current, fixed, '2024-02-28', 9_999);
+    await repayWhole(current, fixed, '2023-12-31', 9_999);
     const whole = await repayWhole(current, fixed, '2024-04-30', 1_000_000);
     const split = await repaySplit(current, fixed, '2024-05-31', 500_000, 120_000);
     const other = await repayWhole(current, saron, '2024-06-30', 200_000);
@@ -160,11 +160,11 @@ describe('A Mortgage over a Period', () => {
     await manual(fixed.accountId, '2024-05-15', -300_000);
 
     const period = await readMortgageOverPeriod(t.ctx, mortgage.id, {
-      preset: 'rolling-90-days',
+      preset: 'year-to-date',
       today: '2024-06-30',
     });
 
-    expect(period.from).toBe('2024-04-02');
+    expect(period.from).toBe('2024-01-01');
     expect(period.tranches).toEqual([
       expect.objectContaining({
         id: fixed.id,

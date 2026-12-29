@@ -3,7 +3,7 @@ import { setupTestDatabase } from '@test/support/db';
 import {
   importFile,
   importFixture,
-  lastThirtyDays,
+  lastTwelveMonths,
   ledgerAccount,
   transactionRows,
 } from '@test/support/ledger';
@@ -21,19 +21,19 @@ import { listAccountBalances } from './balances';
 const t = setupTestDatabase();
 
 describe('readLedger', () => {
-  it('reads the last 30 days between the opening and closing balances, oldest first', async () => {
+  it('reads the last 12 months between the opening and closing balances, oldest first', async () => {
     const current = await ledgerAccount(t.ctx);
     const [, oct5, oct20] = await seedTransactions(t.ctx.db, current, [
-      { bookingDate: '2025-09-15', amountMinor: -10_000, rawDescription: 'BEFORE' },
+      { bookingDate: '2024-10-15', amountMinor: -10_000, rawDescription: 'BEFORE' },
       { bookingDate: '2025-10-05', amountMinor: -2_500, rawDescription: 'COOP' },
       { bookingDate: '2025-10-20', amountMinor: 500_000, rawDescription: 'SALARY' },
       { bookingDate: '2025-11-02', amountMinor: -1_000, rawDescription: 'AFTER' },
     ]);
 
-    const ledger = await lastThirtyDays(t.ctx, current.id);
+    const ledger = await lastTwelveMonths(t.ctx, current.id);
 
-    expect(ledger.period).toEqual({ from: '2025-10-02', to: '2025-10-31' });
-    expect(ledger.opening).toEqual({ date: '2025-10-01', balanceMinor: 90_000 });
+    expect(ledger.period).toEqual({ from: '2024-11-01', to: '2025-10-31' });
+    expect(ledger.opening).toEqual({ date: '2024-10-31', balanceMinor: 90_000 });
     expect(ledger.closing).toEqual({ date: '2025-10-31', balanceMinor: 587_500 });
     expect(
       transactionRows(ledger).map((row) => [
@@ -63,7 +63,7 @@ describe('readLedger', () => {
       description: 'Cash',
     });
 
-    const ledger = await lastThirtyDays(t.ctx, current.id);
+    const ledger = await lastTwelveMonths(t.ctx, current.id);
 
     expect(transactionRows(ledger).map((row) => [row.id, row.balanceAfterMinor])).toEqual([
       [first, 95_000],
@@ -87,7 +87,7 @@ describe('readLedger', () => {
         { bookingDate: '2025-10-20', amountMinor: 2_000, rawDescription: 'AFTER OPENING' },
       ]);
 
-      const ledger = await lastThirtyDays(t.ctx, current.id);
+      const ledger = await lastTwelveMonths(t.ctx, current.id);
 
       expect(ledger.opening.balanceMinor).toBe(0);
       expect(ledger.rows).toEqual([
@@ -107,23 +107,23 @@ describe('readLedger', () => {
     it('opens at zero when the Period starts on the opening date', async () => {
       const current = await ledgerAccount(t.ctx, 'Current', {
         openingBalanceMinor: 40_000,
-        openingDate: '2025-10-02',
+        openingDate: '2024-11-01',
       });
-      const [oct2] = await seedTransactions(t.ctx.db, current, [
-        { bookingDate: '2025-10-02', amountMinor: -1_000, rawDescription: 'FIRST DAY' },
+      const [nov1] = await seedTransactions(t.ctx.db, current, [
+        { bookingDate: '2024-11-01', amountMinor: -1_000, rawDescription: 'FIRST DAY' },
       ]);
 
-      const ledger = await lastThirtyDays(t.ctx, current.id);
+      const ledger = await lastTwelveMonths(t.ctx, current.id);
 
-      expect(ledger.opening).toEqual({ date: '2025-10-01', balanceMinor: 0 });
+      expect(ledger.opening).toEqual({ date: '2024-10-31', balanceMinor: 0 });
       expect(ledger.rows).toEqual([
         {
           kind: 'accountOpening',
-          date: '2025-10-02',
+          date: '2024-11-01',
           amountMinor: 40_000,
           balanceAfterMinor: 40_000,
         },
-        expect.objectContaining({ kind: 'transaction', id: oct2, balanceAfterMinor: 39_000 }),
+        expect.objectContaining({ kind: 'transaction', id: nov1, balanceAfterMinor: 39_000 }),
       ]);
       expect(ledger.closing.balanceMinor).toBe(39_000);
     });
@@ -131,13 +131,13 @@ describe('readLedger', () => {
     it('has the opening balance in the balance on top when the Account opened earlier', async () => {
       const current = await ledgerAccount(t.ctx, 'Current', {
         openingBalanceMinor: 40_000,
-        openingDate: '2025-10-01',
+        openingDate: '2024-10-31',
       });
       await seedTransactions(t.ctx.db, current, [
-        { bookingDate: '2025-10-01', amountMinor: -1_000, rawDescription: 'OPENING DAY' },
+        { bookingDate: '2024-10-31', amountMinor: -1_000, rawDescription: 'OPENING DAY' },
       ]);
 
-      const ledger = await lastThirtyDays(t.ctx, current.id);
+      const ledger = await lastTwelveMonths(t.ctx, current.id);
 
       expect(ledger.opening.balanceMinor).toBe(39_000);
       expect(ledger.rows).toEqual([]);
@@ -148,11 +148,11 @@ describe('readLedger', () => {
   it('shows equal opening and closing balances over a quiet Period', async () => {
     const current = await ledgerAccount(t.ctx);
     await seedTransactions(t.ctx.db, current, [
-      { bookingDate: '2025-09-15', amountMinor: -10_000, rawDescription: 'BEFORE' },
+      { bookingDate: '2024-10-15', amountMinor: -10_000, rawDescription: 'BEFORE' },
       { bookingDate: '2025-11-02', amountMinor: -1_000, rawDescription: 'AFTER' },
     ]);
 
-    const ledger = await lastThirtyDays(t.ctx, current.id);
+    const ledger = await lastTwelveMonths(t.ctx, current.id);
 
     expect(ledger.mode).toBe('transactions');
     expect(ledger.rows).toEqual([]);
@@ -175,9 +175,9 @@ describe('readLedger', () => {
     const computedOn = async (date: string) =>
       (await listAccountBalances(t.ctx, { date }))[0]!.balanceMinor;
 
-    const ledger = await lastThirtyDays(t.ctx, ubs.id);
+    const ledger = await lastTwelveMonths(t.ctx, ubs.id);
 
-    expect(ledger.opening.balanceMinor).toBe(await computedOn('2025-10-01'));
+    expect(ledger.opening.balanceMinor).toBe(await computedOn(ledger.opening.date));
     expect(ledger.closing.balanceMinor).toBe(await computedOn('2025-10-31'));
     // The UBS running balance ("Solde") at the end of a day is the last row's of that day.
     const rows = transactionRows(ledger);

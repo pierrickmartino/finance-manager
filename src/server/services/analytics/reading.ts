@@ -100,7 +100,7 @@ export function cardReading(
 /**
  * The Intervals a reader may split a Period from `from` to `to` by (Categories per interval's
  * toggle, ADR-0039): each that gives two or more, so none reads the whole Period as one column,
- * which answers nothing ("Last 30 days by year").
+ * which answers nothing ("Year to date by year").
  */
 export function offeredIntervals(from: string, to: string): IntervalGrain[] {
   return INTERVAL_GRAINS.filter((grain) => periodsIn({ from, to }, grain).length >= 2);

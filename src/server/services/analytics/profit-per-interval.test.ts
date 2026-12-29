@@ -329,18 +329,18 @@ describe('Profit per interval', () => {
     await dataset();
 
     const card = await loadSection(t.ctx, YEARLY, 'profitPerInterval', {
-      'profit-per-interval': 'rolling-90-days',
+      'profit-per-interval': 'rolling-12-months',
     });
     const data = tableOf(card);
 
-    expect(data.columns.map((column) => [column.key, column.isPartial])).toEqual([
-      ['2024-12', true],
-      ['2025-01', false],
-      ['2025-02', false],
-      ['2025-03', true],
+    // 21 March 2024 – 20 March 2025.
+    expect(data.columns).toHaveLength(13);
+    expect(data.columns.filter((column) => column.isPartial).map((column) => column.key)).toEqual([
+      '2024-03',
+      '2025-03',
     ]);
     const expense = data.rows.findIndex((row) => row.key === 'expense');
-    expect(data.cells[expense]).toEqual([null, -19_400, -20_000, -5_000]);
+    expect(data.cells[expense]!.slice(-4)).toEqual([null, -19_400, -20_000, -5_000]);
   });
 
   it('unpinned, follows the page Period and says so', async () => {
@@ -348,7 +348,7 @@ describe('Profit per interval', () => {
     await dataset();
 
     const card = await loadSection(t.ctx, YEARLY, 'profitPerInterval', {
-      'income-vs-expense': 'rolling-90-days',
+      'income-vs-expense': 'rolling-12-months',
     });
 
     expect(card.isPinned).toBe(false);
@@ -361,11 +361,11 @@ describe('Profit per interval', () => {
     await dataset();
 
     const pinned = await loadSection(t.ctx, YEARLY, 'profitPerInterval', {
-      'profit-per-interval': 'rolling-90-days',
+      'profit-per-interval': 'rolling-12-months',
     });
     const unpinned = await loadSection(t.ctx, YEARLY, 'profitPerInterval');
 
-    expect(pinned.periodName).toBe('Last 90 days');
+    expect(pinned.periodName).toBe('Last 12 months');
     expect(unpinned.periodName).toBeNull();
   });
 

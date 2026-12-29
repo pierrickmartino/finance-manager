@@ -9,22 +9,6 @@ const comparedOn = (period: Period, today: string) =>
   comparisonPeriod(period, { from: periodStart(period, today), to: today });
 
 describe('comparisonPeriod', () => {
-  it('compares Quarter to date with as many days into the previous quarter', () => {
-    // 22 November is the 53rd day of Q4; the 53rd of Q3 is 22 August.
-    expect(comparedOn(presetPeriod('quarter-to-date'), '2026-11-22')).toEqual({
-      from: '2026-07-01',
-      to: '2026-08-22',
-    });
-  });
-
-  it('compares Quarter to date on the last day of a longer quarter with the whole previous one', () => {
-    // Q3 has 92 days, Q2 91.
-    expect(comparedOn(presetPeriod('quarter-to-date'), '2025-09-30')).toEqual({
-      from: '2025-04-01',
-      to: '2025-06-30',
-    });
-  });
-
   it('compares Year to date with the same dates last year', () => {
     expect(comparedOn(presetPeriod('year-to-date'), '2026-11-22')).toEqual({
       from: '2025-01-01',
@@ -54,14 +38,6 @@ describe('comparisonPeriod', () => {
     });
   });
 
-  it('compares Last 90 days with the 90 days just before it', () => {
-    // 25 Aug – 22 Nov 2026.
-    expect(comparedOn(presetPeriod('rolling-90-days'), '2026-11-22')).toEqual({
-      from: '2026-05-27',
-      to: '2026-08-24',
-    });
-  });
-
   it('compares Last 12 months with the 365 days before it', () => {
     // 23 Nov 2025 – 22 Nov 2026.
     expect(comparedOn(presetPeriod('rolling-12-months'), '2026-11-22')).toEqual({
@@ -70,11 +46,11 @@ describe('comparisonPeriod', () => {
     });
   });
 
-  it('compares Last 6 months with as many days just before it', () => {
-    // 23 May – 22 Nov 2026: 184 days, so 20 Nov 2025 – 22 May 2026.
-    expect(comparedOn(presetPeriod('rolling-6-months'), '2026-11-22')).toEqual({
-      from: '2025-11-20',
-      to: '2026-05-22',
+  it('compares Last 24 months with as many days just before it', () => {
+    // 23 Nov 2024 – 22 Nov 2026: 730 days, so 24 Nov 2022 – 22 Nov 2024 (2024 is a leap year).
+    expect(comparedOn(presetPeriod('rolling-24-months'), '2026-11-22')).toEqual({
+      from: '2022-11-24',
+      to: '2024-11-22',
     });
   });
 
@@ -94,9 +70,9 @@ describe('comparisonPeriod', () => {
   });
 
   it('compares a rolling Period read from a later start than its preset gives by the days read', () => {
-    // Last 90 days moved to a first Transaction on 1 November: 1–22 November is read.
+    // Last 12 months moved to a first Transaction on 1 November: 1–22 November is read.
     expect(
-      comparisonPeriod(presetPeriod('rolling-90-days'), { from: '2026-11-01', to: '2026-11-22' }),
+      comparisonPeriod(presetPeriod('rolling-12-months'), { from: '2026-11-01', to: '2026-11-22' }),
     ).toEqual({ from: '2026-10-10', to: '2026-10-31' });
   });
 });

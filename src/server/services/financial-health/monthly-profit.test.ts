@@ -13,7 +13,7 @@ import { loadFinancialHealth } from '.';
 /**
  * How regular Profit is, in Financial health's Profitability: the monthly figures over the
  * Period's complete calendar months, the Income-to-expense ratio, and Profit per month. Today is
- * 20 May 2025: Last 90 days starts on 20 February, so its complete months are March and April.
+ * 20 May 2025: the Period starts on 20 February, so its complete months are March and April.
  */
 
 const t = setupTestDatabase();

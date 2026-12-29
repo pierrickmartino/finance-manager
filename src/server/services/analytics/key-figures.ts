@@ -51,7 +51,7 @@ export interface KeyFigureUnconverted {
 export interface KeyFigure {
   id: KeyFigureId;
   label: string;
-  /** When the figure stands: "Today", or the Period ("Last 90 days", "1 Jan 2024 – today"). */
+  /** When the figure stands: "Today", or the Period ("Last 12 months", "1 Jan 2024 – today"). */
   caption: string;
   /** CHF minor units, signed: a Net cash flow below zero is money out. */
   value: number;

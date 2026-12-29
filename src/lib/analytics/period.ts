@@ -1,5 +1,5 @@
 import { isPlainKeyPress, type ListStepKeyEvent } from '@/lib/list-step-keys';
-import { addDays, dateParts, isoDate, monthIndex, monthsEarlier, monthStart } from '@/lib/dates';
+import { addDays, dateParts, isoDate, monthIndex, monthsEarlier } from '@/lib/dates';
 import { MONTH_NAMES } from '@/lib/format';
 import type { DateSpan } from '@/server/services/reporting/periods';
 import type { TimeAxis } from '@/lib/reporting/axes';
@@ -14,8 +14,6 @@ import type { TimeAxis } from '@/lib/reporting/axes';
 export type PresetComparison =
   /** As many days just before the Period. */
   | { kind: 'daysBefore' }
-  /** The same stretch of the previous calendar quarter. */
-  | { kind: 'previousQuarterToDate' }
   /** The same dates as many calendar years earlier as the Period reads. */
   | { kind: 'yearsEarlier'; years: number };
 
@@ -29,15 +27,7 @@ interface PresetRule {
   comparison: PresetComparison;
 }
 
-const MONTHS_PER_QUARTER = 3;
 const DAYS_BEFORE: PresetComparison = { kind: 'daysBefore' };
-
-/** The `days` days up to today: "Last 30 days". */
-const rollingDays = (days: number): PresetRule => ({
-  label: () => `Last ${days} days`,
-  start: (today) => addDays(today, 1 - days),
-  comparison: DAYS_BEFORE,
-});
 
 /** The `months` months up to today: the same date that many months earlier, then the day after. */
 const rollingMonths = (months: number): PresetRule => ({
@@ -65,20 +55,10 @@ const yearsToDate = (last: number): PresetRule => ({
  * asks for nothing else.
  */
 const PRESET_RULES = {
-  'rolling-30-days': rollingDays(30),
-  'rolling-60-days': rollingDays(60),
-  'rolling-90-days': rollingDays(90),
-  'quarter-to-date': {
-    label: () => 'Quarter to date',
-    start: (today) => {
-      const month = monthIndex(today);
-      return monthStart(month - (month % MONTHS_PER_QUARTER));
-    },
-    comparison: { kind: 'previousQuarterToDate' },
-  },
-  'rolling-6-months': rollingMonths(6),
   'year-to-date': yearsToDate(0),
   'rolling-12-months': rollingMonths(12),
+  'rolling-24-months': rollingMonths(24),
+  'rolling-36-months': rollingMonths(36),
   'this-year-and-last-1': yearsToDate(1),
   'this-year-and-last-2': yearsToDate(2),
   'this-year-and-last-3': yearsToDate(3),
@@ -96,7 +76,7 @@ export type PeriodPreset = keyof typeof PRESET_RULES;
 export const PERIOD_PRESETS = Object.keys(PRESET_RULES) as readonly PeriodPreset[];
 
 /**
- * A preset's name on `today` ("Last 90 days", "Since 2025"). Its slug never changes, so links and
+ * A preset's name on `today` ("Last 12 months", "Since 2025"). Its slug never changes, so links and
  * pins outlive a name that moves on with the year.
  */
 export const presetLabel = (preset: PeriodPreset, today: string): string =>
@@ -115,10 +95,10 @@ export function presetLabels(today: string): Record<PeriodPreset, string> {
  * More (ADR-0025).
  */
 const QUICK_SHORT_LABELS = {
-  'rolling-30-days': '30D',
-  'rolling-90-days': '90D',
   'year-to-date': 'YTD',
   'rolling-12-months': '12M',
+  'rolling-24-months': '24M',
+  'rolling-36-months': '36M',
   'all-time': 'All',
 } as const satisfies Partial<Record<PeriodPreset, string>>;
 
@@ -225,9 +205,12 @@ export function presetStarts(
   ) as Record<PeriodPreset, string>;
 }
 
-/** The longest Periods read by month, then by quarter, in calendar months reached. */
+/**
+ * The longest Periods read by month, then by quarter, in calendar months reached: Last 12 months
+ * reaches into 13, Last 36 months into 37.
+ */
 const MAX_MONTHLY_MONTHS = 13;
-const MAX_QUARTERLY_MONTHS = 24;
+const MAX_QUARTERLY_MONTHS = 37;
 
 /** How many calendar months a stretch of days reaches into, both ends included. */
 const monthsReached = (from: string, to: string): number => monthIndex(to) - monthIndex(from) + 1;
@@ -459,8 +442,8 @@ export function categoriesPerIntervalParams(
 export const unpinnedPage = (period: Period): AnalyticsPage => ({ period, cardPeriods: NO_PINS });
 
 /**
- * A preset's name at the end of a sentence ("no expense …"): "in the last 30 days", "in the
- * quarter to date", "since 2025", "so far" for All time.
+ * A preset's name at the end of a sentence ("no expense …"): "in the last 12 months", "in the
+ * year to date", "since 2025", "so far" for All time.
  */
 export function presetNameInSentence(name: string): string {
   const lower = name.charAt(0).toLowerCase() + name.slice(1);
@@ -482,8 +465,8 @@ export function periodLabel(period: Period, today: string): string {
 }
 
 /**
- * What a figure over a Period read over `dates` is captioned with: its preset's name ("Last 90
- * days", "All time"), or its start date to today ("1 Jan 2024 – today") for a custom Period, or a
+ * What a figure over a Period read over `dates` is captioned with: its preset's name ("Last 12
+ * months", "All time"), or its start date to today ("1 Jan 2024 – today") for a custom Period, or a
  * preset read from a later start than it gives (cut to the data).
  */
 export function periodCaption(period: Period, dates: DateSpan, write?: DateWriter): string {
@@ -514,7 +497,7 @@ export function periodDates({ from, to }: DateSpan, write?: DateWriter): string 
 }
 
 /**
- * The quick preset a key picks (ADR-0035): 1 to 5 for 30D, 90D, YTD, 12M and All, in the order
+ * The quick preset a key picks (ADR-0035): 1 to 5 for YTD, 12M, 24M, 36M and All, in the order
  * the Period control shows them; null for any other key, with a modifier held, or while typing
  * in a field (`isPlainKeyPress`), so a browser shortcut or a typed digit is never taken.
  */
@@ -523,7 +506,7 @@ export function quickPresetForKey(event: ListStepKeyEvent): PeriodPreset | null 
   return QUICK_PERIOD_PRESETS[Number(event.key) - 1] ?? null;
 }
 
-/** The key that picks a quick preset, for its hint ("2" for Last 90 days); null for the others. */
+/** The key that picks a quick preset, for its hint ("2" for Last 12 months); null for the others. */
 export function shortcutForPreset(preset: PeriodPreset): string | null {
   const index = (QUICK_PERIOD_PRESETS as readonly PeriodPreset[]).indexOf(preset);
   return index < 0 ? null : String(index + 1);

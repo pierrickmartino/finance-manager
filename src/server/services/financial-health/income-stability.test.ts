@@ -1,16 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fixToday, openDrill, originOf, seedClassified } from '@test/support/analytics';
+import { fixToday, openDrill, seedClassified } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { indicatorOf, readHealth } from '@test/support/financial-health';
 import { dimensionOf } from '@/lib/financial-health/indicator';
 import { openTestAccount } from '@test/support/tax';
-import { presetPeriod } from '@/lib/analytics/period';
 import { type FinancialHealth, keyIndicators } from '@/lib/financial-health/indicator';
 import type { Account } from '../accounts';
 import { createCategory, createCategoryGroup } from '../categories';
 
 /**
- * Financial health's Income stability. Today is 20 May 2025: Last 90 days starts on 20 February,
+ * Financial health's Income stability. Today is 20 May 2025: the Period starts on 20 February,
  * and its Comparison period on 22 November 2024.
  */
 
@@ -75,10 +74,7 @@ describe('Income growth', () => {
       confidence: { level: 'complete', reasons: [] },
     });
     expect((await openDrill(t.ctx, growth.href)).total).toBe(3);
-    expect(originOf(growth.href!)).toEqual({
-      kind: 'financialHealth',
-      period: presetPeriod('rolling-90-days'),
-    });
+    expect(growth.href).toContain('origin=financialHealth&originFrom=2025-02-20');
     const sums = await Promise.all(
       growth.calculation.inputs.map(
         async ({ href }) => (await openDrill(t.ctx, href!)).sumChfMinor,
@@ -375,12 +371,12 @@ describe('Income per month', () => {
 
 describe('Income composition', () => {
   it("links to Analytics' Income by Category over the same Period", async () => {
-    await seed([['2025-03-25', 'salary', 100_000]]);
+    await seed([['2025-01-01', 'salary', 100_000]]);
 
-    const { dimensions } = await readHealth(t.ctx);
+    const { dimensions } = await readHealth(t.ctx, 'year-to-date');
 
     expect(dimensionOf({ dimensions }, 'incomeStability').incomeByCategoryHref).toBe(
-      '/analytics?period=rolling-90-days#card-analytics-income-by-category',
+      '/analytics?period=year-to-date#card-analytics-income-by-category',
     );
   });
 });

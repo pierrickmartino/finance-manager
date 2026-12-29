@@ -203,7 +203,7 @@ describe('Pension assets', () => {
       { bookingDate: '2024-11-30', amountMinor: 1_000_00 },
       { bookingDate: '2025-05-02', amountMinor: 200_00 },
     ]);
-    const period = presetPeriod('quarter-to-date');
+    const period = presetPeriod('year-to-date');
     const figures = async () => [
       await loadSection(t.ctx, period, 'keyFigures'),
       await loadSection(t.ctx, period, 'profitAndLoss'),

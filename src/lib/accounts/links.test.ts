@@ -40,13 +40,13 @@ describe('accountHref', () => {
 
 describe('ledgerPresetOf', () => {
   test('reads a Period preset', () => {
-    expect(ledgerPresetOf('rolling-90-days')).toBe('rolling-90-days');
+    expect(ledgerPresetOf('year-to-date')).toBe('year-to-date');
   });
 
   test('reads none for a missing, unknown or repeated value, so the Ledger opens on its default', () => {
     expect(ledgerPresetOf(undefined)).toBeUndefined();
     expect(ledgerPresetOf('last-week')).toBeUndefined();
-    expect(ledgerPresetOf(['all-time', 'rolling-30-days'])).toBeUndefined();
+    expect(ledgerPresetOf(['all-time', 'year-to-date'])).toBeUndefined();
   });
 });
 
@@ -113,9 +113,9 @@ describe('ledgerDetailHref', () => {
 
 describe('readLedgerList', () => {
   test('reads the Ledger a Transaction detail was opened from', () => {
-    expect(readLedgerList({ ledger: 'a1', period: 'rolling-90-days', list: '1' })).toEqual({
+    expect(readLedgerList({ ledger: 'a1', period: 'year-to-date', list: '1' })).toEqual({
       accountId: 'a1',
-      preset: 'rolling-90-days',
+      preset: 'year-to-date',
     });
   });
 

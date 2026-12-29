@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixToday, seedAccount } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
-import { readHealth } from '@test/support/financial-health';
+import { readHealth, SINCE_20_FEBRUARY } from '@test/support/financial-health';
 import { seedTransactions } from '@test/support/transactions';
-import { presetPeriod } from '@/lib/analytics/period';
 import { loadFinancialHealth } from '.';
 
 /** Financial health's entry point: its Period, its dimensions and what it says with no data. */
@@ -22,7 +21,7 @@ describe('loadFinancialHealth', () => {
   it('has nothing to work out with no Transactions', async () => {
     await seedAccount(t.ctx, 'UBS');
 
-    const { health, today } = await loadFinancialHealth(t.ctx, presetPeriod('rolling-90-days'));
+    const { health, today } = await loadFinancialHealth(t.ctx, SINCE_20_FEBRUARY);
 
     expect(health).toBeNull();
     expect(today).toBe('2025-05-20');
@@ -31,11 +30,11 @@ describe('loadFinancialHealth', () => {
   it('cuts its Period to the first Transaction, as Analytics does', async () => {
     await seedOn('2025-04-01');
 
-    const view = await loadFinancialHealth(t.ctx, presetPeriod('rolling-90-days'));
+    const view = await loadFinancialHealth(t.ctx, SINCE_20_FEBRUARY);
     await view.health;
 
     expect(view.reading).toMatchObject({ from: '2025-04-01', to: '2025-05-20' });
-    expect(view.presetDates['rolling-90-days']).toBe('1 Apr – 20 May 2025');
+    expect(view.presetDates['year-to-date']).toBe('1 Apr – 20 May 2025');
   });
 
   it('leads Profitability with the Profit rate, and states its threshold version', async () => {

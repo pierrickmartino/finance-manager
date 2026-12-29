@@ -23,12 +23,12 @@ async function current() {
 }
 
 describe('locateInAccountLedger', () => {
-  it('steps through the Ledger over the Period it opens on, Last 30 days', async () => {
+  it('steps through the Ledger over the Period it opens on, Last 12 months', async () => {
     const account = await current();
-    // Last 30 days on Oct 31 starts on Oct 2: Oct 1 is outside it.
-    const [, oct2, oct20] = await seedTransactions(t.ctx.db, account, [
-      { bookingDate: '2025-10-01', amountMinor: -100 },
-      { bookingDate: '2025-10-02', amountMinor: -200 },
+    // Last 12 months on 31 October 2025 starts on 1 November 2024: the day before is outside it.
+    const [, nov1, nov10] = await seedTransactions(t.ctx.db, account, [
+      { bookingDate: '2024-10-31', amountMinor: -100 },
+      { bookingDate: '2024-11-01', amountMinor: -200 },
       { bookingDate: '2025-10-20', amountMinor: -300 },
       { bookingDate: '2025-10-31', amountMinor: -400 },
     ]);
@@ -36,7 +36,7 @@ describe('locateInAccountLedger', () => {
     const place = await locateInAccountLedger(
       t.ctx,
       { accountId: account.id, preset: undefined },
-      oct2!,
+      nov1!,
       TODAY,
     );
 
@@ -45,7 +45,7 @@ describe('locateInAccountLedger', () => {
       position: 1,
       total: 3,
       previousId: null,
-      nextId: oct20,
+      nextId: nov10,
     });
   });
 
@@ -68,21 +68,21 @@ describe('locateInAccountLedger', () => {
 
   it('steps through the Ledger it opens on when the preset asked for is not offered', async () => {
     const account = await current();
-    // Last 12 months would start before Oct 1, so it reads as Last 30 days, from Oct 2.
-    const [, oct2, oct20] = await seedTransactions(t.ctx.db, account, [
-      { bookingDate: '2025-10-01', amountMinor: -100 },
-      { bookingDate: '2025-10-02', amountMinor: -200 },
+    // Last 24 months would start before the data, so it reads as Last 12 months.
+    const [, nov1, nov10] = await seedTransactions(t.ctx.db, account, [
+      { bookingDate: '2024-10-31', amountMinor: -100 },
+      { bookingDate: '2024-11-01', amountMinor: -200 },
       { bookingDate: '2025-10-20', amountMinor: -300 },
     ]);
 
     const place = await locateInAccountLedger(
       t.ctx,
-      { accountId: account.id, preset: 'rolling-12-months' },
-      oct2!,
+      { accountId: account.id, preset: 'rolling-24-months' },
+      nov1!,
       TODAY,
     );
 
-    expect(place).toMatchObject({ position: 1, total: 2, previousId: null, nextId: oct20 });
+    expect(place).toMatchObject({ position: 1, total: 2, previousId: null, nextId: nov10 });
   });
 
   it('rejects an unknown Account', async () => {

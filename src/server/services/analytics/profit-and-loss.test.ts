@@ -89,6 +89,8 @@ async function dataset(): Promise<void> {
 }
 
 const SINCE_MID_FEBRUARY: Period = { kind: 'custom', from: '2025-02-15' };
+const SINCE_APRIL: Period = { kind: 'custom', from: '2025-04-01' };
+const YEAR_TO_DATE = presetPeriod('year-to-date');
 
 /**
  * The statement's flows, down to Net cash flow: its bridge to Net worth, read from balances, has
@@ -136,7 +138,7 @@ describe('Profit and loss', () => {
     fixToday('2025-05-20');
     await dataset();
 
-    for (const period of [SINCE_MID_FEBRUARY, presetPeriod('quarter-to-date')]) {
+    for (const period of [SINCE_MID_FEBRUARY, SINCE_APRIL]) {
       const { rows } = flowsOnly(await loadSection(t.ctx, period, 'profitAndLoss'));
       const table = await loadSection(t.ctx, period, 'profitPerInterval');
       const tableNet = table.heatmap.rows.find((row) => row.key === 'netCashFlow')?.total;
@@ -149,13 +151,11 @@ describe('Profit and loss', () => {
     }
   });
 
-  it('follows the Period: Quarter to date leaves February and March out', async () => {
+  it('follows the Period: from 1 April it leaves February and March out', async () => {
     fixToday('2025-05-20');
     await dataset();
 
-    const { rows } = flowsOnly(
-      await loadSection(t.ctx, presetPeriod('quarter-to-date'), 'profitAndLoss'),
-    );
+    const { rows } = flowsOnly(await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss'));
 
     expect(amounts(rows)).toEqual([
       ['Income', 100_000],
@@ -304,9 +304,7 @@ describe('Profit and loss', () => {
   it('shows CHF 0 rows for a Period with no Transactions', async () => {
     fixToday('2025-05-20');
 
-    const { rows } = flowsOnly(
-      await loadSection(t.ctx, presetPeriod('quarter-to-date'), 'profitAndLoss'),
-    );
+    const { rows } = flowsOnly(await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss'));
 
     expect(amounts(rows)).toEqual([
       ['Income', 0],
@@ -385,11 +383,9 @@ describe('Profit and loss change', () => {
 
   it('gives no % against a zero or negative earlier value, nor from a loss to a gain, and Capital and Unclassified going up stay neutral', async () => {
     fixToday('2025-05-20');
-    await quarters();
+    await twoYears();
 
-    const { rows } = flowsOnly(
-      await loadSection(t.ctx, presetPeriod('quarter-to-date'), 'profitAndLoss'),
-    );
+    const { rows } = flowsOnly(await loadSection(t.ctx, YEAR_TO_DATE, 'profitAndLoss'));
 
     expect(changes(rows)).toEqual([
       ['income', 90_000, 9, true],
@@ -404,11 +400,9 @@ describe('Profit and loss change', () => {
 
   it('opens the Transactions of both stretches of days, and none between them', async () => {
     fixToday('2025-05-20');
-    await quarters();
+    await twoYears();
 
-    const { rows } = flowsOnly(
-      await loadSection(t.ctx, presetPeriod('quarter-to-date'), 'profitAndLoss'),
-    );
+    const { rows } = flowsOnly(await loadSection(t.ctx, YEAR_TO_DATE, 'profitAndLoss'));
 
     const both: [string, number | null][] = [];
     for (const row of rows) {
@@ -416,7 +410,7 @@ describe('Profit and loss change', () => {
       both.push([row.id, page.sumChfMinor]);
       expect(originOf(row.change!.href), row.id).toEqual({
         kind: 'analytics',
-        page: { period: presetPeriod('quarter-to-date'), cardPeriods: {} },
+        page: { period: YEAR_TO_DATE, cardPeriods: {} },
       });
     }
     expect(both).toEqual([
@@ -433,16 +427,14 @@ describe('Profit and loss change', () => {
     fixToday('2025-05-20');
     const { salary, property } = await categories();
     const ubs = await seedAccount(t.ctx, 'UBS');
-    // The data starts on 5 April: after the Comparison period's start, 1 January.
+    // The data starts on 5 April: after the Comparison period's start, 10 February.
     await seedClassified(t.ctx, ubs, [
       { bookingDate: '2025-04-05', amountMinor: 1_000, classify: salary },
       { bookingDate: '2025-05-15', amountMinor: -3_000, classify: property },
       { bookingDate: '2025-05-16', amountMinor: -2_000 },
     ]);
 
-    const { rows } = flowsOnly(
-      await loadSection(t.ctx, presetPeriod('quarter-to-date'), 'profitAndLoss'),
-    );
+    const { rows } = flowsOnly(await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss'));
 
     expect(rows.map((row) => [row.id, row.earlier, row.change])).toEqual([
       ['income', null, null],
@@ -456,24 +448,24 @@ describe('Profit and loss change', () => {
 });
 
 /**
- * Quarter to date on 20 May 2025 (1 Apr – 20 May) against 1 Jan – 19 Feb. Before: 100.00 in,
+ * Year to date on 20 May 2025 (1 Jan – 20 May) against the same dates of 2024. Before: 100.00 in,
  * 300.00 of groceries (a loss), 500.00 into property and a 50.00 Unclassified payment. Now:
  * 1,000.00 in, 400.00 of groceries, 800.00 from a share sale, a 20.00 Unclassified payment.
- * March, between the stretches, holds bookings of every kind.
+ * June 2024, between the stretches, holds bookings of every kind.
  */
-async function quarters(): Promise<void> {
+async function twoYears(): Promise<void> {
   const { salary, groceries, property, shares } = await categories();
   const ubs = await seedAccount(t.ctx, 'UBS');
   await seedEarlyStart(t.ctx, ubs);
   await seedClassified(t.ctx, ubs, [
-    { bookingDate: '2025-01-10', amountMinor: 10_000, classify: salary },
-    { bookingDate: '2025-01-11', amountMinor: -30_000, classify: groceries },
-    { bookingDate: '2025-02-01', amountMinor: -50_000, classify: property },
-    { bookingDate: '2025-02-19', amountMinor: -5_000 },
-    { bookingDate: '2025-03-05', amountMinor: 90_000, classify: salary },
-    { bookingDate: '2025-03-06', amountMinor: -9_000, classify: groceries },
-    { bookingDate: '2025-03-07', amountMinor: -40_000, classify: shares },
-    { bookingDate: '2025-03-08', amountMinor: -4_000 },
+    { bookingDate: '2024-01-10', amountMinor: 10_000, classify: salary },
+    { bookingDate: '2024-01-11', amountMinor: -30_000, classify: groceries },
+    { bookingDate: '2024-02-01', amountMinor: -50_000, classify: property },
+    { bookingDate: '2024-02-19', amountMinor: -5_000 },
+    { bookingDate: '2024-06-05', amountMinor: 90_000, classify: salary },
+    { bookingDate: '2024-06-06', amountMinor: -9_000, classify: groceries },
+    { bookingDate: '2024-06-07', amountMinor: -40_000, classify: shares },
+    { bookingDate: '2024-06-08', amountMinor: -4_000 },
     { bookingDate: '2025-04-10', amountMinor: 100_000, classify: salary },
     { bookingDate: '2025-04-11', amountMinor: -40_000, classify: groceries },
     { bookingDate: '2025-05-01', amountMinor: 80_000, classify: shares },
@@ -491,22 +483,22 @@ async function pageWith(period: Period, pins: CardPeriods = NO_PINS) {
 }
 
 describe('Profit and loss pinned to its own Card Period', () => {
-  const QUARTER_TO_DATE = { 'profit-and-loss': 'quarter-to-date' } as const;
+  const PINNED = { 'profit-and-loss': 'year-to-date' } as const;
 
-  it('reads every row over its own to-date preset, compared with the same stretch of the previous quarter, while the Key figures compare over the page', async () => {
+  it('reads every row over its own to-date preset, compared with the same dates last year, while the Key figures compare over the page', async () => {
     fixToday('2025-05-20');
-    await quarters();
+    await twoYears();
 
-    const { profitAndLoss, netCashFlow } = await pageWith(SINCE_MID_FEBRUARY, QUARTER_TO_DATE);
+    const { profitAndLoss, netCashFlow } = await pageWith(SINCE_MID_FEBRUARY, PINNED);
 
     expect(profitAndLoss.isPinned).toBe(true);
     expect(profitAndLoss.reading).toMatchObject({
-      period: presetPeriod('quarter-to-date'),
-      from: '2025-04-01',
+      period: YEAR_TO_DATE,
+      from: '2025-01-01',
       to: '2025-05-20',
     });
     const { rows } = profitAndLoss;
-    // 1 Apr – 20 May: 1,000.00 in, 400.00 of groceries, 800.00 from a share sale, 20.00 Unclassified.
+    // 1 Jan – 20 May: 1,000.00 in, 400.00 of groceries, 800.00 from a share sale, 20.00 Unclassified.
     expect(amounts(rows)).toEqual([
       ['Income', 100_000],
       ['Expense', 40_000],
@@ -515,7 +507,7 @@ describe('Profit and loss pinned to its own Card Period', () => {
       ['Unclassified', -2_000],
       ['Net cash flow', 138_000],
     ]);
-    // Against 1 Jan – 19 Feb, the same stretch of the previous quarter.
+    // Against 1 Jan – 20 May 2024, the same dates last year.
     expect(changes(rows)).toEqual([
       ['income', 90_000, 9, true],
       ['expense', 10_000, 1 / 3, false],
@@ -524,27 +516,27 @@ describe('Profit and loss pinned to its own Card Period', () => {
       ['unclassified', 3_000, null, null],
       ['netCashFlow', 213_000, null, true],
     ]);
-    expect(rowOf(rows, 'income').change?.label).toBe('vs 1 Jan – 19 Feb');
+    expect(rowOf(rows, 'income').change?.label).toBe('vs 1 Jan – 20 May 2024');
     expect((await openDrill(t.ctx, rowOf(rows, 'unclassified').href)).value).toBe(-2_000);
 
     // The Key figures still compare 15 Feb – 20 May with the 95 days before.
-    expect(netCashFlow.value).toBe(170_000);
+    expect(netCashFlow.value).toBe(138_000);
     expect(netCashFlow.change).toMatchObject({
-      amount: 240_000,
+      amount: 138_000,
       label: 'vs 12 Nov 2024 – 14 Feb',
     });
   });
 
   it('opens each row and each change line over its own Period, leading back to the page with its pin', async () => {
     fixToday('2025-05-20');
-    await quarters();
+    await twoYears();
 
-    const { rows } = (await pageWith(SINCE_MID_FEBRUARY, QUARTER_TO_DATE)).profitAndLoss;
+    const { rows } = (await pageWith(SINCE_MID_FEBRUARY, PINNED)).profitAndLoss;
 
     // The page no longer chooses a custom Period: the way back is the default one, the pin kept.
     const origin = {
       kind: 'analytics',
-      page: { period: DEFAULT_PERIOD, cardPeriods: QUARTER_TO_DATE },
+      page: { period: DEFAULT_PERIOD, cardPeriods: PINNED },
     };
     const drilled: [string, number | null][] = [];
     const both: [string, number | null][] = [];
@@ -562,7 +554,7 @@ describe('Profit and loss pinned to its own Card Period', () => {
       ['unclassified', -2_000],
       ['netCashFlow', 138_000],
     ]);
-    // Both stretches, 1 Jan – 19 Feb and 1 Apr – 20 May; March left out.
+    // Both stretches, 1 Jan – 20 May of 2024 and of 2025; June 2024 left out.
     expect(both).toEqual([
       ['income', 110_000],
       ['expense', -70_000],
@@ -575,29 +567,29 @@ describe('Profit and loss pinned to its own Card Period', () => {
 
   it('compares a pin that is not to date with as many days just before it', async () => {
     fixToday('2025-05-20');
-    await quarters();
+    await twoYears();
 
-    const { profitAndLoss, netCashFlow } = await pageWith(presetPeriod('quarter-to-date'), {
-      'profit-and-loss': 'rolling-30-days',
+    const { profitAndLoss, netCashFlow } = await pageWith(YEAR_TO_DATE, {
+      'profit-and-loss': 'rolling-12-months',
     });
 
-    // 21 Apr – 20 May: the share sale and a 20.00 Unclassified payment; against 22 Mar – 20 Apr,
-    // which holds the April salary and groceries.
+    // 21 May 2024 – 20 May 2025, June 2024 included, against the 365 days before, which hold the
+    // bookings of January and February 2024.
     const { rows } = profitAndLoss;
     expect(rowOf(rows, 'income').change).toMatchObject({
-      amount: -100_000,
-      label: 'vs 22 Mar – 20 Apr',
+      amount: 180_000,
+      label: 'vs 22 May 2023 – 20 May 2024',
     });
     expect(rows.map((row) => [row.id, row.earlier])).toEqual([
-      ['income', 100_000],
-      ['expense', 40_000],
-      ['profit', 60_000],
-      ['capital', 0],
-      ['unclassified', 0],
-      ['netCashFlow', 60_000],
+      ['income', 10_000],
+      ['expense', 30_000],
+      ['profit', -20_000],
+      ['capital', -50_000],
+      ['unclassified', -5_000],
+      ['netCashFlow', -75_000],
     ]);
-    // The Key figures compare the page's Quarter to date with 1 Jan – 19 Feb.
-    expect(netCashFlow.change).toMatchObject({ amount: 213_000, label: 'vs 1 Jan – 19 Feb' });
+    // The Key figures compare the page's Year to date with the same dates last year.
+    expect(netCashFlow.change).toMatchObject({ amount: 213_000, label: 'vs 1 Jan – 20 May 2024' });
   });
 
   it("leaves the comparison out when the Account data doesn't reach back to the pin's Comparison period, though it reaches back to the page's", async () => {
@@ -611,9 +603,12 @@ describe('Profit and loss pinned to its own Card Period', () => {
       { bookingDate: '2025-05-10', amountMinor: -20_000, classify: groceries },
     ]);
 
-    const { profitAndLoss, netCashFlow } = await pageWith(presetPeriod('rolling-30-days'), {
-      'profit-and-loss': 'year-to-date',
-    });
+    const { profitAndLoss, netCashFlow } = await pageWith(
+      { kind: 'custom', from: '2025-04-21' },
+      {
+        'profit-and-loss': 'year-to-date',
+      },
+    );
 
     expect(profitAndLoss.reading).toMatchObject({ from: '2025-01-05' });
     expect(amounts(profitAndLoss.rows)).toEqual([
@@ -625,25 +620,25 @@ describe('Profit and loss pinned to its own Card Period', () => {
     expect(profitAndLoss.rows.every((row) => row.earlier === null && row.change === null)).toBe(
       true,
     );
-    // Last 30 days, 21 Apr – 20 May, against 22 Mar – 20 Apr: the data reaches back.
+    // The page's 30 days, 21 Apr – 20 May, against 22 Mar – 20 Apr: the data reaches back.
     expect(netCashFlow.change).toMatchObject({ amount: -120_000, label: 'vs 22 Mar – 20 Apr' });
   });
 
   it("unpinned, reads the page Period and shares the Key figures' comparison", async () => {
     fixToday('2025-05-20');
-    await quarters();
+    await twoYears();
 
-    const { profitAndLoss, netCashFlow } = await pageWith(presetPeriod('quarter-to-date'), {
-      'spending-by-category': 'rolling-30-days',
+    const { profitAndLoss, netCashFlow } = await pageWith(YEAR_TO_DATE, {
+      'spending-by-category': 'rolling-24-months',
     });
 
     expect(profitAndLoss.isPinned).toBe(false);
     expect(profitAndLoss.reading).toMatchObject({
-      period: presetPeriod('quarter-to-date'),
-      from: '2025-04-01',
+      period: YEAR_TO_DATE,
+      from: '2025-01-01',
     });
     const incomeRow = rowOf(profitAndLoss.rows, 'income');
-    expect(incomeRow.change).toMatchObject({ amount: 90_000, label: 'vs 1 Jan – 19 Feb' });
+    expect(incomeRow.change).toMatchObject({ amount: 90_000, label: 'vs 1 Jan – 20 May 2024' });
     // The statement's foot and the Key figure are one figure, compared alike.
     const footRow = rowOf(profitAndLoss.rows, 'netCashFlow');
     expect(netCashFlow.value).toBe(footRow.value);
@@ -651,8 +646,8 @@ describe('Profit and loss pinned to its own Card Period', () => {
     expect(originOf(incomeRow.href)).toEqual({
       kind: 'analytics',
       page: {
-        period: presetPeriod('quarter-to-date'),
-        cardPeriods: { 'spending-by-category': 'rolling-30-days' },
+        period: YEAR_TO_DATE,
+        cardPeriods: { 'spending-by-category': 'rolling-24-months' },
       },
     });
   });

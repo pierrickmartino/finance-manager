@@ -42,7 +42,6 @@ async function categories() {
   };
 }
 
-const QUARTER_TO_DATE = presetPeriod('quarter-to-date');
 const YEAR_TO_DATE = presetPeriod('year-to-date');
 
 /** From 1 May 2025: on 20 May, compared with the 20 days before it, 11–30 April. */
@@ -71,41 +70,6 @@ const booked = (page: CellTransactionPage) =>
   (page.subtotals ?? []).filter((subtotal) => subtotal.sumChfMinor !== 0);
 
 describe("a figure's change", () => {
-  it('compares Quarter to date with as many days into the previous quarter', async () => {
-    // The 50th day of Q2 (1 April is the first); the 50th of Q1 is 19 February.
-    fixToday('2025-05-20');
-    const { salary } = await categories();
-    const ubs = await seedAccount(t.ctx, 'UBS');
-    await seedClassified(t.ctx, ubs, [
-      { bookingDate: '2024-12-31', amountMinor: 1_000, classify: salary },
-      { bookingDate: '2025-02-19', amountMinor: 30_000, classify: salary },
-      { bookingDate: '2025-02-20', amountMinor: 80_000, classify: salary },
-      { bookingDate: '2025-04-01', amountMinor: 50_000, classify: salary },
-    ]);
-
-    const { income } = await figuresAt(QUARTER_TO_DATE);
-
-    expect(income.change).toMatchObject({
-      amount: 20_000,
-      label: 'vs 1 Jan – 19 Feb',
-    });
-  });
-
-  it('compares Quarter to date on the last day of a longer quarter with the whole previous one', async () => {
-    // Q3 has 92 days, Q2 91: 30 September is compared with all of Q2.
-    fixToday('2025-09-30');
-    const { salary } = await categories();
-    const ubs = await seedAccount(t.ctx, 'UBS');
-    await seedClassified(t.ctx, ubs, [
-      { bookingDate: '2025-03-31', amountMinor: 1_000, classify: salary },
-      { bookingDate: '2025-06-30', amountMinor: 30_000, classify: salary },
-    ]);
-
-    const { income } = await figuresAt(QUARTER_TO_DATE);
-
-    expect(income.change?.label).toBe('vs 1 Apr – 30 Jun');
-  });
-
   it('compares Year to date with the same dates last year', async () => {
     fixToday('2025-05-20');
     const { salary } = await categories();
@@ -161,28 +125,6 @@ describe("a figure's change", () => {
       amount: 15_000,
       label: 'vs 1 Jan 2021 – 22 Nov 2023',
     });
-  });
-
-  it('compares Last 90 days with the 90 days just before it', async () => {
-    // 25 Aug – 22 Nov 2026, against 27 May – 24 Aug.
-    fixToday('2026-11-22');
-    const { salary } = await categories();
-    const ubs = await seedAccount(t.ctx, 'UBS');
-    await seedClassified(t.ctx, ubs, [
-      { bookingDate: '2026-05-26', amountMinor: 1_000, classify: salary },
-      { bookingDate: '2026-05-27', amountMinor: 10_000, classify: salary },
-      { bookingDate: '2026-08-24', amountMinor: 20_000, classify: salary },
-      { bookingDate: '2026-08-25', amountMinor: 50_000, classify: salary },
-    ]);
-
-    const { income } = await figuresAt(presetPeriod('rolling-90-days'));
-
-    expect(income.change).toMatchObject({
-      amount: 20_000,
-      label: 'vs 27 May – 24 Aug',
-    });
-    const both = await openDrill(t.ctx, income.change?.href);
-    expect(both.sumChfMinor).toBe(80_000);
   });
 
   it('compares a custom Period with as many days just before its start', async () => {
@@ -329,43 +271,43 @@ describe("a figure's change", () => {
   });
 
   it('opens the Transactions of both stretches of days, and none between them', async () => {
-    // Quarter to date, 1 Apr – 20 May, against 1 Jan – 19 Feb.
+    // Year to date, 1 Jan – 20 May 2025, against the same dates of 2024.
     fixToday('2025-05-20');
     const { salary, groceries } = await categories();
     const ubs = await seedAccount(t.ctx, 'UBS');
     await seedClassified(t.ctx, ubs, [
-      { bookingDate: '2024-12-31', amountMinor: 1_000 },
-      { bookingDate: '2025-01-15', amountMinor: 100_000, classify: salary },
-      { bookingDate: '2025-01-16', amountMinor: -20_000, classify: groceries },
+      { bookingDate: '2023-12-31', amountMinor: 1_000 },
+      { bookingDate: '2024-01-15', amountMinor: 100_000, classify: salary },
+      { bookingDate: '2024-01-16', amountMinor: -20_000, classify: groceries },
       // Between the Comparison period and the Period: in neither stretch.
-      { bookingDate: '2025-03-10', amountMinor: 70_000, classify: salary },
-      { bookingDate: '2025-03-11', amountMinor: -9_000, classify: groceries },
+      { bookingDate: '2024-06-10', amountMinor: 70_000, classify: salary },
+      { bookingDate: '2024-06-11', amountMinor: -9_000, classify: groceries },
       { bookingDate: '2025-05-10', amountMinor: 120_000, classify: salary },
       { bookingDate: '2025-05-11', amountMinor: -25_000, classify: groceries },
     ]);
 
-    const { income, expense, profit } = await figuresAt(QUARTER_TO_DATE);
+    const { income, expense, profit } = await figuresAt(YEAR_TO_DATE);
 
     const incomeBoth = await openDrill(t.ctx, income.change?.href);
     expect(incomeBoth.sumChfMinor).toBe(220_000);
     expect(booked(incomeBoth)).toEqual([
       { key: '2025-05', sumChfMinor: 120_000 },
-      { key: '2025-01', sumChfMinor: 100_000 },
+      { key: '2024-01', sumChfMinor: 100_000 },
     ]);
     const expenseBoth = await openDrill(t.ctx, expense.change?.href);
     expect(booked(expenseBoth)).toEqual([
       { key: '2025-05', sumChfMinor: -25_000 },
-      { key: '2025-01', sumChfMinor: -20_000 },
+      { key: '2024-01', sumChfMinor: -20_000 },
     ]);
     const profitBoth = await openDrill(t.ctx, profit.change?.href);
     expect(profitBoth.total).toBe(4);
     expect(booked(profitBoth)).toEqual([
       { key: '2025-05', sumChfMinor: 95_000 },
-      { key: '2025-01', sumChfMinor: 80_000 },
+      { key: '2024-01', sumChfMinor: 80_000 },
     ]);
     expect(originOf(profit.change!.href)).toEqual({
       kind: 'analytics',
-      page: { period: QUARTER_TO_DATE, cardPeriods: {} },
+      page: { period: YEAR_TO_DATE, cardPeriods: {} },
     });
   });
 

@@ -517,7 +517,7 @@ test('reads the Payees page over the Period picked in its header, keeping it as 
   const recent = `Recent ${suffix}`;
   const former = `Former ${suffix}`;
   const today = swissToday();
-  const longAgo = addDays(today, -800);
+  const longAgo = addDays(today, -1200);
   await withServices(async (ctx) => {
     const bank = await createBank(ctx, { name: `Period bank ${suffix}` });
     const account = await createAccount(ctx, {
@@ -584,7 +584,7 @@ test('reads the Payees page over the Period picked in its header, keeping it as 
   await expect(
     formerPane.getByRole('link', { name: '1 Transaction', exact: true }),
   ).toHaveAttribute('href', new RegExp(`^/transactions\\?from=[0-9-]+&to=${today}&payeeId=`));
-  // Over two years and more, the chart goes by year, its running year set apart, to date.
+  // Over three years and more, the chart goes by year, its running year set apart, to date.
   const chart = formerPane.getByRole('figure', { name: `${former} by year` });
   const thisYear = today.slice(0, 4);
   await expect(
@@ -618,24 +618,26 @@ test('reads the Payees page over the Period picked in its header, keeping it as 
   );
 
   // A Period under More keeps the Payee and the filter too.
-  await periodControl.getByLabel('More Periods').selectOption('rolling-6-months');
-  await expect(page).toHaveURL(/period=rolling-6-months/);
+  await periodControl.getByLabel('More Periods').selectOption('this-year-and-last-1');
+  await expect(page).toHaveURL(/period=this-year-and-last-1/);
   await expect(page).toHaveURL(/payee=/);
   await expect(page).toHaveURL(new RegExp(`q=${suffix}`));
-  await expect(recentPane.getByText('CHF -60 · 2 Transactions · Last 6 months')).toBeVisible();
+  await expect(
+    recentPane.getByText(`CHF -60 · 2 Transactions · Since ${Number(thisYear) - 1}`),
+  ).toBeVisible();
 
-  // A short Period goes by month.
-  await periodControl.getByRole('link', { name: /^30D,/ }).click();
-  await expect(page).toHaveURL(/period=rolling-30-days/);
-  await expect(recentPane.getByRole('figure', { name: `${recent} by month` })).toBeVisible();
+  // About two years go by quarter.
+  await periodControl.getByRole('link', { name: /^24M,/ }).click();
+  await expect(page).toHaveURL(/period=rolling-24-months/);
+  await expect(recentPane.getByRole('figure', { name: `${recent} by quarter` })).toBeVisible();
 
   // Filtering keeps the Period.
   await page.getByRole('link', { name: 'Back to the map' }).click();
   await list.getByLabel('Filter Payees').fill(recent);
-  await expect(page).toHaveURL(/q=Recent.*&period=rolling-30-days$/);
+  await expect(page).toHaveURL(/q=Recent.*&period=rolling-24-months$/);
   await list.getByLabel('Filter Payees').fill(suffix);
-  await expect(page).toHaveURL(new RegExp(`q=${suffix}&period=rolling-30-days$`));
-  await expect(recentRow).toHaveText(/CHF 10$/);
+  await expect(page).toHaveURL(new RegExp(`q=${suffix}&period=rolling-24-months$`));
+  await expect(recentRow).toHaveText(/CHF 60$/);
   await recentRow.click();
 
   // Renaming keeps the Period.
@@ -646,7 +648,7 @@ test('reads the Payees page over the Period picked in its header, keeping it as 
   await expect(edit).toBeHidden();
   const renamedPane = page.getByRole('region', { name: `Payee ${renamed}` });
   await expect(renamedPane).toBeVisible();
-  await expect(page).toHaveURL(/period=rolling-30-days/);
+  await expect(page).toHaveURL(/period=rolling-24-months/);
 
   // A merge opens the Payee merged into over the same Period.
   page.on('dialog', (dialog) => dialog.accept());
@@ -654,8 +656,8 @@ test('reads the Payees page over the Period picked in its header, keeping it as 
   await chooseOption(renamedPane.getByLabel(`Merge ${renamed} into`), former);
   await renamedPane.getByRole('button', { name: 'Merge' }).click();
   await expect(formerPane).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`payee=[^&]+&q=${suffix}&period=rolling-30-days$`));
-  await expect(formerPane.getByText('CHF -10 · 1 Transaction · Last 30 days')).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`payee=[^&]+&q=${suffix}&period=rolling-24-months$`));
+  await expect(formerPane.getByText('CHF -60 · 2 Transactions · Last 24 months')).toBeVisible();
 });
 
 test('shows a Payee’s logo from its website, and its initials without one', async ({

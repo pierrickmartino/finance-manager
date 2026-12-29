@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openDrill, originOf } from '@test/support/analytics';
+import { openDrill } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { indicatorOf, readHealth } from '@test/support/financial-health';
 import {
@@ -15,7 +15,6 @@ import {
   type Row,
 } from '@test/support/insights';
 import { openTestAccount } from '@test/support/tax';
-import { presetPeriod } from '@/lib/analytics/period';
 import { textWords } from '@/lib/financial-health/words';
 import { createFormatter, DEFAULT_DISPLAY_SETTINGS } from '@/lib/format';
 import { loadFinancialHealth } from '.';
@@ -54,10 +53,7 @@ describe('FH-001, Operating deficit', () => {
     const [link] = insight.links;
     expect(link!.label).toBe('See the data behind Profit');
     expect((await openDrill(t.ctx, link!.href)).sumChfMinor).toBe(-50_000);
-    expect(originOf(link!.href)).toEqual({
-      kind: 'financialHealth',
-      period: presetPeriod('rolling-90-days'),
-    });
+    expect(link!.href).toContain('origin=financialHealth&originFrom=2025-02-20');
   });
 
   it.each([

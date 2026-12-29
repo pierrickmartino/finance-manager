@@ -94,7 +94,7 @@ test('a `period` that names no preset reads as Last 12 months, and the header sa
   await expect(header.getByRole('status')).toHaveText(notice);
 
   // A known Period says nothing of the kind.
-  await page.goto('/analytics?period=rolling-90-days');
+  await page.goto('/analytics?period=rolling-24-months');
   await expect(header.getByRole('status')).toHaveCount(0);
 
   // Categories per interval reads its Period the same way.
@@ -302,8 +302,8 @@ test('Spending insights judges the last complete month whatever the Period and o
   // Income too: the insight reads income against expense, so it needs both.
   await seedSalary(suffix);
 
-  // Last 30 days holds no complete month, yet the insight still speaks of the last one.
-  await page.goto('/analytics?period=rolling-30-days');
+  // In January Year to date holds no complete month; the insight speaks of the last one anyway.
+  await page.goto('/analytics?period=year-to-date');
   const latest = page.getByRole('link', { name: /^See .+ \d{4}'s Transactions/ });
   await expect(
     page.getByRole('heading', { name: /^Spending in [A-Z][a-z]{2} \d{4}$/ }),
@@ -316,7 +316,7 @@ test('Spending insights judges the last complete month whatever the Period and o
     }),
   ).toBeVisible();
   await page.getByRole('link', { name: 'Back to Analytics' }).click();
-  await expect(page).toHaveURL(/\/analytics\?period=rolling-30-days$/);
+  await expect(page).toHaveURL(/\/analytics\?period=year-to-date$/);
 });
 
 test('on a phone the Period control stays at the top and the heatmap scrolls inside its card', async ({
@@ -626,7 +626,7 @@ test('Recent transactions and Account balances by Bank stay the same whatever th
     name: new RegExp(`^${bank} 1 Account.*5\\D?321`),
   });
 
-  for (const period of ['rolling-30-days', 'this-year-and-last-1', 'this-year-and-last-4']) {
+  for (const period of ['rolling-24-months', 'this-year-and-last-1', 'this-year-and-last-4']) {
     await page.goto(`/analytics?period=${period}`);
     await expect(recent.getByRole('link', { name: new RegExp(description) })).toBeVisible();
     await expect(balance).toBeVisible();
@@ -1559,37 +1559,37 @@ test('picking a Period shows it chosen at once and holds the page as pending unt
   // Hold the new Period's page until the pending state has been seen.
   let release!: () => void;
   const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route(/\/analytics\?period=rolling-90-days/, async (route) => {
+  await page.route(/\/analytics\?period=rolling-24-months/, async (route) => {
     await held;
     await route.continue();
   });
-  const ninety = periodControl(page).getByRole('link', { name: /^90D, / });
-  await ninety.click();
+  const twoYears = periodControl(page).getByRole('link', { name: /^24M, / });
+  await twoYears.click();
 
-  await expect(ninety).toHaveAttribute('aria-current', 'true');
-  await expect(ninety).toHaveAttribute('aria-busy', 'true');
+  await expect(twoYears).toHaveAttribute('aria-current', 'true');
+  await expect(twoYears).toHaveAttribute('aria-busy', 'true');
   await expect(region).toHaveAttribute('aria-busy', 'true');
   release();
 
-  await expect(page).toHaveURL(/\/analytics\?period=rolling-90-days$/);
+  await expect(page).toHaveURL(/\/analytics\?period=rolling-24-months$/);
   await expect(region).not.toHaveAttribute('aria-busy', 'true');
-  await expect(ninety).not.toHaveAttribute('aria-busy', 'true');
-  await expectPeriod(page, 'rolling-90-days');
+  await expect(twoYears).not.toHaveAttribute('aria-busy', 'true');
+  await expectPeriod(page, 'rolling-24-months');
 });
 
 test('the keys 1 to 5 pick the quick Periods, named in each segment', async ({ page }) => {
   await seedSalary(Date.now());
   await page.goto('/analytics');
   await expect(page.getByTestId('period-region')).toBeVisible();
-  await expect(periodControl(page).getByRole('link', { name: /^90D, / })).toHaveAttribute(
+  await expect(periodControl(page).getByRole('link', { name: /^24M, / })).toHaveAttribute(
     'aria-keyshortcuts',
-    '2',
+    '3',
   );
 
   // The keys work once the page has hydrated, which nothing on it shows: press until it answers.
   await expect(async () => {
-    await page.keyboard.press('2');
-    await expect(page).toHaveURL(/\/analytics\?period=rolling-90-days$/, { timeout: 1_000 });
+    await page.keyboard.press('3');
+    await expect(page).toHaveURL(/\/analytics\?period=rolling-24-months$/, { timeout: 1_000 });
   }).toPass();
   await page.keyboard.press('5');
   await expect(page).toHaveURL(/\/analytics\?period=all-time$/);
@@ -1624,7 +1624,7 @@ test('Critique prompt opens its preview over the Period, and Copy puts it on the
   const { bank, description } = await seedSalary(suffix);
   await seedOldPurchase(suffix);
 
-  await page.goto('/analytics?period=rolling-90-days');
+  await page.goto('/analytics?period=rolling-24-months');
   const open = page.getByRole('button', { name: 'Critique prompt' });
   await expect(open).toBeEnabled();
   await open.click();
@@ -1640,9 +1640,9 @@ test('Critique prompt opens its preview over the Period, and Copy puts it on the
   // The status is there, empty, before Copy, so a screen reader hears what Copy puts in it.
   await expect(dialog.getByRole('status')).toHaveText('');
   const text = await preview.inputValue();
-  const dates = periodDates({ from: STARTS['rolling-90-days'], to: TODAY });
+  const dates = periodDates({ from: STARTS['rolling-24-months'], to: TODAY });
   expect(text).toContain('## Key figures');
-  expect(text).toContain(`Period: Last 90 days, ${dates} (today).`);
+  expect(text).toContain(`Period: Last 24 months, ${dates} (today).`);
   expect(text).not.toContain(bank);
   expect(text).not.toContain(description);
 
@@ -1693,7 +1693,7 @@ for (const clipboard of UNWRITABLE_CLIPBOARDS) {
     await page.addInitScript(clipboard.stub);
     await seedSalary(Date.now());
 
-    await page.goto('/analytics?period=rolling-90-days');
+    await page.goto('/analytics?period=rolling-24-months');
     const { open, dialog, preview } = critiquePrompt(page);
     await open.click();
     await expect(preview).toHaveValue(/^Please critique the finances of a Swiss household/);
@@ -1708,7 +1708,7 @@ test('a Critique prompt that fails to build says so, and Retry builds it again',
   page,
 }) => {
   await seedSalary(Date.now());
-  await page.goto('/analytics?period=rolling-90-days');
+  await page.goto('/analytics?period=rolling-24-months');
   const { open, dialog, preview } = critiquePrompt(page);
   // The first build's request is lost on the way: the server action never answers.
   let isFirst = true;
@@ -1733,7 +1733,7 @@ test('the Critique prompt works from the keyboard: Enter opens it, and Esc retur
   page,
 }) => {
   await seedSalary(Date.now());
-  await page.goto('/analytics?period=rolling-90-days');
+  await page.goto('/analytics?period=rolling-24-months');
   const { open, dialog, preview } = critiquePrompt(page);
 
   await open.focus();
@@ -1766,7 +1766,7 @@ test.describe('the Critique prompt on a phone', () => {
 
   test('the button and its dialog fit one column, with no sideways scroll', async ({ page }) => {
     await seedSalary(Date.now());
-    await page.goto('/analytics?period=rolling-90-days');
+    await page.goto('/analytics?period=rolling-24-months');
     const { open, dialog, preview } = critiquePrompt(page);
     const scrollsSideways = () =>
       page.evaluate(

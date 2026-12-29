@@ -7,19 +7,11 @@ import {
 } from '@/lib/analytics/period';
 import { addDays, dateParts, daysBetween, yearsEarlier } from '@/lib/dates';
 import { MONTH_NAMES } from '@/lib/format';
-import { periodOf, type DateSpan } from '../reporting/periods';
+import type { DateSpan } from '../reporting/periods';
 
 /**
  * The Comparison period (GLOSSARY, ADR-0016): the stretch a Period's Key figures are compared with.
  */
-
-/** The same stretch of the previous calendar quarter: as many days in, capped at its end. */
-function previousQuarterToDate(today: string): DateSpan {
-  const current = periodOf(today, 'quarter');
-  const previous = periodOf(addDays(current.from, -1), 'quarter');
-  const to = addDays(previous.from, daysBetween(current.from, today));
-  return { from: previous.from, to: to < previous.to ? to : previous.to };
-}
 
 /** The stretch of as many days just before a period's start. */
 function daysBefore({ from, to }: DateSpan): DateSpan {
@@ -29,17 +21,14 @@ function daysBefore({ from, to }: DateSpan): DateSpan {
 
 /**
  * The Comparison period of a Period read over `dates` (its start, then today), by its preset's
- * comparison rule (src/lib/analytics/period.ts): a Period to date of a calendar quarter, or of
- * calendar years, is compared with the same stretch of the previous quarter, or of as many years
- * before; any other Period (All time included), or one read from a later start than its preset
+ * comparison rule (src/lib/analytics/period.ts): a Period to date of calendar years is
+ * compared with the same stretch of as many years before; any other Period (All time included), or one read from a later start than its preset
  * gives (cut to the data), with as many days just before it.
  */
 export function comparisonPeriod(period: Period, dates: DateSpan): DateSpan {
   if (!isReadFromPresetStart(period, dates)) return daysBefore(dates);
   const comparison = presetComparison(period.preset);
   switch (comparison.kind) {
-    case 'previousQuarterToDate':
-      return previousQuarterToDate(dates.to);
     case 'yearsEarlier': {
       const { years } = comparison;
       return { from: yearsEarlier(dates.from, years), to: yearsEarlier(dates.to, years) };

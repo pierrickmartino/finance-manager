@@ -14,14 +14,14 @@ import { editClassification } from '../transactions';
 
 /**
  * Data confidence (GLOSSARY) of an indicator read from Transactions, seen on Profit. Today is
- * 20 May 2025: Last 90 days reads 20 February to 20 May. The household's data is whole until a test
+ * 20 May 2025: the Period reads 20 February to 20 May. The household's data is whole until a test
  * adds a problem: an Income of 1'000.00 and an Expense of 500.00, on an Account with no Import format.
  */
 
 const t = setupTestDatabase();
 
 /** Every page a reason opens leads back to Financial health over its Period. */
-const ORIGIN = 'origin=financialHealth&originPeriod=rolling-90-days';
+const ORIGIN = 'origin=financialHealth&originFrom=2025-02-20';
 
 let household: Account;
 let salaryId: string;
@@ -176,7 +176,7 @@ describe('an amount with no FX rate', () => {
           text: '2 Transactions have no FX rate and are not counted.',
           link: {
             label: 'See the FX rates',
-            href: '/accounts?origin=financialHealth&originPeriod=rolling-90-days',
+            href: '/accounts?origin=financialHealth&originFrom=2025-02-20',
           },
         },
       ],

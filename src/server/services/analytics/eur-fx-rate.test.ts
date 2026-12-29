@@ -130,15 +130,15 @@ describe('EUR FX rate', () => {
 
   it('pinned, reads over its own Card Period while the page reads another', async () => {
     await eurRatesOverMarch();
-    const pins = { 'eur-fx-rate': 'rolling-30-days' } as const;
+    const pins = { 'eur-fx-rate': 'year-to-date' } as const;
 
     const card = await loadSection(t.ctx, FROM_A_SATURDAY, 'eurFxRate', pins);
 
     expect(card.isPinned).toBe(true);
-    expect(card.periodName).toBe('Last 30 days');
-    // The last 30 days to Saturday 22 March start on Friday 21 February, before the page's 1 March.
-    expect(card.reading.from).toBe('2025-02-21');
-    expect([card.from, card.to]).toEqual(['2025-02-21', '2025-03-22']);
+    expect(card.periodName).toBe('Year to date');
+    // Year to date starts on 1 January, before the page's 1 March.
+    expect(card.reading.from).toBe('2025-01-01');
+    expect([card.from, card.to]).toEqual(['2025-01-01', '2025-03-22']);
     expect(card.points.map((point) => point.date)).toEqual([
       '2025-02-27',
       '2025-02-28',
@@ -153,7 +153,7 @@ describe('EUR FX rate', () => {
     await eurRatesOverMarch();
 
     const card = await loadSection(t.ctx, FROM_A_SATURDAY, 'eurFxRate', {
-      'income-vs-expense': 'rolling-30-days',
+      'income-vs-expense': 'year-to-date',
     });
 
     expect(card.isPinned).toBe(false);

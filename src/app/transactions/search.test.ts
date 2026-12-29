@@ -301,8 +301,8 @@ describe('transactionsAfterDeleteHref', () => {
 });
 
 describe('the way back of a list a figure opened', () => {
-  const ORIGIN = 'origin=financialHealth&originPeriod=rolling-90-days';
-  const params = { origin: 'financialHealth', originPeriod: 'rolling-90-days', text: 'coop' };
+  const ORIGIN = 'origin=financialHealth&originPeriod=year-to-date';
+  const params = { origin: 'financialHealth', originPeriod: 'year-to-date', text: 'coop' };
   const { values, query } = readTransactionSearch(params, 'apostrophe');
 
   test('stays in every list link and in the detail, whose list reads it back', () => {

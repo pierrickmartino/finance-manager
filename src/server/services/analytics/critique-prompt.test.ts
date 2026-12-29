@@ -435,21 +435,21 @@ describe('Critique prompt', () => {
       openingBalanceMinor: 100_000,
     });
     await seedClassified(t.ctx, account, [
-      { bookingDate: '2025-01-10', amountMinor: 10_000 },
+      { bookingDate: '2025-02-20', amountMinor: 10_000 },
       { bookingDate: '2025-04-10', amountMinor: 50_000 },
     ]);
 
-    const text = await buildCritiquePrompt(t.ctx, presetPeriod('quarter-to-date'));
+    const text = await buildCritiquePrompt(t.ctx, { kind: 'custom', from: '2025-04-01' });
 
-    // The quarter to date is compared with 1 Jan – 19 Feb, but the Transactions start on
-    // 10 January, under nine tenths of it: the flows are not compared. The Account opened in 2024,
+    // The Period is compared with 10 Feb – 31 Mar, but the Transactions start on 20 February,
+    // under nine tenths of it: the flows are not compared. The Account opened in 2024,
     // so Net worth still compares: 1,000.00 to 1,100.00 then, 1,100.00 to 1,600.00 now.
     const profitAndLoss = section(text, 'Profit and loss');
     expect(profitAndLoss).toContain(
       [
-        'Period: Quarter to date, 1 Apr – 20 May 2025 (today).',
-        'Comparison period: 1 Jan – 19 Feb 2025.',
-        'Not compared: Transactions start 10 Jan 2025, so the rows down to Net cash flow show n/a.',
+        'Period: 1 Apr – 20 May 2025 (today).',
+        'Comparison period: 10 Feb – 31 Mar 2025.',
+        'Not compared: Transactions start 20 Feb 2025, so the rows down to Net cash flow show n/a.',
       ].join('\n'),
     );
     expect(profitAndLoss).toContain('| Net cash flow | CHF 500 | n/a | n/a |');
@@ -790,13 +790,8 @@ describe('Critique prompt', () => {
       { bookingDate: '2025-04-02', amountMinor: 5_000 },
     ]);
 
-    const text = await buildCritiquePrompt(t.ctx, presetPeriod('rolling-30-days'), {
-      'income-by-category': 'rolling-60-days',
-      'spending-by-category': 'rolling-60-days',
-      'capital-movements': 'rolling-30-days',
-    });
-
-    // The last 30 days, from 21 April, against the 30 before them, from 22 March.
+    // 21 April – 20 May, against the 30 days before, from 22 March.
+    const text = await buildCritiquePrompt(t.ctx, { kind: 'custom', from: '2025-04-21' });
     const capital = section(text, 'Capital movements');
     expect(capital).toContain('Comparison period: 22 Mar – 20 Apr 2025.');
     expect(capital).toContain('No Capital moved.');
@@ -804,14 +799,15 @@ describe('Critique prompt', () => {
     expect(capital).toContain("- Wealth › Property: CHF 0, change CHF -80'000 (-100.0%)");
     expect(capital).toContain("Net: CHF 0, change CHF +80'000 (+100.0%)");
     expect(capital).not.toContain('| Interval |');
-    // Pinned, each ring has its own Comparison period: the 60 days before 22 March.
-    const spending = section(text, 'Spending by Category');
+    // 22 March – 20 May, against the 60 days before.
+    const longer = await buildCritiquePrompt(t.ctx, { kind: 'custom', from: '2025-03-22' });
+    const spending = section(longer, 'Spending by Category');
     expect(spending).toContain('- Living › Groceries: CHF 0, change CHF -301 (-100.0%)');
     expect(spending).toContain(
       'Unclassified, not yet given a Category: CHF 100 (100.0%), change CHF +100',
     );
     expect(spending).toContain('Spent in total: CHF 100, change CHF -201 (-66.7%)');
-    expect(section(text, 'Income by Category')).toContain(
+    expect(section(longer, 'Income by Category')).toContain(
       'Received in total: CHF 551, change CHF +551',
     );
   });

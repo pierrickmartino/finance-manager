@@ -14,11 +14,11 @@ const interval = (flags: Partial<AnalyticsInterval>): AnalyticsInterval => ({
 });
 
 describe('readingOf', () => {
-  it('reads Last 90 days by month, its first month cut short and the last to date', () => {
-    const reading = readingOf(presetPeriod('rolling-90-days'), '2026-11-22');
+  it('reads a Period of a few months by month, its first month cut short and the last to date', () => {
+    const reading = readingOf(custom('2026-08-25'), '2026-11-22');
 
     expect(reading).toMatchObject({
-      period: presetPeriod('rolling-90-days'),
+      period: custom('2026-08-25'),
       from: '2026-08-25',
       to: '2026-11-22',
       grain: 'month',
@@ -77,20 +77,16 @@ describe('readingOf', () => {
     );
   });
 
-  it('reads Last 6 months by month, its first month cut short', () => {
-    const { from, grain, intervals } = readingOf(presetPeriod('rolling-6-months'), '2026-11-22');
+  it('reads Last 24 and 36 months by quarter, their first quarter cut short', () => {
+    const two = readingOf(presetPeriod('rolling-24-months'), '2026-11-22');
+    const three = readingOf(presetPeriod('rolling-36-months'), '2026-11-22');
 
-    expect({ from, grain }).toEqual({ from: '2026-05-23', grain: 'month' });
-    expect(intervals.map((p) => p.key)).toEqual([
-      '2026-05',
-      '2026-06',
-      '2026-07',
-      '2026-08',
-      '2026-09',
-      '2026-10',
-      '2026-11',
-    ]);
-    expect(intervals[0]).toMatchObject({ isPartial: true });
+    expect(two).toMatchObject({ from: '2024-11-23', grain: 'quarter' });
+    expect(two.intervals).toHaveLength(9);
+    expect(two.intervals[0]).toMatchObject({ key: '2024-Q4', isPartial: true });
+    expect(two.intervals.at(-1)).toMatchObject({ key: '2026-Q4', isToDate: true });
+    expect(three).toMatchObject({ from: '2023-11-23', grain: 'quarter' });
+    expect(three.intervals).toHaveLength(13);
   });
 
   it('reads All time from the first Transaction, by years when it is long ago', () => {
@@ -142,7 +138,7 @@ describe('readingOf with a chosen Interval', () => {
   });
 
   it('cuts the first Interval short at the start, as with the grain the length gives', () => {
-    const reading = readingOf(presetPeriod('rolling-90-days'), '2026-11-22', null, 'quarter');
+    const reading = readingOf(custom('2026-08-25'), '2026-11-22', null, 'quarter');
 
     expect(reading.intervals.map((interval) => interval.key)).toEqual(['2026-Q3', '2026-Q4']);
     expect(reading.intervals[0]!.isPartial).toBe(true);
@@ -156,7 +152,7 @@ describe('offeredIntervals', () => {
   });
 
   it('leaves out one that would give a single Interval, which answers nothing', () => {
-    // Last 30 days: two months, but one quarter and one year.
+    // 24 October to 22 November: two months, but one quarter and one year.
     expect(offeredIntervals('2026-10-24', '2026-11-22')).toEqual(['month']);
     expect(offeredIntervals('2026-08-25', '2026-11-22')).toEqual(['month', 'quarter']);
   });

@@ -100,26 +100,27 @@ describe('Tag trend', () => {
     ]);
   });
 
-  it('reads a stretch reaching 24 months by quarter still', async () => {
+  it('reads a stretch reaching 37 months by quarter still', async () => {
     const car = await seedTag([
-      ['2021-01-31', -1000],
-      ['2022-12-01', -2000],
-    ]);
-
-    const quarters = await trendOf(car);
-    expect(quarters).toHaveLength(8);
-    expect(quarters[0]).toEqual(['Q1 2021', -1000]);
-    expect(quarters[7]).toEqual(['Q4 2022', -2000]);
-  });
-
-  it('reads a stretch reaching 25 months by year', async () => {
-    const works = await seedTag([
-      ['2021-01-31', -1000],
+      ['2020-01-31', -1000],
       ['2023-01-01', -2000],
     ]);
 
+    const quarters = await trendOf(car);
+    expect(quarters).toHaveLength(13);
+    expect(quarters[0]).toEqual(['Q1 2020', -1000]);
+    expect(quarters[12]).toEqual(['Q1 2023', -2000]);
+  });
+
+  it('reads a stretch reaching 38 months by year', async () => {
+    const works = await seedTag([
+      ['2020-01-31', -1000],
+      ['2023-02-01', -2000],
+    ]);
+
     expect(await trendOf(works)).toEqual([
-      ['2021', -1000],
+      ['2020', -1000],
+      ['2021', 0],
       ['2022', 0],
       ['2023', -2000],
     ]);
@@ -147,13 +148,14 @@ describe('Tag trend', () => {
 
   it('reads a longer stretch by year', async () => {
     const car = await seedTag([
-      ['2019-12-31', -1000],
+      ['2018-12-31', -1000],
       ['2022-01-01', -2000],
       ['2022-12-31', -500],
     ]);
 
     expect(await trendOf(car)).toEqual([
-      ['2019', -1000],
+      ['2018', -1000],
+      ['2019', 0],
       ['2020', 0],
       ['2021', 0],
       ['2022', -2500],

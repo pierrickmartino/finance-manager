@@ -11,7 +11,7 @@ import {
 import { MONTHLY, YEARLY } from '@test/support/periods';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
-import { presetPeriod } from '@/lib/analytics/period';
+import { DEFAULT_PERIOD, presetPeriod, type Period } from '@/lib/analytics/period';
 import type { FlowPoint } from '@/lib/reporting/line-flow';
 import { createCategory, createCategoryGroup, type Category } from '../categories';
 import { splitTransaction } from '../transactions';
@@ -28,10 +28,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const ROLLING_30 = presetPeriod('rolling-30-days');
+const SINCE_19_FEBRUARY: Period = { kind: 'custom', from: '2025-02-19' };
 
 /**
- * Today is 20 March 2025; Last 30 days reads from 19 February. A salary on 25 February;
+ * Today is 20 March 2025; the Period reads from 19 February. A salary on 25 February;
  * groceries on 20 February, an EUR purchase on 21 February, a refund on 1 March, a split purchase
  * on 3 March (part groceries, part property, part a Transfer to Savings), groceries today; a property purchase (Capital), an
  * Unclassified purchase and a Transfer classified as Salary, all left out; groceries on
@@ -94,7 +94,7 @@ describe('Income vs. expense', () => {
     fixToday('2025-03-20');
     await dataset();
 
-    const card = await loadSection(t.ctx, ROLLING_30, 'incomeVsExpense');
+    const card = await loadSection(t.ctx, SINCE_19_FEBRUARY, 'incomeVsExpense');
     const { points } = card;
 
     expect(card.name).toBe('Income vs. expense');
@@ -123,8 +123,8 @@ describe('Income vs. expense', () => {
     fixToday('2025-03-20');
     await dataset();
 
-    const card = await loadSection(t.ctx, ROLLING_30, 'incomeVsExpense');
-    const statement = await loadSection(t.ctx, ROLLING_30, 'profitAndLoss');
+    const card = await loadSection(t.ctx, SINCE_19_FEBRUARY, 'incomeVsExpense');
+    const statement = await loadSection(t.ctx, SINCE_19_FEBRUARY, 'profitAndLoss');
     const last = card.points.at(-1)!;
 
     // Income, Expense and Profit are the statement's rows, no longer Key figures of their own.
@@ -137,13 +137,14 @@ describe('Income vs. expense', () => {
     fixToday('2025-03-20');
     await dataset();
 
-    const card = await loadSection(t.ctx, ROLLING_30, 'incomeVsExpense');
+    const card = await loadSection(t.ctx, SINCE_19_FEBRUARY, 'incomeVsExpense');
     const { points } = card;
 
     for (const point of points.filter((_, index) => index % 4 === 0 || index >= 28)) {
       expect(originOf(point.href)).toEqual({
         kind: 'analytics',
-        page: { period: ROLLING_30, cardPeriods: {} },
+        // A custom Period is not one the page can choose: the way back is the default one.
+        page: { period: DEFAULT_PERIOD, cardPeriods: {} },
       });
       expect((await openDrill(t.ctx, point.href)).value ?? 0).toBe(point.income - point.expense);
       expect((await openDrill(t.ctx, point.incomeHref)).value ?? 0).toBe(point.income);
@@ -176,7 +177,7 @@ describe('Income vs. expense', () => {
       { bookingDate: '2025-03-16', amountMinor: -1_000 },
     ]);
 
-    const card = await loadSection(t.ctx, ROLLING_30, 'incomeVsExpense');
+    const card = await loadSection(t.ctx, SINCE_19_FEBRUARY, 'incomeVsExpense');
 
     expect(card.points.map((point) => point.key)).toEqual([
       ...['2025-03-15', '2025-03-16', '2025-03-17', '2025-03-18', '2025-03-19', '2025-03-20'],
@@ -186,31 +187,32 @@ describe('Income vs. expense', () => {
   it('pinned, is read wholly over its Card Period: its days, running totals and Drill-downs', async () => {
     fixToday('2025-03-20');
     await dataset();
-    const pins = { 'income-vs-expense': 'rolling-60-days' } as const;
+    const pins = { 'income-vs-expense': 'year-to-date' } as const;
 
-    const card = await loadSection(t.ctx, ROLLING_30, 'incomeVsExpense', pins);
+    const card = await loadSection(t.ctx, SINCE_19_FEBRUARY, 'incomeVsExpense', pins);
     const { points } = card;
 
     expect(card.isPinned).toBe(true);
-    expect(card.periodName).toBe('Last 60 days');
+    expect(card.periodName).toBe('Year to date');
     expect(card.reading).toMatchObject({
-      period: presetPeriod('rolling-60-days'),
-      from: '2025-01-20',
+      period: presetPeriod('year-to-date'),
+      from: '2025-01-01',
     });
-    expect(points).toHaveLength(60);
-    expect(points[0]!.key).toBe('2025-01-20');
-    // Groceries on 10 February fall inside the pin, outside the page's Last 30 days.
+    expect(points).toHaveLength(79);
+    expect(points[0]!.key).toBe('2025-01-01');
+    // Groceries on 10 February fall inside the pin, before the page's own start.
     expect(points.at(-1)).toMatchObject({ income: 600_000, expense: 44_400 + 999 });
-    for (const href of [points[30]!.href, points.at(-1)!.href]) {
+    for (const href of [points[45]!.href, points.at(-1)!.href]) {
       expect(originOf(href!)).toEqual({
         kind: 'analytics',
-        page: { period: ROLLING_30, cardPeriods: pins },
+        // A custom Period is not one the page can choose: the way back is the default one.
+        page: { period: DEFAULT_PERIOD, cardPeriods: pins },
       });
     }
     // The last point's Drill-down is the whole Card Period: its Profit.
     expect((await openDrill(t.ctx, points.at(-1)!.href)).value).toBe(600_000 - 44_400 - 999);
-    expect((await openDrill(t.ctx, points[30]!.href)).value).toBe(
-      points[30]!.income - points[30]!.expense,
+    expect((await openDrill(t.ctx, points[45]!.href)).value).toBe(
+      points[45]!.income - points[45]!.expense,
     );
   });
 
@@ -219,7 +221,7 @@ describe('Income vs. expense', () => {
     await dataset();
 
     const card = await loadSection(t.ctx, MONTHLY, 'incomeVsExpense', {
-      'profit-per-interval': 'rolling-30-days',
+      'profit-per-interval': 'year-to-date',
     });
 
     expect(card.isPinned).toBe(false);
@@ -238,7 +240,7 @@ describe('Income vs. expense', () => {
       { bookingDate: '2025-03-06', amountMinor: -7_000 },
     ]);
 
-    const card = await loadSection(t.ctx, ROLLING_30, 'incomeVsExpense');
+    const card = await loadSection(t.ctx, SINCE_19_FEBRUARY, 'incomeVsExpense');
 
     expect(card.isEmpty).toBe(true);
   });

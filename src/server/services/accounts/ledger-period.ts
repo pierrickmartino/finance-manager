@@ -1,4 +1,5 @@
 import {
+  DEFAULT_PERIOD,
   PERIOD_PRESETS,
   QUICK_PERIOD_PRESETS,
   periodStart,
@@ -14,6 +15,9 @@ import type { Account } from '.';
  * today, but for a Ledger the "first Transaction" is the Account's own first Transaction or
  * Balance snapshot. All time starts there, and presets that would start before it are not offered.
  */
+
+/** The preset a Ledger opens on when it can, as Analytics does. */
+const OPENING_PRESET: PeriodPreset = DEFAULT_PERIOD.preset;
 
 /** An archived Account's Ledger opens on All time. */
 const ARCHIVED_OPENING_PRESET: PeriodPreset = 'all-time';
@@ -52,9 +56,10 @@ function ledgerPresets(today: string, dataStart: string | null): PeriodPreset[] 
 }
 
 /**
- * The preset a Ledger opens on: the shortest offered quick preset (the control's segments, in
- * their order) whose Period holds the latest Transaction or Balance snapshot, so it never opens
- * on an empty table while there is data; All time when none does, or for an archived Account.
+ * The preset a Ledger opens on: Last 12 months, or when it is not offered or misses the latest
+ * Transaction or Balance snapshot, the shortest offered quick preset (the control's segments, in
+ * their order) whose Period holds it, so it never opens on an empty table while there is data; All
+ * time when none does, or for an archived Account.
  */
 function openingPreset(
   account: Pick<Account, 'archivedAt'>,
@@ -63,7 +68,7 @@ function openingPreset(
   dataEnd: string | null,
 ): PeriodPreset {
   if (account.archivedAt || dataEnd === null) return ARCHIVED_OPENING_PRESET;
-  const holdsLatest = QUICK_PERIOD_PRESETS.find(
+  const holdsLatest = [OPENING_PRESET, ...QUICK_PERIOD_PRESETS].find(
     (preset) => offered.includes(preset) && periodStart(presetPeriod(preset), today) <= dataEnd,
   );
   return holdsLatest ?? 'all-time';

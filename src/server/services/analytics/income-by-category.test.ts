@@ -176,15 +176,15 @@ describe('Income by Category', () => {
   it('pinned, reads its parts and Drill-downs over its own Period and returns to the page', async () => {
     const ubs = await dataset(['Salary', 'Bonus']);
     await seedUnclassified(ubs, [
-      ['2025-01-07', 40_000],
+      ['2024-12-07', 40_000],
       ['2025-03-10', 25_000],
     ]);
-    const pins = { 'income-by-category': 'rolling-30-days' } as const;
+    const pins = { 'income-by-category': 'year-to-date' } as const;
 
     const card = await loadSection(t.ctx, MONTHLY, 'incomeByCategory', pins);
 
     expect(card.isPinned).toBe(true);
-    // The last 30 days only: the March salary and the March receipt.
-    expect(await opensEachLink(card, pins)).toEqual([525_000, 500_000, 25_000]);
+    // Year to date only: December's receipt is left out, March's is in.
+    expect(await opensEachLink(card, pins)).toEqual([1_115_000, 1_000_000, 90_000, 25_000]);
   });
 });
