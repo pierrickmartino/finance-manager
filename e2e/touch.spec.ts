@@ -3,7 +3,7 @@ import { createAccount } from '../src/server/services/accounts';
 import { recordBalanceSnapshot } from '../src/server/services/balance-snapshots';
 import { createBank } from '../src/server/services/banks';
 import { createCategory, createCategoryGroup } from '../src/server/services/categories';
-import { addTranche, createMortgage } from '../src/server/services/mortgages';
+import { addTranche, createMortgage, pledgeAccount } from '../src/server/services/mortgages';
 import { createPayee } from '../src/server/services/payees';
 import { createRealEstate, recordValuation } from '../src/server/services/real-estate';
 import { createRule } from '../src/server/services/rules';
@@ -65,6 +65,20 @@ async function seedItems(suffix: number) {
       maturityDate: '2031-01-01',
       amountBorrowedMinor: 400_000_00,
     });
+    // One 3a pledged and one left to pledge, both with long names: the Mortgage's page lists them.
+    const pillar = (accountName: string) =>
+      createAccount(ctx, {
+        bankId: bank.id,
+        kind: '3a',
+        importFormat: null,
+        name: accountName,
+        currency: 'CHF',
+        openingBalanceMinor: 20_000_00,
+        openingDate: '2024-01-01',
+      });
+    const pledged = await pillar(`${suffix}${'p'.repeat(80)}`);
+    await pledgeAccount(ctx, mortgage.id, { accountId: pledged.id });
+    await pillar(`Pillar 3a left to pledge, with a name longer than a phone is wide ${suffix}`);
     const group = await createCategoryGroup(ctx, { name, type: 'expense' });
     const category = await createCategory(ctx, { groupId: group.id, name });
     const payee = await createPayee(ctx, name);

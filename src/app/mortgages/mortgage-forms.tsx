@@ -334,6 +334,7 @@ export function PledgeForm({ mortgageId, candidates }: PledgeFormProps) {
       <ChoiceField
         label="3a Account"
         name="accountId"
+        className="max-w-full"
         required
         defaultValue={accountOptions[0]?.value}
         options={accountOptions}
