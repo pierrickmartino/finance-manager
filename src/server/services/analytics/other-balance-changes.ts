@@ -38,12 +38,11 @@ function movementChanges(
   others: readonly OtherMovement[],
   chf: Valued,
 ): TracedChange[] {
-  return others.flatMap((movement): TracedChange[] => {
-    const account = accounts.get(movement.accountId)!;
-    // That day's change is already the opening balance's.
-    if (movement.kind === 'balanceSnapshot' && movement.date === account.openingDate) return [];
-    return [{ kind: KINDS[movement.kind], account, amountMinor: chf(movement) ?? 0 }];
-  });
+  return others.map((movement) => ({
+    kind: KINDS[movement.kind],
+    account: accounts.get(movement.accountId)!,
+    amountMinor: chf(movement) ?? 0,
+  }));
 }
 
 /**

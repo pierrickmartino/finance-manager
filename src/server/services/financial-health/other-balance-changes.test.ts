@@ -162,6 +162,24 @@ describe('Other balance changes', () => {
     });
   });
 
+  it('count once a Balance snapshot dated on the opening day of a foreign Account', async () => {
+    await seedEurRates(t.ctx, EUR_RATES);
+    const loan = await open('Prêt', {
+      kind: 'loan',
+      currency: 'EUR',
+      openingDate: '2025-03-10',
+      openingBalanceMinor: -500_000,
+    });
+    await snapshots(loan, [['2025-03-10', -500_000]]);
+
+    // EUR 5'000.00 owed at 0.95.
+    expect(await causesRead()).toMatchObject({
+      total: -475_000,
+      causes: [{ kind: 'openingBalance', accountName: 'Prêt', amount: -475_000 }],
+      notTraced: 0,
+    });
+  });
+
   it('are traced to a Transfer whose other side is still to come', async () => {
     const [from, to] = [await open('Current'), await open('Savings')];
     await transfer([from, '2025-05-19', -100_000], [to, '2025-05-22', 100_000]);
