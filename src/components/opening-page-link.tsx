@@ -8,8 +8,11 @@ import {
 import type { UrlParams } from '@/lib/reporting/report-params';
 import { BackLink } from './links';
 
-/** The way back to the page whose figure opened this one, as it stood; nothing when none did. */
-export function OpeningPageLink({ params }: { params: UrlParams }): ReactElement | null {
+/**
+ * The way back to the page whose figure opened this one, as it stood; null when none did. A function
+ * and not a component, so that `PageHeader` can tell when it has no `back` to keep a row for.
+ */
+export function openingPageLink(params: UrlParams): ReactElement | null {
   const origin = openingPageOf(params);
   return origin && <BackLink {...backLink(origin)} />;
 }

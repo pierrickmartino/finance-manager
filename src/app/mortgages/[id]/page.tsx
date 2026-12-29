@@ -1,7 +1,7 @@
 import { presetDates, type PeriodPreset } from '@/lib/analytics/period';
 import { loadDataStart } from '@/server/services/analytics/data-start';
 import { PeriodDates } from '@/components/period-dates';
-import { OpeningPageLink } from '@/components/opening-page-link';
+import { openingPageLink } from '@/components/opening-page-link';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -110,7 +110,7 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
         <section className="flex flex-col gap-6">
           <PageHeader
             title={summary.name}
-            back={<OpeningPageLink params={query} />}
+            back={openingPageLink(query)}
             context={
               <>
                 <PeriodDates dates={dates[preset]} presetDates={dates} />

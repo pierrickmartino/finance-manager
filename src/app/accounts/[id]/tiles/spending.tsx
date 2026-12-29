@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { InnerLink } from '@/components/inner-link';
 import { useState } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
 import { TotalAmount } from '@/components/total-amount';
@@ -107,7 +107,7 @@ export function SpendingDetail({ totals, currency, list, tile }: SpendingDetailP
               className="relative flex items-baseline gap-4 py-2 hover:bg-sunken pointer-coarse:py-3"
             >
               <span className="shrink-0 text-muted tabular-nums">{fmt.date(line.date)}</span>
-              <Link
+              <InnerLink
                 href={accountHref(list.accountId, {
                   period: list.preset,
                   selected: line.transactionId,
@@ -119,7 +119,7 @@ export function SpendingDetail({ totals, currency, list, tile }: SpendingDetailP
                 className="min-w-0 flex-1 truncate font-medium after:absolute after:inset-0"
               >
                 {line.name || '(no description)'}
-              </Link>
+              </InnerLink>
               <span className="shrink-0 font-medium">
                 <TransactionAmount
                   minor={line.amountMinor}

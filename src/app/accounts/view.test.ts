@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { presetPeriod, unpinnedPage } from '@/lib/analytics/period';
 import {
   accountKindOf,
   accountsHref,
@@ -164,4 +165,12 @@ describe('filtersHref', () => {
   test('drops a kind it does not know', () => {
     expect(filtersHref({ date: '', since: '', kind: 'shares' }, today)).toBe('/accounts');
   });
+});
+
+test('filtersHref keeps the way back to the page whose figure opened the list', () => {
+  const origin = { kind: 'analytics', page: unpinnedPage(presetPeriod('year-to-date')) } as const;
+
+  expect(filtersHref({ date: '', since: '', kind: 'loan', origin }, '2026-01-31')).toBe(
+    '/accounts?kind=loan&origin=analytics&originPeriod=year-to-date',
+  );
 });

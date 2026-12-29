@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { InnerLink } from '@/components/inner-link';
 import type { ReactNode } from 'react';
 import { TAB_CLASS, TAB_LIST_CLASS } from '@/components/surface';
 import { accountHref, type AccountTab } from '@/lib/accounts/links';
@@ -24,7 +24,7 @@ export function AccountTabs({ accountId, tab, period, aside }: AccountTabsProps)
         {TABS.map((candidate) => {
           const isOpen = candidate === tab;
           return (
-            <Link
+            <InnerLink
               key={candidate}
               href={accountHref(accountId, { tab: candidate, period })}
               scroll={false}
@@ -32,7 +32,7 @@ export function AccountTabs({ accountId, tab, period, aside }: AccountTabsProps)
               className={`${isOpen ? TAB_CLASS.on : TAB_CLASS.off}`}
             >
               {TAB_LABELS[candidate]}
-            </Link>
+            </InnerLink>
           );
         })}
       </nav>

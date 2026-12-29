@@ -1,5 +1,5 @@
 import { KeyFigure, KeyFigures } from '@/components/key-figures';
-import { OpeningPageFields, OpeningPageLink } from '@/components/opening-page-link';
+import { OpeningPageFields, openingPageLink } from '@/components/opening-page-link';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -71,7 +71,7 @@ export default async function RealEstatePage({ params, searchParams }: RealEstat
       <section className="flex flex-col gap-6">
         <PageHeader
           title={summary.name}
-          back={<OpeningPageLink params={query} />}
+          back={openingPageLink(query)}
           period={
             <DateControl id={summary.id} date={date} today={today} origin={openingPageOf(query)} />
           }

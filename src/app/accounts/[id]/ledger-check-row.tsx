@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { InnerLink } from '@/components/inner-link';
 import { BADGE_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
 import type { Formatter } from '@/lib/format';
 import { accountAddHref, manageSectionHref, snapshotRowId } from '@/lib/accounts/links';
@@ -105,20 +105,20 @@ function GapRow({ row, ledger, fmt }: { row: LedgerGapRow; ledger: Ledger; fmt: 
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className={BADGE_CLASS.warning}>Gap</span>
           <span className="text-ink-soft">No Import covers {days}.</span>
-          <Link
+          <InnerLink
             href={manageSectionHref(accountId, 'import-file')}
             className={`font-medium ${TEXT_LINK_CLASS}`}
           >
             Import a file
-          </Link>
+          </InnerLink>
           <span className="text-muted">or</span>
-          <Link
+          <InnerLink
             href={accountAddHref(accountId, 'manual-transaction', { period: ledger.preset })}
             scroll={false}
             className={`font-medium ${TEXT_LINK_CLASS}`}
           >
             add a Manual transaction
-          </Link>
+          </InnerLink>
         </div>
       </SpanningCell>
     </tr>

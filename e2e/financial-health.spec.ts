@@ -20,6 +20,7 @@ import {
   createManualTransaction,
   deleteManualTransaction,
 } from '../src/server/services/transactions/manual';
+import { chooseOption } from './support/accounts';
 import { hydrated } from './support/hydration';
 import { withServices } from './support/services';
 import { seedUbsAccount } from './support/transactions';
@@ -441,6 +442,91 @@ test('the Pension page leads back to Financial health, and says nothing of it ot
   await page.goto('/accounts/pension?origin=financialHealth&originPeriod=rolling-90-days');
   await page.getByRole('link', { name: `Back to ${NAME}` }).click();
   await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
+});
+
+const ORIGIN = 'origin=financialHealth&originPeriod=rolling-90-days';
+
+/** Follows the way back, which must still lead to the page over the Period it was left on. */
+async function expectWayBack(page: Page): Promise<void> {
+  await page.getByRole('link', { name: `Back to ${NAME}` }).click();
+  await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
+}
+
+test('the Accounts list keeps the way back through a kind, a date and Today', async ({ page }) => {
+  await seedSalary(Date.now());
+  await page.goto(`/accounts?date=${addDays(swissToday(), -10)}&${ORIGIN}`);
+  const filters = page.getByRole('form', { name: 'Balance date' });
+  await hydrated(filters.getByRole('button', { name: 'Show balances' }));
+
+  await chooseOption(filters.getByLabel('Kind'), 'Current');
+  await expect(page).toHaveURL(/kind=current.*origin=financialHealth/);
+  await expect(filters.getByRole('link', { name: 'Today' })).toHaveAttribute(
+    'href',
+    `/accounts?kind=current&${ORIGIN}`,
+  );
+  await filters.getByRole('link', { name: 'Today' }).click();
+  await expect(page).not.toHaveURL(/date=/);
+
+  await expectWayBack(page);
+});
+
+test("an Account's page keeps the way back through its Period, tabs and a Transaction", async ({
+  page,
+}) => {
+  const { id: accountId } = await seedUbsAccount('Way back');
+  const description = `Way back ${Date.now()}`;
+  await withServices((ctx) =>
+    createManualTransaction(ctx, {
+      accountId,
+      bookingDate: swissToday(),
+      amountMinor: -12_00,
+      description,
+    }),
+  );
+  await page.goto(`/accounts/${accountId}?${ORIGIN}`);
+
+  await page.getByRole('form', { name: 'Ledger Period' }).getByRole('link').last().click();
+  await expect(page).toHaveURL(/period=all-time.*origin=financialHealth/);
+  const tabs = page.getByRole('navigation', { name: 'Account', exact: true });
+  await tabs.getByRole('link', { name: 'Manage' }).click();
+  await expect(page).toHaveURL(/tab=manage.*origin=financialHealth/);
+  await tabs.getByRole('link', { name: 'Ledger' }).click();
+
+  await page.goto(`/accounts/${accountId}?tile=ledger&${ORIGIN}`);
+  await page.getByRole('link', { name: description }).click();
+  const drawer = page.getByRole('dialog', { name: description });
+  await drawer.getByRole('link', { name: 'Full page' }).click();
+  await page.getByRole('link', { name: 'Back to Ledger' }).click();
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole('link', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
+
+  await expectWayBack(page);
+});
+
+test('the Transactions list keeps the way back through its filters and a Transaction', async ({
+  page,
+}) => {
+  const { description } = await seedSalary(Date.now());
+  await page.goto(`/transactions?${ORIGIN}`);
+  const search = page.getByRole('form', { name: 'Search Transactions' });
+
+  await search.getByRole('textbox', { name: 'Search' }).fill(description);
+  await search.getByRole('button', { name: 'Search' }).click();
+  await expect(page).toHaveURL(/text=.*/);
+  await search.getByRole('link', { name: 'Last 90 days' }).click();
+  await expect(page).toHaveURL(/from=.*origin=financialHealth/);
+
+  await page.locator('[data-transaction-row]').first().click();
+  const drawer = page.getByRole('dialog', { name: description });
+  await drawer.getByRole('link', { name: 'Full page' }).click();
+  await expect(page).toHaveURL(/\/transactions\/.*origin=financialHealth/);
+  await page.getByRole('link', { name: 'Back to Transactions' }).click();
+  await drawer.getByRole('link', { name: 'Close' }).click();
+  await search.getByRole('link', { name: 'Clear all' }).click();
+  await expect(page).toHaveURL(new RegExp(`/transactions\\?${ORIGIN}$`));
+
+  await expectWayBack(page);
 });
 
 test('Wealth accumulation bridges Net worth over the Period and splits gross assets', async ({

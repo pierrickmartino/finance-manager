@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { InnerLink } from '@/components/inner-link';
 import { WARNING_NOTICE_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
 import { manageSectionHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
@@ -22,12 +22,12 @@ export function CompletenessNotice({ accountId, entry, fmt }: CompletenessNotice
   return (
     <p role="status" className={WARNING_NOTICE_CLASS}>
       {sentences.join(' ')}{' '}
-      <Link
+      <InnerLink
         href={manageSectionHref(accountId, 'import-file')}
         className={`font-medium ${TEXT_LINK_CLASS}`}
       >
         Import a file
-      </Link>
+      </InnerLink>
     </p>
   );
 }

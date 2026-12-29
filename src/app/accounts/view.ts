@@ -8,6 +8,7 @@ import {
 } from '@/lib/accounts/kinds';
 
 import { LIST_ITEM_CLASS } from '@/components/surface';
+import type { DrillOrigin } from '@/lib/reporting/drill-origin';
 import { accountsHref } from '@/lib/accounts/links';
 import { listed } from '@/lib/text';
 
@@ -88,16 +89,17 @@ export function pickedSince(requested: string | undefined, date: string): string
 
 /**
  * Where the date and kind filters lead: the date left out when it is today (or none), the kind
- * left out when it is every kind.
+ * left out when it is every kind, the way back to the page whose figure opened the list kept.
  */
 export function filtersHref(
-  values: { date: string; since: string; kind: string },
+  values: { date: string; since: string; kind: string; origin?: DrillOrigin | null },
   today: string,
 ): string {
   return accountsHref({
     date: values.date && values.date !== today ? values.date : undefined,
     since: values.since || undefined,
     kind: accountKindOf(values.kind) ?? undefined,
+    origin: values.origin ?? undefined,
   });
 }
 

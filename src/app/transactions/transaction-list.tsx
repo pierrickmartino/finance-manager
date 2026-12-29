@@ -16,7 +16,7 @@ import { keyPressOf } from '@/lib/list-step-keys';
 import { rowKeyAction } from '@/lib/transactions/row-keys';
 import type { BulkFilter } from '@/server/services/transactions/bulk-edit';
 import type { CurrencyTotal, TransactionListItem } from '@/server/services/transactions';
-import { transactionsHref, type SearchValues } from './search';
+import { transactionsHref, type ListValues } from './search';
 import { bankText, transactionName } from './transaction-display';
 import { TransactionMeta } from './transaction-summary';
 import { ROW_LINK_ATTRIBUTE } from './transaction-drawer';
@@ -26,7 +26,7 @@ const CELL = 'px-3 py-2 align-middle';
 
 interface TransactionListProps {
   transactions: TransactionListItem[];
-  values: SearchValues;
+  values: ListValues;
   page: number;
   /** How many Transactions the filter matches, on every page. */
   total: number;

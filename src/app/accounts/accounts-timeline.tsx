@@ -5,6 +5,7 @@ import { animate, MotionConfig, useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { CHART_PALETTE } from '@/components/chart-palette';
 import { useFormatter } from '@/components/formatter-provider';
+import { useOpeningPage } from '@/components/inner-link';
 import { FigureChange } from '@/components/signed-change';
 import {
   HEADLINE_AMOUNT_CLASS,
@@ -71,6 +72,7 @@ export function AccountsTimeline(props: AccountsTimelineProps) {
   const today = dates.at(-1)!;
   const isReduced = useReducedMotion();
   const go = usePendingGo();
+  const origin = useOpeningPage();
   const { to, from, setTo, setFrom } = usePickedDates(props);
   const [solo, setSolo] = useState<string | null>(null);
   const toIndex = indexOfDate(dates, to);
@@ -95,7 +97,7 @@ export function AccountsTimeline(props: AccountsTimelineProps) {
     const isPicked = sinceParam(dates, from, to) !== '';
     if (!dates.includes(date)) {
       const kept = isPicked && from < date ? from : '';
-      go?.(filtersHref({ date, since: kept, kind: kind ?? '' }, today));
+      go?.(filtersHref({ date, since: kept, kind: kind ?? '', origin }, today));
       return;
     }
     setTo(date);

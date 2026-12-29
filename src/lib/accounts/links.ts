@@ -1,13 +1,20 @@
 import { addHref, type AddKind } from '@/lib/add-param';
 import { isPeriodPreset, type PeriodPreset } from '@/lib/analytics/period';
-import { originToParams, type DrillOrigin } from '@/lib/reporting/drill-origin';
+import { openingPageOf, originToParams, type DrillOrigin } from '@/lib/reporting/drill-origin';
 import { searchValues, transactionsHref, withQuery } from '@/lib/transactions/links';
 import type { AccountKind } from '@/lib/accounts/kinds';
-import type { LedgerList } from '@/server/services/accounts/ledger-locate';
+import type { LedgerList as LocatedLedger } from '@/server/services/accounts/ledger-locate';
 import type { DateSpan } from '@/server/services/reporting/periods';
 import type { LedgerPlace } from '@/server/services/transactions/locate';
 
-export type { LedgerList };
+/** A Ledger as a Transaction detail's list, with the page whose figure opened its Account. */
+export interface LedgerList extends LocatedLedger {
+  origin?: DrillOrigin;
+}
+
+function addOrigin(query: URLSearchParams, origin: DrillOrigin | undefined): URLSearchParams {
+  return origin ? new URLSearchParams([...query, ...originToParams(origin)]) : query;
+}
 
 /**
  * An Accounts page link: the date, the date it is compared with and the account kind the page is
@@ -23,11 +30,7 @@ export function accountsHref(params: {
   if (params.date) search.set('date', params.date);
   if (params.since) search.set('since', params.since);
   if (params.kind) search.set('kind', params.kind);
-  if (params.origin) {
-    for (const [name, value] of originToParams(params.origin)) search.set(name, value);
-  }
-  const query = search.toString();
-  return query ? `/accounts?${query}` : '/accounts';
+  return withQuery('/accounts', addOrigin(search, params.origin));
 }
 
 /**
@@ -86,6 +89,8 @@ export function accountHref(
     tile?: AccountTile;
     /** Every Manual transaction on the Manage tab, not only the latest ones. */
     showsAllManual?: boolean;
+    /** The page whose figure opened the Account's, for its way back. */
+    origin?: DrillOrigin;
   } = {},
 ): AccountPageHref {
   const path: AccountPageHref = `/accounts/${encodeURIComponent(accountId)}`;
@@ -97,7 +102,7 @@ export function accountHref(
   }
   if (params.selected && params.tab !== 'manage') query.set('selected', params.selected);
   if (params.showsAllManual && params.tab === 'manage') query.set('manual', 'all');
-  return withQuery(path, query);
+  return withQuery(path, addOrigin(query, params.origin));
 }
 
 /** An Account's page with an Add drawer open on it, on the given tab and Ledger Period. */
@@ -144,7 +149,7 @@ export const LEDGER_LIST_PARAM = 'ledger';
 export function ledgerDetailHref(id: string, list: LedgerList): string {
   const query = new URLSearchParams({ [LEDGER_LIST_PARAM]: list.accountId });
   if (list.preset) query.set('period', list.preset);
-  return withQuery(`/transactions/${encodeURIComponent(id)}`, query);
+  return withQuery(`/transactions/${encodeURIComponent(id)}`, addOrigin(query, list.origin));
 }
 
 /**
@@ -157,7 +162,12 @@ export function ledgerAfterDeleteHref(
   place: Pick<LedgerPlace, 'previousId' | 'nextId'> | null,
 ): string {
   const selected = place?.nextId ?? place?.previousId ?? undefined;
-  return accountHref(list.accountId, { period: list.preset, selected, tile: 'ledger' });
+  return accountHref(list.accountId, {
+    period: list.preset,
+    selected,
+    tile: 'ledger',
+    origin: list.origin,
+  });
 }
 
 /** The Ledger a Transaction detail was opened from, read from its URL; null for none. */
@@ -166,7 +176,12 @@ export function readLedgerList(
 ): LedgerList | null {
   const accountId = params[LEDGER_LIST_PARAM];
   if (typeof accountId !== 'string' || !accountId.trim()) return null;
-  return { accountId: accountId.trim(), preset: ledgerPresetOf(params.period) };
+  const origin = openingPageOf(params);
+  return {
+    accountId: accountId.trim(),
+    preset: ledgerPresetOf(params.period),
+    ...(origin && { origin }),
+  };
 }
 
 /** The Ledger's Period preset `?period=` names; none for a missing, unknown or repeated one. */

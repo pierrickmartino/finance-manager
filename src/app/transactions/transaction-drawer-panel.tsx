@@ -23,7 +23,7 @@ import {
   transactionDetailHref,
   transactionsHref,
   transactionStepHref,
-  type SearchValues,
+  type ListValues,
 } from './search';
 import { transactionName } from './transaction-display';
 import { TransactionDrawer } from './transaction-drawer';
@@ -32,7 +32,7 @@ interface TransactionDrawerPanelProps {
   view: TransactionView<TransactionPlace>;
   fmt: Formatter;
   /** The Transactions list's filters, which the drawer steps through. */
-  values: SearchValues;
+  values: ListValues;
   /** The list page on screen behind the drawer, which closing it keeps. */
   page: number;
 }

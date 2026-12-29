@@ -1,4 +1,4 @@
-import { OpeningPageLink } from '@/components/opening-page-link';
+import { openingPageLink } from '@/components/opening-page-link';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import { AddButton } from '@/components/add-button';
@@ -45,7 +45,7 @@ export default async function PensionPage({
       <section className="flex flex-col gap-6">
         <PageHeader
           title="Pension"
-          back={<OpeningPageLink params={params} />}
+          back={openingPageLink(params)}
           context={<p>On {fmt.date(summary.date)}</p>}
           primary={
             <AddButton

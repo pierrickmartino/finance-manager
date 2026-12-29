@@ -1,4 +1,4 @@
-import { OpeningPageLink } from '@/components/opening-page-link';
+import { openingPageLink } from '@/components/opening-page-link';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -70,7 +70,7 @@ export default async function PensionAssetPage({ params, searchParams }: Pension
       <section className="flex flex-col gap-6">
         <PageHeader
           title={pensionAsset.name}
-          back={<OpeningPageLink params={query} />}
+          back={openingPageLink(query)}
           context={
             <p>
               {PENSION_ASSET_TYPE_LABELS[pensionAsset.type]} · {pensionAsset.holderName}

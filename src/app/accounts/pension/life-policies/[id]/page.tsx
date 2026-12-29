@@ -1,4 +1,4 @@
-import { OpeningPageLink } from '@/components/opening-page-link';
+import { openingPageLink } from '@/components/opening-page-link';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -73,7 +73,7 @@ export default async function LifePolicyPage({ params, searchParams }: LifePolic
       <section className="flex flex-col gap-6">
         <PageHeader
           title={lifePolicy.name}
-          back={<OpeningPageLink params={query} />}
+          back={openingPageLink(query)}
           context={
             <p>
               Life policy, {tiedTo3aLabel(lifePolicy.isTiedTo3a)} · {lifePolicy.holderName}

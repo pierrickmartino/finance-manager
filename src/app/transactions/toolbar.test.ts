@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'vitest';
-import { searchValues } from './search';
-import { datePresets, filterChips, moreFiltersCount, type FilterLists } from './toolbar';
+import { readTransactionSearch, searchValues } from './search';
+import {
+  clearedFiltersHref,
+  datePresets,
+  filterChips,
+  moreFiltersCount,
+  type FilterLists,
+} from './toolbar';
 
 const LISTS: FilterLists = {
   accounts: [{ id: 'acc-1', name: 'Private' }],
@@ -151,4 +157,16 @@ describe('moreFiltersCount', () => {
   test('leaves out the Category group, which only its chip shows', () => {
     expect(moreFiltersCount(searchValues({ groupId: 'grp-1' }))).toBe(0);
   });
+});
+
+test('the way back of the list is no filter, and stays as every filter is cleared', () => {
+  const { values } = readTransactionSearch(
+    { origin: 'financialHealth', originPeriod: 'year-to-date', status: 'manual' },
+    'apostrophe',
+  );
+
+  expect(moreFiltersCount(values)).toBe(1);
+  expect(clearedFiltersHref(values)).toBe(
+    '/transactions?origin=financialHealth&originPeriod=year-to-date',
+  );
 });
