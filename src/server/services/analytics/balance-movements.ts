@@ -82,7 +82,8 @@ async function balancesAt(
 
 /**
  * The changes of balance that are not Transactions, each on its day: the opening balance and the
- * Balance snapshots, as the day's change less the day's Transactions.
+ * Balance snapshots, as the day's change less the day's Transactions. A Balance snapshot dated on
+ * the opening day adds nothing: that day's change is already the opening balance's.
  */
 async function otherMovements(
   ctx: ServiceContext,
@@ -98,7 +99,9 @@ async function otherMovements(
       date: account.openingDate!,
       kind: 'openingBalance' as const,
     }));
-  const snapshots = await snapshotDaysWithin(ctx, accounts, span);
+  const snapshots = (await snapshotDaysWithin(ctx, accounts, span)).filter(
+    ({ account, date }) => date !== account.openingDate,
+  );
   const days = [
     ...openings,
     ...snapshots.map((day) => ({ ...day, kind: 'balanceSnapshot' as const })),

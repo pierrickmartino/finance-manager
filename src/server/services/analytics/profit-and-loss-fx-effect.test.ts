@@ -235,6 +235,38 @@ describe('Profit and loss FX effect and Other balance changes', () => {
     expect(rowOf(rows, 'netWorthChange')?.value).toBe(156_700);
   });
 
+  it.each([
+    ['equal to', -100_000],
+    ['other than', -120_000],
+  ])(
+    "counts a EUR loan's opening day once when a Balance snapshot %s its opening balance falls on it",
+    async (_, openingBalanceMinor) => {
+      fixToday('2025-05-20');
+      await earlyFrancs();
+      const openingDate = '2025-04-20';
+      const loan = await account({
+        name: 'Mortgage',
+        kind: 'loan',
+        currency: 'EUR',
+        openingBalanceMinor,
+        openingDate,
+      });
+      await recordBalanceSnapshot(t.ctx, {
+        accountId: loan.id,
+        date: openingDate,
+        balanceMinor: -100_000,
+      });
+      await seedEurRates(t.ctx, QUARTER_RATES);
+
+      const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+
+      // EUR 1,000.00 owed from 0.96 on 20 April to 0.97.
+      expect(rowOf(rows, 'fxEffect')?.value).toBe(-1_000);
+      expect(rowOf(rows, 'otherBalanceChanges')?.value).toBe(-96_000);
+      expect(rowOf(rows, 'netWorthChange')?.value).toBe(-97_000);
+    },
+  );
+
   it('hides the FX effect when only CHF Accounts hold money', async () => {
     fixToday('2025-05-20');
     const francs = await seedAccount(t.ctx, 'UBS');
