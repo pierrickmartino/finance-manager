@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { RECENT_TRANSACTIONS } from '@/lib/reporting/recent-transactions';
+import { cardTitleId } from '@/lib/analytics/links';
 import { ALL_TRANSACTIONS, periodTransactions } from '@/lib/analytics/section-transactions';
 import {
   analyticsHref,
@@ -47,6 +48,7 @@ import {
   SPINE_CLASS,
 } from '../page-grid';
 import { PeriodControl } from '../period-control';
+import { LandOn } from '../land-on';
 import { PeriodPendingProvider, PeriodPendingRegion } from '../period-pending';
 import { SpendingInsightsSection } from '../spending-insights';
 import { IncomeVsExpensePlaceholder } from '../card/income-vs-expense-card';
@@ -205,6 +207,8 @@ export default async function AnalyticsPage({
                     placeholderBlock={PLACEHOLDER_BLOCK_CLASS.categoryRing}
                   >
                     <CardSection card={sections.incomeByCategory} section="income-by-category" />
+                    {/* Financial health links to this Card. */}
+                    <LandOn id={cardTitleId('income-by-category')} />
                   </StreamedSection>
                   <StreamedSection
                     name={SPENDING_BY_CATEGORY}
