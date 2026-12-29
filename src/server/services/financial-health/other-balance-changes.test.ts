@@ -97,7 +97,7 @@ describe('Other balance changes', () => {
           kind: 'balanceSnapshots',
           accountName: 'Loan',
           amount: 100_000,
-          href: `/accounts/${loan.id}?period=rolling-90-days`,
+          href: `/accounts/${loan.id}?period=rolling-90-days&origin=financialHealth&originPeriod=rolling-90-days`,
         },
       ],
       notTraced: 0,

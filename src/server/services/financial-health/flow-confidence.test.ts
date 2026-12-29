@@ -19,6 +19,9 @@ import { editClassification } from '../transactions';
 
 const t = setupTestDatabase();
 
+/** Every page a reason opens leads back to Financial health over its Period. */
+const ORIGIN = 'origin=financialHealth&originPeriod=rolling-90-days';
+
 let household: Account;
 let salaryId: string;
 let groceriesId: string;
@@ -53,7 +56,10 @@ describe('an Account whose data is not current', () => {
       reasons: [
         {
           text: 'UBS has no Import yet.',
-          link: { label: 'Import a file', href: `/accounts/${id}?tab=manage#import-file` },
+          link: {
+            label: 'Import a file',
+            href: `/accounts/${id}?tab=manage&${ORIGIN}#import-file`,
+          },
         },
       ],
     });
@@ -68,7 +74,10 @@ describe('an Account whose data is not current', () => {
       reasons: [
         {
           text: 'UBS is Stale: its data ends 31 Mar 2025.',
-          link: { label: 'Import a file', href: `/accounts/${id}?tab=manage#import-file` },
+          link: {
+            label: 'Import a file',
+            href: `/accounts/${id}?tab=manage&${ORIGIN}#import-file`,
+          },
         },
       ],
     });
@@ -99,7 +108,10 @@ describe('a Gap', () => {
       reasons: [
         {
           text: 'UBS has a Gap: no Import covers 1 Feb – 20 Feb 2025.',
-          link: { label: 'Import a file', href: `/accounts/${id}?tab=manage#import-file` },
+          link: {
+            label: 'Import a file',
+            href: `/accounts/${id}?tab=manage&${ORIGIN}#import-file`,
+          },
         },
       ],
     });
@@ -140,7 +152,7 @@ describe('a Statement balance mismatch', () => {
           text: 'Household does not match its Statement balance of 30 Apr 2025.',
           link: {
             label: 'See its Ledger',
-            href: `/accounts/${household.id}?period=all-time&tile=ledger`,
+            href: `/accounts/${household.id}?period=all-time&tile=ledger&${ORIGIN}`,
           },
         },
       ],
@@ -196,7 +208,7 @@ describe('Unclassified money', () => {
     );
   const link = {
     label: 'Classify it',
-    href: '/transactions?from=2025-02-20&to=2025-05-20&unclassified=true',
+    href: `/transactions?from=2025-02-20&to=2025-05-20&unclassified=true&${ORIGIN}`,
   };
 
   it('makes it Partial above 1% of Income plus Expense, in and out added up', async () => {

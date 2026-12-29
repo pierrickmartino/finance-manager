@@ -126,7 +126,44 @@ test('a Partial indicator says so while closed, and why with the way to fix it o
     .getByRole('paragraph')
     .filter({ hasText: `${name} is Stale: its data ends ` });
   await reason.getByRole('link', { name: 'Import a file' }).click();
-  await expect(page).toHaveURL(new RegExp(`/accounts/${id}\\?tab=manage#import-file$`));
+  await expect(page).toHaveURL(
+    new RegExp(`/accounts/${id}\\?tab=manage&origin=financialHealth.*#import-file$`),
+  );
+  await page.getByRole('link', { name: `Back to ${NAME}` }).click();
+  await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
+});
+
+test('Unclassified money opens the Transactions list, which leads back', async ({ page }) => {
+  const { id: accountId } = await seedUbsAccount('Unclassified');
+  const id = await withServices(async (ctx) => {
+    const { id } = await createManualTransaction(ctx, {
+      accountId,
+      bookingDate: swissToday(),
+      amountMinor: -5_000_000_00,
+      description: 'To classify',
+    });
+    return id;
+  });
+  try {
+    await page.goto('/financial-health?period=rolling-90-days');
+    const button = indicatorButton(page, 'Profitability', 'Profit');
+    await hydrated(button);
+    await button.click();
+    await page
+      .getByRole('group', { name: 'How Profit is worked out' })
+      .getByRole('link', { name: 'Classify it' })
+      .click();
+
+    await expect(page).toHaveURL(/\/transactions\?.*origin=financialHealth/);
+    await page.getByRole('link', { name: `Back to ${NAME}` }).click();
+    await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
+
+    await page.goto('/transactions');
+    await expect(page.getByRole('heading', { level: 1, name: 'Transactions' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Back to/ })).toHaveCount(0);
+  } finally {
+    await withServices((ctx) => deleteManualTransaction(ctx, id));
+  }
 });
 
 /** Books an Expense past any Income of the run's, so Profit is negative; how to take it back. */
@@ -418,7 +455,9 @@ test('Wealth accumulation traces Other balance changes to an Account opened with
 
   await expect(causes).toHaveText(/Opening balance.*2'500\.00/);
   await causes.getByRole('link').click();
-  await expect(page).toHaveURL(new RegExp(`/accounts/${id}\\?period=rolling-90-days$`));
+  await expect(page).toHaveURL(
+    new RegExp(`/accounts/${id}\\?period=rolling-90-days&origin=financialHealth`),
+  );
 });
 
 test('a value opens its Drill-down, which leads back to the page over its Period', async ({

@@ -48,7 +48,7 @@ const reasonsOf = async (id: string): Promise<string[]> =>
 
 const importLink = ({ id }: Account) => ({
   label: 'Import a file',
-  href: `/accounts/${id}?tab=manage#import-file`,
+  href: `/accounts/${id}?tab=manage&origin=financialHealth&originPeriod=rolling-90-days#import-file`,
 });
 
 /** An Account whose Imports leave out 1 to 20 February 2025. */

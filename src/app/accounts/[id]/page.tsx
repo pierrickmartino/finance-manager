@@ -2,6 +2,7 @@ import { LedgerPeriodControl } from './ledger-period-control';
 import { periodDates, presetDates } from '@/lib/analytics/period';
 import { PeriodPendingProvider } from '@/app/analytics/period-pending';
 import { PeriodDates } from '@/components/period-dates';
+import { OpeningPageLink } from '@/components/opening-page-link';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -102,6 +103,7 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
       <PeriodPendingProvider>
         <section className="flex flex-col gap-6">
           <PageHeader
+            back={<OpeningPageLink params={query} />}
             title={account.name}
             context={
               <>
