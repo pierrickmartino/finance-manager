@@ -54,7 +54,7 @@ The class names in `src/components/surface.ts`, and the components drawn with th
 | `Toolbar`, `FilterBox` | The row of controls over a list. |
 | `KeyFigures`, `KeyFigure`, `Facts`, `Fact`, `TotalAmount`, `TransactionAmount`, `FigureChange`, `SignedChange`, `RollingAmount` | Figures. |
 | `DataTable`, `TransactionSummary`, `TransactionMeta` | Tables of records. |
-| `GoLink`, `BackLink`, `FigureLink` | Links that stand alone, and amounts that open what is behind them. |
+| `GoLink`, `BackLink`, `FigureLink`, `InnerLink` | Links that stand alone, amounts that open what is behind them, and links within a page that keep its way back. |
 | `AddButton`, `AddDrawer`, `AddDrawerForm`, `MissingPrerequisite` | Creating an item. |
 | `EditButton`, `EditDrawer`, `EditDrawerForm`, `useSaveAction` | Editing an item, in the same drawer (`src/components/item-drawer.tsx`). |
 | `PageSkeleton` | A page while it loads. |

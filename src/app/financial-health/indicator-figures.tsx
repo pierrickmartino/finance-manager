@@ -41,7 +41,9 @@ export function IndicatorChangeLine({ indicator, fmt }: IndicatorFigureProps): R
         {doubtsOfChange(indicator) && (
           <>
             {' '}
-            <span className={BADGE_CLASS.warning}>{CONFIDENCE_WORDS.partial} change</span>
+            <span className={`${BADGE_CLASS.warning} inline-block whitespace-nowrap`}>
+              {CONFIDENCE_WORDS.partial} change
+            </span>
           </>
         )}
       </>
