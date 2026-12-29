@@ -15,7 +15,7 @@ It is now one table of every Financial indicator, grouped by dimension, with the
 
 ## Considered Options
 
-Three layouts were tried on the real page with `?variant=` (the commit "chore: prototype three layouts of Financial health").
+Three layouts were tried on the real page with `?variant=` (the branch `prototype/financial-health`).
 
 - **Findings first**, each beside bars of before and now, the figures in an appendix. Rejected: it is thin when few rules fire, and puts most figures a click away.
 - **Two beams**, Income split into Expense and Profit, then gross assets into debt and Net worth, with the indicators hung under each part. Rejected: the longest of the three, with columns of uneven length.
