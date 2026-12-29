@@ -1,3 +1,4 @@
+import { openingPageLink } from '@/components/opening-page-link';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -31,6 +32,7 @@ import { SURRENDER_VALUE_NOUN } from '../../view';
 
 interface LifePolicyPageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export async function generateMetadata({ params }: LifePolicyPageProps): Promise<Metadata> {
@@ -56,8 +58,8 @@ async function loadLifePolicy(id: string): Promise<LifePolicyDetail> {
  * and delete. A value is added from the Add button, in the Add drawer (`?add=life-policy-value`,
  * ADR-0046).
  */
-export default async function LifePolicyPage({ params }: LifePolicyPageProps) {
-  const { id } = await params;
+export default async function LifePolicyPage({ params, searchParams }: LifePolicyPageProps) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   const ctx = await getServiceContext();
   const [lifePolicy, holders, { accountData }, fmt] = await Promise.all([
     loadLifePolicy(id),
@@ -71,6 +73,7 @@ export default async function LifePolicyPage({ params }: LifePolicyPageProps) {
       <section className="flex flex-col gap-6">
         <PageHeader
           title={lifePolicy.name}
+          back={openingPageLink(query)}
           context={
             <p>
               Life policy, {tiedTo3aLabel(lifePolicy.isTiedTo3a)} · {lifePolicy.holderName}

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { CARD_TILE_CLASS } from '@/components/surface';
 import { TitleRow } from '@/components/title-row';
 import type { CardBase, CardId } from '@/lib/analytics/cards';
+import { cardTitleId } from '@/lib/analytics/links';
 import { UnconvertedNote } from '../section';
 import { SectionTitle, type SectionTitleLevel } from '../section-title';
 
@@ -35,7 +36,7 @@ export function CardTile({
   counted = 'Transaction',
   children,
 }: CardTileProps) {
-  const titleId = `card-analytics-${id}`;
+  const titleId = cardTitleId(id);
   return (
     <section
       aria-labelledby={titleId}

@@ -1,3 +1,4 @@
+import { openingPageLink } from '@/components/opening-page-link';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import { AddButton } from '@/components/add-button';
@@ -20,7 +21,12 @@ export const metadata: Metadata = { title: 'Mortgages · Finance Manager' };
  * Estate drawn to scale with the debt secured on it, under their figures (ADR-0054), then the Rate stress test. Either is
  * added from the Add button's menu, in its Add drawer (`?add=mortgage`, `?add=real-estate`, ADR-0046).
  */
-export default async function MortgagesPage() {
+export default async function MortgagesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
   const ctx = await getServiceContext();
   const [overview, fmt] = await Promise.all([
     listMortgagesOverview(ctx, { date: swissToday() }),
@@ -34,6 +40,7 @@ export default async function MortgagesPage() {
       <section className="flex flex-col gap-6">
         <PageHeader
           title="Mortgages"
+          back={openingPageLink(params)}
           context={<p>On {fmt.date(overview.date)}</p>}
           primary={
             <AddButton

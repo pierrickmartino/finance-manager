@@ -4,6 +4,8 @@ import type { ReactElement } from 'react';
 import { usePeriodPending } from '@/app/analytics/period-pending';
 import { PeriodSegments } from '@/components/period-segments';
 import type { PeriodPreset } from '@/lib/analytics/period';
+import { OpeningPageFields } from '@/components/opening-page-link';
+import { withOrigin, type DrillOrigin } from '@/lib/reporting/drill-origin';
 import { mortgagePeriodHref } from '../view';
 
 interface MortgagePeriodControlProps {
@@ -12,6 +14,8 @@ interface MortgagePeriodControlProps {
   period: PeriodPreset;
   /** Today, which names the presets ("Since 2025"). */
   today: string;
+  /** The page whose figure opened this one, which every Period keeps the way back to. */
+  origin: DrillOrigin | null;
 }
 
 /**
@@ -23,6 +27,7 @@ export function MortgagePeriodControl({
   mortgageId,
   period,
   today,
+  origin,
 }: MortgagePeriodControlProps): ReactElement {
   const pending = usePeriodPending();
   return (
@@ -31,9 +36,11 @@ export function MortgagePeriodControl({
       label="Mortgage Period"
       preset={period}
       today={today}
-      href={(preset: PeriodPreset) => mortgagePeriodHref(mortgageId, preset)}
+      href={(preset: PeriodPreset) => withOrigin(mortgagePeriodHref(mortgageId, preset), origin)}
       onNavigate={pending?.go}
       pendingPreset={pending?.pendingPreset}
-    />
+    >
+      <OpeningPageFields origin={origin} />
+    </PeriodSegments>
   );
 }

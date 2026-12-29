@@ -108,6 +108,10 @@ function section(text: string, heading: string): string {
  */
 const withoutEurFxRate = (text: string) => text.replace(section(text, 'EUR FX rate'), '');
 
+/** The prompt without its Financial health, whose sentences on its limits name kinds of holding. */
+const withoutFinancialHealth = (text: string) =>
+  text.replace(section(text, 'Financial health'), '');
+
 describe('Critique prompt', () => {
   it('opens with the fixed preamble, then the sections in page order', async () => {
     fixToday('2025-05-20');
@@ -130,6 +134,7 @@ describe('Critique prompt', () => {
       'Capital movements',
       'Profit per interval',
       'EUR FX rate',
+      'Financial health',
     ]);
   });
 
@@ -931,7 +936,9 @@ describe('Critique prompt', () => {
       ['2024-12-31', 0],
     ]);
 
-    expect(await buildCritiquePrompt(t.ctx, MONTHLY)).not.toMatch(/Life polic|Locked/);
+    const text = withoutFinancialHealth(await buildCritiquePrompt(t.ctx, MONTHLY));
+
+    expect(text).not.toMatch(/Life polic|Locked/);
   });
 
   it('states the Pension asset total beside Net worth, naming no Holder or Pension asset', async () => {

@@ -48,3 +48,26 @@ describe('detailListOf', () => {
     ).toBe('/transactions');
   });
 });
+
+describe('the way back of a list a figure opened', () => {
+  const origin = { origin: 'financialHealth', originPeriod: 'rolling-90-days' };
+  const ORIGIN = 'origin=financialHealth&originPeriod=rolling-90-days';
+
+  test('stays in a Ledger, its Transactions and after a delete', () => {
+    const list = readDetailListOf({ ledger: 'a1', period: 'all-time', ...origin }, numberFormat);
+
+    expect(list.backHref('t1', null)).toBe(`/accounts/a1?period=all-time&selected=t1&${ORIGIN}`);
+    expect(list.detailHref('t2')).toBe(`/transactions/t2?ledger=a1&period=all-time&${ORIGIN}`);
+    expect(detailListOf(list.ref, numberFormat).afterDeleteHref(null)).toBe(
+      `/accounts/a1?period=all-time&tile=ledger&${ORIGIN}`,
+    );
+  });
+
+  test('stays in the Transactions list after a delete', () => {
+    const list = readDetailListOf({ list: '1', text: 'coop', ...origin }, numberFormat);
+
+    expect(detailListOf(list.ref, numberFormat).afterDeleteHref(null)).toBe(
+      `/transactions?text=coop&${ORIGIN}`,
+    );
+  });
+});

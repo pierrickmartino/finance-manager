@@ -39,6 +39,7 @@ const home = (id: string, fields: Partial<RealEstateOverview> = {}): RealEstateO
   id,
   name: id,
   valueMinor: 1000,
+  valueDate: '2026-01-01',
   isSold: false,
   equityMinor: 1000,
   loanToValue: 0,

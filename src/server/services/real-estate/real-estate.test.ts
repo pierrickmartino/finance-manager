@@ -25,8 +25,8 @@ describe('Real Estate', () => {
 
     expect(lake).toEqual({ id: expect.any(String), name: 'Lake house' });
     expect(await listRealEstate(t.ctx, { date: '2026-01-01' })).toEqual([
-      { id: flat.id, name: 'City flat', valueMinor: 0, isSold: false },
-      { id: lake.id, name: 'Lake house', valueMinor: 0, isSold: false },
+      { id: flat.id, name: 'City flat', valueMinor: 0, valueDate: null, isSold: false },
+      { id: lake.id, name: 'Lake house', valueMinor: 0, valueDate: null, isSold: false },
     ]);
   });
 
@@ -87,7 +87,7 @@ describe('Real Estate', () => {
       { valueMinor: 90_000_000, isSold: false },
     ]);
     expect(await listRealEstate(t.ctx, { date: TODAY })).toMatchObject([
-      { valueMinor: 0, isSold: true },
+      { valueMinor: 0, valueDate: '2026-05-31', isSold: true },
     ]);
   });
 
@@ -143,6 +143,7 @@ describe('Real Estate', () => {
       name: 'Home',
       date: '2026-01-01',
       valueMinor: 2_100,
+      valueDate: '2025-06-30',
       isSold: false,
       mortgages: [],
       equityMinor: 2_100,

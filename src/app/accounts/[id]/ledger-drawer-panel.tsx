@@ -37,7 +37,12 @@ export function LedgerDrawerPanel({
 }: LedgerDrawerPanelProps): ReactElement {
   const { transaction, place } = view;
   const ledgerHref = (selected?: string) =>
-    accountHref(ledger.accountId, { period: ledger.preset, selected, tile });
+    accountHref(ledger.accountId, {
+      period: ledger.preset,
+      selected,
+      tile,
+      origin: ledger.origin,
+    });
   const stepHref = (id: string | null) => (id ? ledgerHref(id) : null);
   return (
     <TransactionDrawerContent

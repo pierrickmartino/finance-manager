@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { InnerLink } from '@/components/inner-link';
 import { INFO_NOTICE_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
 import { accountAddHref, manageSectionHref } from '@/lib/accounts/links';
 import type { Account } from '@/server/services/accounts';
@@ -16,28 +16,31 @@ export function LedgerEmpty({ account }: { account: Account }) {
         <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 pointer-coarse:gap-y-3">
           {account.importFormat && (
             <li>
-              <Link href={manageSectionHref(account.id, 'import-file')} className={TEXT_LINK_CLASS}>
+              <InnerLink
+                href={manageSectionHref(account.id, 'import-file')}
+                className={TEXT_LINK_CLASS}
+              >
                 Import a file
-              </Link>
+              </InnerLink>
             </li>
           )}
           <li>
-            <Link
+            <InnerLink
               href={accountAddHref(account.id, 'manual-transaction')}
               scroll={false}
               className={TEXT_LINK_CLASS}
             >
               Add a Manual transaction
-            </Link>
+            </InnerLink>
           </li>
           <li>
-            <Link
+            <InnerLink
               href={accountAddHref(account.id, 'balance-snapshot')}
               scroll={false}
               className={TEXT_LINK_CLASS}
             >
               Add a Balance snapshot
-            </Link>
+            </InnerLink>
           </li>
         </ul>
       )}

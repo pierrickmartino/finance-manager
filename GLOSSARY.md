@@ -49,6 +49,10 @@ _Avoid_: Blocked, frozen, illiquid assets
 On the Account balances Card, the sum in the Base currency of every shown loan Account's balance today, each converted at today's FX rate. Liquid assets, Locked, Real Estate and Debt make the Card's Net worth.
 _Avoid_: Liabilities, loans total
 
+**Gross assets**:
+What the household holds today before what it owes on loans: Liquid assets, Locked and Real Estate together, in the Base currency. What a credit card Account owes is already taken off its Liquid assets; Pension assets are not in it.
+_Avoid_: Total assets, wealth, net assets
+
 **FX effect**:
 The part of the change in Net worth over a stretch of time that comes from FX rates moving, not from money moving: each non-CHF Account's balance at the start, and each of its amounts in or out since, valued at the FX rate at the stretch's end instead of the rate on its own date; and what each cross-currency Transfer gained or lost against the FX rate on its date. An Account in the Base currency has none of the first. A loan's Balance snapshots, a Real Estate's Valuations and other changes that are not FX never count in it.
 _Avoid_: Forex effect, currency gain, currency loss, exchange effect
@@ -375,15 +379,47 @@ The landing page: a single fixed page of reports, read over one Period at a time
 _Avoid_: Analysis page, reports page, dashboard, widget
 
 **Critique prompt**:
-Text built from Analytics as read, its Period and each Card's Card Period, for the reader to copy and paste into an AI assistant of their choice, asking it to critique the household's finances. It carries figures only, never a Transaction, Payee, Bank or Holder, and the app never sends it anywhere itself.
+Text built from Analytics as read, its Period and each Card's Card Period, and from Financial health over the same Period, for the reader to copy and paste into an AI assistant of their choice, asking it to critique the household's finances. It carries figures only, never a Transaction, Payee, Bank or Holder, and the app never sends it anywhere itself.
 _Avoid_: Export, share, AI prompt, report
+
+**Financial health**:
+The page, beside Analytics, that says what the household's figures mean: its Financial indicators in six dimensions (Profitability, Liquidity and resilience, Income stability, Spending structure, Debt and financing, Wealth accumulation) and the Financial insights they give rise to. It is read over one Period, with no Card Period, and gives no overall score.
+_Avoid_: Health score, financial check-up, data health
+
+**Financial indicator**:
+One figure of Financial health, read over the Period, today, or a stretch of its own that never follows the Period, which it always names. It is worked out from the current data, never stored, and carries its Data confidence.
+_Avoid_: KPI, metric, ratio, score
+
+**Data confidence**:
+How far one Financial indicator can be relied on, given the data it depends on: Complete, Partial (it can be worked out, but some of that data is Stale, old, missing or Unclassified) or Unavailable (it can't, which is never the same as zero). It always says why, and is never summed up for the whole page.
+_Avoid_: Data quality score, reliability, data health
+
+**Financial insight**:
+What a fixed rule finds in the Financial indicators, assessed as positive, neutral or to watch, with the figures and the condition behind it. It interprets and never advises. Unlike an Attention item it asks for nothing to be fixed; the spending insight is not one. It is always named in full.
+_Avoid_: Insight, recommendation, advice, alert
+
+**Profit rate**:
+Profit as a percentage of Income over a stretch of time; there is none when Income is zero or negative. Its change is in percentage points.
+_Avoid_: Savings rate, margin, profit margin
+
+**Liquid asset coverage**:
+How many months of Expense today's Liquid assets come to, at the average of the last 12 complete calendar months (or of the 6 to 11 there are), whatever the Period. It does not say the money is available at once.
+_Avoid_: Emergency fund, runway, cash reserve
+
+**Interest sensitivity**:
+What one more percentage point on every Mortgage's rate would cost a year, on today's Outstanding balance and as if all of it were repriced at once. It is not an affordability check.
+_Avoid_: Interest rate risk, stress cost
+
+**Rate headroom**:
+By how many percentage points the rate of every Mortgage could rise before the added Mortgage interest used up the Profit of the last 12 months, everything else unchanged. It is not an affordability check.
+_Avoid_: Affordability, safety margin, annualised Profit
 
 **Categories per interval**:
 A page of its own, beside Analytics, read over one Period chosen by preset: every Category group with something booked in the Period, its Categories under it, then, last and set apart, what is still Unclassified, money in and money out each on its own row; each per Interval, with its Total and its average over the complete Intervals. Its Intervals follow the Period's length unless the reader chooses month, quarter or year, any that splits the Period into two or more. Each figure opens its Drill-down.
 _Avoid_: Category breakdown, category report
 
 **Period**:
-The stretch of days Analytics, Categories per interval, the Categories page, the Payees page, the Tags page, a Ledger, or one of Analytics' Cards, is read over: from a start date, never before the first Transaction (for a Ledger, its Account's first Transaction or Balance snapshot), to today. It is split into months, quarters or years by its length, except on the Income vs. expense Card, which is always split into days, in a Ledger, always into months, and in a Tag total's trend, by the length of the stretch it runs over; its first Interval starts at the start date and its last is shown "to date", both set apart from complete ones. The spending insight always speaks of the last complete month, whatever the Period.
+The stretch of days Analytics, Financial health, Categories per interval, the Categories page, the Payees page, the Tags page, a Ledger, or one of Analytics' Cards, is read over: from a start date, never before the first Transaction (for a Ledger, its Account's first Transaction or Balance snapshot), to today. It is split into months, quarters or years by its length, except on the Income vs. expense Card, which is always split into days, in a Ledger, always into months, and in a Tag total's trend, by the length of the stretch it runs over; its first Interval starts at the start date and its last is shown "to date", both set apart from complete ones. The spending insight always speaks of the last complete month, whatever the Period.
 _Avoid_: Span, date range, period window, period view, lookback
 
 **Interval**:

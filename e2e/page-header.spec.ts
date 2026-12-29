@@ -10,6 +10,7 @@ import { seedUbsAccount } from './support/transactions';
 const PAGES = [
   '/analytics',
   '/analytics/categories',
+  '/financial-health',
   '/accounts',
   '/accounts/pension',
   '/banks',

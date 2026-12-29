@@ -2,6 +2,7 @@ import { FILTER_BOX_CLASS, Toolbar } from '@/components/toolbar';
 import Link from 'next/link';
 import { ChoiceField } from '@/components/choice-field';
 import { DateField } from '@/components/date-field';
+import { OpeningPageFields } from '@/components/opening-page-link';
 import { Menu } from '@/components/menu';
 import {
   FILTER_CHIP_CLASS,
@@ -30,9 +31,10 @@ import {
   transactionsHref,
   type AmountErrors,
   type AmountField,
-  type SearchValues,
+  type ListValues,
 } from './search';
 import {
+  clearedFiltersHref,
   datePresets,
   DIRECTION_LABELS,
   filterChips,
@@ -55,7 +57,7 @@ export interface ToolbarLists {
 }
 
 interface TransactionToolbarProps {
-  values: SearchValues;
+  values: ListValues;
   /** Amount fields that can't be read: the "More filters" panel opens with them marked. */
   amountErrors: AmountErrors;
   lists: ToolbarLists;
@@ -83,6 +85,7 @@ export function TransactionToolbar({ values, amountErrors, lists, fmt }: Transac
       // context of its own, which the panel's z-index can't leave.
       className="relative z-20 flex flex-col gap-2"
     >
+      <OpeningPageFields origin={values.origin ?? null} />
       <Toolbar
         end={
           // A plain link: the route streams a file download, there is nothing to prefetch.
@@ -132,7 +135,7 @@ export function TransactionToolbar({ values, amountErrors, lists, fmt }: Transac
               <span aria-hidden="true">×</span>
             </Link>
           ))}
-          <Link href="/transactions" className={GHOST_BUTTON_CLASS}>
+          <Link href={clearedFiltersHref(values)} className={GHOST_BUTTON_CLASS}>
             Clear all
           </Link>
         </div>
@@ -141,7 +144,7 @@ export function TransactionToolbar({ values, amountErrors, lists, fmt }: Transac
   );
 }
 
-function DatePresets({ values, presets }: { values: SearchValues; presets: DatePreset[] }) {
+function DatePresets({ values, presets }: { values: ListValues; presets: DatePreset[] }) {
   return (
     <div
       role="group"
@@ -168,7 +171,7 @@ function DatePresets({ values, presets }: { values: SearchValues; presets: DateP
 
 /** Every filter but the text search, in the "More filters" panel. */
 interface MoreFiltersProps {
-  values: SearchValues;
+  values: ListValues;
   amountErrors: AmountErrors;
   lists: ToolbarLists;
 }

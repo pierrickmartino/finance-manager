@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { InnerLink } from '@/components/inner-link';
 import { WARNING_NOTICE_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
 import { manageSectionHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
@@ -36,9 +36,9 @@ export function MismatchNotice({ account, snapshots, fmt }: MismatchNoticeProps)
         {mismatches.map((check) => (
           <li key={check.id}>
             {describeMismatch(check, account.currency, fmt)}{' '}
-            <Link href={mismatchLedgerHref(check)} className={LINK_CLASS}>
+            <InnerLink href={mismatchLedgerHref(check)} className={LINK_CLASS}>
               See the Ledger around {fmt.date(check.date)}
-            </Link>
+            </InnerLink>
           </li>
         ))}
       </ul>
@@ -47,9 +47,9 @@ export function MismatchNotice({ account, snapshots, fmt }: MismatchNoticeProps)
           ? `The balances last agreed on ${fmt.date(lastMatch)}: look for a missing or wrong Transaction after that day.`
           : 'Look for a missing or wrong Transaction up to that day.'}{' '}
         If the snapshot itself is wrong, delete it under{' '}
-        <Link href={manageSectionHref(account.id, 'balance-snapshots')} className={LINK_CLASS}>
+        <InnerLink href={manageSectionHref(account.id, 'balance-snapshots')} className={LINK_CLASS}>
           Balance snapshots
-        </Link>
+        </InnerLink>
         .
       </p>
     </div>

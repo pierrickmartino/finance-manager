@@ -7,6 +7,7 @@ import {
   transactionDetailHref,
   transactionsAfterDeleteHref,
   transactionsBackHref,
+  transactionsExportHref,
   transactionStepHref,
   transactionsHref,
   type SearchValues,
@@ -295,6 +296,37 @@ describe('transactionsAfterDeleteHref', () => {
     expect(transactionsAfterDeleteHref(null, null)).toBe('/transactions');
     expect(transactionsAfterDeleteHref({ ...BLANK, text: 'coop' }, null)).toBe(
       '/transactions?text=coop',
+    );
+  });
+});
+
+describe('the way back of a list a figure opened', () => {
+  const ORIGIN = 'origin=financialHealth&originPeriod=rolling-90-days';
+  const params = { origin: 'financialHealth', originPeriod: 'rolling-90-days', text: 'coop' };
+  const { values, query } = readTransactionSearch(params, 'apostrophe');
+
+  test('stays in every list link and in the detail, whose list reads it back', () => {
+    expect(transactionsHref(values, 2, 't1')).toBe(
+      `/transactions?text=coop&${ORIGIN}&page=2&selected=t1`,
+    );
+    const href = transactionDetailHref('t1', values);
+    expect(href).toBe(`/transactions/t1?list=1&text=coop&${ORIGIN}`);
+    const detail = Object.fromEntries(new URL(href, 'http://x').searchParams);
+    expect(readDetailList(detail, 'apostrophe')?.values).toEqual(values);
+  });
+
+  test('is no filter: neither the query nor the export has it', () => {
+    expect(bulkFilterOf(query)).not.toHaveProperty('origin');
+    expect(transactionsExportHref(values)).toBe('/api/transactions/export?text=coop');
+  });
+
+  test('is kept for Analytics as for Financial health', () => {
+    const analytics = readTransactionSearch(
+      { origin: 'analytics', originPeriod: 'year-to-date' },
+      'apostrophe',
+    );
+    expect(transactionsHref(analytics.values)).toBe(
+      '/transactions?origin=analytics&originPeriod=year-to-date',
     );
   });
 });

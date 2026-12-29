@@ -16,6 +16,8 @@ import {
 } from 'react';
 import { ChoiceField } from '@/components/choice-field';
 import { DateField } from '@/components/date-field';
+import { useOpeningPage } from '@/components/inner-link';
+import { OpeningPageFields } from '@/components/opening-page-link';
 import { LINK_BUTTON_CLASS } from '@/components/surface';
 import { Button } from '@/components/ui/button';
 import { ACCOUNT_KIND_LABELS, ACCOUNT_KINDS, type AccountKind } from '@/lib/accounts/kinds';
@@ -174,12 +176,13 @@ interface BalanceFiltersProps {
  */
 export function BalanceFilters({ date, since, kind, today, onShowDate }: BalanceFiltersProps) {
   const pending = usePending();
+  const origin = useOpeningPage();
   const dateId = useId();
 
   const applyKind = (form: HTMLFormElement) => {
     // The date on the playhead, not one half typed.
     const picked = String(new FormData(form).get('kind') ?? '');
-    pending?.go(filtersHref({ date, since, kind: picked }, today));
+    pending?.go(filtersHref({ date, since, kind: picked, origin }, today));
   };
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     if (!pending) return;
@@ -204,6 +207,7 @@ export function BalanceFilters({ date, since, kind, today, onShowDate }: Balance
       }}
       className="flex flex-wrap items-center gap-2 text-sm"
     >
+      <OpeningPageFields origin={origin} />
       <label htmlFor={dateId} className={INLINE_LABEL}>
         Balances on
       </label>
@@ -231,7 +235,7 @@ export function BalanceFilters({ date, since, kind, today, onShowDate }: Balance
       </Button>
       {date !== today && (
         <Link
-          href={accountsHref({ kind: kind ?? undefined })}
+          href={accountsHref({ kind: kind ?? undefined, origin: origin ?? undefined })}
           onClick={onToday}
           className={LINK_BUTTON_CLASS}
         >

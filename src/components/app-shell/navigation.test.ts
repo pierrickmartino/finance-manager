@@ -31,9 +31,10 @@ describe('NAV_GROUPS', () => {
     expect(NAV_GROUPS.map((group) => group.label)).toEqual(['Overview', 'Money', 'Organize']);
   });
 
-  test('lists Analytics then Categories per interval under Overview', () => {
+  test('lists Analytics, Financial health, then Categories per interval under Overview', () => {
     expect(NAV_GROUPS[0]?.links.map((link) => [link.label, link.href])).toEqual([
       ['Analytics', '/analytics'],
+      ['Financial health', '/financial-health'],
       ['Categories per interval', '/analytics/categories'],
     ]);
   });
@@ -62,6 +63,7 @@ describe('FOOTER_LINKS', () => {
       [
         '/analytics',
         '/analytics/categories',
+        '/financial-health',
         '/transactions',
         '/recurring-payments',
         '/unclassified',

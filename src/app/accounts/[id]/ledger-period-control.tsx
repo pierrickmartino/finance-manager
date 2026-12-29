@@ -2,6 +2,8 @@
 
 import type { ReactElement } from 'react';
 import { usePeriodPending } from '@/app/analytics/period-pending';
+import { useOpeningPage } from '@/components/inner-link';
+import { OpeningPageFields } from '@/components/opening-page-link';
 import { PeriodSegments } from '@/components/period-segments';
 import { accountHref, TILE_PARAM, type AccountTile } from '@/lib/accounts/links';
 import type { PeriodPreset } from '@/lib/analytics/period';
@@ -31,6 +33,7 @@ export function LedgerPeriodControl({
   tile,
 }: LedgerPeriodControlProps): ReactElement {
   const pending = usePeriodPending();
+  const origin = useOpeningPage() ?? undefined;
   return (
     <PeriodSegments
       action={accountHref(accountId)}
@@ -38,10 +41,11 @@ export function LedgerPeriodControl({
       preset={preset}
       presets={presets}
       today={today}
-      href={(value) => accountHref(accountId, { period: value, tile })}
+      href={(value) => accountHref(accountId, { period: value, tile, origin })}
       onNavigate={pending?.go}
       pendingPreset={pending?.pendingPreset}
     >
+      <OpeningPageFields origin={origin ?? null} />
       {tile && <input type="hidden" name={TILE_PARAM} value={tile} />}
     </PeriodSegments>
   );

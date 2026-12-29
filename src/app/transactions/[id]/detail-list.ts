@@ -20,7 +20,7 @@ import {
   transactionDetailHref,
   transactionsAfterDeleteHref,
   transactionsBackHref,
-  type SearchValues,
+  type ListValues,
   type TransactionSearch,
 } from '../search';
 
@@ -29,7 +29,7 @@ import {
  * Ledger, as its URL carries it. Plain data, so a Server Action can be bound to it.
  */
 export type DetailListRef =
-  { kind: 'transactions'; values: SearchValues | null } | { kind: 'ledger'; ledger: LedgerList };
+  { kind: 'transactions'; values: ListValues | null } | { kind: 'ledger'; ledger: LedgerList };
 
 /** Where a Transaction sits in its list: what every list kind knows of it. */
 export type ListPlace = LedgerPlace;
@@ -87,7 +87,12 @@ export function transactionsDetailList(
  */
 export function ledgerDetailList(ledger: LedgerList): DetailList<LedgerPlace> {
   const ledgerHref = (selected?: string) =>
-    accountHref(ledger.accountId, { period: ledger.preset, selected, tile: 'ledger' });
+    accountHref(ledger.accountId, {
+      period: ledger.preset,
+      selected,
+      tile: 'ledger',
+      origin: ledger.origin,
+    });
   return {
     ref: { kind: 'ledger', ledger },
     name: 'Ledger',
@@ -121,6 +126,8 @@ export function readDetailListOf(
 /** The list a Server Action was bound to, read again as its URL would be. */
 export function detailListOf(ref: DetailListRef, numberFormat: NumberFormat): DetailList {
   if (ref.kind === 'ledger') return ledgerDetailList(ref.ledger);
-  const search = ref.values ? readTransactionSearch(ref.values, numberFormat) : null;
-  return transactionsDetailList(search);
+  if (!ref.values) return transactionsDetailList(null);
+  const { origin, ...filters } = ref.values;
+  const search = readTransactionSearch(filters, numberFormat);
+  return transactionsDetailList({ ...search, values: { ...search.values, origin } });
 }

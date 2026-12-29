@@ -1,16 +1,15 @@
 import { TEXT_LINK_CLASS, GO_LINK_CLASS } from '@/components/surface';
-import { BackLink } from '@/components/links';
 import { PageHeader } from '@/components/page-header';
+import { openingPageLink } from '@/components/opening-page-link';
 import { MissingPrerequisite } from '@/components/missing-prerequisite';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { InnerLink } from '@/components/inner-link';
 import { AddButton } from '@/components/add-button';
 import { AddDrawer } from '@/components/add-drawer';
 import { NavTransition } from '@/components/nav-transition';
 import { ACCOUNT_KIND_LABELS, type AccountKind } from '@/lib/accounts/kinds';
 import { addHref } from '@/lib/add-param';
 import type { Formatter } from '@/lib/format';
-import { backLink, originFromParams } from '@/lib/reporting/drill-origin';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { listSnapshotMismatches } from '@/server/services/balance-snapshots';
@@ -134,9 +133,7 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
           <PageHeader
             title="Accounts"
             // Opened from a figure of Analytics: the way back to it, as a Drill-down has.
-            back={
-              params.origin === 'analytics' && <BackLink {...backLink(originFromParams(params))} />
-            }
+            back={openingPageLink(params)}
             context={notice && <p role="status">{notice}</p>}
             primary={<AddAccountButton />}
           />
@@ -172,9 +169,9 @@ export default async function AccountsPage({ searchParams }: AccountsPageProps) 
           ) : (
             <p className="text-sm text-muted">
               No {kind ? ACCOUNT_KIND_LABELS[kind] : ''} Accounts.{' '}
-              <Link href={accountsHref({ date: requestedDate })} className={TEXT_LINK_CLASS}>
+              <InnerLink href={accountsHref({ date: requestedDate })} className={TEXT_LINK_CLASS}>
                 Show every kind
-              </Link>
+              </InnerLink>
             </p>
           )}
           {!hasAccounts && <NoAccountYet />}
@@ -248,9 +245,9 @@ function FirstAccount({ banks, holders, kind, includingPension, fmt }: FirstAcco
         <PageHeader title="Accounts" primary={<AddAccountButton />} />
         <NoAccountYet />
         {kind && (
-          <Link href={accountsHref({})} className={`self-start ${GO_LINK_CLASS}`}>
+          <InnerLink href={accountsHref({})} className={`self-start ${GO_LINK_CLASS}`}>
             Show every kind
-          </Link>
+          </InnerLink>
         )}
         {!kind && <PensionLine figure={includingPension} isToday fmt={fmt} />}
         <AddAccountDrawer banks={banks} holders={holders} kind={kind} />

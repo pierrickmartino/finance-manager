@@ -107,7 +107,10 @@ test('both handles on one day stand there again after a reload', async ({ page }
 
 test('dragging moves the nearer handle, and the two never cross', async ({ page }) => {
   await page.goto('/accounts');
-  const plot = (await page.getByTestId('accounts-timeline').boundingBox())!;
+  // It streams in hidden: it has no box until it is shown, which can be after the page has loaded.
+  const timeline = page.getByTestId('accounts-timeline');
+  await expect(timeline).toBeVisible();
+  const plot = (await timeline.boundingBox())!;
   const y = plot.y + plot.height / 2;
   const today = await valueText(page);
 

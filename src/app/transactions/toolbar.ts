@@ -4,7 +4,8 @@
  */
 import { addDays, dateParts, monthIndex, monthStart } from '@/lib/dates';
 import { CATEGORY_GROUP_TYPE_LABELS, type CategoryGroupType } from '@/lib/categories';
-import { transactionsHref, type SearchValues } from './search';
+import { SEARCH_FIELDS, searchValues, transactionsHref, type ListValues } from './search';
+import type { SearchField as Field } from '@/lib/transactions/links';
 
 interface Named {
   id: string;
@@ -55,19 +56,17 @@ export interface FilterChip {
   href: string;
 }
 
-type Field = keyof SearchValues;
-
 const nameIn = (items: Named[], id: string, kind: string): string =>
   items.find((item) => item.id === id)?.name ?? `Unknown ${kind}`;
 
-function dateLabel(values: SearchValues, formatDate: (iso: string) => string): string {
+function dateLabel(values: ListValues, formatDate: (iso: string) => string): string {
   if (values.from && values.to) return `${formatDate(values.from)} – ${formatDate(values.to)}`;
   return values.from ? `From ${formatDate(values.from)}` : `Until ${formatDate(values.to)}`;
 }
 
 /** Each set filter's label, with the fields its chip clears, in the toolbar's order. */
 function chipSpecs(
-  values: SearchValues,
+  values: ListValues,
   lists: FilterLists,
   formatDate: (iso: string) => string,
 ): [label: string, fields: Field[]][] {
@@ -109,7 +108,7 @@ function chipSpecs(
  * drops them.
  */
 export function filterChips(
-  values: SearchValues,
+  values: ListValues,
   lists: FilterLists,
   formatDate: (iso: string) => string,
   presets: readonly DatePreset[] = [],
@@ -134,8 +133,12 @@ const OUTSIDE_MORE_FILTERS: readonly Field[] = ['text', 'from', 'to', 'groupId']
  * How many filters "More filters" holds that show nowhere else, for its button's count: the
  * dates are left out, their presets and chip show them already.
  */
-export function moreFiltersCount(values: SearchValues): number {
-  return (Object.keys(values) as Field[]).filter(
+export function moreFiltersCount(values: ListValues): number {
+  return SEARCH_FIELDS.filter(
     (field) => !OUTSIDE_MORE_FILTERS.includes(field) && values[field] !== '',
   ).length;
 }
+
+/** The list with every filter cleared, the way back to the page that opened it kept. */
+export const clearedFiltersHref = ({ origin }: ListValues): string =>
+  transactionsHref({ ...searchValues({}), origin });

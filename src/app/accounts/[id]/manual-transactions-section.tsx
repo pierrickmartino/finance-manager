@@ -1,5 +1,5 @@
 import { TransactionAmount } from '@/components/transaction-amount';
-import Link from 'next/link';
+import { InnerLink } from '@/components/inner-link';
 import { accountHref } from '@/lib/accounts/links';
 import type { PeriodPreset } from '@/lib/analytics/period';
 import type { Formatter } from '@/lib/format';
@@ -70,12 +70,12 @@ export function ManualTransactionsSection({
             <td className={`${WIDE} ${DATE}`}>{fmt.date(transaction.bookingDate)}</td>
             <td className={CELL}>
               {/* The link covers its row, as in the Ledger. All time holds it, whatever its date. */}
-              <Link
+              <InnerLink
                 href={accountHref(account.id, { period: 'all-time', selected: transaction.id })}
                 className={`font-medium ${DATA_ROW_LINK_CLASS} ${ROW_LINK_IN_GROUP_CLASS}`}
               >
                 {transaction.rawDescription}
-              </Link>
+              </InnerLink>
               <div className={`${DATA_PHONE_LINE_CLASS} tabular-nums`}>
                 {fmt.date(transaction.bookingDate)}
                 {transaction.counterpartyName && <> · {transaction.counterpartyName}</>}
@@ -89,13 +89,13 @@ export function ManualTransactionsSection({
         ))}
       </DataTable>
       {shown.length < transactions.length && (
-        <Link
+        <InnerLink
           href={accountHref(account.id, { tab: 'manage', period, showsAllManual: true })}
           scroll={false}
           className={`self-start ${GO_LINK_CLASS}`}
         >
           Show all {transactions.length} Manual transactions
-        </Link>
+        </InnerLink>
       )}
     </section>
   );

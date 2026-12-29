@@ -7,7 +7,7 @@ import {
   type PageParams,
 } from '@/lib/list-location';
 import type { ListOrder } from '@/lib/spend-order';
-import { withQuery } from '@/lib/transactions/links';
+import { withQuery } from '@/lib/with-query';
 
 /** The order of the timeline's lanes: the Tag last booked first, else as any list's. */
 export type TagOrder = 'latest' | ListOrder;

@@ -1,4 +1,5 @@
-import { transactionsHref, type SearchValues } from './search';
+import { SEARCH_FIELDS, transactionsHref, type ListValues } from './search';
+import { clearedFiltersHref } from './toolbar';
 
 /** What the matching Transactions would be without the date filter: how many, the latest when. */
 export interface WithoutDates {
@@ -8,7 +9,7 @@ export interface WithoutDates {
 }
 
 export interface EmptyStateInput {
-  values: SearchValues;
+  values: ListValues;
   /** How many Transactions match the search, on every page. */
   total: number;
   page: number;
@@ -23,9 +24,9 @@ export interface EmptyState {
   action: { label: string; href: string } | null;
 }
 
-const hasFilter = (values: SearchValues) => Object.values(values).some((value) => value !== '');
+const hasFilter = (values: ListValues) => SEARCH_FIELDS.some((field) => values[field] !== '');
 
-function dateRange({ from, to }: SearchValues, formatDate: (iso: string) => string): string {
+function dateRange({ from, to }: ListValues, formatDate: (iso: string) => string): string {
   if (from && to) return `between ${formatDate(from)} and ${formatDate(to)}`;
   return from ? `from ${formatDate(from)} on` : `until ${formatDate(to)}`;
 }
@@ -69,6 +70,6 @@ export function emptyState({
   }
   return {
     message: 'No Transactions match these filters.',
-    action: { label: 'Clear all filters', href: '/transactions' },
+    action: { label: 'Clear all filters', href: clearedFiltersHref(values) },
   };
 }

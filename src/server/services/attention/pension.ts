@@ -10,7 +10,19 @@ import {
 import { attentionKind, type AttentionTone } from './kind';
 
 /** How long a value stands: a yearly certificate, with three months for it to arrive. */
-const CURRENT_VALUE_MONTHS = 15;
+export const CURRENT_VALUE_MONTHS = 15;
+
+/**
+ * Whether a value entered by hand is too old to stand on `today`. One that was never given, or that
+ * is zero, never is: nothing is counted on it.
+ */
+export function isOldValue(
+  { valueDate, valueMinor }: { valueDate: string | null; valueMinor: number },
+  today: string,
+): boolean {
+  if (valueDate === null || valueMinor === 0) return false;
+  return monthsLater(valueDate, CURRENT_VALUE_MONTHS) < today;
+}
 
 /** A Pension asset or Life policy whose last value is above zero and more than 15 months old. */
 export interface OldValueAttentionItem {
@@ -31,9 +43,8 @@ function itemsOf(
   href: string,
   today: string,
 ): OldValueAttentionItem[] {
-  const { id, name, valueDate, valueMinor } = asset;
-  if (valueDate === null || valueMinor === 0) return [];
-  if (monthsLater(valueDate, CURRENT_VALUE_MONTHS) >= today) return [];
+  const { id, name, valueDate } = asset;
+  if (valueDate === null || !isOldValue(asset, today)) return [];
   return [{ kind: 'old-value', subject: id, name, valueDate, href, tone: 'warning' }];
 }
 

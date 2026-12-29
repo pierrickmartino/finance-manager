@@ -33,7 +33,7 @@ See the [Glossary](GLOSSARY.md) for exact definitions.
 
 ### Optional second opinion
 
-**Copy critique prompt** in Analytics lets you preview and copy the figures for the selected Period and any Card Periods, then paste them into an assistant of your choice. The prompt contains figures only, with no individual Transactions, Payees, or Banks. Finance Manager does not send the prompt or call an AI service.
+**Copy critique prompt** in Analytics lets you preview and copy the figures for the selected Period and any Card Periods, with Financial health over the selected Period, then paste them into an assistant of your choice. The prompt contains figures only, with no individual Transactions, Payees, or Banks. Finance Manager does not send the prompt or call an AI service.
 
 ## Run locally
 

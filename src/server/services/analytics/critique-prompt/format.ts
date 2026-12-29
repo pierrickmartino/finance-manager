@@ -20,7 +20,7 @@ import type { AnalyticsReading } from '../reading';
  * One fixed number format whatever the reader's display settings: the prompt is read by an
  * assistant, not on screen, and the Swiss grouping matches its preamble.
  */
-const PROMPT_NUMBER_FORMAT: NumberFormat = 'apostrophe';
+export const PROMPT_NUMBER_FORMAT: NumberFormat = 'apostrophe';
 
 /** An amount in CHF, whole francs, rounded half away from zero: "CHF 1'234", "CHF -58" (ADR-0033). */
 export function chf(minor: number): string {

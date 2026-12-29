@@ -1,12 +1,15 @@
 import { NUMBER_FORMATS, type NumberFormat } from '@/lib/format';
+import { openingPageOf } from '@/lib/reporting/drill-origin';
 import { parseAmount } from '@/lib/format/parse-amount';
 import type { TransactionPlace, TransactionQuery } from '@/server/services/transactions';
 import type { BulkFilter } from '@/server/services/transactions/bulk-edit';
 import {
   filterParams,
+  listParams,
   SEARCH_FIELDS,
   transactionsHref,
   withQuery,
+  type ListValues,
   type SearchValues,
 } from '@/lib/transactions/links';
 
@@ -14,11 +17,12 @@ export {
   SEARCH_FIELDS,
   searchValues,
   transactionsHref,
+  type ListValues,
   type SearchValues,
 } from '@/lib/transactions/links';
 
 export interface TransactionSearch {
-  values: SearchValues;
+  values: ListValues;
   page: number;
   /** The Transaction open in the Transaction drawer (`?selected=`, ADR-0024); blank for none. */
   selected: string;
@@ -58,12 +62,14 @@ export function readTransactionSearch(
   params: Params,
   numberFormat: NumberFormat,
 ): TransactionSearch {
-  const values = Object.fromEntries(
+  const filters = Object.fromEntries(
     SEARCH_FIELDS.map((field) => {
       const value = params[field];
       return [field, typeof value === 'string' ? value.trim() : ''];
     }),
   ) as SearchValues;
+  const origin = openingPageOf(params);
+  const values: ListValues = origin ? { ...filters, origin } : filters;
   const page = readPage(params.page);
   const selected = typeof params.selected === 'string' ? params.selected.trim() : '';
 
@@ -103,7 +109,7 @@ interface ReadAmounts {
  * lists, and its error names what was typed and how to type it: in the format, without a sign
  * (the direction field holds that).
  */
-function readAmounts(values: SearchValues, numberFormat: NumberFormat): ReadAmounts {
+function readAmounts(values: ListValues, numberFormat: NumberFormat): ReadAmounts {
   const minor: ReadAmounts['minor'] = {};
   const errors: AmountErrors = {};
   for (const field of Object.keys(AMOUNT_FIELD_LABELS) as AmountField[]) {
@@ -147,7 +153,7 @@ function neighbourToSelect(place: TransactionPlace): { id: string; page: number 
  * place (its filters don't read), or nothing left in it, the list's first page.
  */
 export function transactionsBackHref(
-  values: SearchValues | null,
+  values: ListValues | null,
   place: TransactionPlace | null,
   id: string,
 ): string {
@@ -165,7 +171,7 @@ export function transactionsBackHref(
  * Transaction drawer instead (ADR-0024), on the list page holding it; null past either end.
  */
 export function transactionStepHref(
-  values: SearchValues,
+  values: ListValues,
   place: TransactionPlace,
   direction: 'previous' | 'next',
 ): string | null {
@@ -180,7 +186,7 @@ export function transactionStepHref(
  * page it is on once the Transaction is gone. `place` is where it sat before the delete.
  */
 export function transactionsAfterDeleteHref(
-  values: SearchValues | null,
+  values: ListValues | null,
   place: TransactionPlace | null,
 ): string {
   if (!values) return '/transactions';
@@ -207,10 +213,10 @@ export const DETAIL_LIST_MARKER = 'list';
  * non-blank filters. The list's page and selection are left out; the detail derives them.
  * Without a list (`values` null), the bare detail.
  */
-export function transactionDetailHref(id: string, values: SearchValues | null): string {
+export function transactionDetailHref(id: string, values: ListValues | null): string {
   const path = `/transactions/${id}`;
   if (!values) return path;
-  return withQuery(path, filterParams(values, [[DETAIL_LIST_MARKER, '1']]));
+  return withQuery(path, listParams(values, [[DETAIL_LIST_MARKER, '1']]));
 }
 
 /**
@@ -227,7 +233,7 @@ export function readDetailList(
 }
 
 /** The CSV export URL for these search values: the same filters, every page. */
-export function transactionsExportHref(values: SearchValues): string {
+export function transactionsExportHref(values: ListValues): string {
   return withQuery('/api/transactions/export', filterParams(values));
 }
 

@@ -17,6 +17,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Overview',
     links: [
       { href: '/analytics', label: 'Analytics', icon: 'analytics' },
+      { href: '/financial-health', label: 'Financial health', icon: 'health' },
       { href: '/analytics/categories', label: 'Categories per interval', icon: 'heatmap' },
     ],
   },

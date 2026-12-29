@@ -1,3 +1,8 @@
+import { originToParams, type DrillOrigin } from '@/lib/reporting/drill-origin';
+import { withQuery } from '@/lib/with-query';
+
+export { withQuery };
+
 /**
  * The Transactions list's URL: its search fields (a GET form), as the list reads them
  * (`src/app/transactions/search.ts`) and as any link to it from elsewhere sets them.
@@ -22,7 +27,15 @@ export const SEARCH_FIELDS = [
   'fxRate',
 ] as const;
 
-export type SearchValues = Record<(typeof SEARCH_FIELDS)[number], string>;
+export type SearchField = (typeof SEARCH_FIELDS)[number];
+
+export type SearchValues = Record<SearchField, string>;
+
+/**
+ * The search values of a list, with the page whose figure opened it. That is no filter, but it
+ * travels with them, so that every link of the list keeps the way back.
+ */
+export type ListValues = SearchValues & { origin?: DrillOrigin };
 
 /** Search values with only `values` set, every other field blank. */
 export function searchValues(values: Partial<SearchValues>): SearchValues {
@@ -30,26 +43,21 @@ export function searchValues(values: Partial<SearchValues>): SearchValues {
   return { ...blank, ...values };
 }
 
-/** `path` with `query` as its query string, if it has any parameter. */
-export function withQuery<Path extends string>(
-  path: Path,
-  query: URLSearchParams,
-): Path | `${Path}?${string}` {
-  const search = query.toString();
-  return search ? `${path}?${search}` : path;
+/** The non-blank search values as URL parameters. */
+export function filterParams(values: ListValues): URLSearchParams {
+  const { origin: _origin, ...filters } = values;
+  return new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
 }
 
-/** The non-blank search values as URL parameters, after any `leading` ones. */
-export function filterParams(
-  values: SearchValues,
-  leading: [string, string][] = [],
-): URLSearchParams {
-  return new URLSearchParams([...leading, ...Object.entries(values).filter(([, value]) => value)]);
+/** The parameters of a page over the list: any `leading` ones, its filters, and its way back. */
+export function listParams(values: ListValues, leading: [string, string][] = []): URLSearchParams {
+  const origin = values.origin ? originToParams(values.origin) : [];
+  return new URLSearchParams([...leading, ...filterParams(values), ...origin]);
 }
 
 /** The list URL for these search values on a given page, optionally with a Transaction open in the Transaction drawer. */
-export function transactionsHref(values: SearchValues, page = 1, selected = ''): string {
-  const query = filterParams(values);
+export function transactionsHref(values: ListValues, page = 1, selected = ''): string {
+  const query = listParams(values);
   if (page > 1) query.set('page', String(page));
   if (selected) query.set('selected', selected);
   return withQuery('/transactions', query);

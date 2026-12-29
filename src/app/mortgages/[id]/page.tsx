@@ -1,6 +1,7 @@
 import { presetDates, type PeriodPreset } from '@/lib/analytics/period';
 import { loadDataStart } from '@/server/services/analytics/data-start';
 import { PeriodDates } from '@/components/period-dates';
+import { openingPageLink } from '@/components/opening-page-link';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -21,6 +22,7 @@ import { accountHref } from '@/lib/accounts/links';
 import type { Formatter } from '@/lib/format';
 import { editHref } from '@/lib/edit-param';
 import { realEstatePath } from '@/lib/real-estate/links';
+import { openingPageOf } from '@/lib/reporting/drill-origin';
 import { getServiceContext } from '@/server/app-context';
 import { getFormatter } from '@/server/formatter';
 import { namedMetadata } from '@/server/page-metadata';
@@ -82,7 +84,8 @@ async function orNotFound<T>(read: Promise<T>): Promise<T> {
  */
 export default async function MortgagePage({ params, searchParams }: MortgagePageProps) {
   const { id } = await params;
-  const preset = mortgagePeriodOf(await searchParams);
+  const query = await searchParams;
+  const preset = mortgagePeriodOf(query);
   const today = swissToday();
   const ctx = await getServiceContext();
   // All read at once, keyed by the id: a missing Mortgage turns into the 404 page.
@@ -107,6 +110,7 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
         <section className="flex flex-col gap-6">
           <PageHeader
             title={summary.name}
+            back={openingPageLink(query)}
             context={
               <>
                 <PeriodDates dates={dates[preset]} presetDates={dates} />
@@ -120,6 +124,7 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
                 mortgageId={summary.id}
                 period={preset}
                 today={today}
+                origin={openingPageOf(query)}
               />
             }
             secondary={

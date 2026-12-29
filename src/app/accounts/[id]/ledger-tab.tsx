@@ -1,10 +1,11 @@
 import { GO_LINK_CLASS } from '@/components/surface';
-import Link from 'next/link';
+import { InnerLink } from '@/components/inner-link';
 import { PeriodPendingRegion } from '@/app/analytics/period-pending';
 import { ledgerTransactionsHref, openTileOf, type AccountTile } from '@/lib/accounts/links';
 import { presetLabel } from '@/lib/analytics/period';
 import type { Formatter } from '@/lib/format';
 import { getServiceContext } from '@/server/app-context';
+import type { DrillOrigin } from '@/lib/reporting/drill-origin';
 import type { Account } from '@/server/services/accounts';
 import type { Ledger } from '@/server/services/accounts/ledger';
 import { readLedgerSpending } from '@/server/services/accounts/ledger-spending';
@@ -31,6 +32,8 @@ interface LedgerTabProps {
   selected: string;
   /** The open tile `?tile=` names, which that drawer goes back to. */
   tile: string;
+  /** The page whose figure opened the Account's: a Transaction opened over it keeps the way back. */
+  origin: DrillOrigin | undefined;
   fmt: Formatter;
 }
 
@@ -41,11 +44,12 @@ export async function LedgerTab({
   snapshots,
   selected,
   tile,
+  origin,
   fmt,
 }: LedgerTabProps) {
   if (ledger.mode === 'empty') return <LedgerEmpty account={account} />;
   const ctx = await getServiceContext();
-  const list = { accountId: account.id, preset: ledger.preset };
+  const list = { accountId: account.id, preset: ledger.preset, origin };
   const [spending, opened] = await Promise.all([
     readLedgerSpending(ctx, account.id, ledger.period),
     selected ? loadTransactionView(ctx, selected, ledgerDetailList(list)) : null,
@@ -113,12 +117,12 @@ function LedgerDetail({
             Go to latest
           </a>
         )}
-        <Link
+        <InnerLink
           href={ledgerTransactionsHref(ledger.account.id, ledger.period)}
           className={GO_LINK_CLASS}
         >
           Open in Transactions list
-        </Link>
+        </InnerLink>
       </div>
       <LedgerTable ledger={ledger} selected={selected} fmt={fmt} />
     </div>

@@ -1,3 +1,4 @@
+import { openingPageLink } from '@/components/opening-page-link';
 import { PageHeader } from '@/components/page-header';
 import { Pagination } from '@/components/pagination';
 import type { Metadata } from 'next';
@@ -99,6 +100,7 @@ export default async function TransactionsPage({ searchParams }: TransactionsPag
   return (
     <section className="flex flex-col gap-6">
       <PageHeader
+        back={openingPageLink(params)}
         title="Transactions"
         primary={
           <AddButton choices={[{ kind: 'manual-transaction', item: 'Manual transaction' }]} />

@@ -2,6 +2,8 @@ import { LedgerPeriodControl } from './ledger-period-control';
 import { periodDates, presetDates } from '@/lib/analytics/period';
 import { PeriodPendingProvider } from '@/app/analytics/period-pending';
 import { PeriodDates } from '@/components/period-dates';
+import { openingPageLink } from '@/components/opening-page-link';
+import { InnerLink } from '@/components/inner-link';
 import { PageHeader } from '@/components/page-header';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -20,6 +22,7 @@ import { listBalanceSnapshots } from '@/server/services/balance-snapshots';
 import { NotFoundError } from '@/server/services/errors';
 import { findMortgageOfTranche } from '@/server/services/mortgages';
 import { mortgagePath } from '@/app/mortgages/view';
+import { openingPageOf } from '@/lib/reporting/drill-origin';
 import { accountTabOf, ledgerPresetOf, manageSectionHref } from '@/lib/accounts/links';
 import { EditAccountForm } from '../account-form';
 import { ArchiveAccountButton } from './archive-account-button';
@@ -102,6 +105,7 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
       <PeriodPendingProvider>
         <section className="flex flex-col gap-6">
           <PageHeader
+            back={openingPageLink(query)}
             title={account.name}
             context={
               <>
@@ -135,12 +139,12 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
               <>
                 {canImport && (
                   // No room for it on a phone, where Manage opens on the Import form.
-                  <Link
+                  <InnerLink
                     href={manageSectionHref(account.id, 'import-file')}
                     className={`max-sm:hidden ${SECONDARY_BUTTON_CLASS}`}
                   >
                     Import a file
-                  </Link>
+                  </InnerLink>
                 )}
                 <EditButton kind="account" isInHeader label={`Edit ${account.name}`}>
                   Edit
@@ -207,6 +211,7 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
               ledger={ledger}
               snapshots={snapshots}
               selected={typeof query.selected === 'string' ? query.selected.trim() : ''}
+              origin={openingPageOf(query) ?? undefined}
               tile={typeof query.tile === 'string' ? query.tile : ''}
               fmt={fmt}
             />

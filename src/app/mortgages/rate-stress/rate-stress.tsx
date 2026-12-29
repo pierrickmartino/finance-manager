@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
+import { LandOn } from '@/components/land-on';
 import { useFormatter } from '@/components/formatter-provider';
 import {
   CARD_CLASS,
@@ -31,9 +32,11 @@ export function RateStress({ stress }: { stress: RateStressData }) {
   if (stress.kind === 'noDebt') return null;
   return (
     <section aria-labelledby="rate-stress" className="flex flex-col gap-3">
-      <h2 id="rate-stress" className={SECTION_TITLE_CLASS}>
+      <h2 id="rate-stress" className={`${SECTION_TITLE_CLASS} scroll-mt-4`}>
         Rate stress test
       </h2>
+      {/* Opened by its own link, from Financial health. */}
+      <LandOn id="rate-stress" />
       {stress.kind === 'noFxRate' ? (
         <p className="text-sm text-muted">
           No FX rate yet to convert every loan to CHF, so there is no total debt to try a rate on.

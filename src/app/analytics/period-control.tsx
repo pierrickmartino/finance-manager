@@ -37,7 +37,7 @@ interface PeriodControlProps {
   today: string;
   /** The Cards' pins, sent again as they are: changing the page's Period keeps every one. */
   cardPeriods: CardPeriods;
-  /** The page it reads over its Period: Analytics by default, or Categories per interval. */
+  /** The page it reads over its Period: Analytics by default. */
   action?: string;
   /**
    * The page's other parameters, kept as they are when its Period changes: Categories per
@@ -66,7 +66,7 @@ interface PeriodControlProps {
  * preset reads the page over it at once. The Cards' pins ride along, in each link and in the
  * dropdown's hidden fields, so a pinned Card keeps its own Period (GLOSSARY: Card Period). It
  * sticks to the top of the screen as the page scrolls, so the Period can change from anywhere.
- * Analytics and Categories per interval's page (no pins) use it.
+ * Analytics, Categories per interval and Financial health (the last two with no pins) use it.
  */
 export function PeriodControl({
   title,
