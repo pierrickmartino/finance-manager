@@ -287,6 +287,26 @@ test('Profit per month says each month in words, walks by arrow keys and opens a
   await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
 });
 
+test('Income per month marks its lowest and highest months, and leads to Income by Category', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  await seedOldPurchase(suffix);
+  await page.goto('/financial-health?period=rolling-12-months');
+  const section = region(page, 'Income stability');
+  const chart = section.getByRole('figure', { name: 'Income per month' });
+
+  for (const mark of ['Lowest complete month', 'Highest complete month']) {
+    await expect(chart.getByRole('link', { name: mark })).toHaveCount(1);
+    await expect(chart.getByText(mark, { exact: true })).toBeVisible();
+  }
+
+  await section.getByRole('link', { name: 'Income by Category on Analytics' }).click();
+  await expect(page).toHaveURL(/\/analytics\?period=rolling-12-months#/);
+  await expect(page.getByRole('heading', { name: 'Income by Category' })).toBeInViewport();
+});
+
 test('Spending structure tells which Categories rose and fell, each opening its Transactions', async ({
   page,
 }) => {
