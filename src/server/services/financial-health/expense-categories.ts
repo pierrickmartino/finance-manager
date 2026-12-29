@@ -9,6 +9,7 @@ import {
 } from '../analytics/key-figure-change';
 import { runReportQuery, type ReportTable } from '../reporting';
 import { reportQueryInput, type ReportQueryInput } from '../reporting/query';
+import { isUnknownTotal } from './flow-growth';
 import type { HealthReading } from './reading';
 import { SPENDING_STRUCTURE } from './thresholds';
 
@@ -46,10 +47,6 @@ const byCategory = (dateRange: ReportQueryInput['dateRange']): ReportQueryInput 
   rows: 'category',
   columns: null,
 });
-
-/** Its Transactions all lack an FX rate: its Expense is unknown, not zero. */
-const isUnknown = ({ total, unconvertedCount }: ReportTable): boolean =>
-  total === null && unconvertedCount > 0;
 
 /** Each Category's label and Expense, by id. */
 const expenseById = ({
@@ -89,7 +86,7 @@ export async function loadExpenseCategories({
     bothHref: analyticsDrillUrl(reading.page, both, { column: key, withPeriodSubtotals: true }),
   }));
   if (earlierReport === null) return { all, note: flowsComparisonNote(window) };
-  const hasUnknown = isUnknown(nowReport) || isUnknown(earlierReport);
+  const hasUnknown = isUnknownTotal(nowReport) || isUnknownTotal(earlierReport);
   return { all, note: hasUnknown ? NO_FX_RATE_NOTE : null };
 }
 

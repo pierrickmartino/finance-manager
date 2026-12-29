@@ -1,9 +1,9 @@
 import { analyticsCardHref } from '@/lib/analytics/links';
+import { flowGrowthIndicator } from './flow-growth';
 import {
   largestIncomeCategoryShareIndicator,
   loadLargestIncomeCategory,
 } from './income-category-share';
-import { incomeGrowthIndicator } from './income-growth';
 import { monthlyIncome } from './monthly-income';
 import type { DimensionResult, HealthReading } from './reading';
 
@@ -15,15 +15,13 @@ import type { DimensionResult, HealthReading } from './reading';
 export async function incomeStability(health: HealthReading): Promise<DimensionResult> {
   const { ctx, reading } = health;
   const { from, to } = reading;
-  const [{ rows, comparisonNote }, comparison, monthly, largest] = await Promise.all([
+  const [{ rows }, monthly, largest] = await Promise.all([
     health.profitAndLoss,
-    health.comparison,
     health.monthly,
     loadLargestIncomeCategory(ctx, reading),
   ]);
-  const [confidence, bothConfidence, monthlyConfidence] = await Promise.all([
+  const [confidence, monthlyConfidence] = await Promise.all([
     health.flowConfidence({ from, to }),
-    health.flowConfidence({ from: comparison.period.from, to }),
     health.flowConfidence(monthly.dates),
   ]);
   const income = rows.find(({ id }) => id === 'income');
@@ -32,7 +30,7 @@ export async function incomeStability(health: HealthReading): Promise<DimensionR
   return {
     keyIndicatorId: 'incomeGrowth',
     indicators: [
-      incomeGrowthIndicator({ income, comparison, comparisonNote, confidence: bothConfidence }),
+      await flowGrowthIndicator(health, 'income', income),
       largestIncomeCategoryShareIndicator({ income, largest, reading, confidence }),
       ...indicators,
     ],

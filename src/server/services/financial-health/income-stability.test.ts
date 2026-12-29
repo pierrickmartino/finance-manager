@@ -39,10 +39,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const seed = (rows: readonly Row[]) =>
+const seed = (rows: readonly Row[], on: Account = account) =>
   seedClassified(
     t.ctx,
-    account,
+    on,
     rows.map(([bookingDate, category, amountMinor]) => ({
       bookingDate,
       amountMinor,
@@ -163,6 +163,22 @@ describe('Income growth', () => {
     expect(await read('incomeGrowth')).toMatchObject({
       value: { amount: 0.25 },
       confidence: { level: 'partial', reasons: [{ value: { unit: 'chf', amount: 50_000 } }] },
+    });
+  });
+
+  it('is not compared when no earlier Income has an FX rate: unknown is not zero', async () => {
+    const foreign = await openTestAccount(t.ctx, 'Foreign', { currency: 'USD' });
+    await seed([
+      ['2024-11-22', 'groceries', -5_000],
+      ['2025-03-25', 'salary', 100_000],
+    ]);
+    await seed([['2024-12-22', 'salary', 90_000]], foreign);
+
+    expect(await read('incomeGrowth')).toMatchObject({
+      value: null,
+      earlier: null,
+      change: null,
+      comparisonNote: 'Not compared: no FX rate',
     });
   });
 
