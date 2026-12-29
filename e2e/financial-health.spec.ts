@@ -248,6 +248,26 @@ test('Wealth accumulation bridges Net worth over the Period and splits gross ass
   await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
 });
 
+test('Profit per month says each month in words, walks by arrow keys and opens a month', async ({
+  page,
+}) => {
+  await seedSalary(Date.now());
+  await page.goto('/financial-health?period=rolling-90-days');
+  const chart = region(page, 'Profitability').getByRole('figure', { name: 'Profit per month' });
+  const months = chart.getByRole('link');
+
+  await expect(months.last()).toHaveAccessibleName(/^\w{3} \d{4} to date: .*CHF/);
+  await hydrated(months.first());
+  await months.first().focus();
+  await page.keyboard.press('End');
+  await expect(months.last()).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/drill\?.*origin=financialHealth/);
+  await page.getByRole('link', { name: `Back to ${NAME}` }).click();
+  await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
+});
+
 test('a value opens its Drill-down, which leads back to the page over its Period', async ({
   page,
 }) => {

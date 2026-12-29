@@ -24,6 +24,7 @@ describe('valueWords', () => {
     [{ unit: 'percent', amount: -0.123 }, '-12.3%'],
     [{ unit: 'percentagePoints', amount: 1.5 }, '150.0 percentage points'],
     [{ unit: 'months', amount: 7.25 }, '7.3 months'],
+    [{ unit: 'count', amount: 3 }, '3'],
     [{ unit: 'ratio', amount: 1.254 }, '1.25'],
     [{ unit: 'date', date: '2027-03-31' }, '31.03.2027'],
   ] as const)('writes %j as %s', (value, words) => {

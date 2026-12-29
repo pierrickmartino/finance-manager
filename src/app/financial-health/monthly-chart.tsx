@@ -1,0 +1,176 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useRef, type ReactElement } from 'react';
+import { CHART_TOOLTIP_CLASS, tooltipSideClass } from '@/app/analytics/card/chart-tooltip';
+import { useTapToShow } from '@/app/analytics/card/use-plot-pointer';
+import { useFormatter } from '@/components/formatter-provider';
+import { ScaleLine, useRovingBars } from '@/components/interval-bars-parts';
+import { GROUP_LABEL_CLASS } from '@/components/surface';
+import { BASE_CURRENCY } from '@/lib/currency';
+import { isMonthLabelled, monthBars, type MonthBar } from '@/lib/financial-health/month-bars';
+import type { MonthlyAmount } from '@/lib/financial-health/monthly';
+import { axisLabels } from '@/lib/reporting/axis-labels';
+import { intervalName } from '@/lib/reporting/interval-scale';
+
+interface MonthlyChartProps {
+  /** What it draws, as its heading: "Profit per month". */
+  title: string;
+  /** Every month of the Period, oldest first. */
+  months: readonly MonthlyAmount[];
+  /** What an amount above zero is called, and one below it: "Profit", "Loss". */
+  words: { above: string; below: string };
+}
+
+/** The narrowest a month gets before the plot scrolls sideways in its own box. */
+const MIN_MONTH_REM = 0.875;
+
+/** The ramp's teal up, its clay down, as the Net worth bridge's; the side of zero says it too. */
+const TONES = {
+  above: { solid: 'bg-ramp-3', outline: 'border-ramp-3', color: 'var(--color-ramp-3)' },
+  below: { solid: 'bg-ramp-below', outline: 'border-ramp-below', color: 'var(--color-ramp-below)' },
+} as const;
+
+type Side = keyof typeof TONES;
+
+const sideOf = (amount: number): Side => (amount < 0 ? 'below' : 'above');
+
+/** A partial month is hatched inside an outline, a complete one solid. */
+function markOf(side: Side, isPartial: boolean) {
+  const { solid, outline, color } = TONES[side];
+  if (!isPartial) return { className: solid };
+  return {
+    className: `border ${outline}`,
+    style: {
+      backgroundImage: `repeating-linear-gradient(135deg, ${color} 0 2px, transparent 2px 5px)`,
+    },
+  };
+}
+
+function BarMark({ month, bar }: { month: MonthlyAmount; bar: MonthBar }) {
+  if (month.amount === 0) return null;
+  const side = sideOf(month.amount);
+  const { className, style } = markOf(side, month.isPartial);
+  // Anchored to the zero line, so a tiny month's 2px never crosses it.
+  const anchor =
+    side === 'above' ? { bottom: `${100 - bar.top - bar.height}%` } : { top: `${bar.top}%` };
+  return (
+    <span
+      className={`absolute inset-x-0 mx-auto max-w-16 group-hover/bar:opacity-80 ${className} ${
+        side === 'above' ? 'rounded-t-xs' : 'rounded-b-xs'
+      }`}
+      style={{ ...style, ...anchor, height: `max(2px, ${bar.height}%)` }}
+    />
+  );
+}
+
+function LegendEntry({
+  side,
+  isPartial = false,
+  label,
+}: {
+  side: Side;
+  isPartial?: boolean;
+  label: string;
+}) {
+  const { className, style } = markOf(side, isPartial);
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden className={`size-2.5 rounded-xs ${className}`} style={style} />
+      {label}
+    </span>
+  );
+}
+
+/**
+ * A figure of Financial health in each calendar month of the Period: a bar per month, up above
+ * zero and down below it, a partial month hatched. Each bar is a link to its Transactions that
+ * says its month, its side and its amount, which is the chart's text equivalent; hovering,
+ * focusing or a first tap shows the same on a plate. The bars take Tab once and the arrow keys
+ * walk them (ADR-0034). A long Period scrolls in its own box, from its latest months.
+ */
+export function MonthlyChart({ title, months, words }: MonthlyChartProps): ReactElement {
+  const fmt = useFormatter();
+  const { zeroTop, top, bars } = monthBars(months.map(({ amount }) => amount));
+  const { active, chartProps, itemProps, linkClick } = useTapToShow();
+  const { rowProps, barProps } = useRovingBars(months.length);
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = scroller.current;
+    if (box) box.scrollLeft = box.scrollWidth;
+  }, [months.length]);
+
+  const labels = axisLabels(months, isMonthLabelled);
+  const amountWords = ({ amount }: MonthlyAmount) => {
+    const chf = fmt.amount(amount, { currency: BASE_CURRENCY });
+    return amount === 0 ? chf : `${words[sideOf(amount)]} ${chf}`;
+  };
+  const picked = active === null ? undefined : months[active];
+  const pickedLeft = (((active ?? 0) + 0.5) / months.length) * 100;
+
+  return (
+    <figure aria-label={title} className="flex min-w-0 flex-col gap-2">
+      <figcaption className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <span className={GROUP_LABEL_CLASS}>{title}</span>
+        <span className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+          <LegendEntry side="above" label={words.above} />
+          {months.some(({ amount }) => amount < 0) && (
+            <LegendEntry side="below" label={words.below} />
+          )}
+          {months.some(({ isPartial }) => isPartial) && (
+            <LegendEntry side="above" isPartial label="Partial month" />
+          )}
+        </span>
+        <span className="sr-only">Use the arrow keys to move between months.</span>
+      </figcaption>
+      <div ref={scroller} className="overflow-x-auto">
+        <div className="px-3" style={{ minWidth: `${months.length * MIN_MONTH_REM}rem` }}>
+          <div className="relative h-56 pt-10" {...chartProps}>
+            <div className="relative flex h-full gap-0.5 sm:gap-1" {...rowProps}>
+              {top > 0 && (
+                <ScaleLine label={fmt.amount(top, { currency: BASE_CURRENCY, isWhole: true })} />
+              )}
+              <span
+                aria-hidden
+                className="absolute inset-x-0 border-t border-rule-strong"
+                style={{ top: `${zeroTop}%` }}
+              />
+              {months.map((month, index) => (
+                <Link
+                  key={month.key}
+                  href={month.href}
+                  onClick={linkClick(index)}
+                  {...itemProps(index)}
+                  {...barProps(index)}
+                  aria-label={`${intervalName(month)}: ${amountWords(month)}`}
+                  className="group/bar relative h-full min-w-0 flex-1 rounded-sm"
+                >
+                  <BarMark month={month} bar={bars[index]!} />
+                </Link>
+              ))}
+            </div>
+            {picked && (
+              <div
+                aria-hidden
+                className={`pointer-events-none ${CHART_TOOLTIP_CLASS} ${tooltipSideClass(pickedLeft)}`}
+                style={{ left: `${pickedLeft}%` }}
+              >
+                <p className="font-medium whitespace-nowrap text-ink">{intervalName(picked)}</p>
+                <p className="mt-0.5 whitespace-nowrap text-ink tabular-nums">
+                  {amountWords(picked)}
+                </p>
+              </div>
+            )}
+          </div>
+          <div aria-hidden className="mt-2 flex h-4 gap-0.5 text-xs text-muted sm:gap-1">
+            {months.map(({ key }, index) => (
+              <span key={key} className="flex min-w-0 flex-1 justify-center whitespace-nowrap">
+                {labels[index]}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+    </figure>
+  );
+}

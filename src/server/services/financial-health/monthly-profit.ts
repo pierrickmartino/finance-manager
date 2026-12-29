@@ -1,0 +1,81 @@
+import type { DataConfidence, IndicatorValue } from '@/lib/financial-health/indicator';
+import { unavailable } from './confidence';
+import type { MonthlyFigures } from './monthly';
+import type { DimensionResult } from './reading';
+
+/**
+ * How regular Profit is, for Financial health's Profitability: what a complete calendar month of
+ * the Period leaves on average, and how many of them leave something.
+ */
+
+type Indicator = DimensionResult['indicators'][number];
+
+const LIMITS = [
+  'Only complete calendar months count, one with nothing booked included.',
+  'Capital, Transfers and what is still Unclassified are left out.',
+] as const;
+
+const count = (amount: number): IndicatorValue => ({ unit: 'count', amount });
+
+/** What both share; `data` is the Data confidence over the complete months. */
+const monthlyIndicator = (
+  { reference, tooFew, totalHref }: MonthlyFigures,
+  data: DataConfidence,
+) => ({
+  reference,
+  earlier: null,
+  change: null,
+  comparisonNote: 'Not compared: it reads complete months only',
+  assessment: 'neutral' as const,
+  confidence: tooFew === null ? data : unavailable(tooFew, data),
+  href: totalHref('profit'),
+  links: [],
+});
+
+function averageMonthlyProfit(monthly: MonthlyFigures, data: DataConfidence): Indicator {
+  const { complete, totals, tooFew, totalHref } = monthly;
+  return {
+    ...monthlyIndicator(monthly, data),
+    id: 'averageMonthlyProfit',
+    label: 'Average monthly Profit',
+    description: 'What a complete month leaves on average.',
+    value: tooFew === null ? { unit: 'chf', amount: totals.profit / complete.length } : null,
+    calculation: {
+      formula: 'Profit over the complete months ÷ number of complete months',
+      inputs: [
+        {
+          label: 'Profit over the complete months',
+          value: { unit: 'chf', amount: totals.profit },
+          href: totalHref('profit'),
+        },
+        { label: 'Complete months', value: count(complete.length) },
+      ],
+      limits: LIMITS,
+    },
+  };
+}
+
+function profitableMonths(monthly: MonthlyFigures, data: DataConfidence): Indicator {
+  const { complete, tooFew } = monthly;
+  const profitable = complete.filter(({ profit }) => profit > 0).length;
+  return {
+    ...monthlyIndicator(monthly, data),
+    id: 'profitableMonths',
+    label: 'Profitable months',
+    description: 'How many of the complete months end with a Profit above zero.',
+    value: tooFew === null ? { unit: 'percent', amount: profitable / complete.length } : null,
+    calculation: {
+      formula: 'Complete months with a Profit above zero ÷ complete months',
+      inputs: [
+        { label: 'Months with a Profit above zero', value: count(profitable) },
+        { label: 'Complete months', value: count(complete.length) },
+      ],
+      limits: [...LIMITS, 'A month at exactly zero is not a profitable one.'],
+    },
+  };
+}
+
+export const monthlyProfitIndicators = (
+  monthly: MonthlyFigures,
+  data: DataConfidence,
+): Indicator[] => [averageMonthlyProfit(monthly, data), profitableMonths(monthly, data)];

@@ -27,6 +27,8 @@ export function valueWords(value: IndicatorValue, fmt: Formatter): string {
       return `${oneDecimal(value.amount * 100, fmt)} percentage points`;
     case 'months':
       return `${oneDecimal(value.amount, fmt)} months`;
+    case 'count':
+      return String(value.amount);
     case 'ratio':
       return fmt.amount(Math.round(value.amount * 100));
     case 'date':

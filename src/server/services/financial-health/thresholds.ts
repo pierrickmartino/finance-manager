@@ -20,3 +20,9 @@ export const LIQUID_ASSET_COVERAGE = {
   /** Unavailable under this many. */
   minMonths: 6,
 } as const;
+
+/** The figures worked out month by month over the Period. */
+export const MONTHLY_FIGURES = {
+  /** Unavailable with fewer complete calendar months in the Period. */
+  minCompleteMonths: 3,
+} as const;

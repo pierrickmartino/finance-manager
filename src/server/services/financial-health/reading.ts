@@ -15,6 +15,7 @@ import type { MortgagesOverview } from '../mortgages';
 import type { ReportTable } from '../reporting';
 import type { BalanceConfidence } from './balance-confidence';
 import type { FlowConfidence } from './flow-confidence';
+import type { MonthlyFigures } from './monthly';
 
 /**
  * What every dimension reads: the page's Period resolved on today, and what more than one of them
@@ -34,6 +35,8 @@ export interface HealthReading {
   netWorthTrend: Promise<ReportTable>;
   /** Analytics' own statement over the Period, against its Comparison period. */
   profitAndLoss: Promise<AnalyticsProfitAndLoss>;
+  /** Income, Expense and Profit in each calendar month of the Period, and over its complete ones. */
+  monthly: Promise<MonthlyFigures>;
   /** When the Transactions start: what says how many complete months there are. */
   dataStart: DataStart;
   /** Analytics' Account balances Card, today. */

@@ -1,4 +1,5 @@
 import type { MortgageRisk } from './debt';
+import type { MonthlyAmount } from './monthly';
 import type { GrossAssets, NetWorthBridge } from './wealth';
 
 /**
@@ -20,11 +21,12 @@ export const HEALTH_DIMENSIONS = [
 export type DimensionId = (typeof HEALTH_DIMENSIONS)[number]['id'];
 
 /** What a number counts. */
-export type NumberUnit = 'chf' | 'percent' | 'percentagePoints' | 'months' | 'ratio';
+export type NumberUnit = 'chf' | 'percent' | 'percentagePoints' | 'months' | 'count' | 'ratio';
 
 /**
  * A number in its unit, never rounded: CHF in minor units (an average may hold a fraction), a
- * percentage or percentage points as a share (0.05 for 5% or 5 points), months, or a plain ratio.
+ * percentage or percentage points as a share (0.05 for 5% or 5 points), months, how many of
+ * something there are, or a plain ratio.
  */
 export interface NumberValue {
   unit: NumberUnit;
@@ -36,7 +38,8 @@ export type IndicatorValue = NumberValue | { unit: 'date'; date: string };
 
 /**
  * The days an indicator reads, which it always names: the page's Period, one day, or a stretch of
- * its own that never follows the Period, with its name ("Last 12 complete months").
+ * its own, with its name: one that never follows the Period ("Last 12 complete months"), or the
+ * complete months in it ("Over 3 complete months").
  */
 export type IndicatorReference =
   | { kind: 'period'; from: string; to: string }
@@ -131,6 +134,8 @@ export interface HealthDimension {
   label: string;
   indicators: readonly FinancialIndicator[];
   keyIndicatorId: string | null;
+  /** Profitability's Profit in each calendar month of the Period, oldest first. */
+  monthlyProfit?: readonly MonthlyAmount[];
   /** Debt and financing's note on a rise in the Mortgages' rates; null with no Mortgage. */
   mortgageRisk?: MortgageRisk | null;
   /** Wealth accumulation's bridge from opening to closing Net worth; null when it has no value. */

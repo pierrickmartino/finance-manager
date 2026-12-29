@@ -22,6 +22,7 @@ import { debt } from './debt';
 import { flowConfidence } from './flow-confidence';
 import { incomeStability } from './income-stability';
 import { liquidity } from './liquidity';
+import { loadMonthly } from './monthly';
 import { profitability } from './profitability';
 import type { DimensionLoaders, HealthReading } from './reading';
 import { spendingStructure } from './spending-structure';
@@ -78,6 +79,7 @@ function startReading(
     comparison,
     netWorthTrend: trend,
     profitAndLoss: profitAndLoss(ctx, reading, { comparison, trend }),
+    monthly: loadMonthly(ctx, reading),
     flowConfidence: flowConfidence(ctx, completeness, writeDate),
     balanceConfidence: balanceConfidence(ctx, {
       today: reading.to,
