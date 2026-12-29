@@ -78,7 +78,6 @@ describe('Expense growth', () => {
 
     const health = await readHealth(t.ctx);
 
-    expect(spendingOf(health).keyIndicatorId).toBe('expenseGrowth');
     const growth = indicatorOf(health, 'expenseGrowth');
     expect(growth).toMatchObject({
       dimension: 'spendingStructure',

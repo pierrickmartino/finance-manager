@@ -154,7 +154,6 @@ export async function spendingStructure(
     health.flowConfidence(monthly.dates),
   ]);
   return {
-    keyIndicatorId: 'expenseGrowth',
     indicators: [
       growth,
       averageMonthlyExpense(monthly, monthlyData),

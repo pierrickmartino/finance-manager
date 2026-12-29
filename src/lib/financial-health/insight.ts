@@ -3,7 +3,6 @@ import type {
   ConfidenceReason,
   DataConfidence,
   DimensionId,
-  FinancialHealth,
   HealthLink,
   IndicatorValue,
 } from './indicator';
@@ -48,19 +47,3 @@ export interface RuleNotChecked {
   title: string;
   reason: ConfidenceReason;
 }
-
-/** How many Financial insights stand above the dimensions; the others stand in theirs. */
-export const LEADING_INSIGHTS = 5;
-
-type WithInsights = Pick<FinancialHealth, 'insights'>;
-
-/** The Financial insights above the dimensions, the most important first. */
-export const leadingInsights = ({ insights }: WithInsights): FinancialInsight[] =>
-  insights.slice(0, LEADING_INSIGHTS);
-
-/** The ones a dimension tells itself, in the same order: its own that do not lead the page. */
-export const dimensionInsights = (
-  { insights }: WithInsights,
-  dimension: DimensionId,
-): FinancialInsight[] =>
-  insights.slice(LEADING_INSIGHTS).filter((insight) => insight.dimension === dimension);

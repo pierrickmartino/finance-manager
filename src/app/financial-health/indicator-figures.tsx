@@ -29,23 +29,30 @@ export function IndicatorFigure({ indicator, fmt }: IndicatorFigureProps): React
 }
 
 /**
- * An indicator's change and what it is compared with, or why there is none. A doubt over the
- * Comparison period that the value does not share stands beside it.
+ * An indicator's change alone, for a table's cell, with a doubt over the Comparison period that the
+ * value does not share beside it. Nothing when it is not compared: the open row says why.
  */
+export function IndicatorChangeFigure({
+  indicator,
+  fmt,
+}: IndicatorFigureProps): ReactElement | null {
+  if (!indicator.change) return null;
+  return (
+    <>
+      <ChangeLink change={indicator.change} fmt={fmt} />
+      <PartialChange indicator={indicator} />
+    </>
+  );
+}
+
+/** An indicator's change with what it is compared with, or why there is none. */
 export function IndicatorChangeLine({ indicator, fmt }: IndicatorFigureProps): ReactElement | null {
   const { change, comparisonNote, confidence, value } = indicator;
   if (change) {
     return (
       <>
-        <ChangeLine change={change} fmt={fmt} />
-        {doubtsOfChange(indicator) && (
-          <>
-            {' '}
-            <span className={`${BADGE_CLASS.warning} inline-block whitespace-nowrap`}>
-              {CONFIDENCE_WORDS.partial} change
-            </span>
-          </>
-        )}
+        <ChangeLink change={change} fmt={fmt} hasLabel />
+        <PartialChange indicator={indicator} />
       </>
     );
   }
@@ -53,7 +60,26 @@ export function IndicatorChangeLine({ indicator, fmt }: IndicatorFigureProps): R
   return note ? <span className="text-muted">{note}</span> : null;
 }
 
-function ChangeLine({ change, fmt }: { change: IndicatorChange; fmt: Formatter }) {
+function PartialChange({ indicator }: Pick<IndicatorFigureProps, 'indicator'>) {
+  if (!doubtsOfChange(indicator)) return null;
+  return (
+    <>
+      {' '}
+      <span className={`${BADGE_CLASS.warning} inline-block whitespace-nowrap`}>
+        {CONFIDENCE_WORDS.partial} change
+      </span>
+    </>
+  );
+}
+
+interface ChangeLinkProps {
+  change: IndicatorChange;
+  fmt: Formatter;
+  /** Says what it is compared with. */
+  hasLabel?: boolean;
+}
+
+function ChangeLink({ change, fmt, hasLabel = false }: ChangeLinkProps) {
   const { arrow, word } = directionOf(change.amount);
   const line = (
     <>
@@ -63,8 +89,8 @@ function ChangeLine({ change, fmt }: { change: IndicatorChange; fmt: Formatter }
         </span>
         <span className="sr-only">{word} </span>
         <ChangeFigure change={change} fmt={fmt} />
-      </span>{' '}
-      <span className="text-muted">{change.label}</span>
+      </span>
+      {hasLabel && <span className="text-muted"> {change.label}</span>}
     </>
   );
   if (!change.href) return <span>{line}</span>;

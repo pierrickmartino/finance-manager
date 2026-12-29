@@ -37,14 +37,13 @@ describe('loadFinancialHealth', () => {
     expect(view.presetDates['year-to-date']).toBe('1 Apr – 20 May 2025');
   });
 
-  it('leads Profitability with the Profit rate, and states its threshold version', async () => {
+  it('gives Profitability its indicators in order, and states its threshold version', async () => {
     await seedOn('2025-04-01');
 
     const { dimensions, thresholdsVersion } = await readHealth(t.ctx);
 
     expect(dimensions.find(({ id }) => id === 'profitability')).toMatchObject({
       label: 'Profitability',
-      keyIndicatorId: 'profitRate',
       indicators: [
         { id: 'profit' },
         { id: 'profitRate' },

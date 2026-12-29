@@ -15,25 +15,21 @@ import { getFormatter } from '@/server/formatter';
 import { loadFinancialHealth } from '@/server/services/financial-health';
 import { HealthPlaceholder } from './health-placeholder';
 import { HealthSections } from './health-sections';
-import { PrototypeSwitcher } from './prototype/switcher';
-import { variantFrom } from './prototype/variants';
 
 export const metadata: Metadata = { title: `${FINANCIAL_HEALTH} · Finance Manager` };
 
 /**
  * Financial health (GLOSSARY, ADR-0062): what the figures of Analytics mean, read over the Period
  * preset in the URL's `period` (Last 12 months when missing or unknown), with no Card Period. The
- * header renders at once; the key indicators and the dimensions stream in behind their placeholder
- * and error boundary. Every figure comes from its service, `loadFinancialHealth`.
+ * header renders at once; the register streams in behind its placeholder and error boundary. Every figure comes from its service, `loadFinancialHealth`.
  */
 export default async function FinancialHealthPage({
   searchParams,
 }: {
-  searchParams: Promise<{ period?: string | string[]; variant?: string | string[] }>;
+  searchParams: Promise<{ period?: string | string[] }>;
 }): Promise<ReactElement> {
   const params = await searchParams;
   const period = periodFromParams(params);
-  const variant = variantFrom(params.variant);
   const [ctx, fmt] = await Promise.all([getServiceContext(), getFormatter()]);
   const { reading, today, presetDates, health } = await loadFinancialHealth(ctx, period, fmt.date);
 
@@ -63,11 +59,10 @@ export default async function FinancialHealthPage({
               frame="ledger"
               placeholder={<HealthPlaceholder />}
             >
-              <HealthSections health={health} fmt={fmt} variant={variant} />
+              <HealthSections health={health} fmt={fmt} />
             </StreamedSection>
           )}
         </PeriodPendingRegion>
-        <PrototypeSwitcher current={variant} />
       </section>
     </PeriodPendingProvider>
   );

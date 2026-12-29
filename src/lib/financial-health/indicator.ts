@@ -170,14 +170,13 @@ export interface FinancialIndicator {
 }
 
 /**
- * What every dimension has: its indicators in order, and the one that stands in the key indicator
- * row. With no indicator it is left out of the page.
+ * What every dimension has: its indicators in order. With no indicator, and no Financial insight, it
+ * is left out of the page.
  */
 interface Dimension<Id extends DimensionId> {
   id: Id;
   label: string;
   indicators: readonly FinancialIndicator[];
-  keyIndicatorId: string | null;
 }
 
 export interface ProfitabilityDimension extends Dimension<'profitability'> {
@@ -237,13 +236,6 @@ export interface FinancialHealth {
   notChecked: readonly RuleNotChecked[];
   /** The version of the thresholds its rules and Data confidence are read by. */
   thresholdsVersion: number;
-}
-
-/** The key indicators, at most one per dimension, in the dimensions' order. */
-export function keyIndicators({ dimensions }: FinancialHealth): FinancialIndicator[] {
-  return dimensions.flatMap(({ indicators, keyIndicatorId }) =>
-    indicators.filter(({ id }) => id === keyIndicatorId),
-  );
 }
 
 /** One dimension by its identifier: all six are always there. */

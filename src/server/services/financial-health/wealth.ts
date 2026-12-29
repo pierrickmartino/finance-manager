@@ -50,7 +50,6 @@ export async function wealth(health: HealthReading): Promise<DimensionResult<'we
     equityIndicator(health),
   ]);
   return {
-    keyIndicatorId: 'netWorthChange',
     indicators: [
       netWorthIndicator(netWorth),
       ...(pension ? [pension] : []),

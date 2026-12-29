@@ -155,7 +155,6 @@ export async function profitability(
   };
   const reference: IndicatorReference = { kind: 'period', from, to };
   return {
-    keyIndicatorId: 'profitRate',
     indicators: [
       profitIndicator(read, reference, comparisonNote, confidences),
       profitRateIndicator(read, reference, comparisonNote, confidences),

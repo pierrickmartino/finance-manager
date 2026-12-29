@@ -4,7 +4,7 @@ import { setupTestDatabase } from '@test/support/db';
 import { indicatorOf, readHealth } from '@test/support/financial-health';
 import { dimensionOf } from '@/lib/financial-health/indicator';
 import { openTestAccount } from '@test/support/tax';
-import { type FinancialHealth, keyIndicators } from '@/lib/financial-health/indicator';
+import type { FinancialHealth } from '@/lib/financial-health/indicator';
 import type { Account } from '../accounts';
 import { createCategory, createCategoryGroup } from '../categories';
 
@@ -177,12 +177,6 @@ describe('Income growth', () => {
       change: null,
       comparisonNote: 'Not compared: no FX rate',
     });
-  });
-
-  it('stands in the key indicator row', async () => {
-    await seed([['2025-03-25', 'salary', 100_000]]);
-
-    expect(keyIndicators(await readHealth(t.ctx)).map(({ id }) => id)).toContain('incomeGrowth');
   });
 });
 
