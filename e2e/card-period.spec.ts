@@ -78,7 +78,9 @@ test("pinning Spending by Category reads it over its own Period, which it keeps 
       .getByRole('group', { name: 'Net cash flow', exact: true })
       .getByText('Last 12 months', { exact: true }),
   ).toBeVisible();
-  expect((await columns(page, 'Profit per interval')).length).toBe(MONTHLY_COLUMNS);
+  await expect
+    .poll(async () => (await columns(page, 'Profit per interval')).length)
+    .toBe(MONTHLY_COLUMNS);
 
   // A pick equal to the page's Period is a pin too, and the page's Period moving leaves it be.
   await pickPeriod(page, 'year-to-date');
@@ -164,7 +166,7 @@ test('pinning Income vs. expense and Profit per interval reads them over Since l
 
   // Unpinned: by month, as the page's Last 12 months.
   await page.goto('/analytics?period=rolling-12-months');
-  expect((await columns(page, name)).length).toBe(MONTHLY_COLUMNS);
+  await expect.poll(async () => (await columns(page, name)).length).toBe(MONTHLY_COLUMNS);
 
   await cardPeriod(page, 'Income vs. expense').selectOption('this-year-and-last-1');
   await expect

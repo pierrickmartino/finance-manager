@@ -144,10 +144,11 @@ test('a doubt about the Comparison period alone stands beside the change, and is
   const { id, name } = await seedUbsAccount('Earlier Gap');
   const daysAgo = (days: number) => addDays(swissToday(), -days);
   await withServices(async (ctx) => {
-    await seedStatement(ctx.db, id, { from: daysAgo(400), to: daysAgo(150) });
-    await seedStatement(ctx.db, id, { from: daysAgo(140), to: daysAgo(0) });
+    await seedStatement(ctx.db, id, { from: daysAgo(900), to: daysAgo(550) });
+    await seedStatement(ctx.db, id, { from: daysAgo(540), to: daysAgo(0) });
   });
-  await page.goto('/financial-health?period=rolling-24-months');
+  // The Gap, some 545 days ago, falls in the 12 months before the last 12.
+  await page.goto('/financial-health?period=rolling-12-months');
   const button = indicatorButton(page, 'Profitability', 'Profit');
   await hydrated(button);
   await expect(
