@@ -136,6 +136,10 @@ export interface HealthDimension {
   keyIndicatorId: string | null;
   /** Profitability's Profit in each calendar month of the Period, oldest first. */
   monthlyProfit?: readonly MonthlyAmount[];
+  /** Income stability's Income in each month of the Period, the lowest and the highest marked. */
+  monthlyIncome?: readonly MonthlyAmount[];
+  /** What Income is made of: Analytics' Income by Category over the Period. */
+  incomeByCategoryHref?: string;
   /** Debt and financing's note on a rise in the Mortgages' rates; null with no Mortgage. */
   mortgageRisk?: MortgageRisk | null;
   /** Wealth accumulation's bridge from opening to closing Net worth; null when it has no value. */

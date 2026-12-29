@@ -9,7 +9,7 @@ import { ScaleLine, useRovingBars } from '@/components/interval-bars-parts';
 import { GROUP_LABEL_CLASS } from '@/components/surface';
 import { BASE_CURRENCY } from '@/lib/currency';
 import { isMonthLabelled, monthBars, type MonthBar } from '@/lib/financial-health/month-bars';
-import type { MonthlyAmount } from '@/lib/financial-health/monthly';
+import type { MonthlyAmount, MonthMark } from '@/lib/financial-health/monthly';
 import { axisLabels } from '@/lib/reporting/axis-labels';
 import { intervalName } from '@/lib/reporting/interval-scale';
 
@@ -64,6 +64,34 @@ function BarMark({ month, bar }: { month: MonthlyAmount; bar: MonthBar }) {
   );
 }
 
+const MARK_WORDS: Record<MonthMark, string> = {
+  lowest: 'Lowest complete month',
+  highest: 'Highest complete month',
+};
+
+/** A month's mark: a triangle pointing down for the lowest, up for the highest. */
+function MarkSign({ mark }: { mark: MonthMark }) {
+  return (
+    <svg aria-hidden viewBox="0 0 8 7" className="h-[7px] w-2 shrink-0 fill-ink">
+      <path d={mark === 'lowest' ? 'M0 0h8L4 7z' : 'M0 7h8L4 0z'} />
+    </svg>
+  );
+}
+
+/** A month's marks, just above its bar, or above the zero line when it goes down. */
+function BarMarks({ marks, bar }: { marks: readonly MonthMark[]; bar: MonthBar }) {
+  return (
+    <span
+      className="absolute inset-x-0 mb-1.5 flex flex-col items-center gap-0.5"
+      style={{ bottom: `${100 - bar.top}%` }}
+    >
+      {marks.map((mark) => (
+        <MarkSign key={mark} mark={mark} />
+      ))}
+    </span>
+  );
+}
+
 function LegendEntry({
   side,
   isPartial = false,
@@ -86,7 +114,8 @@ function LegendEntry({
  * A figure of Financial health in each calendar month of the Period: a bar per month, up above
  * zero and down below it, a partial month hatched. Each bar is a link to its Transactions that
  * says its month, its side and its amount, which is the chart's text equivalent; hovering,
- * focusing or a first tap shows the same on a plate. The bars take Tab once and the arrow keys
+ * focusing or a first tap shows the same on a plate. A marked month (its lowest, its highest) has
+ * a triangle over its bar, and says so in the same words. The bars take Tab once and the arrow keys
  * walk them (ADR-0034). A long Period scrolls in its own box, from its latest months.
  */
 export function MonthlyChart({ title, months, words }: MonthlyChartProps): ReactElement {
@@ -105,6 +134,8 @@ export function MonthlyChart({ title, months, words }: MonthlyChartProps): React
     const chf = fmt.amount(amount, { currency: BASE_CURRENCY });
     return amount === 0 ? chf : `${words[sideOf(amount)]} ${chf}`;
   };
+  const marksWords = ({ marks = [] }: MonthlyAmount) => marks.map((mark) => MARK_WORDS[mark]);
+  const markKinds = [...new Set(months.flatMap(({ marks = [] }) => marks))];
   const picked = active === null ? undefined : months[active];
   const pickedLeft = (((active ?? 0) + 0.5) / months.length) * 100;
 
@@ -120,6 +151,12 @@ export function MonthlyChart({ title, months, words }: MonthlyChartProps): React
           {months.some(({ isPartial }) => isPartial) && (
             <LegendEntry side="above" isPartial label="Partial month" />
           )}
+          {markKinds.map((mark) => (
+            <span key={mark} className="inline-flex items-center gap-1.5">
+              <MarkSign mark={mark} />
+              {MARK_WORDS[mark]}
+            </span>
+          ))}
         </span>
         <span className="sr-only">Use the arrow keys to move between months.</span>
       </figcaption>
@@ -142,10 +179,14 @@ export function MonthlyChart({ title, months, words }: MonthlyChartProps): React
                   onClick={linkClick(index)}
                   {...itemProps(index)}
                   {...barProps(index)}
-                  aria-label={`${intervalName(month)}: ${amountWords(month)}`}
+                  aria-label={[
+                    `${intervalName(month)}: ${amountWords(month)}`,
+                    ...marksWords(month),
+                  ].join(', ')}
                   className="group/bar relative h-full min-w-0 flex-1 rounded-sm"
                 >
                   <BarMark month={month} bar={bars[index]!} />
+                  {month.marks && <BarMarks marks={month.marks} bar={bars[index]!} />}
                 </Link>
               ))}
             </div>
@@ -159,6 +200,11 @@ export function MonthlyChart({ title, months, words }: MonthlyChartProps): React
                 <p className="mt-0.5 whitespace-nowrap text-ink tabular-nums">
                   {amountWords(picked)}
                 </p>
+                {marksWords(picked).map((words) => (
+                  <p key={words} className="whitespace-nowrap text-muted">
+                    {words}
+                  </p>
+                ))}
               </div>
             )}
           </div>

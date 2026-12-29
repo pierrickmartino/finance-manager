@@ -1,4 +1,10 @@
-import type { AnalyticsPage } from '@/lib/analytics/period';
+import type { CardId } from '@/lib/analytics/cards';
+import {
+  analyticsHref,
+  type AnalyticsPage,
+  type Period,
+  unpinnedPage,
+} from '@/lib/analytics/period';
 import { accountsHref } from '@/lib/accounts/links';
 import { drillUrl, type DrillTarget } from '@/lib/reporting/drill-link';
 import { analyticsDrillOrigin } from '@/lib/reporting/drill-origin';
@@ -22,3 +28,10 @@ export function analyticsAccountsHref(page: AnalyticsPage, date: string): string
 export function analyticsDrillUrl(page: AnalyticsPage, query: ReportQuery, cell: CellRef): string {
   return drillUrl(analyticsDrill(page, query), cell);
 }
+
+/** A Card's title on Analytics: what names its tile, and where a link to the Card lands. */
+export const cardTitleId = (id: CardId): string => `card-analytics-${id}`;
+
+/** One of Analytics' Cards, opened from another page over the same Period. */
+export const analyticsCardHref = (period: Period, id: CardId): string =>
+  `${analyticsHref(unpinnedPage(period))}#${cardTitleId(id)}`;

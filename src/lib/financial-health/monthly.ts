@@ -2,6 +2,10 @@
  * What Financial health's per-month charts draw (`MonthlyChart`): one figure in each calendar
  * month of the Period, worked out in the service.
  */
+
+/** What sets a complete month apart from the others: the least of the figure, or the most. */
+export type MonthMark = 'lowest' | 'highest';
+
 export interface MonthlyAmount {
   /** `2025-03`. */
   key: string;
@@ -15,4 +19,6 @@ export interface MonthlyAmount {
   amount: number;
   /** The Transactions behind it. */
   href: string;
+  /** Said beside the month's amount and marked on its bar; both when every month is the same. */
+  marks?: readonly MonthMark[];
 }
