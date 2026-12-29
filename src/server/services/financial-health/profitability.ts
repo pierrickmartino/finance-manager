@@ -36,7 +36,7 @@ export const chfChange = ({ amount, percent, direction, isGood, label, href }: K
   ({ unit: 'chf', amount, percent, direction, isGood, label, href }) satisfies IndicatorChange;
 
 /** A rate's or a ratio's change, over the Transactions Profit's own compares; up is good for both. */
-function unitChange(
+export function unitChange(
   unit: 'percentagePoints' | 'ratio',
   now: number,
   before: number,

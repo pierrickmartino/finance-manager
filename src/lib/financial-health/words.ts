@@ -45,7 +45,10 @@ export function reasonWords({ text, value }: ConfidenceReason, fmt: Formatter): 
 const plusOf = (amount: number): string => (amount > 0 ? '+' : '');
 
 /** A change, signed: "+5.0 percentage points", or in CHF with its % when that says something. */
-export function changeWords(change: IndicatorChange, fmt: Formatter): string {
+export function changeWords(
+  change: Pick<IndicatorChange, 'unit' | 'amount' | 'percent'>,
+  fmt: Formatter,
+): string {
   if (change.unit !== 'chf') return `${plusOf(change.amount)}${valueWords(change, fmt)}`;
   const amount = fmt.amount(Math.round(change.amount), {
     currency: BASE_CURRENCY,

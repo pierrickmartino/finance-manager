@@ -48,7 +48,7 @@ import { spendingByCategory } from './spending-by-category';
  */
 
 /** Said when a stretch's every Transaction lacks an FX rate: its total is unknown, not zero. */
-const NO_FX_RATE_NOTE = 'Not compared: no FX rate';
+export const NO_FX_RATE_NOTE = 'Not compared: no FX rate';
 
 type Loader<Card> = (ctx: ServiceContext, reading: AnalyticsReading) => Promise<Card>;
 type Uncompared<Card> = Omit<Card, 'comparison'>;

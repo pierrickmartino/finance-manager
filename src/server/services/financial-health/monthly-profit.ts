@@ -1,4 +1,5 @@
 import type { DataConfidence, IndicatorValue } from '@/lib/financial-health/indicator';
+import type { FlowFigureId } from '../analytics/flow-figures';
 import { unavailable } from './confidence';
 import type { MonthlyFigures } from './monthly';
 import type { DimensionResult } from './reading';
@@ -10,17 +11,18 @@ import type { DimensionResult } from './reading';
 
 type Indicator = DimensionResult['indicators'][number];
 
-const LIMITS = [
+export const MONTHLY_LIMITS = [
   'Only complete calendar months count, one with nothing booked included.',
   'Capital, Transfers and what is still Unclassified are left out.',
 ] as const;
 
-const count = (amount: number): IndicatorValue => ({ unit: 'count', amount });
+export const count = (amount: number): IndicatorValue => ({ unit: 'count', amount });
 
-/** What both share; `data` is the Data confidence over the complete months. */
-const monthlyIndicator = (
+/** What every monthly indicator shares; `data` is the Data confidence over the complete months. */
+export const monthlyIndicator = (
   { reference, tooFew, totalHref }: MonthlyFigures,
   data: DataConfidence,
+  figure: FlowFigureId = 'profit',
 ) => ({
   reference,
   earlier: null,
@@ -28,7 +30,7 @@ const monthlyIndicator = (
   comparisonNote: 'Not compared: it reads complete months only',
   assessment: 'neutral' as const,
   confidence: tooFew === null ? data : unavailable(tooFew, data),
-  href: totalHref('profit'),
+  href: totalHref(figure),
   links: [],
 });
 
@@ -50,7 +52,7 @@ function averageMonthlyProfit(monthly: MonthlyFigures, data: DataConfidence): In
         },
         { label: 'Complete months', value: count(complete.length) },
       ],
-      limits: LIMITS,
+      limits: MONTHLY_LIMITS,
     },
   };
 }
@@ -70,7 +72,7 @@ function profitableMonths(monthly: MonthlyFigures, data: DataConfidence): Indica
         { label: 'Months with a Profit above zero', value: count(profitable) },
         { label: 'Complete months', value: count(complete.length) },
       ],
-      limits: [...LIMITS, 'A month at exactly zero is not a profitable one.'],
+      limits: [...MONTHLY_LIMITS, 'A month at exactly zero is not a profitable one.'],
     },
   };
 }

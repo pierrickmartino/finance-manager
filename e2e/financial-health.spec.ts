@@ -5,6 +5,7 @@ import {
   region,
   restoreTransactions,
   seedGrocery,
+  seedOldPurchase,
   seedSalary,
   setAsideTransactions,
 } from './support/analytics';
@@ -281,6 +282,32 @@ test('Profit per month says each month in words, walks by arrow keys and opens a
   await expect(months.last()).toBeFocused();
 
   await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/drill\?.*origin=financialHealth/);
+  await page.getByRole('link', { name: `Back to ${NAME}` }).click();
+  await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
+});
+
+test('Spending structure tells which Categories rose and fell, each opening its Transactions', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  await seedOldPurchase(suffix);
+  await seedGrocery(suffix);
+  await page.goto('/financial-health?period=rolling-90-days');
+  const spending = region(page, 'Spending structure');
+
+  await expect(
+    region(page, 'Key indicators').getByRole('group', { name: 'Expense growth' }),
+  ).toBeVisible();
+  // Earlier specs' larger Expense may outrank this test's: any increase reads the same.
+  const largest = spending
+    .getByRole('list', { name: 'Largest increases' })
+    .getByRole('listitem')
+    .first();
+  await expect(largest).toHaveText(/ › .*CHF.\+[\d'’]+.*from CHF.-?[\d'’]+ to CHF.-?[\d'’]+$/);
+
+  await largest.getByRole('link').click();
   await expect(page).toHaveURL(/\/drill\?.*origin=financialHealth/);
   await page.getByRole('link', { name: `Back to ${NAME}` }).click();
   await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);

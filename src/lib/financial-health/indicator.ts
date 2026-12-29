@@ -1,5 +1,6 @@
 import type { MortgageRisk } from './debt';
 import type { MonthlyAmount } from './monthly';
+import type { CategoryChanges } from './spending';
 import type { GrossAssets, NetWorthBridge, OtherBalanceCauses } from './wealth';
 
 /**
@@ -136,6 +137,8 @@ export interface HealthDimension {
   keyIndicatorId: string | null;
   /** Profitability's Profit in each calendar month of the Period, oldest first. */
   monthlyProfit?: readonly MonthlyAmount[];
+  /** Spending structure's Categories that rose and fell most. */
+  categoryChanges?: CategoryChanges;
   /** Debt and financing's note on a rise in the Mortgages' rates; null with no Mortgage. */
   mortgageRisk?: MortgageRisk | null;
   /** Wealth accumulation's bridge from opening to closing Net worth; null when it has no value. */

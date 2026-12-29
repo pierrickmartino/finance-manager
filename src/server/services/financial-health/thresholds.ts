@@ -26,3 +26,11 @@ export const MONTHLY_FIGURES = {
   /** Unavailable with fewer complete calendar months in the Period. */
   minCompleteMonths: 3,
 } as const;
+
+/** How many Categories Spending structure tells. */
+export const SPENDING_STRUCTURE = {
+  /** Whose share of Expense says how concentrated it is. */
+  largestCategories: 5,
+  /** The increases drawn, and the decreases, at most. */
+  changesEachWay: 5,
+} as const;
