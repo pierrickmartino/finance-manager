@@ -50,8 +50,8 @@ describe('detailListOf', () => {
 });
 
 describe('the way back of a list a figure opened', () => {
-  const origin = { origin: 'financialHealth', originPeriod: 'rolling-90-days' };
-  const ORIGIN = 'origin=financialHealth&originPeriod=rolling-90-days';
+  const origin = { origin: 'financialHealth', originPeriod: 'year-to-date' };
+  const ORIGIN = 'origin=financialHealth&originPeriod=year-to-date';
 
   test('stays in a Ledger, its Transactions and after a delete', () => {
     const list = readDetailListOf({ ledger: 'a1', period: 'all-time', ...origin }, numberFormat);

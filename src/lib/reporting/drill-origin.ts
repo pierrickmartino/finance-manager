@@ -27,7 +27,7 @@ import type { UrlParams } from './report-params';
  * (a Recurring payment's charges), Analytics over a Period with its Cards' pins, Categories
  * per interval or Financial health over its Period, or the Tags page as it stood. It travels in the URL as a type (`origin=recurringPayment`) or a
  * Period and its pins, their parameters prefixed `origin`
- * (`origin=analytics&originPeriod=year-to-date`; `originSpendingByCategory=rolling-90-days` for a
+ * (`origin=analytics&originPeriod=year-to-date`; `originSpendingByCategory=rolling-24-months` for a
  * pin; `origin=categoriesPerInterval&originPeriod=year-to-date`;
  * `origin=tags&originTag=<id>&originPeriod=year-to-date`), never as a path, so a forged
  * or former value (a Dashboard's, a Widget's) can only ever fall back to Analytics over the

@@ -78,9 +78,9 @@ test('opens from the Pages menu right after Analytics, and reads the Period pick
   const rate = region(page, 'Key indicators').getByRole('group', { name: 'Profit rate' });
   await expect(rate.getByRole('link').first()).toHaveText(/%$/);
 
-  await pickPeriod(page, 'rolling-90-days');
-  await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
-  await expectPeriod(page, 'rolling-90-days');
+  await pickPeriod(page, 'rolling-24-months');
+  await expect(page).toHaveURL(/\/financial-health\?period=rolling-24-months$/);
+  await expectPeriod(page, 'rolling-24-months');
 });
 
 test('says when the URL names an unknown Period, and reads Last 12 months', async ({ page }) => {
@@ -92,7 +92,7 @@ test('says when the URL names an unknown Period, and reads Last 12 months', asyn
 
 test('a row opens by keyboard to how its indicator is worked out', async ({ page }) => {
   await seedSalary(Date.now());
-  await page.goto('/financial-health?period=rolling-90-days');
+  await page.goto('/financial-health?period=rolling-24-months');
   const button = indicatorButton(page, 'Profitability', 'Profit rate');
   await hydrated(button);
   await expect(button).toHaveAttribute('aria-expanded', 'false');
@@ -116,7 +116,7 @@ test('a Partial indicator says so while closed, and why with the way to fix it o
 }) => {
   await seedSalary(Date.now());
   const { id, name } = await seedUbsAccount('Partial');
-  await page.goto('/financial-health?period=rolling-90-days');
+  await page.goto('/financial-health?period=rolling-24-months');
   const button = indicatorButton(page, 'Profitability', 'Profit');
   await hydrated(button);
   await expect(button).toHaveAccessibleName(/^Profit Partial /);
@@ -132,7 +132,7 @@ test('a Partial indicator says so while closed, and why with the way to fix it o
     new RegExp(`/accounts/${id}\\?tab=manage&origin=financialHealth.*#import-file$`),
   );
   await page.getByRole('link', { name: `Back to ${NAME}` }).click();
-  await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
+  await expect(page).toHaveURL(/\/financial-health\?period=rolling-24-months$/);
 });
 
 test('a doubt about the Comparison period alone stands beside the change, and is told once open', async ({
@@ -147,7 +147,7 @@ test('a doubt about the Comparison period alone stands beside the change, and is
     await seedStatement(ctx.db, id, { from: daysAgo(400), to: daysAgo(150) });
     await seedStatement(ctx.db, id, { from: daysAgo(140), to: daysAgo(0) });
   });
-  await page.goto('/financial-health?period=rolling-90-days');
+  await page.goto('/financial-health?period=rolling-24-months');
   const button = indicatorButton(page, 'Profitability', 'Profit');
   await hydrated(button);
   await expect(
@@ -168,7 +168,7 @@ test('a doubt about the Comparison period alone stands beside the change, and is
 test('a key indicator says the days it reads, and that its data is Partial', async ({ page }) => {
   await seedSalary(Date.now());
   await seedUbsAccount('Never imported');
-  await page.goto('/financial-health?period=rolling-90-days');
+  await page.goto('/financial-health?period=rolling-24-months');
   const key = region(page, 'Key indicators');
   const date = String.raw`\d{2}\.\d{2}\.\d{4}`;
 
@@ -195,7 +195,7 @@ test('Unclassified money opens the Transactions list, which leads back', async (
     return id;
   });
   try {
-    await page.goto('/financial-health?period=rolling-90-days');
+    await page.goto('/financial-health?period=rolling-24-months');
     const button = indicatorButton(page, 'Profitability', 'Profit');
     await hydrated(button);
     await button.click();
@@ -206,7 +206,7 @@ test('Unclassified money opens the Transactions list, which leads back', async (
 
     await expect(page).toHaveURL(/\/transactions\?.*origin=financialHealth/);
     await page.getByRole('link', { name: `Back to ${NAME}` }).click();
-    await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
+    await expect(page).toHaveURL(/\/financial-health\?period=rolling-24-months$/);
 
     await page.goto('/transactions');
     await expect(page.getByRole('heading', { level: 1, name: 'Transactions' })).toBeVisible();
@@ -242,7 +242,7 @@ test('Financial insights lead with what to watch, its figures, condition and dat
   await seedOldPurchase(suffix);
   const takeBack = await seedDeficit();
   try {
-    await page.goto('/financial-health?period=rolling-90-days');
+    await page.goto('/financial-health?period=rolling-24-months');
     const insights = region(page, 'Financial insights');
     const first = insights
       .getByRole('list', { name: 'Financial insights' })
@@ -279,7 +279,7 @@ test('says when no rule found anything, and which were not checked', async ({ pa
         description: 'The first Transaction',
       }),
     );
-    await page.goto('/financial-health?period=rolling-30-days');
+    await page.goto('/financial-health?period=year-to-date');
     const insights = region(page, 'Financial insights');
 
     await expect(
@@ -382,7 +382,7 @@ test('Liquidity says its Liquid assets are not necessarily available at once, an
   page,
 }) => {
   await seedSalary(Date.now());
-  await page.goto('/financial-health?period=rolling-90-days');
+  await page.goto('/financial-health?period=rolling-24-months');
   const liquidity = region(page, 'Liquidity and resilience');
 
   await expect(
@@ -399,7 +399,7 @@ test('Liquidity says its Liquid assets are not necessarily available at once, an
     .click();
   await expect(page).toHaveURL(/\/accounts\?date=.*origin=financialHealth/);
   await page.getByRole('link', { name: `Back to ${NAME}` }).click();
-  await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
+  await expect(page).toHaveURL(/\/financial-health\?period=rolling-24-months$/);
 });
 
 /** A Mortgage in a SARON Tranche, on a valued Real Estate: the pages of both. */
@@ -441,7 +441,7 @@ test('Debt and financing says when there is no Mortgage, the Debt-to-asset ratio
   page,
 }) => {
   await seedSalary(Date.now());
-  await page.goto('/financial-health?period=rolling-90-days');
+  await page.goto('/financial-health?period=rolling-24-months');
   const debt = region(page, 'Debt and financing');
 
   await expect(debt.getByRole('row', { name: /^Debt-to-asset ratio/ })).toBeVisible();
@@ -454,7 +454,7 @@ test('Debt and financing says what a rise in rates assumes, and its Mortgages le
 }) => {
   await seedSalary(Date.now());
   const { mortgagePage, realEstatePage } = await seedMortgage();
-  await page.goto('/financial-health?period=rolling-90-days');
+  await page.goto('/financial-health?period=rolling-24-months');
   const debt = region(page, 'Debt and financing');
   await expect(
     region(page, 'Key indicators').getByRole('group', { name: 'Debt-to-asset ratio' }),
@@ -467,18 +467,18 @@ test('Debt and financing says what a rise in rates assumes, and its Mortgages le
   await expect(page).toHaveURL(/\/mortgages\?origin=financialHealth.*#rate-stress$/);
   await expect(page.getByRole('region', { name: 'Rate stress test' })).toBeInViewport();
   const back = page.getByRole('link', { name: `Back to ${NAME}` });
-  await expect(back).toHaveAttribute('href', '/financial-health?period=rolling-90-days');
+  await expect(back).toHaveAttribute('href', '/financial-health?period=rolling-24-months');
 
-  const origin = 'origin=financialHealth&originPeriod=rolling-90-days';
+  const origin = 'origin=financialHealth&originPeriod=rolling-24-months';
   await page.goto(`${mortgagePage}?${origin}`);
   await page.getByRole('form', { name: 'Mortgage Period' }).getByRole('link').first().click();
-  await expect(page).toHaveURL(/period=rolling-30-days/);
+  await expect(page).toHaveURL(/period=year-to-date/);
   await expect(back).toBeVisible();
   await page.goto(`${realEstatePage}?${origin}`);
   await page.getByRole('button', { name: 'Show value' }).click();
   await expect(page).toHaveURL(/date=.*origin=financialHealth|origin=financialHealth.*date=/);
   await back.click();
-  await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
+  await expect(page).toHaveURL(/\/financial-health\?period=rolling-24-months$/);
 });
 
 test('the Pension page leads back to Financial health, and says nothing of it otherwise', async ({
@@ -488,17 +488,17 @@ test('the Pension page leads back to Financial health, and says nothing of it ot
   await expect(page.getByRole('heading', { level: 1, name: 'Pension' })).toBeVisible();
   await expect(page.getByRole('link', { name: `Back to ${NAME}` })).toHaveCount(0);
 
-  await page.goto('/accounts/pension?origin=financialHealth&originPeriod=rolling-90-days');
+  await page.goto('/accounts/pension?origin=financialHealth&originPeriod=rolling-24-months');
   await page.getByRole('link', { name: `Back to ${NAME}` }).click();
-  await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
+  await expect(page).toHaveURL(/\/financial-health\?period=rolling-24-months$/);
 });
 
-const ORIGIN = 'origin=financialHealth&originPeriod=rolling-90-days';
+const ORIGIN = 'origin=financialHealth&originPeriod=rolling-24-months';
 
 /** Follows the way back, which must still lead to the page over the Period it was left on. */
 async function expectWayBack(page: Page): Promise<void> {
   await page.getByRole('link', { name: `Back to ${NAME}` }).click();
-  await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
+  await expect(page).toHaveURL(/\/financial-health\?period=rolling-24-months$/);
 }
 
 test('the Accounts list keeps the way back through a kind, a date and Today', async ({ page }) => {
@@ -582,7 +582,7 @@ test('Wealth accumulation bridges Net worth over the Period and splits gross ass
   page,
 }) => {
   await seedSalary(Date.now());
-  await page.goto('/financial-health?period=rolling-90-days');
+  await page.goto('/financial-health?period=rolling-24-months');
   const wealth = region(page, 'Wealth accumulation');
 
   await expect(
@@ -604,14 +604,14 @@ test('Wealth accumulation bridges Net worth over the Period and splits gross ass
   await steps.last().getByRole('link').click();
   await expect(page).toHaveURL(/\/accounts\?date=.*origin=financialHealth/);
   await page.getByRole('link', { name: `Back to ${NAME}` }).click();
-  await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
+  await expect(page).toHaveURL(/\/financial-health\?period=rolling-24-months$/);
 });
 
 test('Profit per month says each month in words, walks by arrow keys and opens a month', async ({
   page,
 }) => {
   await seedSalary(Date.now());
-  await page.goto('/financial-health?period=rolling-90-days');
+  await page.goto('/financial-health?period=rolling-24-months');
   const chart = region(page, 'Profitability').getByRole('figure', { name: 'Profit per month' });
   const months = chart.getByRole('link');
 
@@ -624,7 +624,7 @@ test('Profit per month says each month in words, walks by arrow keys and opens a
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/drill\?.*origin=financialHealth/);
   await page.getByRole('link', { name: `Back to ${NAME}` }).click();
-  await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
+  await expect(page).toHaveURL(/\/financial-health\?period=rolling-24-months$/);
 });
 
 test('Income per month marks its lowest and highest months, and leads to Income by Category', async ({
@@ -654,7 +654,7 @@ test('Spending structure tells which Categories rose and fell, each opening its 
   await seedSalary(suffix);
   await seedOldPurchase(suffix);
   await seedGrocery(suffix);
-  await page.goto('/financial-health?period=rolling-90-days');
+  await page.goto('/financial-health?period=rolling-24-months');
   const spending = region(page, 'Spending structure');
 
   await expect(
@@ -670,7 +670,7 @@ test('Spending structure tells which Categories rose and fell, each opening its 
   await largest.getByRole('link').click();
   await expect(page).toHaveURL(/\/drill\?.*origin=financialHealth/);
   await page.getByRole('link', { name: `Back to ${NAME}` }).click();
-  await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
+  await expect(page).toHaveURL(/\/financial-health\?period=rolling-24-months$/);
 });
 
 test('Wealth accumulation traces Other balance changes to an Account opened within the Period', async ({
@@ -680,7 +680,7 @@ test('Wealth accumulation traces Other balance changes to an Account opened with
   await seedSalary(suffix);
   const name = `Newly opened ${suffix}`;
   const id = await seedOpenedToday(name, 2_500_00);
-  await page.goto('/financial-health?period=rolling-90-days');
+  await page.goto('/financial-health?period=rolling-24-months');
   const causes = region(page, 'Wealth accumulation')
     .getByRole('list', { name: 'What is behind Other balance changes' })
     .getByRole('listitem')
@@ -689,7 +689,7 @@ test('Wealth accumulation traces Other balance changes to an Account opened with
   await expect(causes).toHaveText(/Opening balance.*2'500\.00/);
   await causes.getByRole('link').click();
   await expect(page).toHaveURL(
-    new RegExp(`/accounts/${id}\\?period=rolling-90-days&origin=financialHealth`),
+    new RegExp(`/accounts/${id}\\?period=rolling-24-months&origin=financialHealth`),
   );
 });
 
@@ -698,7 +698,7 @@ test('a value opens its Drill-down, which leads back to the page over its Period
 }) => {
   const suffix = Date.now();
   const { description } = await seedSalary(suffix);
-  await page.goto('/financial-health?period=rolling-90-days');
+  await page.goto('/financial-health?period=rolling-24-months');
 
   await region(page, 'Profitability')
     .getByRole('row', { name: /^Profit rate/ })
@@ -711,8 +711,8 @@ test('a value opens its Drill-down, which leads back to the page over its Period
     page.getByRole('table', { name: 'Drill-down Transactions' }).getByText(description),
   ).toBeVisible();
   await page.getByRole('link', { name: `Back to ${NAME}` }).click();
-  await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
-  await expectPeriod(page, 'rolling-90-days');
+  await expect(page).toHaveURL(/\/financial-health\?period=rolling-24-months$/);
+  await expectPeriod(page, 'rolling-24-months');
 });
 
 test.describe('on a phone', () => {
@@ -720,7 +720,7 @@ test.describe('on a phone', () => {
 
   test('a row opens by touch, and nothing scrolls sideways', async ({ page }) => {
     await seedSalary(Date.now());
-    await page.goto('/financial-health?period=rolling-90-days');
+    await page.goto('/financial-health?period=rolling-24-months');
     const button = indicatorButton(page, 'Profitability', 'Profit');
     await hydrated(button);
 

@@ -105,19 +105,19 @@ test('a subtotal opens its Drill-down, which leads back to the page over its Per
   const suffix = Date.now();
   const { description } = await seedSalary(suffix);
 
-  await page.goto('/analytics/categories?period=rolling-90-days');
+  await page.goto('/analytics/categories?period=year-to-date');
   await heatmapRow(page, NAME, `Pay ${suffix}`)
     .getByRole('link', { name: new RegExp(`^Pay ${suffix}, ${CURRENT_MONTH} to date: `) })
     .click();
 
   await expect(page).toHaveURL(/\/drill\?.*origin=categoriesPerInterval/);
-  await expect(page).toHaveURL(/originPeriod=rolling-90-days/);
+  await expect(page).toHaveURL(/originPeriod=year-to-date/);
   await expect(
     page.getByRole('table', { name: 'Drill-down Transactions' }).getByText(description),
   ).toBeVisible();
   await page.getByRole('link', { name: 'Back to Categories per interval' }).click();
-  await expect(page).toHaveURL(/\/analytics\/categories\?period=rolling-90-days$/);
-  await expectPeriod(page, 'rolling-90-days');
+  await expect(page).toHaveURL(/\/analytics\/categories\?period=year-to-date$/);
+  await expectPeriod(page, 'year-to-date');
 });
 
 test('picking a Period reads it by year, averaging each row over the complete years only', async ({

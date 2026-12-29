@@ -3,7 +3,7 @@ import { setupTestDatabase } from '@test/support/db';
 import {
   importFile as importInto,
   importFixture,
-  lastThirtyDays,
+  lastTwelveMonths,
   ledgerAccount,
   transactionRows,
 } from '@test/support/ledger';
@@ -64,7 +64,7 @@ describe('readLedger: Statement balances and Gaps', () => {
     const bcge = await bcgeAccount();
     await importFile(bcge, importFixture(BCGE_OCTOBER));
 
-    const ledger = await lastThirtyDays(t.ctx, bcge.id);
+    const ledger = await lastTwelveMonths(t.ctx, bcge.id);
 
     expect(ledger.rows.at(-2)).toMatchObject({ kind: 'transaction', date: '2025-10-31' });
     expect(ledger.rows.at(-1)).toEqual({
@@ -89,7 +89,7 @@ describe('readLedger: Statement balances and Gaps', () => {
       description: 'Coffee',
     });
 
-    const ledger = await lastThirtyDays(t.ctx, bcge.id);
+    const ledger = await lastTwelveMonths(t.ctx, bcge.id);
 
     expect(statementRows(ledger)).toEqual([
       expect.objectContaining({
@@ -117,11 +117,11 @@ describe('readLedger: Statement balances and Gaps', () => {
     });
     await recordBalanceSnapshot(t.ctx, {
       accountId: current.id,
-      date: '2025-09-30',
+      date: '2024-10-31',
       balanceMinor: 100_000,
     });
 
-    const ledger = await lastThirtyDays(t.ctx, current.id);
+    const ledger = await lastTwelveMonths(t.ctx, current.id);
 
     expect(ledger.rows.map((row) => [row.kind, row.date])).toEqual([
       ['transaction', '2025-10-10'],
@@ -142,20 +142,20 @@ describe('readLedger: Statement balances and Gaps', () => {
 
   it('stands a Gap crossing the Period start at its days, clipped to the Period', async () => {
     const bcge = await bcgeAccount();
-    await importFile(bcge, periodFile(bcge, '2025-09-01', '2025-09-20'));
-    await importFile(bcge, periodFile(bcge, '2025-10-11', '2025-10-31'));
+    await importFile(bcge, periodFile(bcge, '2024-10-01', '2024-10-20'));
+    await importFile(bcge, periodFile(bcge, '2024-11-11', '2025-10-31'));
 
-    const ledger = await lastThirtyDays(t.ctx, bcge.id);
+    const ledger = await lastTwelveMonths(t.ctx, bcge.id);
 
     expect(ledger.rows.map((row) => [row.kind, row.date])).toEqual([
-      ['gap', '2025-10-02'],
-      ['transaction', '2025-10-11'],
+      ['gap', '2024-11-01'],
+      ['transaction', '2024-11-11'],
     ]);
     expect(ledger.rows[0]).toEqual({
       kind: 'gap',
-      date: '2025-10-02',
-      from: '2025-10-02',
-      to: '2025-10-10',
+      date: '2024-11-01',
+      from: '2024-11-01',
+      to: '2024-11-10',
     });
   });
 
@@ -166,7 +166,7 @@ describe('readLedger: Statement balances and Gaps', () => {
 
     const ledger = await readLedger(t.ctx, {
       accountId: bcge.id,
-      preset: 'rolling-60-days',
+      preset: 'all-time',
       today: '2025-11-30',
     });
 
@@ -200,26 +200,26 @@ describe('readLedger: Statement balances and Gaps', () => {
 
   it('stands a Gap crossing the Period start in the first month, clipped to the Period', async () => {
     const bcge = await bcgeAccount();
-    await importFile(bcge, periodFile(bcge, '2025-09-01', '2025-09-20'));
-    await importFile(bcge, periodFile(bcge, '2025-10-11', '2025-10-24'));
+    await importFile(bcge, periodFile(bcge, '2024-10-01', '2024-10-20'));
+    await importFile(bcge, periodFile(bcge, '2024-11-11', '2025-10-24'));
 
     const ledger = await readLedger(t.ctx, {
       accountId: bcge.id,
-      preset: 'rolling-30-days',
+      preset: 'rolling-12-months',
       today: '2025-10-24',
     });
 
-    expect(ledger.period).toEqual({ from: '2025-09-25', to: '2025-10-24' });
-    const [september, october] = ledger.months;
-    expect(september!.rows).toEqual([
-      { kind: 'gap', date: '2025-09-25', from: '2025-09-25', to: '2025-10-10' },
+    expect(ledger.period).toEqual({ from: '2024-10-25', to: '2025-10-24' });
+    const [october, november] = ledger.months;
+    expect(october!.rows).toEqual([
+      { kind: 'gap', date: '2024-10-25', from: '2024-10-25', to: '2024-11-10' },
     ]);
-    expect([september!.moneyInMinor, september!.moneyOutMinor]).toEqual([0, 0]);
-    expect(september!.closing.balanceMinor).toBe(ledger.opening.balanceMinor);
-    expect(october!.rows.map((row) => [row.kind, row.date])).toEqual([
-      ['transaction', '2025-10-11'],
+    expect([october!.moneyInMinor, october!.moneyOutMinor]).toEqual([0, 0]);
+    expect(october!.closing.balanceMinor).toBe(ledger.opening.balanceMinor);
+    expect(november!.rows.map((row) => [row.kind, row.date])).toEqual([
+      ['transaction', '2024-11-11'],
     ]);
-    expect([october!.moneyInMinor, october!.moneyOutMinor]).toEqual([0, -100]);
+    expect([november!.moneyInMinor, november!.moneyOutMinor]).toEqual([0, -100]);
   });
 
   it("still stands an archived Account's Statement balances and Gaps", async () => {
@@ -230,7 +230,7 @@ describe('readLedger: Statement balances and Gaps', () => {
 
     const ledger = await readLedger(t.ctx, {
       accountId: bcge.id,
-      preset: 'rolling-60-days',
+      preset: 'all-time',
       today: '2025-11-30',
     });
 

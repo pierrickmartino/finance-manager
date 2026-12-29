@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openDrill, originOf } from '@test/support/analytics';
+import { openDrill } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { indicatorOf, readHealth } from '@test/support/financial-health';
 import {
@@ -18,7 +18,6 @@ import {
 import { openTestAccount } from '@test/support/tax';
 import { monthIndex, monthStart } from '@/lib/dates';
 import type { FinancialHealth } from '@/lib/financial-health/indicator';
-import { presetPeriod } from '@/lib/analytics/period';
 import { textWords } from '@/lib/financial-health/words';
 import { createFormatter, DEFAULT_DISPLAY_SETTINGS } from '@/lib/format';
 import { loadFinancialHealth } from '.';
@@ -322,7 +321,7 @@ describe('FH-014, Significant Category increase', () => {
       interest: [900_000, 100_000],
     });
 
-    const read = await readHealth(t.ctx, 'rolling-30-days');
+    const read = await readHealth(t.ctx, { kind: 'custom', from: '2025-04-21' });
     const insight = insightOf(read, 'FH-014');
 
     expect(read.insights.filter(({ rule }) => rule === 'FH-014')).toHaveLength(1);
@@ -345,10 +344,7 @@ describe('FH-014, Significant Category increase', () => {
       'See the data behind Living › Groceries',
     ]);
     expect((await openDrill(t.ctx, insight.links[0]!.href)).total).toBe(2);
-    expect(originOf(insight.links[0]!.href)).toEqual({
-      kind: 'financialHealth',
-      period: presetPeriod('rolling-30-days'),
-    });
+    expect(insight.links[0]!.href).toContain('origin=financialHealth&originFrom=2025-04-21');
   });
 
   it('is not checked when the Transactions do not cover the 12 months before', async () => {

@@ -12,7 +12,7 @@ import { openTestAccount } from './tax';
 
 /**
  * The household Financial health's rules are read on, and what they found. Today is 20 May 2025:
- * Last 90 days starts on 20 February, its Comparison period on 22 November 2024.
+ * The Period starts on 20 February, its Comparison period on 22 November 2024.
  */
 
 export type CategoryName =

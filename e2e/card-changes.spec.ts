@@ -16,9 +16,9 @@ import { withoutSectionReveal } from './support/view-transitions';
 
 test.beforeEach(({ page }) => withoutSectionReveal(page));
 
-/** Within the last 30 days, within the 30 before them, and long before both. */
+/** Within the last 12 months, within the 12 before them, and long before both. */
 const NOW = TODAY;
-const EARLIER = addDays(TODAY, -40);
+const EARLIER = addDays(TODAY, -400);
 const LONG_AGO = addDays(TODAY, -2000);
 
 const GROUPS = { Pay: 'income', Living: 'expense', Wealth: 'capital' } as const;
@@ -85,7 +85,7 @@ for (const width of [1440, 390]) {
     const removeChanges = await seedChanges(suffix);
     try {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto('/analytics?period=rolling-30-days');
+      await page.goto('/analytics?period=rolling-12-months');
 
       // Each Card's own change opens the Transactions of both stretches.
       for (const name of ['Income by Category', 'Spending by Category', 'Capital movements']) {

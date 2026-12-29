@@ -10,7 +10,7 @@ import {
 } from '@test/support/analytics';
 import { MONTHLY } from '@test/support/periods';
 import { setupTestDatabase } from '@test/support/db';
-import { presetPeriod, type Period } from '@/lib/analytics/period';
+import { DEFAULT_PERIOD, presetPeriod, type Period } from '@/lib/analytics/period';
 import { createCategory, createCategoryGroup, type Category } from '../categories';
 import { createRealEstate, recordValuation } from '../real-estate';
 import { linkTransfer, transactionSide } from '../transfers';
@@ -72,7 +72,7 @@ async function dataset(): Promise<void> {
 const NET_WORTH_TODAY =
   80_000 + 50_000 - 40_000 + 100_000 - 20_000 - 30_000 + 5_000 + 120_000 - 200_000 - 7_000;
 
-const QUARTER_TO_DATE = presetPeriod('quarter-to-date');
+const SINCE_APRIL: Period = { kind: 'custom', from: '2025-04-01' };
 const YEAR_TO_DATE = presetPeriod('year-to-date');
 /** From 1 May 2025: the dataset's April salary falls before it. */
 const SINCE_MAY: Period = { kind: 'custom', from: '2025-05-01' };
@@ -142,15 +142,15 @@ describe('Key figures', () => {
     });
   });
 
-  it('over Quarter to date and Year to date, reads them and opens their Transactions, Net worth unchanged', async () => {
+  it('over a custom Period and Year to date, reads them and opens their Transactions, Net worth unchanged', async () => {
     fixToday('2025-05-20');
     await dataset();
 
-    const quarter = await loadSection(t.ctx, QUARTER_TO_DATE, 'keyFigures');
+    const sinceApril = await loadSection(t.ctx, SINCE_APRIL, 'keyFigures');
     const year = await loadSection(t.ctx, YEAR_TO_DATE, 'keyFigures');
 
-    // Q2: April and May. 2025: February too; December 2024 is in neither.
-    expect(amounts(quarter.figures)).toEqual([
+    // April and May; 2025: February too; December 2024 is in neither.
+    expect(amounts(sinceApril.figures)).toEqual([
       ['Net worth', NET_WORTH_TODAY],
       ['Net cash flow', -32_000],
     ]);
@@ -158,17 +158,18 @@ describe('Key figures', () => {
       ['Net worth', NET_WORTH_TODAY],
       ['Net cash flow', -22_000],
     ]);
-    expect(quarter.figures[1]!.caption).toBe('Quarter to date');
+    expect(sinceApril.figures[1]!.caption).toBe('1 Apr 2025 – today');
     expect(year.figures[1]!.caption).toBe('Year to date');
     for (const [period, section] of [
-      [QUARTER_TO_DATE, quarter],
+      [SINCE_APRIL, sinceApril],
       [YEAR_TO_DATE, year],
     ] as const) {
       const [netWorth, netCashFlow] = section.figures as [KeyFigure, KeyFigure];
       expect(await drilled(netCashFlow)).toBe(netCashFlow.value);
       expect(originOf(netCashFlow.href)).toEqual({
         kind: 'analytics',
-        page: { period, cardPeriods: {} },
+        // A custom Period is not one the page can choose: the way back is the default one.
+        page: { period: period === YEAR_TO_DATE ? period : DEFAULT_PERIOD, cardPeriods: {} },
       });
       expect(netWorth.href).toMatch(/^\/accounts\?date=2025-05-20&origin=analytics&/);
     }
@@ -178,7 +179,7 @@ describe('Key figures', () => {
     fixToday('2025-05-20');
     await dataset();
 
-    for (const period of [MONTHLY, QUARTER_TO_DATE, SINCE_MAY]) {
+    for (const period of [MONTHLY, SINCE_APRIL, SINCE_MAY]) {
       const [, netCashFlow] = await figuresOf(period);
       const { rows } = await loadSection(t.ctx, period, 'profitAndLoss');
 

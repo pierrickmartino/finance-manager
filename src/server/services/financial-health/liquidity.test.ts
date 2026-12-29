@@ -1,18 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  fixToday,
-  loadSection,
-  openDrill,
-  originOf,
-  seedClassified,
-} from '@test/support/analytics';
+import { fixToday, loadSection, openDrill, seedClassified } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
-import { indicatorOf, readHealth } from '@test/support/financial-health';
+import { indicatorOf, readHealth, SINCE_20_FEBRUARY } from '@test/support/financial-health';
 import { dimensionOf } from '@/lib/financial-health/indicator';
 import { seedLifePolicy } from '@test/support/pension';
 import { openTestAccount } from '@test/support/tax';
 import { seedTransactions } from '@test/support/transactions';
-import { PERIOD_PRESETS, presetPeriod } from '@/lib/analytics/period';
+import { PERIOD_PRESETS } from '@/lib/analytics/period';
 import type { FinancialIndicator } from '@/lib/financial-health/indicator';
 import type { Account } from '../accounts';
 import { createCategory, createCategoryGroup } from '../categories';
@@ -43,7 +37,7 @@ describe('Liquid assets', () => {
     await seedHoldings();
 
     const liquidAssets = indicatorOf(await readHealth(t.ctx), 'liquidAssets');
-    const card = await loadSection(t.ctx, presetPeriod('rolling-90-days'), 'accountBalances');
+    const card = await loadSection(t.ctx, SINCE_20_FEBRUARY, 'accountBalances');
 
     expect(liquidAssets).toMatchObject({
       dimension: 'liquidity',
@@ -141,10 +135,7 @@ describe('Liquid asset coverage', () => {
     const href = inputs.find(({ label }) => label === 'Expense over these months')!.href!;
 
     expect(await openDrill(t.ctx, href)).toMatchObject({ total: 12 });
-    expect(originOf(href)).toMatchObject({
-      kind: 'financialHealth',
-      period: { preset: 'rolling-90-days' },
-    });
+    expect(href).toContain('origin=financialHealth&originFrom=2025-02-20');
   });
 
   it('is the same whatever the Period', async () => {

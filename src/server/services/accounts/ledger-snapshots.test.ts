@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
-import { TODAY, lastThirtyDays, ledgerAccount } from '@test/support/ledger';
+import { TODAY, lastTwelveMonths, ledgerAccount } from '@test/support/ledger';
 import { recordBalanceSnapshot } from '../balance-snapshots';
 import { readLedger } from './ledger';
 
@@ -16,11 +16,11 @@ describe('readLedger: an Account with no Transactions', () => {
   it('lists its Balance snapshots in the Period, each with the change since the one before', async () => {
     const loan = await ledgerAccount(t.ctx, 'Loan', {
       openingBalanceMinor: -500_000,
-      openingDate: '2025-01-01',
+      openingDate: '2024-01-01',
     });
     await recordBalanceSnapshot(t.ctx, {
       accountId: loan.id,
-      date: '2025-09-30',
+      date: '2024-10-30',
       balanceMinor: -400_000,
     });
     const oct10 = await recordBalanceSnapshot(t.ctx, {
@@ -39,10 +39,10 @@ describe('readLedger: an Account with no Transactions', () => {
       balanceMinor: -380_000,
     });
 
-    const ledger = await lastThirtyDays(t.ctx, loan.id);
+    const ledger = await lastTwelveMonths(t.ctx, loan.id);
 
     expect(ledger.mode).toBe('snapshots');
-    expect(ledger.opening).toEqual({ date: '2025-10-01', balanceMinor: -400_000 });
+    expect(ledger.opening).toEqual({ date: '2024-10-31', balanceMinor: -400_000 });
     expect(ledger.rows).toEqual([
       {
         kind: 'snapshot',
@@ -65,7 +65,7 @@ describe('readLedger: an Account with no Transactions', () => {
   it('is empty without Balance snapshots either, keeping its opening balance', async () => {
     const fresh = await ledgerAccount(t.ctx, 'Fresh', {
       openingBalanceMinor: 25_000,
-      openingDate: '2025-01-01',
+      openingDate: '2024-01-01',
     });
 
     const ledger = await readLedger(t.ctx, { accountId: fresh.id, today: TODAY });
@@ -79,7 +79,7 @@ describe('readLedger: an Account with no Transactions', () => {
   it('opens a snapshot-only Ledger on All time from its first Balance snapshot, on its opening balance', async () => {
     const loan = await ledgerAccount(t.ctx, 'Loan', {
       openingBalanceMinor: -500_000,
-      openingDate: '2025-01-01',
+      openingDate: '2024-01-01',
     });
     const oct10 = await recordBalanceSnapshot(t.ctx, {
       accountId: loan.id,
@@ -91,7 +91,7 @@ describe('readLedger: an Account with no Transactions', () => {
 
     expect(ledger.mode).toBe('snapshots');
     expect(ledger.preset).toBe('all-time');
-    expect(ledger.presets).not.toContain('rolling-30-days');
+    expect(ledger.presets).not.toContain('year-to-date');
     expect(ledger.period).toEqual({ from: '2025-10-10', to: TODAY });
     expect(ledger.opening).toEqual({ date: '2025-10-09', balanceMinor: -500_000 });
     expect(ledger.rows).toEqual([

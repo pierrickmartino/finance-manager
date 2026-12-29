@@ -159,7 +159,7 @@ async function seedMortgages(): Promise<void> {
   });
 }
 
-const MORTGAGES = '/mortgages?origin=financialHealth&originPeriod=rolling-90-days';
+const MORTGAGES = '/mortgages?origin=financialHealth&originFrom=2025-02-20';
 
 describe('the Mortgages', () => {
   it("say what the Mortgages page's totals do, a loan outside any Mortgage never counted", async () => {

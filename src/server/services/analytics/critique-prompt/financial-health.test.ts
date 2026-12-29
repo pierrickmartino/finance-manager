@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixToday, seedAccount, seedClassified } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
-import { indicatorOf, readHealth } from '@test/support/financial-health';
+import { indicatorOf, readHealth, SINCE_20_FEBRUARY } from '@test/support/financial-health';
 import { NOW, setupInsightHousehold, SINCE_BEFORE } from '@test/support/insights';
 import { seedOwingMortgage } from '@test/support/mortgages';
 import { seedLifePolicy, seedPensionAsset } from '@test/support/pension';
 import { openTestAccount, seedStatement } from '@test/support/tax';
-import { presetPeriod } from '@/lib/analytics/period';
 import type { DataConfidence, FinancialHealth } from '@/lib/financial-health/indicator';
 import { createCategory, createCategoryGroup } from '../../categories';
 import { recordBalanceSnapshot } from '../../balance-snapshots';
@@ -19,9 +18,9 @@ const t = setupTestDatabase();
 
 const HEADING = '## Financial health\n';
 
-/** The section alone, read over the last 90 days unless pinned or told otherwise. */
+/** The section alone, read over 20 February to 20 May 2025 unless told otherwise. */
 async function healthSection(...pins: [Parameters<typeof buildCritiquePrompt>[2]?]) {
-  const text = await buildCritiquePrompt(t.ctx, presetPeriod('rolling-90-days'), ...pins);
+  const text = await buildCritiquePrompt(t.ctx, SINCE_20_FEBRUARY, ...pins);
   const start = text.indexOf(HEADING);
   if (start < 0) throw new Error(`No Financial health section in:\n${text}`);
   const next = text.indexOf('\n## ', start + 1);
@@ -43,7 +42,7 @@ describe('of an everyday household', () => {
 
     const section = await healthSection({ 'profit-and-loss': 'year-to-date' });
 
-    expect(section).toContain('Period: Last 90 days, 20 Feb – 20 May 2025 (today).');
+    expect(section).toContain('Period: 20 Feb – 20 May 2025 (today).');
     expect(section).toContain('ignores Card Periods');
     expect(section).toContain('thresholds (version 1)');
     expect(section).toBe(await healthSection());

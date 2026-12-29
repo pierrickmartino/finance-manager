@@ -1,20 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixToday, loadSection } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
-import { indicatorOf, readHealth } from '@test/support/financial-health';
+import { indicatorOf, readHealth, SINCE_20_FEBRUARY } from '@test/support/financial-health';
 import { dimensionOf } from '@/lib/financial-health/indicator';
 import { seedEurRates } from '@test/support/fx';
 import { openTestAccount } from '@test/support/tax';
 import { seedTransactions } from '@test/support/transactions';
-import { presetPeriod } from '@/lib/analytics/period';
 import type { OtherBalanceCauses } from '@/lib/financial-health/wealth';
 import type { Account } from '../accounts';
 import { recordBalanceSnapshot } from '../balance-snapshots';
 import { linkTransfer, transactionSide } from '../transfers';
 
 /**
- * What Other balance changes (GLOSSARY) are traced to. Today is 20 May 2025, and the Period the
- * last 90 days: 20 February to 20 May 2025, so it opens at the end of 19 February.
+ * What Other balance changes (GLOSSARY) are traced to. Today is 20 May 2025, and the Period
+ * reads 20 February to 20 May 2025, so it opens at the end of 19 February.
  */
 
 const t = setupTestDatabase();
@@ -60,7 +59,7 @@ async function transfer(
  */
 async function causesRead(): Promise<OtherBalanceCauses | null> {
   const health = await readHealth(t.ctx);
-  const { rows } = await loadSection(t.ctx, presetPeriod('rolling-90-days'), 'profitAndLoss');
+  const { rows } = await loadSection(t.ctx, SINCE_20_FEBRUARY, 'profitAndLoss');
   const onAnalytics = rows.find(({ id }) => id === 'otherBalanceChanges')?.value ?? 0;
   const traced = dimensionOf(health, 'wealth').otherBalanceCauses;
   expect(indicatorOf(health, 'otherBalanceChanges').value).toEqual({
@@ -98,7 +97,7 @@ describe('Other balance changes', () => {
           kind: 'balanceSnapshots',
           accountName: 'Loan',
           amount: 100_000,
-          href: `/accounts/${loan.id}?period=rolling-90-days&origin=financialHealth&originPeriod=rolling-90-days`,
+          href: `/accounts/${loan.id}?origin=financialHealth&originFrom=2025-02-20`,
         },
       ],
       notTraced: 0,

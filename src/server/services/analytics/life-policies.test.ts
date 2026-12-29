@@ -3,7 +3,7 @@ import { fixToday, loadSection, seedAccount, seedClassified } from '@test/suppor
 import { setupTestDatabase } from '@test/support/db';
 import { seedLifePolicy, seedPensionAsset } from '@test/support/pension';
 import { MONTHLY } from '@test/support/periods';
-import { presetPeriod } from '@/lib/analytics/period';
+import type { Period } from '@/lib/analytics/period';
 import { createRealEstate, recordValuation } from '../real-estate';
 import type { ProfitAndLossRow } from './profit-and-loss';
 
@@ -88,11 +88,12 @@ describe('Life policies in Net worth', () => {
   });
 });
 
-const QUARTER_TO_DATE = presetPeriod('quarter-to-date');
+/** From 1 April 2025: on 20 May, compared with the 50 days before it, 10 February to 31 March. */
+const SINCE_APRIL: Period = { kind: 'custom', from: '2025-04-01' };
 
-/** The Profit and loss for the quarter to 20 May 2025, compared with 1 January to 19 February. */
+/** The Profit and loss for 1 April to 20 May 2025, compared with 10 February to 31 March. */
 async function quarterRows(): Promise<readonly ProfitAndLossRow[]> {
-  return (await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss')).rows;
+  return (await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss')).rows;
 }
 
 const effectOf = (rows: readonly ProfitAndLossRow[]): ProfitAndLossRow | undefined =>
@@ -118,7 +119,7 @@ describe('Life policies in the Valuation effect', () => {
     await seedEveryday();
     await seedLifePolicy(t.ctx, 'Free', false, [
       ['2024-06-01', 500_000],
-      ['2025-02-01', 520_000],
+      ['2025-03-01', 520_000],
       ['2025-04-15', 550_000],
       ['2025-05-10', 545_000],
     ]);

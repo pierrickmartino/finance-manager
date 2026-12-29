@@ -110,7 +110,7 @@ describe('Spending insights', () => {
 
     for (const period of periods) {
       const { flow, insight } = await insightAt(period);
-      // Last 30 days holds no complete month, Since 2021 reads by year: the insight still names
+      // From 1 March there is no complete month, Since 2021 reads by year: the insight still names
       // February 2025, against the months before it.
       const label = periodLabel(period, '2025-03-20');
       expect(flow?.period, label).toBe('month');

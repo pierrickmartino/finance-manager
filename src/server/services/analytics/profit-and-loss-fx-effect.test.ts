@@ -3,7 +3,7 @@ import { fixToday, loadSection, seedAccount } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
 import { seedTransactions } from '@test/support/transactions';
-import { presetPeriod } from '@/lib/analytics/period';
+import type { Period } from '@/lib/analytics/period';
 import { createAccount, type Account } from '../accounts';
 import { recordBalanceSnapshot } from '../balance-snapshots';
 import { createBank } from '../banks';
@@ -26,19 +26,20 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const QUARTER_TO_DATE = presetPeriod('quarter-to-date');
+/** From 1 April 2025: on 20 May, compared with the 50 days before it, 10 February to 31 March. */
+const SINCE_APRIL: Period = { kind: 'custom', from: '2025-04-01' };
 
 const rowOf = (rows: readonly ProfitAndLossRow[], id: ProfitAndLossRow['id']) =>
   rows.find((row) => row.id === id);
 
 /**
  * Today is 20 May 2025. Three Accounts open since 2024: UBS in CHF with 1,000.00, booking
- * 100.00 in on 10 January, 500.00 in on 10 April and 200.00 out on 2 May; a EUR savings Account
- * holding EUR 1,000.00 throughout, at 0.94 (31 Dec), 0.96 (19 Feb), 0.96 (31 Mar), 0.98 (30 Apr)
+ * 100.00 in on 20 February, 500.00 in on 10 April and 200.00 out on 2 May; a EUR savings Account
+ * holding EUR 1,000.00 throughout, at 0.94 (9 Feb), 0.96 (31 Mar), 0.98 (30 Apr)
  * and 0.97 (20 May); and a CHF mortgage of 5,000.00 owed, tracked by Balance snapshots: 4,900.00
- * on 1 February, 4,800.00 on 15 April.
+ * on 1 March, 4,800.00 on 15 April.
  *
- * Over the quarter to date: Net cash flow 300.00, the euro from 0.96 to 0.97 on EUR 1,000.00 is
+ * Since 1 April: Net cash flow 300.00, the euro from 0.96 to 0.97 on EUR 1,000.00 is
  * 10.00, the mortgage's snapshot 100.00, and Net worth from −2,840.00 to −2,430.00, up 410.00.
  */
 async function household(): Promise<void> {
@@ -66,19 +67,18 @@ async function household(): Promise<void> {
     openingBalanceMinor: -500_000,
   });
   await seedTransactions(t.ctx.db, ubs, [
-    { bookingDate: '2025-01-10', amountMinor: 10_000 },
+    { bookingDate: '2025-02-20', amountMinor: 10_000 },
     { bookingDate: '2025-04-10', amountMinor: 50_000 },
     { bookingDate: '2025-05-02', amountMinor: -20_000 },
   ]);
   for (const [date, balanceMinor] of [
-    ['2025-02-01', -490_000],
+    ['2025-03-01', -490_000],
     ['2025-04-15', -480_000],
   ] as const) {
     await recordBalanceSnapshot(t.ctx, { accountId: loan.id, date, balanceMinor });
   }
   await seedEurRates(t.ctx, [
-    ['2024-12-31', '0.9400'],
-    ['2025-02-19', '0.9600'],
+    ['2025-02-09', '0.9400'],
     ['2025-03-31', '0.9600'],
     ['2025-04-30', '0.9800'],
     ['2025-05-20', '0.9700'],
@@ -118,7 +118,7 @@ describe('Profit and loss FX effect and Other balance changes', () => {
     fixToday('2025-05-20');
     await household();
 
-    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+    const { rows } = await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss');
 
     expect(rows.map((row) => row.id).slice(-4)).toEqual([
       'netCashFlow',
@@ -151,7 +151,7 @@ describe('Profit and loss FX effect and Other balance changes', () => {
     ]);
     await seedEurRates(t.ctx, QUARTER_RATES);
 
-    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+    const { rows } = await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss');
 
     // EUR 1,000.00 from 0.96 to 0.97: 10.00; EUR 200.00 spent at 0.96: −2.00; EUR 500.00
     // received at 0.98: −5.00.
@@ -174,7 +174,7 @@ describe('Profit and loss FX effect and Other balance changes', () => {
     await recordValuation(t.ctx, house.id, { date: '2025-01-01', amountMinor: 100_000_000 });
     await recordValuation(t.ctx, house.id, { date: '2025-04-15', amountMinor: 105_000_000 });
 
-    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+    const { rows } = await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss');
 
     // The euro holds at 0.96: the house's 50,000.00 is its Valuation effect, never FX.
     expect(rowOf(rows, 'fxEffect')).toMatchObject({ value: 0, unconverted: 0 });
@@ -198,7 +198,7 @@ describe('Profit and loss FX effect and Other balance changes', () => {
     });
     await seedEurRates(t.ctx, QUARTER_RATES);
 
-    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+    const { rows } = await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss');
 
     // EUR 1,000.00 owed from 0.96 to 0.97: −10.00; EUR 100.00 repaid at 0.96: 1.00.
     expect(rowOf(rows, 'fxEffect')?.value).toBe(-900);
@@ -225,7 +225,7 @@ describe('Profit and loss FX effect and Other balance changes', () => {
     });
     await seedEurRates(t.ctx, QUARTER_RATES);
 
-    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+    const { rows } = await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss');
 
     // EUR 1,100.00 from 0.96 on 20 April to 0.97, its first EUR 100.00 a flow.
     expect(rowOf(rows, 'netCashFlow')?.value).toBe(9_600);
@@ -258,7 +258,7 @@ describe('Profit and loss FX effect and Other balance changes', () => {
       });
       await seedEurRates(t.ctx, QUARTER_RATES);
 
-      const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+      const { rows } = await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss');
 
       // EUR 1,000.00 owed from 0.96 on 20 April to 0.97.
       expect(rowOf(rows, 'fxEffect')?.value).toBe(-1_000);
@@ -276,7 +276,7 @@ describe('Profit and loss FX effect and Other balance changes', () => {
     ]);
     await seedEurRates(t.ctx, QUARTER_RATES);
 
-    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+    const { rows } = await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss');
 
     expect(rows.map((row) => row.id).slice(-2)).toEqual(['netCashFlow', 'netWorthChange']);
   });
@@ -287,7 +287,7 @@ describe('Profit and loss FX effect and Other balance changes', () => {
     await account({ name: 'Euros', currency: 'EUR', openingBalanceMinor: 100_000 });
     await seedEurRates(t.ctx, [['2024-12-31', '0.9600']]);
 
-    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+    const { rows } = await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss');
 
     expect(rowOf(rows, 'fxEffect')?.value).toBe(0);
     expect(rowOf(rows, 'otherBalanceChanges')).toBeUndefined();
@@ -300,7 +300,7 @@ describe('Profit and loss FX effect and Other balance changes', () => {
     await seedTransactions(t.ctx.db, euros, [{ bookingDate: '2025-02-10', amountMinor: -100_000 }]);
     await seedEurRates(t.ctx, QUARTER_RATES);
 
-    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+    const { rows } = await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss');
 
     expect(rowOf(rows, 'fxEffect')?.value).toBe(0);
   });
@@ -316,11 +316,11 @@ describe('Profit and loss FX effect and Other balance changes', () => {
     });
     await recordBalanceSnapshot(t.ctx, {
       accountId: loan.id,
-      date: '2025-02-01',
+      date: '2025-03-01',
       balanceMinor: -490_000,
     });
 
-    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+    const { rows } = await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss');
 
     expect(rowOf(rows, 'otherBalanceChanges')).toMatchObject({ value: 0, earlier: 10_000 });
   });
@@ -329,10 +329,10 @@ describe('Profit and loss FX effect and Other balance changes', () => {
     fixToday('2025-05-20');
     await household();
 
-    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+    const { rows } = await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss');
 
-    // 1 Jan – 19 Feb, though the flows cover too little of it: the euro from 0.94 to 0.96 on
-    // EUR 1,000.00, and the mortgage's snapshot of 1 February.
+    // 10 Feb – 31 Mar, though the flows cover too little of it: the euro from 0.94 to 0.96 on
+    // EUR 1,000.00, and the mortgage's snapshot of 1 March.
     expect(rowOf(rows, 'netCashFlow')?.change).toBeNull();
     const fx = rowOf(rows, 'fxEffect')!;
     expect(fx.earlier).toBe(2_000);
@@ -346,7 +346,7 @@ describe('Profit and loss FX effect and Other balance changes', () => {
     fixToday('2025-05-20');
     await household();
 
-    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+    const { rows } = await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss');
 
     // April: 0.96 to 0.98; May: 0.98 to 0.97.
     expect(rowOf(rows, 'fxEffect')?.sparkline.map((point) => point.value)).toEqual([2_000, -1_000]);
@@ -359,24 +359,26 @@ describe('Profit and loss FX effect and Other balance changes', () => {
     fixToday('2025-05-20');
     await household();
 
-    const pinned = await loadSection(t.ctx, presetPeriod('year-to-date'), 'profitAndLoss', {
-      'profit-and-loss': 'quarter-to-date',
+    const pinned = await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss', {
+      'profit-and-loss': 'year-to-date',
     });
 
-    expect(rowOf(pinned.rows, 'fxEffect')?.value).toBe(1_000);
-    expect(rowOf(pinned.rows, 'otherBalanceChanges')?.value).toBe(10_000);
+    // Year to date is cut to the first Transaction, 20 February: the euro from 0.94 to 0.97, and
+    // both of the mortgage's snapshots.
+    expect(rowOf(pinned.rows, 'fxEffect')?.value).toBe(3_000);
+    expect(rowOf(pinned.rows, 'otherBalanceChanges')?.value).toBe(20_000);
   });
 
   it('opens the Accounts, not a Drill-down', async () => {
     fixToday('2025-05-20');
     await household();
 
-    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+    const { rows } = await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss');
 
     for (const id of ['fxEffect', 'otherBalanceChanges'] as const) {
       expect(rowOf(rows, id)?.href).toMatch(/^\/accounts\?date=2025-05-20&origin=analytics&/);
       expect(rowOf(rows, id)?.change?.href).toMatch(
-        /^\/accounts\?date=2025-02-19&origin=analytics&/,
+        /^\/accounts\?date=2025-03-31&origin=analytics&/,
       );
     }
   });
@@ -385,7 +387,7 @@ describe('Profit and loss FX effect and Other balance changes', () => {
     fixToday('2025-05-20');
     await household();
 
-    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+    const { rows } = await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss');
 
     const row = rowOf(rows, 'fxEffect')!;
     expect(row.parts.length).toBeGreaterThan(0);
@@ -399,7 +401,7 @@ describe('Profit and loss FX effect and Other balance changes', () => {
     const euros = await account({ name: 'Euros', currency: 'EUR', openingBalanceMinor: 100_000 });
     await seedTransactions(t.ctx.db, euros, [{ bookingDate: '2025-04-11', amountMinor: 5_000 }]);
 
-    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+    const { rows } = await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss');
 
     expect(rowOf(rows, 'fxEffect')).toMatchObject({ value: 0, unconverted: 1 });
   });
@@ -414,7 +416,7 @@ describe('Profit and loss FX effect and Other balance changes', () => {
       ['2025-05-20', '0.9700'],
     ]);
 
-    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+    const { rows } = await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss');
 
     // April: no rate on 31 March, left out of Net worth there; May: EUR 1,000.00 from 0.98 to
     // 0.97, −10.00.
@@ -461,7 +463,7 @@ describe('Profit and loss FX effect of cross-currency Transfers', () => {
       amountMinor: 100_000,
     });
 
-    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+    const { rows } = await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss');
 
     expect(rowOf(rows, 'netCashFlow')?.value).toBe(0);
     expect(rowOf(rows, 'fxEffect')?.value).toBe(-1_000);
@@ -478,7 +480,7 @@ describe('Profit and loss FX effect of cross-currency Transfers', () => {
       amountMinor: 100_000,
     });
 
-    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+    const { rows } = await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss');
 
     // April: the Transfer's 10.00; May: EUR 1,000.00 from 0.98 to 0.97, −10.00.
     const fx = rowOf(rows, 'fxEffect')!;
@@ -507,7 +509,7 @@ describe('Profit and loss FX effect of cross-currency Transfers', () => {
       sides: [splitLineSide(splitLines[0]!.id), transactionSide(credit!)],
     });
 
-    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+    const { rows } = await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss');
 
     // CHF 980.00 out for EUR 1,000.00 worth CHF 970.00; the other line's 520.00 a flow.
     expect(rowOf(rows, 'netCashFlow')?.value).toBe(-52_000);
@@ -535,7 +537,7 @@ describe('Profit and loss FX effect of cross-currency Transfers', () => {
       amountMinor: 40_000,
     });
 
-    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+    const { rows } = await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss');
 
     // EUR 1,000.00 received at 0.96, now at 0.97: 10.00, wherever it sits.
     expect(rowOf(rows, 'fxEffect')?.value).toBe(1_000);
@@ -551,7 +553,7 @@ describe('Profit and loss FX effect of cross-currency Transfers', () => {
       amountMinor: 100_000,
     });
 
-    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+    const { rows } = await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss');
 
     // May: the Transfer's −10.00 and EUR 1,000.00 from 0.98 to 0.97, −10.00.
     const fx = rowOf(rows, 'fxEffect')!;
@@ -570,7 +572,7 @@ describe('Profit and loss FX effect of cross-currency Transfers', () => {
       amountMinor: 100_000,
     });
 
-    const { rows } = await loadSection(t.ctx, QUARTER_TO_DATE, 'profitAndLoss');
+    const { rows } = await loadSection(t.ctx, SINCE_APRIL, 'profitAndLoss');
 
     // Now: EUR 1,000.00 from 0.96 to 0.97.
     const fx = rowOf(rows, 'fxEffect')!;

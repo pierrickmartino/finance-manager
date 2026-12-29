@@ -206,17 +206,17 @@ describe('Payee totals', () => {
     }
   });
 
-  it('nets only the days of a shorter Period, Quarter to date by month', async () => {
+  it('nets only the days of a shorter Period, Year to date by month', async () => {
     const ubs = await seedAccount(t.ctx, 'UBS');
     const migros = await createPayee(t.ctx, 'Migros');
     await seedClassified(t.ctx, ubs, [
-      // The day before the quarter starts, then inside it.
+      // The day before the year starts, then inside it.
       { bookingDate: '2024-12-31', amountMinor: -9000, classify: { payeeId: migros.id } },
       { bookingDate: '2025-01-01', amountMinor: -1000, classify: { payeeId: migros.id } },
       { bookingDate: '2025-03-20', amountMinor: -2000, classify: { payeeId: migros.id } },
     ]);
 
-    const total = await totalOf(migros.id, 'quarter-to-date');
+    const total = await totalOf(migros.id, 'year-to-date');
 
     expect(total.totalMinor).toBe(-3000);
     expect(total.transactionCount).toBe(2);
@@ -267,22 +267,23 @@ describe('Payee totals', () => {
     const ubs = await seedAccount(t.ctx, 'UBS');
     const coop = await createPayee(t.ctx, 'Coop');
     await seedClassified(t.ctx, ubs, [
-      { bookingDate: '2022-04-02', amountMinor: -1000, classify: { payeeId: coop.id } },
+      { bookingDate: '2021-04-02', amountMinor: -1000, classify: { payeeId: coop.id } },
     ]);
 
-    // Since 2021 on 20 Mar 2025, reaching before the first Transaction, 2 Apr 2022.
+    // Since 2021 on 20 Mar 2025, reaching before the first Transaction, 2 Apr 2021.
     const total = await totalOf(coop.id, 'this-year-and-last-4');
 
     expect(total.totalMinor).toBe(-1000);
     expect(total.intervals.map((interval) => interval.key)).toEqual([
+      '2021',
       '2022',
       '2023',
       '2024',
       '2025',
     ]);
     expect(total.intervals[0]).toMatchObject({
-      from: '2022-04-02',
-      to: '2022-12-31',
+      from: '2021-04-02',
+      to: '2021-12-31',
       valueMinor: -1000,
       isPartial: true,
       isToDate: false,
@@ -293,15 +294,19 @@ describe('Payee totals', () => {
     const ubs = await seedAccount(t.ctx, 'UBS');
     const coop = await createPayee(t.ctx, 'Coop');
     await seedClassified(t.ctx, ubs, [
-      { bookingDate: '2025-02-10', amountMinor: -4000, classify: { payeeId: coop.id } },
+      { bookingDate: '2024-12-10', amountMinor: -4000, classify: { payeeId: coop.id } },
     ]);
 
-    // Last 30 days on 20 Mar 2025: 19 Feb to 20 Mar.
-    const total = await totalOf(coop.id, 'rolling-30-days');
+    // Year to date on 20 Mar 2025: 1 Jan to 20 Mar.
+    const total = await totalOf(coop.id, 'year-to-date');
 
     expect(total.totalMinor).toBeNull();
     expect(total.transactionCount).toBe(0);
-    expect(total.intervals.map((interval) => interval.key)).toEqual(['2025-02', '2025-03']);
+    expect(total.intervals.map((interval) => interval.key)).toEqual([
+      '2025-01',
+      '2025-02',
+      '2025-03',
+    ]);
     expect(total.intervals.every((interval) => interval.valueMinor === 0)).toBe(true);
   });
 

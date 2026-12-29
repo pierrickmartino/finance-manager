@@ -257,7 +257,7 @@ describe('Categories per interval', () => {
     fixToday('2025-03-20');
     await dataset();
 
-    const view = await loadCategoriesPerInterval(t.ctx, presetPeriod('rolling-30-days'), 'year');
+    const view = await loadCategoriesPerInterval(t.ctx, presetPeriod('year-to-date'), 'year');
 
     expect(view.reading.grain).toBe('month');
     expect(view.offeredIntervals).toEqual(['month']);
@@ -265,7 +265,7 @@ describe('Categories per interval', () => {
     const [first] = flat(await view.table).linked;
     expect(originOf(first!.href)).toEqual({
       kind: 'categoriesPerInterval',
-      period: presetPeriod('rolling-30-days'),
+      period: presetPeriod('year-to-date'),
     });
   });
 
@@ -273,12 +273,14 @@ describe('Categories per interval', () => {
     fixToday('2025-03-20');
     await dataset();
 
-    const card = await load(presetPeriod('rolling-60-days'));
+    const card = await load(MONTHLY);
 
-    expect(flat(card).columns.map((column) => [column.key, column.isPartial])).toEqual([
-      ['2025-01', true],
-      ['2025-02', false],
-      ['2025-03', true],
+    // 21 March 2024 – 20 March 2025.
+    const { columns } = flat(card);
+    expect(columns).toHaveLength(13);
+    expect(columns.filter((column) => column.isPartial).map((column) => column.key)).toEqual([
+      '2024-03',
+      '2025-03',
     ]);
   });
 
@@ -335,10 +337,11 @@ describe('Categories per interval', () => {
   });
 
   it('links no Average where the Period has no complete Interval', async () => {
-    fixToday('2025-03-20');
+    // January alone, still running.
+    fixToday('2025-01-20');
     await dataset();
 
-    const data = flat(await load(presetPeriod('rolling-30-days')));
+    const data = flat(await load(presetPeriod('year-to-date')));
 
     expect(data.columns.every((column) => column.isPartial)).toBe(true);
     expect(data.averageHrefs.every((href) => href === null)).toBe(true);

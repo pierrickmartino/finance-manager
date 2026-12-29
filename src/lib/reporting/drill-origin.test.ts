@@ -85,7 +85,7 @@ describe('Drill-down origin', () => {
   });
 
   it('round-trips Analytics with its Period, and links back to it', () => {
-    for (const preset of ['rolling-90-days', 'year-to-date', 'this-year-and-last-2'] as const) {
+    for (const preset of ['rolling-24-months', 'year-to-date', 'this-year-and-last-2'] as const) {
       const period = presetPeriod(preset);
       const origin: DrillOrigin = { kind: 'analytics', page: unpinnedPage(period) };
       const params = Object.fromEntries(originToParams(origin));
@@ -93,9 +93,9 @@ describe('Drill-down origin', () => {
       expect(originFromParams(params)).toEqual(origin);
     }
     expect(
-      backLink({ kind: 'analytics', page: unpinnedPage(presetPeriod('quarter-to-date')) }),
+      backLink({ kind: 'analytics', page: unpinnedPage(presetPeriod('this-year-and-last-1')) }),
     ).toEqual({
-      href: '/analytics?period=quarter-to-date',
+      href: '/analytics?period=this-year-and-last-1',
       place: 'Analytics',
     });
   });
@@ -120,7 +120,7 @@ describe('Drill-down origin', () => {
     const origin: DrillOrigin = {
       kind: 'analytics',
       page: {
-        period: presetPeriod('rolling-90-days'),
+        period: presetPeriod('rolling-24-months'),
         cardPeriods: {
           'spending-by-category': 'this-year-and-last-2',
           'income-vs-expense': 'year-to-date',
@@ -131,13 +131,13 @@ describe('Drill-down origin', () => {
 
     expect(params).toEqual({
       origin: 'analytics',
-      originPeriod: 'rolling-90-days',
+      originPeriod: 'rolling-24-months',
       originIncomeVsExpense: 'year-to-date',
       originSpendingByCategory: 'this-year-and-last-2',
     });
     expect(originFromParams(params)).toEqual(origin);
     expect(backLink(originFromParams(params))).toEqual({
-      href: '/analytics?period=rolling-90-days&income-vs-expense=year-to-date&spending-by-category=this-year-and-last-2',
+      href: '/analytics?period=rolling-24-months&income-vs-expense=year-to-date&spending-by-category=this-year-and-last-2',
       place: 'Analytics',
     });
   });
@@ -158,17 +158,17 @@ describe('Drill-down origin', () => {
     const params = {
       origin: 'analytics',
       originPeriod: 'year-to-date',
-      originKeyFigures: 'rolling-30-days',
+      originKeyFigures: 'rolling-36-months',
       originNetCashFlow: 'week',
-      originSpendingByCategory: 'quarter-to-date',
-      spendingByCategory: 'rolling-30-days',
+      originSpendingByCategory: 'this-year-and-last-1',
+      spendingByCategory: 'rolling-36-months',
     };
 
     expect(originFromParams(params)).toEqual({
       kind: 'analytics',
       page: {
         period: presetPeriod('year-to-date'),
-        cardPeriods: { 'spending-by-category': 'quarter-to-date' },
+        cardPeriods: { 'spending-by-category': 'this-year-and-last-1' },
       },
     });
   });

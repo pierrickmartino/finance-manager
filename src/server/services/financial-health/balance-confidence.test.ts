@@ -48,7 +48,7 @@ const reasonsOf = async (id: string): Promise<string[]> =>
 
 const importLink = ({ id }: Account) => ({
   label: 'Import a file',
-  href: `/accounts/${id}?tab=manage&origin=financialHealth&originPeriod=rolling-90-days#import-file`,
+  href: `/accounts/${id}?tab=manage&origin=financialHealth&originFrom=2025-02-20#import-file`,
 });
 
 /** An Account whose Imports leave out 1 to 20 February 2025. */
@@ -125,7 +125,7 @@ describe('the FX rates', () => {
     openTestAccount(t.ctx, 'Euros', { currency: 'EUR', openingBalanceMinor });
   const link = {
     label: 'See the FX rates',
-    href: '/accounts?origin=financialHealth&originPeriod=rolling-90-days',
+    href: '/accounts?origin=financialHealth&originFrom=2025-02-20',
   };
 
   it('make a balance Partial when Stale and a foreign Currency is held', async () => {
@@ -177,7 +177,7 @@ describe("a Life policy's value", () => {
           text: 'Helvetia was last valued 19 Feb 2024, more than 15 months ago.',
           link: {
             label: 'Update its value',
-            href: `/accounts/pension/life-policies/${id}?origin=financialHealth&originPeriod=rolling-90-days`,
+            href: `/accounts/pension/life-policies/${id}?origin=financialHealth&originFrom=2025-02-20`,
           },
         },
       ],

@@ -8,7 +8,7 @@ import {
   seedEarlyStart,
 } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
-import { presetPeriod } from '@/lib/analytics/period';
+import type { Period } from '@/lib/analytics/period';
 import type { CategoryGroupType } from '@/lib/categories';
 import type { Account } from '../accounts';
 import { createCategory, createCategoryGroup } from '../categories';
@@ -17,8 +17,8 @@ import { createCategory, createCategoryGroup } from '../categories';
 
 const t = setupTestDatabase();
 
-/** Today is 20 May 2025: the last 30 days start on 21 April, the 30 before them on 22 March. */
-const PERIOD = presetPeriod('rolling-30-days');
+/** Today is 20 May 2025: the Period's 30 days start on 21 April, the 30 before them on 22 March. */
+const PERIOD: Period = { kind: 'custom', from: '2025-04-21' };
 const NOW = '2025-05-05';
 const EARLIER = '2025-04-05';
 

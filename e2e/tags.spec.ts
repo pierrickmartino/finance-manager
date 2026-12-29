@@ -162,12 +162,12 @@ test('manages Tags on their timeline, with each Tag’s totals and latest Transa
   // The Period changes in the URL, the Tag and filter kept; a Tag with nothing in it says so
   await page
     .getByRole('form', { name: 'Tags Period' })
-    .getByRole('link', { name: 'Last 30 days' })
+    .getByRole('link', { name: 'Year to date' })
     .click();
   await expect(page).toHaveURL(
-    new RegExp(`/tags\\?tag=[0-9a-f-]+&q=${suffix}&period=rolling-30-days$`),
+    new RegExp(`/tags\\?tag=[0-9a-f-]+&q=${suffix}&period=year-to-date$`),
   );
-  await expect(telecomPane).toContainText('Total · Last 30 days');
+  await expect(telecomPane).toContainText('Total · Year to date');
   await expect(telecomPane).toContainText('No activity in the Period');
   await expect(tagLaneRow(page, telecom)).toContainText('Nothing counted');
 
@@ -175,10 +175,10 @@ test('manages Tags on their timeline, with each Tag’s totals and latest Transa
   await filter.fill(telecom);
   await filter.press('Enter');
   await expect(page).toHaveURL(/q=Telco/);
-  await expect(page).toHaveURL(/period=rolling-30-days/);
+  await expect(page).toHaveURL(/period=year-to-date/);
   await expect(page).not.toHaveURL(/tag=/);
   await tagLane(page, telecom).click();
-  await expect(page).toHaveURL(/period=rolling-30-days/);
+  await expect(page).toHaveURL(/period=year-to-date/);
 
   // A new Tag opens straight away; it has no Transactions yet
   await addTag(page, work);
@@ -442,7 +442,7 @@ test('opens the Transactions behind a Tag’s total, out and in, and returns to 
 }) => {
   const suffix = Date.now().toString(36);
   const name = await seedRenovation(suffix);
-  await page.goto(`/tags?q=${suffix}&sort=spend&period=rolling-30-days`);
+  await page.goto(`/tags?q=${suffix}&sort=spend&period=year-to-date`);
   await tagLane(page, name).click();
   const pane = page.getByRole('region', { name: `Tag ${name}` });
   const rows = page.locator('tbody tr');
@@ -458,9 +458,9 @@ test('opens the Transactions behind a Tag’s total, out and in, and returns to 
 
     await page.getByRole('link', { name: 'Back to Tags' }).click();
     await expect(page).toHaveURL(
-      new RegExp(`/tags\\?tag=[0-9a-f-]+&q=${suffix}&sort=spend&period=rolling-30-days$`),
+      new RegExp(`/tags\\?tag=[0-9a-f-]+&q=${suffix}&sort=spend&period=year-to-date$`),
     );
-    await expect(pane).toContainText('Total · Last 30 days');
+    await expect(pane).toContainText('Total · Year to date');
   }
 });
 
@@ -475,9 +475,9 @@ test('opens the Transactions behind a Tag’s Category and returns to the same T
   await expect(pane).toBeVisible();
   await page
     .getByRole('form', { name: 'Tags Period' })
-    .getByRole('link', { name: 'Last 30 days' })
+    .getByRole('link', { name: 'Year to date' })
     .click();
-  await expect(pane).toContainText('Total · Last 30 days');
+  await expect(pane).toContainText('Total · Year to date');
 
   // Unclassified comes last, though it is money in: the two add up to the total, CHF -20.00.
   const categories = pane.getByRole('list', { name: `Categories of ${name}` });
@@ -496,9 +496,9 @@ test('opens the Transactions behind a Tag’s Category and returns to the same T
 
     await page.getByRole('link', { name: 'Back to Tags' }).click();
     await expect(page).toHaveURL(
-      new RegExp(`/tags\\?tag=[0-9a-f-]+&q=${suffix}&period=rolling-30-days$`),
+      new RegExp(`/tags\\?tag=[0-9a-f-]+&q=${suffix}&period=year-to-date$`),
     );
-    await expect(pane).toContainText('Total · Last 30 days');
+    await expect(pane).toContainText('Total · Year to date');
   }
 });
 
@@ -599,8 +599,8 @@ test('keeps the only bar of a Tag within one month slim, its whole width still a
   page,
 }) => {
   const suffix = Date.now().toString(36);
-  const name = await seedTrendTag(suffix);
-  await page.goto(`/tags?q=${suffix}&period=rolling-30-days`);
+  const name = await seedRenovation(suffix);
+  await page.goto(`/tags?q=${suffix}&period=year-to-date`);
   await tagLane(page, name).click();
   const bars = page.getByRole('figure', { name: `${name} by month` }).getByRole('link');
   await expect(bars).toHaveCount(1);

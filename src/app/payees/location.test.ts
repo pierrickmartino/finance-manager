@@ -62,7 +62,7 @@ describe('payeesLocationOf', () => {
     const location = {
       payeeId: 'p1',
       query: 'café & co',
-      period: 'quarter-to-date',
+      period: 'year-to-date',
     } as const;
     expect(payeesLocationOf(paramsOf(payeesHref(location)))).toEqual(location);
   });

@@ -37,12 +37,12 @@ describe('categoriesLocationOf', () => {
   });
 
   test('reads back what categoriesHref writes', () => {
-    const href = categoriesHref({ groupId: 'g1', categoryId: 'c1', period: 'quarter-to-date' });
+    const href = categoriesHref({ groupId: 'g1', categoryId: 'c1', period: 'year-to-date' });
     const params = Object.fromEntries(new URL(href, 'http://localhost').searchParams);
     expect(categoriesLocationOf(params)).toEqual({
       groupId: 'g1',
       categoryId: 'c1',
-      period: 'quarter-to-date',
+      period: 'year-to-date',
     });
   });
 });

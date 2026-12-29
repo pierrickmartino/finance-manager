@@ -51,8 +51,8 @@ export const isPlainClick = (event: MouseEvent) =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 /**
- * The Period control (ADR-0021, ADR-0025): the offered common presets as segment links (30D,
- * 90D, YTD, 12M, All), then More, a dropdown of the other offered ones that names the chosen one
+ * The Period control (ADR-0021, ADR-0025): the offered common presets as segment links (YTD,
+ * 12M, 24M, 36M, All), then More, a dropdown of the other offered ones that names the chosen one
  * when it is one of them. Picking a preset reads the page over it at once. Each page builds its
  * own links (`href`, `action`), so its URL keeps what it needs.
  */

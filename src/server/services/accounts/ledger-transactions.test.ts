@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
-import { lastThirtyDays, ledgerAccount, transactionRows } from '@test/support/ledger';
+import { lastTwelveMonths, ledgerAccount, transactionRows } from '@test/support/ledger';
 import { seedTransactions } from '@test/support/transactions';
 import { createCategory, createCategoryGroup } from '../categories';
 import { splitTransaction } from '../transactions';
@@ -25,7 +25,7 @@ describe('readLedger: Transaction rows', () => {
     ]);
     await editClassification(t.ctx, withPayee!, { payeeName: 'Coop' });
 
-    const ledger = await lastThirtyDays(t.ctx, current.id);
+    const ledger = await lastTwelveMonths(t.ctx, current.id);
 
     expect(transactionRows(ledger).map((row) => [row.id, row.name])).toEqual([
       [withPayee, 'Coop'],
@@ -48,7 +48,7 @@ describe('readLedger: Transaction rows', () => {
       const groceries = await category('Groceries');
       await editClassification(t.ctx, groceriesRow!, { categoryId: groceries.id });
 
-      const ledger = await lastThirtyDays(t.ctx, current.id);
+      const ledger = await lastTwelveMonths(t.ctx, current.id);
 
       expect(transactionRows(ledger).map((row) => [row.id, row.classification])).toEqual([
         [groceriesRow, { kind: 'category', name: 'Groceries' }],
@@ -67,7 +67,7 @@ describe('readLedger: Transaction rows', () => {
         { amountMinor: -5_000, categoryId: home.id },
       ]);
 
-      const ledger = await lastThirtyDays(t.ctx, current.id);
+      const ledger = await lastTwelveMonths(t.ctx, current.id);
 
       expect(transactionRows(ledger)).toEqual([
         expect.objectContaining({
@@ -95,7 +95,7 @@ describe('readLedger: Transaction rows', () => {
         sides: [transactionSide(withdrawal!), transactionSide(received!)],
       });
 
-      const ledger = await lastThirtyDays(t.ctx, current.id);
+      const ledger = await lastTwelveMonths(t.ctx, current.id);
 
       expect(transactionRows(ledger).map((row) => row.classification)).toEqual([
         { kind: 'transfer', direction: 'to', accountName: 'Savings' },
@@ -122,8 +122,8 @@ describe('readLedger: Transaction rows', () => {
       });
 
       const [currentLedger, savingsLedger] = [
-        await lastThirtyDays(t.ctx, current.id),
-        await lastThirtyDays(t.ctx, savings.id),
+        await lastTwelveMonths(t.ctx, current.id),
+        await lastTwelveMonths(t.ctx, savings.id),
       ];
 
       expect(transactionRows(currentLedger)[0]!.classification).toEqual({

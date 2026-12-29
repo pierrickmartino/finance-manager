@@ -4,7 +4,6 @@ import { setupTestDatabase } from '@test/support/db';
 import { indicatorOf, readHealth } from '@test/support/financial-health';
 import { dimensionOf } from '@/lib/financial-health/indicator';
 import { openTestAccount } from '@test/support/tax';
-import { presetPeriod } from '@/lib/analytics/period';
 import type { FinancialHealth } from '@/lib/financial-health/indicator';
 import type { CategoryChange } from '@/lib/financial-health/spending';
 import type { Account } from '../accounts';
@@ -13,7 +12,7 @@ import { splitTransaction } from '../transactions';
 
 /**
  * Financial health's Spending structure: how Expense moves, how concentrated it is and which
- * Categories moved it. Today is 20 May 2025: Last 90 days starts on 20 February, and its
+ * Categories moved it. Today is 20 May 2025: the Period starts on 20 February, and its
  * Comparison period runs from 22 November 2024 to 19 February 2025.
  */
 
@@ -100,10 +99,7 @@ describe('Expense growth', () => {
     ]);
     // Both stretches, as booked.
     expect((await openDrill(t.ctx, growth.href)).sumChfMinor).toBe(-450_000);
-    expect(originOf(growth.href!)).toEqual({
-      kind: 'financialHealth',
-      period: presetPeriod('rolling-90-days'),
-    });
+    expect(growth.href).toContain('origin=financialHealth&originFrom=2025-02-20');
   });
 
   it('is unavailable, and says why, when the Transactions cover too little of the Comparison period', async () => {

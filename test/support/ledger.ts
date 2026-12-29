@@ -14,10 +14,10 @@ import { commitImport, previewImport, type UploadedFile } from '@/server/service
  * Shared fixtures for the Ledger's service tests (src/server/services/accounts/ledger*.test.ts).
  */
 
-/** "Last 30 days" read on 31 October 2025: 2 to 31 October. */
+/** "Last 12 months" read on 31 October 2025: from 1 November 2024, twelve whole months. */
 export const TODAY = '2025-10-31';
 
-/** A CHF Account of its own Bank, opening at CHF 1'000 on 1 January 2025 unless told otherwise. */
+/** A CHF Account of its own Bank, opening at CHF 1'000 on 1 January 2024 unless told otherwise. */
 export async function ledgerAccount(
   ctx: ServiceContext,
   name = 'Current',
@@ -32,13 +32,16 @@ export async function ledgerAccount(
     kind: 'current',
     importFormat: 'ubs_csv',
     openingBalanceMinor: opening.openingBalanceMinor ?? 100_000,
-    openingDate: opening.openingDate ?? '2025-01-01',
+    openingDate: opening.openingDate ?? '2024-01-01',
   });
 }
 
-/** The Account's Ledger over Last 30 days on `TODAY`. */
-export const lastThirtyDays = (ctx: ServiceContext, accountId: string): Promise<Ledger> =>
-  readLedger(ctx, { accountId, preset: 'rolling-30-days', today: TODAY });
+/**
+ * The Account's Ledger over Last 12 months on `TODAY`; over All time, as in the app, for an Account
+ * whose data starts later.
+ */
+export const lastTwelveMonths = (ctx: ServiceContext, accountId: string): Promise<Ledger> =>
+  readLedger(ctx, { accountId, preset: 'rolling-12-months', today: TODAY });
 
 /** The Ledger's Transaction rows, in Ledger order. */
 export const transactionRows = (ledger: Ledger): LedgerTransactionRow[] =>

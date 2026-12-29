@@ -137,7 +137,7 @@ describe('Category totals', () => {
     }
   });
 
-  it('nets only the days of a shorter Period, Quarter to date by month', async () => {
+  it('nets only the days of a shorter Period, Year to date by month', async () => {
     const ubs = await seedAccount(t.ctx, 'UBS');
     const groceries = await category('Groceries');
     await seedClassified(t.ctx, ubs, [
@@ -145,7 +145,7 @@ describe('Category totals', () => {
       { bookingDate: '2025-01-01', amountMinor: -1000, classify: { categoryId: groceries.id } },
     ]);
 
-    const total = await totalOf(groceries.id, 'quarter-to-date');
+    const total = await totalOf(groceries.id, 'year-to-date');
 
     expect(total.totalMinor).toBe(-1000);
     expect(total.intervals.map((interval) => interval.key)).toEqual([

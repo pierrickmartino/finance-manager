@@ -30,6 +30,9 @@ const searchOf = (page: Page) => Object.fromEntries(new URL(page.url()).searchPa
 const cardPeriod = (page: Page, name: string) =>
   region(page, name).getByLabel(`Period for ${name}`, { exact: true });
 
+/** Profit per interval over Last 12 months: the 13 months it reaches into, then the Total. */
+const MONTHLY_COLUMNS = 14;
+
 const cardPeriodMark = (page: Page, name: string) =>
   region(page, name).getByTestId('card-period-mark');
 
@@ -47,7 +50,7 @@ test("pinning Spending by Category reads it over its own Period, which it keeps 
   const picker = cardPeriod(page, name);
 
   // Unpinned: it follows the page's Period as a ring, and shows no mark.
-  await page.goto('/analytics?period=rolling-90-days');
+  await page.goto('/analytics?period=rolling-12-months');
   await expect(section.getByRole('link', { name: furniturePart(group) })).toBeVisible();
   await expect(section.getByTestId('ring')).toBeVisible();
   await expect(picker).toHaveValue('');
@@ -56,12 +59,12 @@ test("pinning Spending by Category reads it over its own Period, which it keeps 
   await expect(page.getByTestId('pinned-count')).toHaveCount(0);
 
   // Pinned by keyboard: read over Since last year, its preset marked; the rest of the page
-  // still reads Last 90 days.
+  // still reads Last 12 months.
   await picker.focus();
   await picker.selectOption('this-year-and-last-1');
   await expect
     .poll(() => searchOf(page))
-    .toEqual({ period: 'rolling-90-days', 'spending-by-category': 'this-year-and-last-1' });
+    .toEqual({ period: 'rolling-12-months', 'spending-by-category': 'this-year-and-last-1' });
   // The header's mark names the pinned Period.
   await expect(cardPeriodMark(page, name)).toHaveText(`Pinned to Since ${LAST_YEAR}`);
   // What a pin means, said by the chip and, for the page, by the Period control.
@@ -73,9 +76,9 @@ test("pinning Spending by Category reads it over its own Period, which it keeps 
   await expect(
     region(page, 'Key figures')
       .getByRole('group', { name: 'Net cash flow', exact: true })
-      .getByText('Last 90 days', { exact: true }),
+      .getByText('Last 12 months', { exact: true }),
   ).toBeVisible();
-  expect((await columns(page, 'Profit per interval')).length).toBeLessThanOrEqual(5);
+  expect((await columns(page, 'Profit per interval')).length).toBe(MONTHLY_COLUMNS);
 
   // A pick equal to the page's Period is a pin too, and the page's Period moving leaves it be.
   await pickPeriod(page, 'year-to-date');
@@ -115,7 +118,7 @@ test("on a phone a pinned Card's Period dropdown and mark fit its header", async
   const name = 'Spending by Category';
   await page.setViewportSize({ width: 390, height: 844 });
 
-  await page.goto('/analytics?period=rolling-90-days&spending-by-category=this-year-and-last-4');
+  await page.goto('/analytics?period=rolling-12-months&spending-by-category=this-year-and-last-4');
   const section = region(page, name);
   await expect(cardPeriodMark(page, name)).toBeVisible();
 
@@ -154,19 +157,19 @@ test('pinning Income vs. expense and Profit per interval reads them over Since l
   await seedOldPurchase(suffix);
   const name = 'Profit per interval';
   const bothPinned = {
-    period: 'rolling-90-days',
+    period: 'rolling-12-months',
     'income-vs-expense': 'this-year-and-last-1',
     'profit-per-interval': 'this-year-and-last-1',
   };
 
-  // Unpinned: by month, as the page's Last 90 days.
-  await page.goto('/analytics?period=rolling-90-days');
-  expect((await columns(page, name)).length).toBeLessThanOrEqual(5);
+  // Unpinned: by month, as the page's Last 12 months.
+  await page.goto('/analytics?period=rolling-12-months');
+  expect((await columns(page, name)).length).toBe(MONTHLY_COLUMNS);
 
   await cardPeriod(page, 'Income vs. expense').selectOption('this-year-and-last-1');
   await expect
     .poll(() => searchOf(page))
-    .toEqual({ period: 'rolling-90-days', 'income-vs-expense': 'this-year-and-last-1' });
+    .toEqual({ period: 'rolling-12-months', 'income-vs-expense': 'this-year-and-last-1' });
   await expect(cardPeriodMark(page, 'Income vs. expense')).toHaveText(
     `Pinned to Since ${LAST_YEAR}`,
   );
@@ -189,7 +192,7 @@ test('pinning Income vs. expense and Profit per interval reads them over Since l
   const { 'profit-per-interval': _unpinned, ...others } = bothPinned;
   await expect.poll(() => searchOf(page)).toEqual(others);
   await expect(cardPeriodMark(page, name)).toHaveCount(0);
-  await expect.poll(async () => (await columns(page, name)).length).toBeLessThanOrEqual(5);
+  await expect.poll(async () => (await columns(page, name)).length).toBe(MONTHLY_COLUMNS);
 });
 
 test('a former Categories per interval, Net cash flow or Income and expense per interval pin is ignored: Analytics reads as usual, keeping the other pins', async ({
@@ -199,7 +202,7 @@ test('a former Categories per interval, Net cash flow or Income and expense per 
   await seedSalary(suffix);
 
   await page.goto(
-    '/analytics?period=rolling-90-days&categories-per-interval=this-year-and-last-4&net-cash-flow=all-time&income-and-expense-per-interval=all-time&profit-per-interval=this-year-and-last-1',
+    '/analytics?period=rolling-12-months&categories-per-interval=this-year-and-last-4&net-cash-flow=all-time&income-and-expense-per-interval=all-time&profit-per-interval=this-year-and-last-1',
   );
 
   await expect(cardPeriodMark(page, 'Profit per interval')).toHaveText(
@@ -237,7 +240,7 @@ test("pinning Profit and loss compares it with its own Comparison period, the Ke
     (await link.getAttribute('aria-label'))!;
 
   // Unpinned: it shares the Key figures' comparison and shows no mark.
-  await page.goto('/analytics?period=rolling-90-days');
+  await page.goto('/analytics?period=rolling-12-months');
   await expect(statementChange('Income')).toBeVisible();
   await expect(picker).toHaveValue('');
   await expect(cardPeriodMark(page, name)).toHaveCount(0);
@@ -248,12 +251,12 @@ test("pinning Profit and loss compares it with its own Comparison period, the Ke
   expect(unpinned).toBe(keyFigures[1]);
 
   // Pinned to Year to date: compared with the same stretch of last year, the Key figures still
-  // compared over Last 90 days.
+  // compared over Last 12 months.
   await picker.focus();
   await picker.selectOption('year-to-date');
   await expect
     .poll(() => searchOf(page))
-    .toEqual({ period: 'rolling-90-days', 'profit-and-loss': 'year-to-date' });
+    .toEqual({ period: 'rolling-12-months', 'profit-and-loss': 'year-to-date' });
   await expect(cardPeriodMark(page, name)).toHaveText('Pinned to Year to date');
   for (const row of ['Income', 'Expense', 'Profit', 'Net cash flow']) {
     await expect(statementChange(row)).toHaveAccessibleName(
@@ -265,10 +268,10 @@ test("pinning Profit and loss compares it with its own Comparison period, the Ke
   ).toEqual(keyFigures);
 
   // The page's Period moving leaves the pin be.
-  await pickPeriod(page, 'rolling-30-days');
+  await pickPeriod(page, 'rolling-24-months');
   await expect
     .poll(() => searchOf(page))
-    .toEqual({ period: 'rolling-30-days', 'profit-and-loss': 'year-to-date' });
+    .toEqual({ period: 'rolling-24-months', 'profit-and-loss': 'year-to-date' });
   await expect(picker).toHaveValue('year-to-date');
   await expect(statementChange('Income')).toHaveAccessibleName(
     new RegExp(` vs 01\\.01\\.${LAST_YEAR}( – [\\d.]+)?$`),
@@ -287,12 +290,12 @@ test("pinning Profit and loss compares it with its own Comparison period, the Ke
   await page.getByRole('link', { name: 'Back to Analytics' }).click();
   await expect
     .poll(() => searchOf(page))
-    .toEqual({ period: 'rolling-30-days', 'profit-and-loss': 'year-to-date' });
+    .toEqual({ period: 'rolling-24-months', 'profit-and-loss': 'year-to-date' });
   await expect(cardPeriodMark(page, name)).toBeVisible();
 
   // Same as page: the pin and its mark go, and it shares the Key figures' comparison again.
   await picker.selectOption({ value: '' });
-  await expect.poll(() => searchOf(page)).toEqual({ period: 'rolling-30-days' });
+  await expect.poll(() => searchOf(page)).toEqual({ period: 'rolling-24-months' });
   await expect(cardPeriodMark(page, name)).toHaveCount(0);
   await expect(statementChange('Net cash flow')).toHaveAccessibleName(
     await nameOf(keyFigureChange('Net cash flow')),
@@ -304,14 +307,14 @@ test("the pinned Cards' note sets every one back to the page's Period at once, k
 }) => {
   await seedSalary(Date.now());
   await page.goto(
-    '/analytics?period=rolling-90-days&spending-by-category=all-time&profit-per-interval=year-to-date',
+    '/analytics?period=rolling-12-months&spending-by-category=all-time&profit-per-interval=year-to-date',
   );
   const note = page.getByTestId('pinned-count');
   await expect(note).toContainText('2 Cards keep their own Period when this one changes.');
 
   await note.getByRole('link', { name: 'Unpin all' }).click();
 
-  await expect.poll(() => searchOf(page)).toEqual({ period: 'rolling-90-days' });
+  await expect.poll(() => searchOf(page)).toEqual({ period: 'rolling-12-months' });
   await expect(note).toHaveCount(0);
   await expect(cardPeriodMark(page, 'Spending by Category')).toHaveCount(0);
 });
@@ -325,49 +328,49 @@ test("pinning the EUR FX rate reads it over its own Period, which it keeps when 
   const suffix = Date.now();
   await seedSalary(suffix);
   await seedOldPurchase(suffix);
-  // Each preset starts after a different rate: Last 30 days after 0.9000, Last 60 days after
-  // 0.9100, Last 90 days after 0.9200.
+  // Each preset starts after a different rate: Last 12 months after 0.9000, Last 24 months
+  // after 0.9100, Last 36 months after 0.9200.
   const restore = await seedEurRates([
-    [addDays(TODAY, -100), '0.92'],
-    [addDays(TODAY, -70), '0.91'],
-    [addDays(TODAY, -50), '0.90'],
+    [addDays(TODAY, -1130), '0.92'],
+    [addDays(TODAY, -760), '0.91'],
+    [addDays(TODAY, -400), '0.90'],
     [addDays(TODAY, -3), '0.9306'],
   ]);
   const name = 'EUR FX rate';
   const picker = cardPeriod(page, name);
   try {
-    await page.goto('/analytics?period=rolling-30-days');
+    await page.goto('/analytics?period=rolling-12-months');
     await expect(rateStart(page)).toHaveText('0.9000');
     await expect(cardPeriodMark(page, name)).toHaveCount(0);
 
-    await picker.selectOption('rolling-90-days');
+    await picker.selectOption('rolling-36-months');
     await expect
       .poll(() => searchOf(page))
-      .toEqual({ period: 'rolling-30-days', 'eur-fx-rate': 'rolling-90-days' });
-    await expect(cardPeriodMark(page, name)).toHaveText('Pinned to Last 90 days');
+      .toEqual({ period: 'rolling-12-months', 'eur-fx-rate': 'rolling-36-months' });
+    await expect(cardPeriodMark(page, name)).toHaveText('Pinned to Last 36 months');
     await expect(rateStart(page)).toHaveText('0.9200');
 
     // The page's Period moves; the pin stays (unpinned, it would start at 0.9100).
-    await pickPeriod(page, 'rolling-60-days');
+    await pickPeriod(page, 'rolling-24-months');
     await expect
       .poll(() => searchOf(page))
-      .toEqual({ period: 'rolling-60-days', 'eur-fx-rate': 'rolling-90-days' });
-    await expect(picker).toHaveValue('rolling-90-days');
+      .toEqual({ period: 'rolling-24-months', 'eur-fx-rate': 'rolling-36-months' });
+    await expect(picker).toHaveValue('rolling-36-months');
     await expect(rateStart(page)).toHaveText('0.9200');
 
     // Another Card's Drill-down carries the pin, and the way back keeps it.
     await region(page, 'Profit per interval').getByRole('link').first().click();
-    await expect(page).toHaveURL(/\/drill\?.*originEurFxRate=rolling-90-days/);
+    await expect(page).toHaveURL(/\/drill\?.*originEurFxRate=rolling-36-months/);
     await page.getByRole('link', { name: 'Back to Analytics' }).click();
     await expect
       .poll(() => searchOf(page))
-      .toEqual({ period: 'rolling-60-days', 'eur-fx-rate': 'rolling-90-days' });
+      .toEqual({ period: 'rolling-24-months', 'eur-fx-rate': 'rolling-36-months' });
     await expect(cardPeriodMark(page, name)).toBeVisible();
     await expect(rateStart(page)).toHaveText('0.9200');
 
-    // Same as page: it reads the page's Last 60 days again.
+    // Same as page: it reads the page's Last 24 months again.
     await picker.selectOption({ value: '' });
-    await expect.poll(() => searchOf(page)).toEqual({ period: 'rolling-60-days' });
+    await expect.poll(() => searchOf(page)).toEqual({ period: 'rolling-24-months' });
     await expect(cardPeriodMark(page, name)).toHaveCount(0);
     await expect(rateStart(page)).toHaveText('0.9100');
   } finally {
@@ -381,7 +384,7 @@ test("on a phone the pinned EUR FX rate's Period dropdown and mark fit its heade
   const name = 'EUR FX rate';
   await page.setViewportSize({ width: 390, height: 844 });
 
-  await page.goto('/analytics?period=rolling-90-days&eur-fx-rate=this-year-and-last-4');
+  await page.goto('/analytics?period=rolling-12-months&eur-fx-rate=this-year-and-last-4');
   const card = (await region(page, name).boundingBox())!;
   await expect(cardPeriodMark(page, name)).toBeVisible();
   for (const part of [cardPeriod(page, name), cardPeriodMark(page, name)]) {
