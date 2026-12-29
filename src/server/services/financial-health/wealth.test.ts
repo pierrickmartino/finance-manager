@@ -238,7 +238,6 @@ describe('the change in Net worth', () => {
 
     const health = await readHealth(t.ctx);
 
-    expect(wealthOf(health).keyIndicatorId).toBe('netWorthChange');
     expect(indicatorOf(health, 'netWorthChange').change).not.toBeNull();
   });
 

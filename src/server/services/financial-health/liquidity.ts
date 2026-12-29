@@ -253,7 +253,6 @@ export async function liquidity(health: HealthReading): Promise<DimensionResult<
     links: hasLifePolicy ? [{ label: 'See the Life policies', href: PENSION_PATH }] : [],
   };
   return {
-    keyIndicatorId: 'liquidAssetCoverage',
     indicators: [
       liquidAssetsIndicator(assets, today, balances),
       await coverageIndicator(health, assets, balances),

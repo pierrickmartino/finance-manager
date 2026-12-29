@@ -21,8 +21,7 @@ export const metadata: Metadata = { title: `${FINANCIAL_HEALTH} · Finance Manag
 /**
  * Financial health (GLOSSARY, ADR-0062): what the figures of Analytics mean, read over the Period
  * preset in the URL's `period` (Last 12 months when missing or unknown), with no Card Period. The
- * header renders at once; the key indicators and the dimensions stream in behind their placeholder
- * and error boundary. Every figure comes from its service, `loadFinancialHealth`.
+ * header renders at once; the register streams in behind its placeholder and error boundary. Every figure comes from its service, `loadFinancialHealth`.
  */
 export default async function FinancialHealthPage({
   searchParams,

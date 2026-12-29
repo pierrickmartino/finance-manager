@@ -46,12 +46,12 @@ interface BridgeRowProps {
 function BridgeRow({ label, href, figure, mark, isEnd = false }: BridgeRowProps) {
   return (
     <li
-      className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-1.5 text-sm sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_8rem] ${isEnd ? 'font-medium' : ''}`}
+      className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-1.5 text-sm @xl:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_8rem] ${isEnd ? 'font-medium' : ''}`}
     >
       <span>{label}</span>
       <span
         aria-hidden
-        className="relative order-last col-span-2 h-4 overflow-hidden rounded-sm bg-sunken sm:order-none sm:col-span-1"
+        className="relative order-last col-span-2 h-4 overflow-hidden rounded-sm bg-sunken @xl:order-none @xl:col-span-1"
       >
         {/* Inset, so a mark at either end shows whole. */}
         <span className="absolute inset-x-0.5 inset-y-0">{mark}</span>

@@ -30,7 +30,6 @@ export async function incomeStability(
   if (!income) throw new Error('The Profit and loss has no "income" row');
   const { months, indicators } = monthlyIncome(monthly, monthlyConfidence);
   return {
-    keyIndicatorId: 'incomeGrowth',
     indicators: [
       await flowGrowthIndicator(health, 'income', income),
       largestIncomeCategoryShareIndicator({ income, largest, reading, confidence }),

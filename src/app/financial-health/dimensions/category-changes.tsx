@@ -90,7 +90,7 @@ export function CategoryChangesChart({ changes }: { changes: CategoryChanges }):
         </span>
       </figcaption>
       {note === null && (
-        <div className="grid gap-x-10 gap-y-5 lg:grid-cols-2">
+        <div className="grid gap-x-10 gap-y-5 @2xl:grid-cols-2">
           {SIDES.map(({ id, label: side, none, bar }) => (
             <div key={id} className="min-w-0">
               <p className={GROUP_LABEL_CLASS}>{side}</p>

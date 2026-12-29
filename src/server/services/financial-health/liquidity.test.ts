@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixToday, loadSection, openDrill, seedClassified } from '@test/support/analytics';
 import { setupTestDatabase } from '@test/support/db';
 import { indicatorOf, readHealth, SINCE_20_FEBRUARY } from '@test/support/financial-health';
-import { dimensionOf } from '@/lib/financial-health/indicator';
 import { seedLifePolicy } from '@test/support/pension';
 import { openTestAccount } from '@test/support/tax';
 import { seedTransactions } from '@test/support/transactions';
@@ -216,14 +215,6 @@ describe('Liquid asset coverage', () => {
       value: null,
       confidence: { level: 'unavailable', reasons: [{ text: `Liquid assets are ${state}.` }] },
     });
-  });
-
-  it('stands in the key indicator row', async () => {
-    await seedExpenses('2024-01-01', monthly('2024-05'));
-
-    const { dimensions } = await readHealth(t.ctx);
-
-    expect(dimensionOf({ dimensions }, 'liquidity').keyIndicatorId).toBe('liquidAssetCoverage');
   });
 });
 

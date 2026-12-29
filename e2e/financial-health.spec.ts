@@ -27,18 +27,28 @@ import { withServices } from './support/services';
 import { seedUbsAccount } from './support/transactions';
 
 /**
- * Financial health (GLOSSARY, ADR-0062): its one Period control, its key indicators, and its
- * dimensions' tables, whose rows open in place and whose values open their data and lead back.
+ * Financial health (GLOSSARY, ADR-0062, ADR-0063): its one Period control, and its register, whose
+ * rows open in the pane beside it and whose values open their data and lead back.
  * What each indicator says is tested at its service (src/server/services/financial-health).
  */
 
 const NAME = 'Financial health';
 
-/** An indicator's row in its dimension's table, by the button that opens it, Partial or not. */
-const indicatorButton = (page: Page, dimension: string, name: string) =>
-  region(page, dimension).getByRole('button', {
-    name: new RegExp(`^${name} (Partial )?(Over|On|Last)`),
-  });
+const register = (page: Page) => page.getByRole('table', { name: 'Financial indicators' });
+
+/** An indicator's button in the register, Partial or not. */
+const indicatorButton = (page: Page, name: string) =>
+  register(page).getByRole('button', { name: new RegExp(`^${name} (Partial )?(Over|On|Last)`) });
+
+/** Opens an indicator's row; the pane that says how it is worked out. */
+async function openIndicator(page: Page, name: string): Promise<Locator> {
+  const button = indicatorButton(page, name);
+  await hydrated(button);
+  await button.click();
+  const pane = region(page, name);
+  await expect(pane).toBeVisible();
+  return pane;
+}
 
 /** An Account opened today with money on it, which Net worth gains all at once; its id. */
 async function seedOpenedToday(name: string, openingBalanceMinor: number): Promise<string> {
@@ -75,7 +85,7 @@ test('opens from the Pages menu right after Analytics, and reads the Period pick
   await expect(page).toHaveURL(/\/financial-health$/);
   await expect(page.getByRole('heading', { level: 1, name: NAME })).toBeVisible();
   await expectPeriod(page, 'rolling-12-months');
-  const rate = region(page, 'Key indicators').getByRole('group', { name: 'Profit rate' });
+  const rate = register(page).getByRole('row', { name: /^Profit rate/ });
   await expect(rate.getByRole('link').first()).toHaveText(/%$/);
 
   await pickPeriod(page, 'rolling-24-months');
@@ -90,25 +100,29 @@ test('says when the URL names an unknown Period, and reads Last 12 months', asyn
   await expectPeriod(page, 'rolling-12-months');
 });
 
-test('a row opens by keyboard to how its indicator is worked out', async ({ page }) => {
+test('one row is always open in the pane, and the arrow keys walk them', async ({ page }) => {
   await seedSalary(Date.now());
   await page.goto('/financial-health?period=rolling-24-months');
-  const button = indicatorButton(page, 'Profitability', 'Profit rate');
-  await hydrated(button);
-  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  const profit = indicatorButton(page, 'Profit');
+  const rate = indicatorButton(page, 'Profit rate');
+  await openIndicator(page, 'Profit');
+  await expect(profit).toHaveAttribute('aria-expanded', 'true');
 
-  await button.focus();
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
 
-  await expect(button).toHaveAttribute('aria-expanded', 'true');
-  const details = page.getByRole('group', { name: 'How Profit rate is worked out' });
+  await expect(rate).toBeFocused();
+  await expect(rate).toHaveAttribute('aria-expanded', 'true');
+  await expect(profit).toHaveAttribute('aria-expanded', 'false');
+  const details = region(page, 'Profit rate').getByRole('group', {
+    name: 'How Profit rate is worked out',
+  });
   await expect(details.getByText('Profit ÷ Income')).toBeVisible();
   for (const part of ['Income', 'Formula', 'Dates', 'Data confidence', 'Limits']) {
     await expect(details.getByText(part, { exact: true })).toBeVisible();
   }
 
-  await page.keyboard.press('Space');
-  await expect(details).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(details).toBeVisible();
 });
 
 test('a Partial indicator says so while closed, and why with the way to fix it once open', async ({
@@ -117,7 +131,7 @@ test('a Partial indicator says so while closed, and why with the way to fix it o
   await seedSalary(Date.now());
   const { id, name } = await seedUbsAccount('Partial');
   await page.goto('/financial-health?period=rolling-24-months');
-  const button = indicatorButton(page, 'Profitability', 'Profit');
+  const button = indicatorButton(page, 'Profit');
   await hydrated(button);
   await expect(button).toHaveAccessibleName(/^Profit Partial /);
 
@@ -149,15 +163,15 @@ test('a doubt about the Comparison period alone stands beside the change, and is
   });
   // The Gap, some 545 days ago, falls in the 12 months before the last 12.
   await page.goto('/financial-health?period=rolling-12-months');
-  const button = indicatorButton(page, 'Profitability', 'Profit');
+  const button = indicatorButton(page, 'Profit');
   await hydrated(button);
   await expect(
-    region(page, 'Profitability')
+    register(page)
       .getByRole('row', { name: /^Profit / })
       .first()
       .getByRole('cell')
       .last(),
-  ).toContainText(/vs .* Partial change$/);
+  ).toContainText(/Partial change$/);
 
   await button.click();
 
@@ -166,21 +180,22 @@ test('a doubt about the Comparison period alone stands beside the change, and is
   await expect(details.getByText(`${name} has a Gap: no Import covers `)).toBeVisible();
 });
 
-test('a key indicator says the days it reads, and that its data is Partial', async ({ page }) => {
+test('the register cuts down to what is Partial or Unavailable', async ({ page }) => {
   await seedSalary(Date.now());
   await seedUbsAccount('Never imported');
   await page.goto('/financial-health?period=rolling-24-months');
-  const key = region(page, 'Key indicators');
-  const date = String.raw`\d{2}\.\d{2}\.\d{4}`;
+  await hydrated(indicatorButton(page, 'Profit rate'));
+  const show = page.getByRole('group', { name: 'Show' });
+  const doubts = show.getByRole('button', { name: /^Partial or Unavailable \d+$/ });
 
-  const rate = key.getByRole('group', { name: 'Profit rate' });
-  await expect(rate).toContainText(new RegExp(`Over the Period, ${date} – ${date}`));
-  await expect(rate.getByText('Partial data', { exact: true })).toBeVisible();
-  await expect(key.getByRole('group', { name: 'Debt-to-asset ratio' })).toContainText(
-    new RegExp(`On ${date}`),
-  );
-  await expect(key.getByRole('group', { name: 'Liquid asset coverage' })).toContainText(
-    new RegExp(`complete months, ${date} – ${date}`),
+  await doubts.click();
+
+  await expect(doubts).toHaveAttribute('aria-pressed', 'true');
+  const rows = register(page).getByRole('button');
+  const count = Number((await doubts.textContent())!.match(/\d+$/)![0]);
+  await expect(rows).toHaveCount(count);
+  await expect(rows.filter({ hasText: 'Profit rate' })).toHaveAccessibleName(
+    /^Profit rate Partial Over the Period/,
   );
 });
 
@@ -197,7 +212,7 @@ test('Unclassified money opens the Transactions list, which leads back', async (
   });
   try {
     await page.goto('/financial-health?period=rolling-24-months');
-    const button = indicatorButton(page, 'Profitability', 'Profit');
+    const button = indicatorButton(page, 'Profit');
     await hydrated(button);
     await button.click();
     await page
@@ -244,8 +259,8 @@ test('Financial insights lead with what to watch, its figures, condition and dat
   const takeBack = await seedDeficit();
   try {
     await page.goto('/financial-health?period=rolling-24-months');
-    const insights = region(page, 'Financial insights');
-    const first = insights
+    // The page opens on the row telling the most important one.
+    const first = page
       .getByRole('list', { name: 'Financial insights' })
       .getByRole('listitem')
       .first();
@@ -254,7 +269,7 @@ test('Financial insights lead with what to watch, its figures, condition and dat
     await expect(first.getByText('To watch', { exact: true }).first()).toBeVisible();
     await expect(first.getByText(/leaves a Profit of CHF.-/)).toBeVisible();
     await expect(first.getByText('Rule FH-001. Profit is negative.')).toBeVisible();
-    await expect(insights.getByText(/thresholds, version 1, are heuristics/)).toBeVisible();
+    await expect(page.getByText(/thresholds, version 1, are heuristics/)).toBeVisible();
 
     await first.getByText('What it rests on').first().click();
     await expect(first.getByRole('heading', { name: 'Assumptions' }).first()).toBeVisible();
@@ -281,13 +296,12 @@ test('says when no rule found anything, and which were not checked', async ({ pa
       }),
     );
     await page.goto('/financial-health?period=year-to-date');
-    const insights = region(page, 'Financial insights');
 
     await expect(
-      insights.getByText('No rule found anything to report over this Period.'),
+      page.getByText('No rule found anything to report over this Period.'),
     ).toBeVisible();
     await expect(
-      insights
+      page
         .getByRole('list', { name: 'Rules not checked' })
         .getByText(/It needs a Period of at least 90 days: this one has \d+\./),
     ).toBeVisible();
@@ -336,17 +350,18 @@ async function seedEventfulYear(suffix: number): Promise<() => Promise<void>> {
     });
 }
 
-/** Each insight `seedEventfulYear` gives, with the dimension it stands in past the first five. */
+/** Each insight `seedEventfulYear` gives, with the row that tells it. */
 const EVENTFUL_INSIGHTS = [
-  { title: 'Deteriorating profitability', dimension: 'Profitability' },
-  { title: 'Irregular monthly Profit', dimension: 'Profitability' },
-  { title: 'Income Category concentration', dimension: 'Income stability' },
-  { title: 'Capital-driven negative cash flow', dimension: 'Wealth accumulation' },
-  { title: 'High liquid asset coverage', dimension: 'Liquidity and resilience' },
-  { title: 'Significant Category increase', dimension: 'Spending structure' },
+  { title: 'Deteriorating profitability', row: /^Profit rate / },
+  { title: 'Irregular monthly Profit', row: /^Profitable months / },
+  { title: 'Income Category concentration', row: /^Largest Income Category's share of Income / },
+  { title: 'Capital-driven negative cash flow', row: /^Net cash flow / },
+  { title: 'High liquid asset coverage', row: /^Liquid asset coverage / },
+  // It rests on no Financial indicator: its row is its own.
+  { title: 'Significant Category increase', row: /^Significant Category increase / },
 ];
 
-test('leads with five Financial insights, and tells the others in their dimension', async ({
+test('every Financial insight is told on a row, one that rests on no indicator on its own', async ({
   page,
 }) => {
   const suffix = Date.now();
@@ -355,25 +370,15 @@ test('leads with five Financial insights, and tells the others in their dimensio
   const takeBack = await seedEventfulYear(suffix);
   try {
     await page.goto('/financial-health');
-    const leading = region(page, 'Financial insights');
-    const itemsIn = (section: Locator) =>
-      section.getByRole('list', { name: 'Financial insights', exact: true }).locator('> li');
-    await expect(itemsIn(leading)).toHaveCount(5);
+    await hydrated(indicatorButton(page, 'Profit rate'));
+    await page.getByRole('button', { name: /^With a Financial insight \d+$/ }).click();
 
-    // Which comes last depends on the Data confidence earlier specs leave: each has one place.
-    const overflowing: string[] = [];
-    for (const { title, dimension } of EVENTFUL_INSIGHTS) {
-      const heading = page.getByRole('heading', { name: title, exact: true, level: 3 });
-      const isLeading = (await itemsIn(leading).filter({ has: heading }).count()) === 1;
-      await expect(itemsIn(region(page, dimension)).filter({ has: heading })).toHaveCount(
-        isLeading ? 0 : 1,
-      );
-      if (!isLeading) overflowing.push(title);
+    for (const { title, row } of EVENTFUL_INSIGHTS) {
+      const button = register(page).getByRole('button', { name: row });
+      await expect(button).toHaveAccessibleName(/(To watch|Neutral|Positive)$/);
+      await button.click();
+      await expect(page.getByRole('heading', { name: title, exact: true, level: 3 })).toBeVisible();
     }
-    expect(overflowing.length).toBeGreaterThan(0);
-    await expect(
-      leading.getByText(/^\d+ more stands? in (its|their) dimension below\.$/),
-    ).toBeVisible();
   } finally {
     await takeBack();
   }
@@ -384,16 +389,12 @@ test('Liquidity says its Liquid assets are not necessarily available at once, an
 }) => {
   await seedSalary(Date.now());
   await page.goto('/financial-health?period=rolling-24-months');
-  const liquidity = region(page, 'Liquidity and resilience');
+  const liquidity = await openIndicator(page, 'Liquid asset coverage');
 
   await expect(
     liquidity.getByText(/^Liquid assets are not necessarily available at once/),
   ).toBeVisible();
-  await expect(
-    region(page, 'Key indicators').getByRole('group', { name: 'Liquid asset coverage' }),
-  ).toBeVisible();
-
-  await liquidity
+  await register(page)
     .getByRole('row', { name: /^Liquid assets/ })
     .getByRole('link')
     .first()
@@ -443,11 +444,10 @@ test('Debt and financing says when there is no Mortgage, the Debt-to-asset ratio
 }) => {
   await seedSalary(Date.now());
   await page.goto('/financial-health?period=rolling-24-months');
-  const debt = region(page, 'Debt and financing');
+  const debt = await openIndicator(page, 'Debt-to-asset ratio');
 
-  await expect(debt.getByRole('row', { name: /^Debt-to-asset ratio/ })).toBeVisible();
   await expect(debt.getByText(/^No Mortgage, so there is no Outstanding balance/)).toBeVisible();
-  await expect(debt.getByRole('row', { name: /^Rate headroom/ })).toHaveCount(0);
+  await expect(indicatorButton(page, 'Rate headroom')).toHaveCount(0);
 });
 
 test('Debt and financing says what a rise in rates assumes, and its Mortgages lead back', async ({
@@ -456,10 +456,7 @@ test('Debt and financing says what a rise in rates assumes, and its Mortgages le
   await seedSalary(Date.now());
   const { mortgagePage, realEstatePage } = await seedMortgage();
   await page.goto('/financial-health?period=rolling-24-months');
-  const debt = region(page, 'Debt and financing');
-  await expect(
-    region(page, 'Key indicators').getByRole('group', { name: 'Debt-to-asset ratio' }),
-  ).toBeVisible();
+  const debt = await openIndicator(page, 'Debt-to-asset ratio');
   await expect(debt.getByText(/^Interest sensitivity and Rate headroom both assume/)).toContainText(
     /repriced at once\. .* in SARON Tranches today\. Neither is an affordability check\.$/,
   );
@@ -584,11 +581,8 @@ test('Wealth accumulation bridges Net worth over the Period and splits gross ass
 }) => {
   await seedSalary(Date.now());
   await page.goto('/financial-health?period=rolling-24-months');
-  const wealth = region(page, 'Wealth accumulation');
+  const wealth = await openIndicator(page, 'Change in Net worth');
 
-  await expect(
-    region(page, 'Key indicators').getByRole('group', { name: 'Change in Net worth' }),
-  ).toBeVisible();
   const steps = wealth.getByRole('list', { name: 'What moved Net worth' }).getByRole('listitem');
   await expect(steps).toHaveText([
     /^Net worth at the end of /,
@@ -613,7 +607,8 @@ test('Profit per month says each month in words, walks by arrow keys and opens a
 }) => {
   await seedSalary(Date.now());
   await page.goto('/financial-health?period=rolling-24-months');
-  const chart = region(page, 'Profitability').getByRole('figure', { name: 'Profit per month' });
+  const pane = await openIndicator(page, 'Profit');
+  const chart = pane.getByRole('figure', { name: 'Profit per month' });
   const months = chart.getByRole('link');
 
   await expect(months.last()).toHaveAccessibleName(/^\w{3} \d{4} to date: .*CHF/);
@@ -635,7 +630,7 @@ test('Income per month marks its lowest and highest months, and leads to Income 
   await seedSalary(suffix);
   await seedOldPurchase(suffix);
   await page.goto('/financial-health?period=rolling-12-months');
-  const section = region(page, 'Income stability');
+  const section = await openIndicator(page, 'Income growth');
   const chart = section.getByRole('figure', { name: 'Income per month' });
 
   for (const mark of ['Lowest complete month', 'Highest complete month']) {
@@ -656,11 +651,8 @@ test('Spending structure tells which Categories rose and fell, each opening its 
   await seedOldPurchase(suffix);
   await seedGrocery(suffix);
   await page.goto('/financial-health?period=rolling-24-months');
-  const spending = region(page, 'Spending structure');
+  const spending = await openIndicator(page, 'Expense growth');
 
-  await expect(
-    region(page, 'Key indicators').getByRole('group', { name: 'Expense growth' }),
-  ).toBeVisible();
   // Earlier specs' larger Expense may outrank this test's: any increase reads the same.
   const largest = spending
     .getByRole('list', { name: 'Largest increases' })
@@ -682,7 +674,8 @@ test('Wealth accumulation traces Other balance changes to an Account opened with
   const name = `Newly opened ${suffix}`;
   const id = await seedOpenedToday(name, 2_500_00);
   await page.goto('/financial-health?period=rolling-24-months');
-  const causes = region(page, 'Wealth accumulation')
+  const wealth = await openIndicator(page, 'Other balance changes');
+  const causes = wealth
     .getByRole('list', { name: 'What is behind Other balance changes' })
     .getByRole('listitem')
     .filter({ hasText: name });
@@ -701,7 +694,7 @@ test('a value opens its Drill-down, which leads back to the page over its Period
   const { description } = await seedSalary(suffix);
   await page.goto('/financial-health?period=rolling-24-months');
 
-  await region(page, 'Profitability')
+  await register(page)
     .getByRole('row', { name: /^Profit rate/ })
     .getByRole('link')
     .first()
@@ -719,15 +712,20 @@ test('a value opens its Drill-down, which leads back to the page over its Period
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('a row opens by touch, and nothing scrolls sideways', async ({ page }) => {
+  test('a row opens under itself by touch and closes again, and nothing scrolls sideways', async ({
+    page,
+  }) => {
     await seedSalary(Date.now());
     await page.goto('/financial-health?period=rolling-24-months');
-    const button = indicatorButton(page, 'Profitability', 'Profit');
+    const button = indicatorButton(page, 'Profit');
     await hydrated(button);
+
+    await expect(register(page).getByRole('button', { expanded: true })).toHaveCount(0);
 
     await button.tap();
 
-    await expect(page.getByRole('group', { name: 'How Profit is worked out' })).toBeVisible();
+    const details = page.getByRole('group', { name: 'How Profit is worked out' });
+    await expect(details).toBeVisible();
     const widths = await page.evaluate(() => ({
       page: document.documentElement.scrollWidth,
       tables: [...document.querySelectorAll('table')].map(
@@ -736,6 +734,9 @@ test.describe('on a phone', () => {
     }));
     expect(widths.page).toBeLessThanOrEqual(390);
     expect(widths.tables.every((overflow) => overflow <= 0)).toBe(true);
+
+    await button.tap();
+    await expect(details).toHaveCount(0);
   });
 });
 
@@ -745,7 +746,7 @@ test('says there are no Transactions yet', async ({ page }) => {
     await page.goto('/financial-health');
 
     await expect(page.getByText(/^No Transactions yet\./)).toBeVisible();
-    await expect(region(page, 'Profitability')).toHaveCount(0);
+    await expect(register(page)).toHaveCount(0);
   } finally {
     await restoreTransactions();
   }

@@ -85,7 +85,6 @@ async function debtToAssetRatio(health: HealthReading): Promise<Indicator> {
 export async function debt(health: HealthReading): Promise<DimensionResult<'debt'>> {
   const [ratio, mortgages] = await Promise.all([debtToAssetRatio(health), mortgageFigures(health)]);
   return {
-    keyIndicatorId: ratio.id,
     indicators: [ratio, ...mortgages.indicators],
     mortgageRisk: mortgages.mortgageRisk,
   };

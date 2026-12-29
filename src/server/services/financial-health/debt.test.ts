@@ -60,7 +60,6 @@ describe('Debt-to-asset ratio', () => {
 
     const health = await readHealth(t.ctx);
 
-    expect(debtOf(health).keyIndicatorId).toBe('debtToAssetRatio');
     expect(indicatorOf(health, 'debtToAssetRatio')).toMatchObject({
       label: 'Debt-to-asset ratio',
       value: { unit: 'percent', amount: 0.25 },
