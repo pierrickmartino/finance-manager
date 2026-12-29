@@ -3,12 +3,9 @@ import { createAccount } from '../src/server/services/accounts';
 import { createBank } from '../src/server/services/banks';
 import { createCategory, createCategoryGroup } from '../src/server/services/categories';
 import { editClassification } from '../src/server/services/transactions';
-import {
-  createManualTransaction,
-  deleteManualTransaction,
-} from '../src/server/services/transactions/manual';
+import { createManualTransaction } from '../src/server/services/transactions/manual';
 import { addDays } from '../src/lib/dates';
-import { region, TODAY } from './support/analytics';
+import { region, restoreTransactions, setAsideTransactions, TODAY } from './support/analytics';
 import { withServices } from './support/services';
 import { withoutSectionReveal } from './support/view-transitions';
 
@@ -34,9 +31,9 @@ const BOOKINGS: [keyof typeof GROUPS, string, string, number][] = [
   ['Wealth', 'Notary', EARLIER, -5_000_00],
 ];
 
-/** Books them, and returns what takes them away: other specs read a household without them. */
-async function seedChanges(suffix: number): Promise<() => Promise<void>> {
-  const ids: string[] = [];
+/** Books them, on an Account whose data reaches back before the Comparison period. */
+async function seedChanges(suffix: number): Promise<void> {
+  let booked = 0;
   await withServices(async (ctx) => {
     const bank = await createBank(ctx, { name: `Changes bank ${suffix}` });
     const account = await createAccount(ctx, {
@@ -53,9 +50,8 @@ async function seedChanges(suffix: number): Promise<() => Promise<void>> {
         accountId: account.id,
         bookingDate,
         amountMinor,
-        description: `Changes ${ids.length} ${suffix}`,
+        description: `Changes ${booked++} ${suffix}`,
       });
-      ids.push(id);
       if (categoryId) await editClassification(ctx, id, { categoryId });
     };
     await book(LONG_AGO, 1_00);
@@ -71,10 +67,6 @@ async function seedChanges(suffix: number): Promise<() => Promise<void>> {
       await book(date, amount, categoryId);
     }
   });
-  return () =>
-    withServices(async (ctx) => {
-      for (const id of ids) await deleteManualTransaction(ctx, id);
-    });
 }
 
 for (const width of [1440, 390]) {
@@ -82,8 +74,10 @@ for (const width of [1440, 390]) {
     page,
   }) => {
     const suffix = Date.now();
-    const removeChanges = await seedChanges(suffix);
+    // The E2E database is shared: another spec's booking within the two years would move the totals.
+    await setAsideTransactions();
     try {
+      await seedChanges(suffix);
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/analytics?period=rolling-12-months');
 
@@ -135,7 +129,7 @@ for (const width of [1440, 390]) {
       );
       expect(overflow).toBe(0);
     } finally {
-      await removeChanges();
+      await restoreTransactions();
     }
   });
 }
