@@ -138,7 +138,7 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
             <div className="flex flex-col gap-8">
               <MortgageFigures summary={summary} period={period} fmt={fmt} />
               <TrancheTimeline summary={summary} period={preset} fmt={fmt} />
-              <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-2">
+              <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-12 gap-y-8 lg:grid-cols-2">
                 <PeriodSection period={period} fmt={fmt} />
                 <PledgedSection summary={summary} candidates={pledgeCandidates} fmt={fmt} />
               </div>
@@ -248,7 +248,7 @@ function PledgedTable({ mortgageId, pledged, fmt }: PledgedTableProps) {
       <tbody className="border-t border-rule [&>tr]:border-b [&>tr]:border-rule">
         {pledged.map((account) => (
           <tr key={account.accountId}>
-            <td className="py-2">
+            <td className="py-2 wrap-anywhere">
               <Link
                 href={accountHref(account.accountId)}
                 className={`font-medium ${ROW_LINK_CLASS}`}
