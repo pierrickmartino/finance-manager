@@ -46,7 +46,13 @@ describe('loadFinancialHealth', () => {
     expect(dimensions.find(({ id }) => id === 'profitability')).toMatchObject({
       label: 'Profitability',
       keyIndicatorId: 'profitRate',
-      indicators: [{ id: 'profit' }, { id: 'profitRate' }],
+      indicators: [
+        { id: 'profit' },
+        { id: 'profitRate' },
+        { id: 'incomeToExpenseRatio' },
+        { id: 'averageMonthlyProfit' },
+        { id: 'profitableMonths' },
+      ],
     });
     expect(thresholdsVersion).toBe(1);
   });
