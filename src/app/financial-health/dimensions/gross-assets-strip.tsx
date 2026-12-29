@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 import { FigureLink } from '@/app/analytics/card/figure-link';
 import { useFormatter } from '@/components/formatter-provider';
 import { GROUP_LABEL_CLASS } from '@/components/surface';
-import { BASE_CURRENCY } from '@/lib/currency';
+import { TotalAmount } from '@/components/total-amount';
 import type { GrossAssets, GrossAssetsPart } from '@/lib/financial-health/wealth';
 
 /** Each side's ramp step, its own whatever the others come to. */
@@ -21,7 +21,6 @@ const TONES: Record<GrossAssetsPart['id'], string> = {
 export function GrossAssetsStrip({ assets }: { assets: GrossAssets }): ReactElement {
   const fmt = useFormatter();
   const { total, parts, nettedNote } = assets;
-  const chf = (amount: number) => fmt.amount(amount, { currency: BASE_CURRENCY, isWhole: true });
   const hasShares = parts.every(({ share }) => share !== null);
   return (
     <figure className="flex min-w-0 flex-col gap-2">
@@ -41,7 +40,9 @@ export function GrossAssetsStrip({ assets }: { assets: GrossAssets }): ReactElem
             )}
             <span className="min-w-0 flex-1">{label}</span>
             <span className="whitespace-nowrap tabular-nums">
-              <FigureLink href={href}>{chf(amount)}</FigureLink>
+              <FigureLink href={href}>
+                <TotalAmount minor={amount} fmt={fmt} />
+              </FigureLink>
             </span>
             {share !== null && (
               <span className="w-14 text-right text-muted tabular-nums">{fmt.percent(share)}</span>
@@ -52,7 +53,7 @@ export function GrossAssetsStrip({ assets }: { assets: GrossAssets }): ReactElem
       <p className="flex items-baseline justify-between gap-3 border-t border-rule pt-1.5 text-sm font-medium">
         <span>Gross assets</span>
         <span className={`whitespace-nowrap tabular-nums ${hasShares ? 'pr-16' : ''}`}>
-          {chf(total)}
+          <TotalAmount minor={total} fmt={fmt} />
         </span>
       </p>
       {nettedNote && <p className="text-xs text-muted">{nettedNote}</p>}

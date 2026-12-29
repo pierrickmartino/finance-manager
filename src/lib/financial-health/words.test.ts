@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { createFormatter, DEFAULT_DISPLAY_SETTINGS } from '@/lib/format';
 import type { IndicatorChange } from './indicator';
-import { changeWords, reasonWords, referenceWords, valueWords } from './words';
+import {
+  changeWords,
+  inFullWords,
+  reasonWords,
+  referenceLine,
+  referenceWords,
+  valueWords,
+} from './words';
 
 const fmt = createFormatter(DEFAULT_DISPLAY_SETTINGS);
 
@@ -13,6 +20,7 @@ const change = (over: Partial<IndicatorChange>): IndicatorChange => ({
   isGood: null,
   label: 'vs 2024',
   href: null,
+  confidence: { level: 'complete', reasons: [] },
   ...over,
 });
 
@@ -72,5 +80,32 @@ describe('reasonWords', () => {
       `Unclassified money is above 1%: ${valueWords(value, fmt)}.`,
     );
     expect(reasonWords({ text: 'UBS has no Import yet.' }, fmt)).toBe('UBS has no Import yet.');
+  });
+});
+
+describe('inFullWords', () => {
+  it('gives a CHF figure with the cents it is rounded from', () => {
+    expect(inFullWords({ unit: 'chf', amount: 1_234_567.4 }, fmt)).toBe("CHF 12'345.67");
+    expect(inFullWords({ unit: 'chf', amount: 50_049 }, fmt, { hasPlus: true })).toBe(
+      'CHF +500.49',
+    );
+  });
+
+  it('has nothing to add to another unit', () => {
+    expect(inFullWords({ unit: 'percent', amount: 0.123 }, fmt)).toBeUndefined();
+    expect(inFullWords({ unit: 'date', date: '2025-05-20' }, fmt)).toBeUndefined();
+  });
+});
+
+describe('referenceLine', () => {
+  it('names the Period and a stretch with their dates, a day once', () => {
+    const dates = { from: '2025-02-20', to: '2025-05-20' };
+    expect(referenceLine({ kind: 'period', ...dates }, fmt)).toBe(
+      'Over the Period, 20.02.2025 – 20.05.2025',
+    );
+    expect(referenceLine({ kind: 'stretch', label: 'Last 12 months', ...dates }, fmt)).toBe(
+      'Last 12 months, 20.02.2025 – 20.05.2025',
+    );
+    expect(referenceLine({ kind: 'date', date: '2025-05-20' }, fmt)).toBe('On 20.05.2025');
   });
 });

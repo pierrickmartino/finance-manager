@@ -10,6 +10,7 @@ import { GROUP_LABEL_CLASS } from '@/components/surface';
 import { BASE_CURRENCY } from '@/lib/currency';
 import { isMonthLabelled, monthBars, type MonthBar } from '@/lib/financial-health/month-bars';
 import type { MonthlyAmount, MonthMark } from '@/lib/financial-health/monthly';
+import type { Formatter } from '@/lib/format';
 import { axisLabels } from '@/lib/reporting/axis-labels';
 import { intervalName } from '@/lib/reporting/interval-scale';
 
@@ -57,7 +58,7 @@ function BarMark({ month, bar }: { month: MonthlyAmount; bar: MonthBar }) {
   return (
     <span
       className={`absolute inset-x-0 mx-auto max-w-16 group-hover/bar:opacity-80 ${className} ${
-        side === 'above' ? 'rounded-t-xs' : 'rounded-b-xs'
+        side === 'above' ? 'rounded-t-sm' : 'rounded-b-sm'
       }`}
       style={{ ...style, ...anchor, height: `max(2px, ${bar.height}%)` }}
     />
@@ -104,9 +105,132 @@ function LegendEntry({
   const { className, style } = markOf(side, isPartial);
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className={`size-2.5 rounded-xs ${className}`} style={style} />
+      <span aria-hidden className={`size-2.5 rounded-sm ${className}`} style={style} />
       {label}
     </span>
+  );
+}
+
+type ChartWords = MonthlyChartProps['words'];
+
+const amountWords = ({ amount }: MonthlyAmount, words: ChartWords, fmt: Formatter): string => {
+  const chf = fmt.amount(amount, { currency: BASE_CURRENCY });
+  return amount === 0 ? chf : `${words[sideOf(amount)]} ${chf}`;
+};
+
+const marksWords = ({ marks = [] }: MonthlyAmount): string[] =>
+  marks.map((mark) => MARK_WORDS[mark]);
+
+/** The chart's heading and its key, naming only what it draws. */
+function ChartCaption({ title, months, words }: MonthlyChartProps) {
+  const markKinds = [...new Set(months.flatMap(({ marks = [] }) => marks))];
+  return (
+    <figcaption className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <span className={GROUP_LABEL_CLASS}>{title}</span>
+      <span className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+        <LegendEntry side="above" label={words.above} />
+        {months.some(({ amount }) => amount < 0) && (
+          <LegendEntry side="below" label={words.below} />
+        )}
+        {months.some(({ isPartial }) => isPartial) && (
+          <LegendEntry side="above" isPartial label="Partial month" />
+        )}
+        {markKinds.map((mark) => (
+          <span key={mark} className="inline-flex items-center gap-1.5">
+            <MarkSign mark={mark} />
+            {MARK_WORDS[mark]}
+          </span>
+        ))}
+      </span>
+      <span className="sr-only">Use the arrow keys to move between months.</span>
+    </figcaption>
+  );
+}
+
+/** What the pointed month says, over the bars at `left` percent. */
+function MonthPlate({
+  month,
+  left,
+  words,
+}: {
+  month: MonthlyAmount;
+  left: number;
+  words: ChartWords;
+}) {
+  const fmt = useFormatter();
+  return (
+    <div
+      aria-hidden
+      className={`pointer-events-none ${CHART_TOOLTIP_CLASS} ${tooltipSideClass(left)}`}
+      style={{ left: `${left}%` }}
+    >
+      <p className="font-medium whitespace-nowrap text-ink">{intervalName(month)}</p>
+      <p className="mt-0.5 whitespace-nowrap text-ink tabular-nums">
+        {amountWords(month, words, fmt)}
+      </p>
+      {marksWords(month).map((mark) => (
+        <p key={mark} className="whitespace-nowrap text-muted">
+          {mark}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/** The months' bars over their zero line, each a link that says its month, and the plate. */
+function MonthBars({ months, words }: Pick<MonthlyChartProps, 'months' | 'words'>) {
+  const fmt = useFormatter();
+  const { zeroTop, top, bars } = monthBars(months.map(({ amount }) => amount));
+  const { active, chartProps, itemProps, linkClick } = useTapToShow();
+  const { rowProps, barProps } = useRovingBars(months.length);
+  const picked = active === null ? undefined : months[active];
+  return (
+    <div className="relative h-56 pt-10" {...chartProps}>
+      <div className="relative flex h-full gap-0.5 sm:gap-1" {...rowProps}>
+        {top > 0 && (
+          <ScaleLine label={fmt.amount(top, { currency: BASE_CURRENCY, isWhole: true })} />
+        )}
+        <span
+          aria-hidden
+          className="absolute inset-x-0 border-t border-rule-strong"
+          style={{ top: `${zeroTop}%` }}
+        />
+        {months.map((month, index) => (
+          <Link
+            key={month.key}
+            href={month.href}
+            onClick={linkClick(index)}
+            {...itemProps(index)}
+            {...barProps(index)}
+            aria-label={[
+              `${intervalName(month)}: ${amountWords(month, words, fmt)}`,
+              ...marksWords(month),
+            ].join(', ')}
+            className="group/bar relative h-full min-w-0 flex-1 rounded-sm"
+          >
+            <BarMark month={month} bar={bars[index]!} />
+            {month.marks && <BarMarks marks={month.marks} bar={bars[index]!} />}
+          </Link>
+        ))}
+      </div>
+      {picked && (
+        <MonthPlate month={picked} left={((active! + 0.5) / months.length) * 100} words={words} />
+      )}
+    </div>
+  );
+}
+
+/** The months' names under their bars, those there is room for. */
+function MonthLabels({ months }: Pick<MonthlyChartProps, 'months'>) {
+  const labels = axisLabels(months, isMonthLabelled);
+  return (
+    <div aria-hidden className="mt-2 flex h-4 gap-0.5 text-xs text-muted sm:gap-1">
+      {months.map(({ key }, index) => (
+        <span key={key} className="flex min-w-0 flex-1 justify-center whitespace-nowrap">
+          {labels[index]}
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -118,103 +242,20 @@ function LegendEntry({
  * a triangle over its bar, and says so in the same words. The bars take Tab once and the arrow keys
  * walk them (ADR-0034). A long Period scrolls in its own box, from its latest months.
  */
-export function MonthlyChart({ title, months, words }: MonthlyChartProps): ReactElement {
-  const fmt = useFormatter();
-  const { zeroTop, top, bars } = monthBars(months.map(({ amount }) => amount));
-  const { active, chartProps, itemProps, linkClick } = useTapToShow();
-  const { rowProps, barProps } = useRovingBars(months.length);
+export function MonthlyChart(props: MonthlyChartProps): ReactElement {
+  const { title, months, words } = props;
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const box = scroller.current;
     if (box) box.scrollLeft = box.scrollWidth;
   }, [months.length]);
-
-  const labels = axisLabels(months, isMonthLabelled);
-  const amountWords = ({ amount }: MonthlyAmount) => {
-    const chf = fmt.amount(amount, { currency: BASE_CURRENCY });
-    return amount === 0 ? chf : `${words[sideOf(amount)]} ${chf}`;
-  };
-  const marksWords = ({ marks = [] }: MonthlyAmount) => marks.map((mark) => MARK_WORDS[mark]);
-  const markKinds = [...new Set(months.flatMap(({ marks = [] }) => marks))];
-  const picked = active === null ? undefined : months[active];
-  const pickedLeft = (((active ?? 0) + 0.5) / months.length) * 100;
-
   return (
     <figure aria-label={title} className="flex min-w-0 flex-col gap-2">
-      <figcaption className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <span className={GROUP_LABEL_CLASS}>{title}</span>
-        <span className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-          <LegendEntry side="above" label={words.above} />
-          {months.some(({ amount }) => amount < 0) && (
-            <LegendEntry side="below" label={words.below} />
-          )}
-          {months.some(({ isPartial }) => isPartial) && (
-            <LegendEntry side="above" isPartial label="Partial month" />
-          )}
-          {markKinds.map((mark) => (
-            <span key={mark} className="inline-flex items-center gap-1.5">
-              <MarkSign mark={mark} />
-              {MARK_WORDS[mark]}
-            </span>
-          ))}
-        </span>
-        <span className="sr-only">Use the arrow keys to move between months.</span>
-      </figcaption>
+      <ChartCaption {...props} />
       <div ref={scroller} className="overflow-x-auto">
         <div className="px-3" style={{ minWidth: `${months.length * MIN_MONTH_REM}rem` }}>
-          <div className="relative h-56 pt-10" {...chartProps}>
-            <div className="relative flex h-full gap-0.5 sm:gap-1" {...rowProps}>
-              {top > 0 && (
-                <ScaleLine label={fmt.amount(top, { currency: BASE_CURRENCY, isWhole: true })} />
-              )}
-              <span
-                aria-hidden
-                className="absolute inset-x-0 border-t border-rule-strong"
-                style={{ top: `${zeroTop}%` }}
-              />
-              {months.map((month, index) => (
-                <Link
-                  key={month.key}
-                  href={month.href}
-                  onClick={linkClick(index)}
-                  {...itemProps(index)}
-                  {...barProps(index)}
-                  aria-label={[
-                    `${intervalName(month)}: ${amountWords(month)}`,
-                    ...marksWords(month),
-                  ].join(', ')}
-                  className="group/bar relative h-full min-w-0 flex-1 rounded-sm"
-                >
-                  <BarMark month={month} bar={bars[index]!} />
-                  {month.marks && <BarMarks marks={month.marks} bar={bars[index]!} />}
-                </Link>
-              ))}
-            </div>
-            {picked && (
-              <div
-                aria-hidden
-                className={`pointer-events-none ${CHART_TOOLTIP_CLASS} ${tooltipSideClass(pickedLeft)}`}
-                style={{ left: `${pickedLeft}%` }}
-              >
-                <p className="font-medium whitespace-nowrap text-ink">{intervalName(picked)}</p>
-                <p className="mt-0.5 whitespace-nowrap text-ink tabular-nums">
-                  {amountWords(picked)}
-                </p>
-                {marksWords(picked).map((words) => (
-                  <p key={words} className="whitespace-nowrap text-muted">
-                    {words}
-                  </p>
-                ))}
-              </div>
-            )}
-          </div>
-          <div aria-hidden className="mt-2 flex h-4 gap-0.5 text-xs text-muted sm:gap-1">
-            {months.map(({ key }, index) => (
-              <span key={key} className="flex min-w-0 flex-1 justify-center whitespace-nowrap">
-                {labels[index]}
-              </span>
-            ))}
-          </div>
+          <MonthBars months={months} words={words} />
+          <MonthLabels months={months} />
         </div>
       </div>
     </figure>

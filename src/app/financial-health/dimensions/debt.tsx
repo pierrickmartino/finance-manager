@@ -4,8 +4,8 @@ import type { ReactElement } from 'react';
 import { useFormatter } from '@/components/formatter-provider';
 import { GoLink } from '@/components/links';
 import type { MortgageRisk } from '@/lib/financial-health/debt';
-import { valueWords } from '@/lib/financial-health/words';
 import type { DebtDimension } from '@/lib/financial-health/indicator';
+import { Figure } from '../figure';
 import { DimensionSection, type DimensionProps } from '../dimension-section';
 
 /** What a rise in rates assumes, how much of the debt it would reach now, and where to try one. */
@@ -13,9 +13,14 @@ function RateRiseNote({ risk: { saron, rateStressHref } }: { risk: MortgageRisk 
   const fmt = useFormatter();
   const inSaron =
     saron &&
-    (saron.amount > 0
-      ? `${valueWords({ unit: 'chf', amount: saron.amount }, fmt)} of it (${fmt.percent(saron.share)}) is in SARON Tranches today.`
-      : 'None of it is in SARON Tranches today.');
+    (saron.amount > 0 ? (
+      <>
+        <Figure value={{ unit: 'chf', amount: saron.amount }} fmt={fmt} /> of it (
+        {fmt.percent(saron.share)}) is in SARON Tranches today.
+      </>
+    ) : (
+      'None of it is in SARON Tranches today.'
+    ));
   return (
     <div className="mt-3 flex flex-col items-start gap-2 text-sm text-muted">
       <p>

@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { FigureLink } from '@/app/analytics/card/figure-link';
 import { SectionCard } from '@/app/analytics/section';
 import { Fact, Facts } from '@/components/facts';
+import { GoLink } from '@/components/links';
 import { BADGE_CLASS, type BadgeTone, GROUP_LABEL_CLASS } from '@/components/surface';
 import type {
   Assessment,
@@ -15,15 +16,10 @@ import {
   leadingInsights,
   type RuleNotChecked,
 } from '@/lib/financial-health/insight';
-import {
-  ASSESSMENT_WORDS,
-  CONFIDENCE_WORDS,
-  reasonWords,
-  textWords,
-  valueWords,
-} from '@/lib/financial-health/words';
+import { ASSESSMENT_WORDS, CONFIDENCE_WORDS } from '@/lib/financial-health/words';
 import type { Formatter } from '@/lib/format';
 import { ConfidencePart, InlineLink, Part } from './detail-parts';
+import { Figure, FigureText, ReasonText } from './figure';
 
 const BADGE_TONE: Record<Assessment, BadgeTone> = {
   positive: 'positive',
@@ -59,7 +55,11 @@ function InsightDetails({ insight, health, fmt, isCause = false }: InsightProps)
           <Facts label="Financial indicators">
             {indicators.map(({ id, label, value, href }) => (
               <Fact key={id} label={label}>
-                {value && <FigureLink href={href}>{valueWords(value, fmt)}</FigureLink>}
+                {value && (
+                  <FigureLink href={href}>
+                    <Figure value={value} fmt={fmt} />
+                  </FigureLink>
+                )}
               </Fact>
             ))}
           </Facts>
@@ -91,13 +91,17 @@ function Insight(props: InsightProps) {
           <span className={BADGE_CLASS.warning}>{CONFIDENCE_WORDS.partial} data</span>
         )}
       </div>
-      <p className="max-w-prose text-pretty">{textWords(message, fmt)}</p>
+      <p className="max-w-prose text-pretty">
+        <FigureText text={message} fmt={fmt} />
+      </p>
       <p className="max-w-prose text-xs text-muted">
-        Rule {rule}. {textWords(condition, fmt)}
+        Rule {rule}. <FigureText text={condition} fmt={fmt} />
       </p>
       <p className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-        {links.map((link) => (
-          <InlineLink key={link.label} {...link} />
+        {links.map(({ label, href }) => (
+          <GoLink key={label} href={href}>
+            {label}
+          </GoLink>
         ))}
       </p>
       <InsightDetails {...props} />
@@ -147,7 +151,10 @@ function NotChecked({ rules, fmt }: { rules: readonly RuleNotChecked[]; fmt: For
       <ul aria-label="Rules not checked" className="flex flex-col gap-2">
         {byReason(rules).map(({ reason, titles }) => (
           <li key={reason.text} className="max-w-prose">
-            {titles}. <span className="text-muted">{reasonWords(reason, fmt)}</span>
+            {titles}.{' '}
+            <span className="text-muted">
+              <ReasonText reason={reason} fmt={fmt} />
+            </span>
             {reason.link && <InlineLink {...reason.link} />}
           </li>
         ))}

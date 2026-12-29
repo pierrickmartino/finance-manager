@@ -20,6 +20,7 @@ import {
   createManualTransaction,
   deleteManualTransaction,
 } from '../src/server/services/transactions/manual';
+import { seedStatement } from '../test/support/tax';
 import { chooseOption } from './support/accounts';
 import { hydrated } from './support/hydration';
 import { withServices } from './support/services';
@@ -132,6 +133,54 @@ test('a Partial indicator says so while closed, and why with the way to fix it o
   );
   await page.getByRole('link', { name: `Back to ${NAME}` }).click();
   await expect(page).toHaveURL(/\/financial-health\?period=rolling-90-days$/);
+});
+
+test('a doubt about the Comparison period alone stands beside the change, and is told once open', async ({
+  page,
+}) => {
+  const suffix = Date.now();
+  await seedSalary(suffix);
+  await seedOldPurchase(suffix);
+  const { id, name } = await seedUbsAccount('Earlier Gap');
+  const daysAgo = (days: number) => addDays(swissToday(), -days);
+  await withServices(async (ctx) => {
+    await seedStatement(ctx.db, id, { from: daysAgo(400), to: daysAgo(150) });
+    await seedStatement(ctx.db, id, { from: daysAgo(140), to: daysAgo(0) });
+  });
+  await page.goto('/financial-health?period=rolling-90-days');
+  const button = indicatorButton(page, 'Profitability', 'Profit');
+  await hydrated(button);
+  await expect(
+    region(page, 'Profitability')
+      .getByRole('row', { name: /^Profit / })
+      .first()
+      .getByRole('cell')
+      .last(),
+  ).toContainText(/vs .* Partial change$/);
+
+  await button.click();
+
+  const details = page.getByRole('group', { name: 'How Profit is worked out' });
+  await expect(details.getByText('Data confidence of the change', { exact: true })).toBeVisible();
+  await expect(details.getByText(`${name} has a Gap: no Import covers `)).toBeVisible();
+});
+
+test('a key indicator says the days it reads, and that its data is Partial', async ({ page }) => {
+  await seedSalary(Date.now());
+  await seedUbsAccount('Never imported');
+  await page.goto('/financial-health?period=rolling-90-days');
+  const key = region(page, 'Key indicators');
+  const date = String.raw`\d{2}\.\d{2}\.\d{4}`;
+
+  const rate = key.getByRole('group', { name: 'Profit rate' });
+  await expect(rate).toContainText(new RegExp(`Over the Period, ${date} – ${date}`));
+  await expect(rate.getByText('Partial data', { exact: true })).toBeVisible();
+  await expect(key.getByRole('group', { name: 'Debt-to-asset ratio' })).toContainText(
+    new RegExp(`On ${date}`),
+  );
+  await expect(key.getByRole('group', { name: 'Liquid asset coverage' })).toContainText(
+    new RegExp(`complete months, ${date} – ${date}`),
+  );
 });
 
 test('Unclassified money opens the Transactions list, which leads back', async ({ page }) => {

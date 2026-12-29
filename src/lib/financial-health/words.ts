@@ -13,7 +13,7 @@ import type { HealthText } from './insight';
 
 /**
  * How a Financial indicator is written, in the user's display settings. The only place its values
- * are rounded: whole CHF, one decimal for percentages and months, two for a ratio.
+ * are rounded: whole CHF (`inFullWords` keeps the cents for a tooltip), one decimal for percentages and months, two for a ratio.
  */
 
 export const CONFIDENCE_WORDS: Record<DataConfidence['level'], string> = {
@@ -50,6 +50,16 @@ export function valueWords(value: IndicatorValue, fmt: Formatter): string {
       return fmt.date(value.date);
   }
 }
+
+/** A CHF figure with the cents `valueWords` rounds away, for its tooltip; none in another unit. */
+export const inFullWords = (
+  value: IndicatorValue,
+  fmt: Formatter,
+  { hasPlus = false }: { hasPlus?: boolean } = {},
+): string | undefined =>
+  value.unit === 'chf'
+    ? fmt.amount(Math.round(value.amount), { currency: BASE_CURRENCY, hasPlus })
+    : undefined;
 
 /** A Data confidence reason, with the figure it ends on: "Unclassified money is above …: CHF 15". */
 export function reasonWords({ text, value }: ConfidenceReason, fmt: Formatter): string {
@@ -94,4 +104,10 @@ export function referenceWords(
     case 'stretch':
       return { name: reference.label, dates: periodDates(reference, fmt.date) };
   }
+}
+
+/** The days an indicator reads in one line, where nothing beside it says the Period's. */
+export function referenceLine(reference: IndicatorReference, fmt: Formatter): string {
+  const { name, dates } = referenceWords(reference, fmt);
+  return reference.kind === 'date' ? name : `${name}, ${dates}`;
 }
