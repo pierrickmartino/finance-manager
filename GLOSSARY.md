@@ -49,6 +49,10 @@ _Avoid_: Blocked, frozen, illiquid assets
 On the Account balances Card, the sum in the Base currency of every shown loan Account's balance today, each converted at today's FX rate. Liquid assets, Locked, Real Estate and Debt make the Card's Net worth.
 _Avoid_: Liabilities, loans total
 
+**Gross assets**:
+What the household holds today before what it owes on loans: Liquid assets, Locked and Real Estate together, in the Base currency. What a credit card Account owes is already taken off its Liquid assets; Pension assets are not in it.
+_Avoid_: Total assets, wealth, net assets
+
 **FX effect**:
 The part of the change in Net worth over a stretch of time that comes from FX rates moving, not from money moving: each non-CHF Account's balance at the start, and each of its amounts in or out since, valued at the FX rate at the stretch's end instead of the rate on its own date; and what each cross-currency Transfer gained or lost against the FX rate on its date. An Account in the Base currency has none of the first. A loan's Balance snapshots, a Real Estate's Valuations and other changes that are not FX never count in it.
 _Avoid_: Forex effect, currency gain, currency loss, exchange effect
@@ -401,6 +405,10 @@ _Avoid_: Savings rate, margin, profit margin
 **Liquid asset coverage**:
 How many months of Expense today's Liquid assets come to, at the average of the last 12 complete calendar months (or of the 6 to 11 there are), whatever the Period. It does not say the money is available at once.
 _Avoid_: Emergency fund, runway, cash reserve
+
+**Interest sensitivity**:
+What one more percentage point on every Mortgage's rate would cost a year, on today's Outstanding balance and as if all of it were repriced at once. It is not an affordability check.
+_Avoid_: Interest rate risk, stress cost
 
 **Rate headroom**:
 By how many percentage points the rate of every Mortgage could rise before the added Mortgage interest used up the Profit of the last 12 months, everything else unchanged. It is not an affordability check.
