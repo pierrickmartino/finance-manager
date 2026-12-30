@@ -69,16 +69,20 @@ function confidenceOfChange({ confidence, change }: FinancialIndicator): DataCon
   return inFull(change.confidence) === inFull(confidence) ? null : change.confidence;
 }
 
-/** The reasons under each Data confidence the section states, in the order it states them. */
+/** The reasons about the data, the only ones shared: a figure's own say why on its line. */
+const dataTexts = (confidence: DataConfidence): string[] =>
+  confidence.reasons.filter(({ about }) => about).map((reason) => reasonWords(reason, FMT));
+
+/** The data reasons under each Data confidence the section states, in the order it states them. */
 function reasonPlaces({ insights, dimensions }: FinancialHealth): string[][] {
   const indicators = dimensions.flatMap((dimension) => dimension.indicators);
   return [
     ...insights
       .flatMap((insight) => [insight, ...insight.causes])
-      .map(({ confidence }) => reasonTexts(confidence)),
+      .map(({ confidence }) => dataTexts(confidence)),
     ...indicators.flatMap((indicator) => {
       const ofChange = confidenceOfChange(indicator);
-      return [indicator.confidence, ...(ofChange ? [ofChange] : [])].map(reasonTexts);
+      return [indicator.confidence, ...(ofChange ? [ofChange] : [])].map(dataTexts);
     }),
   ];
 }

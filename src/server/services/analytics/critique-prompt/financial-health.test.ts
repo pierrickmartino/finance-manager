@@ -86,11 +86,9 @@ describe('of an everyday household', () => {
 
     const section = await healthSection();
 
-    const line = lineOf(section, '- Profit rate:');
-    expect(line).toMatch(
-      /^- Profit rate: Unavailable, over the Period .*Data confidence: Unavailable \(DC-\d+\)\./,
+    expect(lineOf(section, '- Profit rate:')).toMatch(
+      /^- Profit rate: Unavailable, over the Period .*Data confidence: Unavailable\. Income is zero over this Period\./,
     );
-    expect(citedBy(line, section)).toEqual(['Income is zero over this Period.']);
   });
 
   it('says why an indicator is not compared', async () => {
@@ -343,11 +341,19 @@ describe('of a household whose data is in doubt', () => {
       const citations = rest!.match(new RegExp(`${number}\\b`, 'g')) ?? [];
       expect(citations.length, number).toBeGreaterThan(1);
     }
-    // Those naming a holding are given under Data confidence alone, so nowhere else in full.
-    const ofHoldings = [...references.values()].filter((text) => /^An? /.test(text));
-    for (const text of ofHoldings) expect(section.split(text), text).toHaveLength(2);
+    for (const text of references.values()) expect(section.split(text), text).toHaveLength(2);
     expect(citedBy(rest!, section)).not.toContain(undefined);
     expect(list).toContain('### Data confidence references');
+  });
+
+  it("leaves a figure's own reason and Unclassified money on its line, never as a reference", async () => {
+    await seedDoubts();
+
+    const references = [...referencesOf(await healthSection()).values()];
+
+    expect(references.length).toBeGreaterThan(0);
+    for (const text of references)
+      expect(text).toMatch(/^(An? [A-Z]|The FX rates|\d+ Transactions?)/);
   });
 
   it("tells reasons alike once, and gives the largest Account's share without its name", async () => {

@@ -57,6 +57,7 @@ describe('an Account whose data is not current', () => {
       reasons: [
         {
           text: 'UBS has no Import yet.',
+          about: { kind: 'Account', id, name: 'UBS', problem: 'has no Import yet' },
           link: {
             label: 'Import a file',
             href: `/accounts/${id}?tab=manage&${ORIGIN}#import-file`,
@@ -75,6 +76,12 @@ describe('an Account whose data is not current', () => {
       reasons: [
         {
           text: 'UBS is Stale: its data ends 31 Mar 2025.',
+          about: {
+            kind: 'Account',
+            id,
+            name: 'UBS',
+            problem: 'is Stale: its data ends 31 Mar 2025',
+          },
           link: {
             label: 'Import a file',
             href: `/accounts/${id}?tab=manage&${ORIGIN}#import-file`,
@@ -109,6 +116,7 @@ describe('a Gap', () => {
       reasons: [
         {
           text: 'UBS has a Gap: no Import covers 1 Feb – 20 Feb 2025.',
+          about: { kind: 'Account', id, name: 'UBS', problem: 'has Gaps' },
           link: {
             label: 'Import a file',
             href: `/accounts/${id}?tab=manage&${ORIGIN}#import-file`,
@@ -151,6 +159,12 @@ describe('a Statement balance mismatch', () => {
       reasons: [
         {
           text: 'Household does not match its Statement balance of 30 Apr 2025.',
+          about: {
+            kind: 'Account',
+            id: household.id,
+            name: 'Household',
+            problem: 'does not match its Statement balance of 30 Apr 2025',
+          },
           link: {
             label: 'See its Ledger',
             href: `/accounts/${household.id}?period=all-time&tile=ledger&${ORIGIN}`,
@@ -174,6 +188,12 @@ describe('an amount with no FX rate', () => {
       reasons: [
         {
           text: '2 Transactions have no FX rate and are not counted.',
+          about: {
+            kind: 'FX rates',
+            id: 'transactions',
+            name: 'Some Transactions',
+            problem: 'have no FX rate and are not counted',
+          },
           link: {
             label: 'See the FX rates',
             href: '/accounts?origin=financialHealth&originFrom=2025-02-20',

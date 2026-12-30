@@ -69,7 +69,13 @@ describe('an Account problem', () => {
 
     expect(await confidenceOf('liquidAssets')).toEqual({
       level: 'partial',
-      reasons: [{ text: 'UBS has no Import yet.', link: importLink(account) }],
+      reasons: [
+        {
+          text: 'UBS has no Import yet.',
+          about: { kind: 'Account', id: account.id, name: 'UBS', problem: 'has no Import yet' },
+          link: importLink(account),
+        },
+      ],
     });
   });
 
@@ -79,7 +85,18 @@ describe('an Account problem', () => {
 
     expect(await confidenceOf('liquidAssets')).toEqual({
       level: 'partial',
-      reasons: [{ text: 'UBS is Stale: its data ends 31 Mar 2025.', link: importLink(account) }],
+      reasons: [
+        {
+          text: 'UBS is Stale: its data ends 31 Mar 2025.',
+          about: {
+            kind: 'Account',
+            id: account.id,
+            name: 'UBS',
+            problem: 'is Stale: its data ends 31 Mar 2025',
+          },
+          link: importLink(account),
+        },
+      ],
     });
   });
 
@@ -134,7 +151,18 @@ describe('the FX rates', () => {
 
     expect(await confidenceOf('liquidAssets')).toEqual({
       level: 'partial',
-      reasons: [{ text: 'The FX rates are Stale. The newest FX rate is from 2025-04-01.', link }],
+      reasons: [
+        {
+          text: 'The FX rates are Stale. The newest FX rate is from 2025-04-01.',
+          about: {
+            kind: 'FX rates',
+            id: 'stale',
+            name: 'The FX rates',
+            problem: 'are Stale. The newest FX rate is from 2025-04-01',
+          },
+          link,
+        },
+      ],
     });
   });
 
@@ -157,11 +185,25 @@ describe('the FX rates', () => {
 
   it('make it Partial when an Account has none', async () => {
     await seedEurRates(t.ctx, [['2025-05-19', '0.95']]);
-    await openTestAccount(t.ctx, 'Dollars', { currency: 'USD', openingBalanceMinor: 10_000 });
+    const { id } = await openTestAccount(t.ctx, 'Dollars', {
+      currency: 'USD',
+      openingBalanceMinor: 10_000,
+    });
 
     expect(await confidenceOf('liquidAssets')).toEqual({
       level: 'partial',
-      reasons: [{ text: 'Dollars has no FX rate and is not counted.', link }],
+      reasons: [
+        {
+          text: 'Dollars has no FX rate and is not counted.',
+          about: {
+            kind: 'Account',
+            id,
+            name: 'Dollars',
+            problem: 'has no FX rate and is not counted',
+          },
+          link,
+        },
+      ],
     });
   });
 });
@@ -175,6 +217,12 @@ describe("a Life policy's value", () => {
       reasons: [
         {
           text: 'Helvetia was last valued 19 Feb 2024, more than 15 months ago.',
+          about: {
+            kind: 'Life policy',
+            id,
+            name: 'Helvetia',
+            problem: 'was last valued 19 Feb 2024, more than 15 months ago',
+          },
           link: {
             label: 'Update its value',
             href: `/accounts/pension/life-policies/${id}?origin=financialHealth&originFrom=2025-02-20`,

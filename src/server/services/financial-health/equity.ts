@@ -5,7 +5,7 @@ import { realEstatePath } from '@/lib/real-estate/links';
 import { listMortgageAccounts, type MortgagesOverview } from '../mortgages';
 import { BALANCES_NOT_COMPARED, MORTGAGES_ONLY, NO_FX_RATE, UNSECURED_LEFT_OUT } from './sentences';
 import { chf } from './figures';
-import { bothConfidences, partialFor, unavailable } from './confidence';
+import { bothConfidences, holdingReason, partialFor, unavailable } from './confidence';
 import type { HealthReading, Indicator } from './reading';
 
 /** Financial health's Equity (GLOSSARY), the Mortgages page's own figure. */
@@ -27,16 +27,28 @@ export async function securedMortgagesConfidence(health: HealthReading): Promise
   const data = await health.balanceConfidence(['debt', 'realEstate'], {
     readsAccount: ({ account }) => secured.has(account.id),
   });
-  const leftOut = unsecured.map(({ id, name }) => ({
-    text: `${health.naming.one('Mortgage', name)} names no Real Estate and is not counted.`,
-    link: { label: 'Open the Mortgage', href: mortgagePath(id) },
-  }));
+  const leftOut = unsecured.map(({ id, name }) =>
+    holdingReason(
+      health.naming,
+      { kind: 'Mortgage', id, name },
+      {
+        problem: 'names no Real Estate and is not counted',
+        link: { label: 'Open the Mortgage', href: mortgagePath(id) },
+      },
+    ),
+  );
   const unvalued = realEstate
     .filter(({ valueDate, mortgages }) => valueDate === null && mortgages.length > 0)
-    .map(({ id, name }) => ({
-      text: `${health.naming.one('Real Estate', name)} has no Valuation and counts for nothing.`,
-      link: { label: 'Add a Valuation', href: realEstatePath(id) },
-    }));
+    .map(({ id, name }) =>
+      holdingReason(
+        health.naming,
+        { kind: 'Real Estate', id, name },
+        {
+          problem: 'has no Valuation and counts for nothing',
+          link: { label: 'Add a Valuation', href: realEstatePath(id) },
+        },
+      ),
+    );
   return bothConfidences(partialFor([...leftOut, ...unvalued]), data);
 }
 

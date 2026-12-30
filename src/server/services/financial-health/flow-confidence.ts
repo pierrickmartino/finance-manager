@@ -15,7 +15,7 @@ import type { ServiceContext } from '../context';
 import { runReportQuery } from '../reporting';
 import type { DateSpan } from '../reporting/periods';
 import type { ReportQueryInput } from '../reporting/query';
-import { COMPLETE } from './confidence';
+import { COMPLETE, holdingReason } from './confidence';
 import type { Naming } from './naming';
 import { FLOW_CONFIDENCE } from './thresholds';
 
@@ -65,10 +65,11 @@ export function accountReasons(
   dates: DateSpan | null,
   { naming, writeDate }: { naming: Naming; writeDate?: DateWriter },
 ): ConfidenceReason[] {
-  const { id } = account;
-  const name = naming.one('Account', account.name);
+  const { id, name } = account;
   const written = (date: string) => periodDates({ from: date, to: date }, writeDate);
   const importFile = { label: 'Import a file', href: manageSectionHref(id, 'import-file') };
+  const reason = (said: Parameters<typeof holdingReason>[2]) =>
+    holdingReason(naming, { kind: 'Account', id, name }, said);
   const gaps = problems.filter(
     (problem) => problem.kind === 'gap' && (dates === null || overlaps(problem, dates)),
   );
@@ -76,34 +77,38 @@ export function accountReasons(
     switch (problem.kind) {
       case 'mismatch':
         return [
-          {
-            text: `${name} does not match its Statement balance of ${written(problem.statementDate)}.`,
+          reason({
+            problem: `does not match its Statement balance of ${written(problem.statementDate)}`,
             link: {
               label: 'See its Ledger',
               href: statementLedgerHref(id, problem.statementDate, 'import'),
             },
-          },
+          }),
         ];
-      case 'gap': {
+      case 'gap':
         if (problem !== gaps[0]) return [];
-        const text =
-          gaps.length === 1
-            ? `${name} has a Gap: no Import covers ${periodDates(problem, writeDate)}.`
-            : `${name} has ${gaps.length} Gaps: some days no Import covers.`;
-        return [{ text, link: importFile }];
-      }
+        return [
+          reason({
+            problem:
+              gaps.length === 1
+                ? `has a Gap: no Import covers ${periodDates(problem, writeDate)}`
+                : `has ${gaps.length} Gaps: some days no Import covers`,
+            inGeneral: 'has Gaps',
+            link: importFile,
+          }),
+        ];
       case 'stale':
         return [
-          {
-            text:
+          reason({
+            problem:
               dataEnd === null
-                ? `${name} is Stale: its Imports cover no day yet.`
-                : `${name} is Stale: its data ends ${written(dataEnd)}.`,
+                ? 'is Stale: its Imports cover no day yet'
+                : `is Stale: its data ends ${written(dataEnd)}`,
             link: importFile,
-          },
+          }),
         ];
       case 'never_imported':
-        return [{ text: `${name} has no Import yet.`, link: importFile }];
+        return [reason({ problem: 'has no Import yet', link: importFile })];
     }
   });
 }
@@ -164,6 +169,12 @@ function unconvertedReasons({ unconvertedCount: count }: FlowMoney): ConfidenceR
   return [
     {
       text: `${plural(count, 'Transaction')} ${has} not counted.`,
+      about: {
+        kind: 'FX rates',
+        id: 'transactions',
+        name: 'Some Transactions',
+        problem: 'have no FX rate and are not counted',
+      },
       link: FX_RATES_LINK,
     },
   ];

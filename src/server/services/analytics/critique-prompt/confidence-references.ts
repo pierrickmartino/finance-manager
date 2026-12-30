@@ -1,6 +1,6 @@
 /**
- * The Data confidence reasons the Critique prompt's Financial health gives in more than one place
- * (ADR-0040). Each is told once, under a number, and cited by it: an Account out of date casts
+ * The Data confidence reasons about the household's data that the Critique prompt's Financial health
+ * gives in more than one place (ADR-0040). Each is told once, under a number, and cited by it: an Account out of date casts
  * doubt on most figures, and repeating its sentence under each buried the figures.
  */
 
