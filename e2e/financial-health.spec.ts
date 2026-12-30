@@ -50,6 +50,11 @@ async function openIndicator(page: Page, name: string): Promise<Locator> {
   return pane;
 }
 
+/** Opens the reasons about the data, folded since there are several. */
+async function unfoldReasons(within: Locator): Promise<void> {
+  await within.getByText(/ in doubt$/).click();
+}
+
 /** An Account opened today with money on it, which Net worth gains all at once; its id. */
 async function seedOpenedToday(name: string, openingBalanceMinor: number): Promise<string> {
   return withServices(async (ctx) => {
@@ -129,6 +134,7 @@ test('a Partial indicator says so while closed, and why with the way to fix it o
   page,
 }) => {
   await seedSalary(Date.now());
+  await seedUbsAccount('Partial too');
   const { id, name } = await seedUbsAccount('Partial');
   await page.goto('/financial-health?period=rolling-24-months');
   const button = indicatorButton(page, 'Profit');
@@ -137,10 +143,12 @@ test('a Partial indicator says so while closed, and why with the way to fix it o
 
   await button.click();
 
-  const reason = page
-    .getByRole('group', { name: 'How Profit is worked out' })
+  const details = page.getByRole('group', { name: 'How Profit is worked out' });
+  const reason = details
     .getByRole('paragraph')
     .filter({ hasText: `${name} is Stale: its data ends ` });
+  await expect(reason).toBeHidden();
+  await unfoldReasons(details);
   await reason.getByRole('link', { name: 'Import a file' }).click();
   await expect(page).toHaveURL(
     new RegExp(`/accounts/${id}\\?tab=manage&origin=financialHealth.*#import-file$`),
@@ -156,10 +164,13 @@ test('a doubt about the Comparison period alone stands beside the change, and is
   await seedSalary(suffix);
   await seedOldPurchase(suffix);
   const { id, name } = await seedUbsAccount('Earlier Gap');
+  const { id: otherId } = await seedUbsAccount('Other earlier Gap');
   const daysAgo = (days: number) => addDays(swissToday(), -days);
   await withServices(async (ctx) => {
-    await seedStatement(ctx.db, id, { from: daysAgo(900), to: daysAgo(550) });
-    await seedStatement(ctx.db, id, { from: daysAgo(540), to: daysAgo(0) });
+    for (const accountId of [id, otherId]) {
+      await seedStatement(ctx.db, accountId, { from: daysAgo(900), to: daysAgo(550) });
+      await seedStatement(ctx.db, accountId, { from: daysAgo(540), to: daysAgo(0) });
+    }
   });
   // The Gap, some 545 days ago, falls in the 12 months before the last 12.
   await page.goto('/financial-health?period=rolling-12-months');
@@ -177,7 +188,32 @@ test('a doubt about the Comparison period alone stands beside the change, and is
 
   const details = page.getByRole('group', { name: 'How Profit is worked out' });
   await expect(details.getByText('Data confidence of the change', { exact: true })).toBeVisible();
+  await details
+    .getByText(/ in doubt$/)
+    .last()
+    .click();
   await expect(details.getByText(`${name} has a Gap: no Import covers `)).toBeVisible();
+});
+
+test('the data in doubt is told once over the register, by what to fix, and leads back', async ({
+  page,
+}) => {
+  await seedSalary(Date.now());
+  const { id, name } = await seedUbsAccount('To fix');
+  await page.goto('/financial-health?period=rolling-24-months');
+  const doubts = region(page, 'Data confidence');
+  const line = doubts.getByRole('listitem').filter({ hasText: name });
+  await expect(doubts.getByText(/leaves? figures Partial or Unavailable\.$/)).toBeVisible();
+  await expect(line).toBeHidden();
+
+  await doubts.getByText('Data confidence', { exact: true }).click();
+
+  await expect(line).toHaveCount(1);
+  await expect(line).toHaveText(
+    /is Stale: its data ends .*\. Affects \d+ figures\. Import a file$/,
+  );
+  await line.getByRole('link', { name: 'Import a file' }).click();
+  await expect(page).toHaveURL(new RegExp(`/accounts/${id}\\?tab=manage&origin=financialHealth`));
 });
 
 test('the register cuts down to what is Partial or Unavailable', async ({ page }) => {
