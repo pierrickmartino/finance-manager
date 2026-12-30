@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { setupTestDatabase } from '@test/support/db';
 import { seedEurRates } from '@test/support/fx';
 import { seedTransactions } from '@test/support/transactions';
-import { createAccount, type Account } from '../accounts';
+import { createAccount, updateAccount, type Account } from '../accounts';
 import { createBank } from '../banks';
 import { createCategory, createCategoryGroup, type Category } from '../categories';
 import { createPayee, listPayees, updatePayee } from '../payees';
@@ -919,6 +919,20 @@ describe('the Missed state and "Not yet imported"', () => {
 
   it('is "Not yet imported" over a Stale Account', async () => {
     await charges(await account(), 'Gym', monthly(DATES, -5000));
+
+    const { recurringPayments } = await listRecurringPayments(t.ctx, { today: '2025-04-20' });
+
+    expect(recurringPayments).toMatchObject([{ state: 'not_yet_imported' }]);
+  });
+
+  it('is "Not yet imported", never Missed, over a Dormant Account', async () => {
+    const card = await account();
+    await charges(card, 'Gym', monthly(DATES, -5000));
+    const { bankId, name, currency, kind, importFormat, openingBalanceMinor } = card;
+    await updateAccount(t.ctx, card.id, {
+      ...{ bankId, name, currency, kind, importFormat, openingBalanceMinor },
+      isDormant: true,
+    });
 
     const { recurringPayments } = await listRecurringPayments(t.ctx, { today: '2025-04-20' });
 

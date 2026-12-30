@@ -5,6 +5,7 @@ import { NotFoundError, ValidationError } from '../errors';
 import { deletionSnapshots } from '../transactions/classification';
 import { SELECT_TRANSACTION, TRANSACTION_ORDER } from '../transactions/model';
 import type { Transaction } from '../transactions/model';
+import { restoreDormant } from './dormant';
 import { unlinkTransactions } from './links';
 import { findImport, id, importSnapshot, type Import, type OpeningChange } from './model';
 import { unlinkTransfers } from '../transfers/link';
@@ -66,8 +67,8 @@ async function restoreOpeningBalance(scope: Scope, undone: Import): Promise<void
 /**
  * Undoes an Import (spec 33): marks it undone, turns the Transactions it linked back into the
  * Manual transactions they were (ADR-0049), deletes the ones it added, unlinks the Transfers those
- * belong to, and restores the opening balance it set when nothing else relies on it, all in one
- * History Batch. Its file can be imported again afterwards.
+ * belong to, and restores the opening balance it set when nothing else relies on it, and the Dormant
+ * state it ended, all in one History Batch. Its file can be imported again afterwards.
  */
 export async function undoImport(ctx: ServiceContext, importId: string): Promise<Import> {
   return mutate(ctx, async ({ tx, history }) => {
@@ -84,6 +85,7 @@ export async function undoImport(ctx: ServiceContext, importId: string): Promise
     );
     await deleteTransactions({ tx, history }, added.rows);
     await restoreOpeningBalance({ tx, history }, before);
+    await restoreDormant({ tx, history }, before);
     const after = await findImport(tx, importId);
     await history.record('import', importId, importSnapshot(before), importSnapshot(after));
     return after;

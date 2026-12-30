@@ -234,6 +234,7 @@ function Marks({ line, index }: { line: TimelineLine; index: number }) {
   return (
     <>
       {line.isArchived && <span className="text-xs">(archived)</span>}
+      {line.isDormant && <span className="text-xs text-muted">(dormant)</span>}
       {endedAs && <span className={`shrink-0 ${BADGE_CLASS.neutral}`}>{endedAs}</span>}
       {line.hasMismatch && <span className={`shrink-0 ${BADGE_CLASS.warning}`}>Mismatch</span>}
       {isLeftOut(line, index) && (

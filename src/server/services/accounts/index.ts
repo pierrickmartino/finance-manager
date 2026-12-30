@@ -42,6 +42,8 @@ export interface Account {
   openingDate: string | null;
   /** The Holder of a 3a Account; null on any other kind, or while none is set. */
   holderId: string | null;
+  /** The user expects no new movement on it (GLOSSARY: Dormant). */
+  isDormant: boolean;
   archivedAt: Date | null;
   /** Current balance in the Account's own Currency, in minor units. */
   balanceMinor: number;
@@ -69,7 +71,8 @@ const SELECT_ACCOUNT = `
   SELECT a.id, a.bank_id AS "bankId", b.name AS "bankName", a.name, a.currency, a.iban,
          a.kind, a.import_format AS "importFormat",
          a.opening_balance_minor AS "openingBalanceMinor", a.opening_date AS "openingDate",
-         a.holder_id AS "holderId", a.archived_at AS "archivedAt",
+         a.holder_id AS "holderId", a.is_dormant AS "isDormant",
+         a.archived_at AS "archivedAt",
          ${NATIVE_BALANCE} AS "balanceMinor",
          CASE WHEN ${IS_SNAPSHOT_ONLY} THEN latest.date END AS "balanceSnapshotDate"
   FROM account a
@@ -96,6 +99,7 @@ function snapshot(account: Account): HistorySnapshot {
     openingBalanceMinor: account.openingBalanceMinor,
     openingDate: account.openingDate,
     holderId: account.holderId,
+    isDormant: account.isDormant,
     archivedAt: account.archivedAt?.toISOString() ?? null,
   };
 }
@@ -168,6 +172,7 @@ function accountValues(input: ValidAccountInput): unknown[] {
     input.openingBalanceMinor,
     input.openingDate,
     input.holderId,
+    input.isDormant,
   ];
 }
 
@@ -180,8 +185,8 @@ export async function createAccount(ctx: ServiceContext, input: AccountInput): P
     const inserted = await withUniqueChecks(values, bankName, () =>
       tx.query<{ id: string }>(
         `INSERT INTO account (bank_id, name, kind, currency, iban, import_format,
-                              opening_balance_minor, opening_date, holder_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+                              opening_balance_minor, opening_date, holder_id, is_dormant)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
         accountValues(values),
       ),
     );
@@ -227,8 +232,9 @@ export async function updateAccount(
       tx.query(
         `UPDATE account
          SET bank_id = $1, name = $2, kind = $3, currency = $4, iban = $5, import_format = $6,
-             opening_balance_minor = $7, opening_date = $8, holder_id = $9
-         WHERE id = $10`,
+             opening_balance_minor = $7, opening_date = $8, holder_id = $9,
+             is_dormant = $10
+         WHERE id = $11`,
         [...accountValues(values), id],
       ),
     );
@@ -309,5 +315,19 @@ export async function setOpeningBalance(
     opening.date,
     id,
   ]);
+  await history.record('account', id, snapshot(before), snapshot(await findAccount(tx, id)));
+}
+
+/**
+ * Sets an Account's Dormant state inside another mutation (an Import ending it, or its undo),
+ * recording the change in that mutation's Batch.
+ */
+export async function setDormant(
+  { tx, history }: Pick<MutationScope, 'tx' | 'history'>,
+  id: string,
+  isDormant: boolean,
+): Promise<void> {
+  const before = await findAccount(tx, id, true);
+  await tx.query('UPDATE account SET is_dormant = $1 WHERE id = $2', [isDormant, id]);
   await history.record('account', id, snapshot(before), snapshot(await findAccount(tx, id)));
 }

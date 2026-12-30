@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { ImportFormat } from '@/lib/accounts/kinds';
 import type { Queryable } from '@/server/db/client';
-import { getOpeningBalance, setOpeningBalance } from '../accounts';
+import { getOpeningBalance, setDormant, setOpeningBalance } from '../accounts';
 import { mutate, type MutationScope, type ServiceContext } from '../context';
 import { ConflictError, NotFoundError, parseInput, ValidationError } from '../errors';
 import { applyRuleAssignments } from '../rules/apply';
@@ -174,7 +174,8 @@ async function findImportAccount(
   lock = false,
 ): Promise<ImportAccount> {
   const result = await db.query<ImportAccount>(
-    `SELECT id, currency, iban, import_format AS "importFormat", opening_date AS "openingDate"
+    `SELECT id, currency, iban, import_format AS "importFormat", opening_date AS "openingDate",
+       is_dormant AS "isDormant"
      FROM account WHERE id = $1
      ${lock ? 'FOR UPDATE' : ''}`,
     [accountId],
@@ -309,7 +310,8 @@ async function classifyCommitted(
 /**
  * Commits a previewed Import in one database transaction (spec 31): the Import, its new
  * Transactions with the classification the Rules gave them in the preview, and the proposed
- * opening balance when accepted, all in one History Batch. Its actor is the Import, except for
+ * opening balance when accepted, and the end of the Account's Dormant state when it adds newer
+ * Transactions, all in one History Batch. Its actor is the Import, except for
  * classification changes, whose actor is the Rule that made each. The preview is rebuilt first, so Transactions committed since the
  * preview was made are skipped as duplicates rather than added twice.
  */
@@ -331,8 +333,8 @@ export async function commitImport(ctx: ServiceContext, input: CommitImportInput
     await tx.query(
       `INSERT INTO import (id, account_id, file_name, import_format, statement_from, statement_to,
          opening_balance_minor, closing_balance_minor, added_count, linked_count,
-         duplicate_count, reconciliation_status, reconciliation)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+         duplicate_count, reconciliation_status, reconciliation, follows_quiet_days)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
       [
         importId,
         account.id,
@@ -347,6 +349,7 @@ export async function commitImport(ctx: ServiceContext, input: CommitImportInput
         entries.length - added.length - linked.length,
         reconciliation.status,
         JSON.stringify(reconciliation),
+        preview.endsDormant && preview.opensOnHeldBalance,
       ],
     );
     const created = await findImport(tx, importId);
@@ -376,6 +379,7 @@ export async function commitImport(ctx: ServiceContext, input: CommitImportInput
         JSON.stringify(change),
       ]);
     }
+    if (preview.endsDormant) await setDormant({ tx, history }, account.id, false);
     await tx.query('DELETE FROM import_preview WHERE id = $1', [stored.id]);
     return created;
   });

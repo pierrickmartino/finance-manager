@@ -178,11 +178,14 @@ async function findImportProblems(
     const imports = coverageById.get(account.id);
     // Archived with nothing left on the last day read, it was closed: no more data is to come.
     const isClosed = account.isArchived && row.balanceMinor === 0;
-    if (!imports) return isClosed ? [] : [{ kind: 'never_imported', account }];
+    // Nor is any expected of a Dormant one: its last known balance stands.
+    const isDataExpected = !isClosed && !row.account.isDormant;
+    if (!imports) return isDataExpected ? [{ kind: 'never_imported', account }] : [];
     const gaps = (gapsById.get(account.id) ?? [])
       .filter(({ from, to }) => from <= dates.to && to >= dates.from)
       .map((gap): TaxGapProblem => ({ kind: 'gap', account, ...gap }));
-    return isClosed ? gaps : [...gaps, ...dataSpanProblems(account, imports, dates)];
+    if (isClosed) return gaps;
+    return [...gaps, ...dataSpanProblems(account, imports, dates, isDataExpected)];
   });
 }
 
@@ -191,12 +194,13 @@ function dataSpanProblems(
   account: ProblemAccount,
   imports: readonly ImportCoverage[],
   dates: TaxYearDates,
+  isDataExpected: boolean,
 ): TaxProblem[] {
   const dataStart = dataStartOf(imports);
   if (dataStart !== null && dataStart > dates.to) {
     return [{ kind: 'not_covered', account, dataStart }];
   }
-  return dataEndProblems(account, dataEndOf(imports), dates);
+  return isDataExpected ? dataEndProblems(account, dataEndOf(imports), dates) : [];
 }
 
 /** In the current year the last day read is today, so the Completeness check's own rule applies. */

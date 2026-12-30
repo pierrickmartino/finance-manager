@@ -15,6 +15,11 @@ export interface ImportCoverage {
   to: string | null;
   closingBalanceMinor: number | null;
   importedAt: Date;
+  /**
+   * It ended its Account's Dormant state and opened on the balance the Account already had: the
+   * days right before it are no Gap.
+   */
+  followsQuietDays: boolean;
 }
 
 /**
@@ -28,7 +33,8 @@ const SELECT_COVERAGE = `
          coalesce(i.statement_from, t.first) AS "from",
          coalesce(i.statement_to, t.last) AS "to",
          i.closing_balance_minor AS "closingBalanceMinor",
-         i.imported_at AS "importedAt"
+         i.imported_at AS "importedAt",
+         i.follows_quiet_days AS "followsQuietDays"
   FROM import i
   JOIN account a ON a.id = i.account_id
   CROSS JOIN LATERAL (

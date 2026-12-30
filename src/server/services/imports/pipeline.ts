@@ -18,6 +18,7 @@ import {
   findImportTransferCandidates,
   type ImportTransferCandidate,
 } from '../transfers/candidates';
+import { endsDormantState } from './dormant';
 import { fingerprintEntries } from './fingerprint';
 import {
   findManualMatches,
@@ -53,6 +54,7 @@ export interface ImportAccount {
   iban: string | null;
   importFormat: ImportFormat | null;
   openingDate: string | null;
+  isDormant: boolean;
 }
 
 /**
@@ -149,6 +151,10 @@ export interface PreviewBody {
    * from the closing balance), dated the first day of the period. Committing can accept it.
    */
   proposedOpeningBalance: { amountMinor: number; date: string } | null;
+  /** Whether committing ends the Account's Dormant state (GLOSSARY), given the user's choices. */
+  endsDormant: boolean;
+  /** Whether the file's opening balance is the one the Account already had before the period. */
+  opensOnHeldBalance: boolean;
 }
 
 /** An uploaded bank file: its name as the user picked it, and its bytes. */
@@ -469,6 +475,7 @@ export async function buildPreview(
   const balances = await loadBalances(db, account.id, statement, linked);
   const opening = statementOpeningMinor(statement);
   const start = periodStart(statement);
+  const endsDormant = await endsDormantState(db, account, added);
   const { from, to, currency, closingBalanceMinor } = statement;
   return {
     statement: { from, to, currency, openingBalanceMinor: opening, closingBalanceMinor },
@@ -487,5 +494,7 @@ export async function buildPreview(
       !balances.hasTransactions && opening !== null && start !== null
         ? { amountMinor: opening, date: start }
         : null,
+    endsDormant,
+    opensOnHeldBalance: opening !== null && opening === balances.balanceBeforePeriodMinor,
   };
 }

@@ -47,6 +47,11 @@ export function CommitImportForm({
             Use {proposedOpening} as the Account&apos;s opening balance
           </label>
         )}
+        {outcome.endsDormant && (
+          <p role="status" className="text-sm">
+            This Import adds newer Transactions, so the Account will no longer be Dormant.
+          </p>
+        )}
         {undecidedCount > 0 && (
           <p className={WARNING_NOTICE_CLASS}>{undecidedLabel(undecidedCount)}</p>
         )}

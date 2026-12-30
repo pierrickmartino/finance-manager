@@ -8,6 +8,8 @@ import { ChoiceField } from '@/components/choice-field';
 import { useFormatter } from '@/components/formatter-provider';
 import { DateInputField } from '@/components/date-field';
 import { FieldError, TextField } from '@/components/form';
+import { CHECK_LABEL_CLASS } from '@/components/surface';
+import { Checkbox } from '@/components/ui/checkbox';
 import type { ActionResult } from '@/server/actions';
 import {
   ACCOUNT_KIND_LABELS,
@@ -121,6 +123,7 @@ interface AccountFieldsProps {
 function AccountFields({ banks, holders, errors, account, defaultKind }: AccountFieldsProps) {
   const fmt = useFormatter();
   const [kind, setKind] = useState<string>(account?.kind ?? defaultKind ?? 'current');
+  const [importFormat, setImportFormat] = useState<string>(account?.importFormat ?? '');
   const currencies = currencyChoices(account?.currency);
   // A new Account asks for its Bank, unless there is only one to choose from.
   const asksForBank = !account && banks.length > 1;
@@ -205,10 +208,27 @@ function AccountFields({ banks, holders, errors, account, defaultKind }: Account
         <ChoiceField
           label="Import format"
           name="importFormat"
-          defaultValue={account?.importFormat ?? ''}
+          value={importFormat}
+          onValueChange={setImportFormat}
           options={FORMAT_OPTIONS}
           error={errors.importFormat}
         />
+        {account && importFormat !== '' && (
+          <div className="flex flex-col gap-1 sm:col-span-2">
+            <label className={CHECK_LABEL_CLASS}>
+              <Checkbox
+                name="isDormant"
+                defaultChecked={account.isDormant}
+                aria-describedby="account-dormant-hint"
+              />
+              Dormant
+            </label>
+            <p id="account-dormant-hint" className="text-xs text-muted">
+              No new movement is expected: its last known balance stands, and it is never Stale. An
+              Import that adds newer Transactions ends it.
+            </p>
+          </div>
+        )}
       </fieldset>
     </>
   );

@@ -84,7 +84,8 @@ const checkInput = z.object({ today: z.iso.date() });
 
 /**
  * The Completeness check (spec: Completeness check; ADR-0008): one entry per non-archived
- * Account with an Import format, plus each non-archived manual-only Account with a mismatch.
+ * Account with an Import format, plus each non-archived manual-only Account with a mismatch. A
+ * Dormant Account is never Stale nor "No Import yet"; its Gaps and mismatch still show.
  * Computed on each call from stored data; `today` is passed in, the clock is never read.
  */
 export async function checkCompleteness(
@@ -135,7 +136,10 @@ function entryFor(account: Account, today: string, findings: Findings): Complete
   const freshness = isFreshnessChecked
     ? [
         ...findings.gaps.map((gap): GapProblem => ({ kind: 'gap', ...gap })),
-        ...freshnessProblems(findings.imports !== undefined, dataEnd, today),
+        // Nothing more is expected of a Dormant Account, so its data can't be too old.
+        ...(account.isDormant
+          ? []
+          : freshnessProblems(findings.imports !== undefined, dataEnd, today)),
       ]
     : [];
   return {
