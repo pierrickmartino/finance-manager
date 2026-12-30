@@ -1,4 +1,5 @@
 import { plural } from '@/lib/reporting/drill-summary';
+import type { FinancialInsight } from './insight';
 import {
   type ConfidenceReason,
   type DataConfidence,
@@ -17,45 +18,40 @@ import {
 type SubjectKind = ReasonSubject['kind'];
 
 /** A reason about the household's data. */
-export type DataReason = ConfidenceReason & { about: ReasonSubject };
+type DataReason = ConfidenceReason & { about: ReasonSubject };
 
 const isDataReason = (reason: ConfidenceReason): reason is DataReason => reason.about !== undefined;
 
 const subjectKey = ({ kind, id }: Pick<ReasonSubject, 'kind' | 'id'>): string => `${kind} ${id}`;
 
-/** A confidence's reasons: the figure's own, its note last, then those about the data. */
-export function splitReasons({ reasons, note }: Pick<DataConfidence, 'reasons' | 'note'>): {
-  own: ConfidenceReason[];
-  data: DataReason[];
-} {
-  const own = reasons.filter((reason) => !isDataReason(reason));
-  return { own: note ? [...own, note] : own, data: reasons.filter(isDataReason) };
-}
+/**
+ * The reasons a figure tells beside its Data confidence: its own, its note last. Those about the
+ * data are told once for the page (`dataDoubts`).
+ */
+export const ownReasons = ({ reasons, note }: DataConfidence): ConfidenceReason[] => [
+  ...reasons.filter((reason) => !isDataReason(reason)),
+  ...(note ? [note] : []),
+];
 
-/** Two Accounts can share a name, at different Banks: their links tell them apart. */
 const isSame = (a: ConfidenceReason, b: ConfidenceReason): boolean =>
   a.text === b.text && a.link?.href === b.link?.href;
 
 /**
- * An insight's Data confidence less what the indicator it is told beside says already, of its value
- * or its change; its level stays. `isCut` when something was left out.
+ * An insight's own reasons less those the indicator it is told beside gives already, of its value
+ * or its change. `isCut` when something was left out.
  */
-export function confidenceBeyond(
+export function reasonsBeyond(
   confidence: DataConfidence,
   indicator: FinancialIndicator | null,
-): { confidence: DataConfidence; isCut: boolean } {
-  if (!indicator) return { confidence, isCut: false };
-  const told = [indicator.confidence, doubtsOfChange(indicator)].flatMap((one) =>
-    one ? [...one.reasons, ...(one.note ? [one.note] : [])] : [],
-  );
-  const isNew = (reason: ConfidenceReason) => !told.some((other) => isSame(other, reason));
-  const { level, reasons, note } = confidence;
-  const left = reasons.filter(isNew);
-  const isNoteNew = note !== undefined && isNew(note);
-  return {
-    confidence: { level, reasons: left, ...(isNoteNew && { note }) },
-    isCut: left.length < reasons.length || (note !== undefined && !isNoteNew),
-  };
+): { reasons: ConfidenceReason[]; isCut: boolean } {
+  const doubts = indicator && doubtsOfChange(indicator);
+  const told = [
+    ...(indicator ? ownReasons(indicator.confidence) : []),
+    ...(doubts ? ownReasons(doubts) : []),
+  ];
+  const own = ownReasons(confidence);
+  const reasons = own.filter((reason) => !told.some((other) => isSame(other, reason)));
+  return { reasons, isCut: reasons.length < own.length };
 }
 
 /** How several of a kind are counted, in the order they are told. */
@@ -91,19 +87,29 @@ export interface DataDoubt {
   problems: readonly string[];
   /** Where they are fixed. */
   links: readonly HealthLink[];
-  /** How many indicators it casts doubt on, by their value or their change. */
+  /** How many indicators it casts doubt on, by their value or their change; 0 for insights alone. */
   affected: number;
 }
 
 const dataReasonsOf = ({ confidence, change }: FinancialIndicator): DataReason[] =>
   [...confidence.reasons, ...(change?.confidence.reasons ?? [])].filter(isDataReason);
 
-/** What casts doubt on the indicators, that on the most of them first. */
-export function dataDoubts({ dimensions }: Pick<FinancialHealth, 'dimensions'>): DataDoubt[] {
+/** Every insight's, its causes' included: one can read what no indicator does. */
+const insightReasons = (insights: readonly FinancialInsight[]): DataReason[] =>
+  insights.flatMap(({ confidence, causes }) => [
+    ...confidence.reasons.filter(isDataReason),
+    ...insightReasons(causes),
+  ]);
+
+/** What casts doubt on the page's figures, that on the most indicators first. */
+export function dataDoubts({
+  dimensions,
+  insights,
+}: Pick<FinancialHealth, 'dimensions' | 'insights'>): DataDoubt[] {
   const byIndicator = dimensions
     .flatMap(({ indicators }) => indicators)
     .map((indicator) => dataReasonsOf(indicator));
-  const all = byIndicator.flat();
+  const all = [...byIndicator.flat(), ...insightReasons(insights)];
   const keys = [...new Set(all.map(({ about }) => subjectKey(about)))];
   return keys
     .map((key): DataDoubt => {

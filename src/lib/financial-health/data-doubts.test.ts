@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  confidenceBeyond,
-  countSubjects,
-  dataDoubts,
-  doubtsInWords,
-  splitReasons,
-} from './data-doubts';
+import { countSubjects, dataDoubts, doubtsInWords, ownReasons, reasonsBeyond } from './data-doubts';
 import type {
   ConfidenceReason,
   DataConfidence,
@@ -14,6 +8,7 @@ import type {
   IndicatorChange,
   ReasonSubject,
 } from './indicator';
+import type { FinancialInsight } from './insight';
 
 const COMPLETE: DataConfidence = { level: 'complete', reasons: [] };
 const NO_INCOME: ConfidenceReason = { text: 'Income is zero over this Period.' };
@@ -75,18 +70,33 @@ const indicator = (
   };
 };
 
+const insightWith = (confidence: DataConfidence): FinancialInsight => ({
+  rule: 'FH-001',
+  dimension: 'spendingStructure',
+  title: 'Title',
+  message: [],
+  assessment: 'neutral',
+  confidence,
+  indicatorIds: [],
+  condition: [],
+  assumptions: [],
+  links: [],
+  chfAtStake: 0,
+  causes: [],
+});
+
 const doubtsOf = (...indicators: FinancialIndicator[]) => {
   const dimensions: FinancialHealth['dimensions'] = [
     { id: 'liquidity', label: 'Liquidity', indicators },
   ];
-  return dataDoubts({ dimensions });
+  return dataDoubts({ dimensions, insights: [] });
 };
 
-describe('splitReasons', () => {
-  it("keeps a figure's own reasons and its note apart from those about the data", () => {
-    const confidence = { ...partial(NO_INCOME, STALE), note: UNCLASSIFIED };
+describe('ownReasons', () => {
+  it("keeps a figure's own reasons and its note, without those about the data", () => {
+    const confidence = { ...partial(STALE, NO_INCOME), note: UNCLASSIFIED };
 
-    expect(splitReasons(confidence)).toEqual({ own: [NO_INCOME, UNCLASSIFIED], data: [STALE] });
+    expect(ownReasons(confidence)).toEqual([NO_INCOME, UNCLASSIFIED]);
   });
 });
 
@@ -160,6 +170,18 @@ describe('dataDoubts', () => {
     expect(doubtsOf(indicator(partial(STALE, other)))).toHaveLength(2);
   });
 
+  it('tells what casts doubt on an insight or its cause alone, affecting no figure', () => {
+    const cause = insightWith(partial(NEW));
+    const doubts = dataDoubts({
+      dimensions: [],
+      insights: [{ ...insightWith(partial(STALE)), causes: [cause] }],
+    });
+    expect(doubts.map(({ key, affected }) => [key, affected])).toEqual([
+      ['Account Joint', 0],
+      ['Account Spare', 0],
+    ]);
+  });
+
   it("leaves out a figure's own reasons and Unclassified money", () => {
     const own = { ...partial(NO_INCOME), note: UNCLASSIFIED };
     expect(doubtsOf(indicator(own))).toEqual([]);
@@ -178,27 +200,28 @@ describe('doubtsInWords', () => {
   });
 });
 
-describe('confidenceBeyond', () => {
-  it('leaves out what the indicator says of its value or its change, keeping the level', () => {
-    const insight = { ...partial(STALE, NEW, NO_INCOME), note: UNCLASSIFIED };
-    const beside = indicator({ ...partial(STALE), note: UNCLASSIFIED }, partial(NEW));
+describe('reasonsBeyond', () => {
+  const insight = { ...partial(STALE, NO_INCOME), note: UNCLASSIFIED };
 
-    expect(confidenceBeyond(insight, beside)).toEqual({
-      confidence: partial(NO_INCOME),
-      isCut: true,
-    });
+  it('leaves out what the indicator says of its value or its change', () => {
+    const ofValue = indicator({ ...COMPLETE, note: UNCLASSIFIED });
+    const ofChange = indicator(COMPLETE, partial(NO_INCOME));
+
+    expect(reasonsBeyond(insight, ofValue)).toEqual({ reasons: [NO_INCOME], isCut: true });
+    expect(reasonsBeyond(insight, ofChange)).toEqual({ reasons: [UNCLASSIFIED], isCut: true });
   });
 
-  it('keeps the reason of another holding of the same name', () => {
-    const other = about('Joint', 'is Stale', { id: 'other' });
-    expect(confidenceBeyond(partial(other), indicator(partial(STALE)))).toEqual({
-      confidence: partial(other),
+  it('counts nothing as left out when they share data in doubt alone', () => {
+    expect(reasonsBeyond(partial(STALE), indicator(partial(STALE)))).toEqual({
+      reasons: [],
       isCut: false,
     });
   });
 
-  it('keeps everything on a row with no indicator', () => {
-    const insight = partial(STALE);
-    expect(confidenceBeyond(insight, null)).toEqual({ confidence: insight, isCut: false });
+  it('keeps all its own on a row with no indicator', () => {
+    expect(reasonsBeyond(insight, null)).toEqual({
+      reasons: [NO_INCOME, UNCLASSIFIED],
+      isCut: false,
+    });
   });
 });

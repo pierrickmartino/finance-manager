@@ -8,7 +8,9 @@ function Doubt({ doubt }: { doubt: DataDoubt }): ReactElement {
   return (
     <li className="max-w-prose py-2">
       <span className="font-medium">{subject.name}</span> {problems.join('; ')}.{' '}
-      <span className="text-muted">Affects {plural(affected, 'figure')}.</span>
+      <span className="text-muted">
+        Affects {affected === 0 ? 'Financial insights alone' : plural(affected, 'figure')}.
+      </span>
       {links.map((link) => (
         <InlineLink key={link.href} {...link} />
       ))}
