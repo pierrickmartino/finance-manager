@@ -131,7 +131,7 @@ function Axis({ timeline: { months, columns, ticks }, month, onRead }: AxisProps
       {month && (
         <span
           aria-hidden
-          className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-md bg-ink px-1.5 py-0.5 whitespace-nowrap text-on-ink tabular-nums"
+          className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-md bg-ink px-2 py-1 whitespace-nowrap text-on-ink tabular-nums"
           style={{ left: `${((at + 0.5) / columns) * 100}%` }}
         >
           {intervalName(month)}

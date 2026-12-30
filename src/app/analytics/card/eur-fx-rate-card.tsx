@@ -41,7 +41,7 @@ export function EurFxRateCard({ card, className, titleAside }: CardProps<Card>) 
       card={card}
       className={className}
       titleAside={titleAside}
-      header={<p className="mt-0.5 text-sm text-muted">{EUR_FX_RATE_SUBTITLE}</p>}
+      header={<p className="mt-1 text-sm text-muted">{EUR_FX_RATE_SUBTITLE}</p>}
     >
       <RateStaleNotice card={card} />
       <div className="flex flex-col gap-4 @3xl:flex-row @3xl:gap-8">

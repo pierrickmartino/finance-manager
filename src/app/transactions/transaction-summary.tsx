@@ -24,7 +24,7 @@ export function TransactionMeta({
       {description && <span data-testid="row-description"> · {description}</span>}
       {isAccountShown && ` · ${transaction.accountName}`}
       {transaction.tags.map((tag) => (
-        <span key={tag.id} className="ml-1.5">
+        <span key={tag.id} className="ml-2">
           #{tag.name}
         </span>
       ))}

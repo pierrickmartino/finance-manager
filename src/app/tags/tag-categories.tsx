@@ -61,7 +61,7 @@ function CategoryRow({ category, href, fmt }: CategoryRowProps) {
     >
       <Link
         href={href}
-        className="group flex items-baseline justify-between gap-4 px-4 py-1.5 text-sm hover:bg-sunken pointer-coarse:py-3"
+        className="group flex items-baseline justify-between gap-4 px-4 py-2 text-sm hover:bg-sunken pointer-coarse:py-3"
       >
         <span className={`min-w-0 break-words ${isUnclassified ? 'text-warning' : ''}`}>
           {label}

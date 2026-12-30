@@ -27,7 +27,7 @@ export function BankDetails({ transaction, fmt, className }: BankDetailsProps) {
       </h2>
       <dl
         aria-label="Bank fields"
-        className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm"
+        className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm"
       >
         <Item term="Value date">{transaction.valueDate && fmt.date(transaction.valueDate)}</Item>
         <Item term="Description">

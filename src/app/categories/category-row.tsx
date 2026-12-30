@@ -84,7 +84,7 @@ export function CategoryRow({
   return (
     <li
       aria-labelledby={`category-${id}`}
-      className={`group flex items-center gap-4 px-4 py-2.5 ${isFocus ? 'bg-sunken' : ''}`}
+      className={`group flex items-center gap-4 px-4 py-3 ${isFocus ? 'bg-sunken' : ''}`}
     >
       <span
         aria-hidden

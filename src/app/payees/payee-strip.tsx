@@ -23,7 +23,7 @@ export function PayeeStrip({ label, payees, hrefOf }: PayeeStripProps) {
   if (payees.length === 0) return null;
   const shown = isWhole ? payees : payees.slice(0, SHOWN_COUNT);
   return (
-    <section className="flex flex-col gap-1.5">
+    <section className="flex flex-col gap-2">
       <h2 className={GROUP_LABEL_CLASS}>{label}</h2>
       <ul className="flex flex-wrap items-center gap-2 text-sm">
         {shown.map(({ id, name, totalMinor }) => (

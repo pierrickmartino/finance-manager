@@ -40,7 +40,7 @@ export function AllocationBar({ totalMinor, allocation, formatAmount }: Allocati
   const allocated = parts.reduce((sum, minor) => sum + minor, 0);
   const scale = Math.max(Math.abs(totalMinor), Math.abs(allocated), 1);
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
         <span className="tabular-nums">
           {formatAmount(allocated)}{' '}

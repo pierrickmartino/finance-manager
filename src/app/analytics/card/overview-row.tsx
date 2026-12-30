@@ -57,14 +57,14 @@ function SpendingColumn({ bar, money, isCurrent, onPick }: SpendingColumnProps) 
     >
       {bar.isMarked && (
         <span
-          className={`absolute bottom-full left-1/2 mb-0.5 -translate-x-1/2 text-xs whitespace-nowrap tabular-nums ${bar.isLatest ? 'font-medium text-ink' : 'text-ink-soft'}`}
+          className={`absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-xs whitespace-nowrap tabular-nums ${bar.isLatest ? 'font-medium text-ink' : 'text-ink-soft'}`}
         >
           {compactValue(bar.spent, 'sum', true)}
         </span>
       )}
     </span>
   );
-  const className = 'flex h-full flex-col justify-end px-0.75';
+  const className = 'flex h-full flex-col justify-end px-1';
   if (!bar.href) return <span className={className}>{drawn}</span>;
   return (
     <Link
@@ -126,7 +126,7 @@ function SpendingChart({ months, period, money }: SpendingChartProps) {
     list.current?.querySelectorAll('a')[next]?.focus();
   };
   return (
-    <figure className="mt-5 flex flex-col">
+    <figure className="mt-6 flex flex-col">
       <figcaption className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-muted">
         {/* The months are the last complete ones whatever the page's Period, so it says so. */}
         <span>{`Spent per ${period}, last ${count} complete ${period}s, whatever the Period`}</span>
@@ -135,7 +135,7 @@ function SpendingChart({ months, period, money }: SpendingChartProps) {
           <span className="tabular-nums">{money(Math.round(average))}</span>
         </span>
       </figcaption>
-      <div className="relative mt-7 h-28">
+      <div className="relative mt-8 h-28">
         <div
           aria-hidden
           className="absolute inset-x-0 border-t border-dashed border-faint"
@@ -147,7 +147,7 @@ function SpendingChart({ months, period, money }: SpendingChartProps) {
           onKeyDown={onKeyDown}
           data-testid="spending-bars"
           // The space between bars is theirs to hit: on a phone each still offers 24px.
-          className="-mx-0.75 flex h-full"
+          className="-mx-1 flex h-full"
         >
           {bars.map((bar, i) => (
             <li key={bar.label} className="h-full min-w-0 flex-1">
@@ -168,7 +168,7 @@ function SpendingChart({ months, period, money }: SpendingChartProps) {
         )}
       </div>
       {/* Contained, so many labels (a day's each) truncate rather than widen the card. */}
-      <div aria-hidden className="-mx-0.75 mt-1.5 flex text-xs text-muted contain-inline-size">
+      <div aria-hidden className="-mx-1 mt-2 flex text-xs text-muted contain-inline-size">
         {bars.map((bar) => (
           <span
             key={bar.label}

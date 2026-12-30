@@ -52,7 +52,7 @@ export function ReconciliationSummary({
   return (
     <div role="status" className={`flex flex-col gap-1 ${WARNING_NOTICE_CLASS}`}>
       <p className="font-medium">Reconciliation failed: the balances don&apos;t add up.</p>
-      <ul className="list-disc pl-5">
+      <ul className="list-disc pl-4">
         {warnings.map((warning) => (
           <li key={warning}>{warning}</li>
         ))}

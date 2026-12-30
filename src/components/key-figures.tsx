@@ -7,7 +7,7 @@ import { FIGURE_LABEL_CLASS, HEADLINE_AMOUNT_CLASS } from './surface';
  */
 export function KeyFigures({ children }: { children: ReactNode }) {
   return (
-    <div className="grid grid-cols-2 gap-x-4 gap-y-4 border-y border-rule py-4 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none lg:gap-x-0 lg:divide-x lg:divide-rule">
+    <div className="grid grid-cols-2 gap-x-4 gap-y-4 border-y border-rule py-4 lg:py-0 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none lg:gap-x-0 lg:divide-x lg:divide-rule">
       {children}
     </div>
   );
@@ -29,7 +29,7 @@ export function KeyFigure({ id, label, note, detail, children }: KeyFigureProps)
     <div
       role="group"
       aria-labelledby={id}
-      className="flex min-w-0 flex-col gap-1 lg:px-5 lg:first:pl-0"
+      className="flex min-w-0 flex-col gap-1 lg:px-4 lg:py-4 lg:first:pl-0"
     >
       <span id={id} className={FIGURE_LABEL_CLASS}>
         {label}

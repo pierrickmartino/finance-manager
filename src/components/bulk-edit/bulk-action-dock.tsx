@@ -305,7 +305,7 @@ export function BulkActionDock({
                   {label}
                   <span
                     aria-hidden
-                    className="hidden rounded border border-rule-strong px-1 font-mono text-xs leading-4 text-muted sm:inline"
+                    className="hidden rounded-sm border border-rule-strong px-1 font-mono text-xs text-muted sm:inline"
                   >
                     {key}
                   </span>

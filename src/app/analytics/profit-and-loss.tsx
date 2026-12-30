@@ -1,7 +1,7 @@
 import { Icon } from '@/components/app-shell/icon';
 import { Fragment } from 'react';
 import Link from 'next/link';
-import { STATEMENT_HEADLINE_CLASS, ROW_LINK_CLASS } from '@/components/surface';
+import { ROW_LINK_CLASS } from '@/components/surface';
 import { periodDates } from '@/lib/analytics/period';
 import type { Formatter } from '@/lib/format';
 import {
@@ -17,7 +17,7 @@ import { BASE_CURRENCY } from '@/lib/currency';
 import { SectionCardPeriod } from './card-section';
 import { FIGURE_LINK_CLASS } from './card/figure-link';
 import { FigureSparklineMark } from './figure-sparkline-mark';
-import { ChangeLine, ChangePercent } from './key-figure-change';
+import { ChangePercent } from './key-figure-change';
 import { SectionCard, UnconvertedNote } from './section';
 
 /** How a row reads: its rules and its weight. */
@@ -70,7 +70,7 @@ const LOOKS: Record<ProfitAndLossRowId, RowLook> = {
  * A figure's cell: right-aligned on the rules, a wide gutter from the column before it, and no
  * inset at the right, so the last column ends flush with the rules.
  */
-const FIGURE_CELL_CLASS = 'py-2.5 pl-6 text-right align-top whitespace-nowrap tabular-nums';
+const FIGURE_CELL_CLASS = 'py-2 pl-6 text-right align-top whitespace-nowrap tabular-nums';
 
 /**
  * The sparkline's column, between a row's label and its amount: from `sm` up only, so on a phone,
@@ -167,7 +167,7 @@ function StatementRow({
   const { row: look, weight } = LOOKS[row.id];
   return (
     <tr className={look}>
-      <th scope="row" className={`w-full py-2.5 text-left align-top ${weight}`}>
+      <th scope="row" className={`w-full py-2 text-left align-top ${weight}`}>
         <span aria-hidden className="inline-block w-4 font-normal text-muted">
           {OPERATORS[row.id]}
         </span>
@@ -204,7 +204,7 @@ function StatementRow({
           </div>
         )}
       </th>
-      <td className={`${SPARKLINE_COLUMN_CLASS} py-2.5 align-top`}>
+      <td className={`${SPARKLINE_COLUMN_CLASS} py-2 align-top`}>
         <FigureSparklineMark points={row.sparkline} size="row" />
       </td>
       <td className={`${FIGURE_CELL_CLASS} ${weight}`}>
@@ -218,44 +218,6 @@ function StatementRow({
       </td>
       {hasComparison && <ComparisonCells row={row} fmt={fmt} />}
     </tr>
-  );
-}
-
-interface StatementHeadlineProps {
-  /** The statement's subtotal: Profit. */
-  row: ProfitAndLossRow;
-  fmt: Formatter;
-  /** Why there is no change line, in its place; null when there is one or nothing to say. */
-  comparisonNote: string | null;
-}
-
-/**
- * What the statement is about, set above it, under the Key figures' size: Profit to date, opening its
- * Transactions, then its change against the Comparison period, whose dates the statement's header
- * just below names. Net cash flow already leads the page as a Key figure, so the statement leads
- * with its own subject; Net cash flow still closes its flows, and the change in Net worth, its
- * double-ruled foot, the ledger.
- */
-function StatementHeadline({ row, fmt, comparisonNote }: StatementHeadlineProps) {
-  const amount = fmt.amount(row.value, { currency: BASE_CURRENCY, isWhole: true });
-  return (
-    <div className="flex min-w-0 flex-col gap-2 pb-6">
-      <p className="text-sm font-medium text-ink-soft">{row.label}</p>
-      <p className="flex flex-wrap items-baseline">
-        <Link
-          href={row.href}
-          aria-label={spokenAmount(row.label, amount)}
-          className={`${STATEMENT_HEADLINE_CLASS} ${FIGURE_LINK_CLASS} ${row.value < 0 ? 'text-negative' : ''}`}
-        >
-          {amount}
-        </Link>
-        <span aria-hidden className="ml-1.5 text-sm text-muted">
-          {TO_DATE}
-        </span>
-      </p>
-      {row.change && <ChangeLine change={row.change} fmt={fmt} isLabelHidden />}
-      {!row.change && comparisonNote && <p className="text-sm text-muted">{comparisonNote}</p>}
-    </div>
   );
 }
 
@@ -301,7 +263,6 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
   const dates = { from: reading.from, to: reading.to };
   const periodWords = periodDates(dates, fmt.date);
   const comparisonWords = `vs ${periodDates(comparisonPeriod(reading.period, dates), fmt.date)}`;
-  const headline = rows.find((row) => row.id === 'profit');
   const notes = notesOf(rows);
   return (
     <SectionCard
@@ -316,7 +277,9 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
         />
       }
     >
-      {headline && <StatementHeadline row={headline} fmt={fmt} comparisonNote={comparisonNote} />}
+      {!hasComparison && comparisonNote && (
+        <p className="pb-3 text-sm text-muted">{comparisonNote}</p>
+      )}
       {/* Large amounts and changes don't wrap: on a phone the statement scrolls on its own, not the page. */}
       <div className="min-w-0 overflow-x-auto">
         <table className="w-full border-collapse text-sm">
@@ -328,18 +291,18 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
               <tr className="text-muted">
                 <td />
                 <td className={SPARKLINE_COLUMN_CLASS} />
-                <th scope="col" className="pb-1.5 pl-6 text-right font-normal sm:whitespace-nowrap">
+                <th scope="col" className="pb-2 pl-6 text-right font-normal sm:whitespace-nowrap">
                   {periodWords}
                 </th>
                 {/* Over both comparison columns from `sm` up; over the change alone on a phone. */}
                 <th
                   scope="colgroup"
                   colSpan={2}
-                  className={`${EARLIER_COLUMN_CLASS} pb-1.5 pl-6 text-right font-normal sm:whitespace-nowrap`}
+                  className={`${EARLIER_COLUMN_CLASS} pb-2 pl-6 text-right font-normal sm:whitespace-nowrap`}
                 >
                   {comparisonWords}
                 </th>
-                <th scope="col" className="pb-1.5 pl-6 text-right font-normal sm:hidden">
+                <th scope="col" className="pb-2 pl-6 text-right font-normal sm:hidden">
                   {comparisonWords}
                 </th>
               </tr>

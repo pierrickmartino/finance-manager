@@ -48,7 +48,7 @@ export function AccountGroups(props: AccountGroupsProps) {
   const row = { dates, from, to, markedAccount };
   const folded = groups.flatMap((group) => group.lines.filter((line) => isFolded(line, to)));
   return (
-    <AccountListNav className="gap-x-10 md:columns-2 xl:columns-3">
+    <AccountListNav className="gap-x-8 md:columns-2 xl:columns-3">
       {groups.map((group) => (
         <Group
           key={group.name}
@@ -167,9 +167,9 @@ function Row({ line, dates, from, to, markedAccount }: RowContext & { line: Time
         transitionTypes={NAV_FORWARD}
         data-account-row=""
         aria-current={isMarked ? 'true' : undefined}
-        className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 rounded-md px-2 py-1.5 -outline-offset-2 ${isEnded ? 'text-muted' : ''}`}
+        className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 rounded-md px-2 py-2 -outline-offset-2 ${isEnded ? 'text-muted' : ''}`}
       >
-        <span className="flex min-w-0 items-center gap-1.5">
+        <span className="flex min-w-0 items-center gap-2">
           <span className="truncate" title={line.name}>
             {line.name}
           </span>

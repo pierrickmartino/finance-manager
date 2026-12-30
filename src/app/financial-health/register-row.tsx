@@ -7,7 +7,6 @@ import {
   DATA_WIDE_CLASS,
 } from '@/components/data-table';
 import { useFormatter } from '@/components/formatter-provider';
-import { BADGE_CLASS } from '@/components/surface';
 import type { FinancialIndicator } from '@/lib/financial-health/indicator';
 import { CONFIDENCE_WORDS, referenceWords } from '@/lib/financial-health/words';
 import { Figure } from './figure';
@@ -19,7 +18,7 @@ import { RowReading, type RowReadingProps } from './register-pane';
 export const REGISTER_COLUMNS = 4;
 
 /** A row is one line of text, not a record's two: tighter than the app's other tables. */
-const TIGHT_CLASS = 'py-1.5!';
+const TIGHT_CLASS = 'h-8 py-1!';
 const NUMBER_CLASS = `${DATA_NUMBER_CLASS} ${TIGHT_CLASS}`;
 
 /** Marks a row's button, which the arrow keys walk. */
@@ -69,12 +68,12 @@ function RowButton({
       {isInPlace && (
         <Icon
           name="expand"
-          className={`mt-0.5 size-4 shrink-0 text-muted transition-transform motion-reduce:transition-none ${isOpen ? 'rotate-90' : ''}`}
+          className={`mt-1 size-4 shrink-0 text-muted transition-transform motion-reduce:transition-none ${isOpen ? 'rotate-90' : ''}`}
         />
       )}
       <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <span className="font-medium">{indicator?.label ?? told[0]?.insight.title}</span>
-        {isPartial && <span className={BADGE_CLASS.warning}>{CONFIDENCE_WORDS.partial}</span>}
+        {isPartial && <span className="text-xs text-warning">{CONFIDENCE_WORDS.partial}</span>}
         {indicator && <RowReference indicator={indicator} />}
         {told[0] && <AssessmentBadge assessment={told[0].insight.assessment} />}
       </span>

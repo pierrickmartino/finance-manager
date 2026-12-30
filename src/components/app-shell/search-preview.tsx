@@ -25,7 +25,7 @@ export function SearchPreview({ entry, hit, items }: SearchPreviewProps) {
     return (
       <>
         <PreviewHeader icon="transactions" name={hit.name} detail={hit.detail} />
-        <p className="mt-3 font-display text-2xl tracking-tight">
+        <p className="mt-3 font-display text-2xl">
           <TransactionAmount minor={hit.amountMinor} currency={hit.currency} fmt={fmt} />
         </p>
         <p className="text-sm text-muted">Booked {fmt.date(hit.bookingDate)}</p>
@@ -57,8 +57,8 @@ interface PreviewHeaderProps {
 function PreviewHeader({ icon, name, detail }: PreviewHeaderProps) {
   return (
     <>
-      <p className="flex items-center gap-1.5 text-xs text-muted">
-        <Icon name={icon} className="size-3.5 shrink-0" />
+      <p className="flex items-center gap-2 text-xs text-muted">
+        <Icon name={icon} className="size-3 shrink-0" />
         {detail}
       </p>
       <p className={`mt-1 break-words ${SECTION_TITLE_CLASS}`}>{name}</p>
@@ -71,7 +71,7 @@ function BankAccounts({ accounts }: { accounts: SearchItem[] }) {
   return (
     <ul className="mt-3 divide-y divide-rule text-sm">
       {accounts.map((account) => (
-        <li key={account.id} className="truncate py-1.5">
+        <li key={account.id} className="truncate py-2">
           {account.name}
         </li>
       ))}
@@ -94,7 +94,7 @@ function ItemTransactions({ item }: { item: SearchItem }) {
       </p>
       <ul className="divide-y divide-rule text-sm">
         {data.hits.map((hit) => (
-          <li key={hit.id} className="py-1.5">
+          <li key={hit.id} className="py-2">
             <span className="flex justify-between gap-2">
               <span className="text-muted tabular-nums">{fmt.date(hit.bookingDate)}</span>
               <TransactionAmount minor={hit.amountMinor} currency={hit.currency} fmt={fmt} />

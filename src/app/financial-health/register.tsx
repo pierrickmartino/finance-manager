@@ -121,7 +121,7 @@ export function Register({ health, children }: RegisterProps): ReactElement {
               <th
                 scope="rowgroup"
                 colSpan={REGISTER_COLUMNS}
-                className={`px-3 pt-4 pb-1.5 text-left ${GROUP_LABEL_CLASS}`}
+                className={`px-3 pt-4 pb-2 text-left ${GROUP_LABEL_CLASS}`}
               >
                 {dimension.label}
               </th>
@@ -137,7 +137,7 @@ export function Register({ health, children }: RegisterProps): ReactElement {
             )),
           ])}
         </DataTable>
-        <div className="mt-7">{children}</div>
+        <div className="mt-6">{children}</div>
       </div>
       {isWide && openRow && openGroup && (
         <RegisterPane

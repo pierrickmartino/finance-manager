@@ -275,7 +275,7 @@ function ItemDrawerPanel({
             else onReturnFocus();
           }}
         >
-          <header className="flex flex-col gap-1 px-4 pt-4 pb-2 sm:px-5">
+          <header className="flex flex-col gap-1 px-4 pt-4 pb-2 sm:px-6">
             <DrawerTitle className={SECTION_TITLE_CLASS}>{title}</DrawerTitle>
             {description && <DrawerDescription>{description}</DrawerDescription>}
           </header>
@@ -283,13 +283,13 @@ function ItemDrawerPanel({
             {drawerAnnouncement}
           </p>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            <div className="px-4 py-3 sm:px-5">
+            <div className="px-4 py-3 sm:px-6">
               <ItemDrawerContext value={context}>{children}</ItemDrawerContext>
             </div>
           </div>
           <footer className="border-t border-rule">
             <div
-              className={`justify-end gap-2 px-4 pt-3 sm:px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${
+              className={`justify-end gap-2 px-4 pt-3 sm:px-6 drawer-foot ${
                 // Three buttons don't fit a phone's width: the submit button takes a row of its own.
                 hasForm && canAddAnother ? 'grid grid-cols-[auto_1fr] sm:flex' : 'flex'
               }`}

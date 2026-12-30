@@ -83,7 +83,7 @@ function MarkSign({ mark }: { mark: MonthMark }) {
 function BarMarks({ marks, bar }: { marks: readonly MonthMark[]; bar: MonthBar }) {
   return (
     <span
-      className="absolute inset-x-0 mb-1.5 flex flex-col items-center gap-0.5"
+      className="absolute inset-x-0 mb-2 flex flex-col items-center gap-1"
       style={{ bottom: `${100 - bar.top}%` }}
     >
       {marks.map((mark) => (
@@ -104,7 +104,7 @@ function LegendEntry({
 }) {
   const { className, style } = markOf(side, isPartial);
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center gap-2">
       <span aria-hidden className={`size-2.5 rounded-sm ${className}`} style={style} />
       {label}
     </span>
@@ -136,7 +136,7 @@ function ChartCaption({ title, months, words }: MonthlyChartProps) {
           <LegendEntry side="above" isPartial label="Partial month" />
         )}
         {markKinds.map((mark) => (
-          <span key={mark} className="inline-flex items-center gap-1.5">
+          <span key={mark} className="inline-flex items-center gap-2">
             <MarkSign mark={mark} />
             {MARK_WORDS[mark]}
           </span>
@@ -165,7 +165,7 @@ function MonthPlate({
       style={{ left: `${left}%` }}
     >
       <p className="font-medium whitespace-nowrap text-ink">{intervalName(month)}</p>
-      <p className="mt-0.5 whitespace-nowrap text-ink tabular-nums">
+      <p className="mt-1 whitespace-nowrap text-ink tabular-nums">
         {amountWords(month, words, fmt)}
       </p>
       {marksWords(month).map((mark) => (
@@ -185,8 +185,8 @@ function MonthBars({ months, words }: Pick<MonthlyChartProps, 'months' | 'words'
   const { rowProps, barProps } = useRovingBars(months.length);
   const picked = active === null ? undefined : months[active];
   return (
-    <div className="relative h-56 pt-10" {...chartProps}>
-      <div className="relative flex h-full gap-0.5 sm:gap-1" {...rowProps}>
+    <div className="relative h-56 pt-12" {...chartProps}>
+      <div className="relative flex h-full gap-px sm:gap-1" {...rowProps}>
         {top > 0 && (
           <ScaleLine label={fmt.amount(top, { currency: BASE_CURRENCY, isWhole: true })} />
         )}
@@ -224,7 +224,7 @@ function MonthBars({ months, words }: Pick<MonthlyChartProps, 'months' | 'words'
 function MonthLabels({ months }: Pick<MonthlyChartProps, 'months'>) {
   const labels = axisLabels(months, isMonthLabelled);
   return (
-    <div aria-hidden className="mt-2 flex h-4 gap-0.5 text-xs text-muted sm:gap-1">
+    <div aria-hidden className="mt-2 flex h-4 gap-px text-xs text-muted sm:gap-1">
       {months.map(({ key }, index) => (
         <span key={key} className="flex min-w-0 flex-1 justify-center whitespace-nowrap">
           {labels[index]}

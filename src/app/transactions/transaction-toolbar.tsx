@@ -122,7 +122,7 @@ export function TransactionToolbar({ values, amountErrors, lists, fmt }: Transac
         <DatePresets values={values} presets={presets} />
       </Toolbar>
       {chips.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-muted">Filtered by</span>
           {chips.map((chip) => (
             <Link
@@ -150,7 +150,7 @@ function DatePresets({ values, presets }: { values: ListValues; presets: DatePre
       role="group"
       aria-label="Dates"
       // A row of its own on a phone, under the buttons, folding where it is too narrow for it.
-      className={`${SEGMENTED_CONTROL_CLASS} max-sm:order-last max-sm:flex-wrap max-sm:[&>a]:px-1.5`}
+      className={`${SEGMENTED_CONTROL_CLASS} max-sm:order-last max-sm:flex-wrap max-sm:[&>a]:px-1`}
     >
       {presets.map((preset) => {
         const isOn = values.from === preset.from && values.to === preset.to;

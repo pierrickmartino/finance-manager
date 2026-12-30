@@ -84,7 +84,7 @@ function ChangeLink({ change, fmt, hasLabel = false }: ChangeLinkProps) {
   const line = (
     <>
       <span className={toneOf(change.isGood)}>
-        <span aria-hidden className="mr-0.5">
+        <span aria-hidden className="mr-1">
           {arrow}
         </span>
         <span className="sr-only">{word} </span>

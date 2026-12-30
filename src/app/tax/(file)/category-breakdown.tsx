@@ -74,7 +74,7 @@ export function AccountRow({ account, href, fmt }: AccountRowProps) {
     <li>
       <Link
         href={href}
-        className="group flex items-baseline justify-between gap-4 rounded-md py-1.5 hover:bg-sunken pointer-coarse:py-3"
+        className="group flex items-baseline justify-between gap-4 rounded-md py-2 hover:bg-sunken pointer-coarse:py-3"
       >
         <span className="min-w-0 break-words">
           {account.name} <span className="text-muted">{account.bankName}</span>

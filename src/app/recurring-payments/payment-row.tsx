@@ -8,6 +8,7 @@ import { Icon } from '@/components/app-shell/icon';
 import { useFormatter } from '@/components/formatter-provider';
 import { Logo } from '@/components/logo';
 import { BADGE_CLASS, SMALL_BUTTON_CLASS } from '@/components/surface';
+import { SwitchMark } from '@/components/switch-mark';
 import { TotalAmount } from '@/components/total-amount';
 import { dismissRecurringPaymentAction } from './actions';
 import type { PaymentRowData } from './view';
@@ -37,7 +38,7 @@ export function PaymentRow(props: PaymentRowProps) {
       onBlur={() => onPoint(null)}
       className="border-b border-rule"
     >
-      <div className="flex items-center gap-3 py-2.5 sm:gap-4">
+      <div className="flex items-center gap-3 py-3 sm:gap-4">
         {payment.yearlyMinor === null ? (
           // With no yearly cost there is nothing to leave out.
           <span className="w-9 shrink-0" />
@@ -74,7 +75,7 @@ export function PaymentRow(props: PaymentRowProps) {
         </button>
       </div>
       {payment.badges.length > 0 && (
-        <ul aria-label="Flags" className="-mt-1 flex flex-wrap gap-1.5 pb-2.5 pl-23 sm:pl-24">
+        <ul aria-label="Flags" className="recurring-indent -mt-1 flex flex-wrap gap-2 pb-3">
           {payment.badges.map((badge) => (
             <li key={badge.label} className={BADGE_CLASS[badge.tone]}>
               {badge.label}
@@ -115,13 +116,9 @@ function CountSwitch({ name, isOn, onToggle }: CountSwitchProps) {
       aria-label={`Count ${name}`}
       title={isOn ? 'Leave out of the yearly cost' : 'Put back in the yearly cost'}
       onClick={onToggle}
-      className={`touch-target relative flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${isOn ? 'bg-accent-ink' : 'bg-rule-strong'}`}
+      className="touch-target shrink-0 rounded-full"
     >
-      <motion.span
-        initial={false}
-        animate={{ x: isOn ? 16 : 0 }}
-        className={`size-4 rounded-full ${isOn ? 'bg-paper' : 'bg-ink'}`}
-      />
+      <SwitchMark isOn={isOn} />
     </button>
   );
 }
@@ -160,7 +157,7 @@ function YearlyAmount({ payment, isCounted }: { payment: PaymentRowData; isCount
 /** Its latest charges, the way to all of them, and Dismiss. */
 function PaymentDetail({ payment }: { payment: PaymentRowData }) {
   return (
-    <div className="flex flex-col gap-3 pt-1 pb-4 text-sm sm:pl-24">
+    <div className="flex flex-col gap-3 pt-1 pb-4 text-sm sm:recurring-indent">
       <ol
         aria-label="Latest charges"
         className="grid grid-cols-1 gap-x-8 gap-y-1 tabular-nums min-[26rem]:grid-cols-2"

@@ -242,7 +242,7 @@ function PointTooltip({ point, index, scale, money, isTappable }: PointTooltipPr
       <p className="font-medium whitespace-nowrap text-ink">{name}</p>
       <dl
         {...{ [PLOT_FIGURES_ATTRIBUTE]: '' }}
-        className="mt-1 grid grid-cols-[auto_auto] gap-x-3 gap-y-0.5"
+        className="mt-1 grid grid-cols-[auto_auto] gap-x-3 gap-y-1"
       >
         {pointFigures(point, money).map((figure) => (
           <div key={figure.label} className="contents">
@@ -276,7 +276,7 @@ export function FlowSwatches({ className = '', last }: { className?: string; las
   return (
     <span className={`flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted ${className}`}>
       {SERIES_ORDER.map((series) => (
-        <span key={series} className="flex items-center gap-1.5">
+        <span key={series} className="flex items-center gap-2">
           <span className={`h-2 w-2 rounded-sm ${SERIES[series].swatch}`} aria-hidden />
           <span>{SERIES[series].label}</span>
           {last && <span className="text-ink tabular-nums">{money(last[series])}</span>}
@@ -290,7 +290,7 @@ export function FlowSwatches({ className = '', last }: { className?: string; las
 function FlowLegend({ points, hasSwatches }: { points: FlowPoint[]; hasSwatches: boolean }) {
   return (
     <>
-      <div className="mt-3 mr-2 ml-14 flex justify-between text-xs text-muted" aria-hidden>
+      <div className="mt-3 mr-2 ml-12 flex justify-between text-xs text-muted" aria-hidden>
         <span>{intervalLabel(points[0]!)}</span>
         {points.length > 1 && <span>{intervalLabel(points.at(-1)!)}</span>}
       </div>
@@ -338,7 +338,7 @@ export function FlowAreas({ points: read, hasLegendElsewhere = false }: FlowArea
     // The plot takes the height its Card has, up to a limit: the Card beside it may be the taller.
     <figure className="flex flex-1 flex-col">
       <div
-        className="relative mt-2 mr-2 ml-14 min-h-48 flex-1 xl:max-h-120 xl:min-h-64"
+        className="relative mt-2 mr-2 ml-12 min-h-48 flex-1 xl:max-h-120 xl:min-h-64"
         onBlur={pointer.onBlur}
       >
         <PlotTicks ticks={ticksOf(values)} scale={scale} />

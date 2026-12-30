@@ -1,4 +1,8 @@
-/** Minimal inline stroke icons for the app shell and the shadcn/ui primitives (24×24 grid, currentColor). */
+/**
+ * The app's icons (ADR-0064): open strokes on a 24×24 grid with round ends, in `currentColor`, no
+ * fill. Two sizes: 16px, and 12px (`size-3`) for a chevron or a mark inside a control. The stroke is
+ * 1.25px at either, so an icon never looks heavier than another.
+ */
 const PATHS = {
   analytics: 'M4 4v16h16M8 15l3-4 3 2 5-6',
   health: 'M3 12h4l3-8 4 16 3-8h4',
@@ -50,19 +54,19 @@ interface IconProps {
   className?: string;
 }
 
-export function Icon({ name, className = 'h-4 w-4' }: IconProps) {
+export function Icon({ name, className = 'size-4' }: IconProps) {
   return (
     <svg
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.75}
+      strokeWidth={1.25}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
       className={className}
     >
-      <path d={PATHS[name]} />
+      <path d={PATHS[name]} vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }

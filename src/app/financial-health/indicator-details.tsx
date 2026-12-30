@@ -17,7 +17,7 @@ function Inputs({ inputs }: Pick<Calculation, 'inputs'>): ReactElement {
   return (
     <dl aria-label="Inputs" className="mt-1 divide-y divide-rule border-y border-rule">
       {inputs.map(({ id, label, value, href }) => (
-        <div key={id} className="flex items-baseline justify-between gap-4 py-1.5">
+        <div key={id} className="flex items-baseline justify-between gap-4 py-2">
           <dt className="min-w-0 text-ink-soft">{label}</dt>
           <dd className="whitespace-nowrap tabular-nums">
             {value === null ? (

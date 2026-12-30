@@ -48,7 +48,7 @@ export function IntervalBarChart({ name, intervals }: IntervalBarChartProps): Re
   return (
     <figure aria-label={`${name} by ${intervalNoun(intervals)}`} className="px-4 pt-2 pb-3">
       <figcaption className="sr-only">{ROVING_BARS_HINT}</figcaption>
-      <div className="relative h-72 pt-10" {...chartProps}>
+      <div className="relative h-72 pt-12" {...chartProps}>
         <div className="relative flex h-full gap-1" {...rowProps}>
           {topMinor > 0 && (
             <ScaleLine label={fmt.amount(topMinor, { currency: BASE_CURRENCY, isWhole: true })} />
@@ -99,7 +99,7 @@ function IntervalPlate({ bar, index, count }: IntervalPlateProps) {
       style={{ left: `${left}%` }}
     >
       <p className="font-medium whitespace-nowrap text-ink">{bar.name}</p>
-      <p className="mt-0.5 text-ink tabular-nums">{money(bar.valueMinor)}</p>
+      <p className="mt-1 text-ink tabular-nums">{money(bar.valueMinor)}</p>
     </div>
   );
 }

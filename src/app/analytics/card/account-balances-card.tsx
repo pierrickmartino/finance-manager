@@ -11,7 +11,7 @@ import { CardTile } from './card-tile';
 export function AccountBalancesCard({ card, className, heading }: CardProps<Card>) {
   return (
     <CardTile id={card.id} card={card} className={className} heading={heading} counted="Account">
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-6">
         {card.liquidAssets.items.length > 0 && (
           <BankStrip mark={card.liquidAssets} label="Liquid assets" />
         )}

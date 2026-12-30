@@ -13,12 +13,7 @@ import {
   useRowSelection,
 } from '@/components/bulk-edit/row-selection';
 import { useFormatter } from '@/components/formatter-provider';
-import {
-  ICON_BUTTON_CLASS,
-  LIST_ITEM_CLASS,
-  ROW_LINK_CLASS,
-  SECONDARY_BUTTON_CLASS,
-} from '@/components/surface';
+import { ICON_BUTTON_CLASS, LIST_ITEM_CLASS, ROW_LINK_CLASS } from '@/components/surface';
 import {
   DATA_CELL_CLASS,
   DATA_DATE_CLASS,
@@ -50,9 +45,9 @@ interface GroupTransactionsProps {
 
 /**
  * The group's Transactions, ticked for a Bulk edit through the Bulk edit dock, like the
- * Transactions list: one by one, a shift-click range, every row shown from the header, or
- * "Select all N", which scopes the edit to the whole group (its members still Unclassified
- * when it applies, shown or not). Stays mounted once the group is emptied, so the dock can
+ * Transactions list: one by one, a shift-click range, or every row shown from the header, which is
+ * the whole group unless it has more than are shown: the dock's "Select all N" then scopes the
+ * edit to every member still Unclassified when it applies. Stays mounted once the group is emptied, so the dock can
  * report the last edit.
  */
 export function GroupTransactions({
@@ -115,16 +110,6 @@ export function GroupTransactions({
         </div>
       ) : (
         <>
-          <div>
-            <button
-              type="button"
-              aria-pressed={isAll}
-              onClick={() => setWholeScope(true)}
-              className={`${SECONDARY_BUTTON_CLASS} ${isAll ? 'bg-accent-tint' : ''}`}
-            >
-              Select all {groupCount}
-            </button>
-          </div>
           <DataTable
             label={`Transactions in ${description}`}
             empty="No Transactions."

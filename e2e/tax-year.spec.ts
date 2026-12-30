@@ -45,6 +45,8 @@ test('chooses the year with the keyboard alone', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.getByRole('listbox')).toBeVisible();
   await page.keyboard.type(String(CURRENT));
+  // The list moves to what is typed on a timer: Enter before it would choose the year it was on.
+  await expect(page.getByRole('option', { name: `${CURRENT} to date` })).toBeFocused();
   await page.keyboard.press('Enter');
 
   await expect(page).toHaveURL(`/tax?year=${CURRENT}`);

@@ -32,7 +32,7 @@ export function MismatchNotice({ account, snapshots, fmt }: MismatchNoticeProps)
           ? 'A Balance snapshot differs from the computed balance.'
           : `${mismatches.length} Balance snapshots differ from the computed balance.`}
       </p>
-      <ul className="list-disc pl-5">
+      <ul className="list-disc pl-4">
         {mismatches.map((check) => (
           <li key={check.id}>
             {describeMismatch(check, account.currency, fmt)}{' '}

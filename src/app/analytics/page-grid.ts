@@ -8,7 +8,7 @@
 export const PAGE_CLASS = 'flex flex-col gap-6';
 
 /** Under the header: the Key figures, then the body, generous between them. */
-export const PARTS_CLASS = 'flex min-w-0 flex-col gap-10';
+export const PARTS_CLASS = 'flex min-w-0 flex-col gap-6';
 
 /**
  * The body under the Key figures, from `xl` up (narrower, the aside's names would be cut): three equal columns. Profit and loss, the spine,
@@ -19,17 +19,17 @@ export const PARTS_CLASS = 'flex min-w-0 flex-col gap-10';
  * Cards. Generous between those parts,
  * tighter within them.
  */
-export const BODY_CLASS = 'grid min-w-0 grid-cols-1 gap-x-5 gap-y-10 xl:grid-cols-3';
+export const BODY_CLASS = 'grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-3';
 export const SPINE_CLASS = 'flex min-w-0 flex-col gap-8 xl:col-span-2';
 export const ASIDE_CLASS =
-  'grid min-w-0 grid-cols-1 content-start gap-5 md:grid-cols-2 xl:col-start-3 xl:row-start-1 xl:grid-cols-1';
+  'grid min-w-0 grid-cols-1 content-start gap-6 md:grid-cols-2 xl:col-start-3 xl:row-start-1 xl:grid-cols-1';
 /** The Cards, under the spine and the aside, the page's full width. */
-export const CARD_GROUPS_CLASS = 'flex min-w-0 flex-col gap-10 xl:col-span-3';
+export const CARD_GROUPS_CLASS = 'flex min-w-0 flex-col gap-6 xl:col-span-3';
 /**
  * Two Cards abreast from `xl` up, each as tall as the taller (Income by Category beside
  * Spending by Category, Income vs. expense beside Capital movements); one column below.
  */
-export const CARD_PAIR_CLASS = 'grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-2';
+export const CARD_PAIR_CLASS = 'grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-2';
 
 /**
  * How tall each section's placeholder block stands, so the section it holds the place of arrives

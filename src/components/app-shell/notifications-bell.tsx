@@ -223,7 +223,7 @@ function BellList({ source, titleId, markSeen, onFollow }: BellListProps) {
                   href={item.href}
                   onClick={onFollow}
                   aria-label={isUnread ? `${line}, unread` : line}
-                  className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-sunken hover:text-ink ${isUnread ? 'font-medium text-ink' : 'text-ink-soft'}`}
+                  className={`flex items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-sunken hover:text-ink ${isUnread ? 'font-medium text-ink' : 'text-ink-soft'}`}
                 >
                   {/* The unread marker, the dot's own mark; a read item keeps its place. */}
                   <span

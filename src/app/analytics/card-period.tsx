@@ -84,14 +84,7 @@ export function CardPeriod({ name, section, page, pinned, today }: CardPeriodPro
               <span className="sr-only">Pinned to </span>
               {labels[choice]}
             </span>
-            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-3 shrink-0">
-              <path
-                d="M4 6l4 4 4-4"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-            </svg>
+            <Icon name="chevronDown" className="size-3 shrink-0" />
           </>
         ) : (
           <Icon name="calendar" className="size-4" />
@@ -108,7 +101,7 @@ export function CardPeriod({ name, section, page, pinned, today }: CardPeriodPro
         */}
         <span
           aria-hidden
-          className="pointer-events-none absolute top-full right-0 z-20 mt-2 hidden w-60 rounded-lg border border-rule bg-surface px-3 py-2 text-left text-xs font-normal whitespace-normal text-ink-soft shadow-lg group-has-focus-visible/period:block"
+          className="pointer-events-none absolute top-full right-0 z-20 mt-2 hidden w-60 rounded-lg border border-rule bg-surface px-3 py-2 text-left text-xs font-normal whitespace-normal text-ink-soft shadow-float group-has-focus-visible/period:block"
         >
           {CARD_PERIOD_HINT[state]}
         </span>

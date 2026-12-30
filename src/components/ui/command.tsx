@@ -66,7 +66,7 @@ export function CommandEmpty({
   return (
     <CommandPrimitive.Empty
       data-slot="command-empty"
-      className={cn('px-2 py-1.5 text-sm text-muted', className)}
+      className={cn('px-2 py-2 text-sm text-muted', className)}
       {...props}
     />
   );
@@ -81,7 +81,7 @@ export function CommandGroup({
     <CommandPrimitive.Group
       data-slot="command-group"
       className={cn(
-        'overflow-hidden p-1 text-ink [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted',
+        'overflow-hidden p-1 text-ink [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted',
         className,
       )}
       {...props}
@@ -95,7 +95,7 @@ export function CommandItem({ className, ...props }: ComponentProps<typeof Comma
     <CommandPrimitive.Item
       data-slot="command-item"
       className={cn(
-        'relative flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 pointer-coarse:py-3 text-sm text-ink outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:text-faint data-[selected=true]:bg-sunken [&_svg]:pointer-events-none [&_svg]:shrink-0',
+        'relative flex cursor-default min-h-8 items-center gap-2 rounded-md px-2 py-1 pointer-coarse:py-3 text-sm text-ink outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:text-faint data-[selected=true]:bg-sunken [&_svg]:pointer-events-none [&_svg]:shrink-0',
         className,
       )}
       {...props}

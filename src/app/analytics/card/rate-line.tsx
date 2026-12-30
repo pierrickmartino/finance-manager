@@ -147,8 +147,8 @@ export function RateLine({ card }: { card: Card }) {
       ? `${EUR_FX_RATE_SUBTITLE} from ${fmt.date(card.from)} to ${fmt.date(card.to)}: ${fmt.rate(start.rate)} to ${fmt.rate(end.rate)}, over ${card.points.length} publication days`
       : `${EUR_FX_RATE_SUBTITLE} from ${fmt.date(card.from)} to ${fmt.date(card.to)}`;
   return (
-    <figure className="flex min-w-0 flex-1 flex-col gap-1.5">
-      <div className="relative ml-14 h-32" data-testid="rate-line" onBlur={pointer.onBlur}>
+    <figure className="flex min-w-0 flex-1 flex-col gap-2">
+      <div className="relative ml-12 h-32" data-testid="rate-line" onBlur={pointer.onBlur}>
         <svg
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
@@ -199,7 +199,7 @@ export function RateLine({ card }: { card: Card }) {
         )}
       </div>
       <figcaption
-        className="ml-14 flex justify-between text-xs text-muted tabular-nums"
+        className="ml-12 flex justify-between text-xs text-muted tabular-nums"
         aria-hidden
       >
         <span>{fmt.date(card.from)}</span>

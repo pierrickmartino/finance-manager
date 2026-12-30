@@ -152,7 +152,7 @@ function TrancheRow({ tranche, axis, today, date, fmt }: TrancheRowProps) {
       className={`${ROW_CLASS} border-t border-rule ${tranche.isClosed ? 'text-muted' : ''}`}
     >
       <div role="cell" className="flex flex-col py-3">
-        <span className="flex items-start gap-1.5">
+        <span className="flex items-start gap-2">
           <Link
             href={accountHref(tranche.accountId)}
             className={`touch-target text-sm font-medium ${ROW_LINK_CLASS}`}
@@ -160,7 +160,7 @@ function TrancheRow({ tranche, axis, today, date, fmt }: TrancheRowProps) {
             {tranche.name}
           </Link>
           {tranche.isClosed && <span className={BADGE_CLASS.neutral}>Closed</span>}
-          <span className="-my-1.5 ml-auto flex">
+          <span className="-my-2 ml-auto flex">
             <EditButton kind="tranche" itemId={tranche.id} label={`Edit ${tranche.name}`}>
               Edit
             </EditButton>

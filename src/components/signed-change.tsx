@@ -37,7 +37,7 @@ export function FigureChange({ earlierMinor, ...change }: FigureChangeProps) {
   const percent = percentOf(minor, earlierMinor);
   return (
     <span className={tone}>
-      <span aria-hidden className="mr-0.5">
+      <span aria-hidden className="mr-1">
         {arrow}
       </span>
       <SignedChange {...change} />

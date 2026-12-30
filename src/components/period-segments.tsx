@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/app-shell/icon';
 import Form from 'next/form';
 import Link from 'next/link';
 import {
@@ -131,15 +132,13 @@ export function PeriodSegments({
         // One segment: its words and chevron, the native dropdown laid invisibly over them.
         <label className={SEGMENT_CLASS[isMoreChosen ? 'on' : 'off']}>
           <span aria-hidden>{isMoreChosen ? labels[chosen] : 'More'}</span>
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden className="size-3">
-            <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          </svg>
+          <Icon name="chevronDown" className="size-3 shrink-0" />
           <select
             name="period"
             value={isMoreChosen ? chosen : ''}
             onChange={onChange}
             aria-label="More Periods"
-            className="absolute inset-0 w-full cursor-pointer appearance-none opacity-0 pointer-coarse:-inset-y-2.5"
+            className="absolute inset-0 w-full cursor-pointer appearance-none opacity-0 pointer-coarse:-inset-y-3"
           >
             <option value="" disabled>
               More Periods

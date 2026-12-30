@@ -75,7 +75,7 @@ export function FlowEntry({
     </>
   );
   // `after` covers the slot, bar included, so all of it is the link's target.
-  const wordsClass = `absolute inset-y-0 flex flex-col justify-center px-2 text-sm leading-tight after:absolute after:inset-0 ${
+  const wordsClass = `absolute inset-y-0 flex flex-col justify-center px-2 text-sm after:absolute after:inset-0 ${
     side === 'before' ? 'items-end' : 'items-start'
   } ${SIDE_CLASS[side]}`;
   const tone = link?.isCurrent && !isOnRibbon ? 'text-accent-ink' : '';

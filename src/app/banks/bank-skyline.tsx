@@ -101,7 +101,7 @@ export function BankSkyline({ summaries }: BankSkylineProps) {
   return (
     // Every movement below takes this transition, so reduced motion stills them all, sizes included.
     <MotionConfig reducedMotion="user" transition={isReduced ? STILL : SETTLE}>
-      <div className="flex flex-col gap-5" onKeyDown={onKeyDown}>
+      <div className="flex flex-col gap-6" onKeyDown={onKeyDown}>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <Readout
             summaries={summaries}
@@ -111,7 +111,7 @@ export function BankSkyline({ summaries }: BankSkylineProps) {
         </div>
         {/* Scrolls by itself when there are more Banks than fit; padded so focus rings show. */}
         <div ref={scroller} className="relative -m-1 overflow-x-auto p-1">
-          <ul aria-label="Banks" className="flex gap-1.5 sm:gap-3">
+          <ul aria-label="Banks" className="flex gap-2 sm:gap-3">
             {summaries.map((summary, i) => (
               <BankColumn
                 key={summary.bank.id}
@@ -130,7 +130,7 @@ export function BankSkyline({ summaries }: BankSkylineProps) {
             ))}
           </ul>
         </div>
-        {!isWide && detail && <div className="border-t border-rule pt-5">{detail}</div>}
+        {!isWide && detail && <div className="border-t border-rule pt-6">{detail}</div>}
       </div>
       {/* Outside the skyline's keys, so the drawer's Escape doesn't also close the Bank. */}
       {open && (

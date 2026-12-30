@@ -46,7 +46,7 @@ interface BridgeRowProps {
 function BridgeRow({ label, href, figure, mark, isEnd = false }: BridgeRowProps) {
   return (
     <li
-      className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-1.5 text-sm @xl:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_8rem] ${isEnd ? 'font-medium' : ''}`}
+      className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2 text-sm @xl:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_8rem] ${isEnd ? 'font-medium' : ''}`}
     >
       <span>{label}</span>
       <span

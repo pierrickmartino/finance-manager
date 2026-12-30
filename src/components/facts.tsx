@@ -37,7 +37,7 @@ interface FactProps {
 /** One of them: its label over its value, in the text's own size. */
 export function Fact({ label, title, isWideOnly = false, tone = '', children }: FactProps) {
   return (
-    <div className={`min-w-0 flex-col gap-0.5 ${isWideOnly ? 'hidden sm:flex' : 'flex'}`}>
+    <div className={`min-w-0 flex-col gap-1 ${isWideOnly ? 'hidden sm:flex' : 'flex'}`}>
       <dt className={GROUP_LABEL_CLASS}>{label}</dt>
       <dd title={title} className={`text-sm font-medium wrap-anywhere tabular-nums ${tone}`}>
         {children}

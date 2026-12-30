@@ -45,7 +45,7 @@ export function StatementBalancesGlance({
             : `${mismatchesElsewhere} Balance snapshots differ outside this Period.`}
         </p>
       )}
-      <ul className="flex flex-col gap-2.5">
+      <ul className="flex flex-col gap-3">
         {checks.slice(0, GLANCE_CHECKS).map((check) => (
           <li key={keyOf(check)} className="flex items-center justify-between gap-3">
             <span className="text-muted tabular-nums">{fmt.date(check.date)}</span>

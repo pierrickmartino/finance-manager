@@ -30,7 +30,7 @@ export async function GroupDetail({ groupKey, fmt, nextHref }: GroupDetailProps)
   return (
     <article
       aria-label={`Group ${description}`}
-      className={`${CARD_CLASS} flex flex-col gap-5 p-4`}
+      className={`${CARD_CLASS} flex flex-col gap-6 p-4`}
     >
       {members.total > 0 && <GroupHeader description={description} members={members} fmt={fmt} />}
       {/* Rendered for an emptied group too, so the dock keeps the last edit's result. */}
@@ -69,14 +69,16 @@ function GroupHeader({ description, members, fmt }: GroupHeaderProps) {
         <Fact label="Transactions">{members.total}</Fact>
         <Fact label={isPartial ? 'Total of those shown' : 'Total'}>{total}</Fact>
         <Fact label="Dates">{dates[0] === dates[1] ? dates[0] : dates.join(' – ')}</Fact>
-        <Fact label="Counterparties" title={facts.counterparties.join(', ')}>
-          {facts.counterparties.slice(0, 2).join(', ') || '—'}
-        </Fact>
+        {facts.counterparties.length > 0 && (
+          <Fact label="Counterparties" title={facts.counterparties.join(', ')}>
+            {facts.counterparties.slice(0, 2).join(', ')}
+          </Fact>
+        )}
       </Facts>
       {isPartial && (
         <p className="text-sm text-muted">
-          Showing the {members.transactions.length} newest of {members.total}. Select all{' '}
-          {members.total} applies to every one of them.
+          Showing the {members.transactions.length} newest of {members.total}. Tick them all to
+          select the whole group.
         </p>
       )}
     </header>

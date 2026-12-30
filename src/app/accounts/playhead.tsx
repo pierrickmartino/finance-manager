@@ -69,11 +69,11 @@ export function Playhead({ label, dates, index, left, top, isMain, onMove }: Pla
       <motion.span
         initial={false}
         animate={{ top: `${top}%` }}
-        className={`absolute left-1/2 -mt-1.5 -ml-1.5 size-3 rounded-full ring-2 ring-paper ${look.dot}`}
+        className={`absolute left-1/2 size-3 -translate-1/2 rounded-full ring-2 ring-paper ${look.dot}`}
       />
       <span
         aria-hidden
-        className={`absolute rounded-md px-1.5 py-0.5 text-xs whitespace-nowrap tabular-nums ${left > LATE ? 'right-4' : 'left-4'} ${look.plate}`}
+        className={`absolute rounded-md px-2 py-1 text-xs whitespace-nowrap tabular-nums ${left > LATE ? 'right-4' : 'left-4'} ${look.plate}`}
       >
         {text}
       </span>

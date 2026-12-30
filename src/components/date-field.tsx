@@ -103,7 +103,7 @@ export function DateField({
             required={required}
             aria-invalid={isInvalid || isInvalidElsewhere || undefined}
             aria-describedby={describedBy}
-            className={cn('w-full', className, 'pr-9')}
+            className={cn('w-full', className, 'pr-8')}
           />
           {/* An unreadable date submits as typed, for the server to refuse, never as no date. */}
           {name !== undefined && <input type="hidden" name={name} value={iso ?? text} />}

@@ -15,7 +15,7 @@ import { moneyOutOf } from './map-model';
 import { payeeCountText } from './view';
 
 /** The air between two tiles. */
-const GAP_PX = 4;
+export const GAP_PX = 4;
 
 /** Where a tile sits: across by share of the width, so it holds before the map is measured. */
 export function tileStyle({ x, y, w, h }: Rect, { width }: MapSize) {
@@ -32,7 +32,7 @@ export function tileStyle({ x, y, w, h }: Rect, { width }: MapSize) {
 function roomIn({ w, h }: Rect) {
   return {
     hasName: w > 44 && h > 28,
-    hasTotal: w > 104 && h > 52,
+    hasTotal: w > 80 && h > 52,
     isHeadline: w > 200 && h > 120,
     hasBars: w > 70 && h > 84,
   };
@@ -74,19 +74,17 @@ export function PayeeTile({ payee, rect, size, href, onPoint }: PayeeTileProps) 
         aria-describedby={descriptionId}
         onFocus={() => onPoint(payee.id)}
         onBlur={() => onPoint(null)}
-        className="absolute inset-0 cursor-zoom-in rounded-xl p-2 focus-visible:-outline-offset-2"
+        className="absolute inset-0 cursor-zoom-in rounded-lg p-2 focus-visible:-outline-offset-2"
       >
         <PendingEdge />
         <motion.span layout="position" className="flex w-full flex-col">
-          <span className={hasName ? 'truncate text-sm leading-tight font-medium' : 'sr-only'}>
-            {payee.name}
-          </span>{' '}
+          <span className={hasName ? 'truncate text-sm font-medium' : 'sr-only'}>{payee.name}</span>{' '}
           <span
             className={
               !hasTotal
                 ? 'sr-only'
                 : isHeadline
-                  ? 'font-display text-lg tracking-tight sm:text-2xl tabular-nums'
+                  ? 'font-display text-lg sm:text-2xl tabular-nums'
                   : 'text-xs text-muted tabular-nums'
             }
           >
@@ -106,7 +104,7 @@ export function PayeeTile({ payee, rect, size, href, onPoint }: PayeeTileProps) 
 function PendingEdge() {
   const { pending } = useLinkStatus();
   return pending ? (
-    <span aria-hidden className="absolute inset-0 rounded-xl border border-accent" />
+    <span aria-hidden className="absolute inset-0 rounded-lg border border-accent" />
   ) : null;
 }
 
@@ -135,6 +133,9 @@ function TileBars({ payee }: { payee: MapPayee }) {
   );
 }
 
+/** Under this width the "smaller Payees" tile can't hold the word "smaller". */
+const NARROW_TILE_PX = 80;
+
 interface SmallerTileProps {
   count: number;
   totalMinor: number;
@@ -147,6 +148,9 @@ interface SmallerTileProps {
 /** The Payees too small to read here, as one tile: it grows into a map of its own. */
 export function SmallerTile({ count, totalMinor, layoutId, rect, size, onZoom }: SmallerTileProps) {
   const fmt = useFormatter();
+  const name = `${count} smaller Payee${count === 1 ? '' : 's'}`;
+  // Its longest word no longer fits: a count says it, the name kept for assistive technology.
+  const isNarrow = rect.w <= NARROW_TILE_PX;
   return (
     <motion.li
       layoutId={layoutId}
@@ -157,11 +161,12 @@ export function SmallerTile({ count, totalMinor, layoutId, rect, size, onZoom }:
         type="button"
         onClick={onZoom}
         data-zoom-in
-        className="absolute inset-0 flex cursor-zoom-in items-start rounded-xl p-2 text-left focus-visible:-outline-offset-2"
+        className="absolute inset-0 flex cursor-zoom-in items-start rounded-lg p-2 text-left focus-visible:-outline-offset-2"
       >
         <motion.span layout="position" className="flex flex-col">
-          <span className="text-sm leading-tight font-medium">
-            {count} smaller Payee{count === 1 ? '' : 's'}
+          <span className="text-sm font-medium" title={isNarrow ? name : undefined}>
+            {isNarrow && <span aria-hidden>+{count}</span>}
+            <span className={isNarrow ? 'sr-only' : ''}>{name}</span>
           </span>{' '}
           <span className="text-xs text-muted tabular-nums">
             <TotalAmount minor={moneyOutOf({ totalMinor })} fmt={fmt} />

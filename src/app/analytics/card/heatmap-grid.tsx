@@ -205,7 +205,7 @@ function ColumnHeads({
       <tr>
         {/* Its figures' names say the currency: shown here for the eye alone. */}
         <td
-          className={`px-2 pb-0.5 text-left align-bottom text-muted ${isSticky ? STICKY_CORNER_CLASS : ''}`}
+          className={`px-2 pb-1 text-left align-bottom text-muted ${isSticky ? STICKY_CORNER_CLASS : ''}`}
         >
           {currency && <span aria-hidden>in {currency}</span>}
         </td>
@@ -216,7 +216,7 @@ function ColumnHeads({
             title={column.fullLabel}
             // Named in full: "Dec 2025 (partial)".
             aria-label={column.fullLabel}
-            className={`px-2 text-right leading-tight font-normal whitespace-nowrap text-muted ${sticky}`}
+            className={`px-2 text-right font-normal whitespace-nowrap text-muted ${sticky}`}
           >
             {column.label}
             {/* A partial Interval is marked here only, quietly, not on every cell beneath it. */}
@@ -243,7 +243,7 @@ function ColumnHeads({
             title={`Per complete ${averagePer}: partial and to-date columns left out`}
             aria-label={`Average per complete ${averagePer}`}
             data-pin="average"
-            className={`px-1 text-right leading-tight font-normal whitespace-nowrap text-muted ${sticky} ${isSticky ? PIN_AVERAGE_HEAD_CLASS : ''}`}
+            className={`px-1 text-right font-normal whitespace-nowrap text-muted ${sticky} ${isSticky ? PIN_AVERAGE_HEAD_CLASS : ''}`}
           >
             Average <span className="block text-xs">per {averagePer}</span>
           </th>
@@ -301,7 +301,7 @@ function HeatCell({ cell, column, label, text, scale }: CellProps) {
         href={cell.href}
         aria-label={`${label}, ${column.fullLabel}: ${said}${seen}`}
         title={said}
-        className={`block min-w-12 rounded-md px-2 py-2 pointer-coarse:py-3.5 text-right tabular-nums hover:ring-2 hover:ring-accent ${
+        className={`block min-w-12 rounded-md px-2 py-2 pointer-coarse:py-3 text-right tabular-nums hover:ring-2 hover:ring-accent ${
           level ? TEXT_CLASS[level.text] : `text-ink-soft ${UNCOMPARED_CLASS}`
         }`}
         style={level ? { backgroundColor: shade(level) } : undefined}
@@ -371,7 +371,7 @@ function RowAverage({
 
 function HeatScale({ scale = CATEGORY_SCALE }: { scale?: HeatScaleSpec }) {
   return (
-    <span className="flex gap-0.5" aria-hidden>
+    <span className="flex gap-1" aria-hidden>
       {scale.map((level) => (
         <span
           key={`${level.hue}-${level.mix}`}
@@ -710,7 +710,7 @@ function GroupRows({ group, scale, ...rest }: GroupRowsProps) {
         <th
           scope="row"
           title={subtotal.label}
-          className={`${first} truncate rounded-l-md bg-sunken px-2 py-1.5 text-left text-sm font-semibold`}
+          className={`${first} truncate rounded-l-md bg-sunken h-8 px-2 py-1 text-left text-sm font-semibold`}
         >
           {subtotal.label}
         </th>
@@ -719,7 +719,7 @@ function GroupRows({ group, scale, ...rest }: GroupRowsProps) {
           return (
             <td
               key={column.fullLabel}
-              className="rounded-md px-2 py-1.5 text-right font-semibold tabular-nums"
+              className="h-8 rounded-md px-2 py-1 text-right font-semibold tabular-nums"
             >
               {cell === null ? (
                 <NoValue said={NOTHING_BOOKED} />
@@ -804,9 +804,9 @@ function ChildRow({ row, parent, isLast, scale, columns, ...rest }: ChildRowProp
             aria-hidden
             className={`ml-3 w-3 shrink-0 border-l border-rule-strong ${isLast ? 'h-1/2 self-start' : ''}`}
           >
-            <span className="mt-[0.9rem] block border-t border-rule-strong" />
+            <span className="mt-4 block border-t border-rule-strong" />
           </span>
-          <span className="truncate py-1.5 pl-1 text-ink-soft">
+          <span className="truncate py-1 pl-1 text-ink-soft">
             <span className="sr-only">{parent} › </span>
             {row.name}
           </span>

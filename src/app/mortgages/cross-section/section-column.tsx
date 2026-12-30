@@ -69,7 +69,7 @@ export function SectionColumn(props: SectionColumnProps) {
             initial={{ opacity: 0, x: 24 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, transition: { duration: 0.1 } }}
-            className="flex min-w-0 flex-[5] flex-col gap-5 overflow-y-auto py-4 sm:flex-[3]"
+            className="flex min-w-0 flex-[5] flex-col gap-6 overflow-y-auto py-4 sm:flex-[3]"
           >
             <SectionDetail section={section} date={date} pointedId={pointedId} onPoint={onPoint} />
           </motion.section>

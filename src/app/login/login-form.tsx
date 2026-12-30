@@ -12,7 +12,7 @@ import { CodeBoxes } from './code-boxes';
 type Step = 'password' | 'code';
 
 /** Continue and Sign in: full-width primary buttons, as tall as the fields. */
-const WIDE_BUTTON = 'py-2.5';
+const WIDE_BUTTON = 'min-h-10';
 
 /**
  * Sign in, in two steps: the password, then the authenticator code (one box per digit) or a
@@ -32,7 +32,7 @@ export function LoginForm() {
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-3">
         <p className="text-right text-xs text-muted">Step {stepNumber} of 2</p>
-        <div className="flex gap-1.5" aria-hidden="true">
+        <div className="flex gap-2" aria-hidden="true">
           <span className="h-1 flex-1 rounded-full bg-accent" />
           <span
             className={`h-1 flex-1 rounded-full ${stepNumber === 2 ? 'bg-accent' : 'bg-rule'}`}
@@ -57,7 +57,7 @@ export function LoginForm() {
             required
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            className="py-2.5 text-base"
+            className="min-h-10 py-2 text-sm"
           />
           <Button type="submit" className={WIDE_BUTTON}>
             Continue
@@ -86,7 +86,7 @@ export function LoginForm() {
               required
               value={code}
               onChange={(event) => setCode(event.target.value)}
-              className="py-2.5 font-mono text-base"
+              className="min-h-10 py-2 font-mono text-sm"
             />
           ) : (
             <>

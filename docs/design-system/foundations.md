@@ -10,6 +10,7 @@ Values live in `src/app/globals.css` only; every token has one value, as the app
 | --- | --- |
 | `paper` | Page background: the graphite every page, and the app bar, sits on, with nothing drawn behind it (ADR-0027). |
 | `surface` | Cards, inputs, menus: anything that sits on the page, a step lighter than it. Containers show it opaque; floating layers show it translucent, and opaque under the fallback. |
+| `pressed` | A control held down: a step past its `sunken` hover. |
 | `sunken` | Hover (a list row's included), tracks, quiet fills; the quiet notice's fill. A selected list row is `accent-tint` instead (`LIST_ITEM_CLASS`, ADR-0044). |
 | `rule` / `rule-strong` | Dividers and card borders / control borders. |
 | `ink` | Text (near-white), and the primary button's fill. `ink-hover` is the primary button's hover. |
@@ -17,7 +18,7 @@ Values live in `src/app/globals.css` only; every token has one value, as the app
 | `muted` | Secondary text: labels, hints, metadata, input placeholders. The lightest colour for words. |
 | `faint` | Disabled controls and decorative marks only (too light for words: 3:1 on `surface`). An empty list's sentence, a count, a date, an archived row or an input's placeholder is words, so it takes `muted`. |
 | `accent` | The accent's fill (a desaturated blue, `oklch(0.72 0.12 250)`): the point of a chart, a playhead, a dot that marks what is new. Never decoration: the brand mark is monochrome. |
-| `accent-ink` | The accent for text on `accent-tint`, the focus ring and controls such as an on toggle. Never a link, which keeps its text's colour under an underline. AA on `paper`, `surface`, `sunken` and `accent-tint`. |
+| `accent-ink` | The accent for text on `accent-tint`, the focus ring and controls such as a ticked checkbox. Never a link, which keeps its text's colour under an underline. AA on `paper`, `surface`, `sunken` and `accent-tint`. |
 | `accent-tint` | Selected navigation (the Pages menu's and the app bar's current link), a master list's selected row (ADR-0044), highlighted rows. |
 | `ramp-1` … `ramp-5` | The ramp: five flat steps of a teal slate, light (`ramp-1`) to deep (`ramp-5`): a lightness scale at low chroma, each clearly apart from the accent (at least ΔE 15, CIEDE2000, from `accent` and `accent-ink`, checked by `design-tokens.test.ts`) so a ramp mark never reads as a state. The marks of Analytics' Cards, the heatmap and the sparklines (see Rules). `bg-ramp-*` is a flat step; the ramp's gradients (light → deep, fills only) live in `RAMP_FILLS` (`src/lib/color/ramp-fills.ts`, see Rules). |
 | `ramp-below` | The ramp's other side: a clay (`oklch(0.64 0.05 50)`) as quiet as the teal, used where a drawing has two sides, for the lower one: a Category below its own average in Categories per interval's heatmap, and on Financial health a month below zero, what lowered Net worth and a Category that fell (the teal is the other side). Neither a state nor the accent: at least ΔE 15 from `accent`, `accent-ink`, every status colour and every ramp step, and at least ΔE 15 from `ramp-3` under simulated protan, deutan and tritan vision, so above and below never merge (`design-tokens.test.ts`). |
@@ -32,25 +33,69 @@ Values live in `src/app/globals.css` only; every token has one value, as the app
 - **One accent.** The desaturated blue accent marks what is selected, focused or the point of a chart (as `accent-ink` for text, rings and controls). Amber is no longer an accent anywhere. Status colours carry meaning and stay apart from it. The ramp is atmosphere, not a second accent: it never marks a state, and it appears only where a drawing compares sizes: Analytics' Cards (their marks, the insight's bars), an Account's tiles (ADR-0050), a Bank's blocks, a Mortgage's layers and Financial health's charts. The other pages draw in neutral `ink-soft`. Its steps are kept clearly apart from the accent, so the marks drawn in `ramp-1` (a sparkline's line, the heatmap's running-period outline) never read as selected.
 - **Status colours carry meaning only.** See `positive`, `negative`, `warning` and `info` above.
 
+## Space
+
+Seven steps, and no others (ADR-0064): `src/components/design-scale.test.ts` refuses the rest.
+
+| Step | Use |
+| --- | --- |
+| 4px (`1`) | A name and the line under it; segments; the padding inside a dense control |
+| 8px (`2`) | An icon and its words; controls side by side; a figure and its change |
+| 12px (`3`) | A title and its content; a table's cell; a control's sides |
+| 16px (`4`) | A container's inset; fields in a form; the page's gutter on a phone |
+| 24px (`6`) | Sections; columns; a drawer's or a dialog's inset; the page's gutter |
+| 32px (`8`) | Columns with no edge between them |
+| 48px (`12`) | Headroom over a chart; the end of a drawer |
+
+`px` is a hairline between a drawing's marks. A component's own size (`size-7`, `h-8`) is not a space. A room that has to be computed is a utility named for it in `globals.css` (`dock-room`, `drawer-foot`, `recurring-indent`).
+
 ## Type
 
 One face, Archivo (`src/app/fonts/Archivo.woff2`, self-hosted with `next/font/local`; ADR-0029). `font-display` is Archivo at 87.5% width and medium weight, for page titles, section titles and headline amounts; the default sans is Archivo at full width for everything else. Weights: 400 for text, 500 (`font-medium`) for labels and display, 600 (`font-semibold`) for emphasis. Figures that line up use `tabular-nums`, which also slashes the zero (one rule in `globals.css`); do not add `slashed-zero` by hand, and do not use `tabular-nums` on prose.
 
 - **Display with restraint.** The narrowed display width for titles and headline amounts only; labels, tables and controls stay at full width.
+- **One scale.** Six sizes, each with its leading and tracking, so a size is one class and never takes a `leading-*` or `tracking-*` (ADR-0064):
+
+| Size | Leading | Weight | Use |
+| --- | --- | --- | --- |
+| `text-xs` 12px | 16px | 400, 500 for a label | Labels, metadata, badges, chart text |
+| `text-sm` 14px | 20px | 400, 500 for a name or a control | Body, controls, table figures |
+| `text-lg` 18px | 24px | 500, display | Section titles |
+| `text-xl` 20px | 24px | 500, display | The main figure on a phone |
+| `text-2xl` 24px | 32px | 500, display | Page titles, a figure within a part |
+| `text-3xl` 30px | 36px | 500, display | The main figure |
+
 - **Titles stay compact** (24px, 18px; the headline amount 30px): the page's content, not its heading, comes first.
 - **Words in sentence case.** Labels and group names read as plain words, without letter-spaced capitals.
 
 ## Corners
 
-One small scale of four steps, each with its role, and no others (`globals.css` clears Tailwind's own, so `rounded-2xl` or `rounded-3xl` draws nothing): `rounded-sm` 4px for a chart's marks and swatches; `rounded-md` 6px for controls, buttons, badges, a small logo plate, and hovered rows and cells; `rounded-lg` 8px for floating layers (popovers, menus, the dock, tooltips), cards and a logo plate; `rounded-xl` 10px for tiles (`TILE_CLASS`). Keep `rounded-full` for things that are round by nature: dots, pills, toggles, progress tracks.
+One small scale of three steps, each with its role, and no others (`globals.css` clears Tailwind's own, so `rounded-2xl` or `rounded-3xl` draws nothing): `rounded-sm` 4px for a chart's marks, swatches and what sits inside a control (a segment); `rounded-md` 6px for controls, buttons, badges, a small logo plate, and hovered rows and cells; `rounded-lg` 8px for floating layers (popovers, menus, the dock, tooltips), cards, tiles and a logo plate. Keep `rounded-full` for things that are round by nature: dots, pills, toggles, progress tracks.
 
 ## Surfaces
 
 - **Containers are opaque**: cards, lists, detail panels, Analytics' tiles (the insight tile included, in its deep ramp step), notices, and the app bar each take an opaque fill inside a hairline `rule` border, with no shadow and no glow. Hierarchy comes from type, size and spacing, never from lighting a box.
 - **Only floating layers let the page through**: the Bulk edit dock, popovers and menu panels (`FLOATING_CLASS`: translucent `surface` that blurs the page, inside a `rule-strong` edge, with a shadow), and a drawer's or dialog's backdrop, which dims the page (`paper/60`). A drawer itself is opaque.
+- **Two elevations** (ADR-0064): `shadow-float` for what opens beside its trigger (a menu, a popover, a tooltip, the dock), `shadow-modal` for what takes the page over (a dialog, a drawer, a tile grown open).
 - **Solid.** Inputs, table rows, badges and buttons are solid; the Transactions list's rows carry their own `surface` fill so the dense list stays crisp.
 - **Nothing behind the page.** Nothing is drawn behind the page: the graphite is the graphite.
 - **Reduced transparency.** Under `prefers-reduced-transparency: reduce`, or where `backdrop-filter` is unsupported, every floating layer's fill is opaque and nothing blurs. One global rule in `globals.css` does it, like reduced motion's, by resetting `--float-opacity` and `--float-blur`. AA is measured against this opaque fallback, the conservative reference, since what shows through a floating layer varies.
+
+## States
+
+| State | A button or a segment |
+| --- | --- |
+| Hover | `sunken` (`ink-hover` on the primary) |
+| Pressed | `pressed` (`ink-soft` on the primary) |
+| Selected | `accent-tint`; `ink` for a segment |
+| Disabled | 40% opacity |
+| Focus | The global `accent-ink` outline |
+
+Colour changes over 120ms (`--motion-duration-state`). A switch that is on is `ink-soft`, not the accent: on is its resting state.
+
+## Icons
+
+One set (`Icon`, `src/components/app-shell/icon.tsx`): open strokes on a 24px grid, round ends, no fill, `currentColor`. 16px beside words or alone in a button; 12px (`size-3`) for a chevron or a mark inside a control. The stroke is 1.25px at either size. No icon is drawn in a page.
 
 ## Focus and touch
 

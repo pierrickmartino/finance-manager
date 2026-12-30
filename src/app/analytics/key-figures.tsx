@@ -27,7 +27,7 @@ const ROW_CLASS = 'grid min-w-0 grid-cols-2 border-y border-rule';
  * type: the row's hidden heading (or "Loading") is a sibling, but never a figure.
  */
 const FIGURE_CLASS =
-  'flex min-w-0 flex-col gap-1 border-rule px-3 py-4 first-of-type:pl-0 not-first-of-type:border-l sm:px-5';
+  'flex min-w-0 flex-col gap-1 border-rule px-4 py-4 first-of-type:pl-0 not-first-of-type:border-l';
 
 const PLACEHOLDER_LABELS = ['Net worth', 'Net cash flow'] as const;
 

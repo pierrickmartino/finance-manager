@@ -265,7 +265,7 @@ function RowKeysHint(): ReactElement {
   return (
     <p
       aria-hidden="true"
-      className="hidden flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted md:flex pointer-coarse:hidden"
+      className="hidden flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted md:flex pointer-coarse:hidden"
     >
       {key('↑')}
       {key('↓')} or {key('j')}

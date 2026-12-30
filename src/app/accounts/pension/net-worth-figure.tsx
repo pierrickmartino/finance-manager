@@ -16,7 +16,7 @@ export function NetWorthFigure({
   fmt: Formatter;
 }) {
   return (
-    <div role="group" aria-labelledby={LABEL_ID} className="flex flex-col gap-0.5">
+    <div role="group" aria-labelledby={LABEL_ID} className="flex flex-col gap-1">
       <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
         <span id={LABEL_ID} className="text-ink-soft">
           {NET_WORTH_INCLUDING_PENSION}
@@ -25,7 +25,7 @@ export function NetWorthFigure({
       </p>
       <p className={HEADLINE_AMOUNT_CLASS}>
         <TotalAmount minor={figure.totalMinor} fmt={fmt} />
-        {figure.isPartial && <span className="text-base text-muted"> (partial)</span>}
+        {figure.isPartial && <span className="text-sm text-muted"> (partial)</span>}
       </p>
       <p className="text-xs text-muted">
         Net worth plus every Pension asset, before tax.

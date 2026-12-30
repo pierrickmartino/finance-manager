@@ -84,7 +84,7 @@ test('classifies a whole group and selected Transactions from the Unclassified v
   await expect(cafe.getByRole('table').locator('tbody tr')).toHaveCount(2);
   await page.waitForLoadState('networkidle');
   await expect(bar).toBeHidden();
-  await cafe.getByRole('button', { name: 'Select all 2' }).click();
+  await cafe.getByRole('checkbox', { name: 'Select every Transaction shown' }).check();
   await expect(bar).toContainText('2 selected');
   await expect(cafe.getByRole('table').getByRole('checkbox', { checked: true })).toHaveCount(3);
   await bar.getByRole('button', { name: 'Category' }).click();
@@ -198,7 +198,7 @@ test('a group Category edit leaves a split member out and says so', async ({ pag
   const bar = page.getByRole('region', { name: 'Bulk edit' });
   await expect(ordre.getByRole('table').locator('tbody tr')).toHaveCount(2);
   await page.waitForLoadState('networkidle');
-  await ordre.getByRole('button', { name: 'Select all 2' }).click();
+  await ordre.getByRole('checkbox', { name: 'Select every Transaction shown' }).check();
   await bar.getByRole('button', { name: 'Category' }).click();
   await chooseInDock(bar, rentName);
   await bar.getByRole('button', { name: 'Apply to 2 Transactions' }).click();

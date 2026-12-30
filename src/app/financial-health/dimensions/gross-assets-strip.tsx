@@ -26,7 +26,7 @@ export function GrossAssetsStrip({ assets }: { assets: GrossAssets }): ReactElem
     <figure className="flex min-w-0 flex-col gap-2">
       <figcaption className={GROUP_LABEL_CLASS}>Where gross assets sit</figcaption>
       {hasShares && (
-        <div aria-hidden className="flex h-3 gap-0.5 overflow-hidden rounded-full">
+        <div aria-hidden className="flex h-3 gap-px overflow-hidden rounded-full">
           {parts.map(({ id, share }) => (
             <span key={id} className={TONES[id]} style={{ width: `${share! * 100}%` }} />
           ))}
@@ -34,7 +34,7 @@ export function GrossAssetsStrip({ assets }: { assets: GrossAssets }): ReactElem
       )}
       <ul aria-label="Where gross assets sit" className="flex flex-col">
         {parts.map(({ id, label, amount, share, href }) => (
-          <li key={id} className="flex items-center gap-2 py-1.5 text-sm">
+          <li key={id} className="flex items-center gap-2 py-2 text-sm">
             {hasShares && (
               <span aria-hidden className={`h-4 w-1 shrink-0 rounded-full ${TONES[id]}`} />
             )}
@@ -50,11 +50,12 @@ export function GrossAssetsStrip({ assets }: { assets: GrossAssets }): ReactElem
           </li>
         ))}
       </ul>
-      <p className="flex items-baseline justify-between gap-3 border-t border-rule pt-1.5 text-sm font-medium">
-        <span>Gross assets</span>
-        <span className={`whitespace-nowrap tabular-nums ${hasShares ? 'pr-16' : ''}`}>
+      <p className="flex items-baseline justify-between gap-3 border-t border-rule pt-2 text-sm font-medium">
+        <span className="flex-1">Gross assets</span>
+        <span className="whitespace-nowrap tabular-nums">
           <TotalAmount minor={total} fmt={fmt} />
         </span>
+        {hasShares && <span aria-hidden className="w-14" />}
       </p>
       {nettedNote && <p className="text-xs text-muted">{nettedNote}</p>}
       {parts.some(({ amount }) => amount < 0) && (

@@ -17,13 +17,13 @@ export const DETAIL_COLUMNS_CLASS =
   'grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]';
 
 /** The header strip (`TransactionHeader`). */
-export const DETAIL_HEADER_CLASS = `${CARD_CLASS} flex flex-wrap items-center gap-x-5 gap-y-3 p-4`;
+export const DETAIL_HEADER_CLASS = `${CARD_CLASS} flex flex-wrap items-center gap-x-6 gap-y-3 p-4`;
 
 /** The header's initial: its box, the page's `Logo`. */
 export const DETAIL_HEADER_INITIAL_CLASS = 'size-8 shrink-0 rounded-lg';
 
 /** The header's name and its date, Account and status beneath. */
-export const DETAIL_HEADER_TITLE_CLASS = 'flex min-w-0 flex-1 basis-60 flex-col gap-1.5';
+export const DETAIL_HEADER_TITLE_CLASS = 'flex min-w-0 flex-1 basis-60 flex-col gap-2';
 
 /**
  * A disclosure in a row of them (the drawer's Split and Transfer while neither is set): its

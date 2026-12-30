@@ -137,7 +137,7 @@ export function SplitForm({
       <div className="flex flex-col">
         <div
           aria-hidden="true"
-          className={`${ROW} hidden border-b border-rule pb-1.5 text-xs text-muted md:grid`}
+          className={`${ROW} hidden border-b border-rule pb-2 text-xs text-muted md:grid`}
         >
           <span />
           <span>Category</span>
@@ -227,7 +227,7 @@ function SplitLineFields({
   const number = index + 1;
   return (
     <li className={`${ROW} py-2 text-sm`}>
-      <span className="col-span-2 flex items-center gap-1.5 text-xs text-muted md:col-span-1">
+      <span className="col-span-2 flex items-center gap-2 text-xs text-muted md:col-span-1">
         <span
           aria-hidden="true"
           className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -310,7 +310,7 @@ function SplitLineFields({
             aria-label={`Add what remains to line ${number}`}
             title="Add what remains to this line"
             onClick={onTakeRest}
-            className="rounded-md px-1.5 py-1 text-xs font-medium text-ink-soft hover:bg-sunken"
+            className="rounded-md px-2 py-1 text-xs font-medium text-ink-soft hover:bg-sunken"
           >
             + rest
           </button>

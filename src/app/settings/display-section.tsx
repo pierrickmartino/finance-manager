@@ -22,7 +22,7 @@ type Field = keyof DisplaySettings;
 const NUMBER_CHOICES = numberFormatChoices();
 const DATE_CHOICES = dateFormatChoices();
 
-const ROW_CLASS = 'flex w-full items-center justify-between gap-4 px-4 py-3.5 text-left text-sm';
+const ROW_CLASS = 'flex w-full items-center justify-between gap-4 px-4 py-3 text-left text-sm';
 
 /** One sentence, written through the shared formatter, of how amounts and dates look now. */
 function Summary() {

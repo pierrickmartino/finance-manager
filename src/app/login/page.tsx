@@ -12,7 +12,7 @@ export default async function LoginPage() {
 
   return (
     <section className="mx-auto flex min-h-[80vh] max-w-sm flex-col justify-center gap-6">
-      <p className="flex items-center gap-1.5 font-display text-base">
+      <p className="flex items-center gap-2 font-display text-lg">
         <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent" />
         Finance Manager
       </p>

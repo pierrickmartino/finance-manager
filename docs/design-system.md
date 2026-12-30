@@ -20,7 +20,8 @@ The app is dark only (ADR-0017): light ink and one desaturated blue accent on gr
 | Section title | 18px, display face. A group's label 12px, `muted`. Nothing between |
 | Controls | 32px on the page, 28px in a card's head, a row or a toolbar; the same on a touch screen, with an invisible 44px target the primitives add (ADR-0060) |
 | Space | 24px between sections, 12px from a title to its content, 8px within a group |
-| Inset | 16px in a card, 20px in an Analytics tile |
+| Scale | Spaces are 4, 8, 12, 16, 24, 32 or 48px, nothing else (ADR-0064) |
+| Inset | 16px in a card or a tile, 24px in a drawer or a dialog (16px on a phone), 12px in a table's cell |
 | Width | Data takes the full width; a form at most 576px |
 | Totals | Whole units, cents in the tooltip. One balance, one Transaction keeps its cents |
 | Dates | The Settings format, a dash in a range. A month's name is for an interval |
@@ -36,7 +37,7 @@ The app is dark only (ADR-0017): light ink and one desaturated blue accent on gr
 5. Give a page of the Pages menu its `loading.tsx`.
 6. Style with tokens (`src/app/globals.css`) and primitives (`src/components/surface.ts`). When neither covers a need, add one first, then use it, and write it down here.
 
-**What checks it.** ESLint refuses what a page may not write by hand (`eslint.config.mjs`): an `h1`, a bare table, a native select or checkbox, an underline, a typed arrow, a status tint, capitals, a size past the main figure's. In `e2e/`, `page-header`, `controls`, `figures`, `tables` and `toolbar` check the rules below on real pages, and `design-system` checks contrast, focus, surfaces and the dark scheme. `src/lib/color/design-tokens.test.ts` checks the colours.
+**What checks it.** ESLint refuses what a page may not write by hand (`eslint.config.mjs`): an `h1`, a bare table, a native select or checkbox, an underline, a typed arrow, a status tint, capitals, a size past the main figure's. In `e2e/`, `page-header`, `controls`, `figures`, `tables` and `toolbar` check the rules below on real pages, and `design-system` checks contrast, focus, surfaces and the dark scheme. `src/lib/color/design-tokens.test.ts` checks the colours, `src/components/design-scale.test.ts` the spaces, sizes, corners and shadows.
 
 ## The page header
 
@@ -60,7 +61,7 @@ What an action does decides its look, never the page it is on. **If it changes s
 - **One primary per view.** Where the page header holds one (Add), a form lower on the page submits with `tone="secondary"`, and so does a search. The Add drawer and the sign-in page are views of their own.
 - **Edit** is a quiet button ("Edit Payee"), first in the ⋯ menu where a row has one (the menu closes, and focus goes back to its toggle once the drawer closes), or the pencil in a row of a table or list. **Delete** is `DANGER_BUTTON_CLASS`, or the trash can in such a row; both ask first (`ActionForm`'s `confirmMessage`, or `ConfirmActionButton`, whose `look` is `danger`, `row` or `secondary`). An action that can't be undone (Archive Account) looks as Delete does, and its question says "This can't be undone"; one that can be done again (Undo import) is secondary.
 - **Five links.** Among words, `TEXT_LINK_CLASS`. Alone on its line, `GoLink` going deeper ("All 12 Transactions") or `BackLink` returning to a page as it stood ("Analytics", said as "Back to Analytics"), both in `src/components/links.tsx`. A row's name, `ROW_LINK_CLASS`. An amount, `FigureLink`. None is blue: `accent-ink` marks what is selected.
-- **Icons** are drawn with `Icon`: the plus only on Add, a chevron on what opens a menu (`Menu` draws it after its words), an arrow on a link that stands alone. Never a typed arrow or cross, except between an old value and its new one ("A → B") and on a key's cap. A fold's toggle shows the chevron `globals.css` draws in place of the browser's triangle.
+- **Icons** are drawn with `Icon`: the plus only on Add, 16px, or 12px inside a control, a chevron on what opens a menu (`Menu` draws it after its words), an arrow on a link that stands alone. Never a typed arrow or cross, except between an old value and its new one ("A → B") and on a key's cap. A fold's toggle shows the chevron `globals.css` draws in place of the browser's triangle.
 - ESLint refuses an `underline` class written by hand and a typed arrow in a link or button (`HAND_WRITTEN_LOOKS` in the ESLint config); `e2e/controls.spec.ts` checks the heights.
 
 ## Figures
