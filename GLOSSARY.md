@@ -244,6 +244,10 @@ _Avoid_: Hole, missing period
 The state of an imported Account whose data ends too long ago, counted from the last day its latest Import covers; or of the FX rates, when the newest is too old or they haven't been fetched for too long.
 _Avoid_: Outdated, old
 
+**Dormant**:
+The state the user gives an imported Account that is still open but on which no new movement is expected. Its last known balance stands as today's, so it is never Stale; it ends when the user says so or when an Import adds newer Transactions.
+_Avoid_: Inactive, unused, excluded, archived
+
 **Attention item**:
 A condition in the current data that asks the user to act, one per kind and subject: the FX rates are Stale; an Account fails the Completeness check (Stale, never imported, with Gaps, or not adding up to its Statement balance); Transactions are Unclassified; a Recurring payment is Missed or has a Price increase; a Tranche reaches its Maturity date within six months, or has passed it with a balance left; a Mortgage names no Real Estate; a Pension asset's or Life policy's last value, unless zero, is more than 15 months old. It exists only while its condition holds and goes away by itself once fixed. It is never stored, and it links to where it is fixed.
 _Avoid_: Notification, alert, event, warning
