@@ -4,6 +4,7 @@ import { Fact, Facts } from '@/components/facts';
 import { useFormatter } from '@/components/formatter-provider';
 import { GoLink } from '@/components/links';
 import { BADGE_CLASS, type BadgeTone, GROUP_LABEL_CLASS } from '@/components/surface';
+import { confidenceBeyond } from '@/lib/financial-health/data-doubts';
 import type { Assessment, FinancialIndicator } from '@/lib/financial-health/indicator';
 import type { ToldInsight } from '@/lib/financial-health/register';
 import { ASSESSMENT_WORDS, CONFIDENCE_WORDS } from '@/lib/financial-health/words';
@@ -25,6 +26,8 @@ export function AssessmentBadge({ assessment }: { assessment: Assessment }): Rea
 }
 
 interface InsightProps extends ToldInsight {
+  /** The indicator of the row it is told on, which says its own Data confidence; null with none. */
+  beside: FinancialIndicator | null;
   /** Every indicator of the page, to find those it rests on. */
   indicators: readonly FinancialIndicator[];
   /** Told inside another: its title stands a level lower. */
@@ -32,9 +35,10 @@ interface InsightProps extends ToldInsight {
 }
 
 /** The figures an insight rests on, its Data confidence and what it assumes, folded away. */
-function InsightDetails({ insight, indicators, isCause = false }: InsightProps) {
+function InsightDetails({ insight, beside, indicators, isCause = false }: InsightProps) {
   const fmt = useFormatter();
-  const { indicatorIds, confidence, assumptions, title } = insight;
+  const { indicatorIds, assumptions, title } = insight;
+  const { confidence, isCut } = confidenceBeyond(insight.confidence, beside);
   const heading = isCause ? 'h5' : 'h4';
   const restsOn = indicators.filter(({ id }) => indicatorIds.includes(id));
   return (
@@ -56,7 +60,11 @@ function InsightDetails({ insight, indicators, isCause = false }: InsightProps) 
             ))}
           </Facts>
         )}
-        <ConfidencePart confidence={confidence} heading={heading} fmt={fmt} />
+        <ConfidencePart confidence={confidence} heading={heading} fmt={fmt}>
+          {isCut && beside && (
+            <p className="text-muted">See also the reasons given for {beside.label}, below.</p>
+          )}
+        </ConfidencePart>
         <Part title="Assumptions" heading={heading}>
           <ul className="flex flex-col gap-1">
             {assumptions.map((assumption) => (
@@ -72,7 +80,7 @@ function InsightDetails({ insight, indicators, isCause = false }: InsightProps) 
 /** One Financial insight: its assessment in words, what it finds, its condition and its data. */
 function Insight(props: InsightProps) {
   const fmt = useFormatter();
-  const { insight, partOf, indicators, isCause = false } = props;
+  const { insight, partOf, beside, indicators, isCause = false } = props;
   const { rule, title, message, assessment, confidence, condition, links, causes } = insight;
   const Heading = isCause ? 'h4' : 'h3';
   return (
@@ -110,6 +118,7 @@ function Insight(props: InsightProps) {
                 key={cause.rule}
                 insight={cause}
                 partOf={title}
+                beside={beside}
                 indicators={indicators}
                 isCause
               />
@@ -124,9 +133,11 @@ function Insight(props: InsightProps) {
 /** The Financial insights a row of the register tells, the most important first. */
 export function InsightList({
   told,
+  beside,
   indicators,
 }: {
   told: readonly ToldInsight[];
+  beside: FinancialIndicator | null;
   indicators: readonly FinancialIndicator[];
 }): ReactElement {
   return (
@@ -135,7 +146,7 @@ export function InsightList({
       className="flex flex-col divide-y divide-rule rounded-md bg-sunken p-3 text-sm *:py-4 *:first:pt-0 *:last:pb-0"
     >
       {told.map(({ insight, partOf }) => (
-        <Insight key={insight.rule} insight={insight} partOf={partOf} indicators={indicators} />
+        <Insight key={insight.rule} {...{ insight, partOf, beside, indicators }} />
       ))}
     </ol>
   );

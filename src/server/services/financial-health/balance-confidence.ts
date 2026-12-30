@@ -4,6 +4,7 @@ import type {
   ConfidenceReason,
   DataConfidence,
   HealthLink,
+  HoldingKind,
 } from '@/lib/financial-health/indicator';
 import { lifePolicyPath } from '@/lib/pension/links';
 import { realEstatePath } from '@/lib/real-estate/links';
@@ -12,9 +13,9 @@ import { isOldValue } from '../attention/pension';
 import type { CompletenessEntry } from '../completeness';
 import type { ServiceContext } from '../context';
 import { getRateStatus } from '../fx';
-import { partialFor } from './confidence';
+import { holdingReason, partialFor } from './confidence';
 import { accountReasons, FX_RATES_LINK } from './flow-confidence';
-import type { NamedKind, Naming } from './naming';
+import type { Naming } from './naming';
 import { BALANCE_CONFIDENCE } from './thresholds';
 
 /**
@@ -79,20 +80,35 @@ function fxReasons(
   const foreign = accounts.filter(needsRate);
   const stale: ConfidenceReason[] =
     foreign.length > 0 && staleReason !== null
-      ? [{ text: `The FX rates are Stale. ${staleReason}.`, link: FX_RATES_LINK }]
+      ? [
+          {
+            text: `The FX rates are Stale. ${staleReason}.`,
+            about: {
+              kind: 'FX rates',
+              id: 'stale',
+              name: 'The FX rates',
+              problem: `are Stale. ${staleReason}`,
+            },
+            link: FX_RATES_LINK,
+          },
+        ]
       : [];
   const missing = foreign
     .filter(({ chf }) => chf === null)
-    .map(({ account }): ConfidenceReason => ({
-      text: `${naming.one('Account', account.name)} has no FX rate and is not counted.`,
-      link: FX_RATES_LINK,
-    }));
+    .map(({ account: { id, name } }) =>
+      holdingReason(
+        naming,
+        { kind: 'Account', id, name },
+        { problem: 'has no FX rate and is not counted', link: FX_RATES_LINK },
+      ),
+    );
   return [...stale, ...missing];
 }
 
 /** A value entered by hand, with where its next one is entered. */
 interface EnteredValue {
-  kind: NamedKind;
+  kind: HoldingKind;
+  id: string;
   name: string;
   valueDate: string | null;
   valueMinor: number;
@@ -105,14 +121,14 @@ export function oldValueReasons(
   { today, naming, writeDate }: { today: string; naming: Naming; writeDate?: DateWriter },
 ): ConfidenceReason[] {
   return values.flatMap((value) => {
-    const { kind, name, valueDate, link } = value;
+    const { valueDate, link } = value;
     if (valueDate === null || !isOldValue(value, today)) return [];
     const valued = periodDates({ from: valueDate, to: valueDate }, writeDate);
     return [
-      {
-        text: `${naming.one(kind, name)} was last valued ${valued}, more than ${BALANCE_CONFIDENCE.maxValueMonths} months ago.`,
+      holdingReason(naming, value, {
+        problem: `was last valued ${valued}, more than ${BALANCE_CONFIDENCE.maxValueMonths} months ago`,
         link,
-      },
+      }),
     ];
   });
 }

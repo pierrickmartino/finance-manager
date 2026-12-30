@@ -1,3 +1,4 @@
+import type { HoldingKind } from '@/lib/financial-health/indicator';
 import { plural } from '@/lib/reporting/drill-summary';
 
 /**
@@ -6,11 +7,9 @@ import { plural } from '@/lib/reporting/drill-summary';
  * is written through it.
  */
 
-export type NamedKind = 'Account' | 'Mortgage' | 'Real Estate' | 'Life policy' | 'Pension asset';
-
 export interface Naming {
   /** One of them, opening a sentence: "Everyday", or "An Account". */
-  one: (kind: NamedKind, name: string) => string;
+  one: (kind: HoldingKind, name: string) => string;
   /** Several of them within a sentence: "Flat, Chalet", or "2 Mortgages". */
   several: (kind: 'Account' | 'Mortgage', names: readonly string[]) => string;
 }

@@ -329,6 +329,12 @@ describe('Net worth including pension', () => {
       reasons: [
         {
           text: 'BVG was last valued 19 Feb 2024, more than 15 months ago.',
+          about: {
+            kind: 'Pension asset',
+            id,
+            name: 'BVG',
+            problem: 'was last valued 19 Feb 2024, more than 15 months ago',
+          },
           link: {
             label: 'Update its value',
             href: `/accounts/pension/assets/${id}?origin=financialHealth&originFrom=2025-02-20`,
@@ -516,6 +522,12 @@ describe('Data confidence', () => {
       reasons: [
         {
           text: 'Chalet was last valued 19 Feb 2024, more than 15 months ago.',
+          about: {
+            kind: 'Real Estate',
+            id,
+            name: 'Chalet',
+            problem: 'was last valued 19 Feb 2024, more than 15 months ago',
+          },
           link: {
             label: 'Add a Valuation',
             href: `/mortgages/real-estate/${id}?origin=financialHealth&originFrom=2025-02-20`,

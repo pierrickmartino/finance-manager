@@ -20,7 +20,9 @@ export function RowReading({ row, dimension, indicators }: RowReadingProps): Rea
   return (
     // The drawings lay themselves out by the room they have here, not by the screen's.
     <div className="@container flex min-w-0 flex-col gap-6">
-      {row.told.length > 0 && <InsightList told={row.told} indicators={indicators} />}
+      {row.told.length > 0 && (
+        <InsightList told={row.told} beside={row.indicator} indicators={indicators} />
+      )}
       {row.indicator && <IndicatorDetails indicator={row.indicator} />}
       <DimensionDrawing dimension={dimension} />
     </div>

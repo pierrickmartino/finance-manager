@@ -34,6 +34,16 @@ function lineOf(section: string, start: string): string {
   return line.trimStart();
 }
 
+/** The Data confidence references the section lists, by number: "DC-1" to its sentence. */
+const referencesOf = (section: string): Map<string, string> =>
+  new Map(
+    [...section.matchAll(/^- (DC-\d+): (.+)$/gm)].map(([, number, text]) => [number!, text!]),
+  );
+
+/** The sentences a text cites, in its order. */
+const citedBy = (text: string, section: string): (string | undefined)[] =>
+  [...text.matchAll(/DC-\d+/g)].map(([number]) => referencesOf(section).get(number));
+
 describe('of an everyday household', () => {
   const { seed, seedHome } = setupInsightHousehold(t);
 
@@ -312,21 +322,51 @@ describe('of a household whose data is in doubt', () => {
     expect(textsOf(change!.confidence)).toContain(`Qwv Past ${gap}`);
     for (const start of ['- Profit:', '- Net cash flow:']) {
       const [own, ofChange] = lineOf(section, start).split('Data confidence of the change: ');
-      expect(own).not.toContain(gap);
-      expect(ofChange).toContain(`An Account ${gap}`);
+      expect(citedBy(own!, section)).not.toContain(`An Account ${gap}`);
+      expect(citedBy(ofChange!, section)).toContain(`An Account ${gap}`);
     }
     expect(section).not.toMatch(/qwv|0042/i);
+  });
+
+  it('tells a reason given in several places once, and cites it by its number', async () => {
+    await seedDoubts();
+
+    const section = await healthSection();
+
+    const references = referencesOf(section);
+    const [list, rest] = section.split('\n### Financial insights');
+    expect([...references.values()]).toContain('An Account is Stale: its data ends 31 Mar 2025.');
+    expect([...references.keys()]).toEqual([...references].map((_, index) => `DC-${index + 1}`));
+    for (const number of references.keys()) {
+      const citations = rest!.match(new RegExp(`${number}\\b`, 'g')) ?? [];
+      expect(citations.length, number).toBeGreaterThan(1);
+    }
+    for (const text of references.values()) expect(section.split(text), text).toHaveLength(2);
+    expect(citedBy(rest!, section)).not.toContain(undefined);
+    expect(list).toContain('### Data confidence references');
+  });
+
+  it("leaves a figure's own reason and Unclassified money on its line, never as a reference", async () => {
+    await seedDoubts();
+
+    const references = [...referencesOf(await healthSection()).values()];
+
+    expect(references.length).toBeGreaterThan(0);
+    for (const text of references)
+      expect(text).toMatch(/^(An? [A-Z]|The FX rates|\d+ Transactions?)/);
   });
 
   it("tells reasons alike once, and gives the largest Account's share without its name", async () => {
     await seedDoubts();
     await seedAccount(t.ctx, 'Qwv Other');
 
-    const line = lineOf(await healthSection(), '- Largest Account concentration:');
+    const section = await healthSection();
+    const line = lineOf(section, '- Largest Account concentration:');
 
     expect(line).toMatch(/^- Largest Account concentration: \d+\.\d%, on 20 May 2025\./);
-    expect(line).toContain('An Account has no Import yet. (2 times)');
-    expect(line.split('has no Import yet')).toHaveLength(2);
+    const [, twice] = /(DC-\d+) ×2/.exec(line) ?? [];
+    expect(referencesOf(section).get(twice!)).toBe('An Account has no Import yet.');
+    expect(line.split(`${twice} `)).toHaveLength(2);
   });
 });
 

@@ -1,7 +1,30 @@
-import type { ConfidenceReason, DataConfidence } from '@/lib/financial-health/indicator';
+import type {
+  ConfidenceReason,
+  DataConfidence,
+  HealthLink,
+  HoldingKind,
+} from '@/lib/financial-health/indicator';
+import type { Naming } from './naming';
 
 /** Data confidence (GLOSSARY) of a figure nothing casts doubt on. */
 export const COMPLETE: DataConfidence = { level: 'complete', reasons: [] };
+
+/**
+ * The reason that something is wrong with one holding: "Everyday has no Import yet." `inGeneral` is
+ * how a list over every figure says it, when `problem` depends on the dates one figure reads.
+ */
+export function holdingReason(
+  naming: Naming,
+  { kind, id, name }: { kind: HoldingKind; id: string; name: string },
+  { problem, inGeneral = problem, link }: { problem: string; inGeneral?: string; link: HealthLink },
+): ConfidenceReason {
+  const called = naming.one(kind, name);
+  return {
+    text: `${called} ${problem}.`,
+    about: { kind, id, name: called, problem: inGeneral },
+    link,
+  };
+}
 
 /**
  * Data confidence of a figure that can't be worked out, and why: what makes it impossible first,

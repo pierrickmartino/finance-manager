@@ -72,9 +72,28 @@ export interface HealthLink {
   href: string;
 }
 
+/** The kinds of holding a reason can be about. */
+export type HoldingKind = 'Account' | 'Mortgage' | 'Real Estate' | 'Life policy' | 'Pension asset';
+
+/**
+ * What a reason about the household's data is about: one holding, or the FX rates. The same one casts
+ * doubt on many figures, and is fixed once.
+ */
+export interface ReasonSubject {
+  kind: HoldingKind | 'FX rates';
+  /** Unique among its kind. */
+  id: string;
+  /** What `problem` is said of: "Everyday", "The FX rates". */
+  name: string;
+  /** What is wrong with it whatever the dates a figure reads: "has Gaps". */
+  problem: string;
+}
+
 /** One reason a figure is Partial or Unavailable, with where it is fixed when there is a place. */
 export interface ConfidenceReason {
   text: string;
+  /** Set when it is about the data; a reason of the figure's own, such as no Income, has none. */
+  about?: ReasonSubject;
   /** The figure the text ends on, when it has one (`reasonWords` writes both). */
   value?: IndicatorValue;
   link?: HealthLink;
