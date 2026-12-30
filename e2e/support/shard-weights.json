@@ -18,6 +18,7 @@
   "classification.spec.ts": 13,
   "completeness-check.spec.ts": 2,
   "design-system.spec.ts": 62,
+  "dormant-account.spec.ts": 10,
   "drill-down.spec.ts": 9,
   "export.spec.ts": 10,
   "financial-health.spec.ts": 12,

@@ -46,6 +46,8 @@ async function accountFormInput(formData: FormData): Promise<AccountInput> {
     openingDate: formText(formData, 'openingDate'),
     // Asked for a 3a Account only: any other kind sends none, which clears it.
     holderId: formText(formData, 'holderId'),
+    // Asked for an Account with an Import format only: without one it can't be Dormant.
+    isDormant: formText(formData, 'isDormant') === 'on',
   };
   if (openingBalanceMinor === null) {
     // Say what else is wrong at the same time, so the form shows every error in one go.

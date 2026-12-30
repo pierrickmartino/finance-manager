@@ -45,6 +45,7 @@ describe('Accounts', () => {
       openingBalanceMinor: 123456,
       openingDate: '2021-01-01',
       holderId: null,
+      isDormant: false,
       archivedAt: null,
       balanceMinor: 123456,
       balanceSnapshotDate: null,
@@ -77,6 +78,7 @@ describe('Accounts', () => {
       currency: [null, 'CHF'],
       kind: [null, 'current'],
       openingBalanceMinor: [null, 0],
+      isDormant: [null, false],
     });
   });
 

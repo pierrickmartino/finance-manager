@@ -30,6 +30,7 @@ function line(points: (LinePoint | null)[], rest: Partial<TimelineLine> = {}): T
     href: '/accounts/a1',
     importHref: null,
     isArchived: false,
+    isDormant: false,
     hasMismatch: false,
     points,
     ...rest,

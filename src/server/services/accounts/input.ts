@@ -73,12 +73,18 @@ const accountFields = z.object({
   }),
   openingDate: blankToNull(z.iso.date({ error: 'Opening date must be a date (YYYY-MM-DD)' })),
   holderId: blankToNull(z.uuid({ error: 'Unknown Holder' })),
+  isDormant: z.boolean().default(false),
 });
 
-export const accountInput = accountFields.refine(
-  ({ kind, holderId }) => holderId === null || kind === '3a',
-  { error: 'Only a 3a Account can have a Holder', path: ['holderId'] },
-);
+export const accountInput = accountFields
+  .refine(({ kind, holderId }) => holderId === null || kind === '3a', {
+    error: 'Only a 3a Account can have a Holder',
+    path: ['holderId'],
+  })
+  .refine(({ isDormant, importFormat }) => !isDormant || importFormat !== null, {
+    error: 'Only an Account with an Import format can be Dormant',
+    path: ['isDormant'],
+  });
 
 /**
  * What creating or editing an Account takes. Amounts are integer minor units (ADR-0002).
@@ -95,6 +101,8 @@ export interface AccountInput {
   openingDate?: string | null;
   /** The Holder's id; only a 3a Account can have one (ADR-0048). */
   holderId?: string | null;
+  /** Dormant (GLOSSARY); only an Account with an Import format can be. False when missing. */
+  isDormant?: boolean;
 }
 
 export type ValidAccountInput = z.output<typeof accountInput>;

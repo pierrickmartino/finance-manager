@@ -137,6 +137,7 @@ export default async function ImportPreviewPage({ params }: PreviewPageProps) {
         addedCount: preview.added.length,
         linkedCount: preview.linked.length,
         reconciliation: preview.reconciliation,
+        endsDormant: preview.endsDormant,
       }}
     >
       <section className="flex flex-col gap-6">

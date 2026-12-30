@@ -39,6 +39,8 @@ export interface TimelineLine {
   /** Where a file is imported into it; null for one that imports none. */
   importHref: string | null;
   isArchived: boolean;
+  /** Dormant (GLOSSARY) and not archived since. */
+  isDormant: boolean;
   hasMismatch: boolean;
   /** One per date; null while it was not open, or before its first value. */
   points: (LinePoint | null)[];
@@ -126,6 +128,7 @@ function accountLine(
     href: accountHref(account.id),
     importHref: canImport ? `${accountHref(account.id, { tab: 'manage' })}#import-file` : null,
     isArchived: account.archivedAt !== null,
+    isDormant: account.isDormant && account.archivedAt === null,
     hasMismatch: mismatched.has(account.id),
     points: balances.map((balance) => {
       if (!balance) return null;
@@ -152,6 +155,7 @@ function valuedLine(
     currency: 'CHF',
     importHref: null,
     isArchived: false,
+    isDormant: false,
     hasMismatch: false,
     points: item.values.map((minor) => (minor === null ? null : { minor, chfMinor: minor })),
   };

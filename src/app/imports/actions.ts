@@ -45,6 +45,8 @@ export interface ImportOutcome {
   addedCount: number;
   linkedCount: number;
   reconciliation: Reconciliation;
+  /** Whether it ends the Account's Dormant state (GLOSSARY). */
+  endsDormant: boolean;
 }
 
 /** Works out the outcome of the choices in the commit form. Saves nothing. */
@@ -61,6 +63,7 @@ export async function importOutcomeAction(
       addedCount: preview.added.length,
       linkedCount: preview.linked.length,
       reconciliation: preview.reconciliation,
+      endsDormant: preview.endsDormant,
     };
   });
 }

@@ -360,3 +360,30 @@ describe('The list of problems', () => {
     expect(listed.filter(({ kind }) => kind === 'completeness')).toEqual([]);
   });
 });
+
+describe('a Dormant Account', () => {
+  const dormant = { isDormant: true };
+
+  it('is never reported as ending early in a complete year, nor as Stale in the current one', async () => {
+    const quiet = await openImported('Quiet', dormant);
+    const used = await openImported('Used');
+    await importDays(quiet, ['2025-01-01', '2025-09-30']);
+    await importDays(used, ['2025-01-01', '2025-09-30']);
+
+    expect(await problemsOf('ends_early')).toMatchObject([{ account: { name: 'Used' } }]);
+    expect(await problemsOf('stale', 2026)).toMatchObject([{ account: { name: 'Used' } }]);
+  });
+
+  it('is not asked for a first Import', async () => {
+    await openImported('Quiet', dormant);
+
+    expect(await problemsOf('never_imported')).toEqual([]);
+  });
+
+  it('still has its Gaps reported', async () => {
+    const quiet = await openImported('Quiet', dormant);
+    await importDays(quiet, ['2025-01-01', '2025-03-31'], ['2025-05-01', '2025-09-30']);
+
+    expect(await problemsOf('gap')).toMatchObject([{ from: '2025-04-01', to: '2025-04-30' }]);
+  });
+});

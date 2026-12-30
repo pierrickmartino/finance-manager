@@ -122,6 +122,7 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
                     <> · per the Balance snapshot of {fmt.date(account.balanceSnapshotDate)}</>
                   )}
                   {latestDate && <> · latest Transaction {fmt.date(latestDate)}</>}
+                  {account.isDormant && !account.archivedAt && <> · Dormant</>}
                   {account.archivedAt && <> · Archived on {fmt.date(account.archivedAt)}</>}
                   {mortgage && (
                     <>

@@ -57,6 +57,7 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   holderId: 'Holder',
   iban: 'IBAN',
   importId: 'Import',
+  isDormant: 'Dormant',
   isManual: 'Manual transaction',
   isTiedTo3a: 'Tied to 3a',
   lifePolicyId: 'Life policy',

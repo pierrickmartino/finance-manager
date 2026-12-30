@@ -98,6 +98,9 @@ function AccountRow({ row, block, isPointed, onPoint }: AccountRowProps) {
             {account.name}
           </Link>
           {account.archivedAt && <span className="ml-1 text-xs">(archived)</span>}
+          {account.isDormant && !account.archivedAt && (
+            <span className="ml-1 text-xs text-muted">(dormant)</span>
+          )}
           <span className="block text-xs text-muted">
             {ACCOUNT_KIND_LABELS[account.kind]}
             {account.iban && (

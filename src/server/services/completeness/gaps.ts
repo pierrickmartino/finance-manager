@@ -11,7 +11,8 @@ const SELECT_MANUAL_DAYS = `
 /**
  * The given Accounts' Gaps, archived or not (GLOSSARY: Gap), by Account id, oldest first: the runs of days after the
  * first coverage starts and before the latest coverage ends that no committed Import covers,
- * leaving out each run that holds a Manual transaction on that Account.
+ * leaving out each run that holds a Manual transaction on that Account, and the quiet days before the
+ * Import that ended a Dormant state (`followsQuietDays`).
  */
 export async function findGaps(
   db: Queryable,
@@ -49,10 +50,16 @@ export async function findAccountGaps(
   );
 }
 
-/** The holes between the Imports' spans, leaving out each one that holds a Manual day. */
+/** The holes between the Imports' spans, leaving out each one that holds a Manual day or was quiet. */
 function gapsOf(imports: readonly ImportCoverage[], manualDays: readonly string[]): DaySpan[] {
+  const quietUntil = new Set(
+    imports.flatMap(({ from, followsQuietDays }) =>
+      from !== null && followsQuietDays ? [addDays(from, -1)] : [],
+    ),
+  );
   return uncovered(spansOf(imports)).filter(
-    (hole) => !manualDays.some((day) => day >= hole.from && day <= hole.to),
+    (hole) =>
+      !quietUntil.has(hole.to) && !manualDays.some((day) => day >= hole.from && day <= hole.to),
   );
 }
 
