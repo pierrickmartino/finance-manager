@@ -1,13 +1,12 @@
 import { plural } from '@/lib/reporting/drill-summary';
 import type { FinancialInsight } from './insight';
-import {
-  type ConfidenceReason,
-  type DataConfidence,
-  doubtsOfChange,
-  type FinancialHealth,
-  type FinancialIndicator,
-  type HealthLink,
-  type ReasonSubject,
+import type {
+  ConfidenceReason,
+  DataConfidence,
+  FinancialHealth,
+  FinancialIndicator,
+  HealthLink,
+  ReasonSubject,
 } from './indicator';
 
 /**
@@ -32,27 +31,6 @@ export const ownReasons = ({ reasons, note }: DataConfidence): ConfidenceReason[
   ...reasons.filter((reason) => !isDataReason(reason)),
   ...(note ? [note] : []),
 ];
-
-const isSame = (a: ConfidenceReason, b: ConfidenceReason): boolean =>
-  a.text === b.text && a.link?.href === b.link?.href;
-
-/**
- * An insight's own reasons less those the indicator it is told beside gives already, of its value
- * or its change. `isCut` when something was left out.
- */
-export function reasonsBeyond(
-  confidence: DataConfidence,
-  indicator: FinancialIndicator | null,
-): { reasons: ConfidenceReason[]; isCut: boolean } {
-  const doubts = indicator && doubtsOfChange(indicator);
-  const told = [
-    ...(indicator ? ownReasons(indicator.confidence) : []),
-    ...(doubts ? ownReasons(doubts) : []),
-  ];
-  const own = ownReasons(confidence);
-  const reasons = own.filter((reason) => !told.some((other) => isSame(other, reason)));
-  return { reasons, isCut: reasons.length < own.length };
-}
 
 /** How several of a kind are counted, in the order they are told. */
 const COUNTED: Record<SubjectKind, (count: number) => string> = {

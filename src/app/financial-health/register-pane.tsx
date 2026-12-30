@@ -4,26 +4,26 @@ import { CARD_CLASS, HEADLINE_AMOUNT_CLASS, SECTION_TITLE_CLASS } from '@/compon
 import type { FinancialIndicator, HealthDimension } from '@/lib/financial-health/indicator';
 import type { RegisterRow } from '@/lib/financial-health/register';
 import { DimensionDrawing } from './dimension-drawing';
-import { InsightList } from './financial-insights';
+import { InsightDetails, InsightList } from './financial-insights';
 import { IndicatorDetails } from './indicator-details';
 import { IndicatorChangeLine, IndicatorFigure } from './indicator-figures';
 
 export interface RowReadingProps {
   row: RegisterRow;
   dimension: HealthDimension;
-  /** Every indicator of the page: an insight can rest on another dimension's. */
-  indicators: readonly FinancialIndicator[];
 }
 
 /** What a row says once open: its Financial insights, its working, its dimension's drawings. */
-export function RowReading({ row, dimension, indicators }: RowReadingProps): ReactElement {
+export function RowReading({ row, dimension }: RowReadingProps): ReactElement {
   return (
     // The drawings lay themselves out by the room they have here, not by the screen's.
     <div className="@container flex min-w-0 flex-col gap-6">
-      {row.told.length > 0 && (
-        <InsightList told={row.told} beside={row.indicator} indicators={indicators} />
+      {row.told.length > 0 && <InsightList told={row.told} />}
+      {row.indicator ? (
+        <IndicatorDetails indicator={row.indicator} />
+      ) : (
+        <InsightDetails insight={row.told[0].insight} />
       )}
-      {row.indicator && <IndicatorDetails indicator={row.indicator} />}
       <DimensionDrawing dimension={dimension} />
     </div>
   );

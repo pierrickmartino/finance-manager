@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countSubjects, dataDoubts, doubtsInWords, ownReasons, reasonsBeyond } from './data-doubts';
+import { countSubjects, dataDoubts, doubtsInWords, ownReasons } from './data-doubts';
 import type {
   ConfidenceReason,
   DataConfidence,
@@ -197,31 +197,5 @@ describe('doubtsInWords', () => {
     expect(words(STALE)).toBe('1 Account leaves figures Partial or Unavailable.');
     expect(words(STALE, NEW)).toBe('2 Accounts leave figures Partial or Unavailable.');
     expect(words(fx)).toBe('The FX rates leave figures Partial or Unavailable.');
-  });
-});
-
-describe('reasonsBeyond', () => {
-  const insight = { ...partial(STALE, NO_INCOME), note: UNCLASSIFIED };
-
-  it('leaves out what the indicator says of its value or its change', () => {
-    const ofValue = indicator({ ...COMPLETE, note: UNCLASSIFIED });
-    const ofChange = indicator(COMPLETE, partial(NO_INCOME));
-
-    expect(reasonsBeyond(insight, ofValue)).toEqual({ reasons: [NO_INCOME], isCut: true });
-    expect(reasonsBeyond(insight, ofChange)).toEqual({ reasons: [UNCLASSIFIED], isCut: true });
-  });
-
-  it('counts nothing as left out when they share data in doubt alone', () => {
-    expect(reasonsBeyond(partial(STALE), indicator(partial(STALE)))).toEqual({
-      reasons: [],
-      isCut: false,
-    });
-  });
-
-  it('keeps all its own on a row with no indicator', () => {
-    expect(reasonsBeyond(insight, null)).toEqual({
-      reasons: [NO_INCOME, UNCLASSIFIED],
-      isCut: false,
-    });
   });
 });

@@ -107,7 +107,7 @@ function RowFigures({ indicator }: { indicator: FinancialIndicator }) {
  */
 export function RegisterTableRow(props: RegisterRowProps): ReactElement {
   const fmt = useFormatter();
-  const { row, dimension, indicators, isOpen, isInPlace, readingId } = props;
+  const { row, dimension, isOpen, isInPlace, readingId } = props;
   const { indicator } = row;
   return (
     <>
@@ -129,7 +129,7 @@ export function RegisterTableRow(props: RegisterRowProps): ReactElement {
       {isOpen && isInPlace && (
         <tr id={readingId}>
           <td colSpan={REGISTER_COLUMNS} className="px-3 pt-3 pb-6">
-            <RowReading row={row} dimension={dimension} indicators={indicators} />
+            <RowReading row={row} dimension={dimension} />
           </td>
         </tr>
       )}
