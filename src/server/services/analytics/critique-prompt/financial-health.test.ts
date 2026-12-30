@@ -34,6 +34,16 @@ function lineOf(section: string, start: string): string {
   return line.trimStart();
 }
 
+/** The Data confidence references the section lists, by number: "DC-1" to its sentence. */
+const referencesOf = (section: string): Map<string, string> =>
+  new Map(
+    [...section.matchAll(/^- (DC-\d+): (.+)$/gm)].map(([, number, text]) => [number!, text!]),
+  );
+
+/** The sentences a text cites, in its order. */
+const citedBy = (text: string, section: string): (string | undefined)[] =>
+  [...text.matchAll(/DC-\d+/g)].map(([number]) => referencesOf(section).get(number));
+
 describe('of an everyday household', () => {
   const { seed, seedHome } = setupInsightHousehold(t);
 
@@ -76,9 +86,11 @@ describe('of an everyday household', () => {
 
     const section = await healthSection();
 
-    expect(lineOf(section, '- Profit rate:')).toMatch(
-      /^- Profit rate: Unavailable, over the Period .*Data confidence: Unavailable\. Income is zero over this Period\./,
+    const line = lineOf(section, '- Profit rate:');
+    expect(line).toMatch(
+      /^- Profit rate: Unavailable, over the Period .*Data confidence: Unavailable \(DC-\d+\)\./,
     );
+    expect(citedBy(line, section)).toEqual(['Income is zero over this Period.']);
   });
 
   it('says why an indicator is not compared', async () => {
@@ -312,21 +324,43 @@ describe('of a household whose data is in doubt', () => {
     expect(textsOf(change!.confidence)).toContain(`Qwv Past ${gap}`);
     for (const start of ['- Profit:', '- Net cash flow:']) {
       const [own, ofChange] = lineOf(section, start).split('Data confidence of the change: ');
-      expect(own).not.toContain(gap);
-      expect(ofChange).toContain(`An Account ${gap}`);
+      expect(citedBy(own!, section)).not.toContain(`An Account ${gap}`);
+      expect(citedBy(ofChange!, section)).toContain(`An Account ${gap}`);
     }
     expect(section).not.toMatch(/qwv|0042/i);
+  });
+
+  it('tells a reason given in several places once, and cites it by its number', async () => {
+    await seedDoubts();
+
+    const section = await healthSection();
+
+    const references = referencesOf(section);
+    const [list, rest] = section.split('\n### Financial insights');
+    expect([...references.values()]).toContain('An Account is Stale: its data ends 31 Mar 2025.');
+    expect([...references.keys()]).toEqual([...references].map((_, index) => `DC-${index + 1}`));
+    for (const [number, text] of references) {
+      const citations = rest!.match(new RegExp(`${number}\\b`, 'g')) ?? [];
+      expect(citations.length, number).toBeGreaterThan(1);
+    }
+    // Those naming a holding are given under Data confidence alone, so nowhere else in full.
+    const ofHoldings = [...references.values()].filter((text) => /^An? /.test(text));
+    for (const text of ofHoldings) expect(section.split(text), text).toHaveLength(2);
+    expect(citedBy(rest!, section)).not.toContain(undefined);
+    expect(list).toContain('### Data confidence references');
   });
 
   it("tells reasons alike once, and gives the largest Account's share without its name", async () => {
     await seedDoubts();
     await seedAccount(t.ctx, 'Qwv Other');
 
-    const line = lineOf(await healthSection(), '- Largest Account concentration:');
+    const section = await healthSection();
+    const line = lineOf(section, '- Largest Account concentration:');
 
     expect(line).toMatch(/^- Largest Account concentration: \d+\.\d%, on 20 May 2025\./);
-    expect(line).toContain('An Account has no Import yet. (2 times)');
-    expect(line.split('has no Import yet')).toHaveLength(2);
+    const [, twice] = /(DC-\d+) ×2/.exec(line) ?? [];
+    expect(referencesOf(section).get(twice!)).toBe('An Account has no Import yet.');
+    expect(line.split(`${twice} `)).toHaveLength(2);
   });
 });
 
