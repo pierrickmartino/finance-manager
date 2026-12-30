@@ -237,7 +237,7 @@ The standing check that every imported Account's data is current and has no Gaps
 _Avoid_: Data health, import check, freshness
 
 **Gap**:
-A stretch of days between two of an Account's Imports that no Import's statement period covers and no Manual transaction fills.
+A stretch of days between two of an Account's Imports that no Import's statement period covers and no Manual transaction fills. The quiet days before the Import that ended a Dormant state are no Gap when that Import opens on the balance the Account already had.
 _Avoid_: Hole, missing period
 
 **Stale**:
