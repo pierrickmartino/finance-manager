@@ -339,7 +339,7 @@ describe('of a household whose data is in doubt', () => {
     const [list, rest] = section.split('\n### Financial insights');
     expect([...references.values()]).toContain('An Account is Stale: its data ends 31 Mar 2025.');
     expect([...references.keys()]).toEqual([...references].map((_, index) => `DC-${index + 1}`));
-    for (const [number, text] of references) {
+    for (const number of references.keys()) {
       const citations = rest!.match(new RegExp(`${number}\\b`, 'g')) ?? [];
       expect(citations.length, number).toBeGreaterThan(1);
     }
