@@ -87,7 +87,6 @@ export function Register({ health, children }: RegisterProps): ReactElement {
   const [pickedId, setPickedId] = useState<string | null>(null);
 
   const groups = registerOf(health);
-  const indicators = health.dimensions.flatMap((dimension) => dimension.indicators);
   const shown = groups
     .map(({ dimension, rows }) => ({ dimension, rows: rows.filter((row) => isRowIn(row, filter)) }))
     .filter(({ rows }) => rows.length > 0);
@@ -129,7 +128,7 @@ export function Register({ health, children }: RegisterProps): ReactElement {
             ...rows.map((row) => (
               <RegisterTableRow
                 key={row.id}
-                {...{ row, dimension, indicators, readingId }}
+                {...{ row, dimension, readingId }}
                 isOpen={row.id === openId}
                 isInPlace={!isWide}
                 onOpen={() => onOpen(row.id)}
@@ -145,7 +144,6 @@ export function Register({ health, children }: RegisterProps): ReactElement {
           id={readingId}
           row={openRow}
           dimension={openGroup.dimension}
-          indicators={indicators}
         />
       )}
     </div>

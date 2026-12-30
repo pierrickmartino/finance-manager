@@ -296,9 +296,6 @@ test('Financial insights lead with what to watch, its figures, condition and dat
     await expect(first.getByText('Rule FH-001. Profit is negative.')).toBeVisible();
     await expect(page.getByText(/thresholds, version 1, are heuristics/)).toBeVisible();
 
-    await first.getByText('What it rests on').first().click();
-    await expect(first.getByRole('heading', { name: 'Assumptions' }).first()).toBeVisible();
-
     await first.getByRole('link', { name: 'See the data behind Profit', exact: true }).click();
     await expect(page).toHaveURL(/\/drill\?.*origin=financialHealth/);
   } finally {
@@ -403,6 +400,10 @@ test('every Financial insight is told on a row, one that rests on no indicator o
       await expect(button).toHaveAccessibleName(/(To watch|Neutral|Positive)$/);
       await button.click();
       await expect(page.getByRole('heading', { name: title, exact: true, level: 3 })).toBeVisible();
+      // An indicator's own row says its limits: only an insight without one says what it assumes.
+      await expect(page.getByRole('heading', { name: 'Assumptions' })).toHaveCount(
+        title === 'Significant Category increase' ? 1 : 0,
+      );
     }
   } finally {
     await takeBack();
