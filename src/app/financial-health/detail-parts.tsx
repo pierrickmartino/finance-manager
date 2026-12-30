@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { ReactElement, ReactNode } from 'react';
 import { GROUP_LABEL_CLASS, TEXT_LINK_CLASS } from '@/components/surface';
-import { countSubjects, type DataReason, splitReasons } from '@/lib/financial-health/data-doubts';
+import { ownReasons } from '@/lib/financial-health/data-doubts';
 import type {
   ConfidenceReason,
   DataConfidence,
@@ -42,41 +42,14 @@ export function InlineLink({ href, label }: HealthLink): ReactElement {
   );
 }
 
-function Reason({ reason, fmt }: { reason: ConfidenceReason; fmt: Formatter }): ReactElement {
-  return (
-    <p>
-      <ReasonText reason={reason} fmt={fmt} />
-      {reason.link && <InlineLink {...reason.link} />}
-    </p>
-  );
-}
-
-/** Two Accounts can share a name, at different Banks. */
-const reasonKey = ({ text, link }: ConfidenceReason): string => `${text} ${link?.href ?? ''}`;
-
-/** The reasons about the data: a single one as it is, several folded under what they are about. */
-function DataReasons({ reasons, fmt }: { reasons: readonly DataReason[]; fmt: Formatter }) {
-  const lines = reasons.map((reason) => (
-    <Reason key={reasonKey(reason)} reason={reason} fmt={fmt} />
-  ));
-  if (reasons.length < 2) return <>{lines}</>;
-  return (
-    <details>
-      <summary className="touch-target cursor-pointer text-muted">
-        {countSubjects(reasons.map(({ about }) => about))} in doubt
-      </summary>
-      <div className="mt-2 flex flex-col gap-1">{lines}</div>
-    </details>
-  );
-}
-
 /**
- * Data confidence in words, with each reason and where it is fixed. A figure's own reasons always
- * show; those about the data, alike under most figures, fold (ADR-0063).
+ * Data confidence in words, with the figure's own reasons and where they are fixed. The data in
+ * doubt is told once, over the register (`DataDoubts`).
  */
 export function ConfidencePart({
   title = 'Data confidence',
   confidence,
+  reasons = ownReasons(confidence),
   heading,
   fmt,
   children,
@@ -84,19 +57,22 @@ export function ConfidencePart({
   /** Said of something else than the figure's value: its change. */
   title?: string;
   confidence: DataConfidence;
+  /** Its own reasons, all of them unless said. */
+  reasons?: readonly ConfidenceReason[];
   heading?: PartHeading;
   fmt: Formatter;
   /** Said last: where its other reasons are. */
   children?: ReactNode;
 }): ReactElement {
-  const { own, data } = splitReasons(confidence);
   return (
     <Part title={title} heading={heading}>
       <p>{CONFIDENCE_WORDS[confidence.level]}</p>
-      {own.map((reason) => (
-        <Reason key={reasonKey(reason)} reason={reason} fmt={fmt} />
+      {reasons.map((reason) => (
+        <p key={reason.text}>
+          <ReasonText reason={reason} fmt={fmt} />
+          {reason.link && <InlineLink {...reason.link} />}
+        </p>
       ))}
-      <DataReasons reasons={data} fmt={fmt} />
       {children}
     </Part>
   );

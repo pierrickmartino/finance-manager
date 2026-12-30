@@ -4,7 +4,7 @@ import { Fact, Facts } from '@/components/facts';
 import { useFormatter } from '@/components/formatter-provider';
 import { GoLink } from '@/components/links';
 import { BADGE_CLASS, type BadgeTone, GROUP_LABEL_CLASS } from '@/components/surface';
-import { confidenceBeyond } from '@/lib/financial-health/data-doubts';
+import { reasonsBeyond } from '@/lib/financial-health/data-doubts';
 import type { Assessment, FinancialIndicator } from '@/lib/financial-health/indicator';
 import type { ToldInsight } from '@/lib/financial-health/register';
 import { ASSESSMENT_WORDS, CONFIDENCE_WORDS } from '@/lib/financial-health/words';
@@ -37,8 +37,8 @@ interface InsightProps extends ToldInsight {
 /** The figures an insight rests on, its Data confidence and what it assumes, folded away. */
 function InsightDetails({ insight, beside, indicators, isCause = false }: InsightProps) {
   const fmt = useFormatter();
-  const { indicatorIds, assumptions, title } = insight;
-  const { confidence, isCut } = confidenceBeyond(insight.confidence, beside);
+  const { indicatorIds, confidence, assumptions, title } = insight;
+  const { reasons, isCut } = reasonsBeyond(confidence, beside);
   const heading = isCause ? 'h5' : 'h4';
   const restsOn = indicators.filter(({ id }) => indicatorIds.includes(id));
   return (
@@ -60,7 +60,7 @@ function InsightDetails({ insight, beside, indicators, isCause = false }: Insigh
             ))}
           </Facts>
         )}
-        <ConfidencePart confidence={confidence} heading={heading} fmt={fmt}>
+        <ConfidencePart {...{ confidence, reasons, heading, fmt }}>
           {isCut && beside && (
             <p className="text-muted">See also the reasons given for {beside.label}, below.</p>
           )}
