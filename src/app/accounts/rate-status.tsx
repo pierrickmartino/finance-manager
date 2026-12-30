@@ -18,7 +18,7 @@ function fetchedWords(status: RateStatus, fmt: Formatter): string | null {
 export function RateStatusLine({ status, fmt }: { status: RateStatus; fmt: Formatter }) {
   const words = fetchedWords(status, fmt);
   if (status.staleReason || !words) return null;
-  return <p className="text-sm text-muted">{words}</p>;
+  return <p className="text-xs text-muted">{words}</p>;
 }
 
 /**

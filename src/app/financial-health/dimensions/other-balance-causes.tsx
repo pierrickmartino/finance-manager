@@ -27,7 +27,7 @@ export function OtherBalanceCausesList({ traced }: { traced: OtherBalanceCauses 
       <figcaption className={GROUP_LABEL_CLASS}>What is behind Other balance changes</figcaption>
       <ul aria-label="What is behind Other balance changes" className="flex flex-col">
         {causes.map(({ kind, accountName, amount, href }) => (
-          <li key={`${kind} ${href}`} className="flex items-baseline gap-3 py-1.5 text-sm">
+          <li key={`${kind} ${href}`} className="flex items-baseline gap-3 py-2 text-sm">
             <span className="flex min-w-0 flex-1 flex-wrap gap-x-2">
               <span className="min-w-0 break-words">{accountName}</span>
               <span className="text-muted">{labelOf(kind)}</span>
@@ -38,13 +38,13 @@ export function OtherBalanceCausesList({ traced }: { traced: OtherBalanceCauses 
           </li>
         ))}
         {notTraced !== 0 && (
-          <li className="flex items-baseline gap-3 py-1.5 text-sm">
+          <li className="flex items-baseline gap-3 py-2 text-sm">
             <span className="flex-1">Not traced</span>
             <span className="whitespace-nowrap tabular-nums">{chf(notTraced)}</span>
           </li>
         )}
       </ul>
-      <p className="flex items-baseline justify-between gap-3 border-t border-rule pt-1.5 text-sm font-medium">
+      <p className="flex items-baseline justify-between gap-3 border-t border-rule pt-2 text-sm font-medium">
         <span>Other balance changes</span>
         <span className="whitespace-nowrap tabular-nums">{chf(total)}</span>
       </p>

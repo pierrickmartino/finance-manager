@@ -16,7 +16,7 @@ import {
  * global `accent-ink` outline shows (docs/design-system/foundations.md, Focus).
  */
 export const buttonVariants = cva(
-  'inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0',
+  'inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0',
   {
     variants: {
       variant: {
@@ -36,7 +36,7 @@ export const buttonVariants = cva(
       size: {
         default: '',
         /** The compact size of dense lists and rows (`SMALL_BUTTON_CLASS`'s). */
-        sm: 'min-h-7 px-2 py-0.5 text-xs',
+        sm: 'min-h-7 px-2 py-0 text-xs',
       },
     },
     defaultVariants: { variant: 'default', size: 'default' },

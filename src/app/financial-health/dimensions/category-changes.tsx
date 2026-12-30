@@ -42,7 +42,7 @@ function ChangeRow({
 }) {
   const { label, earlier, now, amount, percent, href } = change;
   return (
-    <li className="flex flex-col gap-1 py-1.5 text-sm">
+    <li className="flex flex-col gap-1 py-2 text-sm">
       <span className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="min-w-0 wrap-anywhere">{label}</span>{' '}
         <span className="ml-auto whitespace-nowrap tabular-nums">
@@ -90,12 +90,12 @@ export function CategoryChangesChart({ changes }: { changes: CategoryChanges }):
         </span>
       </figcaption>
       {note === null && (
-        <div className="grid gap-x-10 gap-y-5 @2xl:grid-cols-2">
+        <div className="grid gap-x-8 gap-y-6 @2xl:grid-cols-2">
           {SIDES.map(({ id, label: side, none, bar }) => (
             <div key={id} className="min-w-0">
               <p className={GROUP_LABEL_CLASS}>{side}</p>
               {changes[id].length === 0 ? (
-                <p className="py-1.5 text-sm text-muted">{none}</p>
+                <p className="py-2 text-sm text-muted">{none}</p>
               ) : (
                 <ul aria-label={side}>
                   {changes[id].map((change) => (

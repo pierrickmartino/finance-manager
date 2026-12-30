@@ -129,7 +129,7 @@ export function CategoryFlow({ flow, location }: CategoryFlowProps) {
   return (
     // Every movement below takes this transition, so reduced motion stills them all.
     <MotionConfig reducedMotion="user" transition={isReduced ? STILL : SPRING}>
-      <nav aria-label="Category groups" className="flex min-w-0 flex-col gap-5">
+      <nav aria-label="Category groups" className="flex min-w-0 flex-col gap-6">
         <FlowFigures flow={flow} fmt={fmt} />
         <div ref={ref}>
           {layout.height > 0 ? (
@@ -260,7 +260,7 @@ export function CategoryFlow({ flow, location }: CategoryFlowProps) {
             <p className="text-sm text-muted">Nothing classified in the Period.</p>
           )}
         </div>
-        <div className="flex flex-col gap-1.5 text-sm">
+        <div className="flex flex-col gap-2 text-sm">
           <GroupNames label="Income groups" groups={flow.incomeGroups}>
             {(group) => <GroupName group={group} {...entryOf(asNode(group))} />}
           </GroupNames>

@@ -68,7 +68,7 @@ export function CategoryIntervalChart({
   return (
     <figure aria-label={`${name} by ${intervalNoun(intervals)}`} className="px-4 pt-2 pb-3">
       <figcaption className="sr-only">{ROVING_BARS_HINT}</figcaption>
-      <div className="relative h-72 pt-10" {...chartProps}>
+      <div className="relative h-72 pt-12" {...chartProps}>
         <div className="relative flex h-full gap-1" {...rowProps}>
           {topMinor > 0 && <ScaleLine label={whole(topMinor)} />}
           <span
@@ -161,9 +161,9 @@ function IntervalPlate({ bar, series, focusId, whole, index, count }: IntervalPl
       style={{ left: `${left}%` }}
     >
       <p className="font-medium whitespace-nowrap text-ink">{intervalName(bar.interval)}</p>
-      <p className="mt-0.5 text-ink tabular-nums">{whole(amount)}</p>
+      <p className="mt-1 text-ink tabular-nums">{whole(amount)}</p>
       {!focusId && parts.length > 1 && (
-        <ul className="mt-1.5 flex flex-col gap-0.5 border-t border-rule pt-1.5">
+        <ul className="mt-2 flex flex-col gap-1 border-t border-rule pt-2">
           {parts.map((part) => (
             <li key={part.id} className="flex items-center gap-2 whitespace-nowrap">
               <span

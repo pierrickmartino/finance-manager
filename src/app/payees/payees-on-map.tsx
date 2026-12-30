@@ -23,7 +23,7 @@ import {
 } from './map-model';
 import { levelLayoutId } from './motion';
 import { PayeeStrip } from './payee-strip';
-import { PayeeTile, SmallerTile } from './payee-tile';
+import { GAP_PX, PayeeTile, SmallerTile } from './payee-tile';
 import type { MapSize } from './use-map-size';
 
 /** The smaller Payees' tile, at its least, against the smallest Payee's: its name is longer. */
@@ -154,7 +154,7 @@ function Tiles({ tiles, smaller, level, size, hrefOf, onPoint, onZoom }: TilesPr
   const rects = squarify(areas, size.width, size.height);
   const smallerRect = rects[tiles.length];
   return (
-    <div className="relative" style={{ height: size.height }}>
+    <div className="relative" style={{ height: size.height, margin: -GAP_PX / 2 }}>
       {level > 0 && (
         // The "smaller Payees" tile, grown into the ground of its own map.
         <motion.div

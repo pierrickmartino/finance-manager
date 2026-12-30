@@ -19,7 +19,7 @@ export function CardGroup({ title, children }: CardGroupProps) {
       <h2 id={titleId} className={SECTION_TITLE_CLASS}>
         {title}
       </h2>
-      <div className="flex min-w-0 flex-col gap-5">{children}</div>
+      <div className="flex min-w-0 flex-col gap-6">{children}</div>
     </section>
   );
 }

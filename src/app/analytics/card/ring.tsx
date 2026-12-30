@@ -37,7 +37,7 @@ interface DonutRingProps {
   earlierTotal: number | null;
 }
 
-const HOLE_AMOUNT_CLASS = 'font-display text-2xl tracking-tight tabular-nums';
+const HOLE_AMOUNT_CLASS = 'font-display text-2xl tabular-nums';
 
 export function DonutRing({ parts, total, earlierTotal }: DonutRingProps) {
   const [active, setActive] = useState<string | null>(null);

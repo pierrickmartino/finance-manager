@@ -59,7 +59,7 @@ export function DropdownMenuItem({
     <DropdownMenuPrimitive.Item
       data-slot="dropdown-menu-item"
       className={cn(
-        'relative flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ink pointer-coarse:py-3 outline-hidden select-none data-[disabled]:pointer-events-none data-[disabled]:text-faint data-[highlighted]:bg-sunken [&_svg]:pointer-events-none [&_svg]:shrink-0',
+        'relative flex cursor-default min-h-8 items-center gap-2 rounded-md px-2 py-1 text-sm text-ink pointer-coarse:py-3 outline-hidden select-none data-[disabled]:pointer-events-none data-[disabled]:text-faint data-[highlighted]:bg-sunken [&_svg]:pointer-events-none [&_svg]:shrink-0',
         className,
       )}
       {...props}
@@ -75,7 +75,7 @@ export function DropdownMenuLabel({
   return (
     <DropdownMenuPrimitive.Label
       data-slot="dropdown-menu-label"
-      className={cn('px-2 py-1.5 text-xs font-medium text-muted', className)}
+      className={cn('px-2 py-2 text-xs font-medium text-muted', className)}
       {...props}
     />
   );

@@ -53,7 +53,7 @@ function ChangeLink({ change, words, figures, isLabelShown }: ChangeLinkProps) {
       className={CHANGE_LINK_CLASS}
     >
       <span className={toneOf(change.isGood)}>
-        <span aria-hidden className="mr-0.5">
+        <span aria-hidden className="mr-1">
           {words.arrow}
         </span>
         {figures}

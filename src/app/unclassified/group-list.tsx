@@ -32,7 +32,7 @@ export function GroupList({ groupPage, selectedKey, fmt }: GroupListProps) {
               <Link
                 href={unclassifiedHref({ page, group: group.key })}
                 aria-current={isSelected ? 'true' : undefined}
-                className={`flex flex-col gap-1 px-4 py-2.5 ${
+                className={`flex flex-col gap-1 px-4 py-3 ${
                   isSelected ? LIST_ITEM_CLASS.selected : LIST_ITEM_CLASS.idle
                 }`}
               >

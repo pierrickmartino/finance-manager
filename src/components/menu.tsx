@@ -94,7 +94,7 @@ export function Menu({
           const isEdit = (event.target as Element).closest(`[${EDIT_BUTTON_ATTRIBUTE}]`);
           if (isEdit && ref.current) ref.current.open = false;
         }}
-        className={`absolute z-10 mt-1 flex flex-col gap-3 rounded-lg ${FLOATING_CLASS} p-3 shadow-xl ${
+        className={`absolute z-10 mt-1 flex flex-col gap-3 rounded-lg ${FLOATING_CLASS} p-3 shadow-float ${
           shouldSpanContainerOnPhone
             ? 'inset-x-0 sm:right-0 sm:left-auto sm:w-72'
             : 'right-0 w-72 max-w-[calc(100vw-2rem)]'

@@ -112,7 +112,7 @@ export function AccountsTimeline(props: AccountsTimelineProps) {
   const soloGroup = groups.find((group) => group.name === solo);
   return (
     <MotionConfig reducedMotion="user" transition={isReduced ? STILL : SPRING}>
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-6">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1">
             <Total
@@ -121,10 +121,8 @@ export function AccountsTimeline(props: AccountsTimelineProps) {
               dates={dates}
               from={fromIndex}
               to={toIndex}
-              note={soloGroup ? null : note}
             />
             {to === today ? props.pensionLine.today : props.pensionLine.otherDate}
-            {props.rateStatus}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {soloGroup && (
@@ -171,6 +169,10 @@ export function AccountsTimeline(props: AccountsTimelineProps) {
           to={toIndex}
           markedAccount={markedAccount}
         />
+        <footer className="flex flex-col gap-1 text-xs text-muted">
+          {!soloGroup && note && <p>{note}</p>}
+          {props.rateStatus}
+        </footer>
       </div>
     </MotionConfig>
   );
@@ -254,7 +256,6 @@ interface TotalProps {
   dates: readonly string[];
   from: number;
   to: number;
-  note: string | null;
 }
 
 /**
@@ -263,14 +264,14 @@ interface TotalProps {
  * judged, so the figure stays `ink` below zero too. The Accounts left out for want of an FX rate
  * are named. With nothing to sum it shows a dash and says why, never CHF 0.00.
  */
-function Total({ label, lines, dates, from, to, note }: TotalProps) {
+function Total({ label, lines, dates, from, to }: TotalProps) {
   const fmt = useFormatter();
   const now = totalOn(lines, to);
   const then = totalOn(lines, from);
   const leftOut = lines.filter((line) => isLeftOut(line, to));
   const isToday = to === dates.length - 1;
   return (
-    <div role="group" aria-labelledby={TOTAL_LABEL_ID} className="flex flex-col gap-0.5">
+    <div role="group" aria-labelledby={TOTAL_LABEL_ID} className="flex flex-col gap-1">
       <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
         <span id={TOTAL_LABEL_ID} className="text-ink-soft">
           {label}
@@ -280,7 +281,7 @@ function Total({ label, lines, dates, from, to, note }: TotalProps) {
       {now.counted > 0 ? (
         <p className={HEADLINE_AMOUNT_CLASS}>
           <TotalAmount minor={now.amountMinor} fmt={fmt} isRolling />
-          {now.isPartial && <span className="text-base text-muted"> (partial)</span>}
+          {now.isPartial && <span className="text-sm text-muted"> (partial)</span>}
         </p>
       ) : (
         <p className={`${HEADLINE_AMOUNT_CLASS} text-muted`}>
@@ -303,7 +304,6 @@ function Total({ label, lines, dates, from, to, note }: TotalProps) {
           </span>
         </p>
       )}
-      {note && now.counted > 0 && <p className="text-xs text-muted">{note}</p>}
       {leftOut.length > 0 && (
         <p className="text-sm text-warning">
           Left out, no FX rate:{' '}

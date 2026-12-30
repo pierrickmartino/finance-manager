@@ -148,7 +148,7 @@ function CrumbButton({ group, label, ...props }: CrumbButtonProps) {
     <button type="button" className={BAR_BUTTON_CLASS} {...props}>
       {group && <span className="hidden text-muted sm:inline">{group}</span>}{' '}
       <span className="truncate font-medium">{label}</span>
-      <Icon name="chevronDown" className="size-3.5 shrink-0 text-muted" />
+      <Icon name="chevronDown" className="size-3 shrink-0 text-muted" />
     </button>
   );
 }
@@ -160,7 +160,7 @@ function MenuArrow(props: ComponentProps<'button'>) {
       className="grid h-8 w-6 shrink-0 place-items-center rounded-md text-muted hover:bg-sunken hover:text-ink aria-expanded:bg-sunken pointer-coarse:h-11 pointer-coarse:w-8"
       {...props}
     >
-      <Icon name="chevronDown" className="size-3.5" />
+      <Icon name="chevronDown" className="size-3" />
     </button>
   );
 }

@@ -286,7 +286,7 @@ function SuggestionLine({ offer, onUse }: SuggestionLineProps) {
   const source =
     offer.source === 'history' ? 'As similar Transactions were classified' : 'From the bank’s name';
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-md bg-accent-tint px-3 py-2 text-sm">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md bg-accent-tint px-3 py-2 text-sm">
       <p className="min-w-0 flex-1">
         <span className="block text-xs text-ink-soft">{source}</span>
         <span className="font-medium break-words text-accent-ink">{parts}</span>

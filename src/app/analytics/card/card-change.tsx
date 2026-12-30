@@ -24,7 +24,7 @@ export function CardChange({ change, note, name }: CardChangeProps) {
   const fmt = useFormatter();
   if (!change) return note && <p className="text-sm text-muted">{note}</p>;
   return (
-    <p className="flex flex-wrap items-baseline gap-x-1.5 text-sm">
+    <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
       {name && <span className="text-muted">{name}</span>}
       <ChangeLine change={change} fmt={fmt} />
     </p>

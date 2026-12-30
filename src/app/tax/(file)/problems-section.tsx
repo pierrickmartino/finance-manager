@@ -21,7 +21,7 @@ export function ProblemsSection({ problems, fmt }: ProblemsSectionProps): ReactE
         <p className="text-sm text-muted">Nothing is incomplete in this Tax year.</p>
       ) : (
         <div className={WARNING_NOTICE_CLASS}>
-          <ul className="flex list-disc flex-col gap-1 pl-5">
+          <ul className="flex list-disc flex-col gap-1 pl-4">
             {problems.map((problem, index) => (
               <ProblemItem key={index} id={`problem-${index}`} problem={problem} fmt={fmt} />
             ))}

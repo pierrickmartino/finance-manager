@@ -92,7 +92,7 @@ export function CapitalBars({ intervals, series }: CapitalBarsProps) {
   return (
     <figure aria-label="Capital by Interval">
       <figcaption className="sr-only">Use the arrow keys to move between amounts.</figcaption>
-      <div className="relative h-56 pt-5" {...chartProps}>
+      <div className="relative h-56 pt-6" {...chartProps}>
         <div className="relative flex h-full gap-1" {...rowProps}>
           {topMinor > 0 && <ScaleLine label={money(topMinor)} />}
           <span
@@ -176,9 +176,9 @@ function IntervalPlate({ bar, interval, seriesOf, left }: IntervalPlateProps) {
         const moved = parts.filter((part) => part.direction === direction);
         if (moved.length === 0) return null;
         return (
-          <div key={direction} className="mt-1.5">
+          <div key={direction} className="mt-2">
             <p className="text-muted">{DIRECTION_LABELS[direction]}</p>
-            <ul className="flex flex-col gap-0.5">
+            <ul className="flex flex-col gap-1">
               {moved.map((part) => (
                 <li key={part.id} className="flex items-center gap-2 whitespace-nowrap">
                   <span

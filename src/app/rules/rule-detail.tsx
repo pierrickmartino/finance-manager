@@ -13,6 +13,7 @@ import {
   BADGE_CLASS,
   GROUP_LABEL_CLASS,
 } from '@/components/surface';
+import { SwitchMark } from '@/components/switch-mark';
 import type { ActionResult } from '@/server/actions';
 import type { RuleSummary } from './view';
 
@@ -41,7 +42,7 @@ const CHIP_CLASS = `${BADGE_CLASS.neutral} break-words`;
 /** The selected Rule spelled out: when it matches, what it sets, and everything to do with it. */
 export function RuleDetail({ rule, position, total, isPending, moveBy }: RuleDetailProps) {
   return (
-    <article aria-label={rule.name} className={`${CARD_CLASS} flex flex-col gap-5 p-4`}>
+    <article aria-label={rule.name} className={`${CARD_CLASS} flex flex-col gap-6 p-4`}>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className={`${SECTION_TITLE_CLASS} break-words`}>{rule.name}</h2>
@@ -60,7 +61,7 @@ export function RuleDetail({ rule, position, total, isPending, moveBy }: RuleDet
 
       <div className="flex flex-col gap-3">
         <h3 className={GROUP_LABEL_CLASS}>When a Transaction matches all of</h3>
-        <ul aria-label="Conditions" className="flex flex-col items-start gap-1.5">
+        <ul aria-label="Conditions" className="flex flex-col items-start gap-2">
           {rule.conditions.map((condition, i) => (
             <li key={i} className={CHIP_CLASS}>
               {condition}
@@ -153,14 +154,7 @@ function EnabledSwitch({ rule }: { rule: RuleDetailRule }) {
         className="touch-target flex items-center gap-2 text-sm"
       >
         {rule.enabled ? 'Enabled' : 'Disabled'}
-        <span
-          aria-hidden
-          className={`relative h-5 w-9 rounded-full transition-colors ${rule.enabled ? 'bg-accent-ink' : 'bg-rule-strong'}`}
-        >
-          <span
-            className={`absolute top-0.5 h-4 w-4 rounded-full bg-surface shadow transition-transform motion-reduce:transition-none ${rule.enabled ? 'left-4' : 'left-0.5'}`}
-          />
-        </span>
+        <SwitchMark isOn={rule.enabled} />
       </button>
     </ActionForm>
   );

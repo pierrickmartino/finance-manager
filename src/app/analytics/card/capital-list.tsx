@@ -27,7 +27,7 @@ import { ownName, percent } from './part-words';
 /** A swatch, a name, then an amount and its change or, when not compared, its share. */
 const COLUMNS = 'grid-cols-[auto_minmax(0,1fr)_auto_auto]';
 const SUBGRID_CLASS = 'col-span-full grid grid-cols-subgrid';
-const ROW_CLASS = `${SUBGRID_CLASS} items-center rounded-md px-2 py-1.5 pointer-coarse:py-3`;
+const ROW_CLASS = `${SUBGRID_CLASS} items-center rounded-md px-2 py-2 pointer-coarse:py-3`;
 
 const DIRECTION_NAMES: Record<CapitalDirection, string> = { out: 'Money out', in: 'Money in' };
 

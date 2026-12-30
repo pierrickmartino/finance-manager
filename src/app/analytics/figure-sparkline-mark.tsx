@@ -52,9 +52,9 @@ export function FigureSparklineMark({ points, size = 'tile', ends }: FigureSpark
     // first and last interval under it, as a chart's ends are (a caption of "Today" says when
     // the figure stands, not what the line spans).
     <div aria-hidden data-sparkline className="mt-auto pt-3">
-      <div className="relative mr-1.5 h-10 min-w-0">{drawing}</div>
+      <div className="relative mr-2 h-10 min-w-0">{drawing}</div>
       {start && end && points.length > 1 && (
-        <div className="mt-1 mr-1.5 flex justify-between text-xs text-muted tabular-nums">
+        <div className="mt-1 mr-2 flex justify-between text-xs text-muted tabular-nums">
           <span>{start}</span>
           <span>{end}</span>
         </div>

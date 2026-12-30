@@ -49,7 +49,7 @@ function TotalLine({ total, currency }: { total: SpendingTotal; currency: string
 export function SpendingRanking({ totals, currency }: SpendingProps) {
   if (totals.length === 0) return <NoSpending />;
   return (
-    <ol className="flex flex-col gap-2.5 text-sm">
+    <ol className="flex flex-col gap-3 text-sm">
       {totals.map((total) => (
         <li key={total.key}>
           <TotalLine total={total} currency={currency} />
@@ -83,7 +83,7 @@ export function SpendingDetail({ totals, currency, list, tile }: SpendingDetailP
                 type="button"
                 aria-pressed={isChosen}
                 onClick={() => setChosenKey(total.key)}
-                className={`block w-full rounded-md px-2 py-1.5 text-left pointer-coarse:py-2.5 ${isChosen ? 'bg-accent-tint' : 'hover:bg-sunken'}`}
+                className={`block w-full rounded-md px-2 py-2 text-left pointer-coarse:py-2 ${isChosen ? 'bg-accent-tint' : 'hover:bg-sunken'}`}
               >
                 <TotalLine total={total} currency={currency} />
                 <ShareBar share={shareOf(total, totals)} isChosen={isChosen} />

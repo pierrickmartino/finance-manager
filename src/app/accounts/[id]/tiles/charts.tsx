@@ -59,7 +59,7 @@ export function MoneyChart({
   const change = useChange();
   const most = Math.max(1, ...months.flatMap(({ moneyIn, moneyOut }) => [moneyIn, moneyOut]));
   return (
-    <div aria-hidden className={`flex gap-1.5 ${className}`}>
+    <div aria-hidden className={`flex gap-2 ${className}`}>
       {months.map(({ key, label, moneyIn, moneyOut }) => (
         <div
           key={key}

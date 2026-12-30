@@ -104,7 +104,7 @@ function Insight(props: InsightProps) {
       {causes.length > 0 && (
         <div className="mt-2 flex flex-col gap-3 border-l border-rule pl-4">
           <p className={GROUP_LABEL_CLASS}>Told with it</p>
-          <ol aria-label={`Told with ${title}`} className="flex flex-col gap-5">
+          <ol aria-label={`Told with ${title}`} className="flex flex-col gap-6">
             {causes.map((cause) => (
               <Insight
                 key={cause.rule}

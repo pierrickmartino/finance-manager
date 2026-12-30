@@ -6,7 +6,7 @@ import { labelSide, type LabelSide } from '@/lib/reporting/plot-scale';
  * top of the plot at `left`.
  */
 export const CHART_TOOLTIP_CLASS =
-  'absolute top-0 z-10 rounded-lg border border-rule bg-surface px-3 py-2 text-xs shadow-lg';
+  'absolute top-0 z-10 rounded-lg border border-rule bg-surface px-3 py-2 text-xs shadow-float';
 
 /**
  * Which side of its point the plate hangs on, so it never runs past the plot's edge: right of

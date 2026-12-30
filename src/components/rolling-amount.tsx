@@ -19,7 +19,7 @@ interface RollingDigitProps {
 /** One digit: a column of ten moved to the right one behind a one-digit window. */
 function RollingDigit({ digit, from }: RollingDigitProps) {
   return (
-    <span className="relative inline-block h-[1.15em] overflow-hidden align-bottom leading-[1.15]">
+    <span className="relative inline-block h-[1lh] overflow-hidden align-bottom">
       <span className="invisible">{digit}</span>
       <motion.span
         className="absolute inset-x-0 top-0 flex flex-col"
@@ -35,7 +35,7 @@ function RollingDigit({ digit, from }: RollingDigitProps) {
 }
 
 /** What stands still: a mark between two digits, or an amount that has not changed yet. */
-const STILL_CLASS = 'inline-block align-bottom leading-[1.15]';
+const STILL_CLASS = 'inline-block align-bottom';
 
 /**
  * A formatted amount whose digits roll to their new value when it changes, so the eye follows

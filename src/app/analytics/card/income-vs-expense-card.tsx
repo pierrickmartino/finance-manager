@@ -51,7 +51,7 @@ export function IncomeVsExpensePlaceholder({ name }: { name: string }) {
     >
       <div>
         <SectionTitle level="h3">{name}</SectionTitle>
-        <div className={`${PLACEHOLDER_CLASS} mt-1.5 mb-0.5 ml-auto h-4 w-1/3`} />
+        <div className={`${PLACEHOLDER_CLASS} mt-2 mb-1 ml-auto h-4 w-1/3`} />
         <span className="sr-only">Loading</span>
       </div>
       <div className="relative h-24" data-testid="areas">

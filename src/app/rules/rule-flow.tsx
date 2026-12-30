@@ -278,7 +278,7 @@ function Target({ placed, unset, onPoint }: TargetProps) {
       onPointerEnter={() => onPoint({ type: 'target', key: group.key })}
       className="absolute top-0 right-0 flex w-[34%] items-center gap-2 border-l-2 border-rule-strong pl-3 text-sm"
     >
-      <span className="min-w-0 flex-1 leading-tight">
+      <span className="min-w-0 flex-1">
         {group.parent && <span className="block truncate text-xs text-muted">{group.parent}</span>}
         <span
           title={group.name ?? undefined}

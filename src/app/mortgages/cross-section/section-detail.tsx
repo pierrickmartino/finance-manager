@@ -65,7 +65,7 @@ function MortgageBlock({ mortgage, date, orderOf, pointedId, onPoint }: Mortgage
   const restId = restLayerId(id);
   return (
     <div>
-      <div className="border-b border-rule pb-1.5">
+      <div className="border-b border-rule pb-2">
         <h3 className="flex flex-wrap justify-between gap-x-4 font-medium">
           <Link
             href={mortgagePath(id)}

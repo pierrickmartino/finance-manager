@@ -7,12 +7,12 @@
 // Type -----------------------------------------------------------------------------------------
 
 /** The page's one h1: the display face, kept compact so the page's content comes first. */
-export const PAGE_TITLE_CLASS = 'font-display text-2xl leading-tight tracking-tight text-pretty';
+export const PAGE_TITLE_CLASS = 'font-display text-2xl text-pretty';
 /**
  * A section within a page (h2): a Bank in the Accounts list, a tile, the title of a detail panel.
  * The display face, one step down.
  */
-export const SECTION_TITLE_CLASS = 'font-display text-lg leading-snug tracking-tight';
+export const SECTION_TITLE_CLASS = 'font-display text-lg';
 /**
  * A label heading a group inside a list, pane or table: the Pages menu's groups,
  * a Category type, a Payee initial, a detail pane's "Recent Transactions", a
@@ -25,15 +25,13 @@ export const GROUP_LABEL_CLASS = 'text-xs font-medium text-muted';
  * on every page, a step smaller on a phone. It wraps after its Currency only there, never cut.
  */
 export const HEADLINE_AMOUNT_CLASS =
-  'font-display text-xl leading-tight tracking-tight tabular-nums sm:text-3xl sm:whitespace-nowrap';
+  'font-display text-xl tabular-nums sm:text-3xl sm:whitespace-nowrap';
 /** The label over such a number. */
 export const FIGURE_LABEL_CLASS = 'text-sm text-ink-soft';
 /**
- * A figure within a part of the page: the one a statement is about (Profit and loss's Profit) or a
- * tile's. A step under the headline amount, which leads the page (ADR-0047).
+ * A figure within a part of the page: a tile's, or one of the Rate stress test's. A step under the headline amount, which leads the page (ADR-0047).
  */
-export const STATEMENT_HEADLINE_CLASS =
-  'font-display text-xl leading-tight tracking-tight tabular-nums sm:text-2xl';
+export const STATEMENT_HEADLINE_CLASS = 'font-display text-xl tabular-nums sm:text-2xl';
 
 // Surfaces -------------------------------------------------------------------------------------
 
@@ -82,20 +80,20 @@ export const INFO_NOTICE_CLASS = `${NOTICE_BASE} border-rule bg-sunken text-ink-
  * page, not part of it.
  */
 export const DOCK_CLASS =
-  'rounded-lg border border-accent/60 floating-surface p-1.5 text-sm text-ink shadow-2xl';
+  'rounded-lg border border-accent/60 floating-surface p-2 text-sm text-ink shadow-float';
 /** The room a page leaves at its foot, so the dock never hides its last row: two rows tall on a phone. */
-export const DOCK_ROOM_CLASS = 'pb-24 max-sm:pb-36';
+export const DOCK_ROOM_CLASS = 'dock-room';
 /**
  * An action on DOCK_CLASS: ink text, a translucent ink fill on hover or while its popover is
  * open (`aria-expanded`), and the global accent-ink focus ring, which passes on the dock.
  */
 export const DOCK_BUTTON_CLASS =
-  'touch-target flex items-center gap-2 rounded-md px-3 py-1.5 font-medium pointer-coarse:min-w-11 pointer-coarse:justify-center hover:bg-ink/10 aria-expanded:bg-ink/15 disabled:opacity-50';
+  'touch-target flex items-center gap-2 rounded-md px-3 py-1 font-medium pointer-coarse:min-w-11 pointer-coarse:justify-center hover:bg-ink/10 active:bg-ink/15 aria-expanded:bg-ink/15 disabled:opacity-40';
 /**
  * What every drawer looks like, whatever it holds (ADR-0058): opaque paper at the screen's right,
  * edged in the accent, with a deep shadow. The Add drawer wears it over `BACKDROP_CLASS`.
  */
-export const DRAWER_LOOK_CLASS = 'border-l border-accent/50 bg-paper text-ink shadow-2xl';
+export const DRAWER_LOOK_CLASS = 'border-l border-accent/50 bg-paper text-ink shadow-modal';
 /**
  * A side drawer over the page (the Transaction drawer, ADR-0024): a modal `<dialog>` the full
  * height of the screen at its right, the whole width on a phone. Opaque paper edged in the accent,
@@ -108,13 +106,13 @@ export const DRAWER_CLASS = `drawer-enter fixed inset-y-0 right-0 left-auto m-0 
  * never grows past the screen: its content scrolls inside it, and on a phone it spans the width
  * within the 16px gutters.
  */
-export const DIALOG_CLASS = `fixed inset-0 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto overscroll-contain rounded-lg ${FLOATING_CLASS} p-5 text-ink shadow-2xl backdrop:bg-paper/60`;
+export const DIALOG_CLASS = `fixed inset-0 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto overscroll-contain rounded-lg ${FLOATING_CLASS} p-6 text-ink shadow-modal backdrop:bg-paper/60`;
 /**
  * The search over everything (ADR-0055): a modal `<dialog>` near the top of the screen, a floating
  * layer as `DIALOG_CLASS` is, but of one height, so it doesn't jump as results come and go; its
  * list and its preview scroll inside it.
  */
-export const SEARCH_DIALOG_CLASS = `fixed inset-x-0 top-[10dvh] mx-auto my-0 h-[min(34rem,80dvh)] w-[calc(100%-2rem)] max-w-4xl overflow-hidden rounded-lg ${FLOATING_CLASS} p-0 text-ink shadow-2xl backdrop:bg-paper/60`;
+export const SEARCH_DIALOG_CLASS = `fixed inset-x-0 top-[10dvh] mx-auto my-0 h-[min(34rem,80dvh)] w-[calc(100%-2rem)] max-w-4xl overflow-hidden rounded-lg ${FLOATING_CLASS} p-0 text-ink shadow-modal backdrop:bg-paper/60`;
 /**
  * The dim behind a modal floating layer (a dialog, the Add drawer): the page shows through, darker,
  * and is not blurred. Drawn by `DIALOG_CLASS`'s `::backdrop` and the Add drawer's overlay.
@@ -126,16 +124,16 @@ export const BACKDROP_CLASS = 'bg-paper/60';
  * inline (`TILE_RADIUS`) so they hold their shape while it grows.
  */
 export const OPEN_TILE_CLASS =
-  'flex max-h-full w-full max-w-5xl flex-col overflow-hidden border border-rule-strong bg-surface shadow-2xl';
-/** `rounded-xl` in px, for an element whose growth is animated. */
-export const TILE_RADIUS = 10;
+  'flex max-h-full w-full max-w-5xl flex-col overflow-hidden border border-rule-strong bg-surface shadow-modal';
+/** `rounded-lg` in px, for an element whose growth is animated. */
+export const TILE_RADIUS = 8;
 /** A popover over the page: a menu or picker opened from a toolbar or the dock. */
-export const POPOVER_CLASS = `rounded-lg ${FLOATING_CLASS} p-2 text-ink shadow-xl`;
+export const POPOVER_CLASS = `rounded-lg ${FLOATING_CLASS} p-2 text-ink shadow-float`;
 /**
- * A tile of Analytics (its Cards, the insight and Recent transactions): a little rounder and
- * roomier than CARD_CLASS.
+ * A tile of Analytics (its Cards, the insight and Recent transactions): CARD_CLASS with a
+ * container's one inset, 16px.
  */
-export const TILE_CLASS = `rounded-xl ${SURFACE_CLASS} p-5`;
+export const TILE_CLASS = `${CARD_CLASS} p-4`;
 /**
  * A Card (loaded, loading or failed): TILE_CLASS that is also an inline-size container, so
  * what's inside lays out from the Card's own width (`@md:` etc.), not the window's. Only for
@@ -149,7 +147,7 @@ export const CARD_TILE_CLASS = `${TILE_CLASS} @container`;
  */
 export const PLACEHOLDER_CLASS = 'rounded-md bg-rule motion-safe:animate-pulse';
 
-const BADGE_BASE = 'rounded-md px-2 py-0.5 text-xs font-medium';
+const BADGE_BASE = 'inline-flex min-h-5 items-center rounded-md px-2 text-xs font-medium';
 /**
  * A short label beside a row's name (Missed, New), by tone: `warning` asks for attention,
  * `positive` says a goal is met (Target met), `info` is neutral status, `neutral` is a plain
@@ -181,12 +179,12 @@ export const CARD_PERIOD_PICKER_CLASS = {
  * hovered. A segment that lays a native dropdown invisibly over itself shows its focus ring.
  */
 export const SEGMENTED_CONTROL_CLASS =
-  'flex min-h-8 items-center gap-0.5 rounded-lg border border-rule p-0.5';
+  'flex min-h-8 items-center gap-1 rounded-lg border border-rule p-1';
 const SEGMENT_BASE =
-  'relative inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap tabular-nums has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-ink';
+  'relative inline-flex min-h-5.5 items-center gap-1 rounded-sm px-2 text-xs font-medium whitespace-nowrap tabular-nums has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-ink';
 export const SEGMENT_CLASS = {
   on: `${SEGMENT_BASE} bg-ink text-on-ink`,
-  off: `${SEGMENT_BASE} text-ink-soft hover:bg-sunken hover:text-ink`,
+  off: `${SEGMENT_BASE} text-ink-soft hover:bg-sunken hover:text-ink active:bg-pressed`,
 } as const;
 /**
  * A page's tabs (an Account's Ledger and Manage), as links over a `rule` line: `TAB_CLASS` is one
@@ -194,7 +192,7 @@ export const SEGMENT_CLASS = {
  * selection; `off` quiet `ink-soft` until hovered.
  */
 export const TAB_LIST_CLASS = 'flex items-end gap-4 border-b border-rule';
-const TAB_BASE = 'touch-target -mb-px border-b-2 px-0.5 pb-2 text-sm font-medium';
+const TAB_BASE = 'touch-target -mb-px border-b-2 pb-2 text-sm font-medium';
 export const TAB_CLASS = {
   on: `${TAB_BASE} border-accent-ink text-ink`,
   off: `${TAB_BASE} border-transparent text-ink-soft hover:border-rule-strong hover:text-ink`,
@@ -203,7 +201,7 @@ export const TAB_CLASS = {
  * An active filter as a chip that removes it (the Transactions toolbar): its label and a ×, in
  * the accent since it marks a choice, turning quiet on hover as the hint it goes on a click.
  */
-export const FILTER_CHIP_CLASS = `touch-target rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap inline-flex items-center gap-1.5 bg-accent-tint text-accent-ink hover:bg-sunken hover:text-ink`;
+export const FILTER_CHIP_CLASS = `touch-target rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap inline-flex items-center gap-2 bg-accent-tint text-accent-ink hover:bg-sunken hover:text-ink`;
 /**
  * A title with something beside it (an Analytics Card's Period mark and dropdown): the title on
  * the left, the aside on the right, wrapping onto two lines when narrow. `TitleRow` draws it.
@@ -237,12 +235,12 @@ export const NATIVE_CHECKBOX_CLASS =
  * and take an invisible 44px hit area there (`touch-target`, ADR-0060).
  */
 const BUTTON_BASE =
-  'touch-target inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border font-medium';
+  'touch-target inline-flex cursor-pointer items-center justify-center gap-2 rounded-md border font-medium transition-colors duration-(--motion-duration-state)';
 const PAGE_BUTTON = `${BUTTON_BASE} min-h-8 px-3 py-1 text-sm`;
-const ROW_BUTTON = `${BUTTON_BASE} min-h-7 px-2 py-0.5`;
+const ROW_BUTTON = `${BUTTON_BASE} min-h-7 px-2`;
 
 /** The page's main action, one per view where possible: a near-white ink fill under dark `paper` text. */
-export const PRIMARY_BUTTON_CLASS = `${PAGE_BUTTON} border-transparent bg-ink text-paper hover:bg-ink-hover disabled:opacity-50`;
+export const PRIMARY_BUTTON_CLASS = `${PAGE_BUTTON} border-transparent bg-ink text-paper hover:bg-ink-hover active:bg-ink-soft disabled:opacity-40`;
 /**
  * A master list's row (Categories, Rules, Tags, Payees, Accounts): the selected one in the
  * accent, as the Pages menu's current link is (an `accent-tint` fill under `ink` text, ADR-0044), the
@@ -253,20 +251,20 @@ export const LIST_ITEM_CLASS = {
   idle: 'hover:bg-sunken',
 } as const;
 /** Any other action; also links styled as buttons. */
-export const SECONDARY_BUTTON_CLASS = `${PAGE_BUTTON} border-rule-strong bg-surface text-ink hover:bg-sunken disabled:opacity-40`;
+export const SECONDARY_BUTTON_CLASS = `${PAGE_BUTTON} border-rule-strong bg-surface text-ink hover:bg-sunken active:bg-pressed disabled:opacity-40`;
 /** The compact secondary button of dense lists and rows. */
-export const SMALL_BUTTON_CLASS = `${ROW_BUTTON} border-rule-strong bg-surface text-xs text-ink hover:bg-sunken disabled:opacity-40`;
+export const SMALL_BUTTON_CLASS = `${ROW_BUTTON} border-rule-strong bg-surface text-xs text-ink hover:bg-sunken active:bg-pressed disabled:opacity-40`;
 /** A quiet action inside a card's head, a row or a toolbar: Edit, Close, Move, Clear. */
-export const GHOST_BUTTON_CLASS = `${ROW_BUTTON} border-transparent text-sm text-ink-soft hover:bg-sunken hover:text-ink disabled:opacity-30`;
+export const GHOST_BUTTON_CLASS = `${ROW_BUTTON} border-transparent text-sm text-ink-soft hover:bg-sunken hover:text-ink active:bg-pressed disabled:opacity-40`;
 /**
  * A link that stands alone: going deeper or back (`GoLink` and `BackLink` in `links.tsx` draw its
  * arrow), a jump within the page, a step (Previous / Next on a Transaction detail). Soft ink,
  * underlined on hover. `STEP_LINK_DISABLED_CLASS` is a step at an end, not a link: faint.
  */
 export const GO_LINK_CLASS =
-  'touch-target inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft hover:underline';
+  'touch-target inline-flex items-center gap-2 text-sm font-medium text-ink-soft hover:underline';
 export const STEP_LINK_DISABLED_CLASS =
-  'inline-flex items-center gap-1.5 text-sm font-medium text-faint';
+  'inline-flex items-center gap-2 text-sm font-medium text-faint';
 /**
  * A radio button's label in a list of choices. On a touch screen its own height is the 44px
  * target: a `touch-target` overlay would reach the choice above or below (ADR-0034).
@@ -277,7 +275,7 @@ export const CHOICE_LABEL_CLASS =
 export const CHECK_LABEL_CLASS = 'flex items-center gap-2 text-sm pointer-coarse:min-h-11';
 /** A keyboard shortcut's hint beside the control it triggers (`j`, `k`): a small key cap. */
 export const KEY_HINT_CLASS =
-  'rounded-md border border-rule bg-sunken px-1 font-mono text-xs leading-4 font-normal text-muted';
+  'rounded-md border border-rule bg-sunken px-1 font-mono text-xs font-normal text-muted';
 /**
  * A link within a sentence, a notice or a line of facts: always underlined, in the colour and size
  * of the words around it.
@@ -304,7 +302,7 @@ const ICON_BUTTON_BASE =
  * `danger` for Delete, in the negative colour.
  */
 export const ICON_BUTTON_CLASS = {
-  quiet: `${ICON_BUTTON_BASE} text-ink-soft hover:bg-sunken hover:text-ink`,
+  quiet: `${ICON_BUTTON_BASE} text-ink-soft hover:bg-sunken hover:text-ink active:bg-pressed`,
   danger: `${ICON_BUTTON_BASE} text-negative hover:bg-negative-tint`,
 } as const;
 

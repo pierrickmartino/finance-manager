@@ -12,7 +12,7 @@ export const BAR_ICON_BUTTON_CLASS = {
 
 /** A crumb, and the search's button: text on the bar, `sunken` on hover or while its menu is open. */
 export const BAR_BUTTON_CLASS =
-  'flex h-8 min-w-0 items-center gap-1.5 rounded-md px-2 text-sm hover:bg-sunken aria-expanded:bg-sunken pointer-coarse:h-11';
+  'flex h-8 min-w-0 items-center gap-2 rounded-md px-2 text-sm hover:bg-sunken aria-expanded:bg-sunken pointer-coarse:h-11';
 
 /**
  * A search box over its list, in a panel it fills: the line under it turns to the accent on focus,
@@ -23,7 +23,7 @@ export const PANEL_COMMAND_CLASS =
 
 /** A page's link in the Pages menu, by state, as `BAR_ICON_BUTTON_CLASS`. */
 const MENU_LINK_BASE =
-  'flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-sm pointer-coarse:py-3';
+  'flex w-full items-center min-h-8 gap-2 rounded-md px-2 py-1 text-sm pointer-coarse:py-3';
 export const MENU_LINK_CLASS = {
   on: `${MENU_LINK_BASE} bg-accent-tint font-medium text-accent-ink`,
   off: `${MENU_LINK_BASE} ${BAR_IDLE}`,

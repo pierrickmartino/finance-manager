@@ -141,7 +141,7 @@ interface DismissedSectionProps extends RowContext {
 function DismissedSection({ payments, fmt }: DismissedSectionProps) {
   if (payments.length === 0) return null;
   return (
-    <section aria-label="Dismissed" className={`${CARD_CLASS} py-2.5 text-sm`}>
+    <section aria-label="Dismissed" className={`${CARD_CLASS} py-2 text-sm`}>
       <details>
         <summary className="cursor-pointer px-4 text-muted">Dismissed ({payments.length})</summary>
         <ul aria-label="Dismissed Recurring payments" className="mt-2 divide-y divide-rule">
@@ -198,7 +198,7 @@ function PaymentSummary({ payment, fmt }: PaymentProps) {
           </span>
         </p>
         {badges.length > 0 && (
-          <ul aria-label="Flags" className="mt-1 flex flex-wrap gap-1.5">
+          <ul aria-label="Flags" className="mt-1 flex flex-wrap gap-2">
             {badges.map((badge) => (
               <li key={badge.label} className={BADGE_CLASS[badge.tone]}>
                 {badge.label}

@@ -28,7 +28,7 @@ const STICKY_CLASS = 'sticky top-(--bar-height) z-10 -mx-1 -mb-2 bg-paper px-1 p
 /** A phone's rows: the title with the actions, then the context, then the Period. */
 const ROW_CLASS =
   'grid grid-cols-[minmax(0,1fr)_auto_auto] items-start gap-x-2 gap-y-2 sm:flex sm:flex-wrap sm:justify-between sm:gap-x-3';
-const TITLE_CLASS = 'flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 sm:grow sm:basis-72';
+const TITLE_CLASS = 'flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 sm:grow sm:basis-72';
 
 /**
  * The head of every page (docs/design-system.md, The page header): its title with one line of
@@ -61,7 +61,7 @@ export function PageHeader({
         <div className={`${TITLE_CLASS} ${hasOwnContextRow ? 'max-sm:contents' : ''}`}>
           <h1 className={`${PAGE_TITLE_CLASS} min-w-0 break-words max-sm:order-1`}>{title}</h1>
           {(context || notes) && (
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs text-muted max-sm:order-3 max-sm:col-span-3">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted max-sm:order-3 max-sm:col-span-3">
               {context}
               {notes}
             </div>

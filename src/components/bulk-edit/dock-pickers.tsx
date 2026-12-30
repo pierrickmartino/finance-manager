@@ -17,9 +17,9 @@ export interface DockEdit {
 }
 
 const OPTION_CLASS =
-  'flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left text-sm pointer-coarse:py-3 hover:bg-sunken focus-visible:bg-sunken';
+  'flex w-full items-center min-h-8 justify-between gap-3 rounded-md px-2 py-1 text-left text-sm pointer-coarse:py-3 hover:bg-sunken focus-visible:bg-sunken';
 const LIST_CLASS = 'flex max-h-72 flex-col overflow-y-auto';
-const EMPTY_CLASS = 'px-2 py-1.5 text-sm text-muted';
+const EMPTY_CLASS = 'px-2 py-2 text-sm text-muted';
 
 interface SearchFieldProps {
   label: string;
@@ -277,7 +277,7 @@ function CheckMark({ state }: { state: keyof typeof ARIA_CHECKED }) {
   return (
     <span
       aria-hidden
-      className={`grid size-4 shrink-0 place-items-center rounded border text-xs leading-none ${isFilled ? 'border-accent-ink bg-accent-ink text-paper' : 'border-rule-strong'}`}
+      className={`grid size-4 shrink-0 place-items-center rounded-sm border text-xs ${isFilled ? 'border-accent-ink bg-accent-ink text-paper' : 'border-rule-strong'}`}
     >
       {state === 'all' ? '✓' : state === 'some' ? '–' : ''}
     </span>

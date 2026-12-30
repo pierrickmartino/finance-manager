@@ -45,14 +45,14 @@ export function TransactionHeader({
           <h1 className={`${SECTION_TITLE_CLASS} line-clamp-2 break-words`} title={name}>
             {name}
           </h1>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted">
             <span>
               {fmt.date(transaction.bookingDate)} ·{' '}
               <GuardedLink href={`/accounts/${transaction.accountId}`} className={TEXT_LINK_CLASS}>
                 {transaction.accountName}
               </GuardedLink>
             </span>
-            <ul aria-label="Status" className="flex flex-wrap gap-1.5">
+            <ul aria-label="Status" className="flex flex-wrap gap-2">
               {badges.map((badge) => (
                 <li key={badge.label} className={BADGE_CLASS[badge.tone]}>
                   {badge.label}

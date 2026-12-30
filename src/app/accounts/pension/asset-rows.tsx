@@ -70,7 +70,7 @@ function AssetRow({
   return (
     <Link transitionTypes={NAV_FORWARD} href={href} className={`flex ${rowClass(false, isClosed)}`}>
       <span className="flex min-w-0 flex-col">
-        <span className="flex min-w-0 items-center gap-1.5">
+        <span className="flex min-w-0 items-center gap-2">
           <span className="truncate" title={name}>
             {name}
           </span>

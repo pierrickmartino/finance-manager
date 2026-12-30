@@ -24,7 +24,7 @@ export function Checkbox({ className, ...props }: ComponentProps<typeof Checkbox
         data-slot="checkbox-indicator"
         className="grid place-content-center text-current"
       >
-        <Icon name="check" className="size-3.5" />
+        <Icon name="check" className="size-3" />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   );

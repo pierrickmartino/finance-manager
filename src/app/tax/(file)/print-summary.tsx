@@ -171,7 +171,7 @@ interface PrintListProps {
 
 function PrintList({ id, title, empty, children }: PrintListProps) {
   return (
-    <section aria-labelledby={`print-${id}`} className="mt-5">
+    <section aria-labelledby={`print-${id}`} className="mt-6">
       <h3 id={`print-${id}`} className={`break-after-avoid ${SECTION_TITLE_CLASS}`}>
         {title}
       </h3>

@@ -168,7 +168,7 @@ function ShareBar({ payments, isCounted, pointed, onPoint }: ShareBarProps) {
   return (
     <div aria-hidden className="flex flex-col gap-2">
       <div
-        className="flex h-3 gap-px sm:h-10 sm:gap-0.5"
+        className="flex h-3 gap-px sm:h-10 sm:gap-px"
         onPointerLeave={() => onPoint(null)}
         data-testid="share-bar"
       >
@@ -223,12 +223,12 @@ function OrderControl({ order, onChange }: OrderControlProps) {
             type="button"
             aria-pressed={isOn}
             onClick={() => onChange(value)}
-            className={`touch-target relative rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap ${isOn ? 'text-on-ink' : 'text-ink-soft hover:text-ink'}`}
+            className={`touch-target relative inline-flex min-h-5.5 items-center rounded-sm px-2 text-xs font-medium whitespace-nowrap ${isOn ? 'text-on-ink' : 'text-ink-soft hover:text-ink'}`}
           >
             {isOn && (
               <motion.span
                 layoutId="recurring-payments-order"
-                className="absolute inset-0 rounded-md bg-ink"
+                className="absolute inset-0 rounded-sm bg-ink"
               />
             )}
             <span className="relative">{ORDER_LABELS[value]}</span>

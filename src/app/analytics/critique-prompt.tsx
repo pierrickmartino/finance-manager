@@ -114,7 +114,9 @@ export function CritiquePrompt({ page, hasTransactions }: CritiquePromptProps) {
           aria-describedby={!hasTransactions ? hintId : isPeriodPending ? waitingId : undefined}
           onClick={open}
         >
-          Critique<span className="max-sm:sr-only">&nbsp;prompt</span>
+          <span>
+            Critique<span className="max-sm:sr-only"> prompt</span>
+          </span>
         </button>
       </span>
       <CritiquePromptDialog
@@ -172,7 +174,7 @@ function CritiquePromptDialog({ dialog, preview, onRetry, onClose }: CritiquePro
 }
 
 const PREVIEW_CLASS =
-  'h-[50dvh] w-full resize-none rounded-md border border-rule bg-sunken p-3 font-mono text-xs leading-relaxed text-ink-soft';
+  'h-[50dvh] w-full resize-none rounded-md border border-rule bg-sunken p-3 font-mono text-xs text-ink-soft';
 
 /**
  * The text read-only as it will be copied, a quiet block while it builds, or why it failed, with a

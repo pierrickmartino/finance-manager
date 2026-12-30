@@ -134,7 +134,7 @@ export function TransactionDrawerContent({
         label={transactionName(transaction)}
         closeHref={closeHref}
       >
-        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule bg-paper px-5 py-3">
+        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule bg-paper px-4 sm:px-6 py-3">
           <GuardedLink
             href={closeHref}
             scroll={false}
@@ -157,7 +157,7 @@ export function TransactionDrawerContent({
             <Icon name="external" className="size-4 text-muted" />
           </GuardedLink>
         </div>
-        <div className="flex flex-col gap-6 p-5 pb-10">
+        <div className="flex flex-col gap-6 px-4 pt-6 pb-12 sm:px-6">
           <TransactionHeader
             transaction={transaction}
             badges={transactionBadges(transaction, view.classification)}

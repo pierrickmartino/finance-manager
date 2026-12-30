@@ -27,7 +27,7 @@ export function HistoryTimeline({
   label,
 }: HistoryTimelineProps): ReactElement {
   return (
-    <ol aria-label={label} className="flex flex-col gap-4 border-l border-rule pl-5">
+    <ol aria-label={label} className="flex flex-col gap-4 border-l border-rule pl-4">
       {groupHistoryBatches(entries).map((batch, index) => (
         <li key={`${batch.batchId}-${index}`} className="relative">
           <span
@@ -46,7 +46,7 @@ export function HistoryTimeline({
               fmt={fmt}
             />
           </p>
-          <ul className="mt-1 flex flex-col gap-0.5 text-sm">
+          <ul className="mt-1 flex flex-col gap-1 text-sm">
             {batch.entries.map((entry) => (
               <li key={entry.id} className="wrap-anywhere">
                 <HistoryChange entry={entry} items={items} fmt={fmt} />

@@ -88,7 +88,7 @@ interface PartRowProps {
 function PartRow({ part, isCompared, isActive, onFocus }: PartRowProps) {
   const fmt = useFormatter();
   const spoken = spokenRow(part, isCompared, fmt);
-  const look = `${SUBGRID_CLASS} items-center rounded-md px-2 py-1.5 text-sm pointer-coarse:py-3 ${isActive ? 'bg-sunken' : ''}`;
+  const look = `${SUBGRID_CLASS} items-center rounded-md px-2 py-2 text-sm pointer-coarse:py-3 ${isActive ? 'bg-sunken' : ''}`;
   const cells = (
     <>
       <Swatch part={part} />

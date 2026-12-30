@@ -24,23 +24,37 @@ interface GroupSectionProps {
   note?: string;
   /** What else the group holds, in rows under its 3a Accounts. */
   assets?: ReactNode;
-  /** What manages the group, at the card's foot. */
+  /** What manages the group, in the card's head. */
+  action?: ReactNode;
+  /** The drawer the action opens. */
   children?: ReactNode;
 }
 
 /** A card headed by a name and its total in CHF, with a row per 3a Account, then `assets`. */
-function GroupSection({ id, title, group, fmt, note, assets, children }: GroupSectionProps) {
+function GroupSection({
+  id,
+  title,
+  group,
+  fmt,
+  note,
+  assets,
+  action,
+  children,
+}: GroupSectionProps) {
   return (
     <section aria-labelledby={id} className={`${CARD_CLASS} flex flex-col gap-2 p-4`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+      <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 id={id} className={`${SECTION_TITLE_CLASS} min-w-0 break-words`}>
           {title}
         </h2>
-        <p className="font-medium whitespace-nowrap tabular-nums">
-          <span className="sr-only">Total </span>
-          <TotalAmount minor={group.totalMinor} fmt={fmt} />
-          {group.isPartial && <span className="text-sm text-muted"> (partial)</span>}
-        </p>
+        <div className="flex items-center gap-2">
+          {action}
+          <p className="font-medium whitespace-nowrap tabular-nums">
+            <span className="sr-only">Total </span>
+            <TotalAmount minor={group.totalMinor} fmt={fmt} />
+            {group.isPartial && <span className="text-sm text-muted"> (partial)</span>}
+          </p>
+        </div>
       </div>
       {group.accounts.length > 0 && (
         <ul className="-mx-2 flex flex-col">
@@ -117,7 +131,7 @@ function HolderAssets({ holder, fmt }: { holder: HolderPension; fmt: Formatter }
   );
 }
 
-/** What a Holder has, and at the foot its Edit button, whose drawer renames and deletes it. */
+/** What a Holder has, and in its head the Edit button, whose drawer renames and deletes it. */
 export function HolderSection({ holder, fmt }: { holder: HolderPension; fmt: Formatter }) {
   const { accounts, pensionAssets, lifePolicies } = holder;
   const target = { kind: 'holder', itemId: holder.id } as const;
@@ -134,12 +148,12 @@ export function HolderSection({ holder, fmt }: { holder: HolderPension; fmt: For
           : undefined
       }
       assets={<HolderAssets holder={holder} fmt={fmt} />}
-    >
-      <div className="-ml-2 flex">
+      action={
         <EditButton {...target} label={`Edit ${holder.name}`}>
           Edit
         </EditButton>
-      </div>
+      }
+    >
       <EditDrawer
         {...target}
         title="Edit Holder"

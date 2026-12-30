@@ -95,7 +95,7 @@ export function OpenTile({ id, title, control, onClose, children }: OpenTileProp
           className={`relative ${OPEN_TILE_CLASS}`}
         >
           <motion.div layout="position" transition={GROW} className="flex min-h-0 flex-col">
-            <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule px-5 py-3">
+            <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule px-6 py-3">
               <h2 className={SECTION_TITLE_CLASS}>{title}</h2>
               <button
                 type="button"
@@ -108,7 +108,7 @@ export function OpenTile({ id, title, control, onClose, children }: OpenTileProp
             </header>
             {/* The inset is inside the scroller, or sticky heads would stop short of its top. */}
             <div ref={scroller} className="relative min-h-0 overflow-y-auto overscroll-contain">
-              <div className="p-4 sm:p-5">{children}</div>
+              <div className="px-6 py-4">{children}</div>
             </div>
           </motion.div>
         </motion.div>

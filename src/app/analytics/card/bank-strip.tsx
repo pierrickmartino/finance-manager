@@ -56,12 +56,12 @@ const amountText = (value: number | null, money: Money): string =>
 function AccountDots({ count }: { count: number }) {
   const shown = Math.min(count, MAX_DOTS);
   return (
-    <span className="flex shrink-0 items-center gap-0.5">
+    <span className="flex shrink-0 items-center gap-1">
       {Array.from({ length: shown }, (_, i) => (
         <span key={i} aria-hidden className="size-1.5 rounded-full bg-ink-soft" />
       ))}
       {count > shown && (
-        <span aria-hidden className="ml-0.5 text-xs text-muted tabular-nums">
+        <span aria-hidden className="ml-1 text-xs text-muted tabular-nums">
           +{count - shown}
         </span>
       )}
@@ -91,7 +91,7 @@ function ItemMarks({ item }: { item: StripItem }) {
 
 const wholeUnits = (minor: number): number => Math.round(minor / 100);
 
-/** Whether the amounts as shown, each rounded to whole francs, miss their shown subtotal. */
+/** Whether the amounts as shown, each rounded-sm to whole francs, miss their shown subtotal. */
 function isOffByRounding({ items, total }: BankStripMark | RealEstateStripMark): boolean {
   if (total === null || items.some((item) => item.value === null)) return false;
   const shown = items.reduce((sum, item) => sum + wholeUnits(item.value!), 0);
@@ -112,7 +112,7 @@ export function BankStrip({ mark, label }: BankStripProps) {
       <div
         aria-hidden
         data-testid="bank-strip-bar"
-        className="flex h-3 gap-0.5 overflow-hidden rounded-full"
+        className="flex h-3 gap-px overflow-hidden rounded-full"
       >
         {mark.items.map((item, rank) => (
           <span
@@ -127,7 +127,7 @@ export function BankStrip({ mark, label }: BankStripProps) {
           <li key={item.key}>
             <Link
               href={item.href}
-              className="flex items-center gap-2 rounded-md py-1 text-sm hover:bg-sunken pointer-coarse:py-1.5"
+              className="flex items-center gap-2 rounded-md py-1 text-sm hover:bg-sunken pointer-coarse:py-2"
             >
               <span aria-hidden className={`h-6 w-1 shrink-0 rounded-full ${toneOf(item, rank)}`} />
               <ItemMarks item={item} />
@@ -142,7 +142,7 @@ export function BankStrip({ mark, label }: BankStripProps) {
           </li>
         ))}
       </ul>
-      <p className="flex items-baseline justify-between gap-3 border-t border-rule pt-1.5 text-sm font-medium">
+      <p className="flex items-baseline justify-between gap-3 border-t border-rule pt-2 text-sm font-medium">
         <span>
           {label} subtotal
           {isOffByRounding(mark) && (

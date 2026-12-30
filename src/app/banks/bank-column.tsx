@@ -57,7 +57,7 @@ export function BankColumn({
       initial={false}
       animate={layout}
       style={layout as CSSProperties}
-      className={`flex min-w-12 flex-1 sm:min-w-20 xl:[flex-grow:var(--grow)] ${isOpen ? 'xl:min-w-[28rem]' : ''}`}
+      className={`group/bank flex min-w-12 flex-1 sm:min-w-20 xl:[flex-grow:var(--grow)] ${isOpen ? 'xl:min-w-[28rem]' : ''}`}
     >
       <Link
         href={banksHref(isOpen ? undefined : bank.id)}
@@ -82,7 +82,7 @@ export function BankColumn({
           <motion.span
             initial={false}
             animate={{ top: `${zero}%` }}
-            className="absolute -inset-x-1.5 border-t border-rule-strong"
+            className="absolute left-0 -right-2 border-t group-last/bank:right-0 sm:-right-3 border-rule-strong"
           />
           <AnimatePresence initial={false}>
             {blocks.map((block) => {
@@ -100,13 +100,13 @@ export function BankColumn({
                   exit={{ height: '0%', opacity: 0 }}
                   onPointerEnter={() => isOpen && onPointAccount(block.accountId)}
                   onPointerLeave={() => isOpen && onPointAccount(null)}
-                  className={`absolute inset-x-1 min-h-0.5 rounded-sm ${blockClass(block)}`}
+                  className={`absolute inset-x-0 min-h-0.5 rounded-sm ${blockClass(block)}`}
                 />
               );
             })}
           </AnimatePresence>
         </span>
-        <span className="mt-3 flex min-w-0 flex-col gap-1.5">
+        <span className="mt-3 flex min-w-0 flex-col gap-2">
           <Logo name={bank.name} logoUrl={logoUrl(bank.website)} size="sm" />
           <span className={`truncate text-sm ${isOpen ? 'font-medium' : ''}`}>{bank.name}</span>
           <span className="sr-only">
@@ -125,7 +125,7 @@ export function BankColumn({
             initial={{ opacity: 0, x: -12 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0 }}
-            className="hidden min-w-0 flex-1 pl-5 xl:block"
+            className="hidden min-w-0 flex-1 pl-4 xl:block"
           >
             {children}
           </motion.div>

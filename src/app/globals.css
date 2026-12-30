@@ -19,6 +19,7 @@
   --color-paper: oklch(0.165 0.014 250); /* page background */
   --color-surface: oklch(0.2 0.016 250); /* cards, inputs, menus: a step up from the page */
   --color-sunken: oklch(0.24 0.018 250); /* hover, selected rows, tracks, quiet fills */
+  --color-pressed: oklch(0.28 0.02 250); /* a control held down: a step past its sunken hover */
   --color-rule: oklch(0.29 0.018 250); /* borders and dividers */
   --color-rule-strong: oklch(0.39 0.022 250); /* control borders */
   --color-faint: oklch(0.5 0.02 250); /* disabled controls and decorative marks (never words) */
@@ -31,7 +32,7 @@
 
   /* The accent: a desaturated blue (chroma 0.12), the one colour that marks what is selected,
      focused or the point of a chart. accent is the fill (marks); accent-ink is for text, links,
-     the focus ring and controls such as an on toggle: AA on paper, surface, sunken and
+     the focus ring and controls such as a ticked checkbox: AA on paper, surface, sunken and
      accent-tint. It is the most saturated blue on screen, so it needs no glow to be found. */
   --color-accent: oklch(0.72 0.12 250);
   --color-accent-ink: oklch(0.78 0.11 250);
@@ -76,15 +77,42 @@
   --font-display: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
   --font-display--font-variation-settings: 'wdth' 87.5;
 
-  /* Corners: one small scale, and only these four steps (Tailwind's others are cleared), each
-     with its role: sm a chart's marks and swatches; md controls, badges, rows and cells; lg
-     floating layers and cards; xl tiles. Keep rounded-full for things that are round by
-     nature: dots, toggles, progress tracks. */
+  /* The type scale (ADR-0064): six sizes and no others (Tailwind's own are cleared), each with its
+     leading on the 4px grid and, from lg, its tracking. A size is one class: never add a
+     `leading-*` or a `tracking-*` to it. */
+  --text-*: initial;
+  --text-xs: 0.75rem; /* 12/16: labels, metadata, badges, chart text */
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem; /* 14/20: body, controls, table figures */
+  --text-sm--line-height: 1.25rem;
+  --text-lg: 1.125rem; /* 18/24: section titles */
+  --text-lg--line-height: 1.5rem;
+  --text-lg--letter-spacing: -0.02em;
+  --text-xl: 1.25rem; /* 20/24: the main figure on a phone */
+  --text-xl--line-height: 1.5rem;
+  --text-xl--letter-spacing: -0.02em;
+  --text-2xl: 1.5rem; /* 24/32: page titles, a figure within a part */
+  --text-2xl--line-height: 2rem;
+  --text-2xl--letter-spacing: -0.02em;
+  --text-3xl: 1.875rem; /* 30/36: the main figure */
+  --text-3xl--line-height: 2.25rem;
+  --text-3xl--letter-spacing: -0.02em;
+
+  /* Corners: one small scale, and only these three steps (Tailwind's others are cleared), each
+     with its role: sm a chart's marks, swatches and what sits inside a control; md controls,
+     badges, rows and cells; lg every container and floating layer. Keep rounded-full for things
+     that are round by nature: dots, toggles, progress tracks. */
   --radius-*: initial;
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
-  --radius-xl: 10px;
+
+  /* Elevation (ADR-0064): two steps above the page, which itself casts nothing (ADR-0027). float
+     is for what opens beside its trigger (a menu, a popover, the dock); modal for what takes the
+     page over (a dialog, a drawer, a tile grown open). */
+  --shadow-*: initial;
+  --shadow-float: 0 8px 24px oklch(0.08 0.01 250 / 0.5);
+  --shadow-modal: 0 24px 48px oklch(0.08 0.01 250 / 0.6);
 }
 
 /*
@@ -125,11 +153,17 @@
   --motion-duration-nav: 250ms;
   --motion-ease-nav: cubic-bezier(0.16, 1, 0.3, 1);
 
+  /* A control's answer to the pointer: hover, press, on and off. */
+  --motion-duration-state: 120ms;
+
   /*
    * The app bar's height (ADR-0055): what sticks to the top of a page sticks under it
    * (`top-(--bar-height)`), and what fills the window leaves it out.
    */
   --bar-height: 3rem;
+
+  /* The room a page leaves at its foot for the Bulk edit dock (`dock-room`): two rows tall on a phone. */
+  --dock-room: 6rem;
 
   /*
    * Floating layers (ADR-0027): how much of a floating layer's fill shows (the rest is the
@@ -170,6 +204,10 @@
 
 /* Reduced motion: the swap is instant, whatever an element's own transition says. */
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration-state: 0ms;
+  }
+
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) {
@@ -365,6 +403,29 @@ html:has([data-sticky-header]) {
   }
 }
 
+/* What stands under a Recurring payment's name: past its switch and its logo, and the gaps between. */
+@utility recurring-indent {
+  padding-left: 5.75rem;
+
+  @media (width >= 40rem) {
+    padding-left: 6rem;
+  }
+}
+
+/* A drawer's foot: 12px, or what the phone's own home indicator needs. */
+@utility drawer-foot {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+/* A page's foot while the Bulk edit dock may float over it, so the dock never hides its last row. */
+@utility dock-room {
+  padding-bottom: var(--dock-room);
+
+  @media (width < 40rem) {
+    padding-bottom: calc(var(--dock-room) * 1.5);
+  }
+}
+
 /*
  * A floating layer's fill (FLOATING_CLASS: the Bulk edit dock, popovers, menu panels): `surface`
  * that lets the blurred page show through. Opaque under the fallback above. Containers, inputs,
@@ -427,7 +488,7 @@ summary:not(.list-none) {
     display: inline-block;
     width: 1em;
     height: 1em;
-    margin-right: 0.375rem;
+    margin-right: 0.5rem;
     vertical-align: -0.125em;
     background: currentColor;
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E")
