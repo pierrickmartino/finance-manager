@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { plural } from '@/lib/reporting/drill-summary';
 import type { Queryable } from '@/server/db/client';
 import { mutate, type ServiceContext } from '../context';
 import { ConflictError, isUniqueViolation, NotFoundError, parseInput } from '../errors';
@@ -111,6 +112,38 @@ export async function updateMortgage(
       );
       return { id, name };
     }),
+  );
+}
+
+/**
+ * Deletes a Mortgage; its Real Estate stays. Refused while it has a Tranche or a pledged 3a Account,
+ * so neither is lost silently.
+ */
+export async function deleteMortgage(ctx: ServiceContext, id: string): Promise<void> {
+  await mutate(ctx, async ({ tx, history }) => {
+    // Locked so nothing can be added or pledged to it before it is gone.
+    const { name, realEstateId } = await findMortgage(tx, id, true);
+    await refuseUnlessEmpty(tx, id, name);
+    await tx.query('DELETE FROM mortgage WHERE id = $1', [id]);
+    await history.record('mortgage', id, { name, realEstateId }, null);
+  });
+}
+
+/** Throws, saying what the Mortgage still has, unless it has no Tranche and no pledged Account. */
+async function refuseUnlessEmpty(tx: Queryable, id: string, name: string): Promise<void> {
+  const held = await tx.query<{ tranches: number; pledges: number }>(
+    `SELECT (SELECT count(*)::int FROM tranche WHERE mortgage_id = $1) AS tranches,
+            (SELECT count(*)::int FROM pledge WHERE mortgage_id = $1) AS pledges`,
+    [id],
+  );
+  const { tranches, pledges } = held.rows[0]!;
+  if (tranches + pledges === 0) return;
+  const parts = [
+    tranches > 0 && plural(tranches, 'Tranche'),
+    pledges > 0 && plural(pledges, 'pledged 3a Account'),
+  ].filter(Boolean);
+  throw new ConflictError(
+    `"${name}" still has ${parts.join(' and ')}: delete each Tranche and unpledge each 3a Account first`,
   );
 }
 

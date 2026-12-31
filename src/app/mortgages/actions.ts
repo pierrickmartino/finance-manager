@@ -13,6 +13,7 @@ import { getAccount } from '@/server/services/accounts';
 import { ValidationError } from '@/server/services/errors';
 import {
   addTranche,
+  deleteMortgage,
   deleteTranche,
   createMortgage,
   pledgeAccount,
@@ -71,6 +72,23 @@ export async function updateMortgageAction(
       }),
     [MORTGAGES_PATH, 'layout'],
   );
+}
+
+/**
+ * Deletes a Mortgage, refused while it has a Tranche or a pledged 3a Account, then opens the
+ * Mortgages page without it.
+ */
+export async function deleteMortgageAction(
+  id: string,
+  _previous: unknown,
+  _formData: FormData,
+): Promise<ActionResult<void>> {
+  const result = await runAndRevalidate(
+    async () => deleteMortgage(await getServiceContext(), id),
+    [MORTGAGES_PATH, 'layout'],
+  );
+  if (!result.ok) return result;
+  redirect(MORTGAGES_PATH);
 }
 
 /** Throws a field error saying the typed text is not a number. */

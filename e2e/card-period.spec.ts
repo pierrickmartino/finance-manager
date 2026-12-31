@@ -6,6 +6,7 @@ import {
   pickPeriod,
   QUARTERS,
   region,
+  ROLLING_MONTHS,
   seedOldPurchase,
   seedPurchase,
   seedSalary,
@@ -30,8 +31,8 @@ const searchOf = (page: Page) => Object.fromEntries(new URL(page.url()).searchPa
 const cardPeriod = (page: Page, name: string) =>
   region(page, name).getByLabel(`Period for ${name}`, { exact: true });
 
-/** Profit per interval over Last 12 months: the 13 months it reaches into, then the Total. */
-const MONTHLY_COLUMNS = 14;
+/** Profit per interval over Last 12 months: the months it reaches into, then the Total. */
+const MONTHLY_COLUMNS = ROLLING_MONTHS + 1;
 
 const cardPeriodMark = (page: Page, name: string) =>
   region(page, name).getByTestId('card-period-mark');
