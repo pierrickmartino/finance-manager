@@ -9,6 +9,7 @@ import { swissToday } from '../src/server/services/fx/dates';
 import { createPayee } from '../src/server/services/payees';
 import { editClassification, splitTransaction } from '../src/server/services/transactions';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
+import { ROLLING_MONTHS } from './support/analytics';
 import { hydrated } from './support/hydration';
 import { seedLogo } from './support/logos';
 import { withServices } from './support/services';
@@ -277,7 +278,7 @@ test('shows each Payee’s total over the last 12 months, and its Transaction co
 
   // A bar per month of the window, each naming its month and amount; the current one "to date"
   const chart = pane.getByRole('figure', { name: `${netflix} by month` });
-  await expect(chart.getByRole('link')).toHaveCount(13);
+  await expect(chart.getByRole('link')).toHaveCount(ROLLING_MONTHS);
   const toDate = chart.getByRole('link', { name: /to date: CHF -20\.99$/ });
   await expect(toDate).toBeVisible();
 

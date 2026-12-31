@@ -8,6 +8,7 @@ import { createCategory, createCategoryGroup } from '../src/server/services/cate
 import { swissToday } from '../src/server/services/fx/dates';
 import { editClassification, splitTransaction } from '../src/server/services/transactions';
 import { createManualTransaction } from '../src/server/services/transactions/manual';
+import { ROLLING_MONTHS } from './support/analytics';
 import { addCategory, addCategoryGroup, openAddDrawer } from './support/categories';
 import { withServices } from './support/services';
 
@@ -300,7 +301,7 @@ test('reads a group over its Period: its total, its bars by Category and its lat
   const chart = pane.getByRole('figure', { name: `${groupName} by month` });
   // Every bar opens the group's Transactions in its Interval, and the bars take Tab once.
   const bars = chart.getByRole('link');
-  await expect(bars).toHaveCount(13);
+  await expect(bars).toHaveCount(ROLLING_MONTHS);
   await expect(chart.locator('a[tabindex="0"]')).toHaveCount(1);
   await expect(bars.first()).toHaveAttribute('href', new RegExp(`groupId=${groupId}`));
   await expect(
@@ -313,7 +314,7 @@ test('reads a group over its Period: its total, its bars by Category and its lat
   await expect(pane.getByText('CHF -20 · 1 Transaction · Last 12 months')).toBeVisible();
   await expect(
     pane.getByRole('figure', { name: `${power} by month` }).getByRole('link'),
-  ).toHaveCount(13);
+  ).toHaveCount(ROLLING_MONTHS);
   await expect(
     pane.getByRole('list', { name: `Recent Transactions of ${power}` }).getByRole('listitem'),
   ).toHaveCount(1);

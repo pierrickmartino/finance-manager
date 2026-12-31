@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { addDays } from '../src/lib/dates';
 import { openTile } from './support/accounts';
+import { TODAY } from './support/analytics';
 import { addManualTransaction } from './support/manual-transactions';
 import { seedUbsAccount, transactionDrawer } from './support/transactions';
 
@@ -46,8 +48,12 @@ test("reads an Account's Ledger over its Period, opens a row and keeps the Perio
   await expect(page).toHaveURL(/[?&]period=all-time/);
   await expect(rows).toHaveCount(14);
   // The months since the file hold no rows: folded into one quiet row, the running one "to date"
+  // until its last day
+  const isMonthEnd = addDays(TODAY, 1).endsWith('-01');
   await expect(
-    ledger.getByRole('rowheader', { name: /· to date · no Transactions$/ }),
+    ledger.getByRole('rowheader', {
+      name: isMonthEnd ? /^(?!.*to date).* · no Transactions$/ : /· to date · no Transactions$/,
+    }),
   ).toBeVisible();
   const closing = ledger.getByRole('row', { name: /Closing balance/ });
   await expect(closing).toContainText("12'903.05");
