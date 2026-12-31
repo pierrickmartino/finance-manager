@@ -24,6 +24,7 @@ import type { RealEstate } from '@/server/services/real-estate';
 import {
   addTrancheAction,
   createMortgageAction,
+  deleteMortgageAction,
   deleteTrancheAction,
   pledgeAccountAction,
   unpledgeAccountAction,
@@ -133,6 +134,24 @@ export function EditMortgageForm({ mortgage, realEstate }: EditMortgageFormProps
       )}
       {state && !state.ok && <FieldError message={state.error} />}
     </EditDrawerForm>
+  );
+}
+
+/**
+ * Deletes a Mortgage, after a confirmation; says why when it still has a Tranche or a pledged 3a
+ * Account.
+ */
+export function DeleteMortgageButton({ mortgage }: { mortgage: { id: string; name: string } }) {
+  return (
+    <ActionForm
+      action={deleteMortgageAction.bind(null, mortgage.id)}
+      label={`Delete ${mortgage.name}`}
+      confirmMessage={`Delete the Mortgage ${mortgage.name}? Its Real Estate stays as it is.`}
+    >
+      <button type="submit" className={DANGER_BUTTON_CLASS}>
+        Delete Mortgage
+      </button>
+    </ActionForm>
   );
 }
 

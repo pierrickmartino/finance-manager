@@ -39,7 +39,13 @@ import {
   type PledgedSummary,
 } from '@/server/services/mortgages';
 import { listRealEstate } from '@/server/services/real-estate';
-import { AddTrancheForm, EditMortgageForm, PledgeForm, UnpledgeButton } from '../mortgage-forms';
+import {
+  AddTrancheForm,
+  DeleteMortgageButton,
+  EditMortgageForm,
+  PledgeForm,
+  UnpledgeButton,
+} from '../mortgage-forms';
 import { mortgagePath, mortgagePeriodHref, mortgagePeriodOf, type MortgageParams } from '../view';
 import { MortgageFigures } from './key-figures';
 import { MortgagePeriodControl } from './mortgage-period-control';
@@ -145,7 +151,11 @@ export default async function MortgagePage({ params, searchParams }: MortgagePag
               <PeriodBreakdown period={period} fmt={fmt} />
             </div>
           </PeriodPendingRegion>
-          <EditDrawer kind="mortgage" title="Edit Mortgage">
+          <EditDrawer
+            kind="mortgage"
+            title="Edit Mortgage"
+            deletion={<DeleteMortgageButton mortgage={{ id: summary.id, name: summary.name }} />}
+          >
             <EditMortgageForm
               mortgage={{
                 id: summary.id,

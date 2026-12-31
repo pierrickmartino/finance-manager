@@ -494,6 +494,29 @@ test('deletes a Tranche entered by mistake', async ({ page }) => {
   await expect(page.getByRole('table', { name: 'Tranches', exact: true })).toHaveCount(0);
 });
 
+test('deletes a Mortgage once its Tranches are gone, and says why before', async ({ page }) => {
+  const suffix = Date.now();
+  const { mortgageId, tranche } = await seedOneTranche(suffix);
+  page.on('dialog', (dialog) => void dialog.accept());
+
+  await page.goto(`/mortgages/${mortgageId}`);
+  const edit = page.getByRole('link', { name: `Edit Flat ${suffix}`, exact: true });
+  await edit.click();
+  const drawer = editDrawer(page, 'Mortgage');
+  await drawer.getByRole('button', { name: 'Delete Mortgage' }).click();
+  await expect(drawer.getByText(/still has 1 Tranche/)).toBeVisible();
+
+  await page.goto(`/mortgages/${mortgageId}`);
+  const trancheDrawer = await openTrancheEdit(page, tranche);
+  await trancheDrawer.getByRole('button', { name: 'Delete Tranche' }).click();
+  await expect(page.getByText('No Tranche yet.')).toBeVisible();
+
+  await edit.click();
+  await drawer.getByRole('button', { name: 'Delete Mortgage' }).click();
+  await expect(page).toHaveURL(/\/mortgages$/);
+  await expect(page.getByRole('link', { name: `Flat ${suffix}`, exact: true })).toHaveCount(0);
+});
+
 test('the Mortgages page adds Real Estate from its Add menu; the inline forms are gone', async ({
   page,
 }) => {

@@ -7,6 +7,7 @@ export {
 } from './input';
 export {
   createMortgage,
+  deleteMortgage,
   getMortgage,
   listMortgages,
   listMortgagesWithoutRealEstate,
