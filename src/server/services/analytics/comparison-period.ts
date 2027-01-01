@@ -21,18 +21,16 @@ function daysBefore({ from, to }: DateSpan): DateSpan {
 
 /**
  * The Comparison period of a Period read over `dates` (its start, then today), by its preset's
- * comparison rule (src/lib/analytics/period.ts): a Period to date of calendar years is
- * compared with the same stretch of as many years before; any other Period (All time included), or one read from a later start than its preset
- * gives (cut to the data), with as many days just before it.
+ * comparison rule (src/lib/analytics/period.ts): Year to date is compared with the same dates last
+ * year; any other Period ("Since" a year and All time included), or one read from a later start
+ * than its preset gives (cut to the data), with as many days just before it.
  */
 export function comparisonPeriod(period: Period, dates: DateSpan): DateSpan {
   if (!isReadFromPresetStart(period, dates)) return daysBefore(dates);
   const comparison = presetComparison(period.preset);
   switch (comparison.kind) {
-    case 'yearsEarlier': {
-      const { years } = comparison;
-      return { from: yearsEarlier(dates.from, years), to: yearsEarlier(dates.to, years) };
-    }
+    case 'yearEarlier':
+      return { from: yearsEarlier(dates.from, 1), to: yearsEarlier(dates.to, 1) };
     case 'daysBefore':
       return daysBefore(dates);
   }

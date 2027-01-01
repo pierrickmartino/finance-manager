@@ -104,16 +104,15 @@ describe("a figure's change", () => {
     });
   });
 
-  it('compares this-year-and-last-2 with the same dates of the three years before', async () => {
+  it('compares this-year-and-last-2 with as many days just before it', async () => {
     fixToday('2026-11-22');
     const { salary } = await categories();
     const ubs = await seedAccount(t.ctx, 'UBS');
     await seedClassified(t.ctx, ubs, [
-      { bookingDate: '2020-12-31', amountMinor: 1_000, classify: salary },
-      { bookingDate: '2021-01-01', amountMinor: 10_000, classify: salary },
-      { bookingDate: '2023-11-22', amountMinor: 20_000, classify: salary },
-      // After 22 Nov 2023: in neither stretch.
-      { bookingDate: '2023-11-23', amountMinor: 70_000, classify: salary },
+      // 1 Jan 2024 – 22 Nov 2026: 1,057 days, so the day before 8 Feb 2021 is in neither stretch.
+      { bookingDate: '2021-02-07', amountMinor: 1_000, classify: salary },
+      { bookingDate: '2021-02-08', amountMinor: 10_000, classify: salary },
+      { bookingDate: '2023-12-31', amountMinor: 20_000, classify: salary },
       { bookingDate: '2024-01-01', amountMinor: 40_000, classify: salary },
       { bookingDate: '2026-11-22', amountMinor: 5_000, classify: salary },
     ]);
@@ -123,7 +122,7 @@ describe("a figure's change", () => {
     expect(income.value).toBe(45_000);
     expect(income.change).toMatchObject({
       amount: 15_000,
-      label: 'vs 1 Jan 2021 – 22 Nov 2023',
+      label: 'vs 8 Feb 2021 – 31 Dec 2023',
     });
   });
 

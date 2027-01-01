@@ -14,8 +14,8 @@ import type { TimeAxis } from '@/lib/reporting/axes';
 export type PresetComparison =
   /** As many days just before the Period. */
   | { kind: 'daysBefore' }
-  /** The same dates as many calendar years earlier as the Period reads. */
-  | { kind: 'yearsEarlier'; years: number };
+  /** The same dates one calendar year earlier. */
+  | { kind: 'yearEarlier' };
 
 /**
  * One Period preset: its name on `today`, the start date it gives on `today` (null for the first
@@ -42,12 +42,14 @@ const firstYear = (today: string, last: number): number => dateParts(today).year
 
 /**
  * This calendar year to date and the `last` whole ones before it: "Year to date" alone, else named
- * by the year it starts in ("Since 2025"), which moves on each New Year as its start does.
+ * by the year it starts in ("Since 2025"), which moves on each New Year as its start does. Only
+ * Year to date is compared with last year's same dates: for several years, the same dates
+ * earlier would leave a gap before the Period or overlap it.
  */
 const yearsToDate = (last: number): PresetRule => ({
   label: (today) => (last === 0 ? 'Year to date' : `Since ${firstYear(today, last)}`),
   start: (today) => isoDate({ year: firstYear(today, last), month: 1, day: 1 }),
-  comparison: { kind: 'yearsEarlier', years: last + 1 },
+  comparison: last === 0 ? { kind: 'yearEarlier' } : DAYS_BEFORE,
 });
 
 /**

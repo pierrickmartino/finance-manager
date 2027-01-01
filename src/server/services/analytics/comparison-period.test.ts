@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { presetPeriod, periodStart, type Period } from '@/lib/analytics/period';
+import { addDays } from '@/lib/dates';
 import { comparisonPeriod } from './comparison-period';
 
 /** The Comparison period of a Period (GLOSSARY; spec #204, ticket #235). */
@@ -23,20 +24,30 @@ describe('comparisonPeriod', () => {
     });
   });
 
-  it('compares this-year-and-last-2 with the same dates of the three years before', () => {
-    // 1 Jan 2024 – 22 Nov 2026: three calendar years to date, the three before them.
-    expect(comparedOn(presetPeriod('this-year-and-last-2'), '2026-11-22')).toEqual({
-      from: '2021-01-01',
-      to: '2023-11-22',
+  it('compares Since last year on 1 January with as many days just before it', () => {
+    // 1 Jan 2026 – 1 Jan 2027: 366 days, so 31 Dec 2024 – 31 Dec 2025.
+    expect(comparedOn(presetPeriod('this-year-and-last-1'), '2027-01-01')).toEqual({
+      from: '2024-12-31',
+      to: '2025-12-31',
     });
   });
 
-  it('compares this-year-and-last-1 on 29 February up to 28 February', () => {
-    expect(comparedOn(presetPeriod('this-year-and-last-1'), '2028-02-29')).toEqual({
-      from: '2025-01-01',
-      to: '2026-02-28',
+  it('compares Since last year in mid-year with as many days just before it', () => {
+    // 1 Jan 2026 – 30 Jun 2027: 546 days, so 4 Jul 2024 – 31 Dec 2025.
+    expect(comparedOn(presetPeriod('this-year-and-last-1'), '2027-06-30')).toEqual({
+      from: '2024-07-04',
+      to: '2025-12-31',
     });
   });
+
+  it.each(['this-year-and-last-2', 'this-year-and-last-3', 'this-year-and-last-4'] as const)(
+    'compares %s with a stretch ending the day before it starts',
+    (preset) => {
+      const period = presetPeriod(preset);
+      const dayBefore = addDays(periodStart(period, '2026-11-22'), -1);
+      expect(comparedOn(period, '2026-11-22').to).toBe(dayBefore);
+    },
+  );
 
   it('compares Last 12 months with the 365 days before it', () => {
     // 23 Nov 2025 – 22 Nov 2026.
