@@ -31,12 +31,13 @@ import {
   CURRENT_MONTH,
   expectPeriod,
   heatmap,
-  LAST_YEAR,
   MONTH,
   monthsAgo,
   periodControl,
   pickPeriod,
   QUARTER,
+  QUARTERLY_PRESET,
+  QUARTERLY_START_YEAR,
   QUARTERS,
   region,
   restoreTransactions,
@@ -195,9 +196,9 @@ test('picking a Period preset reads every section over it, and a Drill-down retu
     ).toBeVisible();
   }
 
-  // Since last year: by quarter, from 1 January last year.
-  await pickPeriod(page, 'this-year-and-last-1');
-  await expect(page).toHaveURL(/\/analytics\?period=this-year-and-last-1$/);
+  // Since last year, or the year before in January: by quarter, from 1 January of that year.
+  await pickPeriod(page, QUARTERLY_PRESET);
+  await expect(page).toHaveURL(new RegExp(`/analytics\\?period=${QUARTERLY_PRESET}$`));
   await expect(
     heatmap(page, name)
       .getByRole('columnheader')
@@ -205,7 +206,7 @@ test('picking a Period preset reads every section over it, and a Drill-down retu
   ).toHaveText(`${formatPeriod(QUARTER)} to date`);
   headers = await columns(page, name);
   expect(headers).toHaveLength(QUARTERS + 1);
-  await expect(figureCaption(`Since ${LAST_YEAR}`)).toBeVisible();
+  await expect(figureCaption(`Since ${QUARTERLY_START_YEAR}`)).toBeVisible();
 
   // Since four years ago: by year, the first four years before this one.
   await pickPeriod(page, 'this-year-and-last-4');
@@ -464,6 +465,19 @@ test('keyboard focus walking back up the page never lands under the sticky heade
   }
   expect(stops).toBeGreaterThan(10);
   expect(stops).toBeLessThan(MAX_STOPS);
+});
+
+test('however tall the aside grows with its Banks, the spending insight stays within a window', async ({
+  page,
+}) => {
+  await seedSalary(Date.now());
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/analytics');
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  await page.addStyleTag({ content: 'main aside { min-height: 3000px }' });
+  const bars = page.getByTestId('spending-bars');
+  // A bar taller than the window could not clear the sticky header when focused.
+  await expect.poll(async () => (await bars.boundingBox())!.height).toBeLessThanOrEqual(480);
 });
 
 test("a Key figure's change line opens both stretches of days, and Net worth's the Accounts then", async ({
@@ -889,7 +903,7 @@ test('Profit per interval stands across the page under Income vs. expense, its t
   ).toHaveCount(0);
 
   // By quarter, it speaks of quarters.
-  await page.goto('/analytics?period=this-year-and-last-1');
+  await page.goto(`/analytics?period=${QUARTERLY_PRESET}`);
   await expect(card.getByText(/^Best quarter: /)).toBeVisible();
   await expect(card.getByText('Quarterly average', { exact: true })).toBeVisible();
 

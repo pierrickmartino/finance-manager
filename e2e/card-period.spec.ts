@@ -4,6 +4,8 @@ import {
   columns,
   LAST_YEAR,
   pickPeriod,
+  QUARTERLY_PRESET,
+  QUARTERLY_START_YEAR,
   QUARTERS,
   region,
   ROLLING_MONTHS,
@@ -152,7 +154,7 @@ test('a hand-edited pin on a Card without a dropdown, or an invalid one, is igno
   await expect(region(page, 'Key figures').getByLabel(/^Period for /)).toHaveCount(0);
 });
 
-test('pinning Income vs. expense and Profit per interval reads them over Since last year while the page reads months, each keeping the other pin through a Drill-down and back', async ({
+test('pinning Income vs. expense and Profit per interval reads them over a Period read by quarter while the page reads months, each keeping the other pin through a Drill-down and back', async ({
   page,
 }) => {
   const suffix = Date.now();
@@ -161,22 +163,22 @@ test('pinning Income vs. expense and Profit per interval reads them over Since l
   const name = 'Profit per interval';
   const bothPinned = {
     period: 'rolling-12-months',
-    'income-vs-expense': 'this-year-and-last-1',
-    'profit-per-interval': 'this-year-and-last-1',
+    'income-vs-expense': QUARTERLY_PRESET,
+    'profit-per-interval': QUARTERLY_PRESET,
   };
 
   // Unpinned: by month, as the page's Last 12 months.
   await page.goto('/analytics?period=rolling-12-months');
   await expect.poll(async () => (await columns(page, name)).length).toBe(MONTHLY_COLUMNS);
 
-  await cardPeriod(page, 'Income vs. expense').selectOption('this-year-and-last-1');
+  await cardPeriod(page, 'Income vs. expense').selectOption(QUARTERLY_PRESET);
   await expect
     .poll(() => searchOf(page))
-    .toEqual({ period: 'rolling-12-months', 'income-vs-expense': 'this-year-and-last-1' });
+    .toEqual({ period: 'rolling-12-months', 'income-vs-expense': QUARTERLY_PRESET });
   await expect(cardPeriodMark(page, 'Income vs. expense')).toHaveText(
-    `Pinned to Since ${LAST_YEAR}`,
+    `Pinned to Since ${QUARTERLY_START_YEAR}`,
   );
-  await cardPeriod(page, name).selectOption('this-year-and-last-1');
+  await cardPeriod(page, name).selectOption(QUARTERLY_PRESET);
   await expect.poll(() => searchOf(page)).toEqual(bothPinned);
   await expect(cardPeriodMark(page, name)).toBeVisible();
   await expect.poll(async () => (await columns(page, name)).length).toBe(QUARTERS + 1);
@@ -185,7 +187,9 @@ test('pinning Income vs. expense and Profit per interval reads them over Since l
 
   // A figure opens its Transactions, and the way back keeps both pins.
   await region(page, name).getByRole('link').first().click();
-  await expect(page).toHaveURL(/\/drill\?.*originProfitPerInterval=this-year-and-last-1/);
+  await expect(page).toHaveURL(
+    new RegExp(`/drill\\?.*originProfitPerInterval=${QUARTERLY_PRESET}`),
+  );
   await page.getByRole('link', { name: 'Back to Analytics' }).click();
   await expect.poll(() => searchOf(page)).toEqual(bothPinned);
   await expect(cardPeriodMark(page, name)).toBeVisible();

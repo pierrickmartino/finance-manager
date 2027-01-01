@@ -212,7 +212,12 @@ export function InsightCard({
   if (!insight) return null;
   const [before, change, after] = insight.detail;
   return (
-    <section aria-labelledby="overview-insight" className={`${TILE_CLASS} flex grow flex-col`}>
+    // It grows to the aside's foot, but never past what fits under the sticky header at once: a
+    // focused bar taller than that would start beneath it.
+    <section
+      aria-labelledby="overview-insight"
+      className={`${TILE_CLASS} flex max-h-160 grow flex-col`}
+    >
       <SectionTitle level="h2" id="overview-insight">
         {insight.headline}
       </SectionTitle>
