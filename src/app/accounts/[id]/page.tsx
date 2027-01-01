@@ -36,6 +36,7 @@ import { EditButton } from '@/components/edit-button';
 import { EditDrawer } from '@/components/edit-drawer';
 import { AddButton } from '@/components/add-button';
 import {
+  FIGURE_LABEL_CLASS,
   HEADLINE_AMOUNT_CLASS,
   SECONDARY_BUTTON_CLASS,
   TEXT_LINK_CLASS,
@@ -117,7 +118,8 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
                   />
                 )}
                 <p>
-                  {account.bankName}
+                  {/* The one place that names the Currency its lists stand bare in. */}
+                  {account.bankName} · {account.currency}
                   {account.balanceSnapshotDate && (
                     <> · per the Balance snapshot of {fmt.date(account.balanceSnapshotDate)}</>
                   )}
@@ -188,8 +190,8 @@ export default async function AccountPage({ params, searchParams }: AccountPageP
           />
 
           {!hasTiles && (
-            <p>
-              <span className="sr-only">Balance </span>
+            <p className="flex flex-col gap-1">
+              <span className={FIGURE_LABEL_CLASS}>Balance</span>{' '}
               <span className={HEADLINE_AMOUNT_CLASS}>
                 {fmt.amount(account.balanceMinor, { currency: account.currency })}
               </span>

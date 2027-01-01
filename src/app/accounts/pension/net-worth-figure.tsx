@@ -1,5 +1,5 @@
 import { TotalAmount } from '@/components/total-amount';
-import { HEADLINE_AMOUNT_CLASS } from '@/components/surface';
+import { FIGURE_LABEL_CLASS, HEADLINE_AMOUNT_CLASS } from '@/components/surface';
 
 import type { Formatter } from '@/lib/format';
 import { NET_WORTH_INCLUDING_PENSION } from '@/lib/pension/links';
@@ -17,11 +17,8 @@ export function NetWorthFigure({
 }) {
   return (
     <div role="group" aria-labelledby={LABEL_ID} className="flex flex-col gap-1">
-      <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
-        <span id={LABEL_ID} className="text-ink-soft">
-          {NET_WORTH_INCLUDING_PENSION}
-        </span>
-        <span className="text-muted">Today</span>
+      <p id={LABEL_ID} className={FIGURE_LABEL_CLASS}>
+        {NET_WORTH_INCLUDING_PENSION}
       </p>
       <p className={HEADLINE_AMOUNT_CLASS}>
         <TotalAmount minor={figure.totalMinor} fmt={fmt} />

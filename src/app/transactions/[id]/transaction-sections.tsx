@@ -23,6 +23,7 @@ import { ClassificationForm } from './classification-form';
 import { DETAIL_PANEL_CLASS } from './detail-layout';
 import type { DetailListRef } from './detail-list';
 import { offeredSuggestion } from './suggestion';
+import { SplitSection } from './split-section';
 import { TransferSection } from './transfer-section';
 import { transactionName } from '../transaction-display';
 import type { TransactionView } from './transaction-view';
@@ -80,25 +81,18 @@ interface TransferPanelProps {
   fmt: Formatter;
   /** Where a Transfer's other side opens. */
   counterpartHref: (transactionId: string) => string;
-  /** In the drawer's row of actions, while not in a Transfer (see `TransferSection`). */
+  /** In the row of actions, while not in a Transfer (see `TransferSection`). */
   isCompact?: boolean;
 }
 
-/** Link the Transaction as a Transfer; a split one is linked by its Split lines (ADR-0005). */
+/** Link the Transaction as a Transfer; nothing for a split one, linked by its Split lines (ADR-0005). */
 export function TransferPanel({
   view,
   fmt,
   counterpartHref,
   isCompact = false,
 }: TransferPanelProps) {
-  if (view.transaction.splitLines.length > 0) {
-    return (
-      <div className={DETAIL_PANEL_CLASS}>
-        <h2 className={SECTION_TITLE_CLASS}>Transfer</h2>
-        <p className="text-sm text-muted">Linked line by line, in the Split.</p>
-      </div>
-    );
-  }
+  if (view.transaction.splitLines.length > 0) return null;
   return (
     <TransferSection
       transactionId={view.transaction.id}
@@ -112,6 +106,46 @@ export function TransferPanel({
   );
 }
 
+type SplitPanelProps = TransferPanelProps;
+
+/** The Transaction's Split as a card, or in the row of actions, while there is none, its button. */
+export function SplitPanel({ view, fmt, counterpartHref, isCompact = false }: SplitPanelProps) {
+  return (
+    <SplitSection
+      transaction={view.transaction}
+      groups={view.groups}
+      payees={view.payees}
+      lineTransfers={view.lineTransfers}
+      tranches={view.tranches}
+      fmt={fmt}
+      counterpartHref={counterpartHref}
+      className={`${DETAIL_PANEL_CLASS} gap-4`}
+      isCompact={isCompact}
+    />
+  );
+}
+
+/** Whether a Split or a Transfer is set, and so has something to show. */
+export const isLinkedOrSplit = ({ splitLines, transferId }: TransactionDetail): boolean =>
+  splitLines.length > 0 || transferId !== null;
+
+/**
+ * Split and Transfer while neither is set: two actions in a row, each opening its form as a card
+ * under the row, on the page as in the drawer.
+ */
+export function SplitOrLink(props: Omit<TransferPanelProps, 'isCompact'>) {
+  return (
+    <div
+      role="group"
+      aria-label="Split or link"
+      className="-my-2 flex flex-wrap items-center gap-2"
+    >
+      <SplitPanel {...props} isCompact />
+      <TransferPanel {...props} isCompact />
+    </div>
+  );
+}
+
 interface HistoryPanelProps {
   view: TransactionView;
   fmt: Formatter;
@@ -119,25 +153,22 @@ interface HistoryPanelProps {
   isOpen: boolean;
 }
 
-/** The Transaction's History, and a link to it in the History page. */
+/** The Transaction's History, and a link to it in the History page; nothing before any change. */
 export function HistoryPanel({ view, fmt, isOpen }: HistoryPanelProps) {
   const { history, historyItems, transaction } = view;
+  if (history.length === 0) return null;
   return (
     <details open={isOpen} className={`${CARD_CLASS} flex flex-col gap-3 p-4`}>
       <summary className="cursor-pointer text-sm font-semibold text-muted">
         History ({history.length})
       </summary>
       <div className="flex flex-col gap-3 pt-3">
-        {history.length === 0 ? (
-          <p className="text-sm text-muted">No History for this Transaction.</p>
-        ) : (
-          <HistoryTimeline
-            entries={history}
-            items={historyItems}
-            fmt={fmt}
-            label="Transaction History"
-          />
-        )}
+        <HistoryTimeline
+          entries={history}
+          items={historyItems}
+          fmt={fmt}
+          label="Transaction History"
+        />
         <GoLink
           href={historyHref({ entityType: 'transaction', entityId: transaction.id })}
           className="self-start"

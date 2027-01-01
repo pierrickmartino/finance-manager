@@ -25,8 +25,8 @@ function classificationBadge(
 }
 
 /**
- * The Transaction's status at a glance: its classification, where it came from, and how many
- * fields are locked against Rules (when any is).
+ * The Transaction's status at a glance: its classification, that it is Manual (being imported is
+ * the rule, which the bank fields' Source says, ADR-0065), and how many fields are locked against Rules (when any is).
  */
 export function transactionBadges(
   transaction: Pick<Transaction, 'transferId' | 'isManual'>,
@@ -37,7 +37,7 @@ export function transactionBadges(
     ...(isPartlyTransfer(classification)
       ? [{ label: PARTLY_TRANSFER, tone: 'info' } as const]
       : []),
-    { label: transaction.isManual ? 'Manual' : 'Imported', tone: 'neutral' },
+    ...(transaction.isManual ? [{ label: 'Manual', tone: 'neutral' } as const] : []),
   ];
   const locked = classification.lockedFields.length;
   return locked > 0 ? [...badges, { label: `${locked} locked`, tone: 'neutral' }] : badges;

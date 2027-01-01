@@ -12,7 +12,7 @@ interface BankDetailsProps {
 }
 
 /**
- * Every bank field read-only (spec 38) that the header does not already show, and the payments
+ * Every bank field given, read-only (spec 38), that the header does not already show, and the payments
  * the bank bundled into the entry (spec 28), for information only.
  */
 export function BankDetails({ transaction, fmt, className }: BankDetailsProps) {
@@ -31,9 +31,11 @@ export function BankDetails({ transaction, fmt, className }: BankDetailsProps) {
       >
         <Item term="Value date">{transaction.valueDate && fmt.date(transaction.valueDate)}</Item>
         <Item term="Description">
-          <span className="font-mono text-xs whitespace-pre-wrap">
-            {transaction.rawDescription}
-          </span>
+          {transaction.rawDescription && (
+            <span className="font-mono text-xs whitespace-pre-wrap">
+              {transaction.rawDescription}
+            </span>
+          )}
         </Item>
         <Item term="Counterparty">{transaction.counterpartyName}</Item>
         <Item term="Counterparty IBAN">
@@ -57,11 +59,13 @@ export function BankDetails({ transaction, fmt, className }: BankDetailsProps) {
   );
 }
 
+/** A field the bank gave; one it left empty takes no row (ADR-0065). */
 function Item({ term, children }: { term: string; children: ReactNode }) {
+  if (!children) return null;
   return (
     <>
       <dt className="text-muted">{term}</dt>
-      <dd className="break-words [overflow-wrap:anywhere]">{children || '—'}</dd>
+      <dd className="break-words [overflow-wrap:anywhere]">{children}</dd>
     </>
   );
 }

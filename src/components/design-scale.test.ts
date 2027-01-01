@@ -61,6 +61,13 @@ describe('the design scales', () => {
     expect(offScale(TEXT_SIZE_CLASS, TEXT_SIZES)).toEqual([]);
   });
 
+  it('sets the base size on a step of the type scale, so text that names none is on it too', () => {
+    const body = /\nbody \{([^}]*)\}/.exec(
+      readFileSync(path.join(SOURCE_ROOT, 'app/globals.css'), 'utf8'),
+    );
+    expect(body?.[1]).toMatch(/@apply [^;]*\btext-sm\b/);
+  });
+
   it('leaves leading and tracking to the type scale', () => {
     expect(offScale(LINE_CLASS, [])).toEqual([]);
   });

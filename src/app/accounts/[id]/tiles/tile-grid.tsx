@@ -56,9 +56,9 @@ export function TileGrid({ tiles }: { tiles: readonly Tile[] }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      {/* No fill and no edge: space alone parts the tiles. The grid reaches out by a tile's inset, so
-          what is inside lines up with the page. */}
-      <div className="-mx-4 grid grid-cols-1 gap-x-2 gap-y-3 md:grid-cols-6 xl:auto-rows-[9.5rem] xl:grid-cols-12">
+      {/* No fill and no edge: space alone parts the tiles. Two insets make the 32px between
+          them, and the grid reaches out by one, so what is inside lines up with the page. */}
+      <div className="-mx-4 -my-4 grid grid-cols-1 md:grid-cols-6 xl:auto-rows-[9.5rem] xl:grid-cols-12">
         {tiles.map(({ id, title, span, isWarning, glance }) => (
           <motion.section
             key={id}

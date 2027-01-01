@@ -91,9 +91,9 @@ export default function Loading(): ReactElement {
               <div className={CARD_PAIR_CLASS}>
                 <IncomeVsExpensePlaceholder name={INCOME_VS_EXPENSE} />
                 <SectionPlaceholder
-                  name={CAPITAL_MOVEMENTS}
+                  name={EUR_FX_RATE}
                   frame="card"
-                  blockClassName={PLACEHOLDER_BLOCK_CLASS.capitalMovements}
+                  blockClassName={PLACEHOLDER_BLOCK_CLASS.eurFxRate}
                 />
               </div>
               <SectionPlaceholder
@@ -102,9 +102,9 @@ export default function Loading(): ReactElement {
                 blockClassName={PLACEHOLDER_BLOCK_CLASS.profitPerInterval}
               />
               <SectionPlaceholder
-                name={EUR_FX_RATE}
+                name={CAPITAL_MOVEMENTS}
                 frame="card"
-                blockClassName={PLACEHOLDER_BLOCK_CLASS.eurFxRate}
+                blockClassName={PLACEHOLDER_BLOCK_CLASS.capitalMovements}
               />
             </CardGroup>
           </div>

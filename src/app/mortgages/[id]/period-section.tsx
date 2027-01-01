@@ -75,18 +75,14 @@ function PeriodLine({ id, label, figure, href, noRate, fmt }: PeriodLineProps) {
  * shown apart, each figure opening its Drill-down.
  */
 export function PeriodSection({ period, fmt }: PeriodSectionProps) {
-  const { preset, from, to } = period;
+  const { preset, to } = period;
   const href = drillHrefOf(period);
   return (
     <section aria-labelledby="over-period" className="flex flex-col">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 pb-2">
-        <h2 id="over-period" className={SECTION_TITLE_CLASS}>
-          {presetLabel(preset, to)}
-        </h2>
-        <p className="text-xs text-muted tabular-nums">
-          {fmt.date(from)} – {fmt.date(to)}
-        </p>
-      </div>
+      {/* Its dates stand in the page's header. */}
+      <h2 id="over-period" className={`${SECTION_TITLE_CLASS} pb-2`}>
+        {presetLabel(preset, to)}
+      </h2>
       <PeriodLine
         id="mortgage-interest"
         label="Mortgage interest"

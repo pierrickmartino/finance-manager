@@ -11,7 +11,7 @@ export function ChfLine({ chf, fmt }: { chf: ChfValue | null; fmt: Formatter }) 
   const { amountMinor, rate } = chf;
   return (
     <div className="text-xs font-normal text-muted">
-      {fmt.amount(amountMinor, { currency: BASE_CURRENCY })} at {rate.rateToChf} (
+      {fmt.amount(amountMinor, { currency: BASE_CURRENCY })} at {fmt.rate(rate.rateToChf)} (
       {fmt.date(rate.rateDate)})
     </div>
   );

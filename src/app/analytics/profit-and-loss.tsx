@@ -236,6 +236,20 @@ const notesOf = (rows: readonly ProfitAndLossRow[]): { label: string; note: stri
     return note ? [{ label, note }] : [];
   });
 
+/** A column's dates on a phone: small, and on two lines. */
+const PHONE_HEAD_CLASS = 'pb-2 pl-4 text-right align-bottom text-xs font-normal sm:hidden';
+
+/** A range broken only at its dash, so no date is cut in two. */
+function PhoneDates({ words }: { words: string }) {
+  const [from, to] = words.split(' – ');
+  return (
+    <>
+      <span className="whitespace-nowrap">{to ? `${from} –` : from}</span>{' '}
+      {to && <span className="block whitespace-nowrap">{to}</span>}
+    </>
+  );
+}
+
 interface ProfitAndLossSectionProps {
   profitAndLoss: Promise<Pinnable<AnalyticsProfitAndLoss>>;
   fmt: Formatter;
@@ -291,19 +305,25 @@ export async function ProfitAndLossSection({ profitAndLoss, fmt }: ProfitAndLoss
               <tr className="text-muted">
                 <td />
                 <td className={SPARKLINE_COLUMN_CLASS} />
-                <th scope="col" className="pb-2 pl-6 text-right font-normal sm:whitespace-nowrap">
+                <th
+                  scope="col"
+                  className={`${EARLIER_COLUMN_CLASS} pb-2 pl-6 text-right font-normal whitespace-nowrap`}
+                >
                   {periodWords}
+                </th>
+                <th scope="col" className={PHONE_HEAD_CLASS}>
+                  <PhoneDates words={periodWords} />
                 </th>
                 {/* Over both comparison columns from `sm` up; over the change alone on a phone. */}
                 <th
                   scope="colgroup"
                   colSpan={2}
-                  className={`${EARLIER_COLUMN_CLASS} pb-2 pl-6 text-right font-normal sm:whitespace-nowrap`}
+                  className={`${EARLIER_COLUMN_CLASS} pb-2 pl-6 text-right font-normal whitespace-nowrap`}
                 >
                   {comparisonWords}
                 </th>
-                <th scope="col" className="pb-2 pl-6 text-right font-normal sm:hidden">
-                  {comparisonWords}
+                <th scope="col" className={PHONE_HEAD_CLASS}>
+                  <PhoneDates words={comparisonWords} />
                 </th>
               </tr>
             </thead>

@@ -258,7 +258,7 @@ function PledgedTable({ mortgageId, pledged, fmt }: PledgedTableProps) {
       <tbody className="border-t border-rule [&>tr]:border-b [&>tr]:border-rule">
         {pledged.map((account) => (
           <tr key={account.accountId}>
-            <td className="py-2 wrap-anywhere">
+            <td className="min-w-32 py-2 wrap-anywhere">
               <Link
                 href={accountHref(account.accountId)}
                 className={`font-medium ${ROW_LINK_CLASS}`}
@@ -267,7 +267,7 @@ function PledgedTable({ mortgageId, pledged, fmt }: PledgedTableProps) {
               </Link>
               <span className="block text-xs text-muted">{account.bankName}</span>
             </td>
-            <td className={DATA_NUMBER_CLASS}>
+            <td className={`w-full ${DATA_NUMBER_CLASS}`}>
               <FigureLink href={accountHref(account.accountId)}>
                 {fmt.amount(account.balanceMinor, { currency: account.currency })}
               </FigureLink>

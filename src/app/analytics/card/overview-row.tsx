@@ -126,7 +126,7 @@ function SpendingChart({ months, period, money }: SpendingChartProps) {
     list.current?.querySelectorAll('a')[next]?.focus();
   };
   return (
-    <figure className="mt-6 flex flex-col">
+    <figure className="mt-6 flex grow flex-col">
       <figcaption className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-muted">
         {/* The months are the last complete ones whatever the page's Period, so it says so. */}
         <span>{`Spent per ${period}, last ${count} complete ${period}s, whatever the Period`}</span>
@@ -135,7 +135,8 @@ function SpendingChart({ months, period, money }: SpendingChartProps) {
           <span className="tabular-nums">{money(Math.round(average))}</span>
         </span>
       </figcaption>
-      <div className="relative mt-8 h-28">
+      {/* At least 112px, and the height the aside beside the Card leaves it. */}
+      <div className="relative mt-8 min-h-28 grow">
         <div
           aria-hidden
           className="absolute inset-x-0 border-t border-dashed border-faint"
@@ -147,7 +148,7 @@ function SpendingChart({ months, period, money }: SpendingChartProps) {
           onKeyDown={onKeyDown}
           data-testid="spending-bars"
           // The space between bars is theirs to hit: on a phone each still offers 24px.
-          className="-mx-1 flex h-full"
+          className="absolute -inset-x-1 inset-y-0 flex"
         >
           {bars.map((bar, i) => (
             <li key={bar.label} className="h-full min-w-0 flex-1">
@@ -211,7 +212,7 @@ export function InsightCard({
   if (!insight) return null;
   const [before, change, after] = insight.detail;
   return (
-    <section aria-labelledby="overview-insight" className={`${TILE_CLASS} flex flex-col`}>
+    <section aria-labelledby="overview-insight" className={`${TILE_CLASS} flex grow flex-col`}>
       <SectionTitle level="h2" id="overview-insight">
         {insight.headline}
       </SectionTitle>

@@ -17,9 +17,10 @@ import { useMoney } from './marks';
 
 /**
  * Analytics' Account balances by Bank (docs/design-system/charts.md, "Account balances and Recent transactions"), one strip per side,
- * Liquid assets, Locked then Debt: its label, every Bank in one stacked bar, then a key of the Banks,
- * largest first (a colour tick matching its segment, its logo, its name, a dot per Account and
- * its balance), and the side's subtotal at its foot. A Life policy stands among the Banks of its side
+ * Liquid assets, Locked then Debt: its label and subtotal on one line, every Bank in one stacked bar,
+ * then a key of the Banks, largest first (a colour tick matching its segment, its logo, its name, a
+ * dot per Account and its balance). A side holding one thing is that one row: a full bar and a
+ * subtotal would only say it again (ADR-0065). A Life policy stands among the Banks of its side
  * with a shield in place of the logo and no dots (ADR-0048). Real Estate, before Debt, is the same strip
  * with a house in place of the logo and no dots: it isn't an Account (ADR-0045). The Net worth
  * row closes the Card.
@@ -106,22 +107,38 @@ interface BankStripProps {
 
 export function BankStrip({ mark, label }: BankStripProps) {
   const money = useMoney();
+  const hasSeveral = mark.items.length > 1;
   return (
     <div className="flex flex-col gap-2">
-      <p className={GROUP_LABEL_CLASS}>{label}</p>
-      <div
-        aria-hidden
-        data-testid="bank-strip-bar"
-        className="flex h-3 gap-px overflow-hidden rounded-full"
-      >
-        {mark.items.map((item, rank) => (
-          <span
-            key={item.key}
-            className={toneOf(item, rank)}
-            style={{ width: `${item.share * 100}%` }}
-          />
-        ))}
+      <div className="flex items-baseline justify-between gap-3">
+        <p className={GROUP_LABEL_CLASS}>
+          {label}
+          {hasSeveral && <span className="sr-only"> subtotal</span>}
+          {hasSeveral && isOffByRounding(mark) && (
+            <span className="font-normal"> · amounts rounded</span>
+          )}
+        </p>
+        {hasSeveral && (
+          <p className="shrink-0 text-sm font-medium whitespace-nowrap tabular-nums">
+            {amountText(mark.total, money)}
+          </p>
+        )}
       </div>
+      {hasSeveral && (
+        <div
+          aria-hidden
+          data-testid="bank-strip-bar"
+          className="flex h-3 gap-px overflow-hidden rounded-full"
+        >
+          {mark.items.map((item, rank) => (
+            <span
+              key={item.key}
+              className={toneOf(item, rank)}
+              style={{ width: `${item.share * 100}%` }}
+            />
+          ))}
+        </div>
+      )}
       <ul aria-label={label} className="flex flex-col">
         {mark.items.map((item, rank) => (
           <li key={item.key}>
@@ -129,7 +146,12 @@ export function BankStrip({ mark, label }: BankStripProps) {
               href={item.href}
               className="flex items-center gap-2 rounded-md py-1 text-sm hover:bg-sunken pointer-coarse:py-2"
             >
-              <span aria-hidden className={`h-6 w-1 shrink-0 rounded-full ${toneOf(item, rank)}`} />
+              {hasSeveral && (
+                <span
+                  aria-hidden
+                  className={`h-6 w-1 shrink-0 rounded-full ${toneOf(item, rank)}`}
+                />
+              )}
               <ItemMarks item={item} />
               <span className="min-w-0 flex-1 truncate">{item.name}</span>
               {'accountCount' in item && <AccountDots count={item.accountCount} />}
@@ -142,17 +164,6 @@ export function BankStrip({ mark, label }: BankStripProps) {
           </li>
         ))}
       </ul>
-      <p className="flex items-baseline justify-between gap-3 border-t border-rule pt-2 text-sm font-medium">
-        <span>
-          {label} subtotal
-          {isOffByRounding(mark) && (
-            <span className="text-xs font-normal text-muted"> · amounts rounded</span>
-          )}
-        </span>
-        <span className="shrink-0 whitespace-nowrap tabular-nums">
-          {amountText(mark.total, money)}
-        </span>
-      </p>
     </div>
   );
 }

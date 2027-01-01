@@ -36,7 +36,7 @@ const AREA_HILLS = [
 ];
 
 /** Its height while loading: about the loaded Card's, its plot taller from `xl`. */
-const PLACEHOLDER_HEIGHT_CLASS = 'h-84 xl:h-100';
+const PLACEHOLDER_HEIGHT_CLASS = 'h-84 xl:h-97.5';
 
 /**
  * Income vs. expense while its query runs: its real name, the legend's line, and two quiet

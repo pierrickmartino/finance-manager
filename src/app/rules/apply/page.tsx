@@ -146,7 +146,7 @@ export default async function ApplyRulesPage({ searchParams }: ApplyPageProps) {
       <p className="text-xs text-muted">
         {rule
           ? 'Runs this Rule (even when disabled) on existing Transactions.'
-          : 'Runs every enabled Rule, in order, on existing Transactions.'}
+          : 'Runs every enabled Rule, in order, on existing Transactions. Fields edited by hand and Transactions in a Transfer are never changed.'}
       </p>
     </section>
   );
@@ -176,9 +176,6 @@ function PreviewSection({ preview, fmt, apply }: PreviewSectionProps) {
           : `${changedCount} of ${plural(examined, 'Transaction')} would change: ${perField.join(', ')}.`}
         {skippedTransfers > 0 &&
           ` ${plural(skippedTransfers, 'Transaction')} in a Transfer left alone.`}
-      </p>
-      <p className="text-sm text-muted">
-        Fields edited by hand and Transactions in a Transfer are never changed.
       </p>
       <ApplyForm action={apply} count={changedCount} />
       {changes.length > 0 && (

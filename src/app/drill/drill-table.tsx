@@ -37,6 +37,8 @@ export function DrillTable<T extends TransactionListItem>({
   fmt,
   extraColumn,
 }: DrillTableProps<T>) {
+  // A phone has room for one amount: the one the figure counted, where there is such a column.
+  const amountClass = extraColumn ? DATA_WIDE_CLASS : '';
   return (
     <DataTable
       label="Drill-down Transactions"
@@ -45,7 +47,7 @@ export function DrillTable<T extends TransactionListItem>({
         <>
           <th className={`${DATA_WIDE_CLASS} ${DATA_HEAD_CLASS}`}>Date</th>
           <th className={DATA_HEAD_CLASS}>Transaction</th>
-          <th className={DATA_NUMBER_HEAD_CLASS}>Amount</th>
+          <th className={`${amountClass} ${DATA_NUMBER_HEAD_CLASS}`}>Amount</th>
           {extraColumn && <th className={DATA_NUMBER_HEAD_CLASS}>{extraColumn.heading}</th>}
         </>
       }
@@ -60,7 +62,7 @@ export function DrillTable<T extends TransactionListItem>({
               <TransactionSummary transaction={transaction} fmt={fmt} hasDate />
             </Link>
           </td>
-          <td className={`${DATA_NUMBER_CLASS} font-medium`}>
+          <td className={`${amountClass} ${DATA_NUMBER_CLASS} font-medium`}>
             <TransactionAmount
               minor={transaction.amountMinor}
               currency={transaction.currency}

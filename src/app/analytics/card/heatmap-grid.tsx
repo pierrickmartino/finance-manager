@@ -232,7 +232,7 @@ function ColumnHeads({
           <th
             scope="col"
             data-pin="total"
-            className={`px-1 text-right font-normal text-muted ${sticky} ${isSticky ? PIN_TOTAL_HEAD_CLASS : ''} ${isTotalPinned ? `bg-surface ${PIN_TOTAL_CLASS}` : ''}`}
+            className={`px-2 text-right font-normal text-muted ${sticky} ${isSticky ? PIN_TOTAL_HEAD_CLASS : ''} ${isTotalPinned ? `bg-surface ${PIN_TOTAL_CLASS}` : ''}`}
           >
             Total
           </th>
@@ -243,7 +243,7 @@ function ColumnHeads({
             title={`Per complete ${averagePer}: partial and to-date columns left out`}
             aria-label={`Average per complete ${averagePer}`}
             data-pin="average"
-            className={`px-1 text-right font-normal whitespace-nowrap text-muted ${sticky} ${isSticky ? PIN_AVERAGE_HEAD_CLASS : ''}`}
+            className={`px-2 text-right font-normal whitespace-nowrap text-muted ${sticky} ${isSticky ? PIN_AVERAGE_HEAD_CLASS : ''}`}
           >
             Average <span className="block text-xs">per {averagePer}</span>
           </th>
@@ -315,7 +315,7 @@ function HeatCell({ cell, column, label, text, scale }: CellProps) {
 /** A row's Total, the link to every Transaction behind it; a dash when it has none. */
 function RowTotal({ row, text, className }: { row: HeatmapRow; text: Text; className: string }) {
   return (
-    <td className={`pl-2 text-right whitespace-nowrap tabular-nums ${className}`}>
+    <td className={`px-2 text-right whitespace-nowrap tabular-nums ${className}`}>
       {row.total === null ? (
         <NoValue said={NOTHING_BOOKED} />
       ) : (
@@ -351,7 +351,7 @@ function RowAverage({
 }) {
   const none = `Nothing booked in a complete ${per}`;
   return (
-    <td className={`pl-2 text-right whitespace-nowrap tabular-nums ${className}`}>
+    <td className={`px-2 text-right whitespace-nowrap tabular-nums ${className}`}>
       {row.average === null || row.averageHref === null ? (
         // Not zero by mistake: what it has falls only in the partial columns.
         <NoValue said={none} />
@@ -741,7 +741,7 @@ function GroupRows({ group, scale, ...rest }: GroupRowsProps) {
           <RowTotal
             row={subtotal}
             text={text}
-            className={`text-sm font-semibold ${hasAverage ? '' : 'rounded-r-md pr-2'} ${isSticky ? `${PIN_TOTAL_CLASS} @2xl:bg-sunken` : ''}`}
+            className={`text-sm font-semibold ${hasAverage ? '' : 'rounded-r-md'} ${isSticky ? `${PIN_TOTAL_CLASS} @2xl:bg-sunken` : ''}`}
           />
         )}
         {hasAverage && (
@@ -749,7 +749,7 @@ function GroupRows({ group, scale, ...rest }: GroupRowsProps) {
             row={subtotal}
             text={text}
             per={per}
-            className={`rounded-r-md pr-2 text-sm font-semibold ${isSticky ? `${PIN_AVERAGE_CLASS} @2xl:bg-sunken` : ''}`}
+            className={`rounded-r-md text-sm font-semibold ${isSticky ? `${PIN_AVERAGE_CLASS} @2xl:bg-sunken` : ''}`}
           />
         )}
       </tr>

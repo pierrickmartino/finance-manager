@@ -21,6 +21,8 @@ The app is dark only (ADR-0017): light ink and one desaturated blue accent on gr
 | Controls | 32px on the page, 28px in a card's head, a row or a toolbar; the same on a touch screen, with an invisible 44px target the primitives add (ADR-0060) |
 | Space | 24px between sections, 12px from a title to its content, 8px within a group |
 | Scale | Spaces are 4, 8, 12, 16, 24, 32 or 48px, nothing else (ADR-0064) |
+| Body text | 14px, set on `body`: text that names no size is body text |
+| Once | What the page header says, the page does not repeat; a group of one has no subtotal; an empty field has no row (ADR-0065) |
 | Inset | 16px in a card or a tile, 24px in a drawer or a dialog (16px on a phone), 12px in a table's cell |
 | Width | Data takes the full width; a form at most 576px |
 | Totals | Whole units, cents in the tooltip. One balance, one Transaction keeps its cents |
@@ -110,7 +112,7 @@ One row over a list or a drawing (`Toolbar`, `src/components/toolbar.tsx`), with
 ## Notices, badges and loading
 
 - **Anything that asks for action is a notice** in its box (`WARNING_NOTICE_CLASS`), whichever page it is on: Stale FX rates, a Balance snapshot mismatch, an Import whose balances don't add up, rows still to decide. It is a `role="status"` when it stands on the page as it loads, a `role="alert"` when an action just raised it. Amber text or an amber badge only marks a value and asks nothing: "Unclassified", an amount left out, a figure that differs, "Above target".
-- **A plain fact is a neutral badge**: a Category, a Payee, a Tag, "Imported". Green is kept for a goal met and for income, `info` for a Transfer.
+- **A plain fact is a neutral badge**: a Category, a Payee, a Tag, "Manual". Green is kept for a goal met and for income, `info` for a Transfer.
 - **A page of the Pages menu shows its skeleton** the moment it is opened (`PageSkeleton`, `src/components/page-skeleton.tsx`, in each route's `loading.tsx`): its header where it will stand over one quiet block. Analytics, Categories per interval, Financial health and a Transaction draw their own, with their layout. It covers the list alone (`(list)/loading.tsx`), never the pages of its items: a skeleton is sent before the item is looked up, so an unknown one could no longer answer 404. The Transactions list has none, as a Transaction's header morphs back into its row (ADR-0012).
 - **An empty list** says so in one `muted` line where the list would stand, and names the way on when there is one.
 

@@ -438,7 +438,8 @@ html:has([data-sticky-header]) {
 }
 
 body {
-  @apply bg-paper text-ink antialiased;
+  /* The base step: text that names no size is body text, never the browser's 16px (ADR-0065). */
+  @apply bg-paper text-sm text-ink antialiased;
 }
 
 /* Figures (ADR-0029): wherever numerals are tabular, the zero is slashed, so 0 never reads as O
