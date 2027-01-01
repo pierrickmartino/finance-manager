@@ -471,5 +471,5 @@ The part of the change in Net worth over a stretch of time that is none of Net c
 _Avoid_: Remainder, unexplained, adjustments
 
 **Comparison period**:
-The stretch a Period's figures are compared with. For a Period to date of a calendar quarter, year, or years, it is the same stretch of the previous one, a short month compared up to its last day; for any other Period, the stretch of the same number of days just before it. Flows are compared with it only when the Transactions cover at least nine tenths of it; otherwise the figure says it is not compared, and why.
+The stretch a Period's figures are compared with. For Year to date, it is the same dates of the year before, a short month compared up to its last day; for any other Period ("Since" a year included), the stretch of the same number of days just before it. Flows are compared with it only when the Transactions cover at least nine tenths of it; otherwise the figure says it is not compared, and why.
 _Avoid_: Comparison span, baseline, previous period, last period

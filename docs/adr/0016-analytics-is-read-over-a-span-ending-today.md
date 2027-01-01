@@ -10,6 +10,8 @@ status: accepted (supersedes ADR-0015's Period view and Period window; its "only
 
 > **Changed since:** the presets shorter than Year to date are gone, with the previous-quarter comparison only Quarter to date used, and Last 24 and 36 months are new, each compared with as many days just before it (ADR-0025). Quarters now go up to 37 calendar months, years beyond: Last 24 months reaches into 25 calendar months and would otherwise read as three years, two of them partial. "Since" two years ago reads by quarter too, and so does a Tag total's trend of that length.
 
+> **Changed since:** the four "Since" presets are compared with as many days just before them, no longer with the same dates as many years earlier as they read: early in a year, that left out nearly all of the year just before the Period. Year to date is still compared with the same dates last year.
+
 Analytics' only control is now a Span: a start date, chosen from ten Span presets (Rolling 30, 60 and 90 days, Quarter to date, Year to date, Rolling 12 months, This year and last 1 to 4) or typed in, and always today as its end. The grain follows from the Span's length (months up to 13 months, quarters up to 24, years beyond), so there is no grain to choose and no combination that reads badly. The user wanted to see stretches the fixed "last 12 months / 8 quarters / 6 years" windows didn't cover, but every figure on the page is still a "how is it going up to now" figure: ending every Span today keeps Net worth, the Account balances and the "to date" period meaningful, and keeps one control on the page.
 
 ## Considered Options
