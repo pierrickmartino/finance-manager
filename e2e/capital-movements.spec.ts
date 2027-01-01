@@ -58,7 +58,7 @@ async function seedCapital(suffix: number): Promise<() => Promise<void>> {
     });
 }
 
-test('Capital movements states money out and in apart, beside Income vs. expense, each amount opening its Transactions', async ({
+test('Capital movements states money out and in apart, across the page under Profit per interval, each amount opening its Transactions', async ({
   page,
 }) => {
   const suffix = Date.now();
@@ -80,13 +80,13 @@ test('Capital movements states money out and in apart, beside Income vs. expense
     await expect(moneyIn).toHaveText([/^Property300'000(\+300'000|100%)$/]);
     await expect(card.getByRole('link', { name: /^Net/ })).toHaveAccessibleName(/^Net CHF 215'000/);
 
-    // Beside Income vs. expense from `xl`, half the page each.
+    // Last of the Cards, across the page.
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
-    const flowBox = (await region(page, 'Income vs. expense').boundingBox())!;
+    const aboveBox = (await region(page, 'Profit per interval').boundingBox())!;
     const cardBox = (await card.boundingBox())!;
-    expect(cardBox.y).toBe(flowBox.y);
-    expect(cardBox.x).toBeGreaterThan(flowBox.x + flowBox.width);
-    expect(Math.round(cardBox.width)).toBe(Math.round(flowBox.width));
+    expect(cardBox.y).toBeGreaterThan(aboveBox.y + aboveBox.height);
+    expect(cardBox.x).toBe(aboveBox.x);
+    expect(Math.round(cardBox.width)).toBe(Math.round(aboveBox.width));
 
     // The bars take Tab once: the arrow keys walk their amounts, and the plate names the Interval.
     const bars = card.getByRole('figure', { name: 'Capital by Interval' });

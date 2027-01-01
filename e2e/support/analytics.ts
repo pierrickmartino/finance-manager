@@ -109,8 +109,15 @@ export const STARTS = presetStarts(TODAY);
 export const ROLLING_START = STARTS['rolling-12-months'];
 /** Last 12 months reaches into 13 calendar months, unless it starts on a month's first day. */
 export const ROLLING_MONTHS = ROLLING_START.endsWith('-01') ? 12 : 13;
-/** Since last year (this-year-and-last-1), by quarter: last year's four, then this year's up to the current one. */
-export const QUARTERS = 4 + Math.ceil(Number(MONTH) / 3);
+/**
+ * The years before this one of the shortest "Since" preset drawn by quarter: in January, Since
+ * last year holds 13 months, which are still drawn by month.
+ */
+const QUARTERLY_YEARS = MONTH === '01' ? 2 : 1;
+export const QUARTERLY_PRESET = `this-year-and-last-${QUARTERLY_YEARS}` as const;
+export const QUARTERLY_START_YEAR = Number(YEAR) - QUARTERLY_YEARS;
+/** By quarter: four for each earlier year, then this year's up to the current one. */
+export const QUARTERS = 4 * QUARTERLY_YEARS + Math.ceil(Number(MONTH) / 3);
 
 /** Analytics' Period control: a form named "Period". */
 export const periodControl = (page: Page) => page.getByRole('form', { name: 'Period' });

@@ -33,12 +33,15 @@ interface RegisterRowProps extends RowReadingProps {
   onOpen: () => void;
 }
 
-/** The days an indicator reads; the Period's, which the page's header names, only when read out. */
+/**
+ * The days an indicator reads. The Period's, and today, its last day, are only read out: the page's
+ * header names both, and the open row says which one it is.
+ */
 function RowReference({ indicator }: { indicator: FinancialIndicator }) {
   const fmt = useFormatter();
   const { name } = referenceWords(indicator.reference, fmt);
-  const isPeriod = indicator.reference.kind === 'period';
-  return <span className={isPeriod ? 'sr-only' : 'text-xs text-muted'}>{name}</span>;
+  const isInHeader = indicator.reference.kind !== 'stretch';
+  return <span className={isInHeader ? 'sr-only' : 'text-xs text-muted'}>{name}</span>;
 }
 
 function RowButton({

@@ -24,10 +24,7 @@ function badges(
 
 describe('the status badges of a Transaction', () => {
   it('flags an imported Transaction with no Category as Unclassified', () => {
-    expect(badges()).toEqual([
-      { label: 'Unclassified', tone: 'warning' },
-      { label: 'Imported', tone: 'neutral' },
-    ]);
+    expect(badges()).toEqual([{ label: 'Unclassified', tone: 'warning' }]);
   });
 
   it('names the Category of a classified Transaction', () => {
@@ -47,9 +44,8 @@ describe('the status badges of a Transaction', () => {
     expect(badges({ splitLines: [{ transferId: 't1' }, { transferId: null }] })).toEqual([
       { label: 'Split (2)', tone: 'neutral' },
       { label: 'Partly Transfer', tone: 'info' },
-      { label: 'Imported', tone: 'neutral' },
     ]);
-    expect(badges({ splitLines: [{ transferId: null }, { transferId: null }] })).toHaveLength(2);
+    expect(badges({ splitLines: [{ transferId: null }, { transferId: null }] })).toHaveLength(1);
   });
 
   it('shows a Transfer as a Transfer, whatever else it holds', () => {

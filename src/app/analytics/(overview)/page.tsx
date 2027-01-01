@@ -83,9 +83,9 @@ export const metadata: Metadata = { title: 'Analytics · Finance Manager' };
  * figures as one ruled row; under them, Profit and loss ruled as a ledger with the spending
  * insight under it, and beside them what stands today: Recent transactions, then Account
  * balances. Under both, the page's full width, the Cards read over the Period (GLOSSARY: Card):
- * Income by Category beside Spending by Category, then Income vs. expense beside Capital movements, then Profit per
- * interval (ADR-0030, ADR-0031),
- * then the EUR FX rate, its figures beside its line (GLOSSARY: EUR FX rate Card).
+ * Income by Category beside Spending by Category, then Income vs. expense beside the EUR FX rate
+ * (GLOSSARY: EUR FX rate Card), then Profit per interval (ADR-0030, ADR-0031), then Capital
+ * movements, last, as most Periods have none and it is then one line (ADR-0065).
  *
  * Its loading: the skeleton (./loading.tsx) draws that grid from the same classes and the
  * sections' own placeholders, until the shell renders at once; then each section streams in on
@@ -232,12 +232,12 @@ export default async function AnalyticsPage({
                     <CardSection card={sections.incomeVsExpense} section="income-vs-expense" />
                   </StreamedSection>
                   <StreamedSection
-                    name={CAPITAL_MOVEMENTS}
-                    transactions={pinnableTransactions('capital-movements')}
+                    name={EUR_FX_RATE}
+                    transactions={pinnableTransactions('eur-fx-rate')}
                     frame="card"
-                    placeholderBlock={PLACEHOLDER_BLOCK_CLASS.capitalMovements}
+                    placeholderBlock={PLACEHOLDER_BLOCK_CLASS.eurFxRate}
                   >
-                    <CardSection card={sections.capitalMovements} section="capital-movements" />
+                    <CardSection card={sections.eurFxRate} section="eur-fx-rate" />
                   </StreamedSection>
                 </div>
                 <StreamedSection
@@ -249,12 +249,12 @@ export default async function AnalyticsPage({
                   <CardSection card={sections.profitPerInterval} section="profit-per-interval" />
                 </StreamedSection>
                 <StreamedSection
-                  name={EUR_FX_RATE}
-                  transactions={pinnableTransactions('eur-fx-rate')}
+                  name={CAPITAL_MOVEMENTS}
+                  transactions={pinnableTransactions('capital-movements')}
                   frame="card"
-                  placeholderBlock={PLACEHOLDER_BLOCK_CLASS.eurFxRate}
+                  placeholderBlock={PLACEHOLDER_BLOCK_CLASS.capitalMovements}
                 >
-                  <CardSection card={sections.eurFxRate} section="eur-fx-rate" />
+                  <CardSection card={sections.capitalMovements} section="capital-movements" />
                 </StreamedSection>
               </CardGroup>
             </div>

@@ -197,15 +197,15 @@ function Row({ line, dates, from, to, markedAccount }: RowContext & { line: Time
         </span>
         {point?.rate && point.chfMinor !== null && (
           <span className="col-span-2 text-xs text-muted tabular-nums">
-            {fmt.amount(point.chfMinor, { currency: BASE_CURRENCY })} at {point.rate.rateToChf} (
-            {fmt.date(point.rate.rateDate)})
+            {fmt.amount(point.chfMinor, { currency: BASE_CURRENCY })} at{' '}
+            {fmt.rate(point.rate.rateToChf)} ({fmt.date(point.rate.rateDate)})
           </span>
         )}
       </Link>
       {line.importHref && (
         // Beside the kind, over the row's link: a link can't hold another. A desk job: on a touch
         // screen it would crowd the row's own target (ADR-0034).
-        <span className="pointer-events-none absolute top-6.5 left-2 text-xs pointer-coarse:hidden">
+        <span className="pointer-events-none absolute top-7 left-2 text-xs pointer-coarse:hidden">
           <span aria-hidden className="invisible">
             {line.kind}
           </span>

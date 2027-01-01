@@ -31,12 +31,13 @@ import {
   CURRENT_MONTH,
   expectPeriod,
   heatmap,
-  LAST_YEAR,
   MONTH,
   monthsAgo,
   periodControl,
   pickPeriod,
   QUARTER,
+  QUARTERLY_PRESET,
+  QUARTERLY_START_YEAR,
   QUARTERS,
   region,
   restoreTransactions,
@@ -195,9 +196,9 @@ test('picking a Period preset reads every section over it, and a Drill-down retu
     ).toBeVisible();
   }
 
-  // Since last year: by quarter, from 1 January last year.
-  await pickPeriod(page, 'this-year-and-last-1');
-  await expect(page).toHaveURL(/\/analytics\?period=this-year-and-last-1$/);
+  // Since last year, or the year before in January: by quarter, from 1 January of that year.
+  await pickPeriod(page, QUARTERLY_PRESET);
+  await expect(page).toHaveURL(new RegExp(`/analytics\\?period=${QUARTERLY_PRESET}$`));
   await expect(
     heatmap(page, name)
       .getByRole('columnheader')
@@ -205,7 +206,7 @@ test('picking a Period preset reads every section over it, and a Drill-down retu
   ).toHaveText(`${formatPeriod(QUARTER)} to date`);
   headers = await columns(page, name);
   expect(headers).toHaveLength(QUARTERS + 1);
-  await expect(figureCaption(`Since ${LAST_YEAR}`)).toBeVisible();
+  await expect(figureCaption(`Since ${QUARTERLY_START_YEAR}`)).toBeVisible();
 
   // Since four years ago: by year, the first four years before this one.
   await pickPeriod(page, 'this-year-and-last-4');
@@ -466,6 +467,19 @@ test('keyboard focus walking back up the page never lands under the sticky heade
   expect(stops).toBeLessThan(MAX_STOPS);
 });
 
+test('however tall the aside grows with its Banks, the spending insight stays within a window', async ({
+  page,
+}) => {
+  await seedSalary(Date.now());
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/analytics');
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  await page.addStyleTag({ content: 'main aside { min-height: 3000px }' });
+  const bars = page.getByTestId('spending-bars');
+  // A bar taller than the window could not clear the sticky header when focused.
+  await expect.poll(async () => (await bars.boundingBox())!.height).toBeLessThanOrEqual(480);
+});
+
 test("a Key figure's change line opens both stretches of days, and Net worth's the Accounts then", async ({
   page,
 }) => {
@@ -704,10 +718,14 @@ test('Account balances splits 3a Accounts into Locked and loan Accounts into Deb
         .getByRole('list', { name: 'Real Estate' })
         .getByRole('link', { name: new RegExp(`^${home}.*750\\D?000`) }),
     ).toHaveAttribute('href', /^\/mortgages\/real-estate\/[0-9a-f-]{36}$/);
-    await expect(balances.getByText('Liquid assets subtotal')).toBeVisible();
-    await expect(balances.getByText('Locked subtotal')).toBeVisible();
-    await expect(balances.getByText('Real Estate subtotal')).toBeVisible();
-    await expect(balances.getByText('Debt subtotal')).toBeVisible();
+    // A side with several rows is headed by its subtotal; one row is its own.
+    for (const side of ['Liquid assets', 'Locked', 'Real Estate', 'Debt']) {
+      const rows = await balances
+        .getByRole('list', { name: side, exact: true })
+        .getByRole('listitem')
+        .count();
+      await expect(balances.getByText(`${side} subtotal`)).toHaveCount(rows > 1 ? 1 : 0);
+    }
     await expect(
       balances.getByRole('link', {
         name: /^Net worth · \d+ Accounts · \d+ Real Estate · \d+ Life polic/,
@@ -885,7 +903,7 @@ test('Profit per interval stands across the page under Income vs. expense, its t
   ).toHaveCount(0);
 
   // By quarter, it speaks of quarters.
-  await page.goto('/analytics?period=this-year-and-last-1');
+  await page.goto(`/analytics?period=${QUARTERLY_PRESET}`);
   await expect(card.getByText(/^Best quarter: /)).toBeVisible();
   await expect(card.getByText('Quarterly average', { exact: true })).toBeVisible();
 
@@ -963,9 +981,9 @@ test("Income vs. expense draws the Period day by day as running totals, and a da
   const statementBox = (await statement.boundingBox())!;
   const spendingBox = (await region(page, 'Spending by Category').boundingBox())!;
   expect(cardBox.x).toBe(statementBox.x);
-  const capitalBox = (await region(page, 'Capital movements').boundingBox())!;
-  expect(cardBox.x + cardBox.width).toBeLessThan(capitalBox.x);
-  expect(Math.round(cardBox.width)).toBe(Math.round(capitalBox.width));
+  const rateBox = (await region(page, 'EUR FX rate').boundingBox())!;
+  expect(cardBox.x + cardBox.width).toBeLessThan(rateBox.x);
+  expect(Math.round(cardBox.width)).toBe(Math.round(rateBox.width));
   // Its plot keeps a readable height even when the Card beside it is a short one.
   expect((await plot.boundingBox())!.height).toBeGreaterThan(200);
   expect(statementBox.y + statementBox.height).toBeLessThan(spendingBox.y);
@@ -1027,10 +1045,10 @@ const ANALYTICS_ASIDE = ['Recent transactions', 'Account balances in CHF'];
 /** Under both, the page's full width: pairs of Cards, left to right. */
 const ANALYTICS_CARD_ROWS = [
   ['Income by Category', 'Spending by Category'],
-  ['Income vs. expense', 'Capital movements'],
+  ['Income vs. expense', 'EUR FX rate'],
 ];
 /** Then the Cards across the whole page, one above the other. */
-const ANALYTICS_STACKED_CARDS = ['Profit per interval'];
+const ANALYTICS_STACKED_CARDS = ['Profit per interval', 'Capital movements'];
 
 test('on a wide screen Profit and loss is the spine, two thirds wide with the insight under it, what stands today in the last third beside it, and the Cards across the page under both; one column on a phone', async ({
   page,
@@ -1141,7 +1159,7 @@ async function seedEurRates(
 /** An ISO date as the E2E user's display settings write it: dd.mm.yyyy. */
 const displayDate = (iso: string) => iso.split('-').reverse().join('.');
 
-test('the EUR FX rate stands last in Breakdown, the full width of its group, its rates linking nowhere', async ({
+test('the EUR FX rate stands beside Income vs. expense, its rates linking nowhere, and Capital movements last in Breakdown', async ({
   page,
 }) => {
   // Transactions from 2021, so the Period reads from the start its preset gives.
@@ -1159,7 +1177,7 @@ test('the EUR FX rate stands last in Breakdown, the full width of its group, its
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/analytics');
     const group = region(page, 'Breakdown');
-    await expect(group.getByRole('heading', { level: 3 }).last()).toHaveText('EUR FX rate');
+    await expect(group.getByRole('heading', { level: 3 }).last()).toHaveText('Capital movements');
     const rateCard = region(page, 'EUR FX rate');
     await expect(rateCard.getByText('CHF per 1 EUR', { exact: true })).toBeVisible();
     const figures = rateCard.getByRole('definition');
@@ -1179,21 +1197,21 @@ test('the EUR FX rate stands last in Breakdown, the full width of its group, its
     // Neutral: neither income's nor expense's colour.
     await expect(figures.last()).not.toHaveClass(/text-(positive|negative)/);
 
-    // Under Profit per interval, left-aligned and as wide, once every section has arrived.
+    // Beside Income vs. expense, level and as wide, once every section has arrived.
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
     const box = async (name: string) => (await region(page, name).boundingBox())!;
-    const [rate, perInterval] = await Promise.all(['EUR FX rate', 'Profit per interval'].map(box));
-    expect(rate!.x).toBe(perInterval!.x);
-    expect(rate!.y).toBeGreaterThan(perInterval!.y + perInterval!.height);
-    expect(Math.round(rate!.width)).toBe(Math.round(perInterval!.width));
+    const [rate, flow] = await Promise.all(['EUR FX rate', 'Income vs. expense'].map(box));
+    expect(rate!.y).toBe(flow!.y);
+    expect(rate!.x).toBeGreaterThan(flow!.x + flow!.width);
+    expect(Math.round(rate!.width)).toBe(Math.round(flow!.width));
 
-    // On a phone too.
+    // Under it on a phone.
     await page.setViewportSize({ width: 390, height: 900 });
-    const [narrowRate, narrowPerInterval] = await Promise.all(
-      ['EUR FX rate', 'Profit per interval'].map(box),
+    const [narrowRate, narrowFlow] = await Promise.all(
+      ['EUR FX rate', 'Income vs. expense'].map(box),
     );
-    expect(narrowRate!.x).toBe(narrowPerInterval!.x);
-    expect(Math.round(narrowRate!.width)).toBe(Math.round(narrowPerInterval!.width));
+    expect(narrowRate!.x).toBe(narrowFlow!.x);
+    expect(narrowRate!.y).toBeGreaterThan(narrowFlow!.y + narrowFlow!.height);
   } finally {
     await withServices(restore);
   }

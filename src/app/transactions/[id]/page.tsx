@@ -10,13 +10,15 @@ import { BankDetails } from './bank-details';
 import { readDetailListOf, type DetailList } from './detail-list';
 import { DETAIL_COLUMNS_CLASS, DETAIL_PANEL_CLASS, DETAIL_TOP_LINE_CLASS } from './detail-layout';
 import { ListStepper } from './list-stepper';
-import { SplitSection } from './split-section';
 import { transactionBadges } from './transaction-badges';
 import { TransactionHeader } from './transaction-header';
 import {
   ClassificationPanel,
   DeleteTransaction,
   HistoryPanel,
+  isLinkedOrSplit,
+  SplitOrLink,
+  SplitPanel,
   TransactionActions,
   TransferPanel,
 } from './transaction-sections';
@@ -45,9 +47,9 @@ interface TransactionPageProps {
 
 /**
  * One Transaction (spec 38, 48, 63-65, 116). A one-line header says what happened; beneath it,
- * its Split across the full width (its table needs the room), then two columns. On the left,
- * narrow and kept in view, what to do with it as a whole: classify (with the fields locked
- * against Rules) and link as a Transfer. On the right, wide, what is known about it: the bank
+ * its Split across the full width (its table needs the room) or, with neither a Split nor a
+ * Transfer, the two actions that set one, then two columns. On the left, narrow and kept in view,
+ * what it is as a whole: its classification (with the fields locked against Rules) and its Transfer. On the right, wide, what is known about it: the bank
  * fields and its History. The Transaction drawer shows the same parts in one column (ADR-0024).
  */
 export default async function TransactionPage({ params, searchParams }: TransactionPageProps) {
@@ -84,23 +86,20 @@ export default async function TransactionPage({ params, searchParams }: Transact
         actions={<TransactionActions transaction={transaction} />}
         morphPart="detail"
       />
-      <SplitSection
-        transaction={transaction}
-        groups={view.groups}
-        payees={view.payees}
-        lineTransfers={view.lineTransfers}
-        tranches={view.tranches}
-        fmt={fmt}
-        counterpartHref={counterpartHref}
-        className={`${DETAIL_PANEL_CLASS} gap-4`}
-      />
+      {isLinkedOrSplit(transaction) ? (
+        <SplitPanel view={view} fmt={fmt} counterpartHref={counterpartHref} />
+      ) : (
+        <SplitOrLink view={view} fmt={fmt} counterpartHref={counterpartHref} />
+      )}
       <div className={DETAIL_COLUMNS_CLASS}>
         <aside aria-label="Classify and link" className={EDITS_COLUMN}>
           <ClassificationPanel
             view={view}
             nextHref={place ? neighbourHref(place.nextId, list) : null}
           />
-          <TransferPanel view={view} fmt={fmt} counterpartHref={counterpartHref} />
+          {transaction.transferId && (
+            <TransferPanel view={view} fmt={fmt} counterpartHref={counterpartHref} />
+          )}
         </aside>
         <div className="flex min-w-0 flex-col gap-6">
           <BankDetails transaction={transaction} fmt={fmt} className={DETAIL_PANEL_CLASS} />

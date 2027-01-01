@@ -66,7 +66,7 @@ export default async function PensionPage({
             belongs to: add one to see what is whose.
           </p>
         )}
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
           {summary.holders.map((holder) => (
             <HolderSection key={holder.id} holder={holder} fmt={fmt} />
           ))}

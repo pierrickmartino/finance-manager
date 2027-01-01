@@ -72,7 +72,7 @@ test('categorises a Transaction from its detail view, locking and unlocking the 
   await form.getByRole('button', { name: 'Save classification' }).click();
   const locked = page.getByRole('list', { name: 'Locked fields' });
   await expect(locked.getByRole('listitem')).toHaveText([/Payee/, /Category/, /Tags/]);
-  await expect(status.getByRole('listitem')).toHaveText([categoryName, 'Imported', '3 locked']);
+  await expect(status.getByRole('listitem')).toHaveText([categoryName, '3 locked']);
   // The History is folded at the foot of the drawer, and unfolds on a click
   await page.getByText(/^History \(\d+\)$/).click();
   const history = page.getByRole('list', { name: 'Transaction History' }).locator(':scope > li');

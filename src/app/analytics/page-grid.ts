@@ -12,7 +12,8 @@ export const PARTS_CLASS = 'flex min-w-0 flex-col gap-6';
 
 /**
  * The body under the Key figures, from `xl` up (narrower, the aside's names would be cut): three equal columns. Profit and loss, the spine,
- * takes the first two, the quiet spending insight under it; the aside the third: what stands
+ * takes the first two, the quiet spending insight under it, whose chart takes the height the aside
+ * leaves it, so both end on one line; the aside the third: what stands
  * today whatever the Period, Recent transactions then Account balances. Under both, across the
  * whole page, the Cards read over the Period (ADR-0031). Below `xl`, one column in the DOM's
  * order: the statement and the insight, the aside (its two sections abreast from `md`), then the
@@ -27,7 +28,7 @@ export const ASIDE_CLASS =
 export const CARD_GROUPS_CLASS = 'flex min-w-0 flex-col gap-6 xl:col-span-3';
 /**
  * Two Cards abreast from `xl` up, each as tall as the taller (Income by Category beside
- * Spending by Category, Income vs. expense beside Capital movements); one column below.
+ * Spending by Category, Income vs. expense beside the EUR FX rate); one column below.
  */
 export const CARD_PAIR_CLASS = 'grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-2';
 
@@ -49,11 +50,8 @@ export const PLACEHOLDER_BLOCK_CLASS = {
   accountBalances: 'h-36',
   /** Income by Category's and Spending by Category's: the rings and their list. */
   categoryRing: 'h-150 @lg:h-72',
-  /**
-   * As tall as Income vs. expense beside it, so nothing under the pair moves when no Capital was
-   * booked, the usual case; a Card with several Categories grows past it.
-   */
-  capitalMovements: 'h-78',
+  /** One line, the usual case of no Capital booked. Nothing stands under it to move. */
+  capitalMovements: 'h-8',
   /** Five rows of cells, the key and the facts under them, stacked on a narrow Card. */
   profitPerInterval: 'h-102 @md:h-72',
   /** Its subtitle, its three figures in a row and its line, beside them on a wide Card. */

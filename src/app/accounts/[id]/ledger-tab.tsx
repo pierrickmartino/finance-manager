@@ -2,7 +2,6 @@ import { GO_LINK_CLASS } from '@/components/surface';
 import { InnerLink } from '@/components/inner-link';
 import { PeriodPendingRegion } from '@/app/analytics/period-pending';
 import { ledgerTransactionsHref, openTileOf, type AccountTile } from '@/lib/accounts/links';
-import { presetLabel } from '@/lib/analytics/period';
 import type { Formatter } from '@/lib/format';
 import { getServiceContext } from '@/server/app-context';
 import type { DrillOrigin } from '@/lib/reporting/drill-origin';
@@ -66,12 +65,6 @@ export async function LedgerTab({
   );
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted">
-        <span className="font-medium text-ink-soft">
-          {presetLabel(ledger.preset, ledger.period.to)}
-        </span>{' '}
-        · amounts in {account.currency}
-      </p>
       <PeriodPendingRegion>
         <AccountTiles
           ledger={ledger}

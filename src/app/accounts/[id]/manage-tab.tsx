@@ -22,20 +22,18 @@ interface ManageTabProps {
   fmt: Formatter;
 }
 
-/** The Manage tab's sections, as its index links to them (their headings' ids). */
-function sectionsOf(account: Account): { id: string; label: string }[] {
-  const canImport = account.importFormat !== null && account.archivedAt === null;
-  return [
-    ...(canImport ? [{ id: 'import-file', label: 'Import a file' }] : []),
-    { id: 'imports', label: 'Imports' },
-    { id: 'balance-snapshots', label: 'Balance snapshots' },
-    { id: 'manual-transactions', label: 'Manual transactions' },
-  ];
-}
+/** The sections a long list of Imports pushes out of view (their headings' ids). */
+const SECTIONS_BELOW = [
+  { id: 'balance-snapshots', label: 'Balance snapshots' },
+  { id: 'manual-transactions', label: 'Manual transactions' },
+] as const;
+
+/** Imports past this fill a screen, so the sections under them get links of their own. */
+const LONG_IMPORTS = 10;
 
 /**
- * The Account page's Manage tab: an index of its sections, then its Import form, Imports, Balance
- * snapshots and latest Manual transactions, the work that fills the Ledger. Its settings and Archive
+ * The Account page's Manage tab: its Import form, Imports (past a screenful, with links to the
+ * sections under them), Balance snapshots and latest Manual transactions, the work that fills the Ledger. Its settings and Archive
  * are in the page's Edit drawer. Only the Import form's button is primary.
  */
 export async function ManageTab({
@@ -52,18 +50,6 @@ export async function ManageTab({
   ]);
   return (
     <>
-      <nav aria-label="Manage sections" className="-mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-        {sectionsOf(account).map((section) => (
-          <a
-            key={section.id}
-            href={`#${section.id}`}
-            className={`pointer-coarse:py-3 ${GO_LINK_CLASS}`}
-          >
-            {section.label}
-          </a>
-        ))}
-      </nav>
-
       {account.importFormat && !account.archivedAt && (
         <section aria-labelledby="import-file" className="flex flex-col gap-3">
           <h2 id="import-file" className={SECTION_TITLE_CLASS}>
@@ -77,9 +63,24 @@ export async function ManageTab({
       )}
 
       <section aria-labelledby="imports" className="flex flex-col gap-3">
-        <h2 id="imports" className={SECTION_TITLE_CLASS}>
-          Imports
-        </h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="imports" className={SECTION_TITLE_CLASS}>
+            Imports
+          </h2>
+          {imports.length > LONG_IMPORTS && (
+            <nav aria-label="Sections under the Imports" className="flex flex-wrap gap-x-4 gap-y-1">
+              {SECTIONS_BELOW.map((section) => (
+                <a
+                  key={section.id}
+                  href={`#${section.id}`}
+                  className={`pointer-coarse:py-3 ${GO_LINK_CLASS}`}
+                >
+                  {section.label}
+                </a>
+              ))}
+            </nav>
+          )}
+        </div>
         <ImportsTable imports={imports} fmt={fmt} />
       </section>
 

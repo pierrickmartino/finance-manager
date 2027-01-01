@@ -7,13 +7,15 @@ import { TRANSACTION_MORPH } from '@/lib/transaction-morph';
 import { BankDetails } from './[id]/bank-details';
 import { DETAIL_PANEL_CLASS } from './[id]/detail-layout';
 import { ListStepper } from './[id]/list-stepper';
-import { SplitSection } from './[id]/split-section';
 import { transactionBadges } from './[id]/transaction-badges';
 import { TransactionHeader } from './[id]/transaction-header';
 import {
   ClassificationPanel,
   DeleteTransaction,
   HistoryPanel,
+  isLinkedOrSplit,
+  SplitOrLink,
+  SplitPanel,
   TransactionActions,
   TransferPanel,
 } from './[id]/transaction-sections';
@@ -113,20 +115,6 @@ export function TransactionDrawerContent({
   deletion,
 }: TransactionDrawerContentProps): ReactElement {
   const { transaction } = view;
-  const isLinkedOrSplit = transaction.splitLines.length > 0 || transaction.transferId !== null;
-  const split = (isCompact: boolean) => (
-    <SplitSection
-      transaction={transaction}
-      groups={view.groups}
-      payees={view.payees}
-      lineTransfers={view.lineTransfers}
-      tranches={view.tranches}
-      fmt={fmt}
-      counterpartHref={counterpartHref}
-      className={`${DETAIL_PANEL_CLASS} gap-4`}
-      isCompact={isCompact}
-    />
-  );
   return (
     <UnsavedChangesGuard>
       <TransactionDrawer
@@ -175,21 +163,13 @@ export function TransactionDrawerContent({
           {/* Keyed: stepping to another Transaction starts its forms afresh, drafts and all. */}
           <div key={transaction.id} className="flex flex-col gap-6">
             <ClassificationPanel view={view} nextHref={nextHref} />
-            {isLinkedOrSplit ? (
+            {isLinkedOrSplit(transaction) ? (
               <>
-                {split(false)}
+                <SplitPanel view={view} fmt={fmt} counterpartHref={counterpartHref} />
                 <TransferPanel view={view} fmt={fmt} counterpartHref={counterpartHref} />
               </>
             ) : (
-              // Neither yet: two actions in a row, each opening its form under the row.
-              <div
-                role="group"
-                aria-label="Split or link"
-                className="-mt-1 flex flex-wrap items-center gap-2"
-              >
-                {split(true)}
-                <TransferPanel view={view} fmt={fmt} counterpartHref={counterpartHref} isCompact />
-              </div>
+              <SplitOrLink view={view} fmt={fmt} counterpartHref={counterpartHref} />
             )}
             <BankDetails transaction={transaction} fmt={fmt} className={DETAIL_PANEL_CLASS} />
             <HistoryPanel view={view} fmt={fmt} isOpen={false} />

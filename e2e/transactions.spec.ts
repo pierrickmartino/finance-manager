@@ -92,7 +92,7 @@ test('searches imported Transactions and opens one with its bank fields and Hist
   await detailShown(page);
   const edits = page.getByRole('complementary', { name: 'Classify and link' });
   await expect(edits.getByRole('heading', { name: 'Classification' })).toBeVisible();
-  await expect(edits.getByRole('heading', { name: 'Transfer' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Split or link' })).toBeVisible();
 });
 
 test.describe('the Transaction drawer', () => {

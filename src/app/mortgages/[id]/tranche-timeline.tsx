@@ -48,20 +48,17 @@ interface TrancheTimelineProps {
 export function TrancheTimeline({ summary, period, fmt }: TrancheTimelineProps) {
   return (
     <section aria-labelledby="tranches" className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <h2 id="tranches" className={SECTION_TITLE_CLASS}>
-          Tranches
-        </h2>
-        {summary.tranches.length > 0 && (
-          <p className="text-sm text-muted">
-            Each bar runs from the start date to the Maturity date. The vertical line marks today.
-          </p>
-        )}
-      </div>
+      <h2 id="tranches" className={SECTION_TITLE_CLASS}>
+        Tranches
+      </h2>
       {summary.tranches.length === 0 ? (
         <p className="text-sm text-muted">No Tranche yet. Add one with Add Tranche.</p>
       ) : (
-        <TimelineTable summary={summary} period={period} fmt={fmt} />
+        <>
+          <TimelineTable summary={summary} period={period} fmt={fmt} />
+          {/* A phone has no axis to name the line on. */}
+          <p className="text-xs text-muted sm:hidden">The vertical line marks today.</p>
+        </>
       )}
       {summary.tranches.map((tranche) => (
         <EditDrawer
@@ -93,7 +90,7 @@ function TimelineTable({ summary, fmt }: TrancheTimelineProps) {
           </span>
           <span role="columnheader" className="relative hidden h-5 sm:block">
             <span className="sr-only">Term</span>
-            <YearTicks axis={axis} />
+            <YearTicks axis={axis} date={summary.date} />
           </span>
         </div>
       </div>
@@ -116,10 +113,21 @@ function TimelineTable({ summary, fmt }: TrancheTimelineProps) {
   );
 }
 
-function YearTicks({ axis }: { axis: TimelineAxis }) {
+/** How near today's label a year's would touch it, in percent of the axis. */
+const TICK_CLEARANCE = 6;
+
+/** The axis's years, and today over the line that marks it: a year too near today gives way. */
+function YearTicks({ axis, date }: { axis: TimelineAxis; date: string }) {
+  const today = axisPercent(axis, date);
+  const years = yearTicks(axis).filter(
+    (year) => Math.abs(axisPercent(axis, `${year}-01-01`) - today) >= TICK_CLEARANCE,
+  );
   return (
     <span aria-hidden className="text-xs text-muted tabular-nums">
-      {yearTicks(axis).map((year) => (
+      <span className="absolute -translate-x-1/2 text-ink" style={{ left: percent(today) }}>
+        Today
+      </span>
+      {years.map((year) => (
         <span
           key={year}
           className="absolute -translate-x-1/2"
@@ -160,7 +168,7 @@ function TrancheRow({ tranche, axis, today, date, fmt }: TrancheRowProps) {
             {tranche.name}
           </Link>
           {tranche.isClosed && <span className={BADGE_CLASS.neutral}>Closed</span>}
-          <span className="-my-2 ml-auto flex">
+          <span className="-my-1 ml-auto flex">
             <EditButton kind="tranche" itemId={tranche.id} label={`Edit ${tranche.name}`}>
               Edit
             </EditButton>

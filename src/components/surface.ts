@@ -151,7 +151,7 @@ const BADGE_BASE = 'inline-flex min-h-5 items-center rounded-md px-2 text-xs fon
 /**
  * A short label beside a row's name (Missed, New), by tone: `warning` asks for attention,
  * `positive` says a goal is met (Target met), `info` is neutral status, `neutral` is a plain
- * fact: a Category, a Payee, a Tag, where a Transaction came from. Tones carry meaning, never decoration.
+ * fact: a Category, a Payee, a Tag, a Manual transaction. Tones carry meaning, never decoration.
  */
 export const BADGE_CLASS = {
   positive: `${BADGE_BASE} bg-positive-tint text-positive`,
