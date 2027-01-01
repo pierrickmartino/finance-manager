@@ -41,7 +41,7 @@ export function RateFigures({ card }: { card: Card }) {
     },
   ];
   return (
-    <dl aria-label="EUR FX rate figures" className="grid grid-cols-3 gap-3 @3xl:w-80 @3xl:shrink-0">
+    <dl aria-label="EUR FX rate figures" className="grid grid-cols-3 gap-3">
       {figures.map((figure) => (
         <div key={figure.label} className="min-w-0">
           <dt className="text-xs text-muted">{figure.label}</dt>
@@ -128,7 +128,8 @@ function RateReadout({ spot }: { spot: RateSpot }) {
  * stroke in `ramp-1`, the axis' first and last days in `muted` under it. Its text equivalent says
  * what the line spans; the figures above it say its values. The plot is one focusable control
  * reading out a publication day's date and rate (`useRatePointer`); the line's lead spot, the
- * Period's first day at an earlier day's rate, is not one of them.
+ * Period's first day at an earlier day's rate, is not one of them. It takes the height its Card is
+ * given, as tall as Income vs. expense's beside it.
  */
 export function RateLine({ card }: { card: Card }) {
   const fmt = useFormatter();
@@ -147,8 +148,12 @@ export function RateLine({ card }: { card: Card }) {
       ? `${EUR_FX_RATE_SUBTITLE} from ${fmt.date(card.from)} to ${fmt.date(card.to)}: ${fmt.rate(start.rate)} to ${fmt.rate(end.rate)}, over ${card.points.length} publication days`
       : `${EUR_FX_RATE_SUBTITLE} from ${fmt.date(card.from)} to ${fmt.date(card.to)}`;
   return (
-    <figure className="flex min-w-0 flex-1 flex-col gap-2">
-      <div className="relative ml-12 h-32" data-testid="rate-line" onBlur={pointer.onBlur}>
+    <figure className="flex flex-1 flex-col gap-2">
+      <div
+        className="relative ml-12 min-h-32 flex-1"
+        data-testid="rate-line"
+        onBlur={pointer.onBlur}
+      >
         <svg
           viewBox="0 0 100 100"
           preserveAspectRatio="none"

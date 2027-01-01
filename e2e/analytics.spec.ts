@@ -1204,6 +1204,9 @@ test('the EUR FX rate stands beside Income vs. expense, its rates linking nowher
     expect(rate!.y).toBe(flow!.y);
     expect(rate!.x).toBeGreaterThan(flow!.x + flow!.width);
     expect(Math.round(rate!.width)).toBe(Math.round(flow!.width));
+    // Its line takes the height the pair gives the Card: only the dates and the inset stand under it.
+    const line = (await rateCard.getByTestId('rate-line').boundingBox())!;
+    expect(rate!.y + rate!.height - (line.y + line.height)).toBeLessThanOrEqual(48);
 
     // Under it on a phone.
     await page.setViewportSize({ width: 390, height: 900 });
@@ -1298,6 +1301,8 @@ async function openRateCard(page: Page) {
   await page.goto('/analytics');
   const rateCard = region(page, 'EUR FX rate');
   const plot = rateCard.getByRole('group', { name: /^EUR FX rate line, 3 publication days\./ });
+  // Sections still arriving move the line under a pointer placed from its box.
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   await plot.scrollIntoViewIfNeeded();
   await hydrated(plot);
   return {

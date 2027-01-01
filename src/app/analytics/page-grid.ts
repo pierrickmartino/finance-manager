@@ -54,8 +54,8 @@ export const PLACEHOLDER_BLOCK_CLASS = {
   capitalMovements: 'h-8',
   /** Five rows of cells, the key and the facts under them, stacked on a narrow Card. */
   profitPerInterval: 'h-102 @md:h-72',
-  /** Its subtitle, its three figures in a row and its line, beside them on a wide Card. */
-  eurFxRate: 'h-62 @3xl:h-44',
+  /** Its subtitle, its three figures in a row and its line under them. */
+  eurFxRate: 'h-62',
 } as const;
 
 /** The Cards' group heading (GLOSSARY: Analytics). */
